@@ -1,5 +1,5 @@
-// 2026-12-13: add administrator-controlled correction-release planning.
-const CACHE_NAME = 'abudujana-app-v180';
+// 2026-12-14: preserve the manual correction-release UI and refresh the shell for standby eligibility correction and manual release.
+const CACHE_NAME = 'abudujana-app-v183';
 const APP_SHELL = [
   './',
   './index.html',
@@ -22,26 +22,25 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261213-manual-release-manager-2',
-  './exam-command-core.js?v=20261213-teacher-stage-scope-2',
+  './exam-command.css?v=20261214-modal-layer-1',
+  './exam-command-core.js?v=20261214-stage-scope-snapshot-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261213-release-metric-cache-1',
+  './exam-command-rules.js?v=20261214-standby-eligibility-scope-2',
   './exam-command-viewer.js?v=20261212-viewer-theme-1',
   './exam-command-reports.js?v=20261213-grade12-print-3',
   './exam-command-general-reports.js?v=20261213-general-reports-7',
-  './exam-command-allocation.js?v=20261213-fairness-search-2',
+  './exam-command-allocation.js?v=20261214-eligibility-cache-1',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
   './exam-command-dashboard.js?v=20261212-grade12-3',
-  './exam-command-results-view.js?v=20261213-standby-stage-audit-1',
-  './exam-command-management-view.js?v=20261213-teacher-stage-scope-1',
-  './exam-command-dialog-views.js?v=20261213-additional-standby-1',
-  './exam-command-cloud.js?v=20261213-local-cache-failure-1',
-  './exam-command-print-gates.js?v=20261212-print-gates-2',
-  './exam-command-distribution-manager.js?v=20261213-manual-local-cache-check-1',
-  './exam-command-grading-release.js?v=20261213-manual-release-manager-1'
+  './exam-command-results-view.js?v=20261214-manual-release-2',
+  './exam-command-management-view.js?v=20261212-shared-grade-settings-1',
+  './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1',
+  './exam-command-cloud.js?v=20261214-cloud-timeout-1',
+  './exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1',
+  './exam-command-distribution-manager.js?v=20261214-manual-release-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v100';
+const RUNTIME_CACHE = 'abudujana-static-v105';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);

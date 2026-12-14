@@ -57,6 +57,16 @@ jobs:
       - name: Install Playwright
         run: npm install --no-save @playwright/test
 
+      - name: Disable the unavailable Microsoft APT feed on hosted runners
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r source; do
+            [[ -n "$source" ]] || continue
+            sudo mv "$source" "${source}.disabled"
+            echo "Disabled unavailable APT source: $source"
+          done < <(sudo grep -RIl "packages.microsoft.com" /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
+
       - name: Install Chromium and WebKit
         run: npx playwright install --with-deps chromium webkit
 

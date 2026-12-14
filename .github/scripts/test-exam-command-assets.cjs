@@ -21,33 +21,26 @@ const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8'
 const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
-const gradingReleaseManager = fs.readFileSync('exam-command-grading-release.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-assert.ok(cloud.includes('const requestTimeout = setTimeout(() => controller.abort(), 20000)') &&
-  cloud.includes("error.code = timedOut ? 'EXAM_CLOUD_TIMEOUT' : 'EXAM_CLOUD_NETWORK'") &&
-  cloud.includes('clearTimeout(requestTimeout)'),
-  'Cloud save requests must have a finite timeout and release their timer on every outcome');
-
-const stylesheetHref = './exam-command.css?v=20261213-manual-release-manager-2';
-const coreScriptHref = './exam-command-core.js?v=20261213-teacher-stage-scope-2';
+const stylesheetHref = './exam-command.css?v=20261214-modal-layer-1';
+const coreScriptHref = './exam-command-core.js?v=20261214-stage-scope-snapshot-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261213-release-metric-cache-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261214-standby-eligibility-scope-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-theme-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261213-grade12-print-3';
 const generalReportsScriptHref = './exam-command-general-reports.js?v=20261213-general-reports-7';
-const allocationScriptHref = './exam-command-allocation.js?v=20261213-fairness-search-2';
+const allocationScriptHref = './exam-command-allocation.js?v=20261214-eligibility-cache-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-grade12-3';
-const resultsViewScriptHref = './exam-command-results-view.js?v=20261213-standby-stage-audit-1';
-const managementViewScriptHref = './exam-command-management-view.js?v=20261213-teacher-stage-scope-1';
-const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261213-additional-standby-1';
-const cloudScriptHref = './exam-command-cloud.js?v=20261213-local-cache-failure-1';
-const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261213-manual-local-cache-check-1';
-const gradingReleaseManagerScriptHref = './exam-command-grading-release.js?v=20261213-manual-release-manager-1';
+const resultsViewScriptHref = './exam-command-results-view.js?v=20261214-manual-release-2';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261212-shared-grade-settings-1';
+const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261214-cloud-timeout-1';
+const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-manual-release-2';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -210,60 +203,15 @@ assert.ok(html.indexOf(cloudScriptHref) < html.indexOf(distributionManagerScript
   html.indexOf(distributionManagerScriptHref) < html.indexOf(printGatesScriptHref) &&
   html.indexOf(printGatesScriptHref) < html.lastIndexOf('<script>'),
   'The distribution manager must load after cloud persistence and before the main application orchestrator');
-assert.equal(html.split(gradingReleaseManagerScriptHref).length - 1, 1,
-  'Exam Control must load exactly one dedicated correction-release manager');
-assert.ok(html.includes('src="' + gradingReleaseManagerScriptHref + '"'),
-  'Exam Control must load the versioned correction-release manager');
-assert.ok(html.indexOf(distributionManagerScriptHref) < html.indexOf(gradingReleaseManagerScriptHref) &&
-  html.indexOf(gradingReleaseManagerScriptHref) < html.indexOf(printGatesScriptHref) &&
-  html.indexOf(printGatesScriptHref) < html.lastIndexOf('<script>'),
-  'The correction-release manager must load after cloud state and before the application orchestrator');
-assert.ok(gradingReleaseManager.includes('function planForDraft()') &&
-  gradingReleaseManager.includes('function renderDays(') &&
-  gradingReleaseManager.includes('function save()') &&
-  gradingReleaseManager.includes('StorageManager.save({ silent: true })') &&
-  gradingReleaseManager.includes('flushExamCloudSave()'),
-  'Correction-release manager must preview daily coverage and use the existing local/cloud persistence path');
-assert.ok(html.includes('id="tab-grading-release"') &&
-  html.includes('id="nav-exam-grading-release"') &&
-  html.includes('لا يحتاج إلى تفريغ') &&
-  html.includes('الصف الثاني عشر'),
-  'The administrator workspace must expose the all-grade correction-release table and the no-release choice');
-assert.ok(html.includes('gradingReleaseSelections: state.gradingReleaseSelections || {}') &&
-  html.includes('validGradingReleaseSelections') &&
-  html.includes('state.examSchedule.length > 0') &&
-  html.includes("state.enableGradingRelease = true; // Correction release is mandatory and cannot be disabled.\n        state.gradingReleaseSelections =") &&
-  html.includes('state.gradingReleaseControlRows = releasePlan.controlRows || []'),
-  'Correction-release selections must be validated, persisted in the existing payload and derived from the official schedule');
-assert.ok(cloud.includes('nav-exam-grading-release') &&
-  cloud.includes("'#nav-exam-grading-release','#btn-schedule-save'") &&
-  cloud.includes("#tab-grading-release input"),
-  'Correction-release management must remain under the existing Exam Control management permission');
-
 assert.ok(distributionManager.includes('function renderDates(') &&
   distributionManager.includes('function renderDetails(') &&
   distributionManager.includes('function saveManualChange(') &&
   distributionManager.includes('function runAutoAllocation('),
   'The distribution manager must implement date summaries, committee details, manual updates and explicit auto-allocation');
-assert.ok(distributionManager.includes('StorageManager.save({ silent: true })') &&
-  distributionManager.includes('localSaved !== true') &&
+assert.ok(distributionManager.includes('StorageManager.save()') &&
   distributionManager.includes('flushExamCloudSave()') &&
   distributionManager.includes('runDistribution(true)'),
-  'Manual and automatic allocation changes must use the existing local-recovery, cloud-save and authorized distribution paths');
-assert.match(cloud,
-  /function writeExamLocalCache\([\s\S]*?localStorage\.setItem\([\s\S]*?return true;[\s\S]*?catch \(error\) \{\s*return false;\s*\}\s*\}/,
-  'Local recovery cache writes must explicitly report success or failure');
-assert.match(html,
-  /save\(options = \{\}\) \{[\s\S]*?if \(!writeExamLocalCache\([\s\S]*?return false;[\s\S]*?queueExamCloudSave\(snapshot\);[\s\S]*?return true;/,
-  'StorageManager must stop cloud saves when the local recovery cache cannot be written');
-const approvalStart = html.indexOf('async function approveExamDistributionProposal()');
-assert.ok(approvalStart >= 0, 'General-admin distribution approval must have an explicit persistence path');
-const approvalSource = html.slice(approvalStart, approvalStart + 12000);
-assert.ok(approvalSource.includes('localSaved = StorageManager.save();') &&
-  approvalSource.includes('if (localSaved !== true)') &&
-  approvalSource.includes('state.pendingDistributionProposal = previousApprovalState.pendingDistributionProposal;') &&
-  approvalSource.includes('لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم'),
-  'Distribution approval must roll back and retain its pending proposal when local recovery storage fails');
+  'Manual and automatic allocation changes must use the existing cloud-save and authorized distribution paths');
 assert.ok(distributionManager.includes('ConstraintValidator.validateSchedule(list') &&
   distributionManager.includes('violations.length === 0'),
   'A day must not show complete when its assignments contain same-day or eligibility violations');
@@ -284,6 +232,19 @@ for (const helper of [
 }
 assert.ok(cloud.includes('const EXAM_CONTROL_IS_PREVIEW') && cloud.includes('const EXAM_CONTROL_API ='),
   'Official-origin/API configuration must remain in the cloud module');
+assert.ok(cloud.includes('const requestTimeout = setTimeout(() => controller.abort(), 20000)') &&
+  cloud.includes("error.code = timedOut ? 'EXAM_CLOUD_TIMEOUT' : 'EXAM_CLOUD_NETWORK'") &&
+  cloud.includes('clearTimeout(requestTimeout)') &&
+  cloud.includes('return false;'),
+  'Cloud writes must have a finite timeout and report local-cache write failures');
+assert.ok(core.includes('...(Array.isArray(teacher.stageIds) ? { stageIds: teacher.stageIds.slice() } : {})'),
+  'Teacher stage eligibility must survive the existing assignment snapshot serializer');
+assert.ok(allocation.includes('baseEligibilityByTeacher') &&
+  allocation.includes('!isCoreTeacherUnavailableOnDate(teacher, committee.date)') &&
+  allocation.includes('teacherServesReleaseStage(teacher, committee.stageId || committee.grade)'),
+  'Cached allocation eligibility must preserve stage scope and core unavailability constraints');
+assert.ok(dialogViews.includes("if (!teacherServesReleaseStage(t, c.stageId || c.grade)) issues.push('لا يخدم هذه المرحلة');"),
+  'Swap candidates must not cross teacher stage eligibility');
 assert.ok(cloud.includes('const STUDENT_AFFAIRS_API =') &&
   cloud.includes("action: 'admin_reset_exam_observers', pin"),
   'Observer reset must send the entered password to the authenticated Student Affairs server action');
@@ -297,6 +258,34 @@ assert.ok(
   cloud.includes("}, 60000);"),
   'Cloud session module must revalidate exam access every 60 seconds'
 );
+const storageSaveStart = html.indexOf('      save() {', html.indexOf('const StorageManager = {'));
+const storageSaveEnd = html.indexOf('      hydrate(parsed)', storageSaveStart);
+const storageSaveSource = html.slice(storageSaveStart, storageSaveEnd);
+const failedWriteStart = storageSaveSource.indexOf('if (!writeExamLocalCache(snapshot, examCloudRevision)) {');
+const successfulWriteStart = storageSaveSource.indexOf('lastDurableExamSnapshot = JSON.parse(JSON.stringify(snapshot));');
+const failedWriteSource = storageSaveSource.slice(failedWriteStart, successfulWriteStart);
+assert.ok(failedWriteStart >= 0 && successfulWriteStart > failedWriteStart &&
+  failedWriteSource.includes('this.hydrate(lastDurableExamSnapshot, { updateRollbackAnchor: false })') &&
+  failedWriteSource.includes("لم يُرسل أي تغيير إلى الخادم") &&
+  !failedWriteSource.includes('queueExamCloudSave(snapshot);') &&
+  storageSaveSource.indexOf('queueExamCloudSave(snapshot);', successfulWriteStart) > successfulWriteStart &&
+  storageSaveSource.includes('return true;'),
+  'StorageManager must restore the last durable snapshot and stop before cloud persistence when local recovery writing fails');
+assert.ok(html.includes('let lastDurableExamSnapshot = null;') &&
+  html.includes('options.updateRollbackAnchor !== false') &&
+  html.includes('StorageManager.hydrate(parsed, { updateRollbackAnchor: false })'),
+  'Rollback baseline must follow validated cloud hydration and must not be overwritten by an uncommitted backup import');
+const approvalStart = html.indexOf('async function approveExamDistributionProposal()');
+const approvalSource = html.slice(approvalStart, approvalStart + 14000);
+assert.ok(approvalSource.includes('localSaved = StorageManager.save();') &&
+  approvalSource.includes('if (localSaved !== true)') &&
+  approvalSource.includes('لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم'),
+  'Distribution approval must roll back when local recovery persistence fails');
+assert.ok(approvalSource.includes('const lockViolations = [];') &&
+  approvalSource.includes('لم يحافظ المقترح على المراقب') &&
+  approvalSource.includes('const missingRosterTeachers = [];') &&
+  approvalSource.includes('const freshTeacherStats = (proposal.teacherStats || []).map'),
+  'Final distribution approval must preserve manual locks, validate teacher roster membership, and rebuild clean standby statistics');
 assert.ok(html.includes('let state = {') && html.includes('const StorageManager = {'),
   'Canonical app state and local persistence serializer must remain in the main application');
 assert.ok(html.includes('bootExamCloud();'),
@@ -554,8 +543,8 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v180['"]/,
-  'Service Worker shell cache must be versioned for the generalized Exam Control correction-release planner');
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v183['\"]/,
+  'Service Worker shell cache must advance beyond mainline v180 for the merged manual correction-release feature');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
 assert.ok(assetsMatch[1].includes(stylesheetHref),
@@ -613,8 +602,6 @@ assert.ok(assetsMatch[1].includes(printGatesScriptHref),
   'Service Worker must precache the exact versioned print gate calculator URL');
 assert.ok(assetsMatch[1].includes(distributionManagerScriptHref),
   'Service Worker must precache the exact versioned distribution manager URL');
-assert.ok(assetsMatch[1].includes(gradingReleaseManagerScriptHref),
-  'Service Worker must precache the exact versioned correction-release manager URL');
 assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
 

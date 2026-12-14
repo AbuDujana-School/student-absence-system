@@ -2,6 +2,34 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
+function validCalendarDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}\/\d{2}\/\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("/").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day;
+}
+
+function validGradingReleaseDecisions(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isPlainObject(value)) return false;
+  const entries = Object.entries(value);
+  if (entries.length > 2500) return false;
+  return entries.every(([key, decision]) => {
+    if (!key.trim() || key.length > 512 || !isPlainObject(decision)) return false;
+    const fields = Object.keys(decision);
+    if (decision.status === "none") {
+      return fields.length === 1 && fields[0] === "status";
+    }
+    return decision.status === "release" &&
+      fields.length === 2 &&
+      fields.includes("status") &&
+      fields.includes("date") &&
+      validCalendarDate(decision.date);
+  });
+}
+
 export function validExamPayload(value: unknown): value is Record<string, unknown> {
   if (!isPlainObject(value) || value.schemaVersion !== 6) return false;
   if (!Array.isArray(value.examSchedule) || value.examSchedule.length > 1000) return false;
@@ -51,28 +79,6 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
   if (teachers.omani.length + teachers.expat.length > 3000) return false;
   if (value.assignments !== null && value.assignments !== undefined && !Array.isArray(value.assignments)) return false;
   if (Array.isArray(value.assignments) && value.assignments.length > 5000) return false;
-
-  // Correction-release choices are optional for backward compatibility with
-  // existing v6 payloads. Validate the new value before it can be saved to the
-  // shared state document; do not require a schema/database migration.
-  if (value.gradingReleaseSelections !== undefined) {
-    const selections = value.gradingReleaseSelections;
-    if (!isPlainObject(selections) || Object.keys(selections).length > 5000) return false;
-    for (const [key, rawSelection] of Object.entries(selections)) {
-      if (!key.trim() || key.length > 512 || key.lastIndexOf("|") <= 0 ||
-          !isPlainObject(rawSelection)) return false;
-      if (rawSelection.mode === "none") {
-        if (rawSelection.releaseDate !== undefined) return false;
-        continue;
-      }
-      if (rawSelection.mode !== "date" ||
-          typeof rawSelection.releaseDate !== "string" ||
-          !/^\d{4}\/\d{2}\/\d{2}$/.test(rawSelection.releaseDate)) return false;
-      const [year, month, day] = rawSelection.releaseDate.split("/").map(Number);
-      const date = new Date(Date.UTC(year, month - 1, day));
-      if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 ||
-          date.getUTCDate() !== day) return false;
-    }
-  }
+  if (!validGradingReleaseDecisions(value.gradingReleaseDecisions)) return false;
   return true;
 }

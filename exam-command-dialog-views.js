@@ -11,7 +11,9 @@
       const q = document.getElementById('modal-swap-search').value.trim().toLocaleLowerCase('ar');
       const otherInv = role === 1 ? c.inv2 : c.inv1;
       const period = state.standbyByPeriod?.[getExamPeriodKey(c)];
-      const standbyIds = new Set([...(period?.teachers || []), ...(period?.additionalTeachers || [])].map(teacher => teacher.id));
+      const basicStandbyIds = new Set((period?.teachers || []).map(teacher => teacher.id));
+      const additionalStandbyIds = new Set((period?.additionalTeachers || []).map(teacher => teacher.id));
+      const standbyIds = new Set([...basicStandbyIds, ...additionalStandbyIds]);
       const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;
       const evaluated = state.teacherStats
         .filter(t => standbyIds.has(t.id) && (!otherInv || t.id !== otherInv.id) &&
@@ -28,7 +30,8 @@
             issues.push('مثبت احتياطًا لفترة أخرى في اليوم نفسه');
           }
           const pairingPreferred = hasConfirmedNationality(otherInv) && hasConfirmedNationality(t) && t.nat !== otherInv.nat;
-          return { t, issues, ok: issues.length === 0, pairingPreferred };
+          const standbyType = basicStandbyIds.has(t.id) ? 'احتياط أساسي' : 'احتياط إضافي متحرك';
+          return { t, issues, ok: issues.length === 0, pairingPreferred, standbyType };
         })
         .sort((a,b) => {
           if (a.ok !== b.ok) return Number(b.ok) - Number(a.ok);
@@ -45,13 +48,13 @@
           return a.t.name.localeCompare(b.t.name, 'ar');
         });
 
-      document.getElementById('modal-swap-list').innerHTML = evaluated.length ? evaluated.map(({ t, issues, ok }) => {
+      document.getElementById('modal-swap-list').innerHTML = evaluated.length ? evaluated.map(({ t, issues, ok, standbyType }) => {
         const canSelect = ok;
         return `
           <div class="flex items-center justify-between gap-3 p-2.5 ${ok ? 'hover:bg-slate-50' : 'bg-rose-50/40'} text-xs">
             <div class="min-w-0">
               <div class="font-extrabold text-slate-800">${SecurityUtils.escapeHtml(t.name)} <span class="text-[10px] text-slate-500">(${t.hours} س • ${SecurityUtils.escapeHtml(t.subject || 'عام')})</span></div>
-              <div class="text-[10px] ${ok ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'}">${ok ? '✅ احتياط مؤهل لهذه الفترة' : `⛔ ${issues.join(' • ')}`}</div>
+              <div class="text-[10px] ${ok ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'}">${ok ? '✅ ' + standbyType + ' مؤهل لهذه الفترة' : `⛔ ${issues.join(' • ')}`}</div>
             </div>
             <button data-confirm-swap="${SecurityUtils.escapeHtml(t.id)}" ${canSelect ? '' : 'disabled'} class="${ok ? 'bg-teal-700 hover:bg-teal-800 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} px-3 py-1 rounded-lg font-bold shrink-0">
               ${ok ? 'استبدال' : 'محظور'}

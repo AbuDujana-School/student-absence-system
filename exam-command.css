@@ -1620,20 +1620,6 @@ body {
     body.theme-light #tab-results .glass-panel,
     body.theme-light #tab-stage .glass-panel,
     body.theme-light #tab-schedule .glass-panel { color: #172536 !important; }
-
-  /* Keep the correction-release workspace readable in light mode as well as dark mode. */
-  body.theme-light #tab-grading-release .glass-panel { color: #172536 !important; }
-  body.theme-light #tab-grading-release :is(h2,h3,h4) { color: #173B50 !important; }
-  body.theme-light #tab-grading-release .text-white:not(button):not(button *) { color: #172536 !important; }
-  body.theme-light #tab-grading-release :is(.text-slate-100,.text-slate-200,.text-slate-300) { color: #536577 !important; }
-  body.theme-light #tab-grading-release .text-teal-200 { color: #0F766E !important; }
-  body.theme-light #tab-grading-release .text-rose-100 { color: #9F1239 !important; }
-  body.theme-light #tab-grading-release .text-rose-200 { color: #BE123C !important; }
-  body.theme-light #tab-grading-release .text-amber-100 { color: #92400E !important; }
-  body.theme-light #tab-grading-release .text-amber-200 { color: #B45309 !important; }
-  body.theme-light #tab-grading-release .text-emerald-100 { color: #065F46 !important; }
-  body.theme-light #tab-grading-release .text-emerald-200 { color: #047857 !important; }
-  body.theme-light #tab-grading-release [class~="bg-black/15"] { background: rgba(15,23,42,.055) !important; }
     body.theme-light #tab-stage .text-white:not(button):not(button *),
     body.theme-light #tab-schedule .text-white:not(button):not(button *),
     body.theme-light #tab-results .text-white:not(button):not(button *) { color: #172536 !important; }
@@ -2728,15 +2714,6 @@ html.exam-committees-viewer body #exam-viewer-root #exam-viewer-search-box > lab
     outline: 2px solid #D97706 !important;
     outline-offset: 3px !important;
   }
-  @media (max-width: 820px) {
-    .exam-command-header .exam-command-tabs {
-      flex-basis: 100%;
-      width: 100%;
-      overflow-x: auto;
-      overflow-y: hidden;
-    }
-  }
-
   @media (max-width: 760px) {
     .exam-command-header .exam-command-header-main {
       align-items: flex-start;
@@ -4308,280 +4285,248 @@ body.theme-light header.exam-command-header.no-print #btn-run-algo span {
 }
 
 
-/* Confirmation dialogs must remain above the full-screen distribution manager. */
-body.edm-manager-open #toast-container {
-  z-index: 1250 !important;
+/* 2026-12-13: General release policy, unsaved distribution proposals and mobile standby visibility. */
+#exam-distribution-manager .edm-policy-box,
+#exam-distribution-manager .edm-proposal-notice{
+  display:flex;flex-wrap:wrap;align-items:center;gap:12px;
+  margin:14px 0;padding:14px 16px;border-radius:16px;
+  border:1px solid #cbd5e1;background:#f8fafc;color:#19324c;
 }
-body.edm-manager-open #modal-confirm {
+#exam-distribution-manager .edm-policy-box>div{min-width:180px;flex:1 1 220px}
+#exam-distribution-manager .edm-policy-box>div strong{display:block;font-size:13px;font-weight:950}
+#exam-distribution-manager .edm-policy-box>div p{margin:4px 0 0;font-size:10px;color:#52647a}
+#exam-distribution-manager .edm-policy-box label{
+  display:flex;align-items:center;gap:8px;min-height:38px;
+  padding:7px 10px;border:1px solid #dbe4ed;border-radius:10px;
+  background:#fff;color:#21374d;font-size:11px;font-weight:850;
+}
+#exam-distribution-manager .edm-policy-box input[type="checkbox"]{width:17px;height:17px;accent-color:#0f766e}
+#exam-distribution-manager .edm-policy-box select{
+  min-height:34px;padding:6px 9px;border-radius:9px;
+  border:1px solid #cbd5e1;background:#fff;color:#172b43;font-size:11px;font-weight:850;
+}
+#exam-distribution-manager .edm-proposal-notice{
+  display:block;background:linear-gradient(135deg,#ecfdf5,#eff6ff);
+  border-color:#86b9a7;box-shadow:0 5px 20px rgba(15,23,42,.06);
+}
+#exam-distribution-manager .edm-proposal-notice.hidden{display:none}
+#exam-distribution-manager .edm-proposal-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#exam-distribution-manager .edm-proposal-heading strong{font-size:14px;font-weight:950;color:#065f46}
+#exam-distribution-manager .edm-proposal-heading span{font-size:10px;color:#52647a;font-weight:800}
+#exam-distribution-manager .edm-proposal-notice>p{margin:8px 0;color:#24435a;font-size:11px;line-height:1.8;font-weight:800}
+#exam-distribution-manager .edm-proposal-notice details{margin-top:6px;font-size:11px;color:#1e3a4e}
+#exam-distribution-manager .edm-proposal-notice summary{cursor:pointer;font-weight:900}
+#exam-distribution-manager .edm-proposal-notice ul{margin:8px 20px 4px 0;display:grid;gap:5px}
+#exam-distribution-manager .edm-proposal-note{padding-top:8px;border-top:1px solid #cbded5}
+#exam-distribution-manager .edm-proposal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#exam-distribution-manager #edm-proposal-approve,
+#exam-distribution-manager #edm-proposal-discard{
+  min-height:38px;padding:8px 14px;border-radius:11px;font-size:11px;font-weight:950;cursor:pointer;
+}
+#exam-distribution-manager #edm-proposal-approve{background:#047857;color:#fff;border:1px solid #047857}
+#exam-distribution-manager #edm-proposal-discard{background:#fff;color:#334155;border:1px solid #cbd5e1}
+#exam-distribution-manager .edm-proposal-monitor{display:block;min-width:150px;font-weight:900;color:#075985}
+#exam-distribution-manager .edm-proposal-monitor small{display:block;margin-top:4px;color:#64748b;font-size:9px}
+#exam-distribution-manager .edm-additional-standby{
+  margin-top:8px;padding:7px 9px;border-radius:9px;
+  border:1px dashed #9ca3af;background:#f8fafc;color:#334155;font-size:10px;
+}
+#exam-distribution-manager .edm-additional-standby summary{cursor:pointer;font-weight:900;color:#475569}
+#exam-distribution-manager .edm-additional-standby p{margin:6px 0 0;color:#475569;line-height:1.8;overflow-wrap:anywhere}
+@media(max-width:640px){
+  #exam-distribution-manager .edm-policy-box{align-items:stretch;flex-direction:column}
+  #exam-distribution-manager .edm-policy-box label{justify-content:space-between;flex-wrap:wrap}
+  #exam-distribution-manager .edm-proposal-actions>*{flex:1 1 100%}
+}
+body:not(.theme-light) #exam-distribution-manager .edm-policy-box{
+  background:#10243a;border-color:#45617a;color:#f8fafc;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-policy-box>div p{color:#cbd5e1}
+body:not(.theme-light) #exam-distribution-manager .edm-policy-box label{
+  background:#172f49;border-color:#45617a;color:#f1f5f9;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-policy-box select{
+  background:#0b192c;border-color:#55718d;color:#f8fafc;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-proposal-notice{
+  background:linear-gradient(135deg,#123c36,#16334a);border-color:#2b7664;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-proposal-heading strong,
+body:not(.theme-light) #exam-distribution-manager .edm-proposal-notice>p,
+body:not(.theme-light) #exam-distribution-manager .edm-proposal-notice details,
+body:not(.theme-light) #exam-distribution-manager .edm-proposal-notice summary{color:#f0fdfa}
+body:not(.theme-light) #exam-distribution-manager .edm-proposal-heading span{color:#cbd5e1}
+body:not(.theme-light) #exam-distribution-manager .edm-proposal-note{border-color:#41665f}
+body:not(.theme-light) #exam-distribution-manager #edm-proposal-discard{
+  background:#1e344c;color:#f8fafc;border-color:#55718d;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-proposal-monitor{color:#bae6fd}
+body:not(.theme-light) #exam-distribution-manager .edm-proposal-monitor small{color:#cbd5e1}
+body:not(.theme-light) #exam-distribution-manager .edm-additional-standby{
+  background:#10243a;border-color:#55718d;color:#e2e8f0;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-additional-standby summary,
+body:not(.theme-light) #exam-distribution-manager .edm-additional-standby p{color:#e2e8f0}
+
+
+#exam-distribution-manager .edm-grade12-policy{display:block}
+#exam-distribution-manager .edm-grade12-policy>div:first-child{margin-bottom:8px}
+#exam-distribution-manager .edm-grade12-policy>label{display:inline-flex;margin:4px 0 10px}
+#exam-distribution-manager .edm-grade12-protection{
+  margin-top:8px;padding:10px 12px;border-radius:12px;
+  background:#fff;border:1px solid #d7e0ea;color:#263b50;font-size:11px;
+}
+#exam-distribution-manager .edm-grade12-protection>summary{
+  cursor:pointer;font-weight:950;color:#164e63;
+}
+#exam-distribution-manager .edm-grade12-add-row{
+  display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;
+}
+#exam-distribution-manager .edm-grade12-add-row select{
+  flex:1 1 240px;min-width:180px;
+}
+#exam-distribution-manager .edm-grade12-add-row button,
+#exam-distribution-manager .edm-g12-protected-list button{
+  min-height:34px;padding:6px 11px;border-radius:9px;
+  border:1px solid #0f766e;background:#0f766e;color:#fff;
+  font-size:10px;font-weight:900;cursor:pointer;
+}
+#exam-distribution-manager .edm-grade12-add-row button:disabled,
+#exam-distribution-manager .edm-g12-protected-list button:disabled{opacity:.45;cursor:not-allowed}
+#exam-distribution-manager .edm-g12-protected-list{display:flex;flex-wrap:wrap;gap:6px}
+#exam-distribution-manager .edm-g12-protected-list>span{
+  display:inline-flex;align-items:center;gap:8px;padding:5px 7px;
+  border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;
+  color:#243b53;font-size:10px;font-weight:850;
+}
+#exam-distribution-manager .edm-g12-protected-list button{
+  min-height:24px;padding:2px 7px;border-color:#94a3b8;
+  background:#fff;color:#475569;
+}
+#exam-distribution-manager .edm-policy-hint{
+  margin:7px 0;color:#64748b;font-size:10px;line-height:1.7;
+}
+#exam-distribution-manager .edm-grade12-policy .edm-policy-hint strong{color:#075985}
+body:not(.theme-light) #exam-distribution-manager .edm-grade12-protection{
+  background:#0d2034;border-color:#47627a;color:#e2e8f0;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-grade12-protection>summary{color:#bae6fd}
+body:not(.theme-light) #exam-distribution-manager .edm-g12-protected-list>span{
+  background:#1b344d;border-color:#49637d;color:#f1f5f9;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-g12-protected-list button{
+  background:#243e58;border-color:#69819a;color:#f8fafc;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-policy-hint{color:#cbd5e1}
+body:not(.theme-light) #exam-distribution-manager .edm-grade12-policy .edm-policy-hint strong{color:#bae6fd}
+@media(max-width:640px){
+  #exam-distribution-manager .edm-grade12-add-row{flex-direction:column}
+  #exam-distribution-manager .edm-grade12-add-row>*{width:100%}
+}
+
+
+/* Administrator-selected correction release: one row per material and stage. */
+.edm-release-panel{
+  margin:12px 0 14px;padding:14px;border:1px solid #b8cadb;
+  border-radius:16px;background:#f8fbff;color:#17324b;
+}
+.edm-release-heading{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px;
+}
+.edm-release-heading strong{display:block;font-size:14px;font-weight:950}
+.edm-release-heading p{
+  margin:4px 0 0;color:#475569;font-size:11px;line-height:1.8;
+}
+.edm-release-admin-note{
+  flex:0 0 auto;padding:5px 9px;border:1px solid #cbd5e1;border-radius:999px;
+  background:#fff;color:#475569;font-size:10px;font-weight:900;
+}
+.edm-release-table-wrap{
+  overflow-x:auto;border:1px solid #cbd5e1;border-radius:12px;background:#fff;
+}
+.edm-release-table{
+  width:100%;min-width:850px;border-collapse:separate;border-spacing:0;
+  text-align:right;font-size:11px;
+}
+.edm-release-table th{
+  padding:10px 9px;background:#eaf1f8;color:#1e3a52;
+  border-bottom:1px solid #cbd5e1;font-weight:950;white-space:nowrap;
+}
+.edm-release-table td{
+  padding:9px;border-bottom:1px solid #e2e8f0;vertical-align:middle;color:#243b53;
+}
+.edm-release-table tr:last-child td{border-bottom:0}
+.edm-release-table td:first-child{font-weight:900;min-width:155px}
+.edm-release-table td:nth-child(2){white-space:nowrap;font-weight:850}
+.edm-release-date-cell{min-width:145px}
+.edm-release-table input[type="date"]{
+  width:100%;min-width:132px;padding:7px 8px;border:1px solid #94a3b8;
+  border-radius:8px;background:#fff;color:#0f172a;font-weight:800;
+}
+.edm-release-status{
+  display:block;margin-top:5px;font-size:9px;font-weight:850;line-height:1.55;
+}
+.edm-release-status.released{color:#047857}
+.edm-release-status.none{color:#64748b}
+.edm-release-status.pending{color:#a16207}
+.edm-release-status.invalid{color:#b91c1c}
+.edm-release-actions{display:flex;gap:5px;flex-wrap:wrap}
+.edm-release-actions button{
+  min-height:32px;padding:6px 9px;border-radius:8px;border:1px solid #0f766e;
+  background:#0f766e;color:#fff;font-size:10px;font-weight:900;cursor:pointer;white-space:nowrap;
+}
+.edm-release-actions button[data-edm-release-none]{
+  border-color:#94a3b8;background:#fff;color:#334155;
+}
+.edm-release-actions button:disabled{opacity:.42;cursor:not-allowed}
+.edm-release-count{white-space:nowrap;font-weight:900;color:#075985!important}
+.edm-release-empty{text-align:center;padding:18px!important;color:#64748b!important}
+body:not(.theme-light) .edm-release-panel{
+  background:#10243a;border-color:#49657f;color:#f1f5f9;
+}
+body:not(.theme-light) .edm-release-heading p{color:#cbd5e1}
+body:not(.theme-light) .edm-release-admin-note{
+  background:#1b344d;border-color:#58738d;color:#e2e8f0;
+}
+body:not(.theme-light) .edm-release-table-wrap{background:#10243a;border-color:#49657f}
+body:not(.theme-light) .edm-release-table th{
+  background:#1b344d;color:#f1f5f9;border-color:#49657f;
+}
+body:not(.theme-light) .edm-release-table td{
+  background:#10243a;color:#e2e8f0;border-color:#334e68;
+}
+body:not(.theme-light) .edm-release-table input[type="date"]{
+  background:#0b192c;border-color:#6b8299;color:#f8fafc;color-scheme:dark;
+}
+body:not(.theme-light) .edm-release-status.released{color:#6ee7b7}
+body:not(.theme-light) .edm-release-status.none{color:#cbd5e1}
+body:not(.theme-light) .edm-release-status.pending{color:#fcd34d}
+body:not(.theme-light) .edm-release-status.invalid{color:#fca5a5}
+body:not(.theme-light) .edm-release-count{color:#7dd3fc!important}
+body:not(.theme-light) .edm-release-actions button[data-edm-release-none]{
+  background:#243e58;border-color:#69819a;color:#f8fafc;
+}
+
+
+/* Shared dialog layers must remain above the fixed distribution manager (z-index: 1200). */
+#modal-confirm,
+#modal-excuse,
+#modal-import-preview,
+#modal-committee,
+#modal-swap,
+#modal-duty-exchange,
+#modal-print-center {
   z-index: 1300 !important;
 }
 
-/* Schedule-aware distribution proposal and approval */
-.edm-proposal-notice,
-.edm-policy-box {
-  margin: 14px 0;
-  padding: 18px;
-  border: 1px solid #93c5fd;
-  border-radius: 20px;
-  background: linear-gradient(135deg, rgba(239,246,255,.98), rgba(236,253,245,.96));
-  color: #102a43;
-  box-shadow: 0 12px 30px rgba(15,23,42,.08);
-}
-.edm-proposal-title {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-.edm-proposal-title h2 {
-  margin: 4px 0;
-  font-size: 1.18rem;
-  font-weight: 950;
-  color: #102a43;
-}
-.edm-proposal-title p:not(.edm-eyebrow) {
-  margin: 0;
-  color: #334e68;
-  font-size: .83rem;
-  font-weight: 650;
-}
-.edm-proposal-state {
-  border-radius: 999px;
-  padding: 7px 12px;
-  color: #7c2d12;
-  background: #ffedd5;
-  border: 1px solid #fdba74;
-  font-size: .75rem;
-  font-weight: 900;
-}
-.edm-proposal-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(112px,1fr));
-  gap: 9px;
-  margin-top: 16px;
-}
-.edm-proposal-kpi {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  border: 1px solid #cbd5e1;
-  border-radius: 14px;
-  background: rgba(255,255,255,.86);
-  padding: 12px;
-  min-width: 0;
-}
-.edm-proposal-kpi strong {
-  color: #0f766e;
-  font-size: 1.24rem;
-  font-weight: 950;
-  font-variant-numeric: tabular-nums;
-}
-.edm-proposal-kpi span {
-  color: #475569;
-  font-size: .72rem;
-  font-weight: 800;
-}
-.edm-proposal-release {
-  margin-top: 15px;
-  border-radius: 14px;
-  border: 1px solid #cbd5e1;
-  background: rgba(255,255,255,.82);
-  padding: 12px;
-}
-.edm-proposal-release-head {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  color: #102a43;
-  font-size: .82rem;
-  font-weight: 900;
-  margin-bottom: 8px;
-}
-.edm-proposal-release-head span {
-  color: #475569;
-  font-size: .72rem;
-}
-.edm-proposal-table-wrap { overflow-x: auto; }
-.edm-proposal-release table { width: 100%; min-width: 520px; border-collapse: collapse; }
-.edm-proposal-release th,
-.edm-proposal-release td {
-  text-align: right;
-  padding: 8px 9px;
-  border-bottom: 1px solid #e2e8f0;
-  font-size: .73rem;
-  color: #243b53;
-}
-.edm-proposal-release th { color: #0f766e; font-weight: 950; background: #f8fafc; }
-.edm-proposal-safe,
-.edm-proposal-warning {
-  margin: 10px 0 0;
-  padding: 9px 11px;
-  border-radius: 11px;
-  font-size: .76rem;
-  font-weight: 850;
-}
-.edm-proposal-safe { background: #dcfce7; color: #166534; }
-.edm-proposal-warning { background: #fee2e2; color: #991b1b; }
-.edm-proposal-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 15px;
-}
-.edm-proposal-actions button {
-  min-height: 42px;
-  border-radius: 12px;
-  padding: 9px 15px;
-  font-size: .8rem;
-  font-weight: 900;
-  cursor: pointer;
-}
-#edm-proposal-approve {
-  color: #fff;
-  background: #047857;
-  border: 1px solid #047857;
-}
-#edm-proposal-approve:disabled {
-  color: #64748b;
-  background: #e2e8f0;
-  border-color: #cbd5e1;
-  cursor: not-allowed;
-}
-#edm-proposal-discard {
-  color: #334155;
-  background: #fff;
-  border: 1px solid #cbd5e1;
-}
-.edm-policy-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  background: #f8fafc;
-  border-color: #cbd5e1;
-  box-shadow: none;
-}
-.edm-policy-box > div strong { color: #102a43; font-weight: 950; }
-.edm-policy-box > div p { color: #64748b; font-size: .72rem; font-weight: 650; margin: 3px 0 0; }
-.edm-policy-control {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: #243b53;
-  font-size: .76rem;
-  font-weight: 800;
-}
-.edm-policy-control input[type="checkbox"] { width: 17px; height: 17px; accent-color: #0f766e; }
-.edm-policy-control select {
-  min-height: 38px;
-  max-width: 220px;
-  border: 1px solid #94a3b8;
-  border-radius: 10px;
-  background: #fff;
-  color: #0f172a;
-  padding: 6px 9px;
-  font: inherit;
-}
-.edm-additional-standby {
-  margin-top: 9px;
-  border-top: 1px dashed #cbd5e1;
-  padding-top: 8px;
-}
-.edm-additional-standby strong { color: #0369a1; font-size: .72rem; font-weight: 900; }
-.edm-additional-standby p { color: #334e68; font-size: .73rem; margin: 4px 0; }
-.edm-additional-standby small { color: #64748b; font-size: .66rem; }
-@media (max-width: 640px) {
-  .edm-proposal-notice, .edm-policy-box { padding: 13px; border-radius: 16px; }
-  .edm-proposal-title h2 { font-size: 1rem; }
-  .edm-policy-box { align-items: stretch; }
-  .edm-policy-control { justify-content: space-between; }
-  .edm-proposal-actions { display: grid; grid-template-columns: 1fr; }
-  .edm-proposal-actions button { width: 100%; }
-}
 
-.edm-policy-details {
-  flex-basis: 100%;
-  border-top: 1px solid #cbd5e1;
-  padding-top: 12px;
-  margin-top: 5px;
-}
-.edm-policy-details > summary {
-  color: #0f766e;
-  font-size: .8rem;
-  font-weight: 950;
-  cursor: pointer;
-  padding: 5px 0;
-}
-.edm-policy-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(230px,1fr));
-  gap: 10px;
-  margin-top: 12px;
-}
-.edm-policy-grid label {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  color: #334e68;
-  font-size: .72rem;
-  font-weight: 850;
-}
-.edm-policy-grid input {
-  width: 100%;
-  min-height: 38px;
-  border: 1px solid #94a3b8;
-  border-radius: 10px;
-  background: #fff;
-  color: #0f172a;
-  padding: 7px 10px;
-  font: inherit;
-}
-.edm-policy-details > p {
-  color: #64748b;
-  font-size: .7rem;
-  margin: 9px 0 0;
-}
-
-.teacher-stage-scope-list{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:5px;
-  flex-wrap:wrap;
-  min-width:108px;
-}
-.teacher-stage-scope{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:3px;
-  min-width:26px;
-  min-height:26px;
-  padding:3px 5px;
-  border:1px solid #cbd5e1;
-  border-radius:8px;
-  background:#f8fafc;
-  color:#334155;
-  font-size:10px;
-  font-weight:900;
-  cursor:pointer;
-}
-.teacher-stage-scope input{
-  width:12px;
-  height:12px;
-  margin:0;
-  accent-color:#0f766e;
-}
-.teacher-stage-scope:has(input:checked){
-  border-color:#0f766e;
-  background:#ccfbf1;
-  color:#115e59;
-}
-@media(max-width:640px){
-  .teacher-stage-scope-list{min-width:90px;gap:3px}
-  .teacher-stage-scope{min-width:23px;padding:2px}
+/* Global dialogs opened from the distribution manager must overlay its fixed z-index 1200 layer. */
+#modal-confirm,
+#modal-excuse,
+#modal-import-preview,
+#modal-committee,
+#modal-swap,
+#modal-duty-exchange,
+#modal-print-center {
+  z-index: 1300 !important;
 }

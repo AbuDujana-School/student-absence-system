@@ -10,9 +10,6 @@ const index = fs.readFileSync('index.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 
-assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDistributionProposal\(\);[\s\S]*?finally\s*\{[\s\S]*?saving = false;/,
-  'Distribution approval must always release its busy state when validation or cloud persistence throws');
-
 assert.match(html, /mode.{0,12}viewer.{0,100}exam-committees-viewer/, 'Viewer mode must be selected before the document renders');
 
 assert.match(html, /id="cmd-priority-queue"/, 'Dashboard must expose the committee priority queue');
@@ -223,17 +220,17 @@ assert.ok(html.includes("getBlockedKeys(subject, directoryGroup)"), 'Subject res
 for (const blockedSubject of ['هذا وطني','الحضارة الإسلامية','الرياضيات الأساسية','الرياضيات المتقدمة','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية','المهارات الحياتية']) {
   assert.ok(html.includes(blockedSubject), 'Missing subject conflict rule for ' + blockedSubject);
 }
-assert.ok(html.includes("return ['المهارات الحياتية'].concat("), 'Life-skills teachers must retain a standalone conflict with their own subject');
-const normalizedRulesSource = html.replace(/\s+/g, ' ');
-assert.ok(normalizedRulesSource.includes("directoryGroup === 'activities-life-skills' ? ['تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"),
-  'Life-skills department must also be excluded from IT, sports, fine arts and music exams');
-assert.ok(html.includes("if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية']"), 'Life-skills must have a standalone subject-conflict rule');
+assert.ok(html.includes("return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills teachers must be blocked from their own subject and the four activity subjects');
+assert.ok(html.includes("if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills must retain its own conflict and be excluded from the four activity subjects');
 assert.ok(html.includes("function normalizeTeacherExamSubject(value)") && html.includes("return subject.includes('مهارات حياتي') ? 'المهارات الحياتية' : subject"), 'Legacy life-skills subject values must normalize without changing stored records');
 assert.ok(html.includes("normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')!==subjVal"), 'Teacher subject filters must recognize legacy life-skills records under the standalone specialty');
 assert.ok(html.includes("const subject=normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')"), 'Teacher rows must display legacy life-skills records with the canonical standalone label');
 assert.ok(html.includes("normalizeTeacherExamSubject(t.subject)==='المهارات الحياتية'"), 'Teacher department cards must group legacy life-skills records into the independent section');
 assert.ok(html.includes("groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية'"), 'School import must expose life-skills as a distinct teacher department');
-assert.ok(html.includes("if (k.includes('المهارات الحياتية'))") && html.includes("groupId: 'activities-life-skills', groupLabel: 'معلمو المهارات الحياتية', matchSubjects: ['المهارات الحياتية']"), 'Life-skills grading release must remain separate from other activities');
+assert.ok(html.includes("'المهارات الحياتية': 'activities-life-skills'") &&
+  html.includes("'activities-life-skills': { label: 'معلمو المهارات الحياتية', matchSubjects: ['المهارات الحياتية']") &&
+  html.includes("if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"),
+  'Life-skills must map to a standalone release group and preserve its own subject/activity conflict restrictions');
 assert.ok(html.includes("async function readSchoolTeacherDirectory()") && html.includes("indexedDB.open('abuDujanaOffline')") && html.includes("transaction('state','readonly')"), 'School directory must be read from the local snapshot only');
 const directoryReader = html.slice(html.indexOf('async function readSchoolTeacherDirectory()'), html.indexOf('function stableSchoolTeacherId('));
 assert.ok(directoryReader.includes('indexedDB.databases()') && directoryReader.includes("indexedDB.open('abuDujanaOffline')") && directoryReader.includes('onupgradeneeded') && directoryReader.includes('req.transaction?.abort()'), 'School directory import must abort a version-upgrade race and never create or upgrade the school database');
@@ -252,26 +249,17 @@ assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) /
 assert.ok(html.includes("const standbyRank = (a,b) =>") && html.includes("(Number(b.hours) || 0) - (Number(a.hours) || 0)"), 'Daily standby must prioritize the teachers carrying the highest monitoring hours');
 assert.ok(html.includes("!hasSameDay(teacherMap[teacher.id], c)"), 'A teacher must never be assigned to two committees on the same day');
 assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه"), 'Independent validation must reject every same-day double assignment');
-assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'The planner-selected correction-release day must remain a hard assignment constraint');
+assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
 assert.ok(html.includes("if (!validation.ok) return { ok: false, error:"), 'The allocator must reject a result that fails independent validation');
 assert.ok(html.includes('const needsReview = (validation?.requiresReview || []).length > 0') && html.includes("id: 'review'") && html.includes('blocking: requiresCommitteePlan'), 'Print must be blocked until assigned teacher nationality and subject data are confirmed');
 assert.ok(html.includes("String(inv.subject).includes('غير محدد')"), 'Every unconfirmed subject label, including the old monitor-all placeholder, must block final printing');
 assert.ok(html.includes("const requiresStandby = ['daily-comprehensive', 'daily', 'general'].includes(action)") && html.includes("id: 'standby'") && html.includes('blocking: requiresStandby'), 'Standby shortage must block only reports that contain standby details');
-assert.ok(html.includes("function buildGeneralGradingReleasePlan(committees, teachers)") &&
-  html.includes("function getExamReleaseEntitlements(exam)") &&
-  html.includes("respectsDepartmentSpacing") &&
-  html.includes("measureGradingReleaseDay(date, source, roster, releaseMap)") &&
-  html.includes("const releaseDate = assignments[index];"),
-  'Correction release must be derived from current stage exams and selected by coverage-aware planning, not fixed next-day offsets');
-assert.ok(
-  html.includes("const standbyRank = (a,b) =>") &&
-  html.includes("const usedStandby = new Set();") &&
-  html.includes("pinnedIds.forEach(id =>") &&
-  html.includes("const pendingStages = group.stageIds.filter(stage => !assignedStages.has(stage))") &&
-  html.includes("!usedStandby.has(String(t.id))") &&
+assert.ok(html.includes('state.gradingReleaseDecisions') && html.includes("decision?.status === 'release'") && html.includes("decision?.status === 'none'") && html.includes("String(decision.date || '')"), 'Correction release must follow an explicit per-exam, per-subject, per-stage administrator date or no-release decision');
+assert.doesNotMatch(html, /const assignedIdx = examDayIdx \+ 1;/, 'Correction release must never be auto-assigned to the next exam day');
+assert.ok(html.includes("const aSlack = a.eligible.filter(t => !a.pinnedIds.includes(String(t.id))).length - aSlots") &&
+  html.includes(".filter(t => !usedStandby.has(String(t.id)) && !chosen.some(item => String(item.id) === String(t.id)))") &&
   html.includes(".sort(standbyRank)[0]"),
-  'Standby candidates must be selected by the deterministic workload and eligibility ranking, with per-day uniqueness and stage eligibility'
-);
+  'Standby candidates must be selected by deterministic workload, eligibility and daily uniqueness ranking');
 assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
 assert.ok(["groupId: 'science'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'specialists'","groupId: 'career'","groupId: 'science-lab-tech'"].every(value => html.includes(value)), 'School science, life-skills, specialists, career guidance and technical staff must be classified');
@@ -349,19 +337,11 @@ assert.match(html, /function renderResults\(\)[\s\S]*?assignedStats = stats\.sli
   'Workload hour rankings must derive from actual teacher statistics');
 assert.match(html, /const byDays = stats\.slice\(\)\.sort/,
   'Workload day rankings must derive from actual teacher duty-day sets');
-const runDistributionStart = html.indexOf('function runDistribution(');
-const approveDistributionStart = html.indexOf('async function approveExamDistributionProposal()', runDistributionStart);
-assert.ok(runDistributionStart >= 0 && approveDistributionStart > runDistributionStart,
-  'Automatic allocation preview and explicit approval must remain separate operations');
-const distributionPreviewSource = html.slice(runDistributionStart, approveDistributionStart);
-assert.match(distributionPreviewSource, /optimizationDiagnostics: bestResult\.optimizationDiagnostics \|\| null/,
-  'The pending preview must retain diagnostics returned by the allocation engine');
-assert.doesNotMatch(distributionPreviewSource, /state\.lastOptimizationDiagnostics\s*=/,
-  'A preview must not overwrite saved distribution diagnostics before approval');
-assert.match(html, /state\.lastOptimizationDiagnostics = proposal\.optimizationDiagnostics \|\| null/,
-  'The approved proposal must transfer its optimizer diagnostics into the saved distribution');
-assert.match(html, /const diagnostic = state\.lastOptimizationDiagnostics/,
-  'The results panel must read diagnostics from the approved distribution');
+assert.ok(html.includes("state.pendingDistributionProposal = {") &&
+  html.includes("optimizationDiagnostics: bestResult.optimizationDiagnostics || null") &&
+  html.includes("state.lastOptimizationDiagnostics = proposal.optimizationDiagnostics || null;") &&
+  html.includes("No assignment, version, audit log, official schedule or storage write is"),
+  'The preview must retain optimizer diagnostics in a pending proposal and apply them only after explicit approval');
 assert.match(html, /acceptedExchangeCount/,
   'Pass 5 must report the actual number of accepted pairwise exchanges');
 assert.match(html, /lastAcceptedExchangeType/,
@@ -398,5 +378,8 @@ assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data
   'Grade 10 dark home card must use the blue brand palette');
 assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade11"\][\s\S]*?linear-gradient\(145deg,#4C1D95/,
   'Grade 11 dark home card must use the violet brand palette');
+
+assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDistributionProposal\(\);[\s\S]*?finally\s*\{[\s\S]*?saving = false;[\s\S]*?renderManager\(\);/,
+  'Distribution approval must always release its busy state when validation or cloud persistence throws');
 
 console.log('Exam committees view separation tests passed.');

@@ -74,7 +74,7 @@ assert.doesNotMatch(
 );
 assert.match(
   html,
-  /save\(options = \{\}\)\s*\{\s*if\s*\(!examCloudAccess\s*\|\|\s*examCloudAccess\.canManage\s*!==\s*true\s*\|\|\s*examCloudConflict\)\s*return false;/,
+  /save\(\)\s*\{\s*if\s*\(!examCloudAccess\s*\|\|\s*examCloudAccess\.canManage\s*!==\s*true\s*\|\|\s*examCloudConflict\)\s*return false;/,
   'Local/cloud persistence must remain blocked unless the user has explicit manager access'
 );
 
@@ -91,7 +91,12 @@ assert.match(
 assert.match(
   guard,
   /querySelectorAll\(['"]#tab-grading-release input,#tab-grading-release select,#tab-grading-release textarea,#tab-grading-release button['"]\)/,
-  'Read-only mode must separately disable correction-release workspace controls'
+  'Read-only mode must disable every correction-release editor control'
+);
+assert.match(
+  html,
+  /'#nav-exam-grading-release','\[data-tab="grading-release"\]'/,
+  'The capture-phase guard must block opening correction-release management for read-only users'
 );
 
 console.log('Exam Control read-only interaction regression tests passed.');

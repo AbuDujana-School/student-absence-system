@@ -115,7 +115,7 @@ function renderResults() {
   const heatmapRoot = document.getElementById('results-heatmap-grid');
   if (heatmapRoot) {
     const dates = [...new Set(committees.map(item => item.date))].sort();
-    const head = '<thead><tr><th>المعلم</th>' + dates.map(date => '<th dir="ltr">' + SecurityUtils.escapeHtml(String(date || '').slice(5)) + '</th>').join('') + '</tr></thead>';
+    const head = '<thead><tr><th>المعلم</th>' + dates.map(date => '<th dir="ltr">' + SecurityUtils.escapeHtml(date.slice(5)) + '</th>').join('') + '</tr></thead>';
     const body = stats.map(teacher => {
       const dutyDates = new Set((teacher.slots || []).map(slot => slot.date));
       return '<tr><td>' + SecurityUtils.escapeHtml(teacher.name || teacher.fullName || '') + '</td>' +
@@ -140,7 +140,7 @@ function renderDailySummary(committees) {
     const required = Number(state.standbyRequirementByDate?.[date] || 0);
     const deficit = periods.some(period => period.teachers.length < period.required);
     const periodHtml = periods.map(period => `
-      <div class="mt-1 rounded-lg border border-amber-100 bg-white/80 px-2 py-1.5" data-standby-period-key="${SecurityUtils.escapeHtml(period.key)}" data-standby-stages="${SecurityUtils.escapeHtml(period.stageIds.join('|'))}">
+      <div class="mt-1 rounded-lg border border-amber-100 bg-white/80 px-2 py-1.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <strong class="text-[10px] text-slate-700">${SecurityUtils.escapeHtml(period.label)} — ${period.teachers.length} / ${period.required} احتياط (مراحل نشطة: ${period.stageIds.length})</strong>
         </div>
@@ -265,14 +265,15 @@ function renderFilteredTables() {
 
   const allT = [...state.teachers.omani, ...state.teachers.expat];
   document.getElementById('tbody-grading').innerHTML = (state.gradingReleaseSchedule || []).map(row => {
-    const count = allT.filter(t => row.matchSubjects.includes(t.subject)).length;
+    const count = Number.isFinite(Number(row.teacherCount)) ? Number(row.teacherCount) : 0;
     return `
       <tr class="hover:bg-slate-50">
-        <td class="p-2.5 border border-slate-200 font-extrabold text-teal-800">${SecurityUtils.escapeHtml(row.releaseDateLabel)}</td>
-        <td class="p-2.5 border border-slate-200 font-bold text-slate-800">${SecurityUtils.escapeHtml(row.groupLabel)}</td>
-        <td class="p-2.5 border border-slate-200">تفريغ لتصحيح: <strong>${SecurityUtils.escapeHtml(row.examLabel)}</strong></td>
-        <td class="p-2.5 border border-slate-200 text-slate-600">${SecurityUtils.escapeHtml(row.examDateLabel)}</td>
+        <td class="p-2.5 border border-slate-200 font-bold text-slate-800">${SecurityUtils.escapeHtml(row.subjectLabel || row.examLabel || '—')}</td>
+        <td class="p-2.5 border border-slate-200">${SecurityUtils.escapeHtml(row.stageLabel || row.stageId || '—')}</td>
+        <td class="p-2.5 border border-slate-200 text-slate-600">${SecurityUtils.escapeHtml(row.examDateLabel || row.examDate || '—')}</td>
+        <td class="p-2.5 border border-slate-200 font-extrabold text-teal-800">${SecurityUtils.escapeHtml(row.releaseDateLabel || '—')}</td>
         <td class="p-2.5 border border-slate-200 text-center font-extrabold text-sky-700">${count} معلم</td>
+        <td class="p-2.5 border border-slate-200 text-xs font-bold">${SecurityUtils.escapeHtml(row.statusLabel || '')}</td>
       </tr>
     `;
   }).join('');

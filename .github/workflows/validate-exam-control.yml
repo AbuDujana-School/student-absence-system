@@ -190,10 +190,8 @@ jobs:
         run: |
           set -euo pipefail
           npm install --no-save --no-package-lock @playwright/test
-          # Playwright's Debian dependency installer refreshes every configured
-          # APT source. The hosted image's optional Microsoft feed can transiently
-          # return 403 and abort Chromium setup even though Chromium does not use it.
-          # Disable only that unrelated feed for this ephemeral CI runner.
+          # The hosted image may include an unrelated Microsoft APT feed that can
+          # transiently return 403 and abort Playwright's Debian dependency setup.
           for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
             [[ -f "$source" ]] || continue
             if sudo grep -q "packages.microsoft.com" "$source"; then
@@ -202,7 +200,7 @@ jobs:
           done
           npx playwright install --with-deps chromium
       - name: Run mocked Exam Control role and persistence tests
-        run: npx playwright test tests/exam_control_browser.spec.cjs --reporter=line
+        run: npx playwright test tests/exam_control_browser.spec.cjs --reporter=line --fully-parallel --workers=2
       - name: Upload Exam Control visual verification screenshots
         if: always()
         uses: actions/upload-artifact@v4

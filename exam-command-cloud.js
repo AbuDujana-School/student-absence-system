@@ -539,7 +539,10 @@ async function bootExamCloud() {
     const scheduleNav = document.getElementById('nav-exam-schedule');
     if (scheduleNav) scheduleNav.classList.toggle('hidden', examCloudAccess?.canManage !== true);
     const gradingReleaseNav = document.getElementById('nav-exam-grading-release');
-    if (gradingReleaseNav) gradingReleaseNav.classList.toggle('hidden', examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE);
+    if (gradingReleaseNav) gradingReleaseNav.classList.toggle(
+      'hidden',
+      !(requestedAdminMode && examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE)
+    );
     const securityNav = document.getElementById('nav-exam-security');
     if (securityNav) securityNav.classList.toggle(
       'hidden',
@@ -554,6 +557,8 @@ async function bootExamCloud() {
       setExamCloudStatus('عرض اللجان • قراءة فقط', 'good');
       return;
     }
+    // Rebuild derived release and standby data even when the cloud snapshot has no assignments yet.
+    recomputeDerivedState();
     renderAll();
     switchTab('home');
     if (new URLSearchParams(location.search).has('securityAction')) {
@@ -802,10 +807,6 @@ function applyExamReadOnlyMode() {
       control.disabled = true;
       control.setAttribute('aria-disabled', 'true');
     });
-    document.querySelectorAll('#tab-grading-release input,#tab-grading-release select,#tab-grading-release textarea,#tab-grading-release button').forEach(control => {
-      control.disabled = true;
-      control.setAttribute('aria-disabled', 'true');
-    });
     document.querySelectorAll('#tab-stage [data-g11-all],#tab-stage [data-g11-none],#tab-stage [data-g11-track-all]').forEach(control => {
       control.disabled = true;
       control.setAttribute('aria-disabled', 'true');
@@ -821,6 +822,10 @@ function applyExamReadOnlyMode() {
       control.setAttribute('aria-disabled', 'true');
     });
     document.querySelectorAll('#tab-schedule input,#tab-schedule select,#tab-schedule textarea,#tab-schedule button').forEach(control => {
+      control.disabled = true;
+      control.setAttribute('aria-disabled', 'true');
+    });
+    document.querySelectorAll('#tab-grading-release input,#tab-grading-release select,#tab-grading-release textarea,#tab-grading-release button').forEach(control => {
       control.disabled = true;
       control.setAttribute('aria-disabled', 'true');
     });
