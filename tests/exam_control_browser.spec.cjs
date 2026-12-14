@@ -8242,6 +8242,14 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   const savedAssignments=saved.payload?.assignments||saved.payload?.state?.assignments;
   expect(Array.isArray(savedAssignments)).toBe(true);
   const coreSaved=savedAssignments.filter(item=>item.stageId!=="grade12");
-  expect(coreSaved).toHaveLength(168);
-  expect(coreSaved.every(item=>item.inv1?.id&&item.inv2?.id&&item.inv1.id!==item.inv2.id)).toBe(true);
+  // The school snapshot also carries unassigned manual placeholders. They must
+  // remain in the saved payload, but they are not monitoring seats and must not
+  // inflate or invalidate the 168 fully assigned committees.
+  const assignedCoreSaved=coreSaved.filter(item=>item.inv1Id&&item.inv2Id);
+  const unassignedCoreSaved=coreSaved.filter(item=>!item.inv1Id&&!item.inv2Id);
+  const partialCoreSaved=coreSaved.filter(item=>Boolean(item.inv1Id)!==Boolean(item.inv2Id));
+  expect(assignedCoreSaved).toHaveLength(168);
+  expect(assignedCoreSaved.every(item=>item.inv1Id!==item.inv2Id)).toBe(true);
+  expect(partialCoreSaved).toHaveLength(0);
+  expect(unassignedCoreSaved.every(item=>String(item.uid||"").startsWith("manual_"))).toBe(true);
 });
