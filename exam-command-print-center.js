@@ -331,8 +331,8 @@
   function matrixHtml() {
     var model = matrixModel();
     var teacherPages = [], dayPages = [];
-    for (var ti=0;ti<model.roster.length;ti+=26) teacherPages.push(model.roster.slice(ti,ti+26));
-    for (var di=0;di<model.dates.length;di+=8) dayPages.push(model.dates.slice(di,di+8));
+    for (var ti=0;ti<model.roster.length;ti+=24) teacherPages.push(model.roster.slice(ti,ti+24));
+    for (var di=0;di<model.dates.length;di+=5) dayPages.push(model.dates.slice(di,di+5));
     if (!teacherPages.length) teacherPages.push([]);
     if (!dayPages.length) dayPages.push([]);
     var totalPages = teacherPages.length * dayPages.length;
