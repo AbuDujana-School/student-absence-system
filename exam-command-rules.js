@@ -890,10 +890,13 @@ const ConstraintValidator = {
     // excluded from the complete science family.
     const isNamedCrossScienceTeacher = ['science-physics','science-chemistry','science-biology'].includes(group) && !!ownScienceSubject;
     const isScienceTeacher = scienceGroups.has(group) || isBroadScienceTeacher || !!ownScienceSubject;
+    const isEnvironmentalScienceTeacher = group === 'science-environmental';
     const scienceBlockedKeys = !isScienceTeacher ? null
       : isNamedCrossScienceTeacher
         ? ['العلوم', ownScienceSubject, 'العلوم البيئية']
-        : scienceKeys;
+        : isEnvironmentalScienceTeacher
+          ? ['العلوم', 'العلوم البيئية']
+          : scienceKeys;
     const custom = state.distributionPolicy?.subjectCompatibility?.[group];
     if (custom && Array.isArray(custom.blockedSubjects)) {
       const customKeys = custom.blockedSubjects.map(value => normalizeTeacherExamSubject(value));
