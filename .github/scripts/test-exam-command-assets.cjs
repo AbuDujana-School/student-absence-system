@@ -24,7 +24,7 @@ const distributionManager = fs.readFileSync('exam-command-distribution-manager.j
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261214-manual-release-2';
+const stylesheetHref = './exam-command.css?v=20261214-modal-layer-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-stage-scope-snapshot-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261214-standby-eligibility-scope-2';
