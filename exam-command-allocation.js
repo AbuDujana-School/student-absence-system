@@ -342,6 +342,7 @@ const AllocationEngine = {
 
       let improved = false;
       for (const cMax of maxT.slots) {
+        if (!cMax.inv1 || !cMax.inv2) continue;
         const isInv1Max = cMax.inv1.id === maxT.id;
         const maxRole = isInv1Max ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cMax, maxRole)) continue;
@@ -363,6 +364,7 @@ const AllocationEngine = {
         }
 
         for (const cMin of minT.slots) {
+          if (!cMin.inv1 || !cMin.inv2) continue;
           const isInv1Min = cMin.inv1.id === minT.id;
           const minRole = isInv1Min ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cMin, minRole)) continue;
@@ -406,6 +408,7 @@ const AllocationEngine = {
       if (lateT.maxDayIdx - earlyT.maxDayIdx <= 1) break;
       let swapped = false;
       for (const cLate of lateT.slots) {
+        if (!cLate.inv1 || !cLate.inv2) continue;
         const lateIsInv1 = cLate.inv1.id === lateT.id;
         const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cLate, lateRole)) continue;
@@ -413,6 +416,7 @@ const AllocationEngine = {
         if (!isBaseEligibleForCommittee(earlyT, cLate)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2?.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
+          if (!cEarly.inv1 || !cEarly.inv2) continue;
           const earlyIsInv1 = cEarly.inv1.id === earlyT.id;
           const earlyRole = earlyIsInv1 ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
