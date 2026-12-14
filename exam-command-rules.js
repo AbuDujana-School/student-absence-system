@@ -15,7 +15,7 @@ function normalizeTeacherExamSubject(value) {
   const raw = String(value || '').normalize('NFKC').trim();
   const token = normalizeArabicExamToken(raw);
   if (!token) return '';
-  if (token.includes('مهارات فردي')) return 'المهارات الفردية';
+  if (token.includes('مهارات') && token.includes('فردي')) return 'المهارات الفردية';
   if (token.includes('مهارات حياتي')) return 'المهارات الحياتية';
   // Legacy combined science labels must be recognized before the word "بيئية"
   // inside that old label is mistaken for the standalone Environmental Science subject.
@@ -46,7 +46,7 @@ function matchSubjectKeyword(raw) {
   if (s.includes('علوم')) return 'العلوم';
   if (s.includes('جغراف')) return 'الجغرافيا الاقتصادية';
   if (s.includes('تاريخ')) return 'التاريخ';
-  if (s.includes('مهارات فردي')) return 'المهارات الفردية';
+  if (s.includes('مهارات') && s.includes('فردي')) return 'المهارات الفردية';
   if (s.includes('مهارات حياتي')) return 'المهارات الحياتية';
   if (s.includes('تقن') || s.includes('حاسوب')) return 'تقنية المعلومات';
   if (s.includes('رياضة')) return 'الرياضة المدرسية';
@@ -1131,7 +1131,7 @@ function classifySchoolDepartment(raw) {
   if (/علوم/.test(v)) return { groupId: 'science-unclassified', groupLabel: 'معلمو العلوم — بحاجة لتحديد التخصص', subject: 'غير محدد (يلزم تحديد التخصص)' };
   if (/دراس|وطني|تاريخ|جغراف|حضار/.test(v)) return { groupId: 'social', groupLabel: 'معلمو الدراسات الاجتماعية', subject: 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' };
   if (/رياضيات/.test(v)) return { groupId: 'math', groupLabel: 'معلمو الرياضيات', subject: 'الرياضيات' };
-  if (/مهارات فردي/.test(v)) return { groupId: 'activities-individual-skills', groupLabel: 'قسم المهارات الفردية', subject: 'المهارات الفردية' };
+  if (v.includes('مهارات') && v.includes('فردي')) return { groupId: 'activities-individual-skills', groupLabel: 'قسم المهارات الفردية', subject: 'المهارات الفردية' };
   if (/مهارات حياتي/.test(v)) return { groupId: 'activities-life-skills', groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية' };
   if (/رياضة/.test(v)) return { groupId: 'activities-sports', groupLabel: 'معلمو الرياضة المدرسية', subject: 'الرياضة المدرسية' };
   if (/فنون/.test(v)) return { groupId: 'activities-arts', groupLabel: 'معلمو الفنون التشكيلية', subject: 'الفنون التشكيلية' };
