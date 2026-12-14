@@ -6017,17 +6017,22 @@ test("correction release is chosen independently for each subject and stage", as
       : [];
 
     const invalidDateRejected = (() => {
+      const isAccepted = date => {
+        state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date };
+        const selectedPlan = ConstraintValidator.buildReleaseMap(source, roster);
+        state.gradingReleaseSchedule = selectedPlan.scheduleRows;
+        return selectedPlan.scheduleRows.find(row => row.key === mathBasic.key)?.status === "released" &&
+          ConstraintValidator.isGradingReleaseDay(math11, date, selectedPlan.releaseMap);
+      };
       const isRejected = date => {
         state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date };
-        const invalid = ConstraintValidator.buildReleaseMap(source, roster);
-        state.gradingReleaseSchedule = invalid.scheduleRows;
-        return invalid.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid" &&
-          !ConstraintValidator.isGradingReleaseDay(math11, date, invalid.releaseMap);
+        const selectedPlan = ConstraintValidator.buildReleaseMap(source, roster);
+        return selectedPlan.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid";
       };
-      return isRejected("2032/05/10") && // only two complete working days: reject
-        !isRejected("2032/05/13") && // later dates remain valid; manager may postpone
-        isRejected("2032/05/14") && // Friday
-        isRejected("2032/05/15"); // Saturday
+      return isAccepted("2026/12/22") && // next-day date is explicitly allowed by the manager
+        isAccepted("2032/05/10") && // fewer than three working days
+        isAccepted("2032/05/14") && // weekend date is a manager decision too
+        isRejected("2032/02/30"); // malformed calendar date remains invalid
     })();
 
     const coverageOptimization = (() => {
