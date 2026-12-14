@@ -228,11 +228,14 @@
     if (typeof showToast === 'function') showToast(message, tone || 'warning');
     else if (root.console && root.console.warn) root.console.warn(message);
   }
-  function accessGate(kind) {
-    var authenticatedViewer = typeof EXAM_COMMITTEES_VIEWER_MODE !== 'undefined' &&
+  function isAuthenticatedViewer() {
+    return typeof EXAM_COMMITTEES_VIEWER_MODE !== 'undefined' &&
       EXAM_COMMITTEES_VIEWER_MODE === true && typeof state !== 'undefined' && !!state &&
       !document.body.classList.contains('exam-booting') &&
       !document.body.classList.contains('exam-access-denied');
+  }
+  function accessGate(kind) {
+    var authenticatedViewer = isAuthenticatedViewer();
     if (typeof state === 'undefined' || !state ||
         ((typeof examCloudAccess === 'undefined' || !examCloudAccess) && !authenticatedViewer)) {
       return { ok:false, message:'لم تكتمل مصادقة الكنترول. افتح قسم الاختبارات بعد تسجيل الدخول.' };
@@ -488,6 +491,7 @@
   }
   function reservePages(date,scope,title) {
     var model = signatureModel(date,scope), pages = [];
+    if (!model.standby.length) return '';
     for (var i=0;i<model.standby.length;i+=14) pages.push(model.standby.slice(i,i+14));
     if (!pages.length) pages.push([]);
     return pages.map(function (chunk,page) {
@@ -899,9 +903,10 @@
     if (dates.includes(current)) select.value = current;
   }
   function openSharedCenter() {
-    // Opening the center is read-only. Each print action independently enforces accessGate().
+    // Opening is read-only. The same authenticated viewer condition used by
+    // the print gate allows access without granting save or edit capabilities.
     if (typeof state === 'undefined' || !state ||
-        typeof examCloudAccess === 'undefined' || !examCloudAccess ||
+        ((typeof examCloudAccess === 'undefined' || !examCloudAccess) && !isAuthenticatedViewer()) ||
         document.body.classList.contains('exam-booting') ||
         document.body.classList.contains('exam-access-denied')) {
       notify('لا يمكن فتح مركز الطباعة قبل اكتمال التحقق من صلاحية عرض الاختبارات.');
@@ -969,7 +974,7 @@
       var tryOpen = function () {
         if (requested && !document.body.classList.contains('exam-booting') &&
             !document.body.classList.contains('exam-access-denied') &&
-            typeof examCloudAccess !== 'undefined' && !!examCloudAccess) {
+            ((typeof examCloudAccess !== 'undefined' && !!examCloudAccess) || isAuthenticatedViewer())) {
           requested = false;
           openSharedCenter();
           return true;
