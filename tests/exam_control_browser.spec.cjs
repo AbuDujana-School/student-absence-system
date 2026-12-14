@@ -3513,6 +3513,36 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   ).at(-1).payload;
   expect(saved.assignments).toHaveLength(203);
 
+  // Measure grade rotation and pair repetition from the produced assignment set.
+  const stageLoadByTeacher = new Map();
+  const pairFrequency = new Map();
+  for (const assignment of saved.assignments) {
+    const examId = assignment.uid.slice(0, assignment.uid.lastIndexOf("_c"));
+    const scheduledExam = saved.examSchedule.find(exam => exam.id === examId);
+    const stageId = scheduledExam?.stageId || scheduledExam?.grade;
+    for (const teacherId of [assignment.inv1Id, assignment.inv2Id]) {
+      if (!stageLoadByTeacher.has(teacherId)) stageLoadByTeacher.set(teacherId, { grade9: 0, grade10: 0, grade11: 0, total: 0 });
+      const load = stageLoadByTeacher.get(teacherId);
+      if (stageId === "grade9") load.grade9++;
+      else if (stageId === "grade10") load.grade10++;
+      else if (stageId === "grade11") load.grade11++;
+      load.total++;
+    }
+    const pairKey = [assignment.inv1Id, assignment.inv2Id].sort().join("|");
+    pairFrequency.set(pairKey, (pairFrequency.get(pairKey) || 0) + 1);
+  }
+  const stageLoads = [...stageLoadByTeacher.values()];
+  const repeatPairs = [...pairFrequency.values()].filter(count => count > 1);
+  console.log("[allocation-diversity] " + JSON.stringify({
+    teachers: stageLoads.length,
+    grade9Max: Math.max(...stageLoads.map(load => load.grade9)),
+    grade10Max: Math.max(...stageLoads.map(load => load.grade10)),
+    grade11Max: Math.max(...stageLoads.map(load => load.grade11)),
+    minimumDistinctGrades: Math.min(...stageLoads.map(load => Number(load.grade9 > 0) + Number(load.grade10 > 0) + Number(load.grade11 > 0))),
+    maximumRepeatedPairCount: Math.max(0, ...pairFrequency.values()),
+    repeatedPairCount: repeatPairs.length
+  }));
+
   const byTeacherAndDate = new Set();
   const assignedTeacherIds = new Set();
   for (const assignment of saved.assignments) {
