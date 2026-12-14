@@ -957,6 +957,12 @@
   function initialize() {
     if (initialized) return;
     initialized = true;
+    // The legacy modal lives inside the manager shell, which is hidden in viewer mode.
+    // Move the same node to body so the authenticated read-only viewer can open it.
+    var sharedModal = document.getElementById('modal-print-center');
+    if (sharedModal && sharedModal.parentElement !== document.body) {
+      document.body.appendChild(sharedModal);
+    }
     injectCenter();
     refreshDateOptions();
     // Use delegated handling because the viewer header is re-rendered after cloud hydration.
