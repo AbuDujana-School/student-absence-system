@@ -3303,6 +3303,13 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
     const blockedTeacherId = blockedByExam[examId];
     expect([assignment.inv1Id, assignment.inv2Id]).not.toContain(blockedTeacherId);
   }
+  const lifeSkillsConflicts = await page.evaluate(() => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "family-life-skills");
+    const subjects = ["المهارات الحياتية", "تقنية المعلومات", "الرياضة المدرسية", "الفنون التشكيلية", "المهارات الموسيقية"];
+    return subjects.map(subject => ConstraintValidator.isSubjectConflict(teacher, { subjKeys: [subject] }));
+  });
+  expect(lifeSkillsConflicts).toEqual([true, true, true, true, true]);
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   await expect(dayCard).toHaveCount(1);
