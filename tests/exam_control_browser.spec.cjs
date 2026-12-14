@@ -5578,6 +5578,10 @@ test("correction release is chosen independently for each subject and stage", as
       engineModules: ["ScheduleAnalyzer","SubjectCompatibility","GradingReleasePlanner","CommitteeAllocator","StandbyAllocator","FairnessOptimizer","ConflictValidator","DistributionReporter"]
         .every(name => typeof window.ExamDistributionEngine?.[name] === "object"),
       noUnselectedManualRelease: !ConstraintValidator.isGradingReleaseDay(math11, "2032/05/10", noDecision.releaseMap),
+      workingDayOffsets: getSchoolWorkingDayOffset("2032/05/05", "2032/05/06") === 1 &&
+        getSchoolWorkingDayOffset("2032/05/05", "2032/05/11") === 4 &&
+        getSchoolWorkingDayOffset("2032/05/05", "2032/05/12") === 5 &&
+        getSchoolWorkingDayOffset("2032/05/05", "2032/05/15") === null,
       fixedBiologyDates: biology9?.status === "released" && biology9.releaseDate === "2032/05/02" &&
         biology10?.status === "released" && biology10.releaseDate === "2032/05/03",
       separateArabicStages: !!arabic9Row && [
@@ -5620,6 +5624,7 @@ test("correction release is chosen independently for each subject and stage", as
 
   expect(result.engineModules).toBe(true);
   expect(result.noUnselectedManualRelease).toBe(true);
+  expect(result.workingDayOffsets).toBe(true);
   expect(result.fixedBiologyDates).toBe(true);
   expect(result.compatibility.historyIsProtected).toBe(true);
   expect(result.compatibility.geographyIsProtected).toBe(true);
