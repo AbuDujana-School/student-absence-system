@@ -674,7 +674,7 @@ function teacherServesReleaseStage(teacherObj, stageId) {
   });
 }
 // School correction releases may be scheduled only on working days (Sunday–Thursday).
-// The returned offset is the number of working days after the exam; weekends are not counted.
+// Offset counts complete working days strictly after the exam and before the release date.
 function getSchoolWorkingDayOffset(examDate, releaseDate) {
   const parse = value => {
     const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(String(value || '').trim().replace(/-/g, '/'));
@@ -690,8 +690,10 @@ function getSchoolWorkingDayOffset(examDate, releaseDate) {
   if (start === null || end === null || end <= start) return null;
   const endDay = new Date(end).getUTCDay();
   if (endDay === 5 || endDay === 6) return null;
+  // Count only complete working days strictly between the exam and release.
+  // The release date itself must be the next working day after the required wait.
   let offset = 0;
-  for (let stamp = start + 86400000; stamp <= end; stamp += 86400000) {
+  for (let stamp = start + 86400000; stamp < end; stamp += 86400000) {
     const weekday = new Date(stamp).getUTCDay();
     if (weekday >= 0 && weekday <= 4) offset++;
   }
@@ -706,14 +708,16 @@ function getSchoolWorkingDayDate(examDate, offset = 3) {
   const parsed = new Date(start);
   if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 ||
       parsed.getUTCDate() !== day) return '';
-  let remaining = Number(offset);
-  for (let stamp = start + 86400000; remaining > 0; stamp += 86400000) {
+  let completedDays = 0;
+  for (let stamp = start + 86400000; ; stamp += 86400000) {
     const weekday = new Date(stamp).getUTCDay();
-    if (weekday >= 0 && weekday <= 4) remaining--;
-    if (remaining === 0) {
-      const result = new Date(stamp);
-      return [result.getUTCFullYear(), String(result.getUTCMonth() + 1).padStart(2, '0'),
-        String(result.getUTCDate()).padStart(2, '0')].join('-');
+    if (weekday >= 0 && weekday <= 4) {
+      if (completedDays === Number(offset)) {
+        const result = new Date(stamp);
+        return [result.getUTCFullYear(), String(result.getUTCMonth() + 1).padStart(2, '0'),
+          String(result.getUTCDate()).padStart(2, '0')].join('-');
+      }
+      completedDays++;
     }
   }
   return '';
