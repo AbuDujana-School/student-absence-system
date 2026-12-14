@@ -216,12 +216,8 @@
       return { ok:false, message:'الطباعة الرسمية غير متاحة من المعاينة المعزولة.' };
     }
     if (state.isDemoMode === true) return { ok:false, message:'البيانات في الوضع التجريبي؛ أوقفنا المستندات الرسمية.' };
-    if (kind !== 'timetable') {
-      if (examCloudPendingPayload || examCloudSaving || examCloudConflict || examCloudLastError) {
-        return { ok:false, message:'توجد تغييرات أو مشكلة مزامنة. أكمل الحفظ السحابي قبل طباعة التكليفات.' };
-      }
-      if (state.distributionDirty === true) return { ok:false, message:'التوزيع تغيّر بعد آخر اعتماد. أعد التوزيع واعتمده قبل الطباعة.' };
-    }
+    // Readiness and synchronization never block official output. The sheets always
+    // reflect the live in-memory schedule, assignments and reserve records as loaded.
     return { ok:true, message:'' };
   }
 
@@ -686,7 +682,8 @@
     if (requested) {
       var tryOpen = function () {
         if (requested && !document.body.classList.contains('exam-booting') &&
-            !document.body.classList.contains('exam-access-denied')) {
+            !document.body.classList.contains('exam-access-denied') &&
+            typeof examCloudAccess !== 'undefined' && !!examCloudAccess) {
           requested = false;
           openSharedCenter();
           return true;
