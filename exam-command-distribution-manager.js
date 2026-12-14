@@ -850,7 +850,13 @@
       renderAll();
       renderManager();
       const shortage = state.coreStandbyPlan?.shortages?.[0];
-      if (!state.distributionDirty) {
+      if (!state.distributionDirty && shortage) {
+        const warning = 'تم اعتماد التوزيع اليدوي وحفظه سحابياً بعد اكتمال اللجان؛ بقي نقص احتياط ' +
+          shortage.label + ' يوم ' + dateLabel(shortage.date) +
+          '. النقص لا يلغي الاعتماد ولا يمنع استكمال مقاعد اللجان أو الطباعة.';
+        setStatus(warning, 'warn');
+        showToast('اعتمد التوزيع اليدوي وحُفظ سحابياً. تنبيه: نقص الاحتياط ظاهر للمراجعة ويمكن استكماله يدوياً.', 'warning');
+      } else if (!state.distributionDirty) {
         setStatus('تم اعتماد التوزيع اليدوي وحفظه سحابياً بعد اكتمال اللجان.', 'good');
         showToast('تم اعتماد التوزيع اليدوي وحفظه سحابياً. لم تُشغّل خوارزمية التوزيع الآلي.', 'success');
       } else if (shortage) {
