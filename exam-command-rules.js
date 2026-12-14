@@ -980,7 +980,7 @@ const ConstraintValidator = {
         );
         if (hasEligibleOpposite && !state.lockedCommittees[c.uid]) {
           // Nationality mixing is a preference only; it must never override workload fairness.
-          warnings.push(`تفضيل تكوين لجنة مختلطة متاح، لكن لا يُقدَّم على عدالة نصاب المراقبة: ${c.committeeLabel}`);
+          warnings.push(`اللجنة غير مختلطة رغم وجود مراقب مؤهل من الفئة المقابلة؛ راجع التوزيع أو التثبيت اليدوي: ${c.committeeLabel}`);
         } else {
           warnings.push(`اللجنة غير مختلطة لعدم توفر مراقب مؤهل من الفئة المقابلة أو لكونها مقفلة: ${c.committeeLabel}`);
         }
