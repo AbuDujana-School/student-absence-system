@@ -359,9 +359,13 @@
         automaticReleaseDateSuggestions.delete(releaseKey);
       }
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
+      // Legacy saved dates can predate the full-three-workday rule. Show the
+      // earliest valid date as an editable suggestion, but never save it implicitly.
       const releaseDateInput = hasPendingDate
         ? String(pendingReleaseDateEdits.get(String(row.key)) || '')
-        : (storedDate || (row.examDate ? getSchoolWorkingDayDate(row.examDate, 3) : expectedReleaseDate));
+        : (row.status === 'invalid' && expectedReleaseDate
+          ? expectedReleaseDate
+          : (storedDate || (row.examDate ? getSchoolWorkingDayDate(row.examDate, 3) : expectedReleaseDate)));
       const tone = row.status === 'released' ? 'released' :
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
@@ -369,12 +373,15 @@
         ? (row.statusLabel || 'لا تفريغ — حسب قرار المدير')
         : (hasPendingDate
           ? 'موعد مقترح أو معدل غير معتمد — راجع التاريخ ثم اعتمد جميع المواعيد أو هذا الصف'
-          : (row.recommendationWarning
-            ? row.recommendationWarning
-            : (useRecommendedDate
-              ? (row.recommendationReason || row.statusLabel || 'الموعد المقترح') +
-                ' — ' + expectedReleaseDate.replace(/-/g, '/')
-              : (row.statusLabel || ''))));
+          : (row.status === 'invalid'
+            ? 'التاريخ المحفوظ (' + (storedDate || '—') + ') غير صالح. عُرض أقرب تاريخ صالح ' +
+              expectedReleaseDate.replace(/-/g, '/') + ' كاقتراح فقط؛ يجب على المدير اعتماده يدوياً.'
+            : (row.recommendationWarning
+              ? row.recommendationWarning
+              : (useRecommendedDate
+                ? (row.recommendationReason || row.statusLabel || 'الموعد المقترح') +
+                  ' — ' + expectedReleaseDate.replace(/-/g, '/')
+                : (row.statusLabel || '')))));
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
