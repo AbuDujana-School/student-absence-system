@@ -437,7 +437,7 @@ const AllocationEngine = {
                     ? Number(eligibleIds.has(lowT.id)) - Number(eligibleIds.has(highT.id))
                     : Number(eligibleIds.has(highT.id)) - Number(eligibleIds.has(lowT.id));
                   const nextCount = currentCount + delta;
-                  if (nextCount < group.stageIds.length) { preservesStandby = false; break; }
+                  if (nextCount < group.requiredStandby) { preservesStandby = false; break; }
                   nextStandbyCounts.push([group.key, nextCount]);
                 }
               }
