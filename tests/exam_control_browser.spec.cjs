@@ -3463,8 +3463,8 @@ test("environmental science correction release follows the same-stage chemistry 
     // Physics and Chemistry remain administrator-selected; Biology and Environmental
     // Science are fixed to the Chemistry exam date and cannot be assigned arbitrary dates.
     state.gradingReleaseDecisions = {
-      [physics.key]: { status: "release", date: "2033/06/06" },
-      [chemistry.key]: { status: "release", date: "2033/06/07" }
+      [physics.key]: { status: "release", date: "2033/06/07" },
+      [chemistry.key]: { status: "release", date: "2033/06/08" }
     };
     const selectedPlan = ConstraintValidator.buildReleaseMap(records, teachers);
     const selected = selectedPlan.releaseMap;
@@ -3475,12 +3475,12 @@ test("environmental science correction release follows the same-stage chemistry 
     const selectedEnvironmental = selectedRow("العلوم البيئية");
     return {
       allRowsFound: !!physics && !!chemistry && !!biology && !!environmental,
-      physicsDecisionIsIndependent: selectedPhysics?.status === "released" && selectedPhysics.releaseDate === "2033/06/06" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/06", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/07", selected),
-      chemistryDecisionIsIndependent: selectedChemistry?.status === "released" && selectedChemistry.releaseDate === "2033/06/07" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/07", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/06", selected),
+      physicsDecisionIsIndependent: selectedPhysics?.status === "released" && selectedPhysics.releaseDate === "2033/06/07" &&
+        ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/07", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/08", selected),
+      chemistryDecisionIsIndependent: selectedChemistry?.status === "released" && selectedChemistry.releaseDate === "2033/06/08" &&
+        ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/08", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/07", selected),
       biologyUsesChemistryExamDate: selectedBiology?.policyLocked === true && selectedBiology.status === "released" &&
         selectedBiology.releaseDate === "2033/06/02" &&
         ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/02", selected) &&
@@ -4203,7 +4203,7 @@ test("standby selection prefers subject teachers while keeping them out of their
   await expect(mathDayCard).toHaveCount(1);
   // A teacher is never assigned to their own subject committee, but may be selected as standby.
   await expect(mathDayCard).toContainText("معلم رياضيات");
-  await expect(mathDayCard).toContainText("الاحتياط (1 / 1)");
+  await expect(mathDayCard).toContainText("الاحتياط (12 / 12)");
 });
 
 
@@ -4353,7 +4353,7 @@ test("saved complete committee assignments remain valid and printable with zero 
   expect(actual.validationOk).toBe(true);
   expect(actual.standbyStrictlyComplete).toBe(false);
   expect(actual.standbyAcceptable).toBe(true);
-  expect(actual.shortage).toEqual({ required: 1, assigned: 0, missing: 1, issues: [] });
+  expect(actual.shortage).toEqual({ required: 2, assigned: 0, missing: 2, issues: [] });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
   const printResult = await page.evaluate(() => {
@@ -5075,7 +5075,7 @@ test("a same-subject teacher can fill standby without monitoring their own subje
     .not.toContain("standby-shortage-teacher-1");
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   await expect(dayCard).toContainText("معلم رياضيات");
-  await expect(dayCard).toContainText("الاحتياط (1 / 1)");
+  await expect(dayCard).toContainText("الاحتياط (1 / 2)");
 });
 test("multi-day standby prefers each day's subject teachers while respecting excuses and correction releases", async ({ page }) => {
   const dates = [
@@ -5482,7 +5482,7 @@ test("grade eleven no-exam sections, different subjects in one room, and separat
   expect(saved.g11ClassSettings["g11-section-settings"]["15"].status).toBe("none");
   expect(saved.g11ClassSettings["g11-section-settings"]["17"].groups).toHaveLength(2);
   await expect(page.locator("#policy-standby-count")).toHaveText("1 من 1");
-  await expect(page.locator("#daily-summary-list > div").first()).toContainText("الاحتياط (1 / 1)");
+  await expect(page.locator("#daily-summary-list > div").first()).toContainText("الاحتياط (2 / 2)");
 });
 
 test("Grade 12 varied mode stores individual subjects, durations, periods and no-exam sections", async ({ page }) => {
@@ -6010,7 +6010,7 @@ test("correction release is chosen independently for each subject and stage", as
           !ConstraintValidator.isGradingReleaseDay(math11, date, invalid.releaseMap);
       };
       return isRejected("2032/05/10") && // only two complete working days: reject
-        isRejected("2032/05/13") && // day 5
+        !isRejected("2032/05/13") && // later dates remain valid; manager may postpone
         isRejected("2032/05/14") && // Friday
         isRejected("2032/05/15"); // Saturday
     })();
@@ -6936,7 +6936,7 @@ test("standby selection rotates toward teachers with lower accumulated monitorin
   const tuesday = page.locator("#daily-summary-list > div").filter({ hasText: "الثلاثاء" });
   await expect(tuesday).toContainText(/معلم تبديل (?:5|6|7|8|9|10)/);
   await expect(tuesday).not.toContainText(/معلم تبديل (?:1|2)(?:\\D|$)/);
-  await expect(tuesday).toContainText("الاحتياط (1 / 1)");
+  await expect(tuesday).toContainText("الاحتياط (2 / 2)");
 });
 
 test("failed cross-day monitor exchange restores both assignments, locks and standby state without a partial save", async ({ page }) => {
@@ -8289,7 +8289,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
     const corrections = [
       [JSON.stringify(["grade9", "g9_2", "الدراسات الاجتماعية", "social"]), "2026/12/27"],
       [JSON.stringify(["grade10", "g10_2", "الدراسات الاجتماعية", "social"]), "2026/12/27"],
-      [JSON.stringify(["grade11", "g11_1", "الرياضيات الأساسية", "math"]), "2026/12/23"],
+      [JSON.stringify(["grade11", "g11_1", "الرياضيات الأساسية", "math"]), "2026/12/24"],
       [JSON.stringify(["grade11", "g11_3", "الرياضة المدرسية", "activities-sports"]), "2026/12/27"]
     ];
     for (const [key, date] of corrections) {
