@@ -271,6 +271,11 @@ assert.ok(approvalSource.includes('localSaved = StorageManager.save();') &&
   approvalSource.includes('if (localSaved !== true)') &&
   approvalSource.includes('لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم'),
   'Distribution approval must roll back when local recovery persistence fails');
+assert.ok(approvalSource.includes('const lockViolations = [];') &&
+  approvalSource.includes('لم يحافظ المقترح على المراقب') &&
+  approvalSource.includes('const missingRosterTeachers = [];') &&
+  approvalSource.includes('const freshTeacherStats = (proposal.teacherStats || []).map'),
+  'Final distribution approval must preserve manual locks, validate teacher roster membership, and rebuild clean standby statistics');
 assert.ok(html.includes('let state = {') && html.includes('const StorageManager = {'),
   'Canonical app state and local persistence serializer must remain in the main application');
 assert.ok(html.includes('bootExamCloud();'),
