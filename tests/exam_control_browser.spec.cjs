@@ -8162,6 +8162,34 @@ test("current school snapshot (65 anonymized teachers, current release decisions
     };
   }, startedAt);
   const status=(await page.locator("#edm-save-status").textContent())?.trim()||"";
+  const failureAudit = await page.evaluate(() => {
+    const committees = getCoreDistributionCommittees(getActiveCommittees());
+    const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
+    const releasePlan = window.ExamDistributionEngine.GradingReleasePlanner.plan(committees, roster);
+    const targets = committees.filter(c => c.date === "2026/12/24" &&
+      Number(c.committeeNum) === 6 && String(c.subject || "").includes("اللغة العربية"));
+    return targets.map(c => {
+      const teachers = roster.map(t => {
+        const reasons = [];
+        if (!teacherServesReleaseStage(t, c.stageId || c.grade)) reasons.push("stage");
+        if (isCoreTeacherUnavailableOnDate(t, c.date)) reasons.push("grade12-or-unavailable");
+        if (ConstraintValidator.isExcused(t, c.date)) reasons.push("excused");
+        if (ConstraintValidator.isSubjectConflict(t, c)) reasons.push("own-subject");
+        if (ConstraintValidator.isGradingReleaseDay(t, c.date, releasePlan.releaseMap)) reasons.push("grading-release");
+        if (isTeacherPinnedAsStandbyOnDate(t.id, c.date)) reasons.push("pinned-standby");
+        return {name:t.name,subject:t.subject,nat:t.nat,group:t.directoryGroup,reasons};
+      });
+      const counts = {};
+      teachers.forEach(t => t.reasons.forEach(reason => counts[reason]=(counts[reason]||0)+1));
+      return {
+        committee:{label:c.committeeLabel,number:c.committeeNum,stage:c.stageId,subject:c.subject,date:c.date,period:c.periodId},
+        roster:roster.length,eligible:teachers.filter(t=>!t.reasons.length).length,
+        reasonCounts:counts,eligibleTeachers:teachers.filter(t=>!t.reasons.length),
+        excludedTeachers:teachers.filter(t=>t.reasons.length)
+      };
+    });
+  });
+  console.log("CURRENT_SCHOOL_ALLOCATION_FAILURE_AUDIT "+JSON.stringify(failureAudit));
   console.log("CURRENT_SCHOOL_CORRECTED_DATE_SIMULATION "+JSON.stringify({status,elapsedMs:Date.now()-startedAt,proposal}));
 
   expect(proposal,"Hypothetical corrected-date run must produce a proposal; status: "+status).toBeTruthy();
