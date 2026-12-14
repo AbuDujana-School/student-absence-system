@@ -22,6 +22,7 @@ const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
+const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261214-timeline-committee-count-1';
@@ -41,6 +42,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261214-swap-st
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-inline-boot-shell-2';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-standby-quota-2';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261214-official-print-center-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -676,5 +678,29 @@ assert.match(html, /function markDistributionDirty\(reason\)[\s\S]*?state\.lastO
   'Any teacher or schedule edit must invalidate stale Pass 3B diagnostics');
 assert.match(resultsView, /optimizationNote\.textContent = state\.distributionDirty[\s\S]*?تغيّرت بيانات التوزيع[\s\S]*?diagnostic/,
   'The results panel must not present stale optimization details while the schedule is dirty');
+
+
+assert.equal((html.match(/<script[^>]+exam-command-print-center\\.js[^>]*>/g) || []).length, 1,
+  'Exam Control must load exactly one shared official print-center module');
+assert.ok(html.includes('src="' + officialPrintCenterScriptHref + '"'),
+  'The official print-center module must use its versioned same-origin asset URL');
+assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterScriptHref),
+  'The official print-center must load after the print-approval gate module');
+assert.ok(sw.includes("'" + officialPrintCenterScriptHref + "'"),
+  'The Service Worker must precache the official print-center module for offline access');
+assert.match(officialPrintCenter, /function timetableModel\\(/,
+  'The official committee timetable must be built from active committee records');
+assert.match(officialPrintCenter, /function matrixModel\\(/,
+  'The monitor distribution matrix must be calculated from actual saved assignments and standbys');
+assert.match(officialPrintCenter, /function signatureModel\\(/,
+  'The daily monitor-signature report must use the selected date and saved assignments');
+assert.match(officialPrintCenter, /checkPrintAllowed\\('daily-comprehensive',\\[date\\]\\)/,
+  'The daily signature report must pass the existing official print approval gates');
+assert.match(officialPrintCenter, /Times New Roman/,
+  'The formal print documents must use Times New Roman');
+assert.match(officialPrintCenter, /grade12.*مستقل|ثاني عشر.*مستقل/,
+  'Grade 12 must remain a separate print section from core-grade workload reports');
+assert.match(officialPrintCenter, /exam-viewer-print-center-button/,
+  'The shared print center must be reachable from the main final-exams viewer');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
