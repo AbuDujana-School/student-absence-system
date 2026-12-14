@@ -16,12 +16,16 @@ function normalizeTeacherExamSubject(value) {
   const token = normalizeArabicExamToken(raw);
   if (!token) return '';
   if (token.includes('مهارات حياتي')) return 'المهارات الحياتية';
+  // Legacy combined science labels must be recognized before the word "بيئية"
+  // inside that old label is mistaken for the standalone Environmental Science subject.
+  if (token.startsWith('العلوم (شامل') || (token.includes('شامل') && token.includes('علوم'))) {
+    return 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
+  }
   if (token.includes('علوم بيئي') || token.includes('بيئ')) return 'العلوم البيئية';
   if (token.includes('فيزيا')) return 'الفيزياء';
   if (token.includes('كيميا')) return 'الكيمياء';
   if (token.includes('احياء')) return 'الأحياء';
   if (token.includes('تقن') || token.includes('حاسوب')) return 'تقنية المعلومات';
-  if (token.startsWith('العلوم (شامل')) return 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
   if (token === 'علوم' || token === 'العلوم') return 'العلوم';
   return raw.replace(/\s+/g, ' ').trim();
 }
