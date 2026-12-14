@@ -49,8 +49,8 @@ assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skip
   'Derived-state hydration must support a lightweight startup path');
 assert.match(cloud, /recomputeDerivedState\(\{ skipReleaseOptimization: true \}\)/,
   'Initial cloud boot must skip the expensive correction-release coverage search');
-assert.match(rules, /options\.skipRecommendationOptimization !== true[\s\S]*?const maximumSweeps = 2;[\s\S]*?for \(const row of manualRows\)/,
-  'Correction-release optimization must be skippable at boot and make a bounded pass over every subject');
+assert.match(rules, /const mayOptimizeRecommendations = false;/,
+  'Correction-release dates must remain explicit General Admin decisions; the engine must not optimize them');
 
 assert.ok(html.indexOf('id="exam-boot-return-link"') < html.indexOf('id="exam-viewer-root"'),
   'The school return link must remain outside the inert exam viewer while booting');
