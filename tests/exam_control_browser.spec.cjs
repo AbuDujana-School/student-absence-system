@@ -2775,10 +2775,10 @@ test("science subjects normalize consistently, release through separate departme
   expect(result.physicsGroup).toBe("science-physics");
   expect(result.chemistryGroup).toBe("science-chemistry");
   expect(result.biologyGroup).toBe("science-biology");
-  expect(result.environmentalTeacherGroup).toBeNull();
+  expect(result.environmentalTeacherGroup).toBe("science-environmental");
   expect(result.biologyExamReleaseGroup).toEqual(["science-biology"]);
-  expect(result.environmentalExamReleaseGroup).toEqual(["science-biology"]);
-  expect(result.genericScienceReleaseGroups).toEqual(["science-physics", "science-chemistry", "science-biology"]);
+  expect(result.environmentalExamReleaseGroup).toEqual(["science-environmental"]);
+  expect(result.genericScienceReleaseGroups).toEqual(["science-physics", "science-chemistry", "science-biology", "science-environmental"]);
   expect(result.familyRestrictions).toEqual([true, true, true, true]);
 });
 
@@ -2829,20 +2829,21 @@ test("environmental science correction release uses only the biology department"
       separateChemistryDate: ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/12", selected) &&
         !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/11", selected),
       biologyOnBiologyExamDate: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/13", selected),
-      biologyOnEnvironmentalExamDate: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/14", selected),
+      biologyNotReleasedOnEnvironmentalExamDate: !ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/14", selected),
       physicsNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/14", selected),
       chemistryNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/14", selected),
-      environmentalSubjectTeacherNotTreatedAsBiology: !ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/14", selected)
+      environmentalTeacherReleasedOnlyOnEnvironmentalDate: ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/14", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/13", selected)
     };
   });
   expect(result.allRowsFound).toBe(true);
   expect(result.separatePhysicsDate).toBe(true);
   expect(result.separateChemistryDate).toBe(true);
   expect(result.biologyOnBiologyExamDate).toBe(true);
-  expect(result.biologyOnEnvironmentalExamDate).toBe(true);
+  expect(result.biologyNotReleasedOnEnvironmentalExamDate).toBe(true);
   expect(result.physicsNotReleasedOnEnvironmentalDate).toBe(true);
   expect(result.chemistryNotReleasedOnEnvironmentalDate).toBe(true);
-  expect(result.environmentalSubjectTeacherNotTreatedAsBiology).toBe(true);
+  expect(result.environmentalTeacherReleasedOnlyOnEnvironmentalDate).toBe(true);
 });
 
 
