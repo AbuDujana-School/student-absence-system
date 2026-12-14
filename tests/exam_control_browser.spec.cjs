@@ -8190,6 +8190,16 @@ test("current school snapshot (65 anonymized teachers, current release decisions
     });
   });
   console.log("CURRENT_SCHOOL_ALLOCATION_FAILURE_AUDIT "+JSON.stringify(failureAudit));
+  const strategyDiagnostics = await page.evaluate(() => {
+    const committees = getCoreDistributionCommittees(getActiveCommittees());
+    const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
+    const releaseMap = window.ExamDistributionEngine.GradingReleasePlanner.plan(committees, roster).releaseMap;
+    return ["hours_desc","date_asc","afternoon_first"].map(strategy => {
+      const result = AllocationEngine.runStrategy(committees, roster, releaseMap, strategy);
+      return {strategy,ok:result.ok,error:result.error,diagnostics:result.diagnostics||null};
+    });
+  });
+  console.log("CURRENT_SCHOOL_STRATEGY_FAILURE_DIAGNOSTICS "+JSON.stringify(strategyDiagnostics));
   console.log("CURRENT_SCHOOL_CORRECTED_DATE_SIMULATION "+JSON.stringify({status,elapsedMs:Date.now()-startedAt,proposal}));
 
   expect(proposal,"Hypothetical corrected-date run must produce a proposal; status: "+status).toBeTruthy();
