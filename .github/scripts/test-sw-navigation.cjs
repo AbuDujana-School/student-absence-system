@@ -265,6 +265,16 @@ async function navigate(path) {
   assert.equal(offlineGeneralReports.status, 200, 'Synchronized general PDF reports must load from cache offline');
   assert.equal(await offlineGeneralReports.text(), 'network:/student-absence-system/exam-command-general-reports.js');
 
+  let officialPrintCenterResponsePromise;
+  registered.fetch({
+    request: new Request(officialPrintCenterUrl),
+    respondWith(promise) { officialPrintCenterResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineOfficialPrintCenter = await officialPrintCenterResponsePromise;
+  assert.equal(offlineOfficialPrintCenter.status, 200, 'Official exam print center must load from cache offline');
+  assert.equal(await offlineOfficialPrintCenter.text(), 'network:/student-absence-system/exam-command-print-center.js');
+
   let allocationResponsePromise;
   registered.fetch({
     request: new Request(allocationUrl),
