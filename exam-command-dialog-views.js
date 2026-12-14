@@ -21,6 +21,10 @@
         .map(t => {
           const issues = [];
           if (ConstraintValidator.isSubjectConflict(t, c)) issues.push('تعارض التخصص');
+          if (isGrade12CommitteeRecord(c) && (state.assignments || []).some(item =>
+            item.uid !== c.uid && isGrade12CommitteeRecord(item) &&
+            (String(item.inv1?.id || '') === String(t.id) || String(item.inv2?.id || '') === String(t.id))
+          )) issues.push('استنفد تكليف الصف الثاني عشر الوحيد');
           if (!teacherServesReleaseStage(t, c.stageId || c.grade)) issues.push('لا يخدم هذه المرحلة');
           if (ConstraintValidator.isExcused(t, c.date)) issues.push('يوم استثناء');
           if (ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap)) issues.push('يوم تصحيح');
