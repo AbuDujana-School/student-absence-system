@@ -357,6 +357,8 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator('[data-official-print-kind="timetable"]')).toContainText("طباعة جداول الاختبار للجان");
   await expect(page.locator('[data-official-print-kind="matrix"]')).toContainText("كشف توزيع المراقبين والاحتياط");
   await expect(page.locator('[data-official-print-kind="signature"]')).toContainText("كشف التوقيع على المراقبة");
+  await expect(page.locator('[data-official-print-kind="hours"]')).toContainText("كشف ساعات المراقبة للمراقبين");
+  await expect(page.locator('[data-official-print-kind="summary"]')).toContainText("ملخص جدول الاختبارات واللجان");
 });
 
 test("read-only final-exams viewer opens the same print center without write access", async ({ page }) => {
@@ -367,6 +369,8 @@ test("read-only final-exams viewer opens the same print center without write acc
   await button.click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
+  await expect(page.locator('[data-official-print-kind="hours"]')).toBeVisible();
+  await expect(page.locator('[data-official-print-kind="summary"]')).toBeVisible();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
@@ -387,17 +391,24 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       { id: "official-g11-math", stageId: "grade11", grade: "حادي عشر", day: "الاثنين", date: "2036/01/07",
         start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
         subject: "الرياضيات", trackOptions: ["الرياضيات المتقدمة"], subjKeys: ["الرياضيات"] },
+      { id: "official-g11-second", stageId: "grade11", grade: "حادي عشر", day: "الاثنين", date: "2036/01/07",
+        start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
+        subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"] },
       { id: "official-g12-paper", stageId: "grade12", grade: "ثاني عشر", day: "الاثنين", date: "2036/01/07",
         start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
         subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] }
     ],
-    g11Selection: { "official-g11-math": [15, 16] },
+    g11Selection: { "official-g11-math": [15, 16], "official-g11-second": [15] },
     g11CommitteeSubjects: {},
     g11ClassSettings: {
       "official-g11-math": {
         _mode: "varied",
         "15": { status: "single", subject: "الرياضيات المتقدمة", start: "08:00", end: "10:00", periodId: "1", groups: [] },
         "16": { status: "single", subject: "الرياضيات الأساسية", start: "08:00", end: "10:00", periodId: "1", groups: [] }
+      },
+      "official-g11-second": {
+        _mode: "varied",
+        "15": { status: "single", subject: "المهارات الحياتية", start: "11:00", end: "12:30", periodId: "2", groups: [] }
       }
     },
     teachers: {
@@ -412,6 +423,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       { uid: "official-g9-paper_c1", inv1: teacher("official-print-1", "معلم اختبار أول", "عماني"), inv2: teacher("official-print-2", "معلم اختبار ثانٍ", "عماني") },
       { uid: "official-g11-math_c15", inv1: teacher("official-print-3", "معلم اختبار ثالث", "وافد"), inv2: teacher("official-print-4", "معلم اختبار رابع", "وافد") },
       { uid: "official-g11-math_c16", inv1: teacher("official-print-1", "معلم اختبار أول", "عماني"), inv2: teacher("official-print-2", "معلم اختبار ثانٍ", "عماني") },
+      { uid: "official-g11-second_c15", inv1: teacher("official-print-3", "معلم اختبار ثالث", "وافد"), inv2: teacher("official-print-4", "معلم اختبار رابع", "وافد") },
       { uid: "official-g12-paper_c31", inv1: teacher("official-print-12-only", "معلم ثاني عشر حصري", "وافد"), inv2: teacher("official-print-4", "معلم اختبار رابع", "وافد") }
     ],
     standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: false },
@@ -455,13 +467,18 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const matrix = ExamOfficialPrintCenter.matrixHtml();
     const grade12Signature = ExamOfficialPrintCenter.signatureModel("2036/01/07", "grade12");
     const signature = ExamOfficialPrintCenter.signatureHtml("2036/01/07");
+    const hoursCore = ExamOfficialPrintCenter.hoursModel("core");
+    const hoursGrade12 = ExamOfficialPrintCenter.hoursModel("grade12");
+    const hours = ExamOfficialPrintCenter.hoursHtml();
+    const summaryModel = ExamOfficialPrintCenter.summaryModel();
+    const summary = ExamOfficialPrintCenter.summaryHtml();
     const grade11Exam = state.examSchedule.find(item => item.id === "official-g11-math");
     state.g11ClassSettings["official-g11-math"]._mode = "all";
     state.g11ClassSettings["official-g11-math"]["15"].subject = "الرياضيات المتقدمة";
     state.g11ClassSettings["official-g11-math"]["16"].subject = "الرياضيات المتقدمة";
     grade11Exam.subject = "الرياضيات الأساسية المتقدمة";
     const uniformMathSubjects = ExamOfficialPrintCenter.timetableModel()
-      .filter(row => row.stageId === "grade11").map(row => row.subject);
+      .filter(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject)).map(row => row.subject);
     return {
       subjects: timetableModel.map(row => row.subject),
       uniformMathSubjects,
@@ -479,7 +496,22 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureHasApproval: signature.includes("مسؤول الكنترول") && signature.includes("رئيس لجنة الكنترول") && signature.includes("مدير المدرسة"),
       matrixHasFirstPeriod: matrix.includes("x<sub>1</sub>"),
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
-      matrixExcludesGrade12DedicatedTeacher: !matrix.includes("معلم ثاني عشر حصري")
+      matrixExcludesGrade12DedicatedTeacher: !matrix.includes("معلم ثاني عشر حصري"),
+      matrixHasSecondPeriod: matrix.includes("x<sub>2</sub>"),
+      hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2036/01/07")?.totalHours,
+      hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2036/01/07")?.totalHours,
+      hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2036/01/07")?.totalHours,
+      hoursRosterCount: hoursCore.roster.length,
+      hoursShowsActualDuration: hours.includes("1.5 ساعة") && hours.includes("2.0 ساعة"),
+      hoursShowsGrade12Separate: hours.includes("الصف الثاني عشر (مستقل)"),
+      hoursNoStandardReference: !hours.includes("مرجع الاحتساب القياسي"),
+      summaryRowCount: summaryModel.length,
+      summaryHasExactMathTracks: summary.includes("الرياضيات المتقدمة") && summary.includes("الرياضيات الأساسية"),
+      summaryHasActualCommitteeCount: summary.includes("العدد: 1"),
+      summaryHasDateRowspan: summary.includes('rowspan="4"'),
+      summaryHasFirstPeriod: summary.includes("الفترة الأولى"),
+      summaryHasSecondPeriod: summary.includes("الفترة الثانية"),
+      summaryOmitsGrade12: !summary.includes("اللغة الإنجليزية")
     };
   });
   expect(result.subjects).toContain("الرياضيات المتقدمة");
@@ -503,6 +535,21 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixExcludesGrade12DedicatedTeacher).toBe(true);
   expect(result.coreStandby).toBe(true);
   expect(result.grade12StandbyNames).toEqual(["معلم ثاني عشر حصري"]);
+  expect(result.matrixHasSecondPeriod).toBe(true);
+  expect(result.hoursCoreTeacherOneTotal).toBe(3.5);
+  expect(result.hoursCoreTeacherFourTotal).toBe(3.5);
+  expect(result.hoursGrade12DedicatedTotal).toBe(2);
+  expect(result.hoursRosterCount).toBe(4);
+  expect(result.hoursShowsActualDuration).toBe(true);
+  expect(result.hoursShowsGrade12Separate).toBe(true);
+  expect(result.hoursNoStandardReference).toBe(true);
+  expect(result.summaryRowCount).toBe(4);
+  expect(result.summaryHasExactMathTracks).toBe(true);
+  expect(result.summaryHasActualCommitteeCount).toBe(true);
+  expect(result.summaryHasDateRowspan).toBe(true);
+  expect(result.summaryHasFirstPeriod).toBe(true);
+  expect(result.summaryHasSecondPeriod).toBe(true);
+  expect(result.summaryOmitsGrade12).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
