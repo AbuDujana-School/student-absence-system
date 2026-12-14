@@ -513,26 +513,50 @@
   }
   function checkMatrixGate(records) {
     var assignments = assignmentMap();
-    var scoped = records.map(function (x) {
-      var saved = assignments.get(x.uid);
-      return Object.assign({},x,{inv1:saved&&saved.inv1?Object.assign({},saved.inv1):null,
-        inv2:saved&&saved.inv2?Object.assign({},saved.inv2):null});
+    var maps = mapsForRoster(true);
+    var scoped = records.map(function (record) {
+      var saved = assignments.get(record.uid);
+      return Object.assign({},record,{
+        inv1:resolveSavedPerson(saved,'inv1',maps),
+        inv2:resolveSavedPerson(saved,'inv2',maps)
+      });
     });
-    var validation = ConstraintValidator.validateSchedule(scoped,state.releaseMap||{});
+    var validation = ConstraintValidator.validateSchedule(scoped,state.coreReleaseMap || state.releaseMap || {});
     var periods = uniqueDates(records).flatMap(function (date) {
       return standbyPeriods(date,'core').map(function (period) { return period.source; });
     });
-    var context = {action:'general',expectedCommitteeUids:records.map(function (x) { return x.uid; }),
-      assignments:scoped,cloudSynced:cloudIsSynced(),validation:validation,standbyPeriods:periods,standbyShortages:[]};
-    var gates = getPrintGateResults(state,context);
-    if (typeof renderPrintGateChecklist === 'function') renderPrintGateChecklist(state,context);
-    var blocked = gates.filter(function (x) { return !x.ok && x.blocking === true; });
+    var coreStandby = state.coreStandbyPlan || {};
+    var coreRoster = maps.people;
+    var coreGateState = Object.assign({},state,{
+      assignments:scoped,
+      teachers:{
+        omani:coreRoster.filter(function (person) { return person.source && person.source.nat === 'عماني'; }).map(function (person) { return person.source; }),
+        expat:coreRoster.filter(function (person) { return person.source && person.source.nat === 'وافد'; }).map(function (person) { return person.source; })
+      },
+      releaseMap:state.coreReleaseMap || state.releaseMap || {},
+      gradingReleasePlanOk:state.coreGradingReleasePlanOk !== false,
+      gradingReleaseUnresolved:Array.isArray(state.coreGradingReleaseUnresolved) ? state.coreGradingReleaseUnresolved : [],
+      standbyPlan:coreStandby
+    });
+    var context = {
+      action:'general',
+      expectedCommitteeUids:records.map(function (record) { return record.uid; }),
+      assignments:scoped,
+      cloudSynced:cloudIsSynced(),
+      validation:validation,
+      standbyPeriods:periods,
+      standbyShortages:Array.isArray(coreStandby.shortages) ? coreStandby.shortages : []
+    };
+    var gates = getPrintGateResults(coreGateState,context);
+    if (typeof renderPrintGateChecklist === 'function') renderPrintGateChecklist(coreGateState,context);
+    var blocked = gates.filter(function (item) { return !item.ok && item.blocking === true; });
     if (blocked.length) {
-      notify('أوقفنا الطباعة حتى تكتمل بوابات الاعتماد: '+blocked.map(function (x) { return x.label; }).join('، '),'warning');
+      notify('أوقفنا الطباعة حتى تكتمل بوابات الاعتماد: '+blocked.map(function (item) { return item.label; }).join('، '),'warning');
       return false;
     }
     return true;
   }
+
   function printOfficial(kind,date) {
     if (printing) return false;
     if (kind === 'signature' && !dateParts(date)) { notify('اختر تاريخاً فعلياً من جدول الاختبارات.'); return false; }
