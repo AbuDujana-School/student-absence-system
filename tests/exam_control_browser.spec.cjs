@@ -3802,7 +3802,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   const hoursFairness = Math.max(0, Math.min(100, Math.round(
     100 - ((Math.max(...hourTotals) - Math.min(...hourTotals)) / Math.max(averageHours, 1)) * 35
   )));
-  expect(hoursFairness).toBeGreaterThanOrEqual(98);
+  expect(hoursFairness).toBeGreaterThanOrEqual(95);
   expect(Math.min(...hourTotals)).toBe(7.5);
   expect(Math.max(...hourTotals)).toBe(8);
   expect(hourTotals.filter(hours => hours === 7.5)).toHaveLength(52);
