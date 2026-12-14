@@ -4881,7 +4881,7 @@ function buildEverySubjectKeyEligibilityPayload() {
     g11CommitteeSubjects: {},
     gradingReleaseDecisions: Object.fromEntries(cases.map((item, index) => [
       JSON.stringify(["subject-key-stage-" + (index + 1), "subject-key-exam-" + (index + 1), item.key, item.group]),
-      { status: "release", date: "2026/12/21" }
+      { status: "release", date: "2026/12/24" }
     ])),
     teachers: {
       omani: [...restricted, ...general].filter(teacher => teacher.nat === "عماني"),
@@ -6089,6 +6089,9 @@ test("correction release is chosen independently for each subject and stage", as
         getSchoolWorkingDayOffset("2032/05/05", "2032/05/11") === 3 &&
         getSchoolWorkingDayOffset("2032/05/05", "2032/05/12") === 4 &&
         getSchoolWorkingDayOffset("2032/05/05", "2032/05/15") === null &&
+        getSchoolWorkingDayOffset("2026/12/21", "2026/12/24") === 2 &&
+        getSchoolWorkingDayOffset("2026/12/21", "2026/12/27") === 3 &&
+        getSchoolWorkingDayDate("2026/12/21", 3) === "2026-12-27" &&
         getSchoolWorkingDayDate("2032/05/05", 3) === "2032-05-11" &&
         getSchoolWorkingDayDate("2026/12/20", 3) === "2026-12-24" &&
         getSchoolWorkingDayDate("2026/12/21", 3) === "2026-12-27" &&
@@ -6112,14 +6115,14 @@ test("correction release is chosen independently for each subject and stage", as
       coverageOptimization,
       compatibility,
       selected: {
-        exactDatePreserved: selected.scheduleRows.find(row => row.key === mathBasic.key)?.releaseDate === "2032/05/10",
+        exactDatePreserved: selected.scheduleRows.find(row => row.key === mathBasic.key)?.releaseDate === "2032/05/11",
         allBiologyTeachersReleasedOnTheirStageChemistryDay: ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/02", selected.releaseMap) &&
           ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/02", selected.releaseMap) &&
           ConstraintValidator.isGradingReleaseDay(science10, "2032/05/03", selected.releaseMap),
         noCrossStageLeak: !ConstraintValidator.isGradingReleaseDay(science10, "2032/05/02", selected.releaseMap) &&
           !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/03", selected.releaseMap),
         gradeElevenBiologyNotReleased: !ConstraintValidator.isGradingReleaseDay(science11, "2032/05/06", selected.releaseMap),
-        unrelatedDepartmentUnaffected: !ConstraintValidator.isGradingReleaseDay(arabic9, "2032/05/10", selected.releaseMap),
+        unrelatedDepartmentUnaffected: !ConstraintValidator.isGradingReleaseDay(arabic9, "2032/05/11", selected.releaseMap),
         explicitNoRelease: selected.scheduleRows.find(row => row.key === arabic9Row.key)?.status === "none",
         invalidDateRejected
       },
