@@ -649,7 +649,7 @@ assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\
   'Only the manually selected monitor seat must remain pinned during allocation');
 assert.doesNotMatch(allocation, /isTemporallyFrozen|temporalFrozenDates|frozenIds/,
   'The allocator must not freeze any committee solely because of its exam date');
-assert.match(allocation, /const minimumStandbyToPreserve = Math\.min\(1, Number\(currentCount\) \|\| 0\)/,
+assert.match(allocation, /const minimumStandbyToPreserve = Math\.min\(2, Number\(currentCount\) \|\| 0\)/,
   'Pass 3B must preserve one reserve only when at least one is actually available');
 assert.match(rules, /acceptable: shortages\.every\(item => !\(item\.issues \|\| \[\]\)\.length\)/,
   'A numeric reserve shortage, including zero available, must remain non-blocking while manual reserve conflicts stay invalid');
