@@ -1043,7 +1043,7 @@ const ConstraintValidator = {
                   return day >= 0 && day <= 4;
                 })()
               : validExamDate(event.examDate) && validExamDate(selectedDate) &&
-                workingDayOffset === 3);
+                Number.isInteger(workingDayOffset) && workingDayOffset >= 1 && workingDayOffset <= 4);
           const teacherCount = roster.filter(teacher => {
             if (getTeacherGradingReleaseGroupId(teacher) !== group.groupId) return false;
             if (!teacherServesReleaseStage(teacher, event.stageId)) return false;
@@ -1063,7 +1063,7 @@ const ConstraintValidator = {
             status = 'released';
             statusLabel = policy.mode === 'fixed-release'
               ? policy.reason
-              : 'تفريغ معتمد بعد ثلاثة أيام عمل';
+              : 'تفريغ معتمد بعد ' + workingDayOffset + ' أيام عمل';
             releaseDateLabel = selectedDate;
             subjectMatchKeys.forEach(matchKey => addToken(selectedDate, group.groupId, event.stageId, matchKey));
           } else if (decisionStatus === 'release') {
