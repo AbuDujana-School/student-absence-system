@@ -733,7 +733,7 @@
       setStatus('تعذر العثور على اللجنة في الجدول الحالي.', 'bad');
       return;
     }
-    if ((committee[slot]?.id || '') === selectedId) return;
+    if (!externalRecord && (committee[slot]?.id || '') === selectedId) return;
     const selected = externalRecord || (selectedId ? roster().find(item => item.id === selectedId) : null);
     if (selectedId && !selected) {
       setStatus('لم نعثر على المعلم المحدد في دليل المراقبين.', 'bad');
