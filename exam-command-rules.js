@@ -886,8 +886,8 @@ const ConstraintValidator = {
       normalizedSubject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
     // Named physics/chemistry/biology teachers may cross-cover the other two
     // named subjects, but never their own subject or Environmental Science.
-    // Environmental-science and broad/unclassified science teachers remain
-    // excluded from the complete science family.
+    // Environmental-science teachers may cover the other named sciences, but
+    // not their own subject; broad/unclassified science teachers remain excluded.
     const isNamedCrossScienceTeacher = ['science-physics','science-chemistry','science-biology'].includes(group) && !!ownScienceSubject;
     const isScienceTeacher = scienceGroups.has(group) || isBroadScienceTeacher || !!ownScienceSubject;
     const isEnvironmentalScienceTeacher = group === 'science-environmental';
