@@ -10,7 +10,7 @@
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
   </style>
-    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261214-modal-layer-1" />
+    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261214-timeline-committee-count-1" />
 
   
 
@@ -24,22 +24,21 @@
 
 </head>
 <body class="flex flex-col exam-booting theme-light">
-  <div id="exam-boot-overlay" class="fixed inset-0 z-[100] flex items-center justify-center p-5" style="background:radial-gradient(circle at 15% 15%,rgba(20,184,166,.20),transparent 35%),linear-gradient(135deg,#090f1e,#0f172a 52%,#0a2229);color:#f8fafc">
-    <div class="glass-panel rounded-3xl p-7 max-w-md w-full text-center space-y-4" style="background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(18px)">
-      <div class="mx-auto w-16 h-16 rounded-2xl flex items-center justify-center text-3xl" style="background:linear-gradient(135deg,#14b8a6,#047857)">🎓</div>
-      <h2 id="exam-boot-title" class="text-xl font-black">EXAM COMMAND</h2>
-      <p id="exam-boot-message" class="text-sm text-slate-200 leading-7">جارٍ التحقق من صلاحية الدخول وتحميل بيانات كنترول الاختبارات...</p>
-      <div id="exam-boot-actions" class="hidden flex justify-center gap-2 flex-wrap">
+  <section id="exam-boot-overlay" class="hidden w-full max-w-2xl mx-auto mt-6 px-4" role="alert" aria-live="assertive">
+    <div class="rounded-2xl border border-rose-300/60 bg-rose-50 px-5 py-4 text-right text-slate-900 shadow-lg">
+      <h2 id="exam-boot-title" class="text-base font-black text-rose-900">تعذر فتح قسم الاختبارات النهائية</h2>
+      <p id="exam-boot-message" class="mt-2 text-sm font-semibold leading-7 text-slate-700"></p>
+      <div id="exam-boot-actions" class="hidden mt-3 flex justify-start gap-2 flex-wrap">
         <button id="exam-boot-retry" class="rounded-xl px-4 py-2.5 text-xs font-extrabold text-white" style="background:#0f766e">إعادة المحاولة</button>
-        <a href="./index.html" data-return-school class="rounded-xl px-4 py-2.5 text-xs font-extrabold" style="background:rgba(255,255,255,.13);color:#fff;border:1px solid rgba(255,255,255,.2)">العودة إلى تطبيق المدرسة</a>
+        <a href="./index.html" data-return-school class="rounded-xl px-4 py-2.5 text-xs font-extrabold" style="background:#e2e8f0;color:#172033;border:1px solid #cbd5e1">العودة إلى تطبيق المدرسة</a>
       </div>
     </div>
-  </div>
+  </section>
 
   <!-- Toast Notification -->
   <div id="toast-container" class="no-print fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-sm" role="status" aria-live="polite" aria-relevant="additions text"></div>
 
-  <div id="exam-viewer-root" dir="rtl" style="display:none" class="min-h-screen w-full pb-10">
+  <div id="exam-viewer-root" dir="rtl" inert class="min-h-screen w-full pb-10">
     <header class="exam-viewer-header sticky top-0 z-30 border-b border-white/10" style="background:rgba(8,24,39,.88);backdrop-filter:blur(16px)">
       <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
@@ -56,6 +55,12 @@
         </div>
       </div>
     </header>
+
+    <section id="exam-viewer-boot-status" class="exam-boot-inline-status mx-auto mt-5 max-w-7xl px-4" role="status" aria-live="polite">
+      <div class="rounded-2xl border border-teal-300/25 bg-slate-900/70 px-4 py-3 text-sm font-bold text-slate-100 shadow-lg">
+        <span class="inline-flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full bg-teal-400 animate-pulse"></span> جارٍ التحقق من صلاحية عرض الاختبارات النهائية...</span>
+      </div>
+    </section>
 
     <main class="max-w-7xl mx-auto px-4 py-5 sm:py-7 space-y-4">
       <section class="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
@@ -426,7 +431,7 @@
   </div>
 
   <!-- Top Command Header -->
-  <header class="exam-command-header no-print glass-panel sticky top-0 z-30 border-t-0 border-x-0">
+  <header inert class="exam-command-header no-print glass-panel sticky top-0 z-30 border-t-0 border-x-0">
     <div class="exam-command-header-main max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-3">
         <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-400 to-emerald-600 text-white flex items-center justify-center font-black text-xl shadow-lg">
@@ -505,7 +510,10 @@
   </header>
 
   <!-- Main Content -->
-  <main class="no-print flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+  <main inert class="no-print flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+    <section id="exam-admin-boot-status" class="exam-boot-inline-status mb-5 rounded-2xl border border-teal-300/25 bg-slate-900/70 px-4 py-3 text-sm font-bold text-slate-100 shadow-lg" role="status" aria-live="polite">
+      <span class="inline-flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full bg-teal-400 animate-pulse"></span> جارٍ التحقق من صلاحية إدارة الكنترول...</span>
+    </section>
 
     <section id="tab-grading-release" class="tab-panel hidden space-y-5">
       <section class="edm-release-panel" aria-label="تفريغ المواد للتصحيح">
@@ -664,7 +672,7 @@
       </div>
     </section>
 
-    <!-- VIEW 1: EXAM COMMAND DASHBOARD -->
+    <!-- VIEW 1: MAIN EXAM OPERATIONS DASHBOARD -->
     <section id="tab-home" class="tab-panel space-y-6">
       <!-- Smart Alerts Center -->
       <div id="cmd-alerts-box" class="glass-panel rounded-2xl p-4 space-y-2 border-amber-400/30">
@@ -1263,18 +1271,18 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261214-standby-quota-3"></script>
-<script src="./exam-command-viewer.js?v=20261212-viewer-theme-1"></script>
+<script src="./exam-command-rules.js?v=20261214-science-eligibility-v2"></script>
+<script src="./exam-command-viewer.js?v=20261214-stage-id-normalization-1"></script>
 <script src="./exam-command-reports.js?v=20261214-period-whatsapp-3"></script>
 <script src="./exam-command-general-reports.js?v=20261213-general-reports-7"></script>
-<script src="./exam-command-allocation.js?v=20261214-pair-stage-diversity-2"></script>
+<script src="./exam-command-allocation.js?v=20261214-stage-partner-emergency-cover-1"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
-<script src="./exam-command-dashboard.js?v=20261214-fair-standby-1"></script>
+<script src="./exam-command-dashboard.js?v=20261214-timeline-count-emphasis-1"></script>
 <script src="./exam-command-results-view.js?v=20261214-fair-standby-1"></script>
 <script src="./exam-command-management-view.js?v=20261214-science-directory-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261214-swap-stage-guard-1"></script>
-<script src="./exam-command-cloud.js?v=20261214-cloud-timeout-1"></script>
+<script src="./exam-command-cloud.js?v=20261214-inline-boot-shell-2"></script>
 <script src="./exam-command-distribution-manager.js?v=20261214-standby-quota-2"></script>
 <script src="./exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1"></script>
 <script>

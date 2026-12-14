@@ -321,7 +321,8 @@ function showExamBootFailure(message, allowRetry = true) {
   if (copy) copy.textContent = message;
   if (actions) actions.classList.remove('hidden');
   document.getElementById('exam-boot-retry')?.classList.toggle('hidden', !allowRetry);
-  document.body.classList.add('exam-booting');
+  document.body.classList.add('exam-booting', 'exam-access-denied');
+  document.getElementById('exam-viewer-root')?.setAttribute('aria-hidden', 'true');
   const overlay = document.getElementById('exam-boot-overlay');
   if (overlay) overlay.classList.remove('hidden');
 }
@@ -552,7 +553,9 @@ async function bootExamCloud() {
       setupExamViewer();
       document.getElementById('exam-viewer-control-button')?.classList.toggle('hidden', examCloudAccess?.canManage !== true);
       document.getElementById('exam-viewer-root').style.display = 'block';
-      document.body.classList.remove('exam-booting');
+      document.getElementById('exam-viewer-root').removeAttribute('aria-hidden');
+      document.getElementById('exam-viewer-root').removeAttribute('inert');
+      document.body.classList.remove('exam-booting', 'exam-access-denied');
       document.getElementById('exam-boot-overlay')?.classList.add('hidden');
       setExamCloudStatus('عرض اللجان • قراءة فقط', 'good');
       return;
@@ -571,7 +574,10 @@ async function bootExamCloud() {
     if (new URLSearchParams(location.search).get('mode') === 'admin' && examCloudAccess.canManage === true) {
       openScheduleManager();
     }
-    document.body.classList.remove('exam-booting');
+    document.body.classList.remove('exam-booting', 'exam-access-denied');
+    document.querySelector('body > header')?.removeAttribute('inert');
+    document.querySelector('body > main')?.removeAttribute('inert');
+    document.getElementById('exam-viewer-root')?.removeAttribute('aria-hidden');
     document.getElementById('exam-boot-overlay')?.classList.add('hidden');
     setExamCloudStatus('متصل', 'good');
     const cloudStatus = document.getElementById('exam-cloud-status');

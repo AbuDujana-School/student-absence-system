@@ -27,9 +27,28 @@ function examViewerTodayKey(offsetDays) {
     String(date.getUTCDate()).padStart(2, "0");
 }
 
-function examViewerGradeKey(grade) {
-  const stage = (state.examStages || []).find(item => item.label === grade);
-  return stage ? stage.id : "unknown";
+function examViewerGradeKey(gradeOrStage) {
+  const raw = String(gradeOrStage || "").trim();
+  if (!raw) return "unknown";
+  const direct = (state.examStages || []).find(item =>
+    String(item.id || "").toLowerCase() === raw.toLowerCase()
+  );
+  if (direct) return direct.id;
+  const exact = (state.examStages || []).find(item =>
+    String(item.label || "").trim() === raw
+  );
+  if (exact) return exact.id;
+  const normalized = normalizeExamViewerSearchText(raw);
+  const numericStages = { "9": "grade9", "10": "grade10", "11": "grade11", "12": "grade12" };
+  if (numericStages[raw]) return numericStages[raw];
+  const stageIdAlias = raw.toLowerCase().replace(/[_-]/g, "");
+  if (/^grade(9|10|11|12)$/.test(stageIdAlias)) return stageIdAlias;
+  if (digits) return "grade" + digits;
+  if (normalized.includes("ثاني عشر") || normalized.includes("الثاني عشر")) return "grade12";
+  if (normalized.includes("حادي عشر") || normalized.includes("الحادي عشر")) return "grade11";
+  if (normalized.includes("عاشر") || normalized.includes("العاشر")) return "grade10";
+  if (normalized.includes("تاسع") || normalized.includes("التاسع")) return "grade9";
+  return "unknown";
 }
 
 function examViewerClassCode(committee) {
@@ -159,8 +178,12 @@ function getExamViewerRecords() {
   // scheduled subjects and times without pretending that monitors are assigned.
   return getActiveCommittees().map(function (scheduled) {
     const assignment = assignedByUid.get(scheduled.uid);
+    const stageId = scheduled.stageId || examViewerGradeKey(scheduled.grade);
+    const stage = (state.examStages || []).find(item => item.id === stageId);
     return {
       ...scheduled,
+      stageId: stageId === "unknown" ? scheduled.stageId : stageId,
+      grade: stage?.label || scheduled.grade,
       inv1: assignment && assignment.inv1 ? assignment.inv1 : null,
       inv2: assignment && assignment.inv2 ? assignment.inv2 : null
     };
@@ -184,7 +207,7 @@ function normalizeExamViewerSearchText(value) {
 function getExamViewerFilteredRecords() {
   let records = getExamViewerRecords();
   if (examViewerGradeFilter !== "all") {
-    records = records.filter(function (item) { return examViewerGradeKey(item.grade) === examViewerGradeFilter; });
+    records = records.filter(function (item) { return examViewerGradeKey(item.stageId || item.grade) === examViewerGradeFilter; });
   }
   if (examViewerDateFilter === "today") {
     const key = examViewerTodayKey(0);
@@ -333,10 +356,10 @@ function renderExamViewer() {
   const allRecords = getExamViewerRecords();
   const summaryCounts = {
     total: allRecords.length,
-    grade9: allRecords.filter(item => examViewerGradeKey(item.grade) === "grade9").length,
-    grade10: allRecords.filter(item => examViewerGradeKey(item.grade) === "grade10").length,
-    grade11: allRecords.filter(item => examViewerGradeKey(item.grade) === "grade11").length,
-    grade12: allRecords.filter(item => examViewerGradeKey(item.grade) === "grade12").length
+    grade9: allRecords.filter(item => examViewerGradeKey(item.stageId || item.grade) === "grade9").length,
+    grade10: allRecords.filter(item => examViewerGradeKey(item.stageId || item.grade) === "grade10").length,
+    grade11: allRecords.filter(item => examViewerGradeKey(item.stageId || item.grade) === "grade11").length,
+    grade12: allRecords.filter(item => examViewerGradeKey(item.stageId || item.grade) === "grade12").length
   };
   [["ev-sum-total", summaryCounts.total], ["ev-sum-g9", summaryCounts.grade9],
    ["ev-sum-g10", summaryCounts.grade10], ["ev-sum-g11", summaryCounts.grade11],
@@ -390,7 +413,7 @@ function renderExamViewer() {
     : gradeDefinitions.filter(function (grade) { return grade.key === examViewerGradeFilter; });
   const gradeSections = visibleGradeDefinitions.map(function (grade) {
     const gradeRecords = dayGroup.records.filter(function (item) {
-      return item.grade === grade.grade;
+      return examViewerGradeKey(item.stageId || item.grade) === grade.key;
     });
     const cards = gradeRecords.map(function (item) {
       return renderExamViewerCommitteeCard(item, grade.tone);
