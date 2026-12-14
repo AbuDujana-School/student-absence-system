@@ -1403,10 +1403,11 @@ const ConstraintValidator = {
           !isExamCrossScienceFallbackCandidate(t, c)
         );
         const candidatePool = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
-        const hasEligibleOpposite = candidatePool.some(t => t.nat !== c.inv1.nat);
-        if (hasEligibleOpposite && !state.lockedCommittees[c.uid]) {
-          // Nationality mixing is a preference only; it must never override workload fairness.
-          warnings.push(`اللجنة غير مختلطة رغم وجود مراقب مؤهل من الفئة المقابلة؛ راجع التوزيع أو التثبيت اليدوي: ${c.committeeLabel}`);
+        const oppositeCandidates = candidatePool.filter(t => t.nat !== c.inv1.nat);
+        if (oppositeCandidates.length && !state.lockedCommittees[c.uid]) {
+          // Include date and candidate names so repeated committee labels on different
+          // exam dates remain distinguishable during audit and in the admin warning.
+          warnings.push(`اللجنة غير مختلطة رغم وجود مراقب مؤهل من الفئة المقابلة؛ ${c.committeeLabel} — ${c.date}: ${oppositeCandidates.map(t => t.name).join('، ')}`);
         } else {
           warnings.push(`اللجنة غير مختلطة لعدم توفر مراقب مؤهل من الفئة المقابلة أو لكونها مقفلة: ${c.committeeLabel}`);
         }
