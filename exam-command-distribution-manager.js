@@ -5,6 +5,7 @@
   let saving = false;
   let saveSequence = 0;
   const pendingReleaseDateEdits = new Map();
+  const automaticReleaseDateSuggestions = new Set();
   const byId = id => document.getElementById(id);
   const root = () => byId(rootId);
   const canManage = () => examCloudAccess?.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE;
@@ -314,8 +315,8 @@
     }
     if (status) {
       status.textContent = count
-        ? 'توجد ' + count + ' تعديلات على تواريخ التفريغ لم تُعتمد بعد.'
-        : 'لا توجد تعديلات غير محفوظة.';
+        ? 'توجد ' + count + ' توصيات أو تعديلات على تواريخ التفريغ لم تُعتمد بعد.'
+        : 'لا توجد توصيات غير معتمدة.';
       status.className = 'text-xs ' + (count ? 'font-bold text-amber-200' : 'text-slate-300');
     }
   }
@@ -346,7 +347,19 @@
         row.status === 'invalid' ||
         (!policyLocked && row.recommendedReleaseDate && storedOffset !== recommendedOffset)
       );
-      const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(String(row.key));
+      const releaseKey = String(row.key);
+      const shouldStageRecommendation = canEdit && !policyLocked && row.status !== 'none' &&
+        Number(row.teacherCount || 0) > 0 && useRecommendedDate && !!expectedReleaseDate;
+      if (shouldStageRecommendation) {
+        if (!pendingReleaseDateEdits.has(releaseKey) || automaticReleaseDateSuggestions.has(releaseKey)) {
+          pendingReleaseDateEdits.set(releaseKey, expectedReleaseDate);
+          automaticReleaseDateSuggestions.add(releaseKey);
+        }
+      } else if (automaticReleaseDateSuggestions.has(releaseKey)) {
+        pendingReleaseDateEdits.delete(releaseKey);
+        automaticReleaseDateSuggestions.delete(releaseKey);
+      }
+      const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
       const releaseDateInput = hasPendingDate
         ? String(pendingReleaseDateEdits.get(String(row.key)) || '')
         : (useRecommendedDate ? expectedReleaseDate : (storedDate || expectedReleaseDate));
@@ -354,7 +367,7 @@
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
       const statusText = hasPendingDate
-        ? 'تعديل غير محفوظ — استخدم زر الحفظ والاعتماد'
+        ? 'موعد مقترح أو معدل غير معتمد — راجع التاريخ ثم اعتمد جميع المواعيد أو هذا الصف'
         : (row.recommendationWarning
           ? row.recommendationWarning
           : (useRecommendedDate
@@ -396,12 +409,13 @@
     if (!key || !row || row.policyLocked === true) return;
     const value = String(input.value || '');
     const savedValue = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
+    automaticReleaseDateSuggestions.delete(key);
     if (value === savedValue) pendingReleaseDateEdits.delete(key);
     else pendingReleaseDateEdits.set(key, value);
     const status = rowElement.querySelector('.edm-release-status');
     if (status) {
       status.textContent = pendingReleaseDateEdits.has(key)
-        ? 'تعديل غير محفوظ — استخدم زر الحفظ والاعتماد'
+        ? 'موعد مقترح أو معدل غير معتمد — راجع التاريخ ثم اعتمد جميع المواعيد أو هذا الصف'
         : (row.statusLabel || '');
       status.classList.toggle('invalid', pendingReleaseDateEdits.has(key));
     }
@@ -473,6 +487,7 @@
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
         edits.forEach(([key, value]) => {
           if (pendingReleaseDateEdits.get(key) === value) pendingReleaseDateEdits.delete(key);
+          automaticReleaseDateSuggestions.delete(key);
         });
         setStatus('تم حفظ واعتماد مواعيد التفريغ المحددة سحابياً.', 'good');
         showToast('تم حفظ واعتماد مواعيد التفريغ المحددة.', 'success');
@@ -584,6 +599,7 @@
       const saved = await flushExamCloudSave();
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
         pendingReleaseDateEdits.delete(String(row.key));
+        automaticReleaseDateSuggestions.delete(String(row.key));
         const message = status === 'release'
           ? 'تم حفظ تاريخ التفريغ سحابياً وتطبيقه على معلمي التخصص المعني في المرحلة المحددة فقط.'
           : 'تم حفظ قرار «لا تفريغ» سحابياً لهذه المادة والمرحلة.';
