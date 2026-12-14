@@ -902,7 +902,7 @@ test("manual monitor assignment remains savable and printable when reserve cover
     used.add(next);
     await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
       .toBe(savesBefore + 1);
-    if (rowIndex === 1 && slot === "inv2") {
+    if (rowIndex === 7 && slot === "inv2") {
       await expect(page.locator("#edm-save-status")).toContainText("تم اعتماد التوزيع اليدوي وحفظه سحابياً", { timeout: 15000 });
     } else {
       await expect(page.locator("#edm-save-status")).toContainText("تم حفظ التعديل يدوياً", { timeout: 15000 });
