@@ -160,6 +160,17 @@
     if (isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date)) return 'المعلم مثبت احتياطياً في هذا اليوم.';
     return '';
   }
+  function externalMonitorRecord(name, committee, slot, existingId) {
+    const safeUid = String(committee.uid || 'committee').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80);
+    return {
+      id: existingId || ('external:' + safeUid + ':' + slot + ':' + Date.now().toString(36) + ':' + Math.random().toString(36).slice(2, 9)),
+      name: String(name || '').trim().slice(0, 160),
+      nat: 'خارجي',
+      subject: 'موظف خارجي',
+      externalManual: true,
+      externalScope: 'committee-seat'
+    };
+  }
   function renderSelect(committee, slot) {
     const current = committee[slot];
     if (activeProposal()) {
@@ -167,6 +178,14 @@
         esc(current?.name || 'لم يعيّن بعد') +
         (current?.subject ? '<small>' + esc(current.subject) + '</small>' : '') +
         '</span>';
+    }
+    if (current?.externalManual === true) {
+      return '<span class="edm-proposal-monitor">' + esc(current.name) +
+        '<small>تكليف خارجي — لا يدخل في إحصاءات المعلمين</small>' +
+        '<button type="button" class="edm-external-action" data-edm-external-edit="true" data-edm-uid="' + esc(committee.uid) +
+        '" data-edm-slot="' + slot + '">تعديل الاسم</button> ' +
+        '<button type="button" class="edm-external-action" data-edm-external-remove="true" data-edm-uid="' + esc(committee.uid) +
+        '" data-edm-slot="' + slot + '">حذف</button></span>';
     }
     const options = roster().filter(item => !candidateError(item, committee, slot))
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
@@ -182,7 +201,11 @@
     return '<select class="edm-monitor-select" data-edm-edit="true" data-edm-slot="' + slot +
       '" data-edm-uid="' + esc(committee.uid) + '" aria-label="' +
       (slot === 'inv1' ? 'اختيار المراقب الأول' : 'اختيار المراقب الثاني') + '"' +
-      (disabled ? ' disabled' : '') + '>' + list + '</select>';
+      (disabled ? ' disabled' : '') + '>' + list + '</select>' +
+      (slot === 'inv2' && !current && !disabled
+        ? ' <button type="button" class="edm-external-action" data-edm-external-add="true" data-edm-uid="' +
+          esc(committee.uid) + '" data-edm-slot="inv2">إدخال اسم يدوي</button>'
+        : '');
   }
   function pill(committee, summary) {
     const filled = Number(!!committee.inv1) + Number(!!committee.inv2);
@@ -699,7 +722,7 @@
     return state.assignments;
   }
 
-  async function saveManualChange(uid, slot, selectedId) {
+  async function saveManualChange(uid, slot, selectedId, externalRecord = null) {
     if (activeProposal()) {
       setStatus('المعاينة الحالية للقراءة فقط. ألغِها قبل إجراء أي تعديل يدوي.', 'warn');
       return;
@@ -711,13 +734,13 @@
       return;
     }
     if ((committee[slot]?.id || '') === selectedId) return;
-    const selected = selectedId ? roster().find(item => item.id === selectedId) : null;
+    const selected = externalRecord || (selectedId ? roster().find(item => item.id === selectedId) : null);
     if (selectedId && !selected) {
       setStatus('لم نعثر على المعلم المحدد في دليل المراقبين.', 'bad');
       renderManager();
       return;
     }
-    if (selected) {
+    if (selected && selected.externalManual !== true) {
       const issue = candidateError(selected, committee, slot);
       if (issue) {
         setStatus(issue, 'bad');
@@ -746,7 +769,7 @@
       return;
     }
 
-    target[slot] = selected ? toTeacherAssignmentRecord(selected) : null;
+    target[slot] = selected ? (selected.externalManual === true ? { ...selected } : toTeacherAssignmentRecord(selected)) : null;
     const firstId = target.inv1?.id || null;
     const secondId = target.inv2?.id || null;
     if (firstId || secondId) state.lockedCommittees[uid] = { inv1Id: firstId, inv2Id: secondId };
@@ -980,6 +1003,30 @@
       setStatus('أُضيف المعلم إلى القائمة المحمية من توزيع 9–11.', 'good');
     });
     root()?.addEventListener('click', event => {
+      const externalAction = event.target.closest('[data-edm-external-add], [data-edm-external-edit], [data-edm-external-remove]');
+      if (externalAction) {
+        event.preventDefault();
+        if (!requireExamManageAccess() || saving || activeProposal()) return;
+        const uid = String(externalAction.dataset.edmUid || '');
+        const slot = String(externalAction.dataset.edmSlot || 'inv2');
+        const committee = records().find(item => String(item.uid) === uid);
+        if (!committee || slot !== 'inv2') return;
+        if (externalAction.hasAttribute('data-edm-external-remove')) {
+          saveManualChange(uid, slot, '');
+          return;
+        }
+        const existing = committee[slot]?.externalManual === true ? committee[slot] : null;
+        const entered = window.prompt(existing ? 'عدّل اسم المراقب الخارجي:' : 'أدخل اسم الموظف أو المراقب الخارجي: ', existing?.name || '');
+        if (entered == null) return;
+        const name = String(entered).trim();
+        if (!name || name.length > 160) {
+          showToast('أدخل اسماً صحيحاً لا يتجاوز 160 حرفاً.', 'warning');
+          return;
+        }
+        const manual = externalMonitorRecord(name, committee, slot, existing?.id);
+        saveManualChange(uid, slot, manual.id, manual);
+        return;
+      }
       const releaseSave = event.target.closest('[data-edm-release-save]');
       if (releaseSave) {
         event.preventDefault();
