@@ -1149,7 +1149,27 @@ const ConstraintValidator = {
         return map;
       };
 
-      const evaluateRecommendationMap = map => {
+      const evaluateRecommendationMap = (map, plan) => {
+        const releaseTeacherIdsByDate = new Map();
+        const recordReleaseLoad = (row, date) => {
+          if (!date) return;
+          if (!releaseTeacherIdsByDate.has(date)) releaseTeacherIdsByDate.set(date, new Set());
+          const releasedIds = releaseTeacherIdsByDate.get(date);
+          roster.forEach(teacher => {
+            if (getTeacherGradingReleaseGroupId(teacher) !== row.groupId ||
+                !teacherServesReleaseStage(teacher, row.stageId)) return;
+            const teacherKeys = getTeacherGradingReleaseSubjectKeys(teacher).map(normalizeKey);
+            if ((row.subjectMatchKeys || []).some(subjectKey => teacherKeys.includes(normalizeKey(subjectKey)))) {
+              releasedIds.add(String(teacher.id));
+            }
+          });
+        };
+        fixedRows.forEach(row => recordReleaseLoad(row, row.releaseDate));
+        manualRows.forEach(row => recordReleaseLoad(row, workingDate(row, plan.get(String(row.key)) || 3)));
+        const releaseLoadValues = [...releaseTeacherIdsByDate.values()].map(ids => ids.size);
+        const correctionLoadBalance = releaseLoadValues.reduce((sum, count) => sum + count * count, 0);
+        const maximumCorrectionLoad = releaseLoadValues.length ? Math.max(...releaseLoadValues) : 0;
+
         const workingCommittees = source.map(item => ({ ...item, inv1: null, inv2: null }));
         const statById = new Map(roster.map(teacher => [String(teacher.id), {
           ...teacher,
@@ -1243,13 +1263,15 @@ const ConstraintValidator = {
           sum + (Array.isArray(item.issues) ? item.issues.length : 0), 0);
         return {
           score: missingMonitors * 1000000 + standbyMissing * 10000 + standbyIssues * 1000,
+          correctionLoadBalance,
+          maximumCorrectionLoad,
           missingMonitors,
           standbyMissing,
           standbyIssues
         };
       };
 
-      let current = evaluateRecommendationMap(buildRecommendationMap(offsets));
+      let current = evaluateRecommendationMap(buildRecommendationMap(offsets), offsets);
       let iterations = 0;
       const maximumIterations = Math.max(1, manualRows.length * 3);
       while (current.score > 0 && iterations < maximumIterations) {
@@ -1262,11 +1284,14 @@ const ConstraintValidator = {
             if (candidateOffset === currentOffset) continue;
             const candidateOffsets = new Map(offsets);
             candidateOffsets.set(key, candidateOffset);
-            const metrics = evaluateRecommendationMap(buildRecommendationMap(candidateOffsets));
+            const metrics = evaluateRecommendationMap(buildRecommendationMap(candidateOffsets), candidateOffsets);
             const preference = candidateOffset === 4 ? 0 : candidateOffset === 2 ? 1 : 2;
             if (metrics.score < current.score &&
                 (!best || metrics.score < best.metrics.score ||
-                  (metrics.score === best.metrics.score && preference < best.preference))) {
+                  (metrics.score === best.metrics.score &&
+                    (metrics.correctionLoadBalance < best.metrics.correctionLoadBalance ||
+                      (metrics.correctionLoadBalance === best.metrics.correctionLoadBalance &&
+                        preference < best.preference))))) {
               best = { key, candidateOffset, metrics, preference };
             }
           }
