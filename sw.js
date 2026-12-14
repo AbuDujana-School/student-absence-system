@@ -1,5 +1,5 @@
 // 2026-12-14: preserve the manual correction-release UI and refresh the shell for standby eligibility correction and manual release.
-const CACHE_NAME = 'abudujana-app-v182';
+const CACHE_NAME = 'abudujana-app-v183';
 const APP_SHELL = [
   './',
   './index.html',
@@ -22,7 +22,7 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261214-manual-release-2',
+  './exam-command.css?v=20261214-modal-layer-1',
   './exam-command-core.js?v=20261214-stage-scope-snapshot-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
   './exam-command-rules.js?v=20261214-standby-eligibility-scope-2',
