@@ -71,7 +71,7 @@ function buildGradePrintSection(gradeName, gradeLabel, committees, isFirst) {
               ${examSpans[idx] > 0 ? `<td rowspan="${examSpans[idx]}" class="text-center font-bold align-middle">${c.start} - ${c.end}</td>` : ''}
               <td class="split-cell font-semibold">
                 <div class="split-top">${c.inv1 ? SecurityUtils.escapeHtml(c.inv1.name) : '—'}</div>
-                <div class="split-bottom">${c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : '—'}</div>
+                <div class="split-bottom">${c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل'}</div>
               </td>
               <td class="split-cell">
                 <div class="split-top"></div>
@@ -132,7 +132,7 @@ function buildDailyCommitteeRows(rows, includeGradeDividers = false) {
       previousGrade = committee.grade;
     }
     const firstName = committee.inv1 && committee.inv1.name ? SecurityUtils.escapeHtml(committee.inv1.name) : '—';
-    const secondName = committee.inv2 && committee.inv2.name ? SecurityUtils.escapeHtml(committee.inv2.name) : '—';
+    const secondName = committee.inv2 && committee.inv2.name ? SecurityUtils.escapeHtml(committee.inv2.name) : 'غير مستكمل';
     output.push(
       '<tr class="daily-committee-row">' +
         '<td class="text-center align-middle"><bdi dir="ltr" class="daily-class-code">' + SecurityUtils.escapeHtml(dailyPrintClassCode(committee)) + '</bdi></td>' +
@@ -224,7 +224,7 @@ function buildDetailedMonitorsPrintSection(dateStr, committees, isFirst) {
           '<td class="text-center"><bdi dir="ltr" class="daily-class-code">' + SecurityUtils.escapeHtml(dailyPrintClassCode(c)) + '</bdi></td>' +
           '<td class="daily-subject-cell">' + SecurityUtils.escapeHtml(c.subject) + '<bdi dir="ltr" class="daily-exam-time">' + SecurityUtils.escapeHtml(c.start) + ' – ' + SecurityUtils.escapeHtml(c.end) + '</bdi></td>' +
           '<td class="text-center font-black">لجنة رقم ' + SecurityUtils.escapeHtml(String(c.committeeNum)) + '</td>' +
-          '<td class="daily-observers-cell"><div class="daily-observer-first">' + (c.inv1?.name ? SecurityUtils.escapeHtml(c.inv1.name) : '—') + '</div><div class="daily-observer-second">' + (c.inv2?.name ? SecurityUtils.escapeHtml(c.inv2.name) : '—') + '</div></td>' +
+          '<td class="daily-observers-cell"><div class="daily-observer-first">' + (c.inv1?.name ? SecurityUtils.escapeHtml(c.inv1.name) : '—') + '</div><div class="daily-observer-second">' + (c.inv2?.name ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل') + '</div></td>' +
         '</tr>'
       ).join('') + '</tbody></table>' +
   '</div>';
@@ -339,7 +339,7 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
                 ${examSpans[idx] > 0 ? `<td rowspan="${examSpans[idx]}" class="text-center font-bold align-middle">${c.start} - ${c.end}</td>` : ''}
                 <td class="split-cell font-semibold">
                   <div class="split-top">${c.inv1 ? SecurityUtils.escapeHtml(c.inv1.name) : '—'}</div>
-                  <div class="split-bottom">${c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : '—'}</div>
+                  <div class="split-bottom">${c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل'}</div>
                 </td>
                 <td class="split-cell">
                   <div class="split-top"></div>
@@ -420,7 +420,7 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
               <div class="text-xs font-bold text-slate-700">${c.day} ${c.date} • الساعة ${c.start} – ${c.end} (${c.hours} س)</div>
               <div class="text-xs font-bold pt-2 border-t border-slate-300 text-right">
                 <div>المراقب الأول: ${c.inv1 ? SecurityUtils.escapeHtml(c.inv1.name) : '—'}</div>
-                <div>المراقب الثاني: ${c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : '—'}</div>
+                <div>المراقب الثاني: ${c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل'}</div>
               </div>
             </div>
           `).join('')}
