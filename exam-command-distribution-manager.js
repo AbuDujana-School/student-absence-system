@@ -5,7 +5,6 @@
   let saving = false;
   let saveSequence = 0;
   const pendingReleaseDateEdits = new Map();
-  const automaticReleaseDateSuggestions = new Set();
   const byId = id => document.getElementById(id);
   const root = () => byId(rootId);
   const canManage = () => examCloudAccess?.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE;
@@ -342,23 +341,8 @@
         ? String(row.recommendedReleaseDate || getSchoolWorkingDayDate(row.examDate, 3)).replace(/\//g, '-') : '';
       const minimumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 3) : '';
       const maximumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 30) : '';
-      const storedOffset = storedDate && row.examDate ? getSchoolWorkingDayOffset(row.examDate, storedDate.replace(/-/g, '/')) : null;
-      const recommendedOffset = Number(row.recommendedReleaseOffset || 3);
-      const useRecommendedDate = !!expectedReleaseDate && (
-        row.status === 'invalid' ||
-        (!policyLocked && row.recommendedReleaseDate && storedOffset !== recommendedOffset)
-      );
       const releaseKey = String(row.key);
-      const shouldStageRecommendation = false;
-      if (shouldStageRecommendation) {
-        if (!pendingReleaseDateEdits.has(releaseKey) || automaticReleaseDateSuggestions.has(releaseKey)) {
-          pendingReleaseDateEdits.set(releaseKey, expectedReleaseDate);
-          automaticReleaseDateSuggestions.add(releaseKey);
-        }
-      } else if (automaticReleaseDateSuggestions.has(releaseKey)) {
-        pendingReleaseDateEdits.delete(releaseKey);
-        automaticReleaseDateSuggestions.delete(releaseKey);
-      }
+      const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
       // Legacy saved dates can predate the full-three-workday rule. Show the
       // earliest valid date as an editable suggestion, but never save it implicitly.
@@ -373,16 +357,11 @@
       const statusText = row.status === 'none'
         ? (row.statusLabel || 'لا تفريغ — حسب قرار المدير')
         : (hasPendingDate
-          ? 'موعد مقترح أو معدل غير معتمد — راجع التاريخ ثم اعتمد جميع المواعيد أو هذا الصف'
+          ? 'موعد معدل غير معتمد — راجع التاريخ ثم اعتمد هذا الصف'
           : (row.status === 'invalid'
             ? 'التاريخ المحفوظ (' + (storedDate || '—') + ') غير صالح. عُرض أقرب تاريخ صالح ' +
               expectedReleaseDate.replace(/-/g, '/') + ' كاقتراح فقط؛ يجب على المدير اعتماده يدوياً.'
-            : (row.recommendationWarning
-              ? row.recommendationWarning
-              : (useRecommendedDate
-                ? (row.recommendationReason || row.statusLabel || 'الموعد المقترح') +
-                  ' — ' + expectedReleaseDate.replace(/-/g, '/')
-                : (row.statusLabel || '')))));
+            : (row.statusLabel || '')));
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
@@ -418,7 +397,6 @@
     if (!key || !row || row.policyLocked === true) return;
     const value = String(input.value || '');
     const savedValue = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
-    automaticReleaseDateSuggestions.delete(key);
     if (value === savedValue) pendingReleaseDateEdits.delete(key);
     else pendingReleaseDateEdits.set(key, value);
     const status = rowElement.querySelector('.edm-release-status');
@@ -496,7 +474,6 @@
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
         edits.forEach(([key, value]) => {
           if (pendingReleaseDateEdits.get(key) === value) pendingReleaseDateEdits.delete(key);
-          automaticReleaseDateSuggestions.delete(key);
         });
         setStatus('تم حفظ واعتماد مواعيد التفريغ المحددة سحابياً.', 'good');
         showToast('تم حفظ واعتماد مواعيد التفريغ المحددة.', 'success');
@@ -612,7 +589,6 @@
       const saved = await flushExamCloudSave();
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
         pendingReleaseDateEdits.delete(String(row.key));
-        automaticReleaseDateSuggestions.delete(String(row.key));
         const message = status === 'release'
           ? 'تم حفظ تاريخ التفريغ سحابياً وتطبيقه على معلمي التخصص المعني في المرحلة المحددة فقط.'
           : 'تم حفظ قرار «لا تفريغ» سحابياً لهذه المادة والمرحلة.';
