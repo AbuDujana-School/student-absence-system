@@ -90,3 +90,37 @@ Deno.test("rejects a configured Grade 12 section-count mismatch", () => {
   };
   assert(!validExamPayload(payload), "The section count must continue to match the committee registry.");
 });
+
+
+Deno.test("accepts independent manual correction-release decisions", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.gradingReleaseDecisions = {
+    '["grade9","math-exam","الرياضيات","math"]': { status: "release", date: "2026/12/21" },
+    '["grade10","science-exam","الأحياء","science"]': { status: "none" },
+  };
+  assert(validExamPayload(payload), "A valid explicit date and a separate no-release decision must pass.");
+});
+
+Deno.test("rejects impossible dates in manual correction-release decisions", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.gradingReleaseDecisions = {
+    '["grade9","math-exam","الرياضيات","math"]': { status: "release", date: "2026/02/31" },
+  };
+  assert(!validExamPayload(payload), "Impossible calendar dates must be rejected.");
+});
+
+Deno.test("rejects automatic and unknown manual correction-release modes", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.gradingReleaseDecisions = {
+    '["grade9","math-exam","الرياضيات","math"]': { status: "automatic" },
+  };
+  assert(!validExamPayload(payload), "Only an administrator-selected date or an explicit no-release decision is valid.");
+});
+
+Deno.test("rejects extra fields in explicit no-release decisions", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.gradingReleaseDecisions = {
+    '["grade9","math-exam","الرياضيات","math"]': { status: "none", date: "2026/12/21" },
+  };
+  assert(!validExamPayload(payload), "A no-release choice must not carry a hidden date.");
+});
