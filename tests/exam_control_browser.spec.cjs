@@ -2732,7 +2732,7 @@ test("teacher directory pure helpers normalize, classify and group without mutat
   expect(result.physics).toMatchObject({ groupId: "science-physics", subject: "الفيزياء" });
   expect(result.chemistry).toMatchObject({ groupId: "science-chemistry", subject: "الكيمياء" });
   expect(result.biology).toMatchObject({ groupId: "science-biology", subject: "الأحياء" });
-  expect(result.environment).toMatchObject({ groupId: "science-biology", subject: "الأحياء" });
+  expect(result.environment).toMatchObject({ groupId: "science-environmental", subject: "العلوم البيئية" });
   expect(result.combinedScienceAndIt).toMatchObject({ groupId: "activities-it", subject: "تقنية المعلومات" });
   expect(result.itGroups).toEqual([{ id: "activities-it", label: "معلمو تقنية المعلومات" }]);
   expect(result.itBlocked).toEqual(["تقنية المعلومات"]);
