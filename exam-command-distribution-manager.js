@@ -779,9 +779,11 @@
     }
 
     target[slot] = selected ? (selected.externalManual === true ? { ...selected } : toTeacherAssignmentRecord(selected)) : null;
-    const firstId = target.inv1?.id || null;
-    const secondId = target.inv2?.id || null;
-    if (firstId || secondId) state.lockedCommittees[uid] = { inv1Id: firstId, inv2Id: secondId };
+    // External names are committee-only records, never teacher-directory IDs.
+    // Do not serialize them into the allocator's teacher lock map.
+    const firstId = target.inv1 && target.inv1.externalManual !== true ? target.inv1.id : null;
+    const secondId = target.inv2 && target.inv2.externalManual !== true ? target.inv2.id : null;
+    if (firstId || secondId) state.lockedCommittees[uid] = { inv1Id: firstId || null, inv2Id: secondId || null };
     else delete state.lockedCommittees[uid];
 
     recomputeDerivedState();
