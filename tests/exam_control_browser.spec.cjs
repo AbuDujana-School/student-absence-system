@@ -3835,10 +3835,10 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
     assignedIdsByDate.get(date).add(assignment.inv1Id);
     assignedIdsByDate.get(date).add(assignment.inv2Id);
   }
-  // Each period receives one standby per seven committees, capped at four.
+  // Each period receives at least two standbys, then one additional standby per seven committees, capped at four.
   // Separate periods remain independent and never share the same basic standby teachers.
   const expectedStandbyCountsByDate = [
-    [3], [3, 1], [3, 1], [3], [3], [3, 1], [3, 1], [3], [1]
+    [3], [3, 2], [3, 2], [3], [3], [3, 2], [3, 2], [3], [2]
   ];
   const actualStandbyByDate = await page.locator("#daily-summary-list > div").evaluateAll(cards =>
     cards.map(card => {
@@ -5175,7 +5175,7 @@ test("multi-day standby prefers each day's subject teachers while respecting exc
   for (let dayIndex = 0; dayIndex < dates.length; dayIndex++) {
     const date = dates[dayIndex].date;
     const names = selectedStandbys[dayIndex];
-    expect(names).toHaveLength(1);
+    expect(names).toHaveLength(2);
     for (const name of names) {
       const teacher = teacherByName.get(name);
       expect(teacher, `unknown standby teacher: ${name}`).toBeTruthy();
@@ -6242,8 +6242,8 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.crossScienceCoverage.physicsTeacherCanCoverBiology).toBe(true);
   expect(result.crossScienceCoverage.ownSubjectStillExcluded).toBe(true);
   expect(result.standby.ok).toBe(true);
-  expect(result.standby.required).toBe(1);
-  expect(result.standby.basicCount).toBe(1);
+  expect(result.standby.required).toBe(2);
+  expect(result.standby.basicCount).toBe(2);
   expect(result.standby.additionalCount).toBe(7);
   expect(result.standby.noDuplicate).toBe(true);
 });
