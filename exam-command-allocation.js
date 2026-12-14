@@ -11,6 +11,7 @@ const AllocationEngine = {
 
     const isAfternoon = c => c.startMin >= 600;
     const activeDates = [...new Set(baseCommittees.map(c => c.date))].sort();
+    const activeDateIndex = new Map(activeDates.map((date, index) => [date, index]));
     const totalWorkHours = baseCommittees.reduce((sum, c) => sum + (Number(c.hours) || 0) * 2, 0);
     const averageWorkHours = allTeachers.length ? totalWorkHours / allTeachers.length : 0;
     const hasSameDay = (tm, c) => tm.daysSet.has(c.date);
@@ -22,7 +23,7 @@ const AllocationEngine = {
       const tm = teacherMap[t.id];
       tm.hours += c.hours;
       tm.daysSet.add(c.date);
-      tm.maxDayIdx = Math.max(tm.maxDayIdx, activeDates.indexOf(c.date));
+      tm.maxDayIdx = Math.max(tm.maxDayIdx, (activeDateIndex.get(c.date) ?? -1));
       if (isAfternoon(c)) tm.afternoonCount++;
       tm.slots.push(c);
     }
@@ -68,18 +69,29 @@ const AllocationEngine = {
     }
 
     const hasKnownNationality = teacher => ['عماني', 'وافد'].includes(teacher?.nat) && teacher.nationalityNeedsReview !== true;
+    // Eligibility rules do not change during one strategy run. Cache only the
+    // static constraints; same-day occupancy remains dynamic as assignments are made.
+    const baseEligibilityByTeacher = new Map();
+    for (const teacher of allTeachers) {
+      const byCommittee = new Map();
+      for (const committee of committees) {
+        byCommittee.set(committee.uid,
+          teacherServesReleaseStage(teacher, committee.stageId || committee.grade) &&
+          !isCoreTeacherUnavailableOnDate(teacher, committee.date) &&
+          !ConstraintValidator.isExcused(teacher, committee.date) &&
+          !ConstraintValidator.isSubjectConflict(teacher, committee) &&
+          !ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap) &&
+          !isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date));
+      }
+      baseEligibilityByTeacher.set(teacher.id, byCommittee);
+    }
     const isEligibleForCommittee = (teacher, c, excludeId = null) =>
       teacher.id !== excludeId &&
-      teacherServesReleaseStage(teacher, c.stageId || c.grade) &&
-      !isCoreTeacherUnavailableOnDate(teacher, c.date) &&
-      !ConstraintValidator.isExcused(teacher, c.date) &&
-      !ConstraintValidator.isSubjectConflict(teacher, c) &&
-      !ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap) &&
-      !isTeacherPinnedAsStandbyOnDate(teacher.id, c.date) &&
+      baseEligibilityByTeacher.get(teacher.id)?.get(c.uid) === true &&
       !hasSameDay(teacherMap[teacher.id], c);
 
     function pickDeterministic(pool, c, excludeId, pairedTeacher = null) {
-      const curDayIdx = activeDates.indexOf(c.date);
+      const curDayIdx = (activeDateIndex.get(c.date) ?? -1);
       const aft = isAfternoon(c);
       // Hard constraints: no same-day double duty, no subject conflict, no excuse,
       // and no monitoring on the teacher's next-day correction release.
