@@ -1,0 +1,2135 @@
+{
+  "auditLog": [],
+  "teachers": {
+    "omani": [
+      {
+        "id": "snapshot_om_01",
+        "nat": "عماني",
+        "name": "معلم عماني 01",
+        "subject": "أخصائي",
+        "excludedDates": [],
+        "directoryGroup": "learning-resources",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "أخصائيو مصادر التعلم",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_02",
+        "nat": "عماني",
+        "name": "معلم عماني 02",
+        "subject": "أخصائي",
+        "excludedDates": [],
+        "directoryGroup": "psychological",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "الأخصائيون النفسيون",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_03",
+        "nat": "عماني",
+        "name": "معلم عماني 03",
+        "subject": "أخصائي",
+        "excludedDates": [],
+        "directoryGroup": "specialists",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "أخصائيون آخرون",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_04",
+        "nat": "عماني",
+        "name": "معلم عماني 04",
+        "subject": "فني",
+        "excludedDates": [],
+        "directoryGroup": "science-lab-tech",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "فنيو مختبر العلوم",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_05",
+        "nat": "عماني",
+        "name": "معلم عماني 05",
+        "subject": "فني",
+        "excludedDates": [],
+        "directoryGroup": "science-lab-tech",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "فنيو مختبر العلوم",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_06",
+        "nat": "عماني",
+        "name": "معلم عماني 06",
+        "subject": "أخصائي",
+        "excludedDates": [],
+        "directoryGroup": "career",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "أخصائيو التوجيه المهني",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_07",
+        "nat": "عماني",
+        "name": "معلم عماني 07",
+        "subject": "التربية الإسلامية",
+        "excludedDates": [],
+        "directoryGroup": "islamic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو التربية الإسلامية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_08",
+        "nat": "عماني",
+        "name": "معلم عماني 08",
+        "subject": "اللغة العربية",
+        "excludedDates": [],
+        "directoryGroup": "arabic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة العربية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_09",
+        "nat": "عماني",
+        "name": "معلم عماني 09",
+        "subject": "اللغة العربية",
+        "excludedDates": [],
+        "directoryGroup": "arabic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة العربية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_10",
+        "nat": "عماني",
+        "name": "معلم عماني 10",
+        "subject": "اللغة العربية",
+        "excludedDates": [],
+        "directoryGroup": "arabic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة العربية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_11",
+        "nat": "عماني",
+        "name": "معلم عماني 11",
+        "subject": "اللغة العربية",
+        "excludedDates": [],
+        "directoryGroup": "arabic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة العربية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_12",
+        "nat": "عماني",
+        "name": "معلم عماني 12",
+        "subject": "اللغة العربية",
+        "excludedDates": [],
+        "directoryGroup": "arabic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة العربية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_13",
+        "nat": "عماني",
+        "name": "معلم عماني 13",
+        "subject": "اللغة العربية",
+        "excludedDates": [],
+        "directoryGroup": "arabic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة العربية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_14",
+        "nat": "عماني",
+        "name": "معلم عماني 14",
+        "subject": "اللغة العربية",
+        "excludedDates": [],
+        "directoryGroup": "arabic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة العربية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_15",
+        "nat": "عماني",
+        "name": "معلم عماني 15",
+        "subject": "اللغة العربية",
+        "excludedDates": [],
+        "directoryGroup": "arabic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة العربية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_16",
+        "nat": "عماني",
+        "name": "معلم عماني 16",
+        "subject": "اللغة العربية",
+        "excludedDates": [],
+        "directoryGroup": "arabic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة العربية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_17",
+        "nat": "عماني",
+        "name": "معلم عماني 17",
+        "subject": "التربية الإسلامية",
+        "excludedDates": [],
+        "directoryGroup": "islamic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو التربية الإسلامية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_18",
+        "nat": "عماني",
+        "name": "معلم عماني 18",
+        "subject": "التربية الإسلامية",
+        "excludedDates": [],
+        "directoryGroup": "islamic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو التربية الإسلامية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_19",
+        "nat": "عماني",
+        "name": "معلم عماني 19",
+        "subject": "التربية الإسلامية",
+        "excludedDates": [],
+        "directoryGroup": "islamic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو التربية الإسلامية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_20",
+        "nat": "عماني",
+        "name": "معلم عماني 20",
+        "subject": "التربية الإسلامية",
+        "excludedDates": [],
+        "directoryGroup": "islamic",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو التربية الإسلامية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_21",
+        "nat": "عماني",
+        "name": "معلم عماني 21",
+        "subject": "الرياضيات",
+        "excludedDates": [],
+        "directoryGroup": "math",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الرياضيات",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_22",
+        "nat": "عماني",
+        "name": "معلم عماني 22",
+        "subject": "الرياضيات",
+        "excludedDates": [],
+        "directoryGroup": "math",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الرياضيات",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_23",
+        "nat": "عماني",
+        "name": "معلم عماني 23",
+        "subject": "الكيمياء",
+        "excludedDates": [],
+        "directoryGroup": "science-chemistry",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الكيمياء",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_24",
+        "nat": "عماني",
+        "name": "معلم عماني 24",
+        "subject": "الفيزياء",
+        "excludedDates": [],
+        "directoryGroup": "science-physics",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الفيزياء",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_25",
+        "nat": "عماني",
+        "name": "معلم عماني 25",
+        "subject": "الفيزياء",
+        "excludedDates": [],
+        "directoryGroup": "science-physics",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الفيزياء",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_26",
+        "nat": "عماني",
+        "name": "معلم عماني 26",
+        "subject": "الأحياء",
+        "excludedDates": [],
+        "directoryGroup": "science-biology",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الأحياء",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_27",
+        "nat": "عماني",
+        "name": "معلم عماني 27",
+        "subject": "الأحياء",
+        "excludedDates": [],
+        "directoryGroup": "science-biology",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الأحياء",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_28",
+        "nat": "عماني",
+        "name": "معلم عماني 28",
+        "subject": "الأحياء",
+        "excludedDates": [],
+        "directoryGroup": "science-biology",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الأحياء",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_29",
+        "nat": "عماني",
+        "name": "معلم عماني 29",
+        "subject": "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)",
+        "excludedDates": [],
+        "directoryGroup": "social",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الدراسات الاجتماعية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_30",
+        "nat": "عماني",
+        "name": "معلم عماني 30",
+        "subject": "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)",
+        "excludedDates": [],
+        "directoryGroup": "social",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الدراسات الاجتماعية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_31",
+        "nat": "عماني",
+        "name": "معلم عماني 31",
+        "subject": "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)",
+        "excludedDates": [],
+        "directoryGroup": "social",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الدراسات الاجتماعية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_32",
+        "nat": "عماني",
+        "name": "معلم عماني 32",
+        "subject": "الرياضة المدرسية",
+        "excludedDates": [],
+        "directoryGroup": "activities-sports",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الرياضة المدرسية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_33",
+        "nat": "عماني",
+        "name": "معلم عماني 33",
+        "subject": "الرياضة المدرسية",
+        "excludedDates": [],
+        "directoryGroup": "activities-sports",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الرياضة المدرسية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_34",
+        "nat": "عماني",
+        "name": "معلم عماني 34",
+        "subject": "الرياضة المدرسية",
+        "excludedDates": [],
+        "directoryGroup": "activities-sports",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الرياضة المدرسية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_35",
+        "nat": "عماني",
+        "name": "معلم عماني 35",
+        "subject": "المهارات الحياتية",
+        "excludedDates": [],
+        "directoryGroup": "unclassified",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "موظفون يحتاجون مراجعة التخصص",
+        "classificationNeedsReview": true
+      },
+      {
+        "id": "snapshot_om_36",
+        "nat": "عماني",
+        "name": "معلم عماني 36",
+        "subject": "تقنية المعلومات",
+        "excludedDates": [],
+        "directoryGroup": "science-unclassified",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو العلوم — بحاجة لتحديد التخصص",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_om_37",
+        "nat": "عماني",
+        "name": "معلم عماني 37",
+        "subject": "تقنية المعلومات",
+        "excludedDates": [],
+        "directoryGroup": "science-unclassified",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو العلوم — بحاجة لتحديد التخصص",
+        "classificationNeedsReview": false
+      }
+    ],
+    "expat": [
+      {
+        "id": "snapshot_ex_01",
+        "nat": "وافد",
+        "name": "معلم وافد 01",
+        "subject": "اللغة الإنجليزية",
+        "excludedDates": [],
+        "directoryGroup": "english",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة الإنجليزية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_02",
+        "nat": "وافد",
+        "name": "معلم وافد 02",
+        "subject": "اللغة الإنجليزية",
+        "excludedDates": [],
+        "directoryGroup": "english",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة الإنجليزية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_03",
+        "nat": "وافد",
+        "name": "معلم وافد 03",
+        "subject": "اللغة الإنجليزية",
+        "excludedDates": [],
+        "directoryGroup": "english",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة الإنجليزية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_04",
+        "nat": "وافد",
+        "name": "معلم وافد 04",
+        "subject": "اللغة الإنجليزية",
+        "excludedDates": [],
+        "directoryGroup": "english",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة الإنجليزية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_05",
+        "nat": "وافد",
+        "name": "معلم وافد 05",
+        "subject": "اللغة الإنجليزية",
+        "excludedDates": [],
+        "directoryGroup": "english",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة الإنجليزية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_06",
+        "nat": "وافد",
+        "name": "معلم وافد 06",
+        "subject": "اللغة الإنجليزية",
+        "excludedDates": [],
+        "directoryGroup": "english",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة الإنجليزية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_07",
+        "nat": "وافد",
+        "name": "معلم وافد 07",
+        "subject": "اللغة الإنجليزية",
+        "excludedDates": [],
+        "directoryGroup": "english",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة الإنجليزية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_08",
+        "nat": "وافد",
+        "name": "معلم وافد 08",
+        "subject": "اللغة الإنجليزية",
+        "excludedDates": [],
+        "directoryGroup": "english",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو اللغة الإنجليزية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_09",
+        "nat": "وافد",
+        "name": "معلم وافد 09",
+        "subject": "الرياضيات",
+        "excludedDates": [],
+        "directoryGroup": "math",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الرياضيات",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_10",
+        "nat": "وافد",
+        "name": "معلم وافد 10",
+        "subject": "الرياضيات",
+        "excludedDates": [],
+        "directoryGroup": "math",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الرياضيات",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_11",
+        "nat": "وافد",
+        "name": "معلم وافد 11",
+        "subject": "الرياضيات",
+        "excludedDates": [],
+        "directoryGroup": "math",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الرياضيات",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_12",
+        "nat": "وافد",
+        "name": "معلم وافد 12",
+        "subject": "الرياضيات",
+        "excludedDates": [],
+        "directoryGroup": "math",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الرياضيات",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_13",
+        "nat": "وافد",
+        "name": "معلم وافد 13",
+        "subject": "الرياضيات",
+        "excludedDates": [],
+        "directoryGroup": "math",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الرياضيات",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_14",
+        "nat": "وافد",
+        "name": "معلم وافد 14",
+        "subject": "الرياضيات",
+        "excludedDates": [],
+        "directoryGroup": "math",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الرياضيات",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_15",
+        "nat": "وافد",
+        "name": "معلم وافد 15",
+        "subject": "الرياضيات",
+        "excludedDates": [],
+        "directoryGroup": "math",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الرياضيات",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_16",
+        "nat": "وافد",
+        "name": "معلم وافد 16",
+        "subject": "الرياضيات",
+        "excludedDates": [],
+        "directoryGroup": "math",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الرياضيات",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_17",
+        "nat": "وافد",
+        "name": "معلم وافد 17",
+        "subject": "الكيمياء",
+        "excludedDates": [],
+        "directoryGroup": "science-chemistry",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الكيمياء",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_18",
+        "nat": "وافد",
+        "name": "معلم وافد 18",
+        "subject": "الكيمياء",
+        "excludedDates": [],
+        "directoryGroup": "science-chemistry",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الكيمياء",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_19",
+        "nat": "وافد",
+        "name": "معلم وافد 19",
+        "subject": "الأحياء",
+        "excludedDates": [],
+        "directoryGroup": "science-biology",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الأحياء",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_20",
+        "nat": "وافد",
+        "name": "معلم وافد 20",
+        "subject": "الأحياء",
+        "excludedDates": [],
+        "directoryGroup": "science-biology",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الأحياء",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_21",
+        "nat": "وافد",
+        "name": "معلم وافد 21",
+        "subject": "الأحياء",
+        "excludedDates": [],
+        "directoryGroup": "science-biology",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الأحياء",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_22",
+        "nat": "وافد",
+        "name": "معلم وافد 22",
+        "subject": "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)",
+        "excludedDates": [],
+        "directoryGroup": "social",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الدراسات الاجتماعية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_23",
+        "nat": "وافد",
+        "name": "معلم وافد 23",
+        "subject": "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)",
+        "excludedDates": [],
+        "directoryGroup": "social",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الدراسات الاجتماعية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_24",
+        "nat": "وافد",
+        "name": "معلم وافد 24",
+        "subject": "الفنون التشكيلية",
+        "excludedDates": [],
+        "directoryGroup": "activities-arts",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الفنون التشكيلية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_25",
+        "nat": "وافد",
+        "name": "معلم وافد 25",
+        "subject": "المهارات الموسيقية",
+        "excludedDates": [],
+        "directoryGroup": "activities-music",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو المهارات الموسيقية",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_26",
+        "nat": "وافد",
+        "name": "معلم وافد 26",
+        "subject": "الفيزياء",
+        "excludedDates": [],
+        "directoryGroup": "science-physics",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الفيزياء",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_27",
+        "nat": "وافد",
+        "name": "معلم وافد 27",
+        "subject": "الفيزياء",
+        "excludedDates": [],
+        "directoryGroup": "science-physics",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الفيزياء",
+        "classificationNeedsReview": false
+      },
+      {
+        "id": "snapshot_ex_28",
+        "nat": "وافد",
+        "name": "معلم وافد 28",
+        "subject": "الفيزياء",
+        "excludedDates": [],
+        "directoryGroup": "science-physics",
+        "sourceCategory": "إضافة يدوية",
+        "directoryGroupLabel": "معلمو الفيزياء",
+        "classificationNeedsReview": false
+      }
+    ]
+  },
+  "examStages": [
+    {
+      "id": "grade9",
+      "tone": "grade9",
+      "label": "تاسع",
+      "sections": 6,
+      "sortOrder": 9,
+      "committeeNumbers": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "grade10",
+      "tone": "grade10",
+      "label": "عاشر",
+      "sections": 8,
+      "sortOrder": 10,
+      "committeeNumbers": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ]
+    },
+    {
+      "id": "grade11",
+      "tone": "grade11",
+      "label": "حادي عشر",
+      "sections": 7,
+      "sortOrder": 11,
+      "committeeNumbers": [
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21
+      ]
+    },
+    {
+      "id": "grade12",
+      "tone": "grade12",
+      "label": "ثاني عشر",
+      "sections": 7,
+      "sortOrder": 12,
+      "committeeNumbers": [
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28
+      ]
+    }
+  ],
+  "isDemoMode": false,
+  "assignments": null,
+  "examSchedule": [
+    {
+      "id": "g10_1",
+      "day": "الأحد",
+      "end": "10:30",
+      "date": "2026/12/20",
+      "grade": "عاشر",
+      "hours": 2.5,
+      "start": "08:00",
+      "endMin": 630,
+      "stageId": "grade10",
+      "subject": "الرياضيات",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "الرياضيات"
+      ]
+    },
+    {
+      "id": "g11_1",
+      "day": "الأحد",
+      "end": "10:30",
+      "date": "2026/12/20",
+      "grade": "حادي عشر",
+      "hours": 2.5,
+      "start": "08:00",
+      "endMin": 630,
+      "stageId": "grade11",
+      "subject": "الرياضيات (الأساسية / المتقدمة)",
+      "elective": false,
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "الرياضيات"
+      ],
+      "trackOptions": [
+        "الرياضيات الأساسية",
+        "الرياضيات المتقدمة"
+      ]
+    },
+    {
+      "id": "g9_1",
+      "day": "الأحد",
+      "end": "09:30",
+      "date": "2026/12/20",
+      "grade": "تاسع",
+      "hours": 1.5,
+      "start": "08:00",
+      "endMin": 570,
+      "stageId": "grade9",
+      "subject": "الرياضيات",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "الرياضيات"
+      ]
+    },
+    {
+      "id": "g10_2",
+      "day": "الاثنين",
+      "end": "10:00",
+      "date": "2026/12/21",
+      "grade": "عاشر",
+      "hours": 2,
+      "start": "08:00",
+      "endMin": 600,
+      "stageId": "grade10",
+      "subject": "الدراسات الاجتماعية",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "الدراسات الاجتماعية"
+      ]
+    },
+    {
+      "id": "g11_2",
+      "day": "الاثنين",
+      "end": "10:30",
+      "date": "2026/12/21",
+      "grade": "حادي عشر",
+      "hours": 2.5,
+      "start": "08:00",
+      "endMin": 630,
+      "stageId": "grade11",
+      "subject": "اللغة الإنجليزية",
+      "elective": false,
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "اللغة الإنجليزية"
+      ]
+    },
+    {
+      "id": "g9_2",
+      "day": "الاثنين",
+      "end": "09:30",
+      "date": "2026/12/21",
+      "grade": "تاسع",
+      "hours": 1.5,
+      "start": "08:00",
+      "endMin": 570,
+      "stageId": "grade9",
+      "subject": "الدراسات الاجتماعية",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "الدراسات الاجتماعية"
+      ]
+    },
+    {
+      "id": "g11_3",
+      "day": "الاثنين",
+      "end": "13:00",
+      "date": "2026/12/21",
+      "grade": "حادي عشر",
+      "hours": 2,
+      "start": "11:00",
+      "endMin": 780,
+      "stageId": "grade11",
+      "subject": "الرياضة المدرسية / الفنون التشكيلية / المهارات الموسيقية",
+      "elective": true,
+      "periodId": "2",
+      "startMin": 660,
+      "subjKeys": [
+        "الرياضة المدرسية",
+        "الفنون التشكيلية",
+        "المهارات الموسيقية"
+      ],
+      "trackOptions": [
+        "الرياضة المدرسية",
+        "الفنون التشكيلية",
+        "المهارات الموسيقية"
+      ]
+    },
+    {
+      "id": "g10_3",
+      "day": "الثلاثاء",
+      "end": "10:30",
+      "date": "2026/12/22",
+      "grade": "عاشر",
+      "hours": 2.5,
+      "start": "08:00",
+      "endMin": 630,
+      "stageId": "grade10",
+      "subject": "اللغة الإنجليزية",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "اللغة الإنجليزية"
+      ]
+    },
+    {
+      "id": "g11_4",
+      "day": "الثلاثاء",
+      "end": "10:30",
+      "date": "2026/12/22",
+      "grade": "حادي عشر",
+      "hours": 2.5,
+      "start": "08:00",
+      "endMin": 630,
+      "stageId": "grade11",
+      "subject": "الكيمياء",
+      "elective": true,
+      "periodId": "",
+      "startMin": 480,
+      "subjKeys": [
+        "الكيمياء"
+      ]
+    },
+    {
+      "id": "g9_3",
+      "day": "الثلاثاء",
+      "end": "10:00",
+      "date": "2026/12/22",
+      "grade": "تاسع",
+      "hours": 2,
+      "start": "08:00",
+      "endMin": 600,
+      "stageId": "grade9",
+      "subject": "اللغة الإنجليزية",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "اللغة الإنجليزية"
+      ]
+    },
+    {
+      "id": "g10_4",
+      "day": "الأربعاء",
+      "end": "10:00",
+      "date": "2026/12/23",
+      "grade": "عاشر",
+      "hours": 2,
+      "start": "08:00",
+      "endMin": 600,
+      "stageId": "grade10",
+      "subject": "الكيمياء",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "الكيمياء"
+      ]
+    },
+    {
+      "id": "g11_6",
+      "day": "الأربعاء",
+      "end": "10:00",
+      "date": "2026/12/23",
+      "grade": "حادي عشر",
+      "hours": 2,
+      "start": "08:00",
+      "endMin": 600,
+      "stageId": "grade11",
+      "subject": "التربية الإسلامية",
+      "elective": false,
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "التربية الإسلامية"
+      ]
+    },
+    {
+      "id": "g9_4",
+      "day": "الأربعاء",
+      "end": "09:30",
+      "date": "2026/12/23",
+      "grade": "تاسع",
+      "hours": 1.5,
+      "start": "08:00",
+      "endMin": 570,
+      "stageId": "grade9",
+      "subject": "الكيمياء",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "الكيمياء"
+      ]
+    },
+    {
+      "id": "g10_5",
+      "day": "الخميس",
+      "end": "11:00",
+      "date": "2026/12/24",
+      "grade": "عاشر",
+      "hours": 3,
+      "start": "08:00",
+      "endMin": 660,
+      "stageId": "grade10",
+      "subject": "اللغة العربية",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "اللغة العربية"
+      ]
+    },
+    {
+      "id": "g11_7",
+      "day": "الخميس",
+      "end": "11:00",
+      "date": "2026/12/24",
+      "grade": "حادي عشر",
+      "hours": 3,
+      "start": "08:00",
+      "endMin": 660,
+      "stageId": "grade11",
+      "subject": "اللغة العربية",
+      "elective": false,
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "اللغة العربية"
+      ]
+    },
+    {
+      "id": "g9_5",
+      "day": "الخميس",
+      "end": "10:00",
+      "date": "2026/12/24",
+      "grade": "تاسع",
+      "hours": 2,
+      "start": "08:00",
+      "endMin": 600,
+      "stageId": "grade9",
+      "subject": "اللغة العربية",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "اللغة العربية"
+      ]
+    },
+    {
+      "id": "g10_6",
+      "day": "الأحد",
+      "end": "10:00",
+      "date": "2026/12/27",
+      "grade": "عاشر",
+      "hours": 2,
+      "start": "08:00",
+      "endMin": 600,
+      "stageId": "grade10",
+      "subject": "الفيزياء",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "الفيزياء"
+      ]
+    },
+    {
+      "id": "g11_8",
+      "day": "الأحد",
+      "end": "10:30",
+      "date": "2026/12/27",
+      "grade": "حادي عشر",
+      "hours": 2.5,
+      "start": "08:00",
+      "endMin": 630,
+      "stageId": "grade11",
+      "subject": "الفيزياء",
+      "elective": true,
+      "periodId": "",
+      "startMin": 480,
+      "subjKeys": [
+        "الفيزياء"
+      ]
+    },
+    {
+      "id": "g9_6",
+      "day": "الأحد",
+      "end": "09:30",
+      "date": "2026/12/27",
+      "grade": "تاسع",
+      "hours": 1.5,
+      "start": "08:00",
+      "endMin": 570,
+      "stageId": "grade9",
+      "subject": "الفيزياء",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "الفيزياء"
+      ]
+    },
+    {
+      "id": "manual_27",
+      "day": "الأحد",
+      "end": "10:00",
+      "date": "2026/12/27",
+      "grade": "ثاني عشر",
+      "hours": 2,
+      "start": "08:00",
+      "endMin": 600,
+      "stageId": "grade12",
+      "subject": "تقنية المعلومات (27)",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "تقنية المعلومات (27)"
+      ]
+    },
+    {
+      "id": "g10_7",
+      "day": "الاثنين",
+      "end": "10:00",
+      "date": "2026/12/28",
+      "grade": "عاشر",
+      "hours": 2,
+      "start": "08:00",
+      "endMin": 600,
+      "stageId": "grade10",
+      "subject": "التربية الإسلامية",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "التربية الإسلامية"
+      ]
+    },
+    {
+      "id": "g11_10",
+      "day": "الاثنين",
+      "end": "10:00",
+      "date": "2026/12/28",
+      "grade": "حادي عشر",
+      "hours": 2,
+      "start": "08:00",
+      "endMin": 600,
+      "stageId": "grade11",
+      "subject": "الدراسات الاجتماعية (هذا وطني)",
+      "elective": false,
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "الدراسات الاجتماعية (هذا وطني)"
+      ]
+    },
+    {
+      "id": "g9_7",
+      "day": "الاثنين",
+      "end": "10:00",
+      "date": "2026/12/28",
+      "grade": "تاسع",
+      "hours": 2,
+      "start": "08:00",
+      "endMin": 600,
+      "stageId": "grade9",
+      "subject": "التربية الإسلامية",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "التربية الإسلامية"
+      ]
+    },
+    {
+      "id": "g10_8",
+      "day": "الثلاثاء",
+      "end": "10:00",
+      "date": "2026/12/29",
+      "grade": "عاشر",
+      "hours": 2,
+      "start": "08:00",
+      "endMin": 600,
+      "stageId": "grade10",
+      "subject": "الأحياء",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "الأحياء"
+      ]
+    },
+    {
+      "id": "g11_12",
+      "day": "الثلاثاء",
+      "end": "10:30",
+      "date": "2026/12/29",
+      "grade": "حادي عشر",
+      "hours": 2.5,
+      "start": "08:00",
+      "endMin": 630,
+      "stageId": "grade11",
+      "subject": "العلوم البيئية",
+      "elective": true,
+      "periodId": "",
+      "startMin": 480,
+      "subjKeys": [
+        "العلوم البيئية"
+      ]
+    },
+    {
+      "id": "g9_8",
+      "day": "الثلاثاء",
+      "end": "09:30",
+      "date": "2026/12/29",
+      "grade": "تاسع",
+      "hours": 1.5,
+      "start": "08:00",
+      "endMin": 570,
+      "stageId": "grade9",
+      "subject": "الأحياء",
+      "periodId": "1",
+      "startMin": 480,
+      "subjKeys": [
+        "الأحياء"
+      ]
+    },
+    {
+      "id": "manual_28",
+      "day": "الثلاثاء",
+      "end": "12:30",
+      "date": "2026/12/29",
+      "grade": "ثاني عشر",
+      "hours": 2,
+      "start": "10:30",
+      "endMin": 750,
+      "stageId": "grade12",
+      "subject": "الرياضة المدرسية - الفنون التشكيلية",
+      "periodId": "2",
+      "startMin": 630,
+      "subjKeys": [
+        "الرياضة المدرسية - الفنون التشكيلية"
+      ]
+    },
+    {
+      "id": "g11_13",
+      "day": "الأربعاء",
+      "end": "10:30",
+      "date": "2026/12/30",
+      "grade": "حادي عشر",
+      "hours": 2.5,
+      "start": "08:00",
+      "endMin": 630,
+      "stageId": "grade11",
+      "subject": "الأحياء",
+      "elective": true,
+      "periodId": "",
+      "startMin": 480,
+      "subjKeys": [
+        "الأحياء"
+      ]
+    }
+  ],
+  "g11Selection": {
+    "g11_1": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "g11_2": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "g11_3": [
+      15,
+      16,
+      18,
+      19,
+      20,
+      21
+    ],
+    "g11_4": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      21
+    ],
+    "g11_6": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "g11_7": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "g11_8": [
+      15,
+      16,
+      17,
+      20
+    ],
+    "g11_10": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "g11_12": [
+      18,
+      19,
+      20,
+      21
+    ],
+    "g11_13": [
+      17
+    ]
+  },
+  "schemaVersion": 6,
+  "g11ClassSettings": {
+    "g11_1": {
+      "15": {
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضيات المتقدمة"
+      },
+      "16": {
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضيات المتقدمة"
+      },
+      "17": {
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضيات المتقدمة"
+      },
+      "18": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضيات الأساسية",
+        "periodId": "1"
+      },
+      "19": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضيات الأساسية",
+        "periodId": "1"
+      },
+      "20": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضيات الأساسية",
+        "periodId": "1"
+      },
+      "21": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضيات الأساسية",
+        "periodId": "1"
+      },
+      "_mode": "varied"
+    },
+    "g11_2": {
+      "15": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "اللغة الإنجليزية",
+        "periodId": "1"
+      },
+      "16": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "اللغة الإنجليزية",
+        "periodId": "1"
+      },
+      "17": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "اللغة الإنجليزية",
+        "periodId": "1"
+      },
+      "18": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "اللغة الإنجليزية",
+        "periodId": "1"
+      },
+      "19": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "اللغة الإنجليزية",
+        "periodId": "1"
+      },
+      "20": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "اللغة الإنجليزية",
+        "periodId": "1"
+      },
+      "21": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "اللغة الإنجليزية",
+        "periodId": "1"
+      },
+      "_mode": "all"
+    },
+    "g11_3": {
+      "15": {
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضة المدرسية"
+      },
+      "16": {
+        "end": "13:00",
+        "start": "11:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الفنون التشكيلية (11\\2-11\\3-11\\7)",
+        "periodId": "2"
+      },
+      "17": {
+        "end": "13:00",
+        "start": "11:00",
+        "groups": [],
+        "status": "none",
+        "subject": "الرياضة  16 \\ فنون 3",
+        "periodId": "2"
+      },
+      "18": {
+        "end": "13:00",
+        "start": "11:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضة المدرسية",
+        "periodId": "2"
+      },
+      "19": {
+        "end": "13:00",
+        "start": "11:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضة المدرسية",
+        "periodId": "2"
+      },
+      "20": {
+        "end": "13:00",
+        "start": "11:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضة المدرسية 26",
+        "periodId": "2"
+      },
+      "21": {
+        "end": "13:00",
+        "start": "11:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضة (11\\7-11\\3)",
+        "periodId": "2"
+      },
+      "_mode": "varied"
+    },
+    "g11_4": {
+      "15": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الكيمياء",
+        "periodId": "1"
+      },
+      "16": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الكيمياء",
+        "periodId": "1"
+      },
+      "17": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الكيمياء",
+        "periodId": "1"
+      },
+      "18": {
+        "end": "13:00",
+        "start": "11:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الجغرافيا الاقتصادية",
+        "periodId": "2"
+      },
+      "19": {
+        "end": "13:00",
+        "start": "11:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الجغرافيا الاقتصادية",
+        "periodId": "2"
+      },
+      "20": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "4 طلاب جغرافيا",
+        "periodId": ""
+      },
+      "21": {
+        "end": "13:00",
+        "start": "11:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الجغرافيا الاقتصادية + 4 (11\\6)",
+        "periodId": "2"
+      },
+      "_mode": "varied"
+    },
+    "g11_8": {
+      "15": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الفيزياء",
+        "periodId": "1"
+      },
+      "16": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الفيزياء",
+        "periodId": "1"
+      },
+      "17": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [
+          {
+            "id": "group-1",
+            "name": "A",
+            "room": "القاعة نفسها",
+            "subject": "الفيزياء"
+          },
+          {
+            "id": "group-2",
+            "name": "",
+            "room": "القاعة نفسها",
+            "subject": ""
+          }
+        ],
+        "status": "single",
+        "subject": "الفيزياء",
+        "periodId": "1"
+      },
+      "18": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "الفيزياء",
+        "periodId": ""
+      },
+      "19": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "الفيزياء",
+        "periodId": ""
+      },
+      "20": {
+        "end": "13:00",
+        "start": "11:00",
+        "groups": [],
+        "status": "single",
+        "subject": "التاريخ",
+        "periodId": "2"
+      },
+      "21": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "الفيزياء",
+        "periodId": ""
+      },
+      "_mode": "varied"
+    },
+    "g11_12": {
+      "15": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "العلوم البيئية",
+        "periodId": ""
+      },
+      "16": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "العلوم البيئية",
+        "periodId": ""
+      },
+      "17": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "العلوم البيئية",
+        "periodId": ""
+      },
+      "18": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "العلوم البيئية",
+        "periodId": "1"
+      },
+      "19": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "العلوم البيئية",
+        "periodId": "1"
+      },
+      "20": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "العلوم البيئية",
+        "periodId": "1"
+      },
+      "21": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "العلوم البيئية",
+        "periodId": "1"
+      },
+      "_mode": "varied"
+    },
+    "g11_13": {
+      "15": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "الأحياء",
+        "periodId": ""
+      },
+      "16": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "الأحياء",
+        "periodId": ""
+      },
+      "17": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "الأحياء",
+        "periodId": "1"
+      },
+      "18": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "الأحياء",
+        "periodId": ""
+      },
+      "19": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "الأحياء",
+        "periodId": ""
+      },
+      "20": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "الأحياء",
+        "periodId": ""
+      },
+      "21": {
+        "end": "10:30",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "الأحياء",
+        "periodId": ""
+      },
+      "_mode": "varied"
+    },
+    "manual_27": {
+      "22": {
+        "end": "10:00",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "تقنية المعلومات (27)",
+        "periodId": "1"
+      },
+      "23": {
+        "end": "10:00",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "تقنية المعلومات (27)",
+        "periodId": "1"
+      },
+      "24": {
+        "end": "10:00",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "تقنية المعلومات (27)",
+        "periodId": "1"
+      },
+      "25": {
+        "end": "10:00",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "تقنية المعلومات (27)",
+        "periodId": "1"
+      },
+      "26": {
+        "end": "10:00",
+        "start": "08:00",
+        "groups": [],
+        "status": "single",
+        "subject": "تقنية المعلومات (27)",
+        "periodId": "1"
+      },
+      "27": {
+        "end": "10:00",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "تقنية المعلومات (27)",
+        "periodId": "1"
+      },
+      "28": {
+        "end": "10:00",
+        "start": "08:00",
+        "groups": [],
+        "status": "none",
+        "subject": "تقنية المعلومات (27)",
+        "periodId": "1"
+      },
+      "_mode": "varied"
+    },
+    "manual_28": {
+      "22": {
+        "end": "12:30",
+        "start": "10:30",
+        "groups": [],
+        "status": "none",
+        "subject": "الرياضة المدرسية - الفنون التشكيلية",
+        "periodId": "2"
+      },
+      "23": {
+        "end": "12:30",
+        "start": "10:30",
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضة المدرسية",
+        "periodId": "2"
+      },
+      "24": {
+        "end": "12:30",
+        "start": "10:30",
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضة المدرسية",
+        "periodId": "2"
+      },
+      "25": {
+        "end": "12:30",
+        "start": "10:30",
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضة المدرسية",
+        "periodId": "2"
+      },
+      "26": {
+        "end": "12:30",
+        "start": "10:30",
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضة المدرسية",
+        "periodId": "2"
+      },
+      "27": {
+        "end": "12:30",
+        "start": "10:30",
+        "groups": [],
+        "status": "single",
+        "subject": "الفنون التشكيلية + 8 (12\\1)",
+        "periodId": "2"
+      },
+      "28": {
+        "end": "12:30",
+        "start": "10:30",
+        "groups": [],
+        "status": "single",
+        "subject": "الرياضة المدرسية",
+        "periodId": "2"
+      },
+      "_mode": "varied"
+    }
+  },
+  "lockedCommittees": {},
+  "distributionDirty": true,
+  "lastDistributedAt": null,
+  "distributionVersion": 0,
+  "enableGradingRelease": true,
+  "g11CommitteeSubjects": {
+    "g11_1": {
+      "15": "الرياضيات الأساسية",
+      "16": "الرياضيات الأساسية",
+      "17": "الرياضيات الأساسية",
+      "18": "الرياضيات الأساسية",
+      "19": "الرياضيات الأساسية",
+      "20": "الرياضيات الأساسية",
+      "21": "الرياضيات الأساسية"
+    },
+    "g11_3": {
+      "15": "الرياضة المدرسية",
+      "16": "الرياضة المدرسية",
+      "17": "الرياضة المدرسية",
+      "18": "الرياضة المدرسية",
+      "19": "الرياضة المدرسية",
+      "20": "الرياضة المدرسية",
+      "21": "الرياضة المدرسية"
+    }
+  },
+  "gradingReleasePolicy": {
+    "allowGrade12TeachersInCore": false
+  },
+  "standbyManualByPeriod": {},
+  "gradingReleaseDecisions": {
+    "[\"grade11\",\"g11_8\",\"التاريخ\",\"social\"]": {
+      "status": "none"
+    },
+    "[\"grade9\",\"g9_1\",\"الرياضيات\",\"math\"]": {
+      "date": "2026/12/22",
+      "status": "release"
+    },
+    "[\"grade10\",\"g10_1\",\"الرياضيات\",\"math\"]": {
+      "date": "2026/12/23",
+      "status": "release"
+    },
+    "[\"grade9\",\"g9_8\",\"الأحياء\",\"science-biology\"]": {
+      "date": "2026/12/30",
+      "status": "release"
+    },
+    "[\"grade10\",\"g10_8\",\"الأحياء\",\"science-biology\"]": {
+      "status": "none"
+    },
+    "[\"grade9\",\"g9_5\",\"اللغة العربية\",\"arabic\"]": {
+      "date": "2026/12/30",
+      "status": "release"
+    },
+    "[\"grade9\",\"g9_6\",\"الفيزياء\",\"science-physics\"]": {
+      "date": "2026/12/28",
+      "status": "release"
+    },
+    "[\"grade11\",\"g11_13\",\"الأحياء\",\"science-biology\"]": {
+      "date": "2026/12/31",
+      "status": "release"
+    },
+    "[\"grade10\",\"g10_5\",\"اللغة العربية\",\"arabic\"]": {
+      "date": "2026/12/29",
+      "status": "release"
+    },
+    "[\"grade10\",\"g10_6\",\"الفيزياء\",\"science-physics\"]": {
+      "status": "none"
+    },
+    "[\"grade11\",\"g11_7\",\"اللغة العربية\",\"arabic\"]": {
+      "date": "2026/12/28",
+      "status": "release"
+    },
+    "[\"grade11\",\"g11_8\",\"الفيزياء\",\"science-physics\"]": {
+      "date": "2026/12/30",
+      "status": "release"
+    },
+    "[\"grade9\",\"g9_4\",\"الكيمياء\",\"science-chemistry\"]": {
+      "date": "2026/12/24",
+      "status": "release"
+    },
+    "[\"grade10\",\"g10_4\",\"الكيمياء\",\"science-chemistry\"]": {
+      "date": "2026/12/28",
+      "status": "release"
+    },
+    "[\"grade11\",\"g11_4\",\"الكيمياء\",\"science-chemistry\"]": {
+      "status": "none"
+    },
+    "[\"grade9\",\"g9_3\",\"اللغة الإنجليزية\",\"english\"]": {
+      "date": "2026/12/27",
+      "status": "release"
+    },
+    "[\"grade10\",\"g10_3\",\"اللغة الإنجليزية\",\"english\"]": {
+      "date": "2026/12/24",
+      "status": "release"
+    },
+    "[\"grade11\",\"g11_2\",\"اللغة الإنجليزية\",\"english\"]": {
+      "date": "2026/12/22",
+      "status": "release"
+    },
+    "[\"grade9\",\"g9_7\",\"التربية الإسلامية\",\"islamic\"]": {
+      "date": "2026/12/29",
+      "status": "release"
+    },
+    "[\"grade11\",\"g11_1\",\"الرياضيات الأساسية\",\"math\"]": {
+      "date": "2026/12/27",
+      "status": "release"
+    },
+    "[\"grade11\",\"g11_1\",\"الرياضيات المتقدمة\",\"math\"]": {
+      "status": "none"
+    },
+    "[\"grade10\",\"g10_7\",\"التربية الإسلامية\",\"islamic\"]": {
+      "date": "2026/12/30",
+      "status": "release"
+    },
+    "[\"grade11\",\"g11_6\",\"التربية الإسلامية\",\"islamic\"]": {
+      "date": "2026/12/27",
+      "status": "release"
+    },
+    "[\"grade9\",\"g9_2\",\"الدراسات الاجتماعية\",\"social\"]": {
+      "date": "2026/12/23",
+      "status": "release"
+    },
+    "[\"grade10\",\"g10_2\",\"الدراسات الاجتماعية\",\"social\"]": {
+      "date": "2026/12/28",
+      "status": "release"
+    },
+    "[\"grade11\",\"g11_12\",\"العلوم البيئية\",\"science-biology\"]": {
+      "date": "2026/12/30",
+      "status": "release"
+    },
+    "[\"grade11\",\"g11_4\",\"الجغرافيا الاقتصادية\",\"social\"]": {
+      "status": "none"
+    },
+    "[\"grade12\",\"manual_27\",\"تقنية المعلومات\",\"activities-it\"]": {
+      "date": "2026/12/29",
+      "status": "release"
+    },
+    "[\"grade11\",\"g11_3\",\"الرياضة المدرسية\",\"activities-sports\"]": {
+      "date": "2026/12/23",
+      "status": "release"
+    },
+    "[\"grade11\",\"g11_3\",\"الرياضة المدرسية 26\",\"activities-sports\"]": {
+      "status": "none"
+    },
+    "[\"grade12\",\"manual_28\",\"الرياضة المدرسية\",\"activities-sports\"]": {
+      "date": "2026/12/30",
+      "status": "release"
+    },
+    "[\"grade11\",\"g11_4\",\"الجغرافيا الاقتصادية + 4 (11\\\\6)\",\"social\"]": {
+      "status": "none"
+    },
+    "[\"grade11\",\"g11_10\",\"الدراسات الاجتماعية (هذا وطني)\",\"social\"]": {
+      "date": "2026/12/30",
+      "status": "release"
+    },
+    "[\"grade12\",\"manual_28\",\"الفنون التشكيلية + 8 (12\\\\1)\",\"activities-arts\"]": {
+      "date": "2026/12/30",
+      "status": "release"
+    },
+    "[\"grade11\",\"g11_3\",\"الرياضة (11\\\\7-11\\\\3)\",\"subject:الرياضة (11\\\\7-11\\\\3)\"]": {
+      "status": "none"
+    },
+    "[\"grade11\",\"g11_3\",\"الفنون التشكيلية (11\\\\2-11\\\\3-11\\\\7)\",\"activities-arts\"]": {
+      "status": "none"
+    }
+  },
+  "grade12DedicatedTeacherIds": [],
+  "teacherDirectorySubjectOverrides": {
+    "جمال السيد": "الفيزياء",
+    "فيصل مشيري": "اللغة الإنجليزية",
+    "محمد العبيد": "الفيزياء",
+    "سيد جمعه حسن": "اللغة الإنجليزية",
+    "محمد حسن حسن": "الكيمياء",
+    "امير احمد محمد": "الرياضيات",
+    "ايمن فهيم جمعه": "الرياضيات",
+    "شريف جلال حسان": "المهارات الموسيقية",
+    "عاطف محمد امام": "اللغة الإنجليزية",
+    "كردي ربيع حسين": "الرياضيات",
+    "هشام احمد حسين": "اللغة الإنجليزية",
+    "ابراهيم البشير": "الفيزياء",
+    "علاء سالم السهي": "الأحياء",
+    "كاظم علي العجمي": "اللغة العربية",
+    "محمد احمد محمود": "اللغة الإنجليزية",
+    "محمد سالم السهي": "الرياضيات",
+    "اسامة محمد فتيان": "الأحياء",
+    "حمد شهاب الجابري": "الرياضة المدرسية",
+    "خالد سيف العامري": "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)",
+    "سعيد حمد النوفلي": "الفيزياء",
+    "سيف راشد الكيومي": "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)",
+    "علي محمد المعمري": "التربية الإسلامية",
+    "قيس محمد الخميسي": "اللغة العربية",
+    "محمد جمعه السعدي": "اللغة العربية",
+    "محمد سمير الوكيل": "الرياضيات",
+    "محمود حمد المنعي": "اللغة العربية",
+    "منذر خصيف الكندي": "اللغة العربية",
+    "احمد صالح البلوشي": "الرياضة المدرسية",
+    "احمد عامر الذيابي": "الأحياء",
+    "اسعد حمود السعيدي": "التربية الإسلامية",
+    "الشاذلي سليم محمد": "الرياضيات",
+    "تامر احمد المتولي": "اللغة الإنجليزية",
+    "حسام الحبيب صويدي": "الرياضيات",
+    "حسان محمد الجابري": "تقنية المعلومات",
+    "محمود رمضان ادريس": "الكيمياء",
+    "مرتضي محمد العجمي": "اللغة العربية",
+    "ممدوح عبدالله علي": "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)",
+    "هلال جميل المخمري": "الأحياء",
+    "يوسف راشد الحضرمي": "الرياضيات",
+    "يوسف محمد ابراهيم": "اللغة الإنجليزية",
+    "احمد مبارك الرديني": "التربية الإسلامية",
+    "اسامه عيسي الجديدي": "الكيمياء",
+    "اسامه غريب الخميسي": "الفيزياء",
+    "محمد نورالدين خليل": "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)",
+    "معاذ مبارك الضباري": "التربية الإسلامية",
+    "معاذ مبارك النوفلي": "الرياضة المدرسية",
+    "يعقوب محمد السعيدي": "المهارات الحياتية",
+    "اسلام احمد ابوالمجد": "الأحياء",
+    "حمد عبدالله السناني": "اللغة العربية",
+    "حمدي محمد عبدالواحد": "الرياضيات",
+    "سلطان محمد النعماني": "اللغة العربية",
+    "عادل سليمان الحوسني": "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)",
+    "عبدالستار يوسف خميس": "اللغة الإنجليزية",
+    "محمد عبدالله السعدي": "تقنية المعلومات",
+    "ماجد عبدالله الشبيبي": "اللغة العربية",
+    "سيف الدين محمد سكراني": "الفنون التشكيلية",
+    "ابراهيم منسي شمس الدين": "الأحياء",
+    "محمد عبدالفضيل نصرالدين": "الرياضيات",
+    "عبدالهادي عبدالله البلوشي": "التربية الإسلامية"
+  },
+  "pendingDistributionProposal": null,
+  "releaseMap": null,
+  "gradingReleaseSchedule": null,
+  "gradingReleaseUnresolved": []
+}
