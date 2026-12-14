@@ -668,7 +668,10 @@
     classCode: classCode,
     monitorPagesHtml: monitorPagesHtml,
     committeeReportHtml: committeeReportHtml,
-    validateExport: validateExport,
+    // Preserve the public method name for existing callers; its results are
+    // now advisory warnings and are never used to block report creation.
+    validateExport: collectExportWarnings,
+    collectExportWarnings: collectExportWarnings,
     exportMonitorsPdf: function () { return createPdf('monitors'); },
     exportCommitteesPdf: function () { return createPdf('committees'); },
     includedStages: INCLUDED_STAGES.slice()
