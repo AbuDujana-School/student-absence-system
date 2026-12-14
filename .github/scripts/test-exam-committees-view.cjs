@@ -257,9 +257,10 @@ assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTe
   !html.includes("const oppositeNationalityPool = nationality =>"),
   'A confirmed opposite nationality must be preferred for the second seat, with fairness fallback when unavailable');
 assert.ok(html.includes('const eligibleCandidates = roster.filter(t =>') &&
-  html.includes('const candidatePool = eligibleCandidates;') &&
-  html.includes('const scienceBlockedKeys = isScienceTeacher ? scienceKeys : null;') &&
-  !html.includes('isExamCrossScienceFallbackCandidate') &&
+  html.includes('const candidatePool = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;') &&
+  html.includes("const scienceBlockedKeys = !isScienceTeacher ? null") &&
+  html.includes("['العلوم', ownScienceSubject, 'العلوم البيئية']") &&
+  html.includes('function isExamCrossScienceFallbackCandidate(teacher, committee)') &&
   html.includes('oppositeCandidates.map(t => t.name).join(\'، \')') &&
   !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Nationality diagnostics must use the same ordinary/fallback candidate pool as allocation and remain non-blocking');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
