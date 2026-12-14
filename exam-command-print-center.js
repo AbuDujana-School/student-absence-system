@@ -2,7 +2,15 @@
   'use strict';
 
   var SCHOOL = 'مدرسة أبو دجانة الأنصاري للبنين (9-12)';
-  var TERM = 'الفصل الدراسي الأول • الدور الأول • العام الدراسي 2026 / 2027 م';
+  function termLabel() {
+    var subtitle = val(document.getElementById('exam-command-subtitle') && document.getElementById('exam-command-subtitle').textContent);
+    var prefix = 'مدرسة أبو دجانة الأنصاري';
+    if (subtitle && subtitle.indexOf(prefix) === 0) subtitle = subtitle.slice(prefix.length).replace(/^\s*[•·-]\s*/, '');
+    if (subtitle) return subtitle;
+    var dates = uniqueDates(activeRecords());
+    return dates.length ? 'الفترة الفعلية: ' + displayDate(dates[0]) +
+      (dates.length > 1 ? ' — ' + displayDate(dates[dates.length-1]) : '') : '';
+  }
   var ROOT_ID = 'official-exam-print-root';
   var STYLE_ID = 'official-exam-print-runtime-style';
   var initialized = false;
@@ -246,7 +254,7 @@
           ((x.start || x.end) ? ' - ' : '') + '<bdi dir="ltr">' + esc(x.end) + '</bdi></td></tr>';
       }).join('');
       return '<section class="op-page"><header class="op-header"><div><h1>طباعة جداول الاختبار للجان</h1><strong>' +
-        esc(SCHOOL) + '</strong><p>' + esc(TERM) + '</p></div><div class="op-meta"><span>أيام الاختبار الفعلية: ' +
+        esc(SCHOOL) + '</strong><p>' + esc(termLabel()) + '</p></div><div class="op-meta"><span>أيام الاختبار الفعلية: ' +
         days.length + '</span><span>المواد/المجموعات: ' + model.length + '</span><span>صفحة ' + (page+1) +
         ' من ' + pages.length + '</span></div></header><table class="op-table"><thead><tr><th>اليوم / التاريخ</th>' +
         '<th>الصف</th><th>اللجان</th><th>الشعب</th><th>المادة</th><th>وقت الاختبار (من - إلى)</th></tr></thead>' +
@@ -652,6 +660,26 @@
     document.getElementById('btn-print-menu')?.addEventListener('click',function () {
       root.setTimeout(refreshDateOptions,0);
     });
+    var requested = false;
+    try { requested = new URLSearchParams(root.location.search).get('openPrintCenter') === '1'; } catch (_) {}
+    if (requested) {
+      var tryOpen = function () {
+        if (requested && !document.body.classList.contains('exam-booting') &&
+            !document.body.classList.contains('exam-access-denied')) {
+          requested = false;
+          openSharedCenter();
+          return true;
+        }
+        return false;
+      };
+      if (!tryOpen() && typeof MutationObserver === 'function') {
+        var observer = new MutationObserver(function () {
+          if (tryOpen()) observer.disconnect();
+          if (document.body.classList.contains('exam-access-denied')) observer.disconnect();
+        });
+        observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+      }
+    }
   }
   root.ExamOfficialPrintCenter = {
     timetableModel:timetableModel, timetableHtml:timetableHtml, matrixModel:matrixModel,
