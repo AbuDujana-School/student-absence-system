@@ -110,6 +110,7 @@ async function navigate(path) {
   const viewerUrl = scope + './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261214-period-whatsapp-3';
   const generalReportsUrl = scope + './exam-command-general-reports.js?v=20261214-no-print-gates-8';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261214-official-print-center-18';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261214-cooperative-fairness-1';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
@@ -130,6 +131,7 @@ async function navigate(path) {
   const precachedViewer = await runtimeCache.match(viewerUrl);
   const precachedReports = await runtimeCache.match(reportsUrl);
   const precachedGeneralReports = await runtimeCache.match(generalReportsUrl);
+  const precachedOfficialPrintCenter = await runtimeCache.match(officialPrintCenterUrl);
   const precachedAllocation = await runtimeCache.match(allocationUrl);
   const precachedFairness = await runtimeCache.match(fairnessUrl);
   const precachedUiHelpers = await runtimeCache.match(uiHelpersUrl);
@@ -147,6 +149,7 @@ async function navigate(path) {
   assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
   assert.ok(precachedReports, 'Exam Control print/report engine must be precached for offline use');
   assert.ok(precachedGeneralReports, 'Synchronized general monitor/committee PDF reports must be precached for offline use');
+  assert.ok(precachedOfficialPrintCenter, 'Official exam print center must be precached for offline use');
   assert.ok(precachedAllocation, 'Exam Control allocation engine must be precached for offline use');
   assert.ok(precachedFairness, 'Exam Control fairness metrics module must be precached for offline use');
   assert.ok(precachedUiHelpers, 'Exam Control UI feedback helpers must be precached for offline use');
@@ -261,6 +264,16 @@ async function navigate(path) {
   const offlineGeneralReports = await generalReportsResponsePromise;
   assert.equal(offlineGeneralReports.status, 200, 'Synchronized general PDF reports must load from cache offline');
   assert.equal(await offlineGeneralReports.text(), 'network:/student-absence-system/exam-command-general-reports.js');
+
+  let officialPrintCenterResponsePromise;
+  registered.fetch({
+    request: new Request(officialPrintCenterUrl),
+    respondWith(promise) { officialPrintCenterResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineOfficialPrintCenter = await officialPrintCenterResponsePromise;
+  assert.equal(offlineOfficialPrintCenter.status, 200, 'Official exam print center must load from cache offline');
+  assert.equal(await offlineOfficialPrintCenter.text(), 'network:/student-absence-system/exam-command-print-center.js');
 
   let allocationResponsePromise;
   registered.fetch({

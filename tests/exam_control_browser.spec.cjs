@@ -347,6 +347,218 @@ async function openExam(page, options = {}) {
   return calls;
 }
 
+
+test("official print center is available in the administrator control panel", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator("#official-print-center-controls")).toBeVisible();
+  await expect(page.locator('[data-official-print-kind="timetable"]')).toContainText("طباعة جداول الاختبار للجان");
+  await expect(page.locator('[data-official-print-kind="matrix"]')).toContainText("كشف توزيع المراقبين والاحتياط");
+  await expect(page.locator('[data-official-print-kind="signature"]')).toContainText("طباعة كشف التوقيع");
+  await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
+  await expect(page.locator('[data-official-print-kind="hours"]')).toContainText("كشف ساعات المراقبة للمراقبين");
+  await expect(page.locator('[data-official-print-kind="summary"]')).toContainText("ملخص جدول الاختبارات واللجان");
+});
+
+test("read-only final-exams viewer opens the same print center without write access", async ({ page }) => {
+  const calls = await openExam(page, { role: "teacher", url: APP_URL + "?mode=viewer" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const button = page.locator("#exam-viewer-print-center-button");
+  await expect(button).toBeVisible({ timeout: 10000 });
+  await expect.poll(() => page.locator("#modal-print-center").evaluate(el => el.parentElement === document.body)).toBe(true);
+  await button.click();
+  await expect.poll(() => page.evaluate(() => window.__examPrintCenterViewerDebug?.clickCaptured === true)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__examPrintCenterViewerDebug?.opened === true)).toBe(true);
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator("#official-print-center-controls")).toBeVisible();
+  await expect(page.locator('[data-official-print-kind="hours"]')).toBeVisible();
+  await expect(page.locator('[data-official-print-kind="summary"]')).toBeVisible();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("official print models use exact Grade 11 class subjects, saved monitors and no exam times on signature sheets", async ({ page }) => {
+  const teacher = (id, name, nat) => ({ id, name, nat, subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] });
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+      { id: "grade11", label: "حادي عشر", sections: 2, committeeNumbers: [15, 16], sortOrder: 11, tone: "grade11" },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [31], sortOrder: 12, tone: "grade12" }
+    ],
+    examSchedule: [
+      { id: "official-g9-paper", stageId: "grade9", grade: "تاسع", day: "الاثنين", date: "2036/01/07",
+        start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5, periodId: "1",
+        subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+      { id: "official-g11-math", stageId: "grade11", grade: "حادي عشر", day: "الاثنين", date: "2036/01/07",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "الرياضيات", trackOptions: ["الرياضيات المتقدمة"], subjKeys: ["الرياضيات"] },
+      { id: "official-g11-second", stageId: "grade11", grade: "حادي عشر", day: "الاثنين", date: "2036/01/07",
+        start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
+        subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"] },
+      { id: "official-g12-paper", stageId: "grade12", grade: "ثاني عشر", day: "الاثنين", date: "2036/01/07",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] }
+    ],
+    g11Selection: { "official-g11-math": [15, 16], "official-g11-second": [15] },
+    g11CommitteeSubjects: {},
+    g11ClassSettings: {
+      "official-g11-math": {
+        _mode: "varied",
+        "15": { status: "single", subject: "الرياضيات المتقدمة", start: "08:00", end: "10:00", periodId: "1", groups: [] },
+        "16": { status: "single", subject: "الرياضيات الأساسية", start: "08:00", end: "10:00", periodId: "1", groups: [] }
+      },
+      "official-g11-second": {
+        _mode: "varied",
+        "15": { status: "single", subject: "المهارات الحياتية", start: "11:00", end: "12:30", periodId: "2", groups: [] }
+      }
+    },
+    teachers: {
+      omani: [teacher("official-print-1", "معلم اختبار أول", "عماني"), teacher("official-print-2", "معلم اختبار ثانٍ", "عماني")],
+      expat: [
+        teacher("official-print-3", "معلم اختبار ثالث", "وافد"),
+        teacher("official-print-4", "معلم اختبار رابع", "وافد"),
+        { ...teacher("official-print-12-only", "معلم ثاني عشر حصري", "وافد"), grade12Only: true }
+      ]
+    },
+    assignments: [
+      { uid: "official-g9-paper_c1", inv1Id: "official-print-1", inv2Id: "official-print-2" },
+      { uid: "official-g11-math_c15", inv1Id: "official-print-3", inv2Id: "official-print-4" },
+      { uid: "official-g11-math_c16", inv1Id: "official-print-1", inv2Id: "official-print-2" },
+      { uid: "official-g11-second_c15", inv1Id: "official-print-3", inv2Id: "official-print-4" },
+      { uid: "official-g12-paper_c31", inv1Id: "official-print-12-only", inv2Id: "official-print-4" }
+    ],
+    standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: false },
+    standbyByPeriod: {},
+    grade12DedicatedTeacherIds: ["official-print-12-only"],
+    distributionDirty: true,
+    isDemoMode: false
+  };
+  const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    state.coreStandbyPlan = {
+      byPeriod: {
+        "2036/01/07|1": {
+          date: "2036/01/07", periodId: "1", label: "الفترة الأولى",
+          stageIds: ["grade9", "grade11"],
+          teachers: [{ id: "official-print-1", name: "معلم اختبار أول" }],
+          stageAssignments: [{ stageId: "grade9", teacher: { id: "official-print-1", name: "معلم اختبار أول" } }]
+        }
+      }
+    };
+    state.standbyPlan = {
+      byPeriod: {
+        "2036/01/07|1": {
+          date: "2036/01/07", periodId: "1", label: "الفترة الأولى",
+          stageIds: ["grade9", "grade11", "grade12"],
+          teachers: [
+            { id: "official-print-1", name: "معلم اختبار أول" },
+            { id: "official-print-12-only", name: "معلم ثاني عشر حصري" }
+          ],
+          stageAssignments: [
+            { stageId: "grade9", teacher: { id: "official-print-1", name: "معلم اختبار أول" } },
+            { stageId: "grade12", teacher: { id: "official-print-12-only", name: "معلم ثاني عشر حصري" } }
+          ]
+        }
+      }
+    };
+    const timetableModel = ExamOfficialPrintCenter.timetableModel();
+    const timetable = ExamOfficialPrintCenter.timetableHtml();
+    const matrixModel = ExamOfficialPrintCenter.matrixModel();
+    const matrix = ExamOfficialPrintCenter.matrixHtml();
+    const grade12Signature = ExamOfficialPrintCenter.signatureModel("2036/01/07", "grade12");
+    const signature = ExamOfficialPrintCenter.signatureHtml("2036/01/07");
+    const hoursCore = ExamOfficialPrintCenter.hoursModel("core");
+    const hoursGrade12 = ExamOfficialPrintCenter.hoursModel("grade12");
+    const hours = ExamOfficialPrintCenter.hoursHtml();
+    const summaryModel = ExamOfficialPrintCenter.summaryModel();
+    const summary = ExamOfficialPrintCenter.summaryHtml();
+    const grade11Exam = state.examSchedule.find(item => item.id === "official-g11-math");
+    state.g11ClassSettings["official-g11-math"]._mode = "all";
+    state.g11ClassSettings["official-g11-math"]["15"].subject = "الرياضيات المتقدمة";
+    state.g11ClassSettings["official-g11-math"]["16"].subject = "الرياضيات المتقدمة";
+    grade11Exam.subject = "الرياضيات الأساسية المتقدمة";
+    const uniformMathSubjects = ExamOfficialPrintCenter.timetableModel()
+      .filter(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject)).map(row => row.subject);
+    return {
+      subjects: timetableModel.map(row => row.subject),
+      uniformMathSubjects,
+      classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
+      coreStandby: matrixModel.duties.get("id:official-print-1|2036/01/07")?.standby === true,
+      grade12StandbyNames: grade12Signature.standby.map(item => item.name),
+      timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
+      timetableHasBasic: timetable.includes("الرياضيات الأساسية"),
+      timetableOmitsGrade12: !timetable.includes("اللغة الإنجليزية"),
+      timetableHasTimes: timetable.includes("08:00") && timetable.includes("09:30"),
+      signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
+      signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
+      signatureHasGrade12Separate: signature.includes("الصف الثاني عشر (مستقل)"),
+      signatureHasSchool: signature.includes("مدرسة أبو دجانة الأنصاري للبنين (9-12)"),
+      signatureHasApproval: signature.includes("مسؤول الكنترول") && signature.includes("رئيس لجنة الكنترول") && signature.includes("مدير المدرسة"),
+      matrixHasFirstPeriod: matrix.includes("x<sub>1</sub>"),
+      matrixHasTeachers: matrix.includes("معلم اختبار أول"),
+      matrixExcludesGrade12DedicatedTeacher: !matrix.includes("معلم ثاني عشر حصري"),
+      matrixHasSecondPeriod: matrix.includes("x<sub>2</sub>"),
+      hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2036/01/07")?.totalHours,
+      hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2036/01/07")?.totalHours,
+      hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2036/01/07")?.totalHours,
+      hoursRosterCount: hoursCore.roster.length,
+      hoursRosterIncludesGrade12Teacher: hoursCore.roster.some(teacher => teacher.id === "official-print-12-only"),
+      hoursShowsActualDuration: hours.includes("1.5 ساعة") && hours.includes("2.0 ساعة"),
+      hoursShowsGrade12Separate: hours.includes("الصف الثاني عشر (مستقل)"),
+      hoursNoStandardReference: !hours.includes("مرجع الاحتساب القياسي"),
+      summaryRowCount: summaryModel.length,
+      summaryHasExactMathTracks: summary.includes("الرياضيات المتقدمة") && summary.includes("الرياضيات الأساسية"),
+      summaryHasActualCommitteeCount: summary.includes("العدد: 1"),
+      summaryHasDateRowspan: summary.includes('rowspan="4"'),
+      summaryHasFirstPeriod: summary.includes("الفترة الأولى"),
+      summaryHasSecondPeriod: summary.includes("الفترة الثانية"),
+      summaryOmitsGrade12: !summary.includes("اللغة الإنجليزية")
+    };
+  });
+  expect(result.subjects).toContain("الرياضيات المتقدمة");
+  expect(result.subjects).toContain("الرياضيات الأساسية");
+  expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
+  expect(result.uniformMathSubjects.every(subject => subject === "الرياضيات المتقدمة")).toBe(true);
+  expect(result.uniformMathSubjects).not.toContain("الرياضيات الأساسية المتقدمة");
+  expect(result.classes).toContain("11/1");
+  expect(result.classes).toContain("11/2");
+  expect(result.timetableHasAdvanced).toBe(true);
+  expect(result.timetableHasBasic).toBe(true);
+  expect(result.timetableOmitsGrade12).toBe(true);
+  expect(result.timetableHasTimes).toBe(true);
+  expect(result.signatureHasMonitors).toBe(true);
+  expect(result.signatureHasNoExamTimes).toBe(true);
+  expect(result.signatureHasGrade12Separate).toBe(true);
+  expect(result.signatureHasSchool).toBe(true);
+  expect(result.signatureHasApproval).toBe(true);
+  expect(result.matrixHasFirstPeriod).toBe(true);
+  expect(result.matrixHasTeachers).toBe(true);
+  expect(result.matrixExcludesGrade12DedicatedTeacher).toBe(true);
+  expect(result.coreStandby).toBe(true);
+  expect(result.grade12StandbyNames).toEqual(["معلم ثاني عشر حصري"]);
+  expect(result.matrixHasSecondPeriod).toBe(true);
+  expect(result.hoursCoreTeacherOneTotal).toBe(3.5);
+  expect(result.hoursCoreTeacherFourTotal).toBe(3.5);
+  expect(result.hoursGrade12DedicatedTotal).toBe(2);
+  expect(result.hoursRosterCount).toBe(5);
+  expect(result.hoursRosterIncludesGrade12Teacher).toBe(true);
+  expect(result.hoursShowsActualDuration).toBe(true);
+  expect(result.hoursShowsGrade12Separate).toBe(true);
+  expect(result.hoursNoStandardReference).toBe(true);
+  expect(result.summaryRowCount).toBe(4);
+  expect(result.summaryHasExactMathTracks).toBe(true);
+  expect(result.summaryHasActualCommitteeCount).toBe(true);
+  expect(result.summaryHasDateRowspan).toBe(true);
+  expect(result.summaryHasFirstPeriod).toBe(true);
+  expect(result.summaryHasSecondPeriod).toBe(true);
+  expect(result.summaryOmitsGrade12).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("incomplete same-revision local recovery is quarantined while valid cloud data still opens", async ({ page }) => {
   const malformedLocalRecovery = {
     cacheVersion: 1,
@@ -4360,6 +4572,29 @@ test("Grade 12 auto assignment prioritizes the highest actual core duty count be
   await page.locator('[data-open-committee="' + uid + '"]').click();
   await expect(page.locator("#modal-committee")).toBeVisible();
   await page.locator("#btn-comm-auto").click();
+  await page.waitForTimeout(250);
+  const grade12AutoDiagnostic = await page.evaluate(() => {
+    const item = state.assignments.find(entry => entry.uid === "grade12-paid-priority_c22");
+    return {
+      assignment: item ? {
+        inv1Id:item.inv1Id || item.inv1?.id || null,
+        inv2Id:item.inv2Id || item.inv2?.id || null
+      } : null,
+      toast: document.getElementById("toast-container")?.innerText || "",
+      teacherStats: (state.teacherStats || []).map(teacher => ({
+        id:teacher.id, nat:teacher.nat, slotCount:(teacher.slots || []).length,
+        coreDutyCount:(teacher.slots || []).filter(slot => slot.stageId !== "grade12").length,
+        hours:teacher.hours
+      }))
+    };
+  });
+  const savedGrade12 = calls.filter(call =>
+    call.action === "save_state" && call.payload?.assignments
+  ).at(-1)?.payload?.assignments?.find(item => item.uid === "grade12-paid-priority_c22") || null;
+  console.log("[GRADE12_AUTO_DIAGNOSTIC]", JSON.stringify({
+    ...grade12AutoDiagnostic,
+    savedAssignment:savedGrade12 ? {inv1Id:savedGrade12.inv1Id,inv2Id:savedGrade12.inv2Id} : null
+  }));
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" &&

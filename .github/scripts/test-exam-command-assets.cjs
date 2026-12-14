@@ -24,6 +24,9 @@ const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
+const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
+const examControlIntegration = fs.readFileSync('exam-control-integration.js', 'utf8');
+const homeHtml = fs.readFileSync('index.html', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261214-timeline-committee-count-1';
@@ -43,6 +46,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261214-official-print-center-18';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -554,7 +558,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v200['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v214['\"]/,
   'Service Worker shell cache must advance when versioned Exam Control assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -726,5 +730,80 @@ assert.ok(html.includes('let deferredReleaseOptimizationPending = false;') &&
   gradingReleaseNav.includes('if (deferredReleaseOptimizationPending) recomputeDerivedState();') &&
   gradingReleaseNav.indexOf('recomputeDerivedState()') < gradingReleaseNav.indexOf('refreshExamGradingReleaseControls'),
   'Opening the correction-release panel must run the deferred recommendation optimization once before rendering its rows');
+
+
+assert.equal(html.split('exam-command-print-center.js').length - 1, 1,
+  'Exam Control must load exactly one shared official print-center module');
+assert.ok(html.includes('src="' + officialPrintCenterScriptHref + '"'),
+  'The official print center must use its versioned same-origin asset URL');
+assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterScriptHref),
+  'The official print center must load after the existing print approval gates');
+assert.ok(sw.includes("'" + officialPrintCenterScriptHref + "'"),
+  'The Service Worker must precache the official print center');
+assert.ok(officialPrintCenter.includes('function timetableModel('),
+  'Committee timetable must be built from live committee records');
+assert.ok(officialPrintCenter.includes('function matrixModel('),
+  'Monitor matrix must use saved assignments and reserve records');
+assert.ok(officialPrintCenter.includes('function signatureModel('),
+  'Daily signature report must use selected-date saved assignments');
+assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
+  'Daily signature report must retain the existing print approval gate');
+assert.ok(officialPrintCenter.includes('Times New Roman'),
+  'Formal print documents must use Times New Roman');
+assert.ok(officialPrintCenter.includes('الصف الثاني عشر (مستقل)'),
+  'Grade 12 must be presented as a separate print section');
+assert.ok(officialPrintCenter.includes('المراقب الأول:') && officialPrintCenter.includes('المراقب الثاني:'),
+  'Each signature row must pair two monitor names with two signing lines');
+assert.ok(officialPrintCenter.includes('مسؤول الكنترول') && officialPrintCenter.includes('رئيس لجنة الكنترول') &&
+  officialPrintCenter.includes('مدير المدرسة'),
+  'Daily signature sheet must include all three approval signatories');
+assert.ok(officialPrintCenter.includes('معلمي الاحتياط'),
+  'Daily signature sheet must include a separate reserve section');
+assert.ok(examControlIntegration.includes('examControlHomePrintCenter'),
+  'The main dashboard must expose the official print center');
+assert.ok(examControlIntegration.includes("openExamControl('viewer', true)"),
+  'The dashboard shortcut must open the authenticated viewer into the shared print center');
+assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter.includes('URLSearchParams'),
+  'The print center must wait for the authorized viewer entry request');
+assert.ok(!homeHtml.includes('examControlHomePrintCenter'),
+  'The dashboard shortcut must be injected only after the integration access checks');
+assert.ok(homeHtml.includes('exam-control-integration.js?v=20261214-home-print-center-2'),
+  'The home page must load the versioned access-controlled print-center integration');
+assert.ok(sw.includes("'./exam-control-integration.js?v=20261214-home-print-center-2'"),
+  'The Service Worker app shell must precache the current home integration');
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v214['"]/,
+  'The Service Worker shell cache must advance for the home and print-center assets');
+
+
+assert.ok(officialPrintCenter.includes('function hoursModel('),
+  'Actual monitoring hours must use saved committee assignments');
+assert.ok(officialPrintCenter.includes('function summaryModel('),
+  'The grade and period summary must use active timetable records');
+assert.ok(officialPrintCenter.includes('إجمالي الساعات') &&
+  officialPrintCenter.includes('الفترة الثانية') && officialPrintCenter.includes('rowspan='),
+  'The two added reports must include totals, period two, and merged day cells');
+assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
+  officialPrintCenter.includes('data-official-print-kind="summary"'),
+  'Both added reports must be selectable in the shared print center');
+assert.ok(officialPrintCenter.includes('dayPages.push(model.dates)'),
+  'The distribution matrix must keep all examination dates in one landscape page width');
+assert.ok(officialPrintCenter.includes('.op-table thead') &&
+  officialPrintCenter.includes(".op-table tr,#'+ROOT_ID+' .om-table tr"),
+  'The committee timetable must repeat its header and keep rows intact across printed pages');
+assert.ok(officialPrintCenter.includes('function isAuthenticatedViewer()') &&
+  officialPrintCenter.includes('|| isAuthenticatedViewer()'),
+  'Authenticated read-only viewers must be able to open the shared print center');
+assert.ok(officialPrintCenter.includes('document.body.appendChild(modal)'),
+  'The shared print center modal must be lifted outside the hidden admin shell for viewer access');
+assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex','important')") &&
+  officialPrintCenter.includes("modal.style.removeProperty('display')"),
+  'Viewer mode must override its body-child display lockdown and reset the override on close/print');
+assert.ok(html.includes('alreadyUsedInGrade12') &&
+  html.includes('coreDutyCount') && html.includes('countB - countA'),
+  'Grade 12 auto assignment must enforce one paid duty and prioritize actual core committee count');
+assert.ok(officialPrintCenter.includes("if (!model.standby.length) return '';"),
+  'The daily signature sheet must not add an empty reserve page when no standby teachers exist');
+assert.doesNotMatch(officialPrintCenter, /مرجع الاحتساب القياسي/,
+  'The official hours sheet must not display internal calculation-reference wording');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
