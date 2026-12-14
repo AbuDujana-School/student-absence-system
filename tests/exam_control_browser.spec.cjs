@@ -7855,6 +7855,48 @@ test("additional standby suggestions never reuse people selected for another per
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
+test("legacy inclusive release dates are shown as manual corrections without auto-approval", async ({ page }) => {
+  const key = JSON.stringify(["grade9", "legacy-social-exam", "الدراسات الاجتماعية", "social"]);
+  const payload = {
+    ...structuredClone(EMPTY_EXAM_PAYLOAD),
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      { id: "legacy-social-exam", stageId: "grade9", grade: "تاسع", day: "الاثنين", date: "2026/12/21",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }
+    ],
+    gradingReleaseDecisions: {
+      [key]: { status: "release", date: "2026/12/24" }
+    },
+    teachers: {
+      omani: [{ id: "legacy-social-teacher", name: "معلم الدراسات الاجتماعية", nat: "عماني",
+        subject: "الدراسات الاجتماعية", directoryGroup: "social", stageIds: ["grade9"], excludedDates: [] }],
+      expat: []
+    },
+    assignments: null,
+    distributionDirty: true
+  };
+  const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#nav-exam-grading-release").click();
+  const row = page.locator("#grading-release-control-rows tr[data-edm-release-row]").first();
+  const dateInput = row.locator("[data-edm-release-date]");
+  await expect(dateInput).toHaveValue(/2026-12-(27|28|29|30|31)/);
+  await expect(row).toContainText("التاريخ المحفوظ (2026-12-24) غير صالح");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+
+  await row.locator("[data-edm-release-save]").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.gradingReleaseDecisions?.[key]?.status === "release" &&
+    call.payload?.gradingReleaseDecisions?.[key]?.date !== "2026/12/24" &&
+    call.payload?.gradingReleaseDecisions?.[key]?.date >= "2026/12/27"
+  ), { timeout: 10000 }).toBe(true);
+});
+
 test("manual correction release dates and no-release decisions are acknowledged by cloud persistence", async ({ page }) => {
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
