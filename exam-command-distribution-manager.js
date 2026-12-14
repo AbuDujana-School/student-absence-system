@@ -160,6 +160,17 @@
     if (isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date)) return 'المعلم مثبت احتياطياً في هذا اليوم.';
     return '';
   }
+  function externalMonitorRecord(name, committee, slot, existingId) {
+    const safeUid = String(committee.uid || 'committee').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80);
+    return {
+      id: existingId || ('external:' + safeUid + ':' + slot + ':' + Date.now().toString(36) + ':' + Math.random().toString(36).slice(2, 9)),
+      name: String(name || '').trim().slice(0, 160),
+      nat: 'خارجي',
+      subject: 'موظف خارجي',
+      externalManual: true,
+      externalScope: 'committee-seat'
+    };
+  }
   function renderSelect(committee, slot) {
     const current = committee[slot];
     if (activeProposal()) {
@@ -168,7 +179,19 @@
         (current?.subject ? '<small>' + esc(current.subject) + '</small>' : '') +
         '</span>';
     }
-    const options = roster().filter(item => !candidateError(item, committee, slot))
+    if (current?.externalManual === true) {
+      return '<span class="edm-proposal-monitor">' + esc(current.name) +
+        '<small>تكليف خارجي — لا يدخل في إحصاءات المعلمين</small>' +
+        '<button type="button" class="edm-external-action" data-edm-external-edit="true" data-edm-uid="' + esc(committee.uid) +
+        '" data-edm-slot="' + slot + '">تعديل الاسم</button> ' +
+        '<button type="button" class="edm-external-action" data-edm-external-remove="true" data-edm-uid="' + esc(committee.uid) +
+        '" data-edm-slot="' + slot + '">حذف</button></span>';
+    }
+    const directory = roster();
+    const exclusions = slot === 'inv2'
+      ? directory.map(item => ({ item, reason: candidateError(item, committee, slot) })).filter(entry => entry.reason)
+      : [];
+    const options = directory.filter(item => !candidateError(item, committee, slot))
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
     if (current && !options.some(item => item.id === current.id)) {
       options.unshift({ ...current, __unavailable: true });
@@ -182,12 +205,21 @@
     return '<select class="edm-monitor-select" data-edm-edit="true" data-edm-slot="' + slot +
       '" data-edm-uid="' + esc(committee.uid) + '" aria-label="' +
       (slot === 'inv1' ? 'اختيار المراقب الأول' : 'اختيار المراقب الثاني') + '"' +
-      (disabled ? ' disabled' : '') + '>' + list + '</select>';
+      (disabled ? ' disabled' : '') + '>' + list + '</select>' +
+      (slot === 'inv2' && !current && !disabled && options.length === 0
+        ? ' <button type="button" class="edm-external-action" data-edm-external-add="true" data-edm-uid="' +
+          esc(committee.uid) + '" data-edm-slot="inv2">إدخال اسم يدوي</button>'
+        : '') +
+      (slot === 'inv2' && exclusions.length
+        ? '<details class="edm-candidate-exclusions"><summary>أسباب عدم أهلية ' + exclusions.length + ' مرشحاً</summary><ul>' +
+          exclusions.slice(0, 80).map(entry => '<li>' + esc(entry.item.name || 'اسم غير متاح') + ': ' +
+            esc(entry.reason) + '</li>').join('') + '</ul></details>'
+        : '');
   }
   function pill(committee, summary) {
     const filled = Number(!!committee.inv1) + Number(!!committee.inv2);
     if (filled === 2) return '<span class="edm-pill edm-pill-good">مكتملة</span>';
-    return '<span class="edm-pill edm-pill-warn">' + filled + '/2 مراقبين</span>';
+    return '<span class="edm-pill edm-pill-warn">' + (committee.inv1 && !committee.inv2 ? 'يحتاج استكمال المراقب الثاني' : filled + '/2 مراقبين') + '</span>';
   }
 
   function renderStandby(date, list) {
@@ -699,7 +731,7 @@
     return state.assignments;
   }
 
-  async function saveManualChange(uid, slot, selectedId) {
+  async function saveManualChange(uid, slot, selectedId, externalRecord = null) {
     if (activeProposal()) {
       setStatus('المعاينة الحالية للقراءة فقط. ألغِها قبل إجراء أي تعديل يدوي.', 'warn');
       return;
@@ -710,14 +742,14 @@
       setStatus('تعذر العثور على اللجنة في الجدول الحالي.', 'bad');
       return;
     }
-    if ((committee[slot]?.id || '') === selectedId) return;
-    const selected = selectedId ? roster().find(item => item.id === selectedId) : null;
+    if (!externalRecord && (committee[slot]?.id || '') === selectedId) return;
+    const selected = externalRecord || (selectedId ? roster().find(item => item.id === selectedId) : null);
     if (selectedId && !selected) {
       setStatus('لم نعثر على المعلم المحدد في دليل المراقبين.', 'bad');
       renderManager();
       return;
     }
-    if (selected) {
+    if (selected && selected.externalManual !== true) {
       const issue = candidateError(selected, committee, slot);
       if (issue) {
         setStatus(issue, 'bad');
@@ -746,10 +778,12 @@
       return;
     }
 
-    target[slot] = selected ? toTeacherAssignmentRecord(selected) : null;
-    const firstId = target.inv1?.id || null;
-    const secondId = target.inv2?.id || null;
-    if (firstId || secondId) state.lockedCommittees[uid] = { inv1Id: firstId, inv2Id: secondId };
+    target[slot] = selected ? (selected.externalManual === true ? { ...selected } : toTeacherAssignmentRecord(selected)) : null;
+    // External names are committee-only records, never teacher-directory IDs.
+    // Do not serialize them into the allocator's teacher lock map.
+    const firstId = target.inv1 && target.inv1.externalManual !== true ? target.inv1.id : null;
+    const secondId = target.inv2 && target.inv2.externalManual !== true ? target.inv2.id : null;
+    if (firstId || secondId) state.lockedCommittees[uid] = { inv1Id: firstId || null, inv2Id: secondId || null };
     else delete state.lockedCommittees[uid];
 
     recomputeDerivedState();
@@ -773,16 +807,19 @@
       return !!saved?.inv1 && !!saved?.inv2 && saved.inv1.id !== saved.inv2.id;
     });
     const independentlyValid = state.lastValidation?.ok === true;
+    const hasVacancies = state.lastValidation?.hasVacancies === true;
 
     state.lastOptimizationDiagnostics = null;
-    if (allSeatsComplete && independentlyValid) {
-      // A complete, independently validated manual plan is a current plan in its
-      // own right; it must not be forced through the automatic allocator.
+    if (independentlyValid) {
+      // A partial but conflict-free plan is durable and printable. Missing second
+      // seats remain an explicit completion status, not a dirty/reallocation gate.
       state.distributionDirty = false;
       state.distributionVersion = (state.distributionVersion || 0) + 1;
       state.lastDistributedAt = SecurityUtils.nowStamp();
-      logAudit('اعتماد توزيع يدوي',
-        'اكتملت مقاعد جميع اللجان واجتاز التوزيع اليدوي التحقق المستقل دون تشغيل خوارزمية التوزيع الآلي.');
+      logAudit(hasVacancies ? 'حفظ توزيع أولي مع مقاعد شاغرة' : 'اعتماد توزيع يدوي',
+        hasVacancies
+          ? 'حُفظ التوزيع دون تعارض؛ بقيت مقاعد مراقب ثانٍ محددة للاستكمال اليدوي دون إعادة توزيع اللجان الأخرى.'
+          : 'اكتملت مقاعد جميع اللجان واجتاز التوزيع اليدوي التحقق المستقل دون تشغيل خوارزمية التوزيع الآلي.');
     } else {
       state.distributionDirty = true;
     }
@@ -826,7 +863,13 @@
       renderAll();
       renderManager();
       const shortage = state.coreStandbyPlan?.shortages?.[0];
-      if (!state.distributionDirty && shortage) {
+      const remainingVacancies = state.lastValidation?.missingSecondSeats || [];
+      if (!state.distributionDirty && remainingVacancies.length) {
+        const warning = 'حُفظ التعديل اليدوي دون إعادة توزيع بقية اللجان. بقي ' +
+          remainingVacancies.length + ' لجنة تحتاج استكمال المراقب الثاني؛ الطباعة متاحة مع إظهار المقعد غير المستكمل.';
+        setStatus(warning, 'warn');
+        showToast(warning, 'warning');
+      } else if (!state.distributionDirty && shortage) {
         const warning = 'تم اعتماد التوزيع اليدوي وحفظه سحابياً بعد اكتمال اللجان؛ بقي نقص احتياط ' +
           shortage.label + ' يوم ' + dateLabel(shortage.date) +
           '. النقص لا يلغي الاعتماد ولا يمنع استكمال مقاعد اللجان أو الطباعة.';
@@ -920,7 +963,10 @@
           showToast(message, 'error');
           return;
         }
-        if (result?.ok) {
+        if (result?.ok && result.hasVacancies === true) {
+          setStatus('حُفظ التوزيع الأولي. توجد ' + (result.vacancies?.length || 0) +
+            ' لجنة تحتاج استكمال المراقب الثاني؛ لم تُغيّر تكليفات بقية اللجان.', 'warn');
+        } else if (result?.ok) {
           setStatus('تم اعتماد التوزيع وحفظه سحابياً.', 'good');
         } else {
           setStatus(result?.reason || 'لم يكتمل الاعتماد السحابي.', 'bad');
@@ -980,6 +1026,30 @@
       setStatus('أُضيف المعلم إلى القائمة المحمية من توزيع 9–11.', 'good');
     });
     root()?.addEventListener('click', event => {
+      const externalAction = event.target.closest('[data-edm-external-add], [data-edm-external-edit], [data-edm-external-remove]');
+      if (externalAction) {
+        event.preventDefault();
+        if (!requireExamManageAccess() || saving || activeProposal()) return;
+        const uid = String(externalAction.dataset.edmUid || '');
+        const slot = String(externalAction.dataset.edmSlot || 'inv2');
+        const committee = records().find(item => String(item.uid) === uid);
+        if (!committee || slot !== 'inv2') return;
+        if (externalAction.hasAttribute('data-edm-external-remove')) {
+          saveManualChange(uid, slot, '');
+          return;
+        }
+        const existing = committee[slot]?.externalManual === true ? committee[slot] : null;
+        const entered = window.prompt(existing ? 'عدّل اسم المراقب الخارجي:' : 'أدخل اسم الموظف أو المراقب الخارجي: ', existing?.name || '');
+        if (entered == null) return;
+        const name = String(entered).trim();
+        if (!name || name.length > 160) {
+          showToast('أدخل اسماً صحيحاً لا يتجاوز 160 حرفاً.', 'warning');
+          return;
+        }
+        const manual = externalMonitorRecord(name, committee, slot, existing?.id);
+        saveManualChange(uid, slot, manual.id, manual);
+        return;
+      }
       const releaseSave = event.target.closest('[data-edm-release-save]');
       if (releaseSave) {
         event.preventDefault();

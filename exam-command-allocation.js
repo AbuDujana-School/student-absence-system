@@ -268,8 +268,15 @@ const AllocationEngine = {
       }
       if (!c.inv2) {
         const t2 = pickDeterministic(allTeachers, c, c.inv1?.id || null, c.inv1 || null);
-        if (!t2) return { ok: false, error: `تعذر توفير مراقب ثانٍ للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}`, diagnostics: diagnoseNoCandidate(c, c.inv1?.id || null) };
-        assignSlot(t2, c, 2);
+        // A missing second monitor is a repairable vacancy, not a reason to
+        // discard the entire period allocation. Keep the first monitor and
+        // continue assigning every other committee.
+        if (t2) assignSlot(t2, c, 2);
+        else c.secondMonitorVacancy = {
+          status: 'pending',
+          reason: 'لا يوجد مراقب ثانٍ مؤهل متاح حالياً',
+          diagnostics: diagnoseNoCandidate(c, c.inv1?.id || null)
+        };
       }
     }
 
@@ -335,11 +342,12 @@ const AllocationEngine = {
 
       let improved = false;
       for (const cMax of maxT.slots) {
+        if (!cMax.inv1 || !cMax.inv2) continue;
         const isInv1Max = cMax.inv1.id === maxT.id;
         const maxRole = isInv1Max ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cMax, maxRole)) continue;
         if (!teacherServesReleaseStage(minT, cMax.stageId || cMax.grade) || isCoreTeacherUnavailableOnDate(minT, cMax.date) || ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(minT.id, cMax.date)) continue;
-        if (cMax.inv1.id === minT.id || cMax.inv2.id === minT.id) continue;
+        if (cMax.inv1.id === minT.id || cMax.inv2?.id === minT.id) continue;
         const otherPartner = isInv1Max ? cMax.inv2 : cMax.inv1;
 
         // Never remove a teacher's final monitoring assignment during a fairness transfer.
@@ -356,12 +364,13 @@ const AllocationEngine = {
         }
 
         for (const cMin of minT.slots) {
+          if (!cMin.inv1 || !cMin.inv2) continue;
           const isInv1Min = cMin.inv1.id === minT.id;
           const minRole = isInv1Min ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cMin, minRole)) continue;
           if (cMax.hours <= cMin.hours) continue;
           if (!teacherServesReleaseStage(maxT, cMin.stageId || cMin.grade) || isCoreTeacherUnavailableOnDate(maxT, cMin.date) || ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(maxT.id, cMin.date)) continue;
-          if (cMin.inv1.id === maxT.id || cMin.inv2.id === maxT.id) continue;
+          if (cMin.inv1.id === maxT.id || cMin.inv2?.id === maxT.id) continue;
           const otherForMax = isInv1Max ? cMax.inv2 : cMax.inv1;
           const otherForMin = isInv1Min ? cMin.inv2 : cMin.inv1;
 
@@ -399,20 +408,22 @@ const AllocationEngine = {
       if (lateT.maxDayIdx - earlyT.maxDayIdx <= 1) break;
       let swapped = false;
       for (const cLate of lateT.slots) {
+        if (!cLate.inv1 || !cLate.inv2) continue;
         const lateIsInv1 = cLate.inv1.id === lateT.id;
         const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cLate, lateRole)) continue;
         if (activeDates.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
         if (!isBaseEligibleForCommittee(earlyT, cLate)) continue;
-        if (cLate.inv1.id === earlyT.id || cLate.inv2.id === earlyT.id) continue;
+        if (cLate.inv1.id === earlyT.id || cLate.inv2?.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
+          if (!cEarly.inv1 || !cEarly.inv2) continue;
           const earlyIsInv1 = cEarly.inv1.id === earlyT.id;
           const earlyRole = earlyIsInv1 ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
           if (Math.abs(cLate.hours - cEarly.hours) > 0.01) continue;
           if (activeDates.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
           if (!isBaseEligibleForCommittee(lateT, cEarly)) continue;
-          if (cEarly.inv1.id === lateT.id || cEarly.inv2.id === lateT.id) continue;
+          if (cEarly.inv1.id === lateT.id || cEarly.inv2?.id === lateT.id) continue;
           const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = earlyIsInv1;
           const otherForLate = isInv1Late ? cLate.inv2 : cLate.inv1;
           const otherForEarly = isInv1Early ? cEarly.inv2 : cEarly.inv1;
@@ -516,9 +527,11 @@ const AllocationEngine = {
           const highT = list[j];
           if (highT.hours < lowT.hours + 0.01) continue;
           for (const cLow of lowT.slots) {
+            if (!cLow.inv1 || !cLow.inv2) continue;
             const lowRole = cLow.inv1?.id === lowT.id ? 'inv1' : (cLow.inv2?.id === lowT.id ? 'inv2' : null);
             if (!lowRole || isMonitorSeatPinned(cLow, lowRole)) continue;
             for (const cHigh of highT.slots) {
+              if (!cHigh.inv1 || !cHigh.inv2) continue;
               exchangeEvaluations++;
               if (cLow.uid === cHigh.uid) continue;
               const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
@@ -693,7 +706,7 @@ const AllocationEngine = {
 
       // Prefer replacing the more heavily loaded seat; never remove a teacher's
       // final assignment. The second attempt covers cases where only one seat is movable.
-      const firstKey = teacherMap[c.inv1.id]?.hours >= teacherMap[c.inv2.id]?.hours ? 'inv1' : 'inv2';
+      const firstKey = (teacherMap[c.inv1.id]?.hours ?? 0) >= (teacherMap[c.inv2?.id]?.hours ?? -1) ? 'inv1' : 'inv2';
       const secondKey = firstKey === 'inv1' ? 'inv2' : 'inv1';
       const firstPartner = c[firstKey === 'inv1' ? 'inv2' : 'inv1'];
       if (!tryRepairSeat(firstKey, firstPartner)) {

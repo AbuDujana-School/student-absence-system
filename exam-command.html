@@ -1367,7 +1367,9 @@
           assignments: state.assignments ? state.assignments.map(c => ({
             uid: c.uid,
             inv1Id: c.inv1 ? c.inv1.id : null,
-            inv2Id: c.inv2 ? c.inv2.id : null
+            inv2Id: c.inv2 ? c.inv2.id : null,
+            inv1Manual: c.inv1?.externalManual === true ? { ...c.inv1 } : null,
+            inv2Manual: c.inv2?.externalManual === true ? { ...c.inv2 } : null
           })) : null
         };
       },
@@ -1440,13 +1442,31 @@
             Object.values(parsed.g11Selection).every(items =>
               Array.isArray(items) && items.every(Number.isSafeInteger)));
         if (!validG11Selection) return false;
+        const validManualMonitor = (manual, id) => manual == null ||
+          (manual && typeof manual === 'object' && !Array.isArray(manual) &&
+            manual.externalManual === true && manual.externalScope === 'committee-seat' &&
+            typeof manual.id === 'string' && /^external:[A-Za-z0-9:_-]{1,180}$/.test(manual.id) &&
+            manual.id === id &&
+            typeof manual.name === 'string' && manual.name.trim().length > 0 && manual.name.length <= 160 &&
+            (manual.nat == null || manual.nat === 'خارجي') &&
+            (manual.subject == null || (typeof manual.subject === 'string' && manual.subject.length <= 120)));
         const validAssignments = parsed.assignments == null ||
           (Array.isArray(parsed.assignments) && parsed.assignments.every(item =>
             item && typeof item === 'object' && !Array.isArray(item) &&
             typeof item.uid === 'string' && item.uid.trim() &&
             (item.inv1Id == null || typeof item.inv1Id === 'string') &&
-            (item.inv2Id == null || typeof item.inv2Id === 'string')));
+            (item.inv2Id == null || typeof item.inv2Id === 'string') &&
+            (!String(item.inv1Id || '').startsWith('external:') || !!item.inv1Manual) &&
+            (!String(item.inv2Id || '').startsWith('external:') || !!item.inv2Manual) &&
+            validManualMonitor(item.inv1Manual, item.inv1Id) &&
+            validManualMonitor(item.inv2Manual, item.inv2Id)));
         if (!validAssignments) return false;
+        const externalIds = (parsed.assignments || []).flatMap(item =>
+          [item.inv1Manual?.id, item.inv2Manual?.id].filter(Boolean));
+        const directoryIds = new Set([...importedTeachers.omani, ...importedTeachers.expat]
+          .map(teacher => String(teacher.id || '')).filter(Boolean));
+        if (new Set(externalIds).size !== externalIds.length ||
+            externalIds.some(id => directoryIds.has(id))) return false;
         const validGradingReleaseDecisions = parsed.gradingReleaseDecisions == null ||
           (typeof parsed.gradingReleaseDecisions === 'object' && !Array.isArray(parsed.gradingReleaseDecisions) &&
             Object.keys(parsed.gradingReleaseDecisions).length <= 2500 &&
@@ -1586,8 +1606,10 @@
             const s = savedByUid[c.uid];
             return {
               ...c,
-              inv1: s && s.inv1Id && tById[s.inv1Id] ? { ...tById[s.inv1Id] } : null,
-              inv2: s && s.inv2Id && tById[s.inv2Id] ? { ...tById[s.inv2Id] } : null
+              inv1: s?.inv1Manual ? { ...s.inv1Manual } :
+                (s && s.inv1Id && tById[s.inv1Id] ? { ...tById[s.inv1Id] } : null),
+              inv2: s?.inv2Manual ? { ...s.inv2Manual } :
+                (s && s.inv2Id && tById[s.inv2Id] ? { ...tById[s.inv2Id] } : null)
             };
           });
           recomputeDerivedState({ skipReleaseOptimization: options.skipReleaseOptimization === true });
@@ -1835,9 +1857,12 @@
             fairnessMetrics: allocation.metrics || null,
             fairnessScore: allocation.compositeScore ?? null,
             validation,
+            vacancies: validation.missingSecondSeats || [],
+            hasVacancies: validation.hasVacancies === true,
+            complete: validation.complete === true,
             standbyShortages: standbyPlan.shortages || [],
-            // Reserve shortages are operational warnings, not blockers for
-            // assigning all committee seats or approving a valid monitoring plan.
+            // Reserve shortages and a missing second seat are operationally
+            // repairable; they remain visible and never imply a complete plan.
             ok: releasePlan.ok === true && allocation.ok === true &&
               validation.ok === true,
             standbyComplete: standbyPlan.ok === true
@@ -2088,7 +2113,14 @@
       const missingRosterTeachers = [];
       (proposal.committees || []).forEach(committee => {
         [committee.inv1, committee.inv2].filter(Boolean).forEach(invigilator => {
-          if (!rosterById.has(String(invigilator.id))) {
+          if (invigilator.externalManual === true) {
+            const externalId = String(invigilator.id || '');
+            const validExternal = /^external:[A-Za-z0-9:_-]{1,180}$/.test(externalId) &&
+              typeof invigilator.name === 'string' && invigilator.name.trim().length > 0 &&
+              invigilator.name.length <= 160 && invigilator.externalScope === 'committee-seat' &&
+              !rosterById.has(externalId);
+            if (!validExternal) missingRosterTeachers.push('بيانات المراقب الخارجي غير صالحة أو تتعارض مع معرف معلم: ' + (invigilator.name || externalId));
+          } else if (!rosterById.has(String(invigilator.id))) {
             missingRosterTeachers.push('المعلم غير موجود في الدليل: ' + (invigilator.name || invigilator.id));
           }
         });
@@ -2206,8 +2238,14 @@
       renderAll();
       const saved = await flushExamCloudSave();
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
+        const vacancies = validation.missingSecondSeats || [];
+        if (vacancies.length) {
+          showToast('حُفظ التوزيع سحابياً مع ' + vacancies.length +
+            ' لجنة تحتاج استكمال المراقب الثاني. يمكنك معالجة كل لجنة منفردة دون إعادة توزيع بقية اللجان.', 'warning');
+          return { ok: true, saved: true, hasVacancies: true, vacancies };
+        }
         showToast('تم اعتماد التوزيع وحفظه سحابياً بعد موافقة مدير النظام العام.', 'success');
-        return { ok: true, saved: true };
+        return { ok: true, saved: true, hasVacancies: false };
       }
       const reason = examCloudConflict
         ? 'اعتمد التوزيع محلياً، لكن ظهرت نسخة سحابية أحدث. لم تُستبدل بيانات الخادم؛ راجع حالة المزامنة.'

@@ -1019,14 +1019,18 @@ test("manual monitor assignment remains savable and printable when reserve cover
       committees: state.assignments.length,
       filledSeats: state.assignments.reduce((count, item) => count + Number(!!item.inv1) + Number(!!item.inv2), 0),
       remainingTeachers: roster.length - new Set(state.assignments.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean)).size,
-      validationRejectsIncompletePlan: state.lastValidation?.ok === false
+      validationAcceptsRepairableVacancy: state.lastValidation?.ok === true,
+      validationMarksIncomplete: state.lastValidation?.complete === false,
+      missingSecondSeats: state.lastValidation?.missingSecondSeats?.length || 0
     };
   });
   expect(seeded).toEqual({
     committees: 8,
     filledSeats: 15,
     remainingTeachers: 2,
-    validationRejectsIncompletePlan: true
+    validationAcceptsRepairableVacancy: true,
+    validationMarksIncomplete: true,
+    missingSecondSeats: 1
   });
 
   await page.locator("#btn-run-algo").click();
@@ -8669,4 +8673,92 @@ test("75-teacher synthetic maximum-roster audit boots all four grades and enforc
     description: "75 fictional teachers, all four grades, varied Grade 11 schedule, separate Grade 12 dates, and current science/math/social/activity exclusions. No school-data writes."
   });
   console.log("[synthetic-75-audit-current-main] " + JSON.stringify(audit));
+});
+
+
+test("a missing second monitor is saved as a repairable vacancy and an external name stays committee-scoped", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const prepared = await page.evaluate(async () => {
+    const teacher = {
+      id: "vacancy-first-monitor", name: "المراقب الأول", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists", excludedDates: []
+    };
+    state.examStages = [{
+      id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [21],
+      sortOrder: 9, tone: "grade9"
+    }];
+    state.examSchedule = [{
+      id: "vacancy-test", stageId: "grade9", grade: "تاسع",
+      day: "الأربعاء", date: "2026/12/23", periodId: "1",
+      start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      hours: 2, subject: "التربية الإسلامية", subjKeys: ["التربية الإسلامية"]
+    }];
+    state.teachers = { omani: [teacher], expat: [] };
+    const committee = getActiveCommittees()[0];
+    const allocation = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(
+      [committee], [teacher], state.releaseMap || {}
+    );
+    state.assignments = [{ ...committee, inv1: { ...teacher }, inv2: null }];
+    state.distributionDirty = false;
+    recomputeDerivedState();
+    const partial = ConstraintValidator.validateSchedule(state.assignments, state.releaseMap || {});
+    const missingFirst = ConstraintValidator.validateSchedule([{ ...committee, inv1: null, inv2: { ...teacher } }], {});
+    window.openExamDistributionManager();
+    return {
+      uid: committee.uid,
+      allocationOk: allocation.ok,
+      allocationHasVacancy: allocation.validation?.hasVacancies === true,
+      allocationSecondMissing: allocation.committees?.[0]?.inv2 == null,
+      partialOk: partial.ok,
+      hasVacancies: partial.hasVacancies,
+      missingSecondCount: partial.missingSecondSeats?.length || 0,
+      missingFirstRejected: missingFirst.ok === false
+    };
+  });
+
+  expect(prepared.allocationOk).toBe(true);
+  expect(prepared.allocationHasVacancy).toBe(true);
+  expect(prepared.allocationSecondMissing).toBe(true);
+  expect(prepared.partialOk).toBe(true);
+  expect(prepared.hasVacancies).toBe(true);
+  expect(prepared.missingSecondCount).toBe(1);
+  expect(prepared.missingFirstRejected).toBe(true);
+
+  await page.locator('[data-edm-date="2026/12/23"]').click();
+  const externalButton = page.locator('[data-edm-external-add="true"][data-edm-uid="' + prepared.uid + '"]');
+  await expect(externalButton).toBeVisible();
+  page.once("dialog", dialog => dialog.accept("موظف خارجي للاختبار"));
+  await externalButton.click();
+
+  await expect.poll(async () => page.evaluate(() => {
+    const item = state.assignments?.[0];
+    return {
+      external: item?.inv2?.externalManual === true,
+      name: item?.inv2?.name || "",
+      rosterHasExternal: [...state.teachers.omani, ...state.teachers.expat]
+        .some(teacher => teacher.id === item?.inv2?.id),
+      statsHasExternal: (state.teacherStats || []).some(teacher => teacher.id === item?.inv2?.id),
+      externalInTeacherLock: state.lockedCommittees?.[item?.uid]?.inv2Id === item?.inv2?.id,
+      valid: state.lastValidation?.ok === true
+    };
+  }), { timeout: 15000 }).toEqual({
+    external: true,
+    name: "موظف خارجي للاختبار",
+    rosterHasExternal: false,
+    statsHasExternal: false,
+    externalInTeacherLock: false,
+    valid: true
+  });
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.assignments?.some(item =>
+      item.uid === prepared.uid &&
+      item.inv2Id?.startsWith("external:") &&
+      item.inv2Manual?.name === "موظف خارجي للاختبار" &&
+      item.inv2Manual?.externalScope === "committee-seat"
+    )
+  ), { timeout: 15000 }).toBe(true);
 });
