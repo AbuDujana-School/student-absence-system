@@ -1417,7 +1417,10 @@ const ConstraintValidator = {
         if (!['عماني', 'وافد'].includes(inv.nat) || inv.nationalityNeedsReview === true) {
           requiresReview.push(`تأكيد جنسية ${inv.name} في ${c.committeeLabel}`);
         }
-        if (inv.classificationNeedsReview === true || !inv.subject || String(inv.subject).includes('غير محدد')) {
+        const hasExplicitSubjectClassification = !!getTeacherDirectorySubjectClassification(inv.subject);
+        if ((inv.classificationNeedsReview === true && !hasExplicitSubjectClassification) ||
+            !inv.subject || String(inv.subject).includes('غير محدد') ||
+            String(inv.subject).includes('يلزم تحديد التخصص')) {
           requiresReview.push(`تأكيد تخصص ${inv.name} في ${c.committeeLabel}`);
         }
         if (this.isSubjectConflict(inv, c)) violations.push(`تعارض تخصص (${inv.name}) في ${c.committeeLabel}`);
