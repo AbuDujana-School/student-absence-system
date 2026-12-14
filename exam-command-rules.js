@@ -1399,6 +1399,8 @@ const ConstraintValidator = {
     const byTeacherDate = {};
     const missingSecondSeats = [];
     const externalMonitorIds = new Set();
+    const directoryTeacherIds = new Set([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+      .map(teacher => String(teacher?.id || '')).filter(Boolean));
 
     committees.forEach(c => {
       if (!c.inv1) {
@@ -1412,7 +1414,7 @@ const ConstraintValidator = {
       [c.inv1, c.inv2].filter(inv => inv?.externalManual === true).forEach(inv => {
         const validExternal = typeof inv.id === 'string' &&
           /^external:[A-Za-z0-9:_-]{1,180}$/.test(inv.id) &&
-          typeof inv.name === 'string' && inv.name.trim().length > 0 && inv.name.length <= 160 && inv.externalScope === 'committee-seat';
+          typeof inv.name === 'string' && inv.name.trim().length > 0 && inv.name.length <= 160 && inv.externalScope === 'committee-seat' && !directoryTeacherIds.has(inv.id);
         if (!validExternal) violations.push('بيانات المراقب الخارجي غير صالحة في ' + c.committeeLabel);
         else if (externalMonitorIds.has(inv.id)) violations.push('معرّف المراقب الخارجي مستخدم أكثر من مرة: ' + inv.name);
         else externalMonitorIds.add(inv.id);
