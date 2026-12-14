@@ -258,9 +258,18 @@ assert.ok(
   cloud.includes("}, 60000);"),
   'Cloud session module must revalidate exam access every 60 seconds'
 );
-assert.match(html, /save\\(\\) \\{[\\s\\S]*?if \\(!writeExamLocalCache\\(snapshot, examCloudRevision\\)\\) return false;[\\s\\S]*?queueExamCloudSave\\(snapshot\\);[\\s\\S]*?return true;/,
+const storageSaveStart = html.indexOf('      save() {', html.indexOf('const StorageManager = {'));
+const storageSaveEnd = html.indexOf('      hydrate(parsed)', storageSaveStart);
+const storageSaveSource = html.slice(storageSaveStart, storageSaveEnd);
+assert.ok(storageSaveSource.includes('if (!writeExamLocalCache(snapshot, examCloudRevision)) return false;') &&
+  storageSaveSource.includes('queueExamCloudSave(snapshot);') &&
+  storageSaveSource.includes('return true;'),
   'StorageManager must stop before cloud persistence when the local recovery snapshot cannot be written');
-assert.match(html, /const localSaved = StorageManager\\.save\\(\\);[\\s\\S]*?if \\(localSaved !== true\\)[\\s\\S]*?لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم/,
+const approvalStart = html.indexOf('async function approveExamDistributionProposal()');
+const approvalSource = html.slice(approvalStart, approvalStart + 14000);
+assert.ok(approvalSource.includes('const localSaved = StorageManager.save();') &&
+  approvalSource.includes('if (localSaved !== true)') &&
+  approvalSource.includes('لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم'),
   'Distribution approval must roll back when local recovery persistence fails');
 assert.ok(html.includes('let state = {') && html.includes('const StorageManager = {'),
   'Canonical app state and local persistence serializer must remain in the main application');
