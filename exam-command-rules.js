@@ -1284,22 +1284,22 @@ const ConstraintValidator = {
       };
 
       let current = evaluateRecommendationMap(buildRecommendationMap(offsets), offsets);
-      let iterations = 0;
-      // Bound coordinate-descent sweeps so release previews cannot monopolize the browser.
-      // Every sweep still evaluates all eligible subjects and all alternative day offsets.
-      const maximumIterations = Math.min(2, Math.max(1, manualRows.length * 4));
       const isBetterPlan = (candidate, baseline) =>
         candidate.score < baseline.score ||
         (candidate.score === baseline.score &&
           (candidate.correctionLoadBalance < baseline.correctionLoadBalance ||
             (candidate.correctionLoadBalance === baseline.correctionLoadBalance &&
               candidate.maximumCorrectionLoad < baseline.maximumCorrectionLoad)));
-      while (iterations < maximumIterations) {
-        iterations++;
-        let best = null;
+      // Run two bounded sweeps over every subject row. Each row may choose its
+      // best alternate day in each sweep; this keeps the search responsive
+      // without limiting improvements to only two subjects in the whole school.
+      const maximumSweeps = 2;
+      for (let sweep = 0; sweep < maximumSweeps; sweep++) {
+        let changed = false;
         for (const row of manualRows) {
           const key = String(row.key);
           const currentOffset = offsets.get(key) || 3;
+          let best = null;
           for (const candidateOffset of [4, 2, 1]) {
             if (candidateOffset === currentOffset) continue;
             const candidateOffsets = new Map(offsets);
@@ -1309,13 +1309,15 @@ const ConstraintValidator = {
             if (isBetterPlan(metrics, current) &&
                 (!best || isBetterPlan(metrics, best.metrics) ||
                   (!isBetterPlan(best.metrics, metrics) && preference < best.preference))) {
-              best = { key, candidateOffset, metrics, preference };
+              best = { candidateOffset, metrics, preference };
             }
           }
+          if (!best) continue;
+          offsets.set(key, best.candidateOffset);
+          current = best.metrics;
+          changed = true;
         }
-        if (!best) break;
-        offsets.set(best.key, best.candidateOffset);
-        current = best.metrics;
+        if (!changed) break;
       }
 
       manualRows.forEach(row => {
