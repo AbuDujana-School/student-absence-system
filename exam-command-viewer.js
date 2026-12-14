@@ -39,7 +39,10 @@ function examViewerGradeKey(gradeOrStage) {
   );
   if (exact) return exact.id;
   const normalized = normalizeExamViewerSearchText(raw);
-  const digits = normalized.match(/(?:^|\\D)(9|10|11|12)(?:$|\\D)/)?.[1];
+  const numericStages = { "9": "grade9", "10": "grade10", "11": "grade11", "12": "grade12" };
+  if (numericStages[raw]) return numericStages[raw];
+  const stageIdAlias = raw.toLowerCase().replace(/[_-]/g, "");
+  if (/^grade(9|10|11|12)$/.test(stageIdAlias)) return stageIdAlias;
   if (digits) return "grade" + digits;
   if (normalized.includes("ثاني عشر") || normalized.includes("الثاني عشر")) return "grade12";
   if (normalized.includes("حادي عشر") || normalized.includes("الحادي عشر")) return "grade11";
