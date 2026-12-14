@@ -808,6 +808,68 @@ test("all exam reports remain printable without readiness or reserve gates", asy
   expect(result.hasGateList).toBe(false);
 });
 
+
+test("general PDF reports remain printable with dirty and incomplete saved assignments", async ({ page }) => {
+  const payload = {
+    ...structuredClone(EMPTY_EXAM_PAYLOAD),
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      { id: "general-pdf-g9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] }
+    ],
+    teachers: {
+      omani: [{
+        id: "general-pdf-teacher", name: "معلم اختبار فعلي", nat: "عماني",
+        subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: []
+      }],
+      expat: []
+    },
+    assignments: null,
+    distributionDirty: false,
+    isDemoMode: false
+  };
+  const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const committees = getActiveCommittees();
+    state.assignments = committees.map(item => ({
+      ...item,
+      inv1: { id: "general-pdf-teacher", name: "معلم اختبار فعلي", nat: "عماني", subject: "أخصائي" },
+      inv2: null
+    }));
+    state.distributionDirty = true;
+    window.__generalPdfPrintCalls = 0;
+    window.print = () => { window.__generalPdfPrintCalls += 1; };
+    const committeeResult = window.ExamGeneralReports.exportCommitteesPdf();
+    const committeeMarkup = document.getElementById("print-area").innerHTML;
+    const monitorResult = window.ExamGeneralReports.exportMonitorsPdf();
+    const monitorMarkup = document.getElementById("print-area").innerHTML;
+    return {
+      committeeResult,
+      monitorResult,
+      printCalls: window.__generalPdfPrintCalls,
+      committeeHasRealTeacher: committeeMarkup.includes("معلم اختبار فعلي"),
+      monitorHasRealTeacher: monitorMarkup.includes("معلم اختبار فعلي"),
+      committeeMarkupLength: committeeMarkup.length,
+      monitorMarkupLength: monitorMarkup.length
+    };
+  });
+
+  expect(result.committeeResult).toBe(true);
+  expect(result.monitorResult).toBe(true);
+  expect(result.printCalls).toBe(2);
+  expect(result.committeeHasRealTeacher).toBe(true);
+  expect(result.monitorHasRealTeacher).toBe(true);
+  expect(result.committeeMarkupLength).toBeGreaterThan(100);
+  expect(result.monitorMarkupLength).toBeGreaterThan(100);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("one or two available reserve teachers are accepted with an explicit shortage", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
