@@ -162,12 +162,12 @@ function renderCommandTimeline(committees) {
     const dateObject = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12));
     const weekday = new Intl.DateTimeFormat('ar-OM', { timeZone: 'Asia/Muscat', weekday: 'short' }).format(dateObject);
     const dayState = date < today ? 'completed' : (date === today ? 'today' : 'upcoming');
+    const committeeCountLabel = examArabicCommitteeCountLabel(dayRecords.length);
     return '<button type="button" class="cmd-live-day" data-live-date="' + date +
-      '" data-exam-day-state="' + dayState + '" aria-pressed="' +
+      '" data-committee-count="' + dayRecords.length + '" data-exam-day-state="' + dayState + '" aria-pressed="' +
       String(date === selectedDate) + '" title="عرض اختبارات ' + SecurityUtils.escapeHtml(commandTimelineDateLabel(date)) + '">' +
-      '<small>' + SecurityUtils.escapeHtml(weekday) + ' • ' + parts[1] + '/' + parts[2] + '</small>' +
-      '<strong>' + SecurityUtils.escapeHtml(parts[2]) + '</strong>' +
-      '<span>' + SecurityUtils.escapeHtml(examArabicCommitteeCountLabel(dayRecords.length)) + '</span></button>';
+      '<small>' + SecurityUtils.escapeHtml(weekday) + ' • ' + parts[2] + '/' + parts[1] + '</small>' +
+      '<strong>' + SecurityUtils.escapeHtml(committeeCountLabel) + '</strong></button>';
   }).join('');
 
   dateLabel.textContent = (selectedDate === today ? 'اليوم في ' : 'اختبارات يوم ') + commandTimelineDateLabel(selectedDate);
