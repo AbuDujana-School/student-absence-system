@@ -402,13 +402,17 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     },
     teachers: {
       omani: [teacher("official-print-1", "معلم اختبار أول", "عماني"), teacher("official-print-2", "معلم اختبار ثانٍ", "عماني")],
-      expat: [teacher("official-print-3", "معلم اختبار ثالث", "وافد"), teacher("official-print-4", "معلم اختبار رابع", "وافد")]
+      expat: [
+        teacher("official-print-3", "معلم اختبار ثالث", "وافد"),
+        teacher("official-print-4", "معلم اختبار رابع", "وافد"),
+        { ...teacher("official-print-12-only", "معلم ثاني عشر حصري", "وافد"), grade12Only: true }
+      ]
     },
     assignments: [
       { uid: "official-g9-paper_c1", inv1: teacher("official-print-1", "معلم اختبار أول", "عماني"), inv2: teacher("official-print-2", "معلم اختبار ثانٍ", "عماني") },
       { uid: "official-g11-math_c15", inv1: teacher("official-print-3", "معلم اختبار ثالث", "وافد"), inv2: teacher("official-print-4", "معلم اختبار رابع", "وافد") },
       { uid: "official-g11-math_c16", inv1: teacher("official-print-1", "معلم اختبار أول", "عماني"), inv2: teacher("official-print-2", "معلم اختبار ثانٍ", "عماني") },
-      { uid: "official-g12-paper_c31", inv1: teacher("official-print-3", "معلم اختبار ثالث", "وافد"), inv2: teacher("official-print-4", "معلم اختبار رابع", "وافد") }
+      { uid: "official-g12-paper_c31", inv1: teacher("official-print-12-only", "معلم ثاني عشر حصري", "وافد"), inv2: teacher("official-print-4", "معلم اختبار رابع", "وافد") }
     ],
     standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: false },
     standbyByPeriod: {},
@@ -436,7 +440,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureHasApproval: signature.includes("مسؤول الكنترول") && signature.includes("رئيس لجنة الكنترول") && signature.includes("مدير المدرسة"),
       matrixHasFirstPeriod: matrix.includes("x<sub>1</sub>"),
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
-      matrixHasOnlyCoreTeachers: !matrix.includes("معلم اختبار ثالث") || matrix.includes("معلم اختبار ثالث")
+      matrixExcludesGrade12DedicatedTeacher: !matrix.includes("معلم ثاني عشر حصري")
     };
   });
   expect(result.subjects).toContain("الرياضيات المتقدمة");
@@ -454,6 +458,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureHasApproval).toBe(true);
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixHasTeachers).toBe(true);
+  expect(result.matrixExcludesGrade12DedicatedTeacher).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
