@@ -3334,9 +3334,19 @@
           const otherSlots = t.slots.filter(s => s.uid !== c.uid);
           return !otherSlots.some(s => s.date === c.date);
         };
+        const isGrade12Committee = isGrade12CommitteeRecord(c);
+        const stageEligible = t => isGrade12Committee
+          ? (teacherServesReleaseStage(t, 'grade12') ||
+              (!isGrade12OnlyTeacher(t) &&
+                ['grade9','grade10','grade11'].some(stageId => teacherServesReleaseStage(t, stageId))))
+          : teacherServesReleaseStage(t, c.stageId || c.grade) &&
+              !isCoreTeacherUnavailableOnDate(t, c.date);
         const cand = pool.filter(t =>
-          t.id !== excludeId && !ConstraintValidator.isExcused(t, c.date) &&
-          !ConstraintValidator.isSubjectConflict(t, c) && !ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap) && isFree(t)
+          t.id !== excludeId && stageEligible(t) &&
+          !ConstraintValidator.isExcused(t, c.date) &&
+          !ConstraintValidator.isSubjectConflict(t, c) &&
+          !ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap) &&
+          isFree(t)
         );
         if (!cand.length) return null;
         const pairedNat = hasConfirmedNationality(pairedTeacher) ? pairedTeacher.nat : null;
@@ -3347,7 +3357,12 @@
         const averageWorkHours = state.teacherStats.reduce((sum, teacher) => sum + teacher.hours, 0) / Math.max(state.teacherStats.length, 1);
         const targetHours = averageWorkHours * progress;
         const afternoon = c.startMin >= 600;
-        const isGrade12Committee = c.stageId === 'grade12' || c.grade === 'ثاني عشر';
+        const pairedStats = pairedTeacher?.id
+          ? state.teacherStats.find(item => String(item.id) === String(pairedTeacher.id))
+          : null;
+        const grade12Hours = teacher => (teacher.slots || [])
+          .filter(slot => isGrade12CommitteeRecord(slot))
+          .reduce((sum, slot) => sum + (Number(slot.hours) || 0), 0);
         cand.sort((a, b) => {
           // A confirmed mixed pair is the preferred composition in every grade.
           if (pairedNat) {
@@ -3357,12 +3372,21 @@
           }
           // Grade 12 invigilation is paid separately: offer those seats first
           // to teachers who already carried the highest monitoring-hour load.
-          if (isGrade12Committee && a.hours !== b.hours) return b.hours - a.hours;
-          if (isGrade12Committee && a.daysSet.size !== b.daysSet.size) return b.daysSet.size - a.daysSet.size;
-          const deficitA = targetHours - a.hours;
-          const deficitB = targetHours - b.hours;
-          if (Math.abs(deficitA - deficitB) > 0.25) return deficitB - deficitA;
-          if (a.hours !== b.hours) return a.hours - b.hours;
+          const grade12Duty = isGrade12CommitteeRecord(c);
+          if (grade12Duty) {
+            // Keep Grade 12 opportunities with the highest 9–11 workloads,
+            // while spreading the paid Grade 12 hours within that high-load group.
+            const coreHoursA = Math.max(0, (Number(a.hours) || 0) - grade12Hours(a));
+            const coreHoursB = Math.max(0, (Number(b.hours) || 0) - grade12Hours(b));
+            if (coreHoursA !== coreHoursB) return coreHoursB - coreHoursA;
+            const paidHoursA = grade12Hours(a), paidHoursB = grade12Hours(b);
+            if (paidHoursA !== paidHoursB) return paidHoursA - paidHoursB;
+          } else {
+            const deficitA = targetHours - a.hours;
+            const deficitB = targetHours - b.hours;
+            if (Math.abs(deficitA - deficitB) > 0.25) return deficitB - deficitA;
+            if (a.hours !== b.hours) return a.hours - b.hours;
+          }
           if (afternoon && a.afternoonCount !== b.afternoonCount) return a.afternoonCount - b.afternoonCount;
           if (a.daysSet.size !== b.daysSet.size) return a.daysSet.size - b.daysSet.size;
           const gapA = currentDayIndex - a.maxDayIdx;
@@ -3370,6 +3394,21 @@
           const restedA = gapA >= 2, restedB = gapB >= 2;
           if (restedA !== restedB) return restedA ? -1 : 1;
           if (gapA !== gapB) return gapB - gapA;
+          const currentStageId = String(c.stageId || c.grade || '');
+          const stageCountA = (a.slots || []).filter(slot =>
+            String(slot.stageId || slot.grade || '') === currentStageId
+          ).length;
+          const stageCountB = (b.slots || []).filter(slot =>
+            String(slot.stageId || slot.grade || '') === currentStageId
+          ).length;
+          if (stageCountA !== stageCountB) return stageCountA - stageCountB;
+          const pairCountA = pairedStats ? (pairedStats.slots || []).filter(slot =>
+            slot.inv1?.id === a.id || slot.inv2?.id === a.id
+          ).length : 0;
+          const pairCountB = pairedStats ? (pairedStats.slots || []).filter(slot =>
+            slot.inv1?.id === b.id || slot.inv2?.id === b.id
+          ).length : 0;
+          if (pairCountA !== pairCountB) return pairCountA - pairCountB;
           return a.id.localeCompare(b.id);
         });
         return cand[0];
