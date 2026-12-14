@@ -202,7 +202,7 @@
       '" data-edm-uid="' + esc(committee.uid) + '" aria-label="' +
       (slot === 'inv1' ? 'اختيار المراقب الأول' : 'اختيار المراقب الثاني') + '"' +
       (disabled ? ' disabled' : '') + '>' + list + '</select>' +
-      (slot === 'inv2' && !current && !disabled
+      (slot === 'inv2' && !current && !disabled && options.length === 0
         ? ' <button type="button" class="edm-external-action" data-edm-external-add="true" data-edm-uid="' +
           esc(committee.uid) + '" data-edm-slot="inv2">إدخال اسم يدوي</button>'
         : '');
@@ -210,7 +210,7 @@
   function pill(committee, summary) {
     const filled = Number(!!committee.inv1) + Number(!!committee.inv2);
     if (filled === 2) return '<span class="edm-pill edm-pill-good">مكتملة</span>';
-    return '<span class="edm-pill edm-pill-warn">' + filled + '/2 مراقبين</span>';
+    return '<span class="edm-pill edm-pill-warn">' + (committee.inv1 && !committee.inv2 ? 'يحتاج استكمال المراقب الثاني' : filled + '/2 مراقبين') + '</span>';
   }
 
   function renderStandby(date, list) {
