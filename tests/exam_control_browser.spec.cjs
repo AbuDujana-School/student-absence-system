@@ -3152,18 +3152,40 @@ test("Arabic subject teachers are prioritized as standby when all three grades s
       makeTeacher("general-3", "أخصائي", "specialists")
     ];
     const plan = buildStandbyPlan(committees, teachers, {});
+    const mathCommittees = committees.map(item => ({
+      ...item,
+      uid: "uniform-math-" + item.uid,
+      date: "2038/12/30",
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"]
+    }));
+    const mathTeachers = [
+      makeTeacher("math-1", "رياضيات عامة", "math"),
+      makeTeacher("math-2", "معلم الرياضيات الأساسية", "math"),
+      makeTeacher("math-3", "معلم الرياضيات المتقدمة", "math"),
+      makeTeacher("math-general-1", "أخصائي", "specialists"),
+      makeTeacher("math-general-2", "أخصائي", "specialists"),
+      makeTeacher("math-general-3", "أخصائي", "specialists")
+    ];
+    const mathPlan = buildStandbyPlan(mathCommittees, mathTeachers, {});
     const englishTeacher = { subject: "اللغة الإنجليزية", directoryGroup: "english" };
     const grade11DifferentSubject = { subjKeys: ["الرياضيات"], stageId: "grade11" };
     return {
       required: plan.byPeriod["2038/12/29|1"]?.required,
       selected: plan.byPeriod["2038/12/29|1"]?.teachers.map(item => item.id) || [],
       shortages: plan.shortages,
+      mathRequired: mathPlan.byPeriod["2038/12/30|1"]?.required,
+      mathSelected: mathPlan.byPeriod["2038/12/30|1"]?.teachers.map(item => item.id) || [],
+      mathShortages: mathPlan.shortages,
       englishCanMonitorDifferentSubject: !ConstraintValidator.isSubjectConflict(englishTeacher, grade11DifferentSubject)
     };
   });
   expect(result.required).toBe(3);
   expect(result.selected).toEqual(["arabic-1", "arabic-2", "arabic-3"]);
   expect(result.shortages).toEqual([]);
+  expect(result.mathRequired).toBe(3);
+  expect(result.mathSelected).toEqual(["math-1", "math-2", "math-3"]);
+  expect(result.mathShortages).toEqual([]);
   expect(result.englishCanMonitorDifferentSubject).toBe(true);
 });
 
