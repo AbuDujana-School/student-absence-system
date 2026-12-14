@@ -392,8 +392,6 @@
         const dashboard = document.getElementById('dashboardSelectionView');
         if (dashboard && !dashboard.classList.contains('hidden')) {
           document.getElementById(HOME_CARD_ID)?.remove();
-      document.getElementById('examControlHomePrintCenter')?.remove();
-        document.getElementById('examControlHomePrintCenter')?.remove();
           document.getElementById('examControlHomePrintCenter')?.remove();
         }
       }
@@ -424,6 +422,7 @@
         homeAccessWasGranted = false;
         homeAccessNeedsRecheck = false;
         document.getElementById(HOME_CARD_ID)?.remove();
+        document.getElementById('examControlHomePrintCenter')?.remove();
       }
     } catch (error) {
       if (error.status === 423) {
@@ -435,6 +434,7 @@
         homeAccessNeedsRecheck = false;
       }
       document.getElementById(HOME_CARD_ID)?.remove();
+      document.getElementById('examControlHomePrintCenter')?.remove();
     }
   }
 
