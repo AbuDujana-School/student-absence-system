@@ -4518,3 +4518,15 @@ body:not(.theme-light) .edm-release-actions button[data-edm-release-none]{
 #modal-print-center {
   z-index: 1300 !important;
 }
+
+
+/* Global dialogs opened from the distribution manager must overlay its fixed z-index 1200 layer. */
+#modal-confirm,
+#modal-excuse,
+#modal-import-preview,
+#modal-committee,
+#modal-swap,
+#modal-duty-exchange,
+#modal-print-center {
+  z-index: 1300 !important;
+}
