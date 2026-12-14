@@ -337,10 +337,9 @@
       const storedDate = storedValue ? dayKey(storedValue).replace(/\//g, '-') : '';
       const policyLocked = row.policyLocked === true;
       const canEditRow = canEdit && !policyLocked;
-      const expectedReleaseDate = !policyLocked && row.examDate
-        ? String(row.recommendedReleaseDate || getSchoolWorkingDayDate(row.examDate, 3)).replace(/\//g, '-') : '';
-      const minimumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 3) : '';
-      const maximumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 30) : '';
+      const expectedReleaseDate = '';
+      const minimumReleaseDate = '';
+      const maximumReleaseDate = '';
       const releaseKey = String(row.key);
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
       // Legacy saved dates can predate the full-three-workday rule. Show the
@@ -349,7 +348,7 @@
         ? String(pendingReleaseDateEdits.get(String(row.key)) || '')
         : (row.status === 'invalid' && expectedReleaseDate
           ? expectedReleaseDate
-          : (storedDate || (row.examDate ? getSchoolWorkingDayDate(row.examDate, 3) : expectedReleaseDate)));
+          : (storedDate || ''));
       const tone = row.status === 'released' ? 'released' :
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
@@ -358,8 +357,7 @@
         : (hasPendingDate
           ? 'موعد معدل غير معتمد — راجع التاريخ ثم اعتمد هذا الصف'
           : (row.status === 'invalid'
-            ? 'التاريخ المحفوظ (' + (storedDate || '—') + ') غير صالح. عُرض أقرب تاريخ صالح ' +
-              expectedReleaseDate.replace(/-/g, '/') + ' كاقتراح فقط؛ يجب على المدير اعتماده يدوياً.'
+            ? 'التاريخ المحفوظ (' + (storedDate || '—') + ') غير صالح؛ يجب على المدير اختيار تاريخ تقويمي صحيح.'
             : (row.statusLabel || '')));
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
@@ -431,11 +429,9 @@
             parsed.getUTCMonth() === month - 1 &&
             parsed.getUTCDate() === day;
         })();
-      const workingDayOffset = row?.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
-      if (!row || row.policyLocked === true || !validDate ||
-          !Number.isInteger(workingDayOffset) || workingDayOffset < 3 || workingDayOffset > 30) {
-        setStatus('يحدد مدير النظام يوم التفريغ؛ ويجب أن يكون بعد اكتمال ثلاثة أيام عمل على الأقل من الاختبار، ويجوز تأجيله لمعالجة نقص المراقبين.', 'bad');
-        showToast('تعذر الاعتماد: اختر يوم عمل بعد اكتمال ثلاثة أيام عمل على الأقل من الاختبار.', 'warning');
+      if (!row || row.policyLocked === true || !validDate) {
+        setStatus('يحدد مدير النظام تاريخ التفريغ يدوياً؛ اختر تاريخاً تقويمياً صحيحاً.', 'bad');
+        showToast('تعذر الاعتماد: أدخل تاريخاً تقويمياً صحيحاً يحدده مدير النظام.', 'warning');
         return;
       }
       decisions[key] = { status: 'release', date };
@@ -538,10 +534,8 @@
             parsed.getUTCMonth() === month - 1 &&
             parsed.getUTCDate() === day;
         })();
-      const workingDayOffset = row.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
-      if (!validDate || !Number.isInteger(workingDayOffset) ||
-          workingDayOffset < 3 || workingDayOffset > 30) {
-        showToast('حدد يوم التفريغ بنفسك بعد اكتمال ثلاثة أيام عمل على الأقل من الاختبار (الأحد إلى الخميس)، ويمكن تأجيله عند الحاجة.', 'warning');
+      if (!validDate) {
+        showToast('حدد تاريخاً تقويمياً صحيحاً للتفريغ بنفسك.', 'warning');
         return;
       }
       decision = { status: 'release', date };
