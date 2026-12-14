@@ -399,6 +399,12 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
   const subjectKeys = group => [...new Set(group.committees.flatMap(c =>
     (Array.isArray(c.subjKeys) && c.subjKeys.length ? c.subjKeys : [c.subject || ''])
       .map(normalizeTeacherExamSubject).filter(Boolean)))];
+  const subjectGroups = group => new Set(group.committees.flatMap(c =>
+    ConstraintValidator.getGradingGroupsForExam({
+      subject: c.subject,
+      subjKeys: Array.isArray(c.subjKeys) && c.subjKeys.length ? c.subjKeys : [c.subject || '']
+    }).map(item => item.groupId)
+  ));
   const standbyRank = (a,b) =>
     (Number(a.standbyDates?.length || 0) - Number(b.standbyDates?.length || 0)) ||
     (Number(a.standbyPeriods?.length || 0) - Number(b.standbyPeriods?.length || 0)) ||
@@ -457,12 +463,16 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
         assign(teacher, true);
       });
       const periodSubjects = subjectKeys(group);
+      const periodSubjectGroups = subjectGroups(group);
+      const teachesExam = teacher =>
+        periodSubjects.includes(normalizeTeacherExamSubject(teacher.subject)) ||
+        periodSubjectGroups.has(getTeacherGradingReleaseGroupId(teacher));
       const remaining = Math.max(0, required - chosen.length);
       const candidates = eligible.filter(t =>
         !usedStandby.has(String(t.id)) && !chosen.some(item => String(item.id) === String(t.id))
       ).sort((a,b) => {
-        const teachesExamA = periodSubjects.includes(normalizeTeacherExamSubject(a.subject)) ? 0 : 1;
-        const teachesExamB = periodSubjects.includes(normalizeTeacherExamSubject(b.subject)) ? 0 : 1;
+        const teachesExamA = teachesExam(a) ? 0 : 1;
+        const teachesExamB = teachesExam(b) ? 0 : 1;
         return teachesExamA - teachesExamB || standbyRank(a,b);
       });
       candidates.slice(0, remaining).forEach(t => assign(t));
