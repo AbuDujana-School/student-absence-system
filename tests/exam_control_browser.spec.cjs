@@ -5586,6 +5586,72 @@ test("correction release is chosen independently for each subject and stage", as
         isRejected("2032/05/15"); // Friday
     })();
 
+    const coverageOptimization = (() => {
+      const previous = {
+        examStages: state.examStages,
+        examSchedule: state.examSchedule,
+        gradingReleaseDecisions: state.gradingReleaseDecisions,
+        assignments: state.assignments,
+        distributionDirty: state.distributionDirty,
+        standbyManualByPeriod: state.standbyManualByPeriod,
+        lockedCommittees: state.lockedCommittees,
+        grade12DedicatedTeacherIds: state.grade12DedicatedTeacherIds
+      };
+      try {
+        state.examStages = [{ id: "grade9", label: "تاسع", sortOrder: 9 }];
+        state.examSchedule = [];
+        state.gradingReleaseDecisions = {};
+        state.assignments = null;
+        state.distributionDirty = true;
+        state.standbyManualByPeriod = {};
+        state.lockedCommittees = {};
+        state.grade12DedicatedTeacherIds = [];
+        const releaseExamDate = "2032/05/03";
+        const dayThree = getSchoolWorkingDayDate(releaseExamDate, 3).replace(/-/g, "/");
+        const dayFour = getSchoolWorkingDayDate(releaseExamDate, 4).replace(/-/g, "/");
+        const makeCommittee = (uid, examId, date, subject, committeeNum) => ({
+          uid, examId, stageId: "grade9", grade: "تاسع", date, day: "",
+          startMin: 480, endMin: 600, periodId: "1", hours: 2,
+          subject, subjKeys: [subject], committeeNum
+        });
+        const optimizerSource = [
+          makeCommittee("english-trigger", "english-trigger", releaseExamDate, "اللغة الإنجليزية", 1),
+          makeCommittee("math-cover-1", "math-cover", dayThree, "الرياضيات", 1),
+          makeCommittee("math-cover-2", "math-cover", dayThree, "الرياضيات", 2),
+          makeCommittee("math-cover-3", "math-cover", dayThree, "الرياضيات", 3)
+        ];
+        const optimizerRoster = [
+          ...Array.from({ length: 4 }, (_, index) => ({
+            id: "optimizer-english-" + index, name: "معلم إنجليزي " + index,
+            subject: "اللغة الإنجليزية", directoryGroup: "english", nat: index % 2 ? "وافد" : "عماني",
+            stageIds: ["grade9"], excludedDates: []
+          })),
+          ...Array.from({ length: 6 }, (_, index) => ({
+            id: "optimizer-specialist-" + index, name: "أخصائي " + index,
+            subject: "أخصائي", directoryGroup: "specialists", nat: index % 2 ? "وافد" : "عماني",
+            stageIds: ["grade9"], excludedDates: []
+          }))
+        ];
+        const plan = ConstraintValidator.buildReleaseMap(optimizerSource, optimizerRoster);
+        const row = plan.scheduleRows.find(item =>
+          item.examId === "english-trigger" && item.groupId === "english"
+        );
+        return {
+          planOk: plan.ok,
+          dayThree,
+          dayFour,
+          recommendedOffset: row?.recommendedReleaseOffset,
+          recommendedDate: row?.recommendedReleaseDate,
+          reason: row?.recommendationReason || "",
+          savedReleaseMapUntouched: !ConstraintValidator.isGradingReleaseDay(
+            optimizerRoster[0], dayThree, plan.releaseMap
+          )
+        };
+      } finally {
+        Object.assign(state, previous);
+      }
+    })();
+
     return {
       engineModules: ["ScheduleAnalyzer","SubjectCompatibility","GradingReleasePlanner","CommitteeAllocator","StandbyAllocator","FairnessOptimizer","ConflictValidator","DistributionReporter"]
         .every(name => typeof window.ExamDistributionEngine?.[name] === "object"),
@@ -5615,6 +5681,7 @@ test("correction release is chosen independently for each subject and stage", as
         biology9.key !== biology10.key && biology10.key !== biology11.key,
       separateMathTracks: !!mathBasic && !!mathAdvanced && mathBasic.key !== mathAdvanced.key,
       historyRowIsIndependent: !!history && history.stageId === "grade11",
+      coverageOptimization,
       compatibility,
       selected: {
         exactDatePreserved: selected.scheduleRows.find(row => row.key === mathBasic.key)?.releaseDate === "2032/05/10",
@@ -5712,6 +5779,11 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.separateBiologyStages).toBe(true);
   expect(result.separateMathTracks).toBe(true);
   expect(result.historyRowIsIndependent).toBe(true);
+  expect(result.coverageOptimization.planOk).toBe(true);
+  expect(result.coverageOptimization.recommendedOffset).toBe(4);
+  expect(result.coverageOptimization.recommendedDate).toBe(result.coverageOptimization.dayFour);
+  expect(result.coverageOptimization.reason).toContain("اليوم الرابع");
+  expect(result.coverageOptimization.savedReleaseMapUntouched).toBe(true);
   expect(result.compatibility.biologyGroupIsRecognized).toBe(true);
   expect(result.compatibility.socialStudiesHasManualReleaseOption).toBe(true);
   expect(result.compatibility.scienceCannotInvigilateBiology).toBe(true);
