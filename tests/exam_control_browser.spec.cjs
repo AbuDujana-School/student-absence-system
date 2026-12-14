@@ -2858,7 +2858,9 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("if (gapA !== gapB) return gapB - gapA;");
   expect(code).toContain("t.standbyPeriods.push(group.key)");
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
-  expect(code).toContain("!group.committees.some(c => ConstraintValidator.isSubjectConflict(t, c))");
+  expect(code).toContain("(committeesByDate.get(String(group.date)) || [])");
+  expect(code).toContain(".filter(c => String(c.stageId || c.grade) === String(stageId))");
+  expect(code).toContain(".every(c => !ConstraintValidator.isSubjectConflict(t, c))");
   expect(code).toContain("const hasEligibleOpposite = roster.some(t =>");
   expect(code).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
@@ -5913,7 +5915,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v101'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v105'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
