@@ -341,6 +341,7 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
     payload: validCloudPayload,
     localRecovery: malformedLocalRecovery
   });
+  const savesBeforeRecovery = calls.filter(call => call.action === "save_state").length;
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#exam-boot-overlay")).toBeHidden();
@@ -360,7 +361,8 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
   expect(recoveryState.backup).toEqual(malformedLocalRecovery.payload);
   expect(recoveryState.revision).toBe(4);
   expect(recoveryState.stageLabels).toContain("تاسع");
-  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(savesBeforeRules);
+  // Quarantining malformed local data must not write it back over the cloud state.
+  expect(calls.filter(call => call.action === "save_state").length).toBe(savesBeforeRecovery);
 
   const downloadPromise = page.waitForEvent("download");
   await page.locator("#btn-exam-download-local-recovery").click();
@@ -372,8 +374,18 @@ async function runDistributionThroughManager(page) {
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#edm-auto-run")).toBeEnabled();
+  const proposalNotice = page.locator("#edm-proposal-notice");
+  const saveStatus = page.locator("#edm-save-status");
+  const previousStatusText = (await saveStatus.textContent())?.trim() || "";
   await page.locator("#edm-auto-run").click();
-  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
+  await expect.poll(async () => {
+    if (await proposalNotice.isVisible()) return "proposal";
+    const tone = await saveStatus.getAttribute("data-tone");
+    const currentText = (await saveStatus.textContent())?.trim() || "";
+    return tone === "bad" && currentText !== previousStatusText ? "rejected" : "";
+  }, { timeout: 30000 }).not.toBe("");
+  // A rejected plan must not be approved or persisted; the caller checks the validation toast.
+  if (!(await proposalNotice.isVisible())) return;
   await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
   await page.locator("#edm-proposal-approve").click();
   await expect(page.locator("#modal-confirm")).toBeVisible();
@@ -2864,7 +2876,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("const hasEligibleOpposite = roster.some(t =>");
   expect(code).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
-  expect(code).toContain("!ConstraintValidator.isGradingReleaseDay(teacher, c.date, releaseMap)");
+  expect(code).toContain("!ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)");
   expect(code).toContain("!hasSameDay(teacherMap[teacher.id], c)");
   expect(code).toContain("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه");
   expect(code).toContain("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته");
@@ -4860,8 +4872,8 @@ test("monitor can be replaced by the standby teacher and the outgoing monitor be
   await expect(page.locator("#modal-comm-inv2-reason")).toContainText("متوسط");
   await page.locator('#modal-committee [data-comm-pick="1"]').click();
   await expect(page.locator("#modal-swap")).toBeVisible();
-  await expect(page.locator("#modal-swap-list [data-confirm-swap]")).toHaveCount(1);
-  await page.locator("#modal-swap-list [data-confirm-swap]").click();
+  await expect(page.locator("#modal-swap-list [data-confirm-swap]:not([disabled])")).toHaveCount(1);
+  await page.locator("#modal-swap-list [data-confirm-swap]:not([disabled])").click();
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -5338,7 +5350,7 @@ test("failed monitor replacement restores assignments, locks and standby pins wi
   await expect(page.locator("#modal-committee")).toBeVisible();
   await page.locator('#modal-committee [data-comm-pick="1"]').click();
   await expect(page.locator("#modal-swap")).toBeVisible();
-  await expect(page.locator("#modal-swap-list [data-confirm-swap]")).toHaveCount(1);
+  await expect(page.locator("#modal-swap-list [data-confirm-swap]:not([disabled])")).toHaveCount(1);
 
   const before = await page.evaluate(() => ({
     assignments: state.assignments.map(item => ({
@@ -5366,7 +5378,7 @@ test("failed monitor replacement restores assignments, locks and standby pins wi
   });
   expect(hookInstalled, "the browser fixture must be able to force a post-edit validation failure").toBe(true);
 
-  await page.locator("#modal-swap-list [data-confirm-swap]").click();
+  await page.locator("#modal-swap-list [data-confirm-swap]:not([disabled])").click();
   await expect(page.locator("#toast-container")).toContainText("أُعيدت التكليفات كما كانت", { timeout: 10000 });
 
   const after = await page.evaluate(() => ({
