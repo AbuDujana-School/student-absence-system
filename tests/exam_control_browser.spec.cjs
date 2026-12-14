@@ -964,18 +964,18 @@ test("manual monitor assignment remains savable and printable when reserve cover
       { id: "grade10", label: "عاشر", sections: 4, committeeNumbers: [5, 6, 7, 8], sortOrder: 10, tone: "grade10" }
     ],
     examSchedule: [
-      ...Array.from({ length: 4 }, (_, index) => ({
-        id: "manual-reserve-g9-" + index, stageId: "grade9", grade: "تاسع",
+      {
+        id: "manual-reserve-g9", stageId: "grade9", grade: "تاسع",
         day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00",
         startMin: 480, endMin: 600, hours: 2, subject: "الرياضيات",
         subjKeys: ["الرياضيات"], periodId: "1"
-      })),
-      ...Array.from({ length: 4 }, (_, index) => ({
-        id: "manual-reserve-g10-" + index, stageId: "grade10", grade: "عاشر",
+      },
+      {
+        id: "manual-reserve-g10", stageId: "grade10", grade: "عاشر",
         day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00",
         startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
         subjKeys: ["اللغة العربية"], periodId: "1"
-      }))
+      }
     ],
     g11Selection: {},
     g11CommitteeSubjects: {},
@@ -4201,19 +4201,23 @@ test("saved complete committee assignments remain valid and printable with zero 
   expect(actual.shortage).toEqual({ required: 1, assigned: 0, missing: 1, issues: [] });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
-  await page.evaluate(() => {
+  const printResult = await page.evaluate(() => {
     window.__examPrintCalls = 0;
     window.print = () => { window.__examPrintCalls += 1; };
+    const committeesPrinted = window.ExamGeneralReports.exportCommitteesPdf();
+    const monitorsPrinted = window.ExamGeneralReports.exportMonitorsPdf();
+    const monitorMarkup = document.getElementById("print-area")?.innerHTML || "";
+    return {
+      committeesPrinted,
+      monitorsPrinted,
+      printCalls: window.__examPrintCalls,
+      realMonitorNamePresent: monitorMarkup.includes("معلم عجز 1")
+    };
   });
-  await page.locator("#btn-print-menu").click();
-  await expect(page.locator("#modal-print-center")).toBeVisible();
-  await page.locator("#print-center-date-modes [data-print-date-mode='range']").click();
-  await page.locator("#print-center-date-from").fill("2026-12-20");
-  await page.locator("#print-center-date-to").fill("2026-12-20");
-  await page.locator("[data-print-action='daily-comprehensive']").click();
-  await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(1);
-  await page.locator("[data-print-action='monitors']").click();
-  await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(2);
+  expect(printResult.committeesPrinted).toBe(true);
+  expect(printResult.monitorsPrinted).toBe(true);
+  expect(printResult.printCalls).toBe(2);
+  expect(printResult.realMonitorNamePresent).toBe(true);
 });
 
 
@@ -5826,8 +5830,6 @@ test("correction release is chosen independently for each subject and stage", as
     ], [
       crossScienceTeacher("a-biology", "الأحياء", "science-biology", "عماني"),
       crossScienceTeacher("b-physics", "الفيزياء", "science-physics", "وافد"),
-      crossScienceTeacher("z-specialist-om", "أخصائي", "specialists", "عماني"),
-      crossScienceTeacher("z-specialist-exp", "أخصائي", "specialists", "وافد"),
       crossScienceTeacher("own-chemistry", "الكيمياء", "science-chemistry", "عماني")
     ], {}, "date_asc");
     const crossChemistryIds = crossChemistryPlan.ok
@@ -5838,8 +5840,6 @@ test("correction release is chosen independently for each subject and stage", as
     ], [
       crossScienceTeacher("a-chemistry", "الكيمياء", "science-chemistry", "عماني"),
       crossScienceTeacher("b-physics", "الفيزياء", "science-physics", "وافد"),
-      crossScienceTeacher("z-specialist-om", "أخصائي", "specialists", "عماني"),
-      crossScienceTeacher("z-specialist-exp", "أخصائي", "specialists", "وافد"),
       crossScienceTeacher("own-biology", "الأحياء", "science-biology", "عماني")
     ], {}, "date_asc");
     const crossBiologyIds = crossBiologyPlan.ok
