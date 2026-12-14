@@ -44,7 +44,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261214-swap-st
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-inline-boot-shell-2';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-standby-quota-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261214-official-print-center-3';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261214-official-print-center-4';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -547,7 +547,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v189['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v193['\"]/,
   'Service Worker shell cache must advance when versioned Exam Control assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
