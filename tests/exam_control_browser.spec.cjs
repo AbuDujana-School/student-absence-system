@@ -7342,7 +7342,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v111'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v113'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -7490,7 +7490,7 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
   // proposal; saving is available only after a separate system-admin confirmation.
   const savesBeforeAllocation = calls.filter(call => call.action === "save_state").length;
   await page.locator("#edm-auto-run").click();
-  await expect(page.locator("#edm-proposal-notice")).toBeVisible();
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
   await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
   expect(calls.filter(call => call.action === "save_state").length).toBe(savesBeforeAllocation);
   await page.locator("#edm-proposal-approve").click();
@@ -8073,4 +8073,200 @@ test("StorageManager globally restores the last durable cloud snapshot when a le
   expect(outcome.savingAfter).toBe(outcome.savingBefore);
   expect(outcome.durableAnchorPresent).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+});
+
+
+test("current school snapshot (65 anonymized teachers, current release decisions and timetable) runs a full isolated approval simulation", async ({ page }) => {
+  test.setTimeout(240000);
+  const payload = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/current_exam_distribution_20261214.json"), "utf8"));
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 20000 });
+
+  const currentReleaseAudit = await page.evaluate(() => {
+    const committees = getCoreDistributionCommittees(getActiveCommittees());
+    const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
+    const plan = window.ExamDistributionEngine.GradingReleasePlanner.plan(committees, roster);
+    const teacherReleaseDays = roster.map(t => {
+      const groupId = getTeacherGradingReleaseGroupId(t);
+      const subjectKeys = getTeacherGradingReleaseSubjectKeys(t).map(normalizeTeacherExamSubject);
+      const rows = (plan.scheduleRows || []).filter(row =>
+        row.status === "released" && row.groupId === groupId &&
+        teacherServesReleaseStage(t, row.stageId) &&
+        (row.subjectMatchKeys || []).some(key => subjectKeys.includes(normalizeTeacherExamSubject(key)))
+      );
+      const dates = [...new Set(rows.map(row => row.releaseDate).filter(Boolean))].sort();
+      return {name:t.name,subject:t.subject,nat:t.nat,group:groupId||t.directoryGroup||"غير مصنف",releaseDays:dates.length,dates};
+    });
+    const releaseDistribution = teacherReleaseDays.reduce((out,t) => {
+      const key=String(t.releaseDays); out[key]=(out[key]||0)+1; return out;
+    }, {});
+    return {
+      unresolved: (plan.unresolved || []).map(item => ({
+        stageId: item.stageId, examId: item.examId, groupLabel: item.groupLabel,
+        examDate: item.date, reason: item.reason, key: item.key
+      })),
+      invalidRows: (plan.scheduleRows || []).filter(item => item.status === "invalid").map(item => ({
+        stage: item.stageLabel, subject: item.subjectLabel, group: item.groupLabel,
+        examDate: item.examDate, releaseDate: item.releaseDate, statusLabel: item.statusLabel
+      })),
+      releaseDistribution,
+      zeroReleaseTeachers: teacherReleaseDays.filter(t=>t.releaseDays===0),
+      teacherReleaseDays,
+      grade12: {
+        examRows:(state.examSchedule||[]).filter(row=>row.stageId==="grade12").map(row=>({id:row.id,date:row.date,subject:row.subject})),
+        dedicatedTeacherCount:(state.grade12DedicatedTeacherIds||[]).length,
+        assignedCommitteeCount:(Array.isArray(state.assignments)?state.assignments.filter(isGrade12CommitteeRecord).length:0)
+      }
+    };
+  });
+  console.log("CURRENT_SCHOOL_RELEASE_AUDIT " + JSON.stringify(currentReleaseAudit));
+  expect(currentReleaseAudit.unresolved).toHaveLength(2);
+
+  // Hypothetical in-memory correction only: the current database snapshot is untouched.
+  await page.evaluate(() => {
+    const corrections = [
+      [JSON.stringify(["grade9", "g9_2", "الدراسات الاجتماعية", "social"]), "2026/12/27"],
+      [JSON.stringify(["grade10", "g10_2", "الدراسات الاجتماعية", "social"]), "2026/12/27"],
+      [JSON.stringify(["grade11", "g11_1", "الرياضيات الأساسية", "math"]), "2026/12/23"],
+      [JSON.stringify(["grade11", "g11_3", "الرياضة المدرسية", "activities-sports"]), "2026/12/27"]
+    ];
+    for (const [key, date] of corrections) {
+      const decision = state.gradingReleaseDecisions?.[key];
+      if (!decision || decision.status !== "release") throw new Error("Missing expected release decision: " + key);
+      state.gradingReleaseDecisions[key] = { ...decision, date };
+    }
+  });
+
+  const startedAt = Date.now();
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-auto-run").click({ timeout: 180000 });
+  await expect.poll(async () => {
+    if (await page.locator("#edm-proposal-notice").isVisible()) return "proposal";
+    const tone = await page.locator("#edm-save-status").getAttribute("data-tone");
+    const message = (await page.locator("#edm-save-status").textContent())?.trim() || "";
+    return tone === "bad" && message ? "rejected:" + message : "";
+  }, { timeout: 180000, intervals: [250, 500, 1000] }).not.toBe("");
+
+  const proposal = await page.evaluate((startedAt) => {
+    const p = state.pendingDistributionProposal;
+    if (!p) return null;
+    const stats = (p.teacherStats || []).map(t => ({
+      id:t.id,name:t.name,subject:t.subject,nat:t.nat,
+      committees:t.slots?.length||0,hours:Number(t.hours||0),
+      days:t.daysSet?.size||0,afternoon:Number(t.afternoonCount||0)
+    }));
+    const daily = {};
+    (p.committees || []).forEach(c => {
+      const row = daily[c.date] ||= { committees:0,seats:0,missing:0 };
+      row.committees++; row.seats += Number(!!c.inv1)+Number(!!c.inv2);
+      row.missing += Number(!c.inv1)+Number(!c.inv2);
+    });
+    const pairCounts = {};
+    (p.committees || []).forEach(c => {
+      const ids=[c.inv1?.id,c.inv2?.id].filter(Boolean).sort();
+      if(ids.length===2) pairCounts[ids.join("|")]=(pairCounts[ids.join("|")]||0)+1;
+    });
+    const knownNationalityPairs=(p.committees||[]).filter(c =>
+      ["عماني","وافد"].includes(c.inv1?.nat) && ["عماني","وافد"].includes(c.inv2?.nat));
+    const mixedNationalityPairs=knownNationalityPairs.filter(c=>c.inv1.nat!==c.inv2.nat);
+    const sameNationalityPairs=knownNationalityPairs.filter(c=>c.inv1.nat===c.inv2.nat);
+    const uniqueMixWarnings=[...new Set(p.validation?.warnings||[])].filter(message =>
+      message.includes("رغم وجود مراقب مؤهل من الفئة المقابلة"));
+    const nationalityPairs={
+      mixed:mixedNationalityPairs.length,
+      same:sameNationalityPairs.length,
+      unknown:(p.committees||[]).length-knownNationalityPairs.length,
+      oppositeAvailableWarnings:uniqueMixWarnings.length,
+      sameNationalityCommittees:sameNationalityPairs.map(c=>({
+        uid:c.uid,label:c.committeeLabel,subject:c.subject,date:c.date,
+        inv1:{name:c.inv1.name,nat:c.inv1.nat},inv2:{name:c.inv2.name,nat:c.inv2.nat}
+      }))
+    };
+    return {
+      elapsedMs:Date.now()-startedAt,
+      committees:p.committees?.length||0,
+      seats:(p.committees||[]).reduce((n,c)=>n+Number(!!c.inv1)+Number(!!c.inv2),0),
+      validation:p.validation,metrics:p.metrics,compositeScore:p.compositeScore,
+      optimizationDiagnostics:p.optimizationDiagnostics,
+      standbyShortages:p.standbyPlan?.shortages||[],
+      standbyPeriods:Object.values(p.standbyPlan?.byPeriod||{}).map(x=>({
+        date:x.date,label:x.label,required:x.required,assigned:x.teachers?.length||0,teachers:x.teachers||[]
+      })),
+      releaseSummary:{unresolved:p.releasePlan?.unresolved||[],rows:(p.releasePlan?.scheduleRows||[]).map(x=>({
+        stage:x.stageLabel,subject:x.subjectLabel,group:x.groupLabel,
+        examDate:x.examDate,releaseDate:x.releaseDate,status:x.status,teacherCount:x.teacherCount
+      }))},
+      daily,teachers:stats,unassignedTeachers:stats.filter(t=>!t.committees),
+      repeatedPairs:Object.entries(pairCounts).filter(([,count])=>count>1),
+      nationalityPairs
+    };
+  }, startedAt);
+  const status=(await page.locator("#edm-save-status").textContent())?.trim()||"";
+  const failureAudit = await page.evaluate(() => {
+    const committees = getCoreDistributionCommittees(getActiveCommittees());
+    const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
+    const releasePlan = window.ExamDistributionEngine.GradingReleasePlanner.plan(committees, roster);
+    const targets = committees.filter(c => c.date === "2026/12/24" &&
+      Number(c.committeeNum) === 6 && String(c.subject || "").includes("اللغة العربية"));
+    return targets.map(c => {
+      const teachers = roster.map(t => {
+        const reasons = [];
+        if (!teacherServesReleaseStage(t, c.stageId || c.grade)) reasons.push("stage");
+        if (isCoreTeacherUnavailableOnDate(t, c.date)) reasons.push("grade12-or-unavailable");
+        if (ConstraintValidator.isExcused(t, c.date)) reasons.push("excused");
+        if (ConstraintValidator.isSubjectConflict(t, c)) reasons.push("own-subject");
+        if (ConstraintValidator.isGradingReleaseDay(t, c.date, releasePlan.releaseMap)) reasons.push("grading-release");
+        if (isTeacherPinnedAsStandbyOnDate(t.id, c.date)) reasons.push("pinned-standby");
+        return {name:t.name,subject:t.subject,nat:t.nat,group:t.directoryGroup,reasons};
+      });
+      const counts = {};
+      teachers.forEach(t => t.reasons.forEach(reason => counts[reason]=(counts[reason]||0)+1));
+      return {
+        committee:{label:c.committeeLabel,number:c.committeeNum,stage:c.stageId,subject:c.subject,date:c.date,period:c.periodId},
+        roster:roster.length,eligible:teachers.filter(t=>!t.reasons.length).length,
+        reasonCounts:counts,eligibleTeachers:teachers.filter(t=>!t.reasons.length),
+        excludedTeachers:teachers.filter(t=>t.reasons.length)
+      };
+    });
+  });
+  console.log("CURRENT_SCHOOL_ALLOCATION_FAILURE_AUDIT "+JSON.stringify(failureAudit));
+  const strategyDiagnostics = await page.evaluate(() => {
+    const committees = getCoreDistributionCommittees(getActiveCommittees());
+    const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
+    const releaseMap = window.ExamDistributionEngine.GradingReleasePlanner.plan(committees, roster).releaseMap;
+    return ["hours_desc","date_asc","afternoon_first"].map(strategy => {
+      const result = AllocationEngine.runStrategy(committees, roster, releaseMap, strategy);
+      return {strategy,ok:result.ok,error:result.error,diagnostics:result.diagnostics||null};
+    });
+  });
+  console.log("CURRENT_SCHOOL_STRATEGY_FAILURE_DIAGNOSTICS "+JSON.stringify(strategyDiagnostics));
+  console.log("CURRENT_SCHOOL_CORRECTED_DATE_SIMULATION "+JSON.stringify({status,elapsedMs:Date.now()-startedAt,proposal}));
+
+  expect(proposal,"Hypothetical corrected-date run must produce a proposal; status: "+status).toBeTruthy();
+  expect(proposal.committees).toBe(168);
+  expect(proposal.seats).toBe(336);
+  expect(proposal.validation.ok).toBe(true);
+  expect(proposal.releaseSummary.unresolved).toHaveLength(0);
+  expect(proposal.unassignedTeachers).toHaveLength(0);
+
+  await page.locator("#edm-proposal-approve").click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+  await expect.poll(()=>page.locator("#edm-save-status").getAttribute("data-tone"),{timeout:30000}).toBe("good");
+  const saved=calls.filter(call=>call.action==="save_state").at(-1);
+  expect(saved,"The isolated approval path must issue a mocked save").toBeTruthy();
+  const savedAssignments=saved.payload?.assignments||saved.payload?.state?.assignments;
+  expect(Array.isArray(savedAssignments)).toBe(true);
+  const coreSaved=savedAssignments.filter(item=>item.stageId!=="grade12");
+  // The school snapshot also carries unassigned manual placeholders. They must
+  // remain in the saved payload, but they are not monitoring seats and must not
+  // inflate or invalidate the 168 fully assigned committees.
+  const assignedCoreSaved=coreSaved.filter(item=>item.inv1Id&&item.inv2Id);
+  const unassignedCoreSaved=coreSaved.filter(item=>!item.inv1Id&&!item.inv2Id);
+  const partialCoreSaved=coreSaved.filter(item=>Boolean(item.inv1Id)!==Boolean(item.inv2Id));
+  expect(assignedCoreSaved).toHaveLength(168);
+  expect(assignedCoreSaved.every(item=>item.inv1Id!==item.inv2Id)).toBe(true);
+  expect(partialCoreSaved).toHaveLength(0);
+  expect(unassignedCoreSaved.every(item=>String(item.uid||"").startsWith("manual_"))).toBe(true);
 });

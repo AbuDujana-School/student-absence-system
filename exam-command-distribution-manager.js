@@ -876,7 +876,7 @@
     }
   }
 
-  function runAutoAllocation() {
+  async function runAutoAllocation() {
     if (!requireExamManageAccess() || saving) return;
     if (examCloudAccess?.isGeneralAdmin !== true) {
       const reason = 'احتساب المقترح واعتماده متاحان لمدير النظام العام فقط.';
@@ -889,9 +889,18 @@
     button.disabled = true;
     button.textContent = 'جارٍ احتساب المقترح...';
     setStatus('يُحتسب التوزيع على كامل الفترة؛ لن يتم حفظه قبل اعتمادك الصريح.', 'busy');
-    const result = runDistribution(true);
-    button.textContent = 'احتساب توزيع مقترح';
-    renderManager();
+    let result = null;
+    try {
+      // Paint the busy state before beginning any calculation.
+      await new Promise(resolve => setTimeout(resolve, 0));
+      result = await runDistribution(true);
+    } catch (error) {
+      console.error('Exam distribution calculation failed:', error);
+      result = { ok: false, reason: error?.message || 'حدث خطأ غير متوقع أثناء احتساب التوزيع.' };
+    } finally {
+      button.textContent = 'احتساب توزيع مقترح';
+      renderManager();
+    }
     if (!result?.ok) {
       const reason = result?.reason || 'تعذر إنشاء مقترح صالح. لم يتم تغيير التوزيع المحفوظ.';
       setStatus(reason, 'bad');

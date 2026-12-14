@@ -1389,8 +1389,11 @@ const ConstraintValidator = {
           t.nat !== c.inv1.nat && ['عماني', 'وافد'].includes(t.nat) &&
           t.nationalityNeedsReview !== true && t.classificationNeedsReview !== true &&
           t.subject && !String(t.subject).includes('يلزم تحديد التخصص') &&
+          teacherServesReleaseStage(t, c.stageId || c.grade) &&
+          !isCoreTeacherUnavailableOnDate(t, c.date) &&
           !this.isExcused(t, c.date) && !this.isSubjectConflict(t, c) &&
           !this.isGradingReleaseDay(t, c.date, releaseMap) &&
+          !isTeacherPinnedAsStandbyOnDate(t.id, c.date) &&
           !committees.some(other => other.uid !== c.uid && other.date === c.date &&
             (other.inv1?.id === t.id || other.inv2?.id === t.id))
         );
@@ -1417,7 +1420,10 @@ const ConstraintValidator = {
         if (!['عماني', 'وافد'].includes(inv.nat) || inv.nationalityNeedsReview === true) {
           requiresReview.push(`تأكيد جنسية ${inv.name} في ${c.committeeLabel}`);
         }
-        if (inv.classificationNeedsReview === true || !inv.subject || String(inv.subject).includes('غير محدد')) {
+        const hasExplicitSubjectClassification = !!getTeacherDirectorySubjectClassification(inv.subject);
+        if ((inv.classificationNeedsReview === true && !hasExplicitSubjectClassification) ||
+            !inv.subject || String(inv.subject).includes('غير محدد') ||
+            String(inv.subject).includes('يلزم تحديد التخصص')) {
           requiresReview.push(`تأكيد تخصص ${inv.name} في ${c.committeeLabel}`);
         }
         if (this.isSubjectConflict(inv, c)) violations.push(`تعارض تخصص (${inv.name}) في ${c.committeeLabel}`);

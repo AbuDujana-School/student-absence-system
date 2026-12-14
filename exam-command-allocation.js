@@ -3,6 +3,23 @@
 // =========================================================================
 const AllocationEngine = {
   runStrategy(baseCommittees, allTeachers, releaseMap, sortMode) {
+    const iterator = this.runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode);
+    let step;
+    do { step = iterator.next(); } while (!step.done);
+    return step.value;
+  },
+  async runStrategyAsync(baseCommittees, allTeachers, releaseMap, sortMode) {
+    const iterator = this.runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode);
+    let step = iterator.next();
+    while (!step.done) {
+      // Let the browser paint status/progress and process input between bounded
+      // optimization batches instead of monopolizing the main UI thread.
+      await new Promise(resolve => setTimeout(resolve, 0));
+      step = iterator.next();
+    }
+    return step.value;
+  },
+  *runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode) {
     const committees = baseCommittees.map(c => ({ ...c, inv1: null, inv2: null }));
     const teacherMap = {};
     allTeachers.forEach(t => {
@@ -111,6 +128,36 @@ const AllocationEngine = {
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
       !hasSameDay(teacherMap[teacher.id], c);
+    const pairMixScore = (teacher, partner) =>
+      hasKnownNationality(teacher) && hasKnownNationality(partner) && teacher.nat !== partner.nat ? 1 : 0;
+    const preservesPairMix = (oldTeacher, newTeacher, partner) =>
+      pairMixScore(newTeacher, partner) >= pairMixScore(oldTeacher, partner);
+    const diagnoseNoCandidate = (committee, excludeId = null) => {
+      const staticEligible = allTeachers.filter(t => isBaseEligibleForCommittee(t, committee));
+      const assignedToday = staticEligible.filter(t => hasSameDay(teacherMap[t.id], committee));
+      const counts = {
+        roster: allTeachers.length,
+        staticEligible: staticEligible.length,
+        alreadyAssignedToday: assignedToday.length,
+        freeAfterSameDayRule: staticEligible.length - assignedToday.length - Number(staticEligible.some(t => String(t.id) === String(excludeId))),
+        blockedByStage: allTeachers.filter(t => !teacherServesReleaseStage(t, committee.stageId || committee.grade)).length,
+        blockedByOwnSubject: allTeachers.filter(t => ConstraintValidator.isSubjectConflict(t, committee)).length,
+        blockedByCorrectionRelease: allTeachers.filter(t => ConstraintValidator.isGradingReleaseDay(t, committee.date, releaseMap)).length,
+        blockedByExcuse: allTeachers.filter(t => ConstraintValidator.isExcused(t, committee.date)).length,
+        blockedByManualStandby: allTeachers.filter(t => isTeacherPinnedAsStandbyOnDate(t.id, committee.date)).length
+      };
+      return {
+        committee: {
+          uid: committee.uid, number: committee.committeeNum, stageId: committee.stageId,
+          subject: committee.subject, date: committee.date, periodId: committee.periodId
+        },
+        counts,
+        alreadyAssignedToday: assignedToday.map(t => ({
+          id: t.id, subject: t.subject, nat: t.nat,
+          committeeNumbers: teacherMap[t.id].slots.filter(slot => slot.date === committee.date).map(slot => slot.committeeNum)
+        }))
+      };
+    };
 
     const stageDemandCounts = new Map();
     committees.forEach(committee => {
@@ -182,12 +229,12 @@ const AllocationEngine = {
     for (const c of unlocked) {
       if (!c.inv1) {
         const t1 = pickDeterministic(allTeachers, c, c.inv2?.id || null, c.inv2 || null);
-        if (!t1) return { ok: false, error: `تعذر توفير مراقب أول للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}` };
+        if (!t1) return { ok: false, error: `تعذر توفير مراقب أول للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}`, diagnostics: diagnoseNoCandidate(c, c.inv2?.id || null) };
         assignSlot(t1, c, 1);
       }
       if (!c.inv2) {
         const t2 = pickDeterministic(allTeachers, c, c.inv1?.id || null, c.inv1 || null);
-        if (!t2) return { ok: false, error: `تعذر توفير مراقب ثانٍ للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}` };
+        if (!t2) return { ok: false, error: `تعذر توفير مراقب ثانٍ للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}`, diagnostics: diagnoseNoCandidate(c, c.inv1?.id || null) };
         assignSlot(t2, c, 2);
       }
     }
@@ -247,6 +294,7 @@ const AllocationEngine = {
     // Pass 3: Hours Fairness Swaps (skipping locked committees)
     // Nationality must never veto an otherwise valid hours-fairness or day-spread improvement.
     for (let iter = 0; iter < 600; iter++) {
+      if (iter % 8 === 0) yield;
       const list = Object.values(teacherMap).sort((a, b) => b.hours - a.hours || b.daysSet.size - a.daysSet.size);
       const maxT = list[0], minT = list[list.length - 1];
       if (maxT.hours - minT.hours <= 0.5 && maxT.daysSet.size - minT.daysSet.size <= 1) break;
@@ -262,7 +310,9 @@ const AllocationEngine = {
 
         // Never remove a teacher's final monitoring assignment during a fairness transfer.
         // Retained teachers must remain represented in the final monitoring roster.
-        if (maxT.slots.length > 1 && !hasSameDay(minT, cMax) && (maxT.hours - minT.hours > cMax.hours - 0.01)) {
+        if (maxT.slots.length > 1 && !hasSameDay(minT, cMax) &&
+            preservesPairMix(maxT, minT, otherPartner) &&
+            (maxT.hours - minT.hours > cMax.hours - 0.01)) {
           maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
           minT.slots.push(cMax);
           if (isInv1Max) cMax.inv1 = { ...minT };
@@ -284,6 +334,9 @@ const AllocationEngine = {
           const maxFreeForMin = !maxT.slots.some(s => s.uid !== cMax.uid && s.date === cMin.date);
           const minFreeForMax = !minT.slots.some(s => s.uid !== cMin.uid && s.date === cMax.date);
           if (!maxFreeForMin || !minFreeForMax) continue;
+          const mixedBefore = pairMixScore(maxT, otherForMax) + pairMixScore(minT, otherForMin);
+          const mixedAfter = pairMixScore(minT, otherForMax) + pairMixScore(maxT, otherForMin);
+          if (mixedAfter < mixedBefore) continue;
 
           if (Math.abs((maxT.hours - cMax.hours + cMin.hours) - (minT.hours - cMin.hours + cMax.hours)) < Math.abs(maxT.hours - minT.hours)) {
             maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
@@ -304,6 +357,7 @@ const AllocationEngine = {
 
     // Pass 4: Day-Spread Swaps
     for (let iter = 0; iter < 300; iter++) {
+      if (iter % 8 === 0) yield;
       const list = Object.values(teacherMap).sort((a, b) => a.maxDayIdx - b.maxDayIdx);
       const earlyT = list[0], lateT = list[list.length - 1];
       if (lateT.maxDayIdx - earlyT.maxDayIdx <= 1) break;
@@ -328,6 +382,9 @@ const AllocationEngine = {
           const otherForEarly = isInv1Early ? cEarly.inv2 : cEarly.inv1;
           if (earlyT.slots.some(x => x.uid !== cEarly.uid && x.date === cLate.date)) continue;
           if (lateT.slots.some(x => x.uid !== cLate.uid && x.date === cEarly.date)) continue;
+          const mixedBefore = pairMixScore(lateT, otherForLate) + pairMixScore(earlyT, otherForEarly);
+          const mixedAfter = pairMixScore(earlyT, otherForLate) + pairMixScore(lateT, otherForEarly);
+          if (mixedAfter < mixedBefore) continue;
 
           earlyT.slots = earlyT.slots.filter(x => x.uid !== cEarly.uid);
           lateT.slots = lateT.slots.filter(x => x.uid !== cLate.uid);
@@ -386,7 +443,15 @@ const AllocationEngine = {
 
     let acceptedExchangeCount = 0;
     let lastAcceptedExchangeType = null;
-    for (let iter = 0; iter < 120; iter++) {
+    let exchangeIterations = 0;
+    let exchangeEvaluations = 0;
+    // Keep the full fairness search depth. The asynchronous UI path yields
+    // between small batches, so preserving the 120-sweep search no longer
+    // monopolizes the browser or sacrifices workload balance.
+    const MAX_EXCHANGE_ITERATIONS = 120;
+    for (let iter = 0; iter < MAX_EXCHANGE_ITERATIONS; iter++) {
+      if (iter % 8 === 0) yield;
+      exchangeIterations++;
       const list = Object.values(teacherMap).filter(t => t.slots.length > 0)
         .sort((a, b) => a.hours - b.hours || a.id.localeCompare(b.id));
       const hourCounts = countValues(list.map(t => Math.round(t.hours * 100)));
@@ -417,6 +482,7 @@ const AllocationEngine = {
             const lowRole = cLow.inv1?.id === lowT.id ? 'inv1' : (cLow.inv2?.id === lowT.id ? 'inv2' : null);
             if (!lowRole || isMonitorSeatPinned(cLow, lowRole)) continue;
             for (const cHigh of highT.slots) {
+              exchangeEvaluations++;
               if (cLow.uid === cHigh.uid) continue;
               const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
               if (!highRole || isMonitorSeatPinned(cHigh, highRole)) continue;
@@ -425,6 +491,11 @@ const AllocationEngine = {
                   highT.slots.some(s => s.uid !== cHigh.uid && s.date === cLow.date)) continue;
               if (!isBaseEligibleForCommittee(highT, cLow) ||
                   !isBaseEligibleForCommittee(lowT, cHigh)) continue;
+              const otherForLow = lowRole === 'inv1' ? cLow.inv2 : cLow.inv1;
+              const otherForHigh = highRole === 'inv1' ? cHigh.inv2 : cHigh.inv1;
+              const mixedBefore = pairMixScore(lowT, otherForLow) + pairMixScore(highT, otherForHigh);
+              const mixedAfter = pairMixScore(highT, otherForLow) + pairMixScore(lowT, otherForHigh);
+              if (mixedAfter < mixedBefore) continue;
 
               const nextLowHours = lowT.hours - cLow.hours + cHigh.hours;
               const nextHighHours = highT.hours - cHigh.hours + cLow.hours;
@@ -552,6 +623,8 @@ const AllocationEngine = {
     const optimizationDiagnostics = {
       pass: 'Pass 5 / 2-Opt Local Search',
       acceptedExchangeCount,
+      exchangeIterations,
+      exchangeEvaluations,
       lastAcceptedExchangeType,
       acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، ويحافظ على احتياطي واحد إذا كان متاحاً أصلاً؛ ونقص العدد المستهدف يبقى تنبيهاً.'
     };

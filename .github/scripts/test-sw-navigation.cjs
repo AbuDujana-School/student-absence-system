@@ -110,7 +110,7 @@ async function navigate(path) {
   const viewerUrl = scope + './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261214-period-whatsapp-3';
   const generalReportsUrl = scope + './exam-command-general-reports.js?v=20261214-no-print-gates-8';
-  const allocationUrl = scope + './exam-command-allocation.js?v=20261214-standby-shortage-2';
+  const allocationUrl = scope + './exam-command-allocation.js?v=20261214-cooperative-fairness-1';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
   const dashboardUrl = scope + './exam-command-dashboard.js?v=20261214-standby-warning-2';
@@ -119,7 +119,7 @@ async function navigate(path) {
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261214-responsive-boot-1';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261214-release-rapid-save-4';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
   const runtimeCache = await caches.open(runtimeCacheNameMatch[1]);
