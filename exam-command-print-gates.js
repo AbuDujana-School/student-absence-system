@@ -46,6 +46,14 @@ function getPrintGateResults(state, context = {}) {
     required: periodShortage.required || 0
   } : null);
   const standbyComplete = hasDistribution && !standbyShortage;
+  const releaseIssues = Array.isArray(state.gradingReleaseUnresolved) ? state.gradingReleaseUnresolved : [];
+  const scopedStageIds = new Set(scopedAssignments.map(item => String(item.stageId || item.grade || '')).filter(Boolean));
+  const scopedReleaseIssues = scopedStageIds.size
+    ? releaseIssues.filter(item => scopedStageIds.has(String(item.stageId || '')))
+    : releaseIssues;
+  const releasePlanOk = scopedStageIds.size
+    ? (scopedReleaseIssues.length === 0 && (state.gradingReleasePlanOk !== false || releaseIssues.length > 0))
+    : state.gradingReleasePlanOk !== false;
   const requiresStandby = ['daily-comprehensive', 'daily', 'general'].includes(action);
 
   const notRequiredDetail = 'لا يلزم هذا الشرط لهذا الكشف.';
@@ -92,6 +100,22 @@ function getPrintGateResults(state, context = {}) {
             : 'لم يكتمل التحقق المستقل من التكليفات بعد.')),
       fix: 'results',
       action: 'مراجعة النتائج'
+    },
+    {
+      id: 'release',
+      label: 'سلامة مواعيد تفريغ المواد للتصحيح',
+      ok: !requiresCommitteePlan || releasePlanOk,
+      blocking: requiresCommitteePlan,
+      detail: !requiresCommitteePlan
+        ? notRequiredDetail
+        : (releasePlanOk
+          ? 'قرارات التفريغ في نطاق هذا الكشف صالحة.'
+          : (scopedReleaseIssues.slice(0, 2).map(item =>
+              (item.groupLabel || item.groupId || 'قسم') + ' بعد اختبار ' + (item.date || '') +
+              (item.reason ? ': ' + item.reason : '')
+            ).join('؛ ') || 'يوجد تاريخ تفريغ غير صالح؛ راجع قرارات التفريغ قبل الطباعة.')),
+      fix: 'distribution',
+      action: 'مراجعة التفريغ'
     },
     {
       id: 'review',
