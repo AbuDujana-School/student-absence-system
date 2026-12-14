@@ -127,6 +127,20 @@ const AllocationEngine = {
         const restedA = gapA >= 2, restedB = gapB >= 2;
         if (restedA !== restedB) return restedA ? -1 : 1;
         if (gapA !== gapB) return gapB - gapA;
+        // Prefer less-used stages for this teacher, without disturbing the hour/rest balance.
+        const currentStageId = String(c.stageId || c.grade || '');
+        const stageCountA = ta.slots.filter(slot => String(slot.stageId || slot.grade || '') === currentStageId).length;
+        const stageCountB = tb.slots.filter(slot => String(slot.stageId || slot.grade || '') === currentStageId).length;
+        if (stageCountA !== stageCountB) return stageCountA - stageCountB;
+        // Rotate partners so the same pair is not repeatedly assigned together.
+        const pairedStats = pairedTeacher?.id ? teacherMap[pairedTeacher.id] : null;
+        const pairCountA = pairedStats ? pairedStats.slots.filter(slot =>
+          slot.inv1?.id === a.id || slot.inv2?.id === a.id
+        ).length : 0;
+        const pairCountB = pairedStats ? pairedStats.slots.filter(slot =>
+          slot.inv1?.id === b.id || slot.inv2?.id === b.id
+        ).length : 0;
+        if (pairCountA !== pairCountB) return pairCountA - pairCountB;
         return a.id.localeCompare(b.id);
       });
       return candidates[0];
