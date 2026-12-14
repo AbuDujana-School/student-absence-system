@@ -35,7 +35,7 @@ const allocationScriptHref = './exam-command-allocation.js?v=20261214-fair-alloc
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-grade12-3';
-const resultsViewScriptHref = './exam-command-results-view.js?v=20261214-manual-release-2';
+const resultsViewScriptHref = './exam-command-results-view.js?v=20261214-fair-standby-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261214-science-directory-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-cloud-timeout-1';
