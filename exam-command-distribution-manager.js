@@ -385,6 +385,13 @@
       return;
     }
 
+    const previousDecisionState = {
+      gradingReleaseDecisions: { ...(state.gradingReleaseDecisions || {}) },
+      distributionDirty: state.distributionDirty,
+      lastOptimizationDiagnostics: state.lastOptimizationDiagnostics,
+      pendingDistributionProposal: state.pendingDistributionProposal,
+      auditLog: Array.isArray(state.auditLog) ? state.auditLog.slice() : state.auditLog
+    };
     saving = true;
     renderManager();
     try {
@@ -393,9 +400,21 @@
         [row.key]: decision
       };
       recomputeDerivedState();
-      markDistributionDirty(status === 'release'
+      const localSaved = markDistributionDirty(status === 'release'
         ? 'تحديد تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel + ' بتاريخ ' + selectedDate
         : 'اعتماد عدم تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel);
+      if (localSaved !== true) {
+        state.gradingReleaseDecisions = previousDecisionState.gradingReleaseDecisions;
+        state.distributionDirty = previousDecisionState.distributionDirty;
+        state.lastOptimizationDiagnostics = previousDecisionState.lastOptimizationDiagnostics;
+        state.pendingDistributionProposal = previousDecisionState.pendingDistributionProposal;
+        state.auditLog = previousDecisionState.auditLog;
+        recomputeDerivedState();
+        const message = 'تعذر حفظ نسخة الاسترداد المحلية. أُلغي قرار التفريغ ولم يُرسل أي تغيير إلى الخادم.';
+        setStatus(message, 'bad');
+        showToast(message, 'error');
+        return;
+      }
       renderManager();
 
       const saved = await flushExamCloudSave();
