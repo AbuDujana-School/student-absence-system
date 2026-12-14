@@ -1456,12 +1456,17 @@
             typeof item.uid === 'string' && item.uid.trim() &&
             (item.inv1Id == null || typeof item.inv1Id === 'string') &&
             (item.inv2Id == null || typeof item.inv2Id === 'string') &&
+            (!String(item.inv1Id || '').startsWith('external:') || !!item.inv1Manual) &&
+            (!String(item.inv2Id || '').startsWith('external:') || !!item.inv2Manual) &&
             validManualMonitor(item.inv1Manual, item.inv1Id) &&
             validManualMonitor(item.inv2Manual, item.inv2Id)));
         if (!validAssignments) return false;
         const externalIds = (parsed.assignments || []).flatMap(item =>
           [item.inv1Manual?.id, item.inv2Manual?.id].filter(Boolean));
-        if (new Set(externalIds).size !== externalIds.length) return false;
+        const directoryIds = new Set([...importedTeachers.omani, ...importedTeachers.expat]
+          .map(teacher => String(teacher.id || '')).filter(Boolean));
+        if (new Set(externalIds).size !== externalIds.length ||
+            externalIds.some(id => directoryIds.has(id))) return false;
         const validGradingReleaseDecisions = parsed.gradingReleaseDecisions == null ||
           (typeof parsed.gradingReleaseDecisions === 'object' && !Array.isArray(parsed.gradingReleaseDecisions) &&
             Object.keys(parsed.gradingReleaseDecisions).length <= 2500 &&
