@@ -243,7 +243,11 @@ assert.ok(html.includes('function computeDailyStaffRequirement(committees)'), 'S
 assert.ok(html.includes('const minimumDailyStaff = dailyRequirement.peak'), 'The busiest day must have two unique monitors per committee plus the stage-based standby count for every active period');
 assert.ok(html.includes('Coverage pass: if the roster is smaller than the available monitor slots'), 'Every retained teacher must receive a first assignment when enough committee slots exist');
 assert.ok(html.includes('تنبيه عدالة: يوجد معلم بلا تكليف مراقبة') && html.includes("id: 'roster'") && html.includes('blocking: false'), 'An unassigned teacher must remain a non-blocking fairness warning');
-assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)") && html.includes("// Workload, rest and spreading always outrank nationality composition.") && html.includes("// Only break an otherwise equal fairness tie in favor of a confirmed mixed pair.") && !html.includes("const oppositeNationalityPool = nationality =>"), 'Committee workload fairness must outrank nationality pairing, which is only a tie-breaker');
+assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)") &&
+  html.includes("Prefer an opposite confirmed nationality for the second seat whenever one is eligible.") &&
+  html.includes("if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;") &&
+  !html.includes("const oppositeNationalityPool = nationality =>"),
+  'A confirmed opposite nationality must be preferred for the second seat, with fairness fallback when unavailable');
 assert.ok(html.includes('const hasEligibleOpposite = roster.some(t =>') && html.includes('warnings.push(`تفضيل تكوين لجنة مختلطة متاح، لكن لا يُقدَّم على عدالة نصاب المراقبة: ${c.committeeLabel}`)') && !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Mixed nationality must remain a non-blocking preference and never override workload fairness');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
 assert.ok(html.includes("const standbyRank = (a,b) =>") &&
