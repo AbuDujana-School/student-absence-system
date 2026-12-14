@@ -3912,10 +3912,10 @@ html.exam-committees-viewer #cmd-live-timeline .cmd-live-day[data-exam-day-state
   color:#78350F!important;
 }
 html.exam-committees-viewer #cmd-live-timeline .cmd-live-day[data-exam-day-state="upcoming"]{
-  color:#991B1B!important;background:linear-gradient(145deg,#FECACA,#FEE2E2)!important;border-color:#F87171!important;
+  color:#1E3A8A!important;background:linear-gradient(145deg,#DBEAFE,#EFF6FF)!important;border-color:#60A5FA!important;
 }
 html.exam-committees-viewer #cmd-live-timeline .cmd-live-day[data-exam-day-state="upcoming"] :is(small,strong,span){
-  color:#991B1B!important;
+  color:#1E3A8A!important;
 }
 html.exam-committees-viewer #cmd-live-timeline .cmd-live-day[aria-pressed="true"]{
   outline:3px solid rgba(15,23,42,.2);
