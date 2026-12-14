@@ -430,6 +430,10 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
   });
   statesByDate.forEach(dailyStates => {
     const usedStandby = new Set();
+    const pinnedOwnerByTeacher = new Map();
+    dailyStates.forEach(item => item.pinnedIds.forEach(id => {
+      if (!pinnedOwnerByTeacher.has(id)) pinnedOwnerByTeacher.set(id, item.group.key);
+    }));
     dailyStates.sort((a,b) => {
       const aSlots = Math.max(0, a.group.requiredStandby - a.pinnedIds.length);
       const bSlots = Math.max(0, b.group.requiredStandby - b.pinnedIds.length);
@@ -469,7 +473,9 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
         periodSubjectGroups.has(getTeacherGradingReleaseGroupId(teacher));
       const remaining = Math.max(0, required - chosen.length);
       const candidates = eligible.filter(t =>
-        !usedStandby.has(String(t.id)) && !chosen.some(item => String(item.id) === String(t.id))
+        !usedStandby.has(String(t.id)) &&
+        !chosen.some(item => String(item.id) === String(t.id)) &&
+        (!pinnedOwnerByTeacher.has(String(t.id)) || pinnedOwnerByTeacher.get(String(t.id)) === group.key)
       ).sort((a,b) => {
         const teachesExamA = teachesExam(a) ? 0 : 1;
         const teachesExamB = teachesExam(b) ? 0 : 1;
