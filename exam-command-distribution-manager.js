@@ -331,7 +331,9 @@
     const canEdit = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
     const html = rows.map(row => {
       const storedDate = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
-      const hasPendingDate = pendingReleaseDateEdits.has(String(row.key));
+      const policyLocked = row.policyLocked === true;
+      const canEditRow = canEdit && !policyLocked;
+      const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(String(row.key));
       const releaseDateInput = hasPendingDate ? String(pendingReleaseDateEdits.get(String(row.key)) || '') : storedDate;
       const tone = row.status === 'released' ? 'released' :
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
@@ -343,13 +345,16 @@
         '<td class="edm-release-date-cell">' + esc(row.examDateLabel || row.examDate || '—') + '</td>' +
         '<td><input type="date" data-edm-release-date value="' + esc(releaseDateInput) + '"' +
           (row.examDate ? ' min="' + esc(nextDateInput(row.examDate)) + '"' : '') +
-          (canEdit ? '' : ' disabled') + ' aria-label="تاريخ تفريغ ' + esc(row.subjectLabel || '') +
+          (canEditRow ? '' : ' disabled') + (policyLocked ? ' title="' + esc(row.policyReason || row.statusLabel || 'قرار ثابت') + '"' : '') +
+          ' aria-label="تاريخ تفريغ ' + esc(row.subjectLabel || '') +
           ' للمرحلة ' + esc(row.stageLabel || '') + '">' +
           '<small class="edm-release-status ' + (hasPendingDate ? 'invalid' : tone) + '">' + esc(statusText) + '</small></td>' +
         '<td><div class="edm-release-actions">' +
-          '<button type="button" data-edm-release-save="' + esc(row.key) + '"' + (canEdit ? '' : ' disabled') +
+          '<button type="button" data-edm-release-save="' + esc(row.key) + '"' + (canEditRow ? '' : ' disabled') +
+            (policyLocked ? ' title="' + esc(row.policyReason || row.statusLabel || 'قرار ثابت') + '"' : '') +
             '>' + saveLabel + '</button>' +
-          '<button type="button" data-edm-release-none="' + esc(row.key) + '"' + (canEdit ? '' : ' disabled') +
+          '<button type="button" data-edm-release-none="' + esc(row.key) + '"' + (canEditRow ? '' : ' disabled') +
+            (policyLocked ? ' title="' + esc(row.policyReason || row.statusLabel || 'قرار ثابت') + '"' : '') +
             '>لا تفريغ</button>' +
         '</div></td>' +
         '<td class="edm-release-count">' + Number(row.teacherCount || 0) + ' معلم</td>' +
@@ -365,7 +370,7 @@
     const rowElement = input.closest('tr[data-edm-release-row]');
     const key = String(rowElement?.dataset.edmReleaseRow || '');
     const row = (state.gradingReleaseSchedule || []).find(item => String(item.key) === key);
-    if (!key || !row) return;
+    if (!key || !row || row.policyLocked === true) return;
     const value = String(input.value || '');
     const savedValue = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
     if (value === savedValue) pendingReleaseDateEdits.delete(key);
@@ -403,9 +408,11 @@
             parsed.getUTCMonth() === month - 1 &&
             parsed.getUTCDate() === day;
         })();
-      if (!row || !validDate || !row.examDate || date <= dayKey(row.examDate)) {
-        setStatus('يوجد تاريخ تفريغ فارغ أو غير صحيح أو ليس بعد الاختبار. صحّح التاريخ أو استخدم «لا تفريغ» للصف المقصود.', 'bad');
-        showToast('تعذر الاعتماد: راجع التواريخ المحددة، ويجب أن يأتي كل تاريخ بعد الاختبار.', 'warning');
+      const workingDayOffset = row?.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
+      if (!row || row.policyLocked === true || !validDate ||
+          !Number.isInteger(workingDayOffset) || workingDayOffset < 1 || workingDayOffset > 4) {
+        setStatus('يوجد تاريخ تفريغ ثابت أو فارغ أو غير صحيح. يجب أن يكون الاختيار بين يوم عمل واحد وأربعة أيام بعد الاختبار (الأحد إلى الخميس).', 'bad');
+        showToast('تعذر الاعتماد: اختر تاريخاً من 1 إلى 4 أيام عمل بعد الاختبار (الأحد إلى الخميس).', 'warning');
         return;
       }
       decisions[key] = { status: 'release', date };
@@ -492,6 +499,11 @@
       showToast('تعذر العثور على مادة الاختبار. حدّث الشاشة ثم أعد المحاولة.', 'error');
       return;
     }
+    if (row.policyLocked === true) {
+      showToast('هذا التفريغ محكوم بسياسة ثابتة ولا يمكن تغييره يدوياً: ' + (row.policyReason || row.statusLabel || ''), 'warning');
+      renderGradingReleaseControls();
+      return;
+    }
     let decision = null;
     if (status === 'release') {
       const date = String(selectedDate || '').trim().replace(/-/g, '/');
@@ -503,8 +515,10 @@
             parsed.getUTCMonth() === month - 1 &&
             parsed.getUTCDate() === day;
         })();
-      if (!validDate || !row.examDate || date <= dayKey(row.examDate)) {
-        showToast('اختر تاريخاً صحيحاً يأتي بعد تاريخ الاختبار.', 'warning');
+      const workingDayOffset = row.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
+      if (!validDate || !Number.isInteger(workingDayOffset) ||
+          workingDayOffset < 1 || workingDayOffset > 4) {
+        showToast('اختر تاريخاً صحيحاً خلال 1–4 أيام عمل بعد الاختبار (الأحد إلى الخميس).', 'warning');
         return;
       }
       decision = { status: 'release', date };
