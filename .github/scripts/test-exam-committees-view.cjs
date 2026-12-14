@@ -273,10 +273,12 @@ assert.ok(html.includes("String(inv.subject).includes('غير محدد')"), 'Eve
 assert.ok(html.includes("const requiresStandby = ['daily-comprehensive', 'daily', 'general'].includes(action)") && html.includes("id: 'standby'") && html.includes('blocking: requiresStandby'), 'Standby shortage must block only reports that contain standby details');
 assert.ok(html.includes('state.gradingReleaseDecisions') && html.includes("decision?.status === 'release'") && html.includes("decision?.status === 'none'") && html.includes("String(decision.date || '')"), 'Correction release must follow an explicit per-exam, per-subject, per-stage administrator date or no-release decision');
 assert.doesNotMatch(html, /const assignedIdx = examDayIdx \+ 1;/, 'Correction release must never be auto-assigned to the next exam day');
-assert.ok(html.includes("const aSlack = a.eligible.filter(t => !a.pinnedIds.includes(String(t.id))).length - aSlots") &&
-  html.includes(".filter(t => !usedStandby.has(String(t.id)) && !chosen.some(item => String(item.id) === String(t.id)))") &&
-  html.includes(".sort(standbyRank)[0]"),
-  'Standby candidates must be selected by deterministic workload, eligibility and daily uniqueness ranking');
+assert.ok(html.includes("const aSlack = a.eligible.length - a.pinnedIds.length - aSlots") &&
+  html.includes("const candidates = eligible.filter(t =>") &&
+  html.includes("!usedStandby.has(String(t.id)) && !chosen.some(item => String(item.id) === String(t.id))") &&
+  html.includes("return teachesExamA - teachesExamB || standbyRank(a,b);") &&
+  html.includes("candidates.slice(0, remaining).forEach(t => assign(t))"),
+  'Standby candidates must prefer tested-subject teachers, rotate fairly, and remain unique across the day');
 assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
 assert.ok(["groupId: 'science-physics'","groupId: 'science-chemistry'","groupId: 'science-biology'","groupId: 'science-unclassified'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'specialists'","groupId: 'career'","groupId: 'science-lab-tech'"].every(value => html.includes(value)), 'School science specialties, life-skills, specialists, career guidance and technical staff must be classified');
