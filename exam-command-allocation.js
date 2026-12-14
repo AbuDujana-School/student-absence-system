@@ -128,9 +128,7 @@ const AllocationEngine = {
       // Keep ordinary non-science and general staff ahead of cross-science
       // cover. A science specialist may cover a different science subject only
       // when no ordinary eligible teacher remains for this specific seat.
-      const ordinaryCandidates = eligibleCandidates.filter(t =>
-        !isCrossScienceFallbackCandidate(t, c)
-      );
+      const ordinaryCandidates = eligibleCandidates.filter(t => !isCrossScienceFallbackCandidate(t, c));
       const candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
       const pairedNationality = hasKnownNationality(pairedTeacher) ? pairedTeacher.nat : null;
 
