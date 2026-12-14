@@ -469,9 +469,20 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
       });
       const periodSubjects = subjectKeys(group);
       const periodSubjectGroups = subjectGroups(group);
-      const teachesExam = teacher =>
-        periodSubjects.includes(normalizeTeacherExamSubject(teacher.subject)) ||
-        periodSubjectGroups.has(getTeacherGradingReleaseGroupId(teacher));
+      const teachesExam = teacher => {
+        const normalizedSubject = normalizeTeacherExamSubject(teacher.subject);
+        const teacherGroupId = getTeacherGradingReleaseGroupId(teacher);
+        const directoryGroup = String(teacher.directoryGroup || '').trim();
+        const isBroadScienceTeacher =
+          ['science','science-unclassified'].includes(directoryGroup) ||
+          ['العلوم','العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)'].includes(normalizedSubject);
+        const periodHasScienceSubject = [...periodSubjectGroups].some(groupId =>
+          String(groupId).startsWith('science-')
+        );
+        return periodSubjects.includes(normalizedSubject) ||
+          periodSubjectGroups.has(teacherGroupId) ||
+          (isBroadScienceTeacher && periodHasScienceSubject);
+      };
       const remaining = Math.max(0, required - chosen.length);
       const candidates = eligible.filter(t =>
         !usedStandby.has(String(t.id)) &&
