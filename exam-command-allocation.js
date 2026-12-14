@@ -107,8 +107,7 @@ const AllocationEngine = {
     // during an allocation run; only same-day occupancy changes.
     const isBaseEligibleForCommittee = (teacher, c) =>
       baseEligibilityByTeacher.get(teacher.id)?.get(c.uid) === true;
-    // Shared with validation so diagnostics use the exact same fallback pool.
-    const isCrossScienceFallbackCandidate = isExamCrossScienceFallbackCandidate;
+    // Subject eligibility is a hard constraint; no cross-science fallback is permitted.
     const isEligibleForCommittee = (teacher, c, excludeId = null) =>
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
@@ -157,11 +156,8 @@ const AllocationEngine = {
       // and no monitoring on the teacher's next-day correction release.
       const eligibleCandidates = pool.filter(t => isEligibleForCommittee(t, c, excludeId));
       if (eligibleCandidates.length === 0) return null;
-      // Keep ordinary non-science and general staff ahead of cross-science
-      // cover. A science specialist may cover a different science subject only
-      // when no ordinary eligible teacher remains for this specific seat.
-      const ordinaryCandidates = eligibleCandidates.filter(t => !isCrossScienceFallbackCandidate(t, c));
-      const candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
+      // All candidates have already passed the hard subject restrictions.
+      const candidates = eligibleCandidates;
       const pairedNationality = hasKnownNationality(pairedTeacher) ? pairedTeacher.nat : null;
 
       candidates.sort((a, b) => {
