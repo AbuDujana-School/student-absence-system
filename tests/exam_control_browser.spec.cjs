@@ -422,13 +422,43 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
+    state.coreStandbyPlan = {
+      byPeriod: {
+        "2036/01/07|1": {
+          date: "2036/01/07", periodId: "1", label: "الفترة الأولى",
+          stageIds: ["grade9", "grade11"],
+          teachers: [{ id: "official-print-1", name: "معلم اختبار أول" }],
+          stageAssignments: [{ stageId: "grade9", teacher: { id: "official-print-1", name: "معلم اختبار أول" } }]
+        }
+      }
+    };
+    state.standbyPlan = {
+      byPeriod: {
+        "2036/01/07|1": {
+          date: "2036/01/07", periodId: "1", label: "الفترة الأولى",
+          stageIds: ["grade9", "grade11", "grade12"],
+          teachers: [
+            { id: "official-print-1", name: "معلم اختبار أول" },
+            { id: "official-print-12-only", name: "معلم ثاني عشر حصري" }
+          ],
+          stageAssignments: [
+            { stageId: "grade9", teacher: { id: "official-print-1", name: "معلم اختبار أول" } },
+            { stageId: "grade12", teacher: { id: "official-print-12-only", name: "معلم ثاني عشر حصري" } }
+          ]
+        }
+      }
+    };
     const timetableModel = ExamOfficialPrintCenter.timetableModel();
     const timetable = ExamOfficialPrintCenter.timetableHtml();
+    const matrixModel = ExamOfficialPrintCenter.matrixModel();
     const matrix = ExamOfficialPrintCenter.matrixHtml();
+    const grade12Signature = ExamOfficialPrintCenter.signatureModel("2036/01/07", "grade12");
     const signature = ExamOfficialPrintCenter.signatureHtml("2036/01/07");
     return {
       subjects: timetableModel.map(row => row.subject),
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
+      coreStandby: matrixModel.duties.get("id:official-print-1|2036/01/07")?.standby === true,
+      grade12StandbyNames: grade12Signature.standby.map(item => item.name),
       timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
       timetableHasBasic: timetable.includes("الرياضيات الأساسية"),
       timetableOmitsGrade12: !timetable.includes("اللغة الإنجليزية"),
@@ -459,6 +489,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixHasTeachers).toBe(true);
   expect(result.matrixExcludesGrade12DedicatedTeacher).toBe(true);
+  expect(result.coreStandby).toBe(true);
+  expect(result.grade12StandbyNames).toEqual(["معلم ثاني عشر حصري"]);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
