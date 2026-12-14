@@ -6140,3 +6140,220 @@ test("a partial manual monitor pin remains compatible during ordinary allocation
   expect(result.retainedSecond).not.toBeNull();
   expect(result.retainedSecond).not.toBe(result.retainedFirst);
 });
+
+
+test("standby excludes a subject teacher from every period when the same-day stage contains a conflicting exam", async ({ page }) => {
+  const teachers = Array.from({ length: 8 }, (_, index) => ({
+    id: "day-scope-general-" + (index + 1),
+    name: "أخصائي " + (index + 1),
+    nat: index % 2 ? "وافد" : "عماني",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    stageIds: ["grade9"],
+    excludedDates: []
+  }));
+  const mathTeacher = {
+    id: "day-scope-math",
+    name: "معلم رياضيات",
+    nat: "عماني",
+    subject: "الرياضيات",
+    directoryGroup: "math",
+    stageIds: ["grade9"],
+    excludedDates: []
+  };
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 2, committeeNumbers: [1, 2], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      { id: "day-scope-math-exam", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2034/05/01",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "الرياضيات", subjKeys: ["الرياضيات"] },
+      { id: "day-scope-arabic-exam", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2034/05/01",
+        start: "10:00", end: "12:00", startMin: 600, endMin: 720, hours: 2, periodId: "2",
+        subject: "اللغة العربية", subjKeys: ["اللغة العربية"] }
+    ],
+    teachers: {
+      omani: [mathTeacher, ...teachers.filter(item => item.nat === "عماني")],
+      expat: teachers.filter(item => item.nat === "وافد")
+    },
+    assignments: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const byId = new Map(roster.map(item => [String(item.id), item]));
+    const makeCommittee = (uid, subject, subjKeys, periodId, startMin, endMin, first, second) => ({
+      uid, date: "2034/05/01", stageId: "grade9", grade: "تاسع", periodId,
+      start: startMin === 480 ? "08:00" : "10:00",
+      end: endMin === 600 ? "10:00" : "12:00",
+      startMin, endMin, hours: 2, subject, subjKeys,
+      inv1: { ...byId.get(first) }, inv2: { ...byId.get(second) }
+    });
+    const committees = [
+      makeCommittee("day-scope-c1", "الرياضيات", ["الرياضيات"], "1", 480, 600,
+        "day-scope-general-1", "day-scope-general-2"),
+      makeCommittee("day-scope-c2", "اللغة العربية", ["اللغة العربية"], "2", 600, 720,
+        "day-scope-general-3", "day-scope-general-4")
+    ];
+    const stats = roster.map(teacher => ({
+      ...teacher,
+      hours: teacher.id === "day-scope-math" ? 100 : 0,
+      daysSet: new Set(),
+      standbyPeriods: [],
+      standbyDates: [],
+      slots: []
+    }));
+    const plan = buildStandbyPlan(committees, stats, {});
+    const allPools = Object.values(plan.byPeriod).flatMap(period => [
+      ...(period.teachers || []),
+      ...(period.additionalTeachers || [])
+    ]);
+    return {
+      mathTeacherInAnyStandbyPool: allPools.some(item => item.id === "day-scope-math"),
+      secondPeriodBasic: plan.byPeriod["2034/05/01|2"]?.teachers?.map(item => item.id) || []
+    };
+  });
+  expect(result.mathTeacherInAnyStandbyPool).toBe(false);
+  expect(result.secondPeriodBasic).not.toContain("day-scope-math");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+test("additional standby is period-specific and can reuse a basic standby from a non-overlapping period", async ({ page }) => {
+  const teachers = Array.from({ length: 7 }, (_, index) => ({
+    id: "period-pool-" + (index + 1),
+    name: "مراقب فترة " + (index + 1),
+    nat: index % 2 ? "وافد" : "عماني",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    stageIds: ["grade9"],
+    excludedDates: []
+  }));
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 2, committeeNumbers: [1, 2], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      { id: "pool-period-1", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2035/05/01",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اختبار أول", subjKeys: ["اختبار أول"] },
+      { id: "pool-period-2", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2035/05/01",
+        start: "10:00", end: "12:00", startMin: 600, endMin: 720, hours: 2, periodId: "2",
+        subject: "اختبار ثانٍ", subjKeys: ["اختبار ثانٍ"] }
+    ],
+    teachers: {
+      omani: teachers.filter(item => item.nat === "عماني"),
+      expat: teachers.filter(item => item.nat === "وافد")
+    },
+    assignments: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const byId = new Map(roster.map(item => [String(item.id), item]));
+    const committee = (uid, startMin, endMin, periodId, first, second) => ({
+      uid, date: "2035/05/01", stageId: "grade9", grade: "تاسع", periodId,
+      start: startMin === 480 ? "08:00" : "10:00",
+      end: endMin === 600 ? "10:00" : "12:00",
+      startMin, endMin, hours: 2, subject: "اختبار عام", subjKeys: ["اختبار عام"],
+      inv1: { ...byId.get(first) }, inv2: { ...byId.get(second) }
+    });
+    const committees = [
+      committee("pool-c1", 480, 600, "1", "period-pool-1", "period-pool-2"),
+      committee("pool-c2", 600, 720, "2", "period-pool-3", "period-pool-4")
+    ];
+    const stats = roster.map(teacher => ({
+      ...teacher,
+      hours: teacher.id === "period-pool-5" ? 50 :
+        teacher.id === "period-pool-6" ? 40 :
+        teacher.id === "period-pool-7" ? 30 : 0,
+      daysSet: new Set(),
+      standbyPeriods: [],
+      standbyDates: [],
+      slots: []
+    }));
+    const plan = buildStandbyPlan(committees, stats, {});
+    const first = plan.byPeriod["2035/05/01|1"];
+    const second = plan.byPeriod["2035/05/01|2"];
+    return {
+      ok: plan.ok,
+      firstBasic: first?.teachers?.map(item => item.id) || [],
+      secondBasic: second?.teachers?.map(item => item.id) || [],
+      firstExtras: first?.additionalTeachers?.map(item => item.id) || [],
+      secondExtras: second?.additionalTeachers?.map(item => item.id) || []
+    };
+  });
+
+  expect(result.ok).toBe(true);
+  expect(result.firstBasic).toEqual(["period-pool-5"]);
+  expect(result.secondBasic).toEqual(["period-pool-6"]);
+  expect(result.firstExtras).toContain("period-pool-6");
+  expect(result.secondExtras).toContain("period-pool-5");
+  expect(result.firstExtras).toContain("period-pool-7");
+  expect(result.secondExtras).toContain("period-pool-7");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
+test("manual correction release dates and no-release decisions are acknowledged by cloud persistence", async ({ page }) => {
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      { id: "persist-g9-math", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "الرياضيات", subjKeys: ["الرياضيات"] }
+    ],
+    teachers: {
+      omani: [{
+        id: "persist-math-teacher", name: "معلم الرياضيات", nat: "عماني",
+        subject: "الرياضيات", directoryGroup: "math", stageIds: ["grade9"], excludedDates: []
+      }],
+      expat: []
+    },
+    assignments: null
+  };
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    url: APP_URL + "?mode=admin"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#nav-exam-grading-release").click();
+  const releaseRow = page.locator("#grading-release-control-rows tr[data-edm-release-row]").first();
+  await expect(releaseRow).toContainText("الرياضيات");
+  await releaseRow.locator("[data-edm-release-date]").fill("2026-12-21");
+  await releaseRow.locator("[data-edm-release-save]").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    Object.values(call.payload?.gradingReleaseDecisions || {}).some(decision =>
+      decision.status === "release" && decision.date === "2026/12/21"
+    )
+  ), { timeout: 10000 }).toBe(true);
+
+  await expect.poll(() => page.locator("#exam-cloud-status").textContent().then(value =>
+    /تم الحفظ السحابي/.test(value || "")
+  ), { timeout: 10000 }).toBe(true);
+
+  await releaseRow.locator("[data-edm-release-none]").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    Object.values(call.payload?.gradingReleaseDecisions || {}).some(decision =>
+      decision.status === "none"
+    )
+  ), { timeout: 10000 }).toBe(true);
+  await expect.poll(() => page.locator("#exam-cloud-status").textContent().then(value =>
+    /تم الحفظ السحابي/.test(value || "")
+  ), { timeout: 10000 }).toBe(true);
+});
