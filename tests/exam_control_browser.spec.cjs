@@ -8167,6 +8167,22 @@ test("current school snapshot (65 anonymized teachers, current release decisions
       const ids=[c.inv1?.id,c.inv2?.id].filter(Boolean).sort();
       if(ids.length===2) pairCounts[ids.join("|")]=(pairCounts[ids.join("|")]||0)+1;
     });
+    const knownNationalityPairs=(p.committees||[]).filter(c =>
+      ["عماني","وافد"].includes(c.inv1?.nat) && ["عماني","وافد"].includes(c.inv2?.nat));
+    const mixedNationalityPairs=knownNationalityPairs.filter(c=>c.inv1.nat!==c.inv2.nat);
+    const sameNationalityPairs=knownNationalityPairs.filter(c=>c.inv1.nat===c.inv2.nat);
+    const uniqueMixWarnings=[...new Set(p.validation?.warnings||[])].filter(message =>
+      message.includes("رغم وجود مراقب مؤهل من الفئة المقابلة"));
+    const nationalityPairs={
+      mixed:mixedNationalityPairs.length,
+      same:sameNationalityPairs.length,
+      unknown:(p.committees||[]).length-knownNationalityPairs.length,
+      oppositeAvailableWarnings:uniqueMixWarnings.length,
+      sameNationalityCommittees:sameNationalityPairs.map(c=>({
+        uid:c.uid,label:c.committeeLabel,subject:c.subject,date:c.date,
+        inv1:{name:c.inv1.name,nat:c.inv1.nat},inv2:{name:c.inv2.name,nat:c.inv2.nat}
+      }))
+    };
     return {
       elapsedMs:Date.now()-startedAt,
       committees:p.committees?.length||0,
@@ -8182,7 +8198,8 @@ test("current school snapshot (65 anonymized teachers, current release decisions
         examDate:x.examDate,releaseDate:x.releaseDate,status:x.status,teacherCount:x.teacherCount
       }))},
       daily,teachers:stats,unassignedTeachers:stats.filter(t=>!t.committees),
-      repeatedPairs:Object.entries(pairCounts).filter(([,count])=>count>1)
+      repeatedPairs:Object.entries(pairCounts).filter(([,count])=>count>1),
+      nationalityPairs
     };
   }, startedAt);
   const status=(await page.locator("#edm-save-status").textContent())?.trim()||"";
