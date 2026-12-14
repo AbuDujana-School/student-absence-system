@@ -1231,6 +1231,9 @@ const ConstraintValidator = {
           };
           let matched = 0;
           order.forEach(index => {
+            // An earlier augmenting path may already have assigned this teacher.
+            // Never start a second root search for an already-matched teacher.
+            if (teacherSeat[index] >= 0) return;
             if (augment(index, new Set())) matched++;
           });
           missingMonitors += Math.max(0, seatCount - matched);
