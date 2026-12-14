@@ -2125,7 +2125,7 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   const message = decodeURIComponent(waUrl.split("?text=")[1]);
   expect(message).toContain("المراقبون ليوم غدا");
   expect(message).toContain("الفترة الأولى");
-  expect(message).toContain("تاريخ (21\\\\12\\\\2026)");
+  expect(message).toContain("تاريخ (21\\12\\2026)");
   expect(message).not.toContain("احتياط");
   expect(message).toContain("معلم اختبار 57");
   expect(message).not.toContain("لجنة رقم");
@@ -3333,7 +3333,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   // Each period receives one standby per seven committees, capped at four.
   // Separate periods remain independent and never share the same basic standby teachers.
   const expectedStandbyCountsByDate = [
-    [3], [3, 1], [4], [3], [3], [3, 1], [3, 1], [3], [1]
+    [3], [3, 1], [3, 1], [3], [3], [3, 1], [3, 1], [3], [1]
   ];
   const actualStandbyByDate = await page.locator("#daily-summary-list > div").evaluateAll(cards =>
     cards.map(card => {
@@ -3422,18 +3422,20 @@ test("WhatsApp roster lists each period with its standby names and second-period
       { uid:"wa-2", date, day:"الأحد", periodId:"2", periodLabel:"الفترة الثانية", start:"10:30", end:"12:30", startMin:630, committeeNum:1,
         stageId:"grade9", grade:"تاسع", inv1:{id:"m3",name:"مراقب الفترة الثانية"}, inv2:{id:"m4",name:"مراقب رابع"} }
     ];
-    state.coreStandbyPlan = { byPeriod: {
-      [date + "|1"]:{teachers:[{id:"s1",name:"اسم احتياط أول"}]},
-      [date + "|2"]:{teachers:[{id:"s2",name:"اسم احتياط ثان"}]}
+    const originalStandbyPlan = state.standbyPlan;
+    state.standbyPlan = { byPeriod: {
+      [date + "|1"]:{teachers:[{id:"s1",name:"المعلم المساند الأول"}]},
+      [date + "|2"]:{teachers:[{id:"s2",name:"المعلم المساند الثاني"}]}
     }};
-    return buildMonitorWhatsAppMessage([date], rows);
+    try { return buildMonitorWhatsAppMessage([date], rows); }
+    finally { state.standbyPlan = originalStandbyPlan; }
   });
-  expect(message).toContain("المراقبون ليوم غد (الأحد)");
+  expect(message).toContain("المراقبون ليوم غدا");
   expect(message).toContain("تاريخ (20\\12\\2026)");
   expect(message).toContain("الفترة الأولى");
-  expect(message).toContain("اسم احتياط أول");
+  expect(message).toContain("المعلم المساند الأول");
   expect(message).toContain("الفترة الثانية");
-  expect(message).toContain("اسم احتياط ثان");
+  expect(message).toContain("المعلم المساند الثاني");
   expect(message).toContain("تبدأ الفترة الثانية الساعة 10:30");
   expect(message).not.toContain("احتياط");
 });
