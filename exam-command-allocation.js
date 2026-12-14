@@ -571,7 +571,7 @@ const AllocationEngine = {
                 lowT.maxDayIdx, highT.maxDayIdx, nextLowMaxDay, nextHighMaxDay);
               if (nextHourSpread > currentHourSpread ||
                   nextAfternoonSpread > currentAfternoonSpread ||
-                  nextDayCountSpread > Math.max(currentDayCountSpread, 1) ||
+                  nextDayCountSpread > 1 ||
                   nextDayEndSpread > currentDayEndSpread) continue;
 
               const nextStandbyCounts = [];
