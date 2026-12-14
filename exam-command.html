@@ -1617,7 +1617,9 @@
     // =========================================================================
     // MODULE 5: Derived State & Standby Manager
     // =========================================================================
+    let deferredReleaseOptimizationPending = false;
     function recomputeDerivedState(options = {}) {
+      deferredReleaseOptimizationPending = options.skipReleaseOptimization === true;
       const committees = state.assignments || [];
       refreshActiveStandbyPeriodKeys(committees.length ? committees : getActiveCommittees());
       const releasePlan = ConstraintValidator.buildReleaseMap(committees.length ? committees : getActiveCommittees());
@@ -3094,7 +3096,13 @@
         return;
       }
       switchTab(btn.dataset.tab);
-      if (btn.dataset.tab === 'grading-release') window.refreshExamGradingReleaseControls?.();
+      if (btn.dataset.tab === 'grading-release') {
+        // Boot intentionally skips the expensive recommendation search. Run it
+        // once when the administrator first opens this panel, without saving or
+        // changing any stored release decision.
+        if (deferredReleaseOptimizationPending) recomputeDerivedState();
+        window.refreshExamGradingReleaseControls?.();
+      }
     }));
     document.getElementById('btn-back-school')?.addEventListener('click', () => window.location.assign('./exam-command.html?mode=viewer'));
     document.getElementById('btn-schedule-save').addEventListener('click', saveScheduleManager);
