@@ -1774,7 +1774,7 @@
         gradingGroupsForExam: exam => ConstraintValidator.getGradingGroupsForExam(exam)
       }),
       GradingReleasePlanner: Object.freeze({
-        plan: (committees, roster) => ConstraintValidator.buildReleaseMap(committees, roster)
+        plan: (committees, roster, options = {}) => ConstraintValidator.buildReleaseMap(committees, roster, options)
       }),
       CommitteeAllocator: Object.freeze({
         allocate(committees, roster, releaseMap) {
