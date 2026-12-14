@@ -6409,3 +6409,96 @@ test("manual correction release rolls back when the local recovery cache cannot 
     delete window.__examReleaseOriginalSetItem;
   });
 });
+
+
+test("manual monitor local-cache failures roll back safely and release the manager lock", async ({ page }) => {
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    assignments: null,
+    distributionDirty: true,
+    teachers: {
+      omani: Array.from({ length: 80 }, (_, index) => ({
+        id: "manual-save-error-monitor-" + (index + 1),
+        name: "مراقب اختبار حفظ " + (index + 1),
+        nat: "عماني",
+        subject: "أخصائي",
+        directoryGroup: "specialists",
+        directoryGroupLabel: "أخصائيون",
+        classificationNeedsReview: false,
+        nationalityNeedsReview: false,
+        excludedDates: []
+      })),
+      expat: []
+    }
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-date-list [data-edm-date]").first().click();
+
+  const row = page.locator("#edm-committee-body tr").first();
+  const uid = await row.getAttribute("data-edm-row");
+  const firstSelect = row.locator('select[data-edm-slot="inv1"]');
+  const teacherId = await firstSelect.locator('option:not([value=""])').first().getAttribute("value");
+  expect(teacherId).toBeTruthy();
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+
+  const before = await page.evaluate(uid => {
+    const assignments = Array.isArray(state.assignments) ? state.assignments : [];
+    recomputeDerivedState();
+    return {
+      selectedId: assignments.find(item => item.uid === uid)?.inv1?.id || null,
+      assignmentUids: getActiveCommittees().map(item => item.uid),
+      lockedFirst: state.lockedCommittees[uid]?.inv1Id || null,
+      audit: state.auditLog.slice(),
+      dirty: state.distributionDirty,
+      version: state.distributionVersion,
+      lastDistributedAt: state.lastDistributedAt
+    };
+  }, uid);
+
+  await page.evaluate(() => {
+    window.__examManualOriginalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key === "exam_control_local_cache_v1") {
+        throw new Error("SIMULATED_MANUAL_LOCAL_SAVE_FAILURE");
+      }
+      return window.__examManualOriginalSetItem.call(this, key, value);
+    };
+  });
+  await firstSelect.selectOption(teacherId);
+
+  await expect(page.locator("#edm-save-status")).toContainText("تعذر حفظ نسخة الاسترداد المحلية");
+  await expect(page.locator("#edm-auto-run")).toBeEnabled();
+  const after = await page.evaluate(uid => ({
+    selectedId: state.assignments.find(item => item.uid === uid)?.inv1?.id || null,
+    lockedFirst: state.lockedCommittees[uid]?.inv1Id || null,
+    audit: state.auditLog.slice(),
+    dirty: state.distributionDirty,
+    version: state.distributionVersion,
+    lastDistributedAt: state.lastDistributedAt,
+    assignmentUids: Array.isArray(state.assignments) ? state.assignments.map(item => item.uid) : [],
+    allAssignmentSeatsEmpty: Array.isArray(state.assignments) && state.assignments.every(item => !item.inv1 && !item.inv2),
+    pendingCloudPayload: !!examCloudPendingPayload,
+    cloudSaving: !!examCloudSaving
+  }), uid);
+
+  expect(after.selectedId).toBe(before.selectedId);
+  expect(after.assignmentUids).toEqual(before.assignmentUids);
+  expect(after.allAssignmentSeatsEmpty).toBe(true);
+  expect(after.lockedFirst).toBe(before.lockedFirst);
+  expect(after.audit).toEqual(before.audit);
+  expect(after.dirty).toBe(before.dirty);
+  expect(after.version).toBe(before.version);
+  expect(after.lastDistributedAt).toBe(before.lastDistributedAt);
+  expect(after.pendingCloudPayload).toBe(false);
+  expect(after.cloudSaving).toBe(false);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+
+  await page.evaluate(() => {
+    Storage.prototype.setItem = window.__examManualOriginalSetItem;
+    delete window.__examManualOriginalSetItem;
+  });
+});
