@@ -183,19 +183,42 @@
       ? state.coreStandbyPlan.byPeriod : state.standbyByPeriod;
     var source = preferred && typeof preferred === 'object' && Object.keys(preferred).length
       ? preferred : (fallback || {});
+    var wantedStages = scope === 'core'
+      ? ['grade9','grade10','grade11'] : ['grade12'];
     var periods = [];
     Object.keys(source).forEach(function (key) {
       var period = source[key];
-      if (!period || !Array.isArray(period.teachers) || dateKey(period.date || String(key).split('|')[0]) !== date) return;
+      if (!period || !Array.isArray(period.teachers) ||
+          dateKey(period.date || String(key).split('|')[0]) !== date) return;
       var ids = normalizedStageIds(period, key, date);
-      var hasCore = ids.some(function (x) { return ['grade9','grade10','grade11'].includes(x); });
-      var has12 = ids.includes('grade12');
-      // A combined period is never attributed to either reporting scope.
-      if (hasCore && has12) return;
-      if (scope === 'core' && !hasCore) return;
-      if (scope === 'grade12' && !has12) return;
-      periods.push({ key:String(key), date:date, periodId:val(period.periodId || period.id || String(key).split('|')[1]),
-        label:val(period.label), teachers:period.teachers.slice(), stageIds:ids, source:period });
+      var matching = ids.filter(function (id) { return wantedStages.includes(id); });
+      if (!matching.length) return;
+
+      var teachers = period.teachers.slice();
+      // The all-school reserve plan can contain more than one grade in the same
+      // time slot. Prefer its explicit stageAssignments so no Grade 12 reserve
+      // leaks into the 9–11 matrix, and no core reserve is misreported for Grade 12.
+      if (Array.isArray(period.stageAssignments) && period.stageAssignments.length) {
+        teachers = period.stageAssignments.filter(function (item) {
+          var id = val(item && item.stageId);
+          if (!/^(grade9|grade10|grade11|grade12)$/.test(id)) {
+            if (/تاسع/.test(id)) id = 'grade9';
+            else if (/عاشر/.test(id)) id = 'grade10';
+            else if (/حادي عشر/.test(id)) id = 'grade11';
+            else if (/ثاني عشر/.test(id)) id = 'grade12';
+          }
+          return wantedStages.includes(id);
+        }).map(function (item) { return item.teacher; }).filter(Boolean);
+      } else if (ids.some(function (id) { return !wantedStages.includes(id); })) {
+        // If a mixed pool has no per-stage record, attribution is unknown.
+        // Do not invent a grade for those names.
+        return;
+      }
+      periods.push({
+        key:String(key), date:date,
+        periodId:val(period.periodId || period.id || String(key).split('|')[1]),
+        label:val(period.label), teachers:teachers, stageIds:matching, source:period
+      });
     });
     return periods.sort(function (x,y) {
       return x.periodId.localeCompare(y.periodId,'en',{numeric:true}) || x.key.localeCompare(y.key);
