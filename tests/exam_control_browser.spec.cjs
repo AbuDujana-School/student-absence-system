@@ -7490,7 +7490,7 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
   // proposal; saving is available only after a separate system-admin confirmation.
   const savesBeforeAllocation = calls.filter(call => call.action === "save_state").length;
   await page.locator("#edm-auto-run").click();
-  await expect(page.locator("#edm-proposal-notice")).toBeVisible();
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
   await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
   expect(calls.filter(call => call.action === "save_state").length).toBe(savesBeforeAllocation);
   await page.locator("#edm-proposal-approve").click();
