@@ -1381,7 +1381,7 @@
           else reportLocalSaveFailure();
           return false;
         }
-        lastDurableExamSnapshot = snapshot;
+        lastDurableExamSnapshot = JSON.parse(JSON.stringify(snapshot));
         queueExamCloudSave(snapshot);
         return true;
       },
@@ -1560,7 +1560,7 @@
           state.lastDistributedAt = null;
         }
         if (options.updateRollbackAnchor !== false && !restoringDurableExamSnapshot) {
-          lastDurableExamSnapshot = this.serialize();
+          lastDurableExamSnapshot = JSON.parse(JSON.stringify(this.serialize()));
         }
         return true;
       },
@@ -1572,7 +1572,7 @@
     };
     // A default anchor protects the first post-boot mutation if the cloud has no
     // prior snapshot; successful cloud hydration replaces it with the server state.
-    lastDurableExamSnapshot = StorageManager.serialize();
+    lastDurableExamSnapshot = JSON.parse(JSON.stringify(StorageManager.serialize()));
 
     // =========================================================================
     // MODULE 5: Derived State & Standby Manager
