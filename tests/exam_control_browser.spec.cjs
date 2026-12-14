@@ -123,7 +123,20 @@ async function openExam(page, options = {}) {
   let resolveFirstSaveSuccessfully = null;
   let signalFirstSaveStarted = null;
   const firstSaveStarted = new Promise(resolve => { signalFirstSaveStarted = resolve; });
-  calls.waitForHeldFirstSave = () => firstSaveStarted;
+  // A missed save trigger must fail this test promptly, not hold the entire
+  // browser job until its 20-minute workflow timeout.
+  calls.waitForHeldFirstSave = (timeoutMs = 15000) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error("Timed out waiting for the mocked first cloud save to start."));
+    }, timeoutMs);
+    firstSaveStarted.then(() => {
+      clearTimeout(timer);
+      resolve();
+    }, error => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
   calls.resolveHeldFirstSaveAsConflict = () => {
     if (!resolveFirstSaveConflict) throw new Error("No held first save is waiting for a conflict response.");
     resolveFirstSaveConflict();
