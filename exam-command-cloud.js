@@ -834,7 +834,7 @@ function applyExamReadOnlyMode() {
 document.addEventListener('click', (event) => {
   if (examCloudAccess?.canManage === true) return;
   const blocked = event.target?.closest?.([
-    '#btn-run-algo','#btn-run-algo-empty','#btn-dirty-rerun','[data-tab="teachers"]',
+    '#btn-run-algo','#btn-run-algo-empty','#btn-dirty-rerun','#nav-exam-grading-release','[data-tab="grading-release"]','#tab-grading-release input','#tab-grading-release select','#tab-grading-release button','[data-tab="teachers"]',
     '[data-swap-uid]','[data-confirm-swap]','[data-comm-pick]',
     '#btn-g11-default','[data-g11-all]','[data-g11-none]','[data-g11-track-all]',
     '#btn-comm-auto','#btn-comm-toggle-lock','#btn-bulk-omani',
