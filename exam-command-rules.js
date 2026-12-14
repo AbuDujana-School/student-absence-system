@@ -840,28 +840,16 @@ const ConstraintValidator = {
     const normalizedSubjectToken = normalizeArabicExamToken(subject);
     const isMathTeacher = group === 'math' || normalizedSubjectToken.includes('رياضيات');
     const scienceKeys = ['العلوم','الفيزياء','الكيمياء','الأحياء','العلوم البيئية'];
-    const scienceSubjectByGroup = {
-      'science-physics': 'الفيزياء',
-      'science-chemistry': 'الكيمياء',
-      'science-biology': 'الأحياء',
-      'science-environmental': 'العلوم البيئية'
-    };
     const scienceGroups = new Set([
       'science','science-unclassified','science-environmental',
       'science-physics','science-chemistry','science-biology'
     ]);
-    const ownScienceSubject = scienceSubjectByGroup[group] ||
-      (scienceKeys.slice(1).includes(normalizedSubject) ? normalizedSubject : '');
-    const isBroadScienceTeacher = ['science','science-unclassified'].includes(group) ||
-      normalizedSubject === 'العلوم' ||
+    // School policy: every science-department teacher is excluded from every
+    // science exam subject, not merely their own specialty.
+    const isScienceTeacher = scienceGroups.has(group) ||
+      scienceKeys.includes(normalizedSubject) ||
       normalizedSubject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
-    // A named science teacher may support the other scientific subjects when
-    // staffing requires it, but never monitors their own subject or Environmental Science.
-    // Broad/unclassified science records remain blocked from the entire science family.
-    const scienceBlockedKeys = ownScienceSubject
-      ? [...new Set(['العلوم', ownScienceSubject, 'العلوم البيئية'])]
-      : (isBroadScienceTeacher || scienceGroups.has(group) ? scienceKeys : null);
-    const isScienceTeacher = Array.isArray(scienceBlockedKeys);
+    const scienceBlockedKeys = isScienceTeacher ? scienceKeys : null;
     const custom = state.distributionPolicy?.subjectCompatibility?.[group];
     if (custom && Array.isArray(custom.blockedSubjects)) {
       const customKeys = custom.blockedSubjects.map(value => normalizeTeacherExamSubject(value));
