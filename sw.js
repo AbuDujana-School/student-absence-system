@@ -37,7 +37,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-management-view.js?v=20261214-science-directory-2',
   './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1',
   './exam-command-cloud.js?v=20261214-inline-boot-shell-2',
-  './exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1',
+  './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261214-reserve-warning-2'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v110';
