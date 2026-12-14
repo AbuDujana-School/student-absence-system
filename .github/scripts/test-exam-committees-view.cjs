@@ -227,7 +227,7 @@ assert.ok(html.includes("normalizeTeacherExamSubject(t.subject||'غير محدد
 assert.ok(html.includes("const rawSubject=normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')") && html.includes("subject=rawSubject==='العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)'"), 'Teacher rows must display legacy combined science records as unclassified until reviewed');
 assert.ok(html.includes("const subject = normalizeTeacherExamSubject(teacher.subject);") && html.includes("const isLifeSkills = subject === 'المهارات الحياتية';"), 'Teacher department cards must group legacy life-skills records into the independent section');
 assert.ok(html.includes("groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية'"), 'School import must expose life-skills as a distinct teacher department');
-assert.ok(html.includes("'المهارات الحياتية': 'activities-life-skills'") &&
+assert.ok(html.includes("'المهارات الحياتية': ['activities-life-skills']") &&
   html.includes("'activities-life-skills': { label: 'معلمو المهارات الحياتية', matchSubjects: ['المهارات الحياتية']") &&
   html.includes("if (group === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"),
   'Life-skills must map to a standalone release group and preserve its own subject/activity conflict restrictions');
