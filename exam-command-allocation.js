@@ -368,9 +368,11 @@ const AllocationEngine = {
           const maxFreeForMin = !maxT.slots.some(s => s.uid !== cMax.uid && s.date === cMin.date);
           const minFreeForMax = !minT.slots.some(s => s.uid !== cMin.uid && s.date === cMax.date);
           if (!maxFreeForMin || !minFreeForMax) continue;
-          const mixedBefore = pairMixScore(maxT, otherForMax) + pairMixScore(minT, otherForMin);
-          const mixedAfter = pairMixScore(minT, otherForMax) + pairMixScore(maxT, otherForMin);
-          if (mixedAfter < mixedBefore) continue;
+          // Preserve the nationality quality of each committee independently.
+          // Comparing only the aggregate score can silently turn one mixed
+          // committee into a same-nationality pair while improving another.
+          if (pairMixScore(minT, otherForMax) < pairMixScore(maxT, otherForMax) ||
+              pairMixScore(maxT, otherForMin) < pairMixScore(minT, otherForMin)) continue;
 
           if (Math.abs((maxT.hours - cMax.hours + cMin.hours) - (minT.hours - cMin.hours + cMax.hours)) < Math.abs(maxT.hours - minT.hours)) {
             maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
@@ -416,9 +418,10 @@ const AllocationEngine = {
           const otherForEarly = isInv1Early ? cEarly.inv2 : cEarly.inv1;
           if (earlyT.slots.some(x => x.uid !== cEarly.uid && x.date === cLate.date)) continue;
           if (lateT.slots.some(x => x.uid !== cLate.uid && x.date === cEarly.date)) continue;
-          const mixedBefore = pairMixScore(lateT, otherForLate) + pairMixScore(earlyT, otherForEarly);
-          const mixedAfter = pairMixScore(earlyT, otherForLate) + pairMixScore(lateT, otherForEarly);
-          if (mixedAfter < mixedBefore) continue;
+          // A day-spread swap may not degrade either affected committee's
+          // mixed-nationality pairing, even when the aggregate score is equal.
+          if (pairMixScore(earlyT, otherForLate) < pairMixScore(lateT, otherForLate) ||
+              pairMixScore(lateT, otherForEarly) < pairMixScore(earlyT, otherForEarly)) continue;
 
           earlyT.slots = earlyT.slots.filter(x => x.uid !== cEarly.uid);
           lateT.slots = lateT.slots.filter(x => x.uid !== cLate.uid);
@@ -527,9 +530,11 @@ const AllocationEngine = {
                   !isBaseEligibleForCommittee(lowT, cHigh)) continue;
               const otherForLow = lowRole === 'inv1' ? cLow.inv2 : cLow.inv1;
               const otherForHigh = highRole === 'inv1' ? cHigh.inv2 : cHigh.inv1;
-              const mixedBefore = pairMixScore(lowT, otherForLow) + pairMixScore(highT, otherForHigh);
-              const mixedAfter = pairMixScore(highT, otherForLow) + pairMixScore(lowT, otherForHigh);
-              if (mixedAfter < mixedBefore) continue;
+              // Keep each committee's nationality mix intact during 2-Opt.
+              // An aggregate-only comparison can trade away a mixed pair in one
+              // committee for another and leave avoidable same-nationality pairs.
+              if (pairMixScore(highT, otherForLow) < pairMixScore(lowT, otherForLow) ||
+                  pairMixScore(lowT, otherForHigh) < pairMixScore(highT, otherForHigh)) continue;
 
               const nextLowHours = lowT.hours - cLow.hours + cHigh.hours;
               const nextHighHours = highT.hours - cHigh.hours + cLow.hours;
