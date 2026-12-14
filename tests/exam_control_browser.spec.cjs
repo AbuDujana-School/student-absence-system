@@ -8109,7 +8109,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
       row.missing += Number(!c.inv1) + Number(!c.inv2);
     });
     return {
-      elapsedMs: 0,
+      elapsedMs: Date.now() - startedAt,
       committees: p.committees?.length || 0,
       seats: (p.committees || []).reduce((n,c) => n + Number(!!c.inv1) + Number(!!c.inv2), 0),
       validation: p.validation,
