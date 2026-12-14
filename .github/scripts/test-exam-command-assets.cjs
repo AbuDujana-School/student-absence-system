@@ -46,7 +46,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261214-swap-st
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261214-official-print-center-11';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261214-official-print-center-12';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -558,7 +558,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v207['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v208['\"]/,
   'Service Worker shell cache must advance when versioned Exam Control assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -771,7 +771,7 @@ assert.ok(homeHtml.includes('exam-control-integration.js?v=20261214-home-print-c
   'The home page must load the versioned access-controlled print-center integration');
 assert.ok(sw.includes("'./exam-control-integration.js?v=20261214-home-print-center-2'"),
   'The Service Worker app shell must precache the current home integration');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v207['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v208['"]/,
   'The Service Worker shell cache must advance for the home and print-center assets');
 
 
@@ -787,6 +787,14 @@ assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   'Both added reports must be selectable in the shared print center');
 assert.ok(officialPrintCenter.includes('dayPages.push(model.dates)'),
   'The distribution matrix must keep all examination dates in one landscape page width');
+assert.ok(officialPrintCenter.includes('.op-table thead') &&
+  officialPrintCenter.includes('.op-table tr{break-inside:avoid'),
+  'The committee timetable must repeat its header and keep rows intact across printed pages');
+assert.ok(officialPrintCenter.includes('function isAuthenticatedViewer()') &&
+  officialPrintCenter.includes('|| isAuthenticatedViewer()'),
+  'Authenticated read-only viewers must be able to open the shared print center');
+assert.ok(officialPrintCenter.includes("if (!model.standby.length) return '';"),
+  'The daily signature sheet must not add an empty reserve page when no standby teachers exist');
 assert.doesNotMatch(officialPrintCenter, /مرجع الاحتساب القياسي/,
   'The official hours sheet must not display internal calculation-reference wording');
 
