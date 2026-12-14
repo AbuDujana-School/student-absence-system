@@ -405,8 +405,7 @@ const AllocationEngine = {
               if (lowT.slots.some(s => s.uid !== cLow.uid && s.date === cHigh.date) ||
                   highT.slots.some(s => s.uid !== cHigh.uid && s.date === cLow.date)) continue;
               if (!isBaseEligibleForCommittee(highT, cLow) ||
-                  !isBaseEligibleForCommittee(lowT, cHigh) ||
-) continue;
+                  !isBaseEligibleForCommittee(lowT, cHigh)) continue;
 
               const nextLowHours = lowT.hours - cLow.hours + cHigh.hours;
               const nextHighHours = highT.hours - cHigh.hours + cLow.hours;
