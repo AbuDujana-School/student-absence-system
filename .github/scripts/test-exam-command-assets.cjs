@@ -767,5 +767,11 @@ assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter
   'The print center must wait for the authorized viewer entry request');
 assert.ok(!homeHtml.includes('examControlHomePrintCenter'),
   'The dashboard shortcut must be injected only after the integration access checks');
+assert.ok(homeHtml.includes('exam-control-integration.js?v=20261214-home-print-center-2'),
+  'The home page must load the versioned access-controlled print-center integration');
+assert.ok(sw.includes("'./exam-control-integration.js?v=20261214-home-print-center-2'"),
+  'The Service Worker app shell must precache the current home integration');
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v202['"]/,
+  'The Service Worker shell cache must advance for the home and print-center assets');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
