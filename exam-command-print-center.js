@@ -2,7 +2,6 @@
   'use strict';
 
   var SCHOOL = 'مدرسة أبو دجانة الأنصاري للبنين (9-12)';
-  var TERM = '';
   function termLabel() {
     var subtitle = val(document.getElementById('exam-command-subtitle') && document.getElementById('exam-command-subtitle').textContent);
     var prefix = 'مدرسة أبو دجانة الأنصاري';
@@ -367,7 +366,7 @@
           ? displayDate(datePage[0]) + ' — ' + displayDate(datePage[datePage.length-1])
           : 'لا توجد تواريخ مسجلة';
         output.push('<section class="om-page"><header class="om-header"><div><h1>كشف توزيع المراقبين والاحتياط</h1><strong>' +
-          esc(SCHOOL) + '</strong><p>' + esc(TERM) + '</p></div><div class="om-meta"><span>عدد المعلمين: ' +
+          esc(SCHOOL) + '</strong><p>' + esc(termLabel()) + '</p></div><div class="om-meta"><span>عدد المعلمين: ' +
           model.roster.length + '</span><span>الفترة الفعلية: ' + esc(rangeLabel) + '</span><span>أيام هذه الصفحة: ' +
           datePage.length + '</span><span>صفحة ' + pageNumber + ' من ' + totalPages +
           '</span></div></header><div class="om-legend"><span>(x) مراقبة / احتياط</span>' +
@@ -439,7 +438,7 @@
           '<td class="signature-cell"><div></div><div></div></td></tr>';
       }).join('');
       return '<section class="os-page"><header class="os-header"><div><h1>' + esc(title) + '</h1><strong>' +
-        esc(SCHOOL) + '</strong><p>' + esc(TERM) + '</p></div><div class="os-date"><strong>' + esc(model.day) +
+        esc(SCHOOL) + '</strong><p>' + esc(termLabel()) + '</p></div><div class="os-date"><strong>' + esc(model.day) +
         '</strong><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></div></header><div class="os-stats">' +
         '<span>عدد اللجان: ' + model.rows.length + '</span><span>عدد المراقبين: ' + model.monitorCount +
         '</span><span>عدد الاحتياط: ' + model.standby.length + '</span></div><table class="os-table"><thead><tr>' +
@@ -458,7 +457,7 @@
       }).join('');
       if (!rows) rows = '<tr><td></td><td></td><td class="reserve-signature"></td></tr>';
       return '<section class="os-page os-reserve-page"><header class="os-header"><div><h1>' +
-        esc(title) + '</h1><strong>' + esc(SCHOOL) + '</strong><p>' + esc(TERM) +
+        esc(title) + '</h1><strong>' + esc(SCHOOL) + '</strong><p>' + esc(termLabel()) +
         '</p></div><div class="os-date"><strong>' + esc(model.day) + '</strong><bdi dir="ltr">' +
         esc(displayDate(date)) + '</bdi></div></header><h2>معلمي الاحتياط</h2><table class="os-table reserve-table">' +
         '<thead><tr><th>اسم المعلم</th><th>اللجنة / التكليف إن وُجد</th><th>التوقيع</th></tr></thead><tbody>' +
@@ -477,7 +476,7 @@
       html += reservePages(date,'grade12','كشف التوقيع على المراقبة — الصف الثاني عشر (مستقل)');
     }
     return html + '<section class="os-page os-approvals-page"><header class="os-header"><div><h1>اعتماد التدقيق والمراجعة</h1><strong>' +
-      esc(SCHOOL) + '</strong><p>' + esc(TERM) + '</p></div><div class="os-date"><bdi dir="ltr">' +
+      esc(SCHOOL) + '</strong><p>' + esc(termLabel()) + '</p></div><div class="os-date"><bdi dir="ltr">' +
       esc(displayDate(date)) + '</bdi></div></header><section class="os-approvals"><div><strong>مسؤول الكنترول</strong>' +
       '<span>التوقيع: __________________________</span></div><div><strong>رئيس لجنة الكنترول</strong>' +
       '<span>التوقيع: __________________________</span></div><div><strong>مدير المدرسة</strong>' +
