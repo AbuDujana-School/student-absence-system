@@ -408,8 +408,8 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
   const standbyRank = (a,b) =>
     (Number(a.standbyDates?.length || 0) - Number(b.standbyDates?.length || 0)) ||
     (Number(a.standbyPeriods?.length || 0) - Number(b.standbyPeriods?.length || 0)) ||
-    (Number(a.hours) || 0) - (Number(b.hours) || 0) ||
-    ((a.daysSet?.size || 0) - (b.daysSet?.size || 0)) ||
+    (Number(b.hours) || 0) - (Number(a.hours) || 0) ||
+    ((b.daysSet?.size || 0) - (a.daysSet?.size || 0)) ||
     String(a.id).localeCompare(String(b.id));
   const periodStates = groups.map(group => {
     const assignedIds = assignedByDate.get(group.date) || new Set();
