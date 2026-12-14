@@ -446,7 +446,7 @@ async function bootExamCloud() {
     const cloud = await examControlRequest('get_state');
     examCloudRevision = Number(cloud.revision) || 0;
     if (cloud.payload) {
-      if (!StorageManager.hydrate(cloud.payload)) {
+      if (!StorageManager.hydrate(cloud.payload, { skipReleaseOptimization: true })) {
         throw new Error('نسخة بيانات الكنترول الموجودة على الخادم غير مكتملة. أوقفنا التحميل منعاً لاستبدال البيانات.');
       }
     } else {
@@ -472,7 +472,7 @@ async function bootExamCloud() {
         if (sameAsCloud) {
           writeExamLocalCache(cloud.payload, examCloudRevision);
         } else if (localCache.cacheVersion === 1 && localCache.baseRevision === examCloudRevision) {
-          if (!StorageManager.hydrate(localCache.payload)) {
+          if (!StorageManager.hydrate(localCache.payload, { skipReleaseOptimization: true })) {
             // The cloud snapshot has already been validated and hydrated above.
             // A malformed local recovery copy must never prevent opening that
             // authoritative cloud state or be silently promoted over it.
@@ -512,7 +512,7 @@ async function bootExamCloud() {
           if (legacyIsValid && window.confirm(
             'وجدنا بيانات سابقة لكنترول الاختبارات محفوظة على هذا المتصفح. هل تريد نقلها إلى قاعدة الكنترول المستقلة؟\\n\\nلن تُحذف النسخة القديمة من جهازك، ولن يتم النقل إلا بعد موافقتك. تأكد من أنك على جهاز الإدارة الصحيح.'
           )) {
-            if (!StorageManager.hydrate(legacyPayload)) {
+            if (!StorageManager.hydrate(legacyPayload, { skipReleaseOptimization: true })) {
               throw new Error('تعذر التحقق من بنية البيانات القديمة.');
             }
             examCloudPendingPayload = StorageManager.serialize();
@@ -560,8 +560,9 @@ async function bootExamCloud() {
       setExamCloudStatus('عرض اللجان • قراءة فقط', 'good');
       return;
     }
-    // Rebuild derived release and standby data even when the cloud snapshot has no assignments yet.
-    recomputeDerivedState();
+    // Keep the first screen responsive: use saved decisions and baseline recommendations
+    // during boot, then run coverage optimization only when the release panel is opened.
+    recomputeDerivedState({ skipReleaseOptimization: true });
     renderAll();
     switchTab('home');
     if (new URLSearchParams(location.search).has('securityAction')) {
@@ -759,7 +760,7 @@ async function executeExamControlReset(kind) {
 
     // Rehydrate only from the new server revision; never keep the pre-reset state in memory.
     const cloud = await examControlRequest('get_state');
-    if (!cloud.payload || !StorageManager.hydrate(cloud.payload)) {
+    if (!cloud.payload || !StorageManager.hydrate(cloud.payload, { skipReleaseOptimization: true })) {
       throw new Error('تم تنفيذ التصفير، لكن تعذر تحديث العرض. أعد تحميل صفحة الكنترول للتحقق من الحالة الجديدة.');
     }
     examCloudRevision = Number(cloud.revision) || 0;

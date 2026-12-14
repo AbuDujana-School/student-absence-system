@@ -929,7 +929,7 @@ const ConstraintValidator = {
       triggerSubjects: []
     };
   },
-  buildReleaseMap(committees, teacherRoster) {
+  buildReleaseMap(committees, teacherRoster, options = {}) {
     const source = Array.isArray(committees) ? committees : [];
     const roster = Array.isArray(teacherRoster) ? teacherRoster :
       [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
@@ -1125,7 +1125,8 @@ const ConstraintValidator = {
     const hasManualStandbyPins = Object.values(state.standbyManualByPeriod || {})
       .some(ids => Array.isArray(ids) && ids.length > 0);
     const hasManualCommitteeLocks = Object.keys(state.lockedCommittees || {}).length > 0;
-    const mayOptimizeRecommendations = Array.isArray(teacherRoster) && roster.length > 0 &&
+    const mayOptimizeRecommendations = options.skipRecommendationOptimization !== true &&
+      Array.isArray(teacherRoster) && roster.length > 0 &&
       source.length > 0 && (state.assignments == null || state.distributionDirty === true) &&
       !hasManualStandbyPins && !hasManualCommitteeLocks;
 
@@ -1283,20 +1284,22 @@ const ConstraintValidator = {
       };
 
       let current = evaluateRecommendationMap(buildRecommendationMap(offsets), offsets);
-      let iterations = 0;
-      const maximumIterations = Math.max(1, manualRows.length * 4);
       const isBetterPlan = (candidate, baseline) =>
         candidate.score < baseline.score ||
         (candidate.score === baseline.score &&
           (candidate.correctionLoadBalance < baseline.correctionLoadBalance ||
             (candidate.correctionLoadBalance === baseline.correctionLoadBalance &&
               candidate.maximumCorrectionLoad < baseline.maximumCorrectionLoad)));
-      while (iterations < maximumIterations) {
-        iterations++;
-        let best = null;
+      // Run two bounded sweeps over every subject row. Each row may choose its
+      // best alternate day in each sweep; this keeps the search responsive
+      // without limiting improvements to only two subjects in the whole school.
+      const maximumSweeps = 2;
+      for (let sweep = 0; sweep < maximumSweeps; sweep++) {
+        let changed = false;
         for (const row of manualRows) {
           const key = String(row.key);
           const currentOffset = offsets.get(key) || 3;
+          let best = null;
           for (const candidateOffset of [4, 2, 1]) {
             if (candidateOffset === currentOffset) continue;
             const candidateOffsets = new Map(offsets);
@@ -1306,13 +1309,15 @@ const ConstraintValidator = {
             if (isBetterPlan(metrics, current) &&
                 (!best || isBetterPlan(metrics, best.metrics) ||
                   (!isBetterPlan(best.metrics, metrics) && preference < best.preference))) {
-              best = { key, candidateOffset, metrics, preference };
+              best = { candidateOffset, metrics, preference };
             }
           }
+          if (!best) continue;
+          offsets.set(key, best.candidateOffset);
+          current = best.metrics;
+          changed = true;
         }
-        if (!best) break;
-        offsets.set(best.key, best.candidateOffset);
-        current = best.metrics;
+        if (!changed) break;
       }
 
       manualRows.forEach(row => {
@@ -1334,7 +1339,9 @@ const ConstraintValidator = {
         if (row.policyLocked || !validExamDate(row.examDate)) return;
         row.recommendedReleaseOffset = 3;
         row.recommendedReleaseDate = getSchoolWorkingDayDate(row.examDate, 3).replace(/-/g, '/');
-        row.recommendationReason = 'الموعد الأساسي بعد ثلاثة أيام عمل؛ لم يُجرَ تحسين آلي بسبب وجود تثبيتات يدوية أو توزيع محفوظ.';
+        row.recommendationReason = options.skipRecommendationOptimization === true
+          ? 'الموعد الافتراضي بعد ثلاثة أيام عمل؛ أُجّل تحسين التغطية إلى ما بعد فتح قسم التفريغ.'
+          : 'الموعد الأساسي بعد ثلاثة أيام عمل؛ لم يُجرَ تحسين آلي بسبب وجود تثبيتات يدوية أو توزيع محفوظ.';
       });
     }
 
