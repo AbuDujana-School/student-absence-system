@@ -504,7 +504,7 @@ const AllocationEngine = {
       return {
         ok: false,
         error: shortage
-          ? `لا يمكن اعتماد التوزيع يوم ${shortage.date} (${shortage.label}): المطلوب ${shortage.required} احتياط حسب المراحل النشطة، والمتاح ${shortage.assigned}. ${(shortage.issues || []).join('؛ ')}`
+          ? `لا يمكن اعتماد التوزيع يوم ${shortage.date} (${shortage.label}): المطلوب ${shortage.required} احتياط حسب عدد اللجان (معلم لكل سبع لجان)، والمتاح ${shortage.assigned}. ${(shortage.issues || []).join('؛ ')}`
           : 'تعذر استكمال الاحتياط للفترات النشطة.'
       };
     }
