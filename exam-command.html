@@ -24,10 +24,11 @@
 
 </head>
 <body class="flex flex-col exam-booting theme-light">
-  <section id="exam-boot-overlay" class="hidden w-full max-w-2xl mx-auto mt-6 px-4" role="alert" aria-live="assertive">
+  <section id="exam-boot-overlay" class="w-full max-w-2xl mx-auto mt-6 px-4" role="alert" aria-live="assertive">
     <div class="rounded-2xl border border-rose-300/60 bg-rose-50 px-5 py-4 text-right text-slate-900 shadow-lg">
-      <h2 id="exam-boot-title" class="text-base font-black text-rose-900">تعذر فتح قسم الاختبارات النهائية</h2>
-      <p id="exam-boot-message" class="mt-2 text-sm font-semibold leading-7 text-slate-700"></p>
+      <h2 id="exam-boot-title" class="text-base font-black text-rose-900">جارٍ التحقق من صلاحية الكنترول</h2>
+      <p id="exam-boot-message" class="mt-2 text-sm font-semibold leading-7 text-slate-700">يتم تحميل صلاحية الدخول وبيانات الكنترول. يمكنك العودة إلى تطبيق المدرسة دون التأثير في أي بيانات.</p>
+      <a id="exam-boot-return-link" href="./index.html" data-return-school class="inline-flex mt-3 rounded-xl px-4 py-2.5 text-xs font-extrabold" style="background:#e2e8f0;color:#172033;border:1px solid #cbd5e1">العودة إلى تطبيق المدرسة</a>
       <div id="exam-boot-actions" class="hidden mt-3 flex justify-start gap-2 flex-wrap">
         <button id="exam-boot-retry" class="rounded-xl px-4 py-2.5 text-xs font-extrabold text-white" style="background:#0f766e">إعادة المحاولة</button>
         <a href="./index.html" data-return-school class="rounded-xl px-4 py-2.5 text-xs font-extrabold" style="background:#e2e8f0;color:#172033;border:1px solid #cbd5e1">العودة إلى تطبيق المدرسة</a>
@@ -1260,7 +1261,7 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261214-standby-shortage-3"></script>
+<script src="./exam-command-rules.js?v=20261214-boot-responsive-1"></script>
 <script src="./exam-command-viewer.js?v=20261214-stage-id-normalization-1"></script>
 <script src="./exam-command-reports.js?v=20261214-period-whatsapp-3"></script>
 <script src="./exam-command-general-reports.js?v=20261214-no-print-gates-8"></script>
@@ -1271,7 +1272,7 @@
 <script src="./exam-command-results-view.js?v=20261214-fair-standby-1"></script>
 <script src="./exam-command-management-view.js?v=20261214-science-directory-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261214-swap-stage-guard-1"></script>
-<script src="./exam-command-cloud.js?v=20261214-inline-boot-shell-2"></script>
+<script src="./exam-command-cloud.js?v=20261214-responsive-boot-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261214-release-rapid-save-4"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script>
