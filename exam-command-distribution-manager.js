@@ -340,7 +340,7 @@
       const expectedReleaseDate = !policyLocked && row.examDate
         ? String(row.recommendedReleaseDate || getSchoolWorkingDayDate(row.examDate, 3)).replace(/\//g, '-') : '';
       const minimumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 3) : '';
-      const maximumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 10) : '';
+      const maximumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 30) : '';
       const storedOffset = storedDate && row.examDate ? getSchoolWorkingDayOffset(row.examDate, storedDate.replace(/-/g, '/')) : null;
       const recommendedOffset = Number(row.recommendedReleaseOffset || 3);
       const useRecommendedDate = !!expectedReleaseDate && (
@@ -349,7 +349,7 @@
       );
       const releaseKey = String(row.key);
       const shouldStageRecommendation = canEdit && !policyLocked && row.status !== 'none' &&
-        Number(row.teacherCount || 0) > 0 && useRecommendedDate && !!expectedReleaseDate;
+        Number(row.teacherCount || 0) > 0 && useRecommendedDate && !!expectedReleaseDate && false;
       if (shouldStageRecommendation) {
         if (!pendingReleaseDateEdits.has(releaseKey) || automaticReleaseDateSuggestions.has(releaseKey)) {
           pendingReleaseDateEdits.set(releaseKey, expectedReleaseDate);
@@ -362,7 +362,7 @@
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
       const releaseDateInput = hasPendingDate
         ? String(pendingReleaseDateEdits.get(String(row.key)) || '')
-        : (useRecommendedDate ? expectedReleaseDate : (storedDate || expectedReleaseDate));
+        : (storedDate || (row.examDate ? getSchoolWorkingDayDate(row.examDate, 3) : expectedReleaseDate));
       const tone = row.status === 'released' ? 'released' :
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
@@ -449,7 +449,7 @@
         })();
       const workingDayOffset = row?.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
       if (!row || row.policyLocked === true || !validDate ||
-          !Number.isInteger(workingDayOffset) || workingDayOffset < 3 || workingDayOffset > 10) {
+          !Number.isInteger(workingDayOffset) || workingDayOffset < 3 || workingDayOffset > 30) {
         setStatus('يحدد مدير النظام يوم التفريغ؛ ويجب أن يكون بعد اكتمال ثلاثة أيام عمل على الأقل من الاختبار، ويجوز تأجيله لمعالجة نقص المراقبين.', 'bad');
         showToast('تعذر الاعتماد: اختر يوم عمل بعد اكتمال ثلاثة أيام عمل على الأقل من الاختبار.', 'warning');
         return;
