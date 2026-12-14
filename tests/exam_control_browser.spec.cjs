@@ -6123,7 +6123,7 @@ test("correction release is chosen independently for each subject and stage", as
         getSchoolWorkingDayDate("2026/12/24", 3) === "2026-12-30" &&
         getSchoolWorkingDayDate("2026/12/27", 3) === "2026-12-31" &&
         getSchoolWorkingDayDate("2026/12/28", 3) === "2027-01-03" &&
-        mathBasic?.recommendedReleaseDate === "2032/05/11",
+        mathBasic?.recommendedReleaseDate === "",
       fixedBiologyDates: biology9?.status === "released" && biology9.releaseDate === "2032/05/02" &&
         biology10?.status === "released" && biology10.releaseDate === "2032/05/03",
       separateArabicStages: !!arabic9Row && [
@@ -6234,9 +6234,9 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.separateMathTracks).toBe(true);
   expect(result.historyRowIsIndependent).toBe(true);
   expect(result.coverageOptimization.planOk).toBe(true);
-  expect(result.coverageOptimization.recommendedOffset).toBe(3);
-  expect(result.coverageOptimization.recommendedDate).toBe(result.coverageOptimization.dayThree);
-  expect(result.coverageOptimization.reason).toContain("يختار مدير النظام تاريخ التفريغ النهائي يدوياً");
+  expect(result.coverageOptimization.recommendedOffset).toBeNull();
+  expect(result.coverageOptimization.recommendedDate).toBe("");
+  expect(result.coverageOptimization.reason).toContain("يحدد مدير النظام قرار التفريغ وتاريخه يدوياً");
   expect(result.coverageOptimization.savedReleaseMapUntouched).toBe(true);
   expect(result.compatibility.biologyGroupIsRecognized).toBe(true);
   expect(result.compatibility.socialStudiesHasManualReleaseOption).toBe(true);
