@@ -3257,7 +3257,7 @@ function buildSubjectFamilyEligibilityPayload() {
   ];
   const teachers = [
     ...restricted,
-    ...Array.from({ length: 16 }, (_, index) => ({
+    ...Array.from({ length: 24 }, (_, index) => ({
       id: `family-general-${index + 1}`,
       name: `معلم عام ${index + 1}`,
       subject: "أخصائي",
