@@ -15,6 +15,7 @@ function normalizeTeacherExamSubject(value) {
   const raw = String(value || '').normalize('NFKC').trim();
   const token = normalizeArabicExamToken(raw);
   if (!token) return '';
+  if (token.includes('مهارات فردي')) return 'المهارات الفردية';
   if (token.includes('مهارات حياتي')) return 'المهارات الحياتية';
   // Legacy combined science labels must be recognized before the word "بيئية"
   // inside that old label is mistaken for the standalone Environmental Science subject.
@@ -45,6 +46,7 @@ function matchSubjectKeyword(raw) {
   if (s.includes('علوم')) return 'العلوم';
   if (s.includes('جغراف')) return 'الجغرافيا الاقتصادية';
   if (s.includes('تاريخ')) return 'التاريخ';
+  if (s.includes('مهارات فردي')) return 'المهارات الفردية';
   if (s.includes('مهارات حياتي')) return 'المهارات الحياتية';
   if (s.includes('تقن') || s.includes('حاسوب')) return 'تقنية المعلومات';
   if (s.includes('رياضة')) return 'الرياضة المدرسية';
@@ -137,7 +139,7 @@ function getActiveCommittees() {
       if (!['grade11','grade12'].includes(stage.id)) {
         numbers.forEach(num => {
           const cls = stage.label + ' ' + (numbers.indexOf(num) + 1);
-          list.push({ ...ex, subject: ex.subject, subjKeys: ex.subjKeys || [ex.subject],
+          list.push({ ...ex, stageId: ex.stageId || stage.id, subject: ex.subject, subjKeys: ex.subjKeys || [ex.subject],
             uid: `${ex.id}_c${num}`, examId: ex.id,
             committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
         });
@@ -158,6 +160,7 @@ function getActiveCommittees() {
         const rawPeriod = String(setting.periodId ?? ex.periodId ?? '');
         const common = {
           ...ex,
+          stageId: ex.stageId || stage.id,
           start,
           end,
           startMin: Number.isFinite(startMin) ? startMin : ex.startMin,
@@ -563,7 +566,7 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   const directoryGroup = String(teacherObj?.directoryGroup || '').trim();
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   const explicit = getTeacherDirectorySubjectClassification(subject);
-  if (explicit) return explicit.groupId;
+  if (explicit) return explicit.groupId === 'science-environmental' ? 'science-biology' : explicit.groupId;
   const subjectGroups = {
     'الفيزياء': 'science-physics',
     'الكيمياء': 'science-chemistry',
@@ -576,11 +579,11 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   if (directoryGroup === 'science-environmental') return 'science-biology'; // legacy alias
   if (['science','science-unclassified'].includes(directoryGroup)) return null;
   const knownGroups = new Set([
-    'science-physics','science-chemistry','science-biology',
+    'science-physics','science-chemistry','science-biology','science-environmental',
     'social','math','english','arabic','islamic',
-    'activities-life-skills','activities-it','activities-sports','activities-arts','activities-music'
+    'activities-life-skills','activities-individual-skills','activities-it','activities-sports','activities-arts','activities-music'
   ]);
-  if (knownGroups.has(directoryGroup)) return directoryGroup;
+  if (knownGroups.has(directoryGroup)) return directoryGroup === 'science-environmental' ? 'science-biology' : directoryGroup;
   if (!subject || [
     'العلوم','العلوم البيئية','العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)',
     'أخصائي','فني','إداري / أخرى',
@@ -733,24 +736,38 @@ const ConstraintValidator = {
     const normalizedSubject = normalizeTeacherExamSubject(subject);
     const explicit = getTeacherDirectorySubjectClassification(normalizedSubject);
     const group = explicit?.groupId || String(directoryGroup || '').trim();
+    const scienceKeys = ['العلوم','الفيزياء','الكيمياء','الأحياء','العلوم البيئية'];
+    const scienceSubjectByGroup = {
+      'science-physics': 'الفيزياء',
+      'science-chemistry': 'الكيمياء',
+      'science-biology': 'الأحياء',
+      'science-environmental': 'العلوم البيئية'
+    };
     const scienceGroups = new Set([
       'science','science-unclassified','science-environmental',
       'science-physics','science-chemistry','science-biology'
     ]);
-    const scienceKeys = ['العلوم','الفيزياء','الكيمياء','الأحياء','العلوم البيئية'];
-    const isScienceTeacher = scienceGroups.has(group) ||
-      scienceKeys.slice(1).includes(normalizedSubject) ||
+    const ownScienceSubject = scienceSubjectByGroup[group] ||
+      (scienceKeys.slice(1).includes(normalizedSubject) ? normalizedSubject : '');
+    const isBroadScienceTeacher = ['science','science-unclassified'].includes(group) ||
       normalizedSubject === 'العلوم' ||
-      normalizedSubject === 'العلوم البيئية' ||
       normalizedSubject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
+    // A named science teacher may support the other scientific subjects when
+    // staffing requires it, but never monitors their own subject or Environmental Science.
+    // Broad/unclassified science records remain blocked from the entire science family.
+    const scienceBlockedKeys = ownScienceSubject
+      ? [...new Set(['العلوم', ownScienceSubject, 'العلوم البيئية'])]
+      : (isBroadScienceTeacher || scienceGroups.has(group) ? scienceKeys : null);
+    const isScienceTeacher = Array.isArray(scienceBlockedKeys);
     const custom = state.distributionPolicy?.subjectCompatibility?.[group];
     if (custom && Array.isArray(custom.blockedSubjects)) {
       const customKeys = custom.blockedSubjects.map(value => normalizeTeacherExamSubject(value));
-      return isScienceTeacher ? [...new Set([...customKeys, ...scienceKeys])] : customKeys;
+      return isScienceTeacher ? [...new Set([...customKeys, ...scienceBlockedKeys])] : customKeys;
     }
-    if (isScienceTeacher) return scienceKeys;
-    if (['specialists','career','school-systems','school-activities-specialist','learning-resources','psychological','technical','science-lab-tech'].includes(group)) return [];
-    if (group === 'social' || normalizedSubject === 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' || normalizedSubject === 'الدراسات الاجتماعية') return ['الدراسات الاجتماعية','هذا وطني','التاريخ','الحضارة الإسلامية','الجغرافيا الاقتصادية'];
+    if (isScienceTeacher) return scienceBlockedKeys;
+    if (['specialists','career','school-systems','school-activities-specialist','learning-resources','psychological','technical','science-lab-tech','activities-individual-skills'].includes(group) ||
+        normalizedSubject === 'المهارات الفردية') return [];
+    if (group === 'social' || normalizedSubject === 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' || normalizedSubject === 'الدراسات الاجتماعية') return ['الدراسات الاجتماعية','هذا وطني','التاريخ','الحضارة الإسلامية','الجغرافيا','الجغرافيا الاقتصادية'];
     if (group === 'math' || normalizedSubject === 'الرياضيات') return ['الرياضيات','الرياضيات الأساسية','الرياضيات المتقدمة'];
     if (group === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية'];
     if (group === 'activities-it' || normalizedSubject === 'تقنية المعلومات') return ['تقنية المعلومات'];
@@ -1104,7 +1121,7 @@ function classifySchoolDepartment(raw) {
   if (/فني/.test(v)) return { groupId: 'technical', groupLabel: 'الفنيون', subject: 'فني' };
   if (/اخصائي|اختصاصي/.test(v)) return { groupId: 'specialists', groupLabel: 'أخصائيون آخرون', subject: 'أخصائي' };
   if (v.includes('شامل') && v.includes('علوم')) return { groupId: 'science-unclassified', groupLabel: 'معلمو العلوم — بحاجة لتحديد التخصص', subject: 'غير محدد (يلزم تحديد التخصص)' };
-  if (/علوم بيئي|بيئ/.test(v)) return { groupId: 'science-biology', groupLabel: 'معلمو الأحياء', subject: 'الأحياء' };
+  if (/علوم بيئي|بيئ/.test(v)) return { groupId: 'science-environmental', groupLabel: 'معلمو العلوم البيئية', subject: 'العلوم البيئية' };
   if (/فيزيا/.test(v)) return { groupId: 'science-physics', groupLabel: 'معلمو الفيزياء', subject: 'الفيزياء' };
   if (/كيميا/.test(v)) return { groupId: 'science-chemistry', groupLabel: 'معلمو الكيمياء', subject: 'الكيمياء' };
   if (/احياء/.test(v)) return { groupId: 'science-biology', groupLabel: 'معلمو الأحياء', subject: 'الأحياء' };
@@ -1114,6 +1131,7 @@ function classifySchoolDepartment(raw) {
   if (/علوم/.test(v)) return { groupId: 'science-unclassified', groupLabel: 'معلمو العلوم — بحاجة لتحديد التخصص', subject: 'غير محدد (يلزم تحديد التخصص)' };
   if (/دراس|وطني|تاريخ|جغراف|حضار/.test(v)) return { groupId: 'social', groupLabel: 'معلمو الدراسات الاجتماعية', subject: 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' };
   if (/رياضيات/.test(v)) return { groupId: 'math', groupLabel: 'معلمو الرياضيات', subject: 'الرياضيات' };
+  if (/مهارات فردي/.test(v)) return { groupId: 'activities-individual-skills', groupLabel: 'قسم المهارات الفردية', subject: 'المهارات الفردية' };
   if (/مهارات حياتي/.test(v)) return { groupId: 'activities-life-skills', groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية' };
   if (/رياضة/.test(v)) return { groupId: 'activities-sports', groupLabel: 'معلمو الرياضة المدرسية', subject: 'الرياضة المدرسية' };
   if (/فنون/.test(v)) return { groupId: 'activities-arts', groupLabel: 'معلمو الفنون التشكيلية', subject: 'الفنون التشكيلية' };
@@ -1128,9 +1146,9 @@ function getTeacherDirectorySubjectClassification(value) {
   if (!subject) return null;
   const classification = classifySchoolDepartment(subject);
   const explicitGroups = new Set([
-    'science-physics','science-chemistry','science-biology',
+    'science-physics','science-chemistry','science-biology','science-environmental',
     'social','math','english','arabic','islamic',
-    'activities-life-skills','activities-it','activities-sports',
+    'activities-life-skills','activities-individual-skills','activities-it','activities-sports',
     'activities-arts','activities-music'
   ]);
   return explicitGroups.has(classification.groupId) ? classification : null;
@@ -1141,7 +1159,8 @@ function getTeacherDirectoryGroups(list) {
   const scienceGroupLabels = {
     'science-physics': 'معلمو الفيزياء',
     'science-chemistry': 'معلمو الكيمياء',
-    'science-biology': 'معلمو الأحياء'
+    'science-biology': 'معلمو الأحياء',
+    'science-environmental': 'معلمو العلوم البيئية'
   };
   (list || []).forEach(teacher => {
     const subject = normalizeTeacherExamSubject(teacher.subject);
@@ -1157,9 +1176,6 @@ function getTeacherDirectoryGroups(list) {
     } else if (isLifeSkills) {
       id = 'activities-life-skills';
       label = 'معلمو المهارات الحياتية';
-    } else if (id === 'science-environmental') {
-      id = 'science-biology';
-      label = 'معلمو الأحياء';
     } else if (id === 'science') {
       const inferred = classifySchoolDepartment(teacher.subject);
       if (scienceGroupLabels[inferred.groupId]) {
@@ -1174,8 +1190,8 @@ function getTeacherDirectoryGroups(list) {
     groups.get(id).teachers.push(teacher);
   });
   const order = [
-    'science-physics','science-chemistry','science-biology','science-unclassified',
-    'english','math','arabic','islamic','social','activities-life-skills','activities-it',
+    'science-physics','science-chemistry','science-biology','science-environmental','science-unclassified',
+    'english','math','arabic','islamic','social','activities-life-skills','activities-individual-skills','activities-it',
     'activities-sports','activities-arts','activities-music','activities','career',
     'school-systems','school-activities-specialist','learning-resources','psychological',
     'specialists','science-lab-tech','technical','unclassified'
