@@ -25,6 +25,8 @@ const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
+const html = fs.readFileSync('exam-command.html', 'utf8');
+const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261214-timeline-committee-count-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
@@ -45,6 +47,13 @@ const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditi
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-release-rapid-save-4';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
+assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
+  'Derived-state hydration must support a lightweight startup path');
+assert.match(cloud, /recomputeDerivedState\(\{ skipReleaseOptimization: true \}\)/,
+  'Initial cloud boot must skip the expensive correction-release coverage search');
+assert.match(rules, /options\.skipRecommendationOptimization !== true[\s\S]*?const maximumIterations = Math\.min\(2,/,
+  'Correction-release optimization must be skippable at boot and have a bounded search');
+
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
   'Exam Control must use the versioned same-origin stylesheet URL');
 assert.equal((html.match(/<script[^>]+exam-command-core\.js[^>]*>/g) || []).length, 1,
