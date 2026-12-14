@@ -1389,8 +1389,11 @@ const ConstraintValidator = {
           t.nat !== c.inv1.nat && ['عماني', 'وافد'].includes(t.nat) &&
           t.nationalityNeedsReview !== true && t.classificationNeedsReview !== true &&
           t.subject && !String(t.subject).includes('يلزم تحديد التخصص') &&
+          teacherServesReleaseStage(t, c.stageId || c.grade) &&
+          !isCoreTeacherUnavailableOnDate(t, c.date) &&
           !this.isExcused(t, c.date) && !this.isSubjectConflict(t, c) &&
           !this.isGradingReleaseDay(t, c.date, releaseMap) &&
+          !isTeacherPinnedAsStandbyOnDate(t.id, c.date) &&
           !committees.some(other => other.uid !== c.uid && other.date === c.date &&
             (other.inv1?.id === t.id || other.inv2?.id === t.id))
         );
