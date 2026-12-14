@@ -455,8 +455,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const matrix = ExamOfficialPrintCenter.matrixHtml();
     const grade12Signature = ExamOfficialPrintCenter.signatureModel("2036/01/07", "grade12");
     const signature = ExamOfficialPrintCenter.signatureHtml("2036/01/07");
+    const grade11Exam = state.examSchedule.find(item => item.id === "official-g11-math");
+    state.g11ClassSettings["official-g11-math"]._mode = "all";
+    state.g11ClassSettings["official-g11-math"]["15"].subject = "الرياضيات المتقدمة";
+    state.g11ClassSettings["official-g11-math"]["16"].subject = "الرياضيات المتقدمة";
+    grade11Exam.subject = "الرياضيات الأساسية المتقدمة";
+    const uniformMathSubjects = ExamOfficialPrintCenter.timetableModel()
+      .filter(row => row.stageId === "grade11").map(row => row.subject);
     return {
       subjects: timetableModel.map(row => row.subject),
+      uniformMathSubjects,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       coreStandby: matrixModel.duties.get("id:official-print-1|2036/01/07")?.standby === true,
       grade12StandbyNames: grade12Signature.standby.map(item => item.name),
@@ -476,6 +484,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   });
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
+  expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
+  expect(result.uniformMathSubjects.every(subject => subject === "الرياضيات المتقدمة")).toBe(true);
+  expect(result.uniformMathSubjects).not.toContain("الرياضيات الأساسية المتقدمة");
   expect(result.classes).toContain("11/1");
   expect(result.classes).toContain("11/2");
   expect(result.timetableHasAdvanced).toBe(true);
