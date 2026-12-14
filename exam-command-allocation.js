@@ -107,7 +107,9 @@ const AllocationEngine = {
     // during an allocation run; only same-day occupancy changes.
     const isBaseEligibleForCommittee = (teacher, c) =>
       baseEligibilityByTeacher.get(teacher.id)?.get(c.uid) === true;
-    // Subject eligibility is a hard constraint; no cross-science fallback is permitted.
+    // Named science cross-cover is a controlled fallback: prefer ordinary
+    // eligible staff, and use physics/chemistry/biology cross-cover only when
+    // the ordinary pool cannot fill this seat. Environmental Science stays blocked.
     const isEligibleForCommittee = (teacher, c, excludeId = null) =>
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
@@ -156,8 +158,8 @@ const AllocationEngine = {
       // and no monitoring on the teacher's next-day correction release.
       const eligibleCandidates = pool.filter(t => isEligibleForCommittee(t, c, excludeId));
       if (eligibleCandidates.length === 0) return null;
-      // All candidates have already passed the hard subject restrictions.
-      const candidates = eligibleCandidates;
+      const ordinaryCandidates = eligibleCandidates.filter(t => !isExamCrossScienceFallbackCandidate(t, c));
+      const candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
       const pairedNationality = hasKnownNationality(pairedTeacher) ? pairedTeacher.nat : null;
 
       candidates.sort((a, b) => {
