@@ -158,7 +158,14 @@ assert.match(html, /hideMeta: true/, 'Daily reports must omit distribution versi
 assert.match(html, /daily-observer-second \{ border-top:1px dashed/, 'The second observer must be separated by a dashed line');
 assert.match(html, /function checkPrintAllowed\(\)\s*\{[\s\S]*?return true;\s*\}/, 'Printing must remain unconditionally available regardless of readiness or stale-plan status');
 assert.match(html, /function getPrintGateResults\(\)\s*\{[\s\S]*?return \[\];/, 'Legacy print-gate API must return no blocking gates');
-assert.doesNotMatch(html, /function checkPrintAllowed\([^)]*\)[\s\S]*?gate\.blocking === true/, 'No readiness gate may block print actions');
+const printAllowedStart = html.indexOf('function checkPrintAllowed()');
+const printAllowedEnd = html.indexOf('function executePrint(', printAllowedStart);
+const printAllowedSource = html.slice(printAllowedStart, printAllowedEnd);
+assert.ok(printAllowedStart >= 0 && printAllowedEnd > printAllowedStart &&
+  printAllowedSource.includes('return true;') &&
+  !printAllowedSource.includes('gate.blocking') &&
+  !printAllowedSource.includes('return false;'),
+  'The print action guard itself must never block report opening or printing');
 assert.match(html, /function executePrint\(mode, dailyDate = null\)/, 'Existing non-daily and timeline print actions must remain available');
 assert.ok(html.includes('<col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%">'), 'Daily sheet must keep the subject column compact and observers wide');
 assert.match(html, /direction:ltr; unicode-bidi:isolate/, 'Class code must preserve the grade-first visual order in RTL content');
