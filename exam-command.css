@@ -124,12 +124,18 @@ body {
     body.theme-light #btn-theme-toggle { background: rgba(15, 23, 42, 0.07); color: #0f172a; border-color: rgba(15, 23, 42, 0.14); }
     body.theme-light #btn-print-menu { background: rgba(15, 23, 42, 0.07); color: #0f172a; border-color: rgba(15, 23, 42, 0.14); }
 
-    /* Keep the destination shell visible immediately; prevent interaction until
-       the server confirms the viewer/admin session. No blocking transition page. */
+    /* Keep a compact destination shell visible while access is verified.
+       Hide every schedule/data panel until the server confirms the session. */
+    .exam-boot-inline-status { display: none; }
+    body.exam-booting .exam-boot-inline-status { display: block !important; }
     body.exam-booting > header,
     body.exam-booting > main { pointer-events: none !important; }
+    body.exam-booting > main > :not(#exam-admin-boot-status) { visibility: hidden !important; }
+    body.exam-booting > main > #exam-admin-boot-status { visibility: visible !important; }
     html:not(.exam-committees-viewer) #exam-viewer-root { display: none !important; }
     body.exam-booting #exam-viewer-root { pointer-events: none !important; }
+    body.exam-booting #exam-viewer-root > main { visibility: hidden !important; }
+    body.exam-booting #exam-viewer-root > header { visibility: visible !important; }
     body.exam-booting #exam-viewer-count,
     body.exam-booting #exam-viewer-summary-strip,
     body.exam-booting #exam-viewer-list,
