@@ -1367,7 +1367,9 @@
           assignments: state.assignments ? state.assignments.map(c => ({
             uid: c.uid,
             inv1Id: c.inv1 ? c.inv1.id : null,
-            inv2Id: c.inv2 ? c.inv2.id : null
+            inv2Id: c.inv2 ? c.inv2.id : null,
+            inv1Manual: c.inv1?.externalManual === true ? { ...c.inv1 } : null,
+            inv2Manual: c.inv2?.externalManual === true ? { ...c.inv2 } : null
           })) : null
         };
       },
@@ -1440,13 +1442,26 @@
             Object.values(parsed.g11Selection).every(items =>
               Array.isArray(items) && items.every(Number.isSafeInteger)));
         if (!validG11Selection) return false;
+        const validManualMonitor = (manual, id) => manual == null ||
+          (manual && typeof manual === 'object' && !Array.isArray(manual) &&
+            manual.externalManual === true &&
+            typeof manual.id === 'string' && /^external:[A-Za-z0-9:_-]{1,180}$/.test(manual.id) &&
+            manual.id === id &&
+            typeof manual.name === 'string' && manual.name.trim().length > 0 && manual.name.length <= 160 &&
+            (manual.nat == null || manual.nat === 'خارجي') &&
+            (manual.subject == null || (typeof manual.subject === 'string' && manual.subject.length <= 120)));
         const validAssignments = parsed.assignments == null ||
           (Array.isArray(parsed.assignments) && parsed.assignments.every(item =>
             item && typeof item === 'object' && !Array.isArray(item) &&
             typeof item.uid === 'string' && item.uid.trim() &&
             (item.inv1Id == null || typeof item.inv1Id === 'string') &&
-            (item.inv2Id == null || typeof item.inv2Id === 'string')));
+            (item.inv2Id == null || typeof item.inv2Id === 'string') &&
+            validManualMonitor(item.inv1Manual, item.inv1Id) &&
+            validManualMonitor(item.inv2Manual, item.inv2Id)));
         if (!validAssignments) return false;
+        const externalIds = (parsed.assignments || []).flatMap(item =>
+          [item.inv1Manual?.id, item.inv2Manual?.id].filter(Boolean));
+        if (new Set(externalIds).size !== externalIds.length) return false;
         const validGradingReleaseDecisions = parsed.gradingReleaseDecisions == null ||
           (typeof parsed.gradingReleaseDecisions === 'object' && !Array.isArray(parsed.gradingReleaseDecisions) &&
             Object.keys(parsed.gradingReleaseDecisions).length <= 2500 &&
@@ -1586,8 +1601,10 @@
             const s = savedByUid[c.uid];
             return {
               ...c,
-              inv1: s && s.inv1Id && tById[s.inv1Id] ? { ...tById[s.inv1Id] } : null,
-              inv2: s && s.inv2Id && tById[s.inv2Id] ? { ...tById[s.inv2Id] } : null
+              inv1: s?.inv1Manual ? { ...s.inv1Manual } :
+                (s && s.inv1Id && tById[s.inv1Id] ? { ...tById[s.inv1Id] } : null),
+              inv2: s?.inv2Manual ? { ...s.inv2Manual } :
+                (s && s.inv2Id && tById[s.inv2Id] ? { ...tById[s.inv2Id] } : null)
             };
           });
           recomputeDerivedState({ skipReleaseOptimization: options.skipReleaseOptimization === true });
