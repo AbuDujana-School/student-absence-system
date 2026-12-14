@@ -1543,7 +1543,8 @@
       const committees = state.assignments || [];
       refreshActiveStandbyPeriodKeys(committees.length ? committees : getActiveCommittees());
       const releasePlan = ConstraintValidator.buildReleaseMap(committees.length ? committees : getActiveCommittees());
-      state.releaseMap = releasePlan.releaseMap;
+      const releaseMap = releasePlan.releaseMap;
+      state.releaseMap = releaseMap;
       state.gradingReleaseSchedule = releasePlan.scheduleRows;
       state.gradingReleasePlanOk = releasePlan.ok === true;
       state.gradingReleaseUnresolved = releasePlan.unresolved || [];
