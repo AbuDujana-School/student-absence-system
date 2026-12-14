@@ -24,7 +24,7 @@ const distributionManager = fs.readFileSync('exam-command-distribution-manager.j
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261214-inline-auth-shell-3';
+const stylesheetHref = './exam-command.css?v=20261214-timeline-committee-count-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261214-science-eligibility-v2';
@@ -543,8 +543,8 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v188['\"]/,
-  'Service Worker shell cache must advance beyond mainline v180 for the merged manual correction-release feature');
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v189['\"]/,
+  'Service Worker shell cache must advance when versioned Exam Control assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
 assert.ok(assetsMatch[1].includes(stylesheetHref),
