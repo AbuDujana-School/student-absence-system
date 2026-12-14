@@ -1363,8 +1363,8 @@ const ConstraintValidator = {
         row.recommendedReleaseDate = date;
         row.recommendationReason = offset === 3
           ? 'الموعد الأساسي بعد ثلاثة أيام عمل'
-          : 'اقتراح ترحيل التفريغ إلى اليوم ' + (offset === 4 ? 'الرابع' : offset === 2 ? 'الثاني' : 'الأول') +
-            ' لتأمين التغطية؛ التاريخ المقترح ' + date + '، ويعتمده مدير النظام يدوياً.';
+          : 'اقتراح ترحيل التفريغ إلى ما بعد اكتمال ' + offset +
+            ' أيام عمل لتأمين التغطية؛ التاريخ المقترح ' + date + '، ويعتمده مدير النظام يدوياً.';
         if (current.score > 0) {
           row.recommendationWarning = 'بقي نقص تقديري بعد اختبار أفضل المواعيد: ' +
             current.missingMonitors + ' مقعد مراقبة و' + current.standbyMissing + ' احتياط.';
