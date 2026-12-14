@@ -1110,6 +1110,192 @@ const ConstraintValidator = {
       });
     });
 
+
+    // Recommend correction-release dates against the real 9–11 committee and
+    // standby demand. This is advisory only: releaseMap above still reflects
+    // the General Admin's saved decisions and is never silently overwritten.
+    const hasManualStandbyPins = Object.values(state.standbyManualByPeriod || {})
+      .some(ids => Array.isArray(ids) && ids.length > 0);
+    const hasManualCommitteeLocks = Object.keys(state.lockedCommittees || {}).length > 0;
+    const mayOptimizeRecommendations = Array.isArray(teacherRoster) && roster.length > 0 &&
+      source.length > 0 && (state.assignments == null || state.distributionDirty === true) &&
+      !hasManualStandbyPins && !hasManualCommitteeLocks;
+
+    if (mayOptimizeRecommendations) {
+      const manualRows = scheduleRows.filter(row => {
+        if (row.policyLocked || !validExamDate(row.examDate)) return false;
+        const saved = decisions[String(row.key)];
+        return saved?.status !== 'none';
+      });
+      const fixedRows = scheduleRows.filter(row =>
+        row.policyLocked && row.status === 'released' && validExamDate(row.releaseDate)
+      );
+      const offsets = new Map(manualRows.map(row => [String(row.key), 3]));
+      const workingDate = (row, offset) =>
+        getSchoolWorkingDayDate(row.examDate, offset).replace(/-/g, '/');
+
+      const buildRecommendationMap = plan => {
+        const map = {};
+        const add = (date, row) => {
+          if (!date) return;
+          if (!map[date]) map[date] = new Set();
+          (row.subjectMatchKeys || []).forEach(subjectKey => {
+            const normalized = normalizeKey(subjectKey);
+            if (normalized) map[date].add('__release__:' + row.groupId + '|' + row.stageId + '|' + normalized);
+          });
+        };
+        fixedRows.forEach(row => add(row.releaseDate, row));
+        manualRows.forEach(row => add(workingDate(row, plan.get(String(row.key)) || 3), row));
+        return map;
+      };
+
+      const evaluateRecommendationMap = map => {
+        const workingCommittees = source.map(item => ({ ...item, inv1: null, inv2: null }));
+        const statById = new Map(roster.map(teacher => [String(teacher.id), {
+          ...teacher,
+          hours: 0,
+          daysSet: new Set(),
+          maxDayIdx: -1,
+          afternoonCount: 0,
+          standbyDates: [],
+          standbyPeriods: [],
+          slots: []
+        }]));
+        let missingMonitors = 0;
+
+        const examDates = [...new Set(workingCommittees.map(item => String(item.date || '')))]
+          .filter(Boolean).sort();
+        const dayIndex = new Map(examDates.map((date, index) => [date, index]));
+
+        for (const date of examDates) {
+          const dayCommittees = workingCommittees.filter(item => String(item.date || '') === date);
+          const eligibleByCommittee = dayCommittees.map(committee =>
+            roster.filter(teacher =>
+              teacherServesReleaseStage(teacher, committee.stageId || committee.grade) &&
+              !isCoreTeacherUnavailableOnDate(teacher, date) &&
+              !ConstraintValidator.isExcused(teacher, date) &&
+              !ConstraintValidator.isSubjectConflict(teacher, committee) &&
+              !ConstraintValidator.isGradingReleaseDay(teacher, date, map) &&
+              !isTeacherPinnedAsStandbyOnDate(teacher.id, date)
+            )
+          );
+
+          // Maximum bipartite matching: one person can occupy only one seat
+          // on a date; each committee contributes exactly two seats.
+          const seatCount = dayCommittees.length * 2;
+          const seatOwner = Array(seatCount).fill(-1);
+          const teacherSeat = Array(roster.length).fill(-1);
+          const eligibleMatrix = roster.map(teacher =>
+            eligibleByCommittee.map(list => list.some(item => String(item.id) === String(teacher.id)))
+          );
+          const order = roster.map((teacher, index) => index).sort((a, b) =>
+            eligibleMatrix[a].filter(Boolean).length - eligibleMatrix[b].filter(Boolean).length ||
+            String(roster[a].id).localeCompare(String(roster[b].id))
+          );
+          const augment = (teacherIndex, seenSeats) => {
+            for (let seat = 0; seat < seatCount; seat++) {
+              const committeeIndex = Math.floor(seat / 2);
+              if (!eligibleMatrix[teacherIndex][committeeIndex] || seenSeats.has(seat)) continue;
+              seenSeats.add(seat);
+              const currentOwner = seatOwner[seat];
+              if (currentOwner < 0 || augment(currentOwner, seenSeats)) {
+                seatOwner[seat] = teacherIndex;
+                teacherSeat[teacherIndex] = seat;
+                return true;
+              }
+            }
+            return false;
+          };
+          let matched = 0;
+          order.forEach(index => {
+            if (augment(index, new Set())) matched++;
+          });
+          missingMonitors += Math.max(0, seatCount - matched);
+
+          seatOwner.forEach((teacherIndex, seat) => {
+            if (teacherIndex < 0) return;
+            const committeeIndex = Math.floor(seat / 2);
+            const committee = dayCommittees[committeeIndex];
+            const originalIndex = workingCommittees.findIndex(item => item.uid === committee.uid);
+            const teacher = roster[teacherIndex];
+            const assignment = { id: teacher.id, name: teacher.name, nat: teacher.nat, subject: teacher.subject };
+            if (seat % 2 === 0) workingCommittees[originalIndex].inv1 = assignment;
+            else workingCommittees[originalIndex].inv2 = assignment;
+
+            const stats = statById.get(String(teacher.id));
+            if (stats) {
+              stats.hours += Number(committee.hours) || 0;
+              stats.daysSet.add(date);
+              stats.maxDayIdx = Math.max(stats.maxDayIdx, dayIndex.get(date) ?? -1);
+              if ((Number(committee.startMin) || 0) >= 600) stats.afternoonCount++;
+              stats.slots.push(workingCommittees[originalIndex]);
+            }
+          });
+        }
+
+        const standby = buildStandbyPlan(workingCommittees, [...statById.values()], map);
+        const standbyMissing = (standby.shortages || []).reduce((sum, item) =>
+          sum + Math.max(0, Number(item.missing) || 0), 0);
+        const standbyIssues = (standby.shortages || []).reduce((sum, item) =>
+          sum + (Array.isArray(item.issues) ? item.issues.length : 0), 0);
+        return {
+          score: missingMonitors * 1000000 + standbyMissing * 10000 + standbyIssues * 1000,
+          missingMonitors,
+          standbyMissing,
+          standbyIssues
+        };
+      };
+
+      let current = evaluateRecommendationMap(buildRecommendationMap(offsets));
+      let iterations = 0;
+      const maximumIterations = Math.max(1, manualRows.length * 3);
+      while (current.score > 0 && iterations < maximumIterations) {
+        iterations++;
+        let best = null;
+        for (const row of manualRows) {
+          const key = String(row.key);
+          const currentOffset = offsets.get(key) || 3;
+          for (const candidateOffset of [4, 2, 1]) {
+            if (candidateOffset === currentOffset) continue;
+            const candidateOffsets = new Map(offsets);
+            candidateOffsets.set(key, candidateOffset);
+            const metrics = evaluateRecommendationMap(buildRecommendationMap(candidateOffsets));
+            const preference = candidateOffset === 4 ? 0 : candidateOffset === 2 ? 1 : 2;
+            if (metrics.score < current.score &&
+                (!best || metrics.score < best.metrics.score ||
+                  (metrics.score === best.metrics.score && preference < best.preference))) {
+              best = { key, candidateOffset, metrics, preference };
+            }
+          }
+        }
+        if (!best) break;
+        offsets.set(best.key, best.candidateOffset);
+        current = best.metrics;
+      }
+
+      manualRows.forEach(row => {
+        const offset = offsets.get(String(row.key)) || 3;
+        const date = workingDate(row, offset);
+        row.recommendedReleaseOffset = offset;
+        row.recommendedReleaseDate = date;
+        row.recommendationReason = offset === 3
+          ? 'الموعد الأساسي بعد ثلاثة أيام عمل'
+          : 'اقتراح ترحيل التفريغ إلى اليوم ' + (offset === 4 ? 'الرابع' : offset === 2 ? 'الثاني' : 'الأول') +
+            ' لتأمين التغطية؛ التاريخ المقترح ' + date;
+        if (current.score > 0) {
+          row.recommendationWarning = 'بقي نقص تقديري بعد اختبار أفضل المواعيد: ' +
+            current.missingMonitors + ' مقعد مراقبة و' + current.standbyMissing + ' احتياط.';
+        }
+      });
+    } else {
+      scheduleRows.forEach(row => {
+        if (row.policyLocked || !validExamDate(row.examDate)) return;
+        row.recommendedReleaseOffset = 3;
+        row.recommendedReleaseDate = getSchoolWorkingDayDate(row.examDate, 3).replace(/-/g, '/');
+        row.recommendationReason = 'الموعد الأساسي بعد ثلاثة أيام عمل؛ لم يُجرَ تحسين آلي بسبب وجود تثبيتات يدوية أو توزيع محفوظ.';
+      });
+    }
+
     const stageOrder = new Map((state.examStages || []).map((stage, index) => [
       String(stage.id), Number.isFinite(Number(stage.sortOrder)) ? Number(stage.sortOrder) : index
     ]));
