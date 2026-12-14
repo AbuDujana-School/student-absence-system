@@ -1,5 +1,5 @@
 // 2026-12-14: preserve the manual correction-release UI and refresh the shell for standby eligibility correction and manual release.
-const CACHE_NAME = 'abudujana-app-v183';
+const CACHE_NAME = 'abudujana-app-v184';
 const APP_SHELL = [
   './',
   './index.html',
@@ -23,9 +23,9 @@ const STARTUP_ASSETS = [
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261214-modal-layer-1',
-  './exam-command-core.js?v=20261214-stage-scope-snapshot-1',
+  './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261214-standby-eligibility-scope-2',
+  './exam-command-rules.js?v=20261214-science-release-groups-1',
   './exam-command-viewer.js?v=20261212-viewer-theme-1',
   './exam-command-reports.js?v=20261213-grade12-print-3',
   './exam-command-general-reports.js?v=20261213-general-reports-7',
@@ -40,7 +40,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1',
   './exam-command-distribution-manager.js?v=20261214-manual-release-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v105';
+const RUNTIME_CACHE = 'abudujana-static-v106';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
