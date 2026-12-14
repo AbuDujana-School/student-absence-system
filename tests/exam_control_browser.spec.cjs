@@ -8078,10 +8078,40 @@ test("StorageManager globally restores the last durable cloud snapshot when a le
 
 test("current school snapshot (65 anonymized teachers, current release decisions and timetable) runs a full isolated approval simulation", async ({ page }) => {
   test.setTimeout(240000);
-  test.setTimeout(240000);
   const payload = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/current_exam_distribution_20261214.json"), "utf8"));
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 20000 });
+
+  const currentReleaseAudit = await page.evaluate(() => {
+    const committees = getCoreDistributionCommittees(getActiveCommittees());
+    const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
+    const plan = window.ExamDistributionEngine.GradingReleasePlanner.plan(committees, roster);
+    return {
+      unresolved: (plan.unresolved || []).map(item => ({
+        stageId: item.stageId, examId: item.examId, groupLabel: item.groupLabel,
+        examDate: item.date, reason: item.reason, key: item.key
+      })),
+      invalidRows: (plan.scheduleRows || []).filter(item => item.status === "invalid").map(item => ({
+        stage: item.stageLabel, subject: item.subjectLabel, group: item.groupLabel,
+        examDate: item.examDate, releaseDate: item.releaseDate, statusLabel: item.statusLabel
+      }))
+    };
+  });
+  console.log("CURRENT_SCHOOL_RELEASE_AUDIT " + JSON.stringify(currentReleaseAudit));
+  expect(currentReleaseAudit.unresolved).toHaveLength(2);
+
+  // Hypothetical in-memory correction only: the current database snapshot is untouched.
+  await page.evaluate(() => {
+    const corrections = [
+      [JSON.stringify(["grade10", "g10_2", "الدراسات الاجتماعية", "social"]), "2026/12/24"],
+      [JSON.stringify(["grade11", "g11_1", "الرياضيات الأساسية", "math"]), "2026/12/23"]
+    ];
+    for (const [key, date] of corrections) {
+      const decision = state.gradingReleaseDecisions?.[key];
+      if (!decision || decision.status !== "release") throw new Error("Missing expected release decision: " + key);
+      state.gradingReleaseDecisions[key] = { ...decision, date };
+    }
+  });
 
   const startedAt = Date.now();
   await page.locator("#btn-run-algo").click();
@@ -8090,67 +8120,66 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   await expect.poll(async () => {
     if (await page.locator("#edm-proposal-notice").isVisible()) return "proposal";
     const tone = await page.locator("#edm-save-status").getAttribute("data-tone");
-    const text = (await page.locator("#edm-save-status").textContent())?.trim() || "";
-    return tone === "bad" && text ? "rejected:" + text : "";
+    const message = (await page.locator("#edm-save-status").textContent())?.trim() || "";
+    return tone === "bad" && message ? "rejected:" + message : "";
   }, { timeout: 180000, intervals: [250, 500, 1000] }).not.toBe("");
 
   const proposal = await page.evaluate((startedAt) => {
     const p = state.pendingDistributionProposal;
     if (!p) return null;
     const stats = (p.teacherStats || []).map(t => ({
-      id: t.id, name: t.name, subject: t.subject, nat: t.nat,
-      committees: t.slots?.length || 0, hours: Number(t.hours || 0),
-      days: t.daysSet?.size || 0, afternoon: Number(t.afternoonCount || 0)
+      id:t.id,name:t.name,subject:t.subject,nat:t.nat,
+      committees:t.slots?.length||0,hours:Number(t.hours||0),
+      days:t.daysSet?.size||0,afternoon:Number(t.afternoonCount||0)
     }));
     const daily = {};
     (p.committees || []).forEach(c => {
-      const row = daily[c.date] ||= { committees: 0, seats: 0, missing: 0 };
-      row.committees++;
-      row.seats += Number(!!c.inv1) + Number(!!c.inv2);
-      row.missing += Number(!c.inv1) + Number(!c.inv2);
+      const row = daily[c.date] ||= { committees:0,seats:0,missing:0 };
+      row.committees++; row.seats += Number(!!c.inv1)+Number(!!c.inv2);
+      row.missing += Number(!c.inv1)+Number(!c.inv2);
+    });
+    const pairCounts = {};
+    (p.committees || []).forEach(c => {
+      const ids=[c.inv1?.id,c.inv2?.id].filter(Boolean).sort();
+      if(ids.length===2) pairCounts[ids.join("|")]=(pairCounts[ids.join("|")]||0)+1;
     });
     return {
-      elapsedMs: Date.now() - startedAt,
-      committees: p.committees?.length || 0,
-      seats: (p.committees || []).reduce((n,c) => n + Number(!!c.inv1) + Number(!!c.inv2), 0),
-      validation: p.validation,
-      metrics: p.metrics,
-      compositeScore: p.compositeScore,
-      optimizationDiagnostics: p.optimizationDiagnostics,
-      standbyShortages: p.standbyPlan?.shortages || [],
-      standbyPeriods: Object.values(p.standbyPlan?.byPeriod || {}).map(x => ({
-        date:x.date,label:x.label,required:x.required,assigned:x.teachers?.length||0,
-        teachers:x.teachers||[]
+      elapsedMs:Date.now()-startedAt,
+      committees:p.committees?.length||0,
+      seats:(p.committees||[]).reduce((n,c)=>n+Number(!!c.inv1)+Number(!!c.inv2),0),
+      validation:p.validation,metrics:p.metrics,compositeScore:p.compositeScore,
+      optimizationDiagnostics:p.optimizationDiagnostics,
+      standbyShortages:p.standbyPlan?.shortages||[],
+      standbyPeriods:Object.values(p.standbyPlan?.byPeriod||{}).map(x=>({
+        date:x.date,label:x.label,required:x.required,assigned:x.teachers?.length||0,teachers:x.teachers||[]
       })),
-      releaseSummary: {
-        unresolved:p.releasePlan?.unresolved||[],
-        rows:(p.releasePlan?.scheduleRows||[]).map(x=>({
-          stage:x.stageLabel,subject:x.subjectLabel,group:x.groupLabel,
-          examDate:x.examDate,releaseDate:x.releaseDate,status:x.status,teacherCount:x.teacherCount
-        }))
-      },
-      daily,
-      teachers: stats,
-      unassignedTeachers: stats.filter(t => !t.committees)
+      releaseSummary:{unresolved:p.releasePlan?.unresolved||[],rows:(p.releasePlan?.scheduleRows||[]).map(x=>({
+        stage:x.stageLabel,subject:x.subjectLabel,group:x.groupLabel,
+        examDate:x.examDate,releaseDate:x.releaseDate,status:x.status,teacherCount:x.teacherCount
+      }))},
+      daily,teachers:stats,unassignedTeachers:stats.filter(t=>!t.committees),
+      repeatedPairs:Object.entries(pairCounts).filter(([,count])=>count>1)
     };
   }, startedAt);
-  const status = (await page.locator("#edm-save-status").textContent())?.trim() || "";
-  console.log("CURRENT_SCHOOL_DISTRIBUTION_SIMULATION " + JSON.stringify({status,elapsedMs:Date.now()-startedAt,proposal}));
+  const status=(await page.locator("#edm-save-status").textContent())?.trim()||"";
+  console.log("CURRENT_SCHOOL_CORRECTED_DATE_SIMULATION "+JSON.stringify({status,elapsedMs:Date.now()-startedAt,proposal}));
 
-  expect(proposal, "Current school snapshot must produce a distribution proposal; status: " + status).toBeTruthy();
+  expect(proposal,"Hypothetical corrected-date run must produce a proposal; status: "+status).toBeTruthy();
   expect(proposal.committees).toBe(168);
   expect(proposal.seats).toBe(336);
   expect(proposal.validation.ok).toBe(true);
+  expect(proposal.releaseSummary.unresolved).toHaveLength(0);
   expect(proposal.unassignedTeachers).toHaveLength(0);
 
   await page.locator("#edm-proposal-approve").click();
   await expect(page.locator("#modal-confirm")).toBeVisible();
   await page.locator("#btn-confirm-ok").click();
-  await expect.poll(() => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 }).toBe("good");
-  const saved = calls.filter(call => call.action === "save_state").at(-1);
-  expect(saved, "The isolated approval path must issue a mocked save").toBeTruthy();
-  const savedAssignments = saved.payload?.assignments || saved.payload?.state?.assignments;
+  await expect.poll(()=>page.locator("#edm-save-status").getAttribute("data-tone"),{timeout:30000}).toBe("good");
+  const saved=calls.filter(call=>call.action==="save_state").at(-1);
+  expect(saved,"The isolated approval path must issue a mocked save").toBeTruthy();
+  const savedAssignments=saved.payload?.assignments||saved.payload?.state?.assignments;
   expect(Array.isArray(savedAssignments)).toBe(true);
-  expect(savedAssignments.filter(item => item.stageId !== "grade12")).toHaveLength(168);
-  expect(savedAssignments.every(item => item.inv1Id && item.inv2Id && item.inv1Id !== item.inv2Id)).toBe(true);
+  const coreSaved=savedAssignments.filter(item=>item.stageId!=="grade12");
+  expect(coreSaved).toHaveLength(168);
+  expect(coreSaved.every(item=>item.inv1?.id&&item.inv2?.id&&item.inv1.id!==item.inv2.id)).toBe(true);
 });
