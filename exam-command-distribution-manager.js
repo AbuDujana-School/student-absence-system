@@ -655,10 +655,23 @@
         saving = true;
         renderManager();
         setStatus('جارٍ التحقق النهائي والاعتماد...', 'busy');
-        const result = await approveExamDistributionProposal();
-        saving = false;
-        renderAll();
-        renderManager();
+        let result = null;
+        let approvalError = null;
+        try {
+          result = await approveExamDistributionProposal();
+        } catch (error) {
+          approvalError = error;
+        } finally {
+          saving = false;
+          renderAll();
+          renderManager();
+        }
+        if (approvalError) {
+          const message = approvalError.message || 'تعذر اعتماد التوزيع بسبب خطأ غير متوقع.';
+          setStatus(message, 'bad');
+          showToast(message, 'error');
+          return;
+        }
         if (result?.ok) {
           setStatus('تم اعتماد التوزيع وحفظه سحابياً.', 'good');
         } else {
