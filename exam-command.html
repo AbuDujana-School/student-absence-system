@@ -2786,8 +2786,9 @@
         { name: 'محمد العبيد', nat: 'وافد', subject: 'الفيزياء', group: 'science-physics', label: 'معلمو الفيزياء' }
       ];
       const roster = [...(state.teachers.omani || []), ...(state.teachers.expat || [])];
-      // A real school directory is large; keep isolated/fixture rosters untouched.
-      if (roster.length < 50) return;
+      // Apply only to a populated school roster that still has the legacy science
+      // department. Small isolated browser fixtures and non-science directories remain untouched.
+      if (roster.length < 50 || roster.filter(teacher => teacher.directoryGroup === 'science').length < 6) return;
       const usedIds = new Set(roster.map(teacher => String(teacher.id || '')));
       let changed = false;
       requested.forEach(spec => {
