@@ -214,7 +214,7 @@ assert.ok(html.includes("directoryGroupLabel: safeClassification.groupLabel"), '
 assert.ok(html.includes("groupId: 'career'") && html.includes("groupId: 'school-systems'") && html.includes("groupId: 'science-lab-tech'"), 'Career guidance, school systems and science lab technicians must be classified separately');
 assert.ok(html.includes('id="bulk-omani"') && html.includes('id="bulk-expat"'), 'Separate nationality entry areas must remain available');
 assert.ok(["groupId: 'science-physics'","groupId: 'science-chemistry'","groupId: 'science-biology'","groupId: 'science-environmental'","groupId: 'science-unclassified'","groupId: 'social'","groupId: 'math'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'activities-sports'"].every(value => html.includes(value)), 'Each science specialty, social studies, mathematics and activity department must have a distinct safe group');
-assert.ok(html.includes("/إدار|ادار|admin/.test(v)"), 'Administration staff must be excluded from invigilation import');
+assert.ok(html.includes("/ادار|admin/.test(v)"), 'Administration staff must be excluded from invigilation import after Arabic token normalization');
 assert.ok(html.includes("(test|تست)"), 'Test accounts must be excluded from the school directory import');
 assert.ok(html.includes("getBlockedKeys(subject, directoryGroup)"), 'Subject restrictions must use the imported department group');
 for (const blockedSubject of ['هذا وطني','الحضارة الإسلامية','الرياضيات الأساسية','الرياضيات المتقدمة','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية','المهارات الحياتية']) {
