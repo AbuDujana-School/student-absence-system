@@ -8092,7 +8092,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
     return tone === "bad" && text ? "rejected:" + text : "";
   }, { timeout: 180000, intervals: [250, 500, 1000] }).not.toBe("");
 
-  const proposal = await page.evaluate(() => {
+  const proposal = await page.evaluate((startedAt) => {
     const p = state.pendingDistributionProposal;
     if (!p) return null;
     const stats = (p.teacherStats || []).map(t => ({
@@ -8131,7 +8131,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
       teachers: stats,
       unassignedTeachers: stats.filter(t => !t.committees)
     };
-  });
+  }, startedAt);
   const status = (await page.locator("#edm-save-status").textContent())?.trim() || "";
   console.log("CURRENT_SCHOOL_DISTRIBUTION_SIMULATION " + JSON.stringify({status,proposal}));
 
