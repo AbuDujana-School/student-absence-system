@@ -3361,55 +3361,70 @@ test("Arabic subject teachers are prioritized as standby when all three grades s
 });
 
 
-test("all science teachers are excluded from every science-family exam without cross-science fallback", async ({ page }) => {
+test("physics, chemistry and biology cross-cover each other but never environmental science or their own subject", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
-    const committee = {
-      uid: "science-fallback-c1", date: "2038/05/01", day: "الأحد",
-      stageId: "grade9", grade: "تاسع", committeeNum: 1,
-      start: "08:00", end: "10:00", startMin: 480, endMin: 600,
-      hours: 2, periodId: "1", subject: "الفيزياء", subjKeys: ["الفيزياء"]
-    };
+    const makeCommittee = (subject, uid) => ({
+      uid, date: "2038/05/01", day: "الأحد", stageId: "grade9", grade: "تاسع",
+      committeeNum: 1, start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      hours: 2, periodId: "1", subject, subjKeys: [subject]
+    });
     const makeTeacher = (id, subject, directoryGroup, nat) => ({
-      id, name: id, nat, subject, directoryGroup,
-      stageIds: ["grade9"], excludedDates: []
+      id, name: id, nat, subject, directoryGroup, stageIds: ["grade9"], excludedDates: []
     });
     const physics = makeTeacher("physics-own", "الفيزياء", "science-physics", "عماني");
     const chemistry = makeTeacher("chemistry-cross", "الكيمياء", "science-chemistry", "وافد");
     const biology = makeTeacher("biology-cross", "الأحياء", "science-biology", "عماني");
     const environment = makeTeacher("environment-cross", "العلوم البيئية", "science-environmental", "وافد");
-    const generalA = makeTeacher("general-a", "أخصائي", "specialists", "عماني");
-    const generalB = makeTeacher("general-b", "أخصائي", "specialists", "وافد");
-    const run = teachers => {
-      state.examStages = [
-        { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 }
-      ];
-      state.examSchedule = [];
-      state.lockedCommittees = {};
-      state.standbyManualByPeriod = {};
-      refreshActiveStandbyPeriodKeys([committee]);
-      return AllocationEngine.runStrategy([committee], teachers, {}, "date_asc");
+    const matrix = {
+      physics: {
+        own: ConstraintValidator.isSubjectConflict(physics, makeCommittee("الفيزياء", "p-own")),
+        chemistry: ConstraintValidator.isSubjectConflict(chemistry, makeCommittee("الفيزياء", "p-chem")),
+        biology: ConstraintValidator.isSubjectConflict(biology, makeCommittee("الفيزياء", "p-bio")),
+        environment: ConstraintValidator.isSubjectConflict(environment, makeCommittee("الفيزياء", "p-env"))
+      },
+      chemistry: {
+        own: ConstraintValidator.isSubjectConflict(chemistry, makeCommittee("الكيمياء", "c-own")),
+        physics: ConstraintValidator.isSubjectConflict(physics, makeCommittee("الكيمياء", "c-phys")),
+        biology: ConstraintValidator.isSubjectConflict(biology, makeCommittee("الكيمياء", "c-bio")),
+        environment: ConstraintValidator.isSubjectConflict(environment, makeCommittee("الكيمياء", "c-env"))
+      },
+      biology: {
+        own: ConstraintValidator.isSubjectConflict(biology, makeCommittee("الأحياء", "b-own")),
+        physics: ConstraintValidator.isSubjectConflict(physics, makeCommittee("الأحياء", "b-phys")),
+        chemistry: ConstraintValidator.isSubjectConflict(chemistry, makeCommittee("الأحياء", "b-chem")),
+        environment: ConstraintValidator.isSubjectConflict(environment, makeCommittee("الأحياء", "b-env"))
+      }
     };
-    const ordinary = run([physics, chemistry, biology, environment, generalA, generalB]);
-    const emergency = run([physics, chemistry, biology, environment, generalA]);
+    const physicsExam = makeCommittee("الفيزياء", "physics-cross-fallback");
+    const environmentalExam = makeCommittee("العلوم البيئية", "environment-no-science");
+    state.examStages = [{ id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 }];
+    state.examSchedule = [];
+    state.lockedCommittees = {};
+    state.standbyManualByPeriod = {};
+    refreshActiveStandbyPeriodKeys([physicsExam, environmentalExam]);
+    const crossCover = AllocationEngine.runStrategy([physicsExam], [physics, chemistry, biology], {}, "date_asc");
+    const environmental = AllocationEngine.runStrategy([environmentalExam], [physics, chemistry, biology], {}, "date_asc");
     return {
-      ordinaryOk: ordinary.ok,
-      ordinarySubjects: ordinary.ok ? [ordinary.committees[0].inv1.subject, ordinary.committees[0].inv2.subject] : [],
-      ordinaryValidation: ordinary.ok ? ordinary.validation.violations : [ordinary.error],
-      emergencyOk: emergency.ok,
-      emergencySubjects: emergency.ok ? [emergency.committees[0].inv1.subject, emergency.committees[0].inv2.subject] : [],
-      emergencyValidation: emergency.ok ? emergency.validation.violations : [emergency.error],
-      scienceBlockedKeys: ConstraintValidator.getBlockedKeys("الكيمياء", "science-chemistry")
+      matrix,
+      crossCoverOk: crossCover.ok,
+      crossCoverSubjects: crossCover.ok ? [crossCover.committees[0].inv1.subject, crossCover.committees[0].inv2.subject] : [],
+      environmentalOk: environmental.ok,
+      environmentalError: environmental.ok ? "" : environmental.error
     };
   });
-  expect(result.ordinaryOk, result.ordinaryValidation.join("؛ ")).toBe(true);
-  expect(result.ordinarySubjects).toEqual(["أخصائي", "أخصائي"]);
-  expect(result.ordinaryValidation).toEqual([]);
-  expect(result.emergencyOk).toBe(false);
-  expect(result.emergencySubjects).toEqual([]);
-  expect(result.emergencyValidation.join("؛ ")).toContain("تعذر توفير مراقب");
-  expect(result.scienceBlockedKeys).toEqual(["العلوم", "الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية"]);
+  for (const subject of ["physics", "chemistry", "biology"]) {
+    expect(result.matrix[subject].own).toBe(true);
+    expect(result.matrix[subject].environment).toBe(true);
+    for (const other of ["physics", "chemistry", "biology"]) {
+      if (other !== subject) expect(result.matrix[subject][other]).toBe(false);
+    }
+  }
+  expect(result.crossCoverOk).toBe(true);
+  expect(result.crossCoverSubjects).toEqual(["الكيمياء", "الأحياء"]);
+  expect(result.environmentalOk).toBe(false);
+  expect(result.environmentalError).toContain("تعذر توفير مراقب");
 });
 
 test("environmental science correction release follows the same-stage chemistry date for the biology department only", async ({ page }) => {
