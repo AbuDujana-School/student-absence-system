@@ -2212,6 +2212,20 @@
       if (!state.teacherDirectorySubjectOverrides[nextKey]) state.teacherDirectorySubjectOverrides[nextKey] = savedSubject;
     }
 
+    function applyTeacherDirectorySubjectOverride(teacher) {
+      const nameKey = normalizeTeacherDirectoryName(teacher?.name);
+      if (!nameKey) return;
+      const typedSubject = getTeacherDirectorySubjectClassification(teacher?.subject);
+      const savedSubject = getTeacherDirectorySubjectClassification(state.teacherDirectorySubjectOverrides?.[nameKey]);
+      const chosen = typedSubject || savedSubject;
+      if (!chosen) return;
+      teacher.subject = chosen.subject;
+      teacher.directoryGroup = chosen.groupId;
+      teacher.directoryGroupLabel = chosen.groupLabel;
+      teacher.classificationNeedsReview = false;
+      state.teacherDirectorySubjectOverrides[nameKey] = chosen.subject;
+    }
+
     function setTeacherDirectorySaveStatus(message, tone = 'neutral') {
       const status = document.getElementById('teacher-directory-save-status');
       if (!status) return;
@@ -3564,6 +3578,7 @@
           state.lockedCommittees = {};
         }
         items.forEach(t => {
+          applyTeacherDirectorySubjectOverride(t);
           (t.nat === 'وافد' ? state.teachers.expat : state.teachers.omani).push(t);
           rememberTeacherDirectorySubjectOverride(t);
         });
