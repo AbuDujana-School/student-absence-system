@@ -449,6 +449,7 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
     dailyStates.forEach(periodState => {
       const { group, eligible, eligibleById, pinnedIds, chosen, issues } = periodState;
       const required = group.requiredStandby;
+      const assignedIds = assignedByDate.get(group.date) || new Set();
       const remainingPinnedIds = pinnedIds.filter(id => !assignedIds.has(id));
       if (remainingPinnedIds.length > required) issues.push('عدد الاحتياط المثبت يدويًا المتبقي يتجاوز المطلوب لهذه الفترة');
       const assign = (teacher, pinned = false) => {
