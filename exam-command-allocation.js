@@ -647,15 +647,30 @@ const AllocationEngine = {
         const currentStats = current && teacherMap[current.id];
         if (!currentStats || currentStats.slots.length <= 1 || isMonitorSeatPinned(c, slotKey)) return false;
 
-        const eligible = allTeachers.filter(candidate =>
-          candidate.id !== current.id &&
-          candidate.id !== partner.id &&
-          hasKnownNationality(candidate) &&
-          candidate.nat !== partner.nat &&
-          isBaseEligibleForCommittee(candidate, c) &&
-          !hasSameDay(teacherMap[candidate.id], c) &&
-          !isTeacherPinnedAsStandbyOnDate(candidate.id, c.date)
-        );
+        const currentHours = currentStats.hours;
+        const candidateHourSpread = values => {
+          const totals = values.map(value => value.hours);
+          return Math.max(...totals) - Math.min(...totals);
+        };
+        const beforeSpread = candidateHourSpread(Object.values(teacherMap));
+        const eligible = allTeachers.filter(candidate => {
+          if (candidate.id === current.id || candidate.id === partner.id ||
+              !hasKnownNationality(candidate) || candidate.nat === partner.nat ||
+              !isBaseEligibleForCommittee(candidate, c) ||
+              hasSameDay(teacherMap[candidate.id], c) ||
+              isTeacherPinnedAsStandbyOnDate(candidate.id, c.date)) return false;
+          const candidateStats = teacherMap[candidate.id];
+          if (!candidateStats) return false;
+          // Nationality repair must never worsen the workload spread. Moving a
+          // seat from a teacher with only slightly more hours can otherwise
+          // create a new underloaded teacher and fail the fairness invariant.
+          const projected = Object.values(teacherMap).map(stats => ({
+            hours: stats.hours +
+              (stats === currentStats ? -c.hours : 0) +
+              (stats === candidateStats ? c.hours : 0)
+          }));
+          return candidateHourSpread(projected) <= beforeSpread;
+        });
         const ordinary = eligible.filter(candidate => !isExamCrossScienceFallbackCandidate(candidate, c));
         const pool = ordinary.length ? ordinary : eligible;
         pool.sort((a, b) => {
