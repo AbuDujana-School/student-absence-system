@@ -551,7 +551,13 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
     });
     additionalByDate[date]=[...dateAdditional.values()];
   });
-  return { byPeriod, byDate, requirementByDate, shortages, additionalByPeriod, additionalByDate, ok:shortages.length===0 };
+  return {
+    byPeriod, byDate, requirementByDate, shortages, additionalByPeriod, additionalByDate,
+    // Keep strict completeness separate from operational acceptability. A period
+    // with one or two eligible reserves is usable but must remain visibly short.
+    ok: shortages.length === 0,
+    acceptable: shortages.every(item => Number(item.assigned || 0) >= 1 && !(item.issues || []).length)
+  };
 }
 
 function computePeakDailyCommitteeCount(committees) {
