@@ -556,7 +556,7 @@
         })();
       const workingDayOffset = row.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
       if (!validDate || !Number.isInteger(workingDayOffset) ||
-          workingDayOffset < 3 || workingDayOffset > 10) {
+          workingDayOffset < 3 || workingDayOffset > 30) {
         showToast('حدد يوم التفريغ بنفسك بعد اكتمال ثلاثة أيام عمل على الأقل من الاختبار (الأحد إلى الخميس)، ويمكن تأجيله عند الحاجة.', 'warning');
         return;
       }
