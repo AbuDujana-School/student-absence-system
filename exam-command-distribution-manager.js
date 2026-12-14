@@ -333,6 +333,8 @@
       const storedDate = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
       const policyLocked = row.policyLocked === true;
       const canEditRow = canEdit && !policyLocked;
+      const expectedReleaseDate = !policyLocked && row.examDate
+        ? getSchoolWorkingDayDate(row.examDate, 3) : '';
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(String(row.key));
       const releaseDateInput = hasPendingDate ? String(pendingReleaseDateEdits.get(String(row.key)) || '') : storedDate;
       const tone = row.status === 'released' ? 'released' :
@@ -344,7 +346,8 @@
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
         '<td class="edm-release-date-cell">' + esc(row.examDateLabel || row.examDate || '—') + '</td>' +
         '<td><input type="date" data-edm-release-date value="' + esc(releaseDateInput) + '"' +
-          (row.examDate ? ' min="' + esc(nextDateInput(row.examDate)) + '"' : '') +
+          (row.examDate ? ' min="' + esc(expectedReleaseDate || nextDateInput(row.examDate)) + '"' : '') +
+          (expectedReleaseDate ? ' max="' + esc(expectedReleaseDate) + '"' : '') +
           (canEditRow ? '' : ' disabled') + (policyLocked ? ' title="' + esc(row.policyReason || row.statusLabel || 'قرار ثابت') + '"' : '') +
           ' aria-label="تاريخ تفريغ ' + esc(row.subjectLabel || '') +
           ' للمرحلة ' + esc(row.stageLabel || '') + '">' +
@@ -410,9 +413,9 @@
         })();
       const workingDayOffset = row?.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
       if (!row || row.policyLocked === true || !validDate ||
-          !Number.isInteger(workingDayOffset) || workingDayOffset < 1 || workingDayOffset > 4) {
-        setStatus('يوجد تاريخ تفريغ ثابت أو فارغ أو غير صحيح. يجب أن يكون الاختيار بين يوم عمل واحد وأربعة أيام بعد الاختبار (الأحد إلى الخميس).', 'bad');
-        showToast('تعذر الاعتماد: اختر تاريخاً من 1 إلى 4 أيام عمل بعد الاختبار (الأحد إلى الخميس).', 'warning');
+          workingDayOffset !== 3) {
+        setStatus('تاريخ التفريغ يجب أن يكون بعد الاختبار بثلاثة أيام عمل كاملة (الأحد إلى الخميس).', 'bad');
+        showToast('تعذر الاعتماد: اختر التاريخ الذي يوافق ثلاثة أيام عمل بعد الاختبار.', 'warning');
         return;
       }
       decisions[key] = { status: 'release', date };
@@ -516,9 +519,8 @@
             parsed.getUTCDate() === day;
         })();
       const workingDayOffset = row.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
-      if (!validDate || !Number.isInteger(workingDayOffset) ||
-          workingDayOffset < 1 || workingDayOffset > 4) {
-        showToast('اختر تاريخاً صحيحاً خلال 1–4 أيام عمل بعد الاختبار (الأحد إلى الخميس).', 'warning');
+      if (!validDate || workingDayOffset !== 3) {
+        showToast('اختر التاريخ الذي يوافق ثلاثة أيام عمل كاملة بعد الاختبار (الأحد إلى الخميس).', 'warning');
         return;
       }
       decision = { status: 'release', date };
