@@ -449,7 +449,8 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
     dailyStates.forEach(periodState => {
       const { group, eligible, eligibleById, pinnedIds, chosen, issues } = periodState;
       const required = group.requiredStandby;
-      if (pinnedIds.length > required) issues.push('عدد الاحتياط المثبت يدويًا يتجاوز المطلوب لهذه الفترة');
+      const remainingPinnedIds = pinnedIds.filter(id => !assignedIds.has(id));
+      if (remainingPinnedIds.length > required) issues.push('عدد الاحتياط المثبت يدويًا المتبقي يتجاوز المطلوب لهذه الفترة');
       const assign = (teacher, pinned = false) => {
         chosen.push(teacher);
         usedStandby.add(String(teacher.id));
@@ -458,7 +459,7 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
         if (!Array.isArray(teacher.standbyDates)) teacher.standbyDates = [];
         if (!teacher.standbyDates.includes(group.date)) teacher.standbyDates.push(group.date);
       };
-      pinnedIds.forEach(id => {
+      remainingPinnedIds.forEach(id => {
         const teacher = eligibleById.get(id);
         if (!teacher) {
           // A manually reserved teacher may be drawn into a missing monitor seat
