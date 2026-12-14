@@ -1059,6 +1059,10 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
         const safe = (value + 1440) % 1440;
         return String(Math.floor(safe / 60)).padStart(2, "0") + ":" + String(safe % 60).padStart(2, "0");
       };
+      // Keep the missed lesson earlier on the same Oman-local day, including
+      // test runs shortly after midnight (never wrap it into the previous night).
+      const missedStart = Math.max(0, now - 30);
+      const missedEnd = Math.max(0, now - 10);
       db.classes = ["9/1", "9/2", "10/1", "10/2", "11/3", "11/2", "12/3", "12/2"];
       db.students = [];
       db.attendance = {
@@ -1076,7 +1080,7 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
           // Keep the current lesson active while the multi-viewport layout loop runs.
           { start: time(now - 30), end: time(now + 30) },
           { start: time(now + 40), end: time(now + 50) },
-          { start: time(now - 180), end: time(now - 150) },
+          { start: time(missedStart), end: time(missedEnd) },
           { start: time(now + 60), end: time(now + 70) },
           { start: time(now + 80), end: time(now + 90) },
           { start: time(now + 100), end: time(now + 110) },
