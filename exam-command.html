@@ -1275,7 +1275,7 @@
 <script src="./exam-command-cloud.js?v=20261214-responsive-boot-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261214-cooperative-yield-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-print-center.js?v=20261214-official-print-center-16"></script>
+<script src="./exam-command-print-center.js?v=20261214-official-print-center-17"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -3423,11 +3423,15 @@
 
       const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;
       const pickDry = (pool, excludeId, pairedTeacher = null) => {
-        const isFree = t => {
-          const otherSlots = t.slots.filter(s => s.uid !== c.uid);
-          return !otherSlots.some(s => s.date === c.date);
-        };
         const isGrade12Committee = isGrade12CommitteeRecord(c);
+        const isFree = t => {
+          const otherSlots = (t.slots || []).filter(s => s.uid !== c.uid);
+          const alreadyUsedInGrade12 = isGrade12Committee && (state.assignments || []).some(item =>
+            item.uid !== c.uid && isGrade12CommitteeRecord(item) &&
+            (String(item.inv1?.id || '') === String(t.id) || String(item.inv2?.id || '') === String(t.id))
+          );
+          return !alreadyUsedInGrade12 && !otherSlots.some(s => s.date === c.date);
+        };
         const stageEligible = t => isGrade12Committee
           ? teacherServesReleaseStage(t, 'grade12')
           : teacherServesReleaseStage(t, c.stageId || c.grade) &&
