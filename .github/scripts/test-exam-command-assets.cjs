@@ -24,6 +24,9 @@ const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
+const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
+const examControlIntegration = fs.readFileSync('exam-control-integration.js', 'utf8');
+const homeHtml = fs.readFileSync('index.html', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261214-timeline-committee-count-1';
@@ -43,6 +46,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261214-swap-st
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261214-official-print-center-4';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -726,5 +730,42 @@ assert.ok(html.includes('let deferredReleaseOptimizationPending = false;') &&
   gradingReleaseNav.includes('if (deferredReleaseOptimizationPending) recomputeDerivedState();') &&
   gradingReleaseNav.indexOf('recomputeDerivedState()') < gradingReleaseNav.indexOf('refreshExamGradingReleaseControls'),
   'Opening the correction-release panel must run the deferred recommendation optimization once before rendering its rows');
+
+
+assert.equal((html.match(/<script[^>]+exam-command-print-center\\.js[^>]*>/g) || []).length, 1,
+  'Exam Control must load exactly one shared official print-center module');
+assert.ok(html.includes('src="' + officialPrintCenterScriptHref + '"'),
+  'The official print center must use its versioned same-origin asset URL');
+assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterScriptHref),
+  'The official print center must load after the existing print approval gates');
+assert.ok(sw.includes("'" + officialPrintCenterScriptHref + "'"),
+  'The Service Worker must precache the official print center');
+assert.match(officialPrintCenter, /function timetableModel\\(/,
+  'Committee timetable must be built from live committee records');
+assert.match(officialPrintCenter, /function matrixModel\\(/,
+  'Monitor matrix must use saved assignments and reserve records');
+assert.match(officialPrintCenter, /function signatureModel\\(/,
+  'Daily signature report must use selected-date saved assignments');
+assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
+  'Daily signature report must retain the existing print approval gate');
+assert.match(officialPrintCenter, /Times New Roman/,
+  'Formal print documents must use Times New Roman');
+assert.match(officialPrintCenter, /الصف الثاني عشر \(مستقل\)/,
+  'Grade 12 must be presented as a separate print section');
+assert.ok(officialPrintCenter.includes('المراقب الأول:') && officialPrintCenter.includes('المراقب الثاني:'),
+  'Each signature row must pair two monitor names with two signing lines');
+assert.ok(officialPrintCenter.includes('مسؤول الكنترول') && officialPrintCenter.includes('رئيس لجنة الكنترول') &&
+  officialPrintCenter.includes('مدير المدرسة'),
+  'Daily signature sheet must include all three approval signatories');
+assert.match(officialPrintCenter, /معلمي الاحتياط/,
+  'Daily signature sheet must include a separate reserve section');
+assert.match(examControlIntegration, /examControlHomePrintCenter/,
+  'The main dashboard must expose the official print center');
+assert.match(examControlIntegration, /openExamControl\\('viewer', true\\)/,
+  'The dashboard shortcut must open the authenticated viewer into the shared print center');
+assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter.includes('URLSearchParams'),
+  'The print center must wait for the authorized viewer entry request');
+assert.ok(!homeHtml.includes('examControlHomePrintCenter'),
+  'The dashboard shortcut must be injected only after the integration access checks');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
