@@ -1373,8 +1373,12 @@
           const message = restored
             ? 'تعذر حفظ نسخة الاسترداد المحلية؛ أُلغيت العملية واستُعيدت آخر نسخة محفوظة. لم يُرسل أي تغيير إلى الخادم.'
             : 'تعذر حفظ نسخة الاسترداد المحلية؛ لم يُرسل أي تغيير إلى الخادم. راجع الاتصال أو مساحة التخزين قبل المتابعة.';
-          if (typeof setExamCloudStatus === 'function') setExamCloudStatus(message, 'bad');
-          if (typeof showToast === 'function') showToast(message, 'error');
+          const reportLocalSaveFailure = () => {
+            if (typeof setExamCloudStatus === 'function') setExamCloudStatus(message, 'bad');
+            if (typeof showToast === 'function') showToast(message, 'error');
+          };
+          if (typeof setTimeout === 'function') setTimeout(reportLocalSaveFailure, 0);
+          else reportLocalSaveFailure();
           return false;
         }
         lastDurableExamSnapshot = snapshot;
@@ -2345,12 +2349,12 @@
       state.distributionDirty = previousDirty;
       state.lockedCommittees = previousLocks;
       logAudit('تغيير تاريخ اختبار', 'تم نقل موعد الاختبار مع إبقاء معرفات اللجان ومراقبيها وإعدادات الشعب والاحتياط دون إعادة توزيع آلي.');
+      if (!StorageManager.save()) return false;
       scheduleEditorBaseline = JSON.stringify({
         examSchedule: state.examSchedule,
         examStages: state.examStages,
         g11ClassSettings: state.g11ClassSettings
       });
-      StorageManager.save();
       renderAll();
       renderScheduleManager();
       renderDashboard();
@@ -3068,7 +3072,7 @@
       state.lockedCommittees[uid] = { inv1Id: t1.id, inv2Id: t2.id };
       logAudit('تعيين آلي للجنة', `${c.committeeLabel} (${c.subject}): ${t1.name} و ${t2.name}`);
       recomputeDerivedState();
-      StorageManager.save();
+      if (!StorageManager.save()) return;
       openCommitteeModal(uid);
       renderAll();
       showToast(`تم التعيين الآلي وتثبيت اللجنة ${c.committeeNum}`, 'success');
@@ -3094,7 +3098,7 @@
         state.lockedCommittees[uid] = { inv1Id: c.inv1.id, inv2Id: c.inv2.id };
         logAudit('تثبيت لجنة', `${c.committeeLabel}: ${c.inv1.name} و ${c.inv2.name}`);
       }
-      StorageManager.save();
+      if (!StorageManager.save()) return;
       openCommitteeModal(uid);
       if (state.activeTab === 'stage') renderStage(state.activeStage);
     });
@@ -3421,7 +3425,7 @@
           const parsed = JSON.parse(reader.result);
           if (StorageManager.hydrate(parsed, { updateRollbackAnchor: false })) {
             document.getElementById('chk-grading-release').checked = state.enableGradingRelease;
-            StorageManager.save();
+            if (!StorageManager.save()) return;
             renderAll();
             showToast('تم استيراد النسخة الاحتياطية الكاملة بنجاح!', 'success');
           } else {
@@ -3561,7 +3565,7 @@
       logAudit('تبديل مراقب مع احتياط الفترة',
         `${c.committeeLabel} (${c.subject}): ${previousMonitor.name} ← ${newTM.name}؛ أصبح ${previousMonitor.name} احتياطًا في ${period.label}`);
 
-      StorageManager.save();
+      if (!StorageManager.save()) return;
       document.getElementById('modal-swap').classList.add('hidden');
       if (state.activeCommitteeUid === c.uid) openCommitteeModal(c.uid);
       renderAll();
@@ -3636,7 +3640,7 @@
 
       logAudit('تبادل تكليف مراقبة بين يومين',
         `${current.day} ${current.date} — ${current.committeeLabel}: ${currentTeacher.name} ⇄ ${otherTeacher.name} ⇄ ${other.day} ${other.date} — ${other.committeeLabel}`);
-      StorageManager.save();
+      if (!StorageManager.save()) return;
       document.getElementById('modal-duty-exchange').classList.add('hidden');
       document.getElementById('modal-committee').classList.add('hidden');
       renderAll();
@@ -3694,7 +3698,7 @@
           state.distributionDirty = false;
           state.dirtyReason = '';
           state.selectedTeacherIds.clear();
-          StorageManager.save();
+          if (!StorageManager.save()) return;
           renderAll();
           showToast('تم حذف جميع المعلمين بنجاح', 'warning');
         }
@@ -3717,11 +3721,10 @@
           state.teachers.omani = state.teachers.omani.filter(t => !state.selectedTeacherIds.has(t.id));
           state.teachers.expat = state.teachers.expat.filter(t => !state.selectedTeacherIds.has(t.id));
           state.selectedTeacherIds.clear();
-          if (state.assignments) {
-            markDistributionDirty('حذف معلمين محددين');
-          } else {
-            StorageManager.save();
-          }
+          const saved = state.assignments
+            ? markDistributionDirty('حذف معلمين محددين')
+            : StorageManager.save();
+          if (saved !== true) return;
           renderAll();
           showToast(`تم حذف ${count} معلم/معلمين`, 'warning');
         }
