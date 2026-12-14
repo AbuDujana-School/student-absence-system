@@ -3361,7 +3361,7 @@ test("Arabic subject teachers are prioritized as standby when all three grades s
 });
 
 
-test("scientific cross-cover is used only when ordinary eligible monitors are insufficient", async ({ page }) => {
+test("all science teachers are excluded from every science-family exam without cross-science fallback", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -3399,16 +3399,17 @@ test("scientific cross-cover is used only when ordinary eligible monitors are in
       ordinaryValidation: ordinary.ok ? ordinary.validation.violations : [ordinary.error],
       emergencyOk: emergency.ok,
       emergencySubjects: emergency.ok ? [emergency.committees[0].inv1.subject, emergency.committees[0].inv2.subject] : [],
-      emergencyValidation: emergency.ok ? emergency.validation.violations : [emergency.error]
+      emergencyValidation: emergency.ok ? emergency.validation.violations : [emergency.error],
+      scienceBlockedKeys: ConstraintValidator.getBlockedKeys("الكيمياء", "science-chemistry")
     };
   });
   expect(result.ordinaryOk, result.ordinaryValidation.join("؛ ")).toBe(true);
   expect(result.ordinarySubjects).toEqual(["أخصائي", "أخصائي"]);
   expect(result.ordinaryValidation).toEqual([]);
-  expect(result.emergencyOk, result.emergencyValidation.join("؛ ")).toBe(true);
-  expect(result.emergencySubjects.filter(subject => ["الفيزياء", "الكيمياء", "الأحياء"].includes(subject))).toHaveLength(1);
-  expect(result.emergencySubjects).not.toContain("الفيزياء");
-  expect(result.emergencyValidation).toEqual([]);
+  expect(result.emergencyOk).toBe(false);
+  expect(result.emergencySubjects).toEqual([]);
+  expect(result.emergencyValidation.join("؛ ")).toContain("تعذر توفير مراقب");
+  expect(result.scienceBlockedKeys).toEqual(["العلوم", "الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية"]);
 });
 
 test("environmental science correction release follows the same-stage chemistry date for the biology department only", async ({ page }) => {
@@ -3617,8 +3618,9 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).not.toContain("totalT < peak * 2 + 3");
   expect(code).not.toContain("state.teachers.omani.length < peak");
   expect(code).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
-  expect(code).toContain("const isCrossScienceFallbackCandidate =");
-  expect(code).toContain("const ordinaryCandidates = eligibleCandidates.filter(t => !isCrossScienceFallbackCandidate(t, c));");
+  expect(code).toContain("const candidates = eligibleCandidates;");
+  expect(code).not.toContain("isExamCrossScienceFallbackCandidate");
+  expect(code).toContain("const scienceBlockedKeys = isScienceTeacher ? scienceKeys : null;");
   expect(code).toContain("const stageDemandCounts = new Map();");
   expect(code).toContain("const stageShareA = stageCountA / stageDemand;");
   expect(code).toContain("const pairCountA = pairedStats ? pairedStats.slots.filter(slot =>");
