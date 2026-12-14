@@ -338,25 +338,30 @@
       const canEditRow = canEdit && !policyLocked;
       const expectedReleaseDate = !policyLocked && row.examDate
         ? String(row.recommendedReleaseDate || getSchoolWorkingDayDate(row.examDate, 3)).replace(/\\//g, '-') : '';
+      const minimumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 1) : '';
+      const maximumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 4) : '';
+      const storedOffset = storedDate && row.examDate ? getSchoolWorkingDayOffset(row.examDate, storedDate.replace(/-/g, '/')) : null;
+      const useRecommendedDate = !!expectedReleaseDate &&
+        (row.status === 'invalid' || (Number(row.recommendedReleaseOffset) === 4 && storedOffset !== 4));
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(String(row.key));
       const releaseDateInput = hasPendingDate
         ? String(pendingReleaseDateEdits.get(String(row.key)) || '')
-        : (row.status === 'invalid' && expectedReleaseDate ? expectedReleaseDate : (storedDate || expectedReleaseDate));
+        : (useRecommendedDate ? expectedReleaseDate : (storedDate || expectedReleaseDate));
       const tone = row.status === 'released' ? 'released' :
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
       const statusText = hasPendingDate
         ? 'تعديل غير محفوظ — استخدم زر الحفظ والاعتماد'
-        : (row.status === 'invalid' && expectedReleaseDate
-          ? (row.statusLabel || 'التاريخ المحفوظ لا يطابق القاعدة') + ' — الموعد المقترح: ' + expectedReleaseDate.replace(/-/g, '/')
+        : (useRecommendedDate
+          ? (row.recommendationReason || row.statusLabel || 'الموعد المقترح') + ' — ' + expectedReleaseDate.replace(/-/g, '/')
           : (row.statusLabel || ''));
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
         '<td class="edm-release-date-cell">' + esc(row.examDateLabel || row.examDate || '—') + '</td>' +
         '<td><input type="date" data-edm-release-date value="' + esc(releaseDateInput) + '"' +
-          (row.examDate ? ' min="' + esc(expectedReleaseDate || nextDateInput(row.examDate)) + '"' : '') +
-          (expectedReleaseDate ? ' max="' + esc(expectedReleaseDate) + '"' : '') +
+          (minimumReleaseDate ? ' min="' + esc(minimumReleaseDate) + '"' : '') +
+          (maximumReleaseDate ? ' max="' + esc(maximumReleaseDate) + '"' : '') +
           (canEditRow ? '' : ' disabled') + (policyLocked ? ' title="' + esc(row.policyReason || row.statusLabel || 'قرار ثابت') + '"' : '') +
           ' aria-label="تاريخ تفريغ ' + esc(row.subjectLabel || '') +
           ' للمرحلة ' + esc(row.stageLabel || '') + '">' +
@@ -422,9 +427,9 @@
         })();
       const workingDayOffset = row?.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
       if (!row || row.policyLocked === true || !validDate ||
-          workingDayOffset !== 3) {
-        setStatus('تاريخ التفريغ يجب أن يكون بعد الاختبار بثلاثة أيام عمل كاملة (الأحد إلى الخميس).', 'bad');
-        showToast('تعذر الاعتماد: اختر التاريخ الذي يوافق ثلاثة أيام عمل بعد الاختبار.', 'warning');
+          !Number.isInteger(workingDayOffset) || workingDayOffset < 1 || workingDayOffset > 4) {
+        setStatus('تاريخ التفريغ يجب أن يكون خلال 1–4 أيام عمل بعد الاختبار (الأحد إلى الخميس).', 'bad');
+        showToast('تعذر الاعتماد: اختر تاريخاً من يوم إلى أربعة أيام عمل بعد الاختبار.', 'warning');
         return;
       }
       decisions[key] = { status: 'release', date };
@@ -528,8 +533,9 @@
             parsed.getUTCDate() === day;
         })();
       const workingDayOffset = row.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
-      if (!validDate || workingDayOffset !== 3) {
-        showToast('اختر التاريخ الذي يوافق ثلاثة أيام عمل كاملة بعد الاختبار (الأحد إلى الخميس).', 'warning');
+      if (!validDate || !Number.isInteger(workingDayOffset) ||
+          workingDayOffset < 1 || workingDayOffset > 4) {
+        showToast('اختر تاريخاً من يوم إلى أربعة أيام عمل بعد الاختبار (الأحد إلى الخميس).', 'warning');
         return;
       }
       decision = { status: 'release', date };
