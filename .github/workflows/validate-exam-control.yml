@@ -199,6 +199,22 @@ jobs:
             fi
           done
           npx playwright install --with-deps chromium
+      - name: Serve the checked-out branch for isolated browser tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/exam-control-http.log 2>&1 &
+          server_pid=$!
+          echo "$server_pid" > /tmp/exam-control-http.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/exam-command.html >/dev/null; then
+              echo "Local branch server is ready on 127.0.0.1:4173"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/exam-control-http.log
+          exit 1
       - name: Run mocked Exam Control role and persistence tests
         run: npx playwright test tests/exam_control_browser.spec.cjs --reporter=line --fully-parallel --workers=2
       - name: Upload Exam Control visual verification screenshots
