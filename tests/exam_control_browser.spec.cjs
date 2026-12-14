@@ -6412,28 +6412,12 @@ test("manual correction release rolls back when the local recovery cache cannot 
 
 
 test("manual monitor local-cache failures roll back safely and release the manager lock", async ({ page }) => {
-  const payload = {
-    ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
-    assignments: null,
-    distributionDirty: true,
-    teachers: {
-      omani: Array.from({ length: 80 }, (_, index) => ({
-        id: "manual-save-error-monitor-" + (index + 1),
-        name: "مراقب اختبار حفظ " + (index + 1),
-        nat: "عماني",
-        subject: "أخصائي",
-        directoryGroup: "specialists",
-        directoryGroupLabel: "أخصائيون",
-        classificationNeedsReview: false,
-        nationalityNeedsReview: false,
-        excludedDates: []
-      })),
-      expat: []
-    }
-  };
+  const payload = buildDutySwapFixture();
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await runDistributionThroughManager(page);
+
+  // Reopen the manager after approval; pending previews are intentionally read-only.
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator("#edm-date-list [data-edm-date]").first().click();
@@ -6441,16 +6425,19 @@ test("manual monitor local-cache failures roll back safely and release the manag
   const row = page.locator("#edm-committee-body tr").first();
   const uid = await row.getAttribute("data-edm-row");
   const firstSelect = row.locator('select[data-edm-slot="inv1"]');
-  const teacherId = await firstSelect.locator('option:not([value=""])').first().getAttribute("value");
+  const selectedBefore = await firstSelect.inputValue();
+  const eligibleOptions = await firstSelect.locator('option:not([value=""]):not(:disabled)').evaluateAll(options =>
+    options.map(option => option.value)
+  );
+  const teacherId = eligibleOptions.find(id => id !== selectedBefore);
   expect(teacherId).toBeTruthy();
   const savesBefore = calls.filter(call => call.action === "save_state").length;
 
   const before = await page.evaluate(uid => {
     const assignments = Array.isArray(state.assignments) ? state.assignments : [];
-    recomputeDerivedState();
     return {
       selectedId: assignments.find(item => item.uid === uid)?.inv1?.id || null,
-      assignmentUids: getActiveCommittees().map(item => item.uid),
+      assignmentUids: assignments.map(item => item.uid),
       lockedFirst: state.lockedCommittees[uid]?.inv1Id || null,
       audit: state.auditLog.slice(),
       dirty: state.distributionDirty,
@@ -6458,6 +6445,8 @@ test("manual monitor local-cache failures roll back safely and release the manag
       lastDistributedAt: state.lastDistributedAt
     };
   }, uid);
+  expect(before.selectedId).toBe(selectedBefore);
+  expect(before.assignmentUids.length).toBeGreaterThan(0);
 
   await page.evaluate(() => {
     window.__examManualOriginalSetItem = Storage.prototype.setItem;
@@ -6480,14 +6469,12 @@ test("manual monitor local-cache failures roll back safely and release the manag
     version: state.distributionVersion,
     lastDistributedAt: state.lastDistributedAt,
     assignmentUids: Array.isArray(state.assignments) ? state.assignments.map(item => item.uid) : [],
-    allAssignmentSeatsEmpty: Array.isArray(state.assignments) && state.assignments.every(item => !item.inv1 && !item.inv2),
     pendingCloudPayload: !!examCloudPendingPayload,
     cloudSaving: !!examCloudSaving
   }), uid);
 
   expect(after.selectedId).toBe(before.selectedId);
   expect(after.assignmentUids).toEqual(before.assignmentUids);
-  expect(after.allAssignmentSeatsEmpty).toBe(true);
   expect(after.lockedFirst).toBe(before.lockedFirst);
   expect(after.audit).toEqual(before.audit);
   expect(after.dirty).toBe(before.dirty);
