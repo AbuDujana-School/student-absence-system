@@ -75,7 +75,8 @@
     const violations = Array.isArray(dayValidation?.violations) ? dayValidation.violations : [];
     const dirty = !proposal && state.distributionDirty === true;
     const releasePlanOk = proposal ? proposal.releasePlan?.ok === true : state.coreGradingReleasePlanOk !== false;
-    const complete = !dirty && releasePlanOk && !missingSeats && !missingStandby && !shortages.length && violations.length === 0;
+    // Missing reserve seats are a visible warning, not a committee-plan blocker.
+    const complete = !dirty && releasePlanOk && !missingSeats && violations.length === 0;
     return {
       date, list, periods, day: list[0]?.day || '', requiredSeats, assignedSeats, missingSeats,
       requiredStandby, assignedStandby, missingStandby, shortages, violations, dirty, releasePlanOk, complete
@@ -115,14 +116,16 @@
       '<div class="edm-kpi"><strong>' + standby + '</strong><span>مقاعد الاحتياط المطلوبة</span></div>';
     cards.innerHTML = days.map(item => {
       const label = (item.day ? item.day + ' • ' : '') + dateLabel(item.date);
-      const text = item.complete ? 'مكتمل' : item.dirty ? 'بحاجة إلى إعادة اعتماد' : 'غير مكتمل';
-      const badge = item.complete ? 'edm-pill-good' : 'edm-pill-warn';
+      const hasStandbyWarning = item.missingStandby > 0 || item.shortages.length > 0;
+      const text = item.dirty ? 'بحاجة إلى إعادة اعتماد' : !item.complete ? 'غير مكتمل'
+        : hasStandbyWarning ? 'مكتمل • نقص احتياط' : 'مكتمل';
+      const badge = item.complete && !hasStandbyWarning ? 'edm-pill-good' : 'edm-pill-warn';
       const progress = item.requiredSeats ? Math.round(item.assignedSeats / item.requiredSeats * 100) : 0;
       return '<button type="button" class="edm-date-card" data-edm-date="' + esc(item.date) + '">' +
         '<span class="edm-date-card-top"><strong>' + esc(label) + '</strong><span class="edm-pill ' + badge + '">' + text + '</span></span>' +
         '<span class="edm-date-card-metrics"><b>' + item.list.length + '</b> لجنة <i>•</i> <b>' + item.assignedSeats + '/' + item.requiredSeats + '</b> مقعد مراقبة</span>' +
         '<span class="edm-date-card-progress"><span style="width:' + progress + '%"></span></span>' +
-        '<span class="edm-date-card-bottom"><span>شاغر: ' + item.missingSeats + '</span><span>احتياط: ' + item.assignedStandby + '/' + item.requiredStandby + '</span></span></button>';
+        '<span class="edm-date-card-bottom"><span>شاغر: ' + item.missingSeats + '</span><span>احتياط: ' + item.assignedStandby + '/' + item.requiredStandby + (hasStandbyWarning ? ' • تنبيه' : '') + '</span></span></button>';
     }).join('');
   }
 
