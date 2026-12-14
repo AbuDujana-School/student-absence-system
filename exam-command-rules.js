@@ -1384,9 +1384,9 @@ const ConstraintValidator = {
       const isMixedNationality = inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat !== c.inv2.nat;
       if (inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat === c.inv2.nat) {
         const roster = [...state.teachers.omani, ...state.teachers.expat];
-        const hasEligibleOpposite = roster.some(t =>
+        const eligibleCandidates = roster.filter(t =>
           t.id !== c.inv1.id && t.id !== c.inv2.id &&
-          t.nat !== c.inv1.nat && ['عماني', 'وافد'].includes(t.nat) &&
+          ['عماني', 'وافد'].includes(t.nat) &&
           t.nationalityNeedsReview !== true && t.classificationNeedsReview !== true &&
           t.subject && !String(t.subject).includes('يلزم تحديد التخصص') &&
           teacherServesReleaseStage(t, c.stageId || c.grade) &&
@@ -1397,6 +1397,13 @@ const ConstraintValidator = {
           !committees.some(other => other.uid !== c.uid && other.date === c.date &&
             (other.inv1?.id === t.id || other.inv2?.id === t.id))
         );
+        // Match pickDeterministic exactly: cross-science candidates are not
+        // considered while any ordinary eligible candidate exists.
+        const ordinaryCandidates = eligibleCandidates.filter(t =>
+          !isExamCrossScienceFallbackCandidate(t, c)
+        );
+        const candidatePool = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
+        const hasEligibleOpposite = candidatePool.some(t => t.nat !== c.inv1.nat);
         if (hasEligibleOpposite && !state.lockedCommittees[c.uid]) {
           // Nationality mixing is a preference only; it must never override workload fairness.
           warnings.push(`اللجنة غير مختلطة رغم وجود مراقب مؤهل من الفئة المقابلة؛ راجع التوزيع أو التثبيت اليدوي: ${c.committeeLabel}`);
@@ -1523,6 +1530,25 @@ function getTeacherDirectorySubjectClassification(value) {
     'activities-arts','activities-music'
   ]);
   return explicitGroups.has(classification.groupId) ? classification : null;
+}
+
+// Keep the allocator and validator on the same definition of the exceptional
+// cross-science fallback pool. It is considered only when no ordinary eligible
+// teacher exists for the committee; it is never the preferred pool.
+function isExamCrossScienceFallbackCandidate(teacher, committee) {
+  const subject = normalizeTeacherExamSubject(teacher?.subject);
+  const explicit = getTeacherDirectorySubjectClassification(subject);
+  const group = explicit?.groupId || String(teacher?.directoryGroup || '').trim();
+  const scienceSubjectKeys = new Set(['الفيزياء','الكيمياء','الأحياء','العلوم البيئية']);
+  const scienceTeacherGroups = new Set([
+    'science','science-unclassified','science-physics','science-chemistry',
+    'science-biology','science-environmental'
+  ]);
+  if (!scienceTeacherGroups.has(group) || !scienceSubjectKeys.has(subject)) return false;
+  const committeeKeys = (Array.isArray(committee?.subjKeys) && committee.subjKeys.length
+    ? committee.subjKeys : [committee?.subject || '']).map(normalizeTeacherExamSubject);
+  return committeeKeys.some(key => scienceSubjectKeys.has(key)) &&
+    !committeeKeys.includes(subject);
 }
 
 function getTeacherDirectoryGroups(list) {
