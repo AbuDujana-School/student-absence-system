@@ -108,6 +108,13 @@ const AllocationEngine = {
         const ta = teacherMap[a.id];
         const tb = teacherMap[b.id];
         // Workload, rest and spreading always outrank nationality composition.
+        // The first choice establishes a pair; the second seat first prefers
+        // the opposite confirmed nationality, then returns to workload fairness.
+        if (pairedNationality) {
+          const oppositeA = hasKnownNationality(a) && a.nat !== pairedNationality;
+          const oppositeB = hasKnownNationality(b) && b.nat !== pairedNationality;
+          if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;
+        }
         const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;
         const targetHours = averageWorkHours * progress;
         const deficitA = targetHours - ta.hours;
