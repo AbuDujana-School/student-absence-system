@@ -1,5 +1,5 @@
 // 2026-12-14: allow reserve shortages, serialize rapid correction-release saves, and keep all report exports available.
-const CACHE_NAME = 'abudujana-app-v202';
+const CACHE_NAME = 'abudujana-app-v203';
 const APP_SHELL = [
   './',
   './index.html',
