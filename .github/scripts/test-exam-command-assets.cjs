@@ -39,7 +39,7 @@ const resultsViewScriptHref = './exam-command-results-view.js?v=20261214-manual-
 const managementViewScriptHref = './exam-command-management-view.js?v=20261212-shared-grade-settings-1';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-cloud-timeout-1';
-const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-2';
+const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-manual-release-2';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
