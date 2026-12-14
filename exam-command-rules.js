@@ -782,7 +782,7 @@ const ConstraintValidator = {
         normalizedSubject === 'المهارات الفردية') return [];
     if (group === 'social' || normalizedSubject === 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' || normalizedSubject === 'الدراسات الاجتماعية') return ['الدراسات الاجتماعية','هذا وطني','التاريخ','الحضارة الإسلامية','الجغرافيا','الجغرافيا الاقتصادية'];
     // Every math designation is excluded from every mathematics exam level,
-    // including generic, basic, advanced and legacy title variants.
+    // including generic, basic, advanced, general and legacy title variants.
     if (isMathTeacher) return ['الرياضيات','الرياضيات الأساسية','الرياضيات المتقدمة','الرياضيات العامة'];
     if (group === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية'];
     if (group === 'activities-it' || normalizedSubject === 'تقنية المعلومات') return ['تقنية المعلومات'];
