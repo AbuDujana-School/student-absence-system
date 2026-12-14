@@ -1398,6 +1398,7 @@ const ConstraintValidator = {
     const requiresReview = [];
     const byTeacherDate = {};
     const missingSecondSeats = [];
+    const externalMonitorIds = new Set();
 
     committees.forEach(c => {
       if (!c.inv1) {
@@ -1408,6 +1409,14 @@ const ConstraintValidator = {
         missingSecondSeats.push({ uid: c.uid, committeeLabel: c.committeeLabel, subject: c.subject, date: c.date });
         warnings.push(`اللجنة تحتاج استكمال المراقب الثاني: ${c.committeeLabel} (${c.subject}) يوم ${c.date}`);
       }
+      [c.inv1, c.inv2].filter(inv => inv?.externalManual === true).forEach(inv => {
+        const validExternal = typeof inv.id === 'string' &&
+          /^external:[A-Za-z0-9:_-]{1,180}$/.test(inv.id) &&
+          typeof inv.name === 'string' && inv.name.trim().length > 0 && inv.name.length <= 160;
+        if (!validExternal) violations.push('بيانات المراقب الخارجي غير صالحة في ' + c.committeeLabel);
+        else if (externalMonitorIds.has(inv.id)) violations.push('معرّف المراقب الخارجي مستخدم أكثر من مرة: ' + inv.name);
+        else externalMonitorIds.add(inv.id);
+      });
       if (c.inv2 && c.inv1.id === c.inv2.id) {
         violations.push(`تكرار نفس المعلم في ${c.committeeLabel}`);
       }
@@ -1446,7 +1455,7 @@ const ConstraintValidator = {
         // must not block a teacher from receiving a fair monitoring assignment.
         warnings.push(`تحتاج جنسية أحد مراقبي اللجنة إلى تأكيد قبل اعتماد اختلاطها: ${c.committeeLabel}`);
       }
-      [c.inv1, c.inv2].filter(Boolean).forEach(inv => {
+      [c.inv1, c.inv2].filter(Boolean).filter(inv => inv.externalManual !== true).forEach(inv => {
         if (options.enforceCoreScope === true) {
           if (!teacherServesReleaseStage(inv, c.stageId || c.grade)) {
             violations.push('المعلم ' + inv.name + ' غير مرتبط بالمرحلة ' + (c.grade || c.stageId) + '.');
