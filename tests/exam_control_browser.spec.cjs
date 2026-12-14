@@ -3962,10 +3962,12 @@ test("standby quota is calculated per period from committee count, not active st
     );
     const teachers = [
       { id: "pinned-period-two", name: "معلم مثبت للفترة الثانية", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [], hours: 0, daysSet: new Set(), slots: [] },
-      { id: "automatic-period-one", name: "معلم احتياط آلي للفترة الأولى", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [], hours: 0, daysSet: new Set(), slots: [] }
+      { id: "pinned-period-two-b", name: "معلم مثبت ثانٍ للفترة الثانية", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [], hours: 0, daysSet: new Set(), slots: [] },
+      { id: "automatic-period-one", name: "معلم احتياط آلي للفترة الأولى", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [], hours: 0, daysSet: new Set(), slots: [] },
+      { id: "automatic-period-one-b", name: "معلم احتياط آلي ثانٍ للفترة الأولى", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [], hours: 0, daysSet: new Set(), slots: [] }
     ];
     const originalPins = state.standbyManualByPeriod;
-    state.standbyManualByPeriod = { [date + "|2"]: ["pinned-period-two"] };
+    state.standbyManualByPeriod = { [date + "|2"]: ["pinned-period-two", "pinned-period-two-b"] };
     let plan;
     try { plan = buildStandbyPlan(committees, teachers, {}); }
     finally { state.standbyManualByPeriod = originalPins; }
@@ -3976,9 +3978,51 @@ test("standby quota is calculated per period from committee count, not active st
       shortages: plan.shortages
     };
   });
-  expect(result.counts).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
-  expect(result.periodOne).toEqual(["automatic-period-one"]);
-  expect(result.periodTwo).toEqual(["pinned-period-two"]);
+  expect(result.counts).toEqual([2, 2, 2, 2, 3, 3, 4, 4]);
+  expect(result.periodOne).toEqual(["automatic-period-one", "automatic-period-one-b"]);
+  expect(result.periodTwo).toEqual(["pinned-period-two", "pinned-period-two-b"]);
+  expect(result.shortages).toEqual([]);
+});
+
+test("one or two missing monitors may be drawn from manual reserve while two remain", async ({ page }) => {
+  await openExam(page, { role: "admin", payload: buildExactCoveragePayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const date = "2037/05/01";
+    const committee = {
+      uid: "reserve-draw-committee", date, periodId: "1", stageId: "grade9", grade: "تاسع",
+      startMin: 480, endMin: 600, hours: 2, committeeNum: 1, committeeLabel: "لجنة 1",
+      subject: "اللغة العربية", subjKeys: ["اللغة العربية"]
+    };
+    const teacher = (id, nat) => ({
+      id, name: id, nat, subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9"], excludedDates: [], classificationNeedsReview: false,
+      nationalityNeedsReview: false, hours: 0, daysSet: new Set(), slots: []
+    });
+    const roster = [
+      teacher("ordinary-monitor", "عماني"),
+      teacher("reserve-a", "وافد"),
+      teacher("reserve-b", "عماني"),
+      teacher("reserve-c", "وافد")
+    ];
+    const originalPins = state.standbyManualByPeriod;
+    state.standbyManualByPeriod = { [date + "|1"]: ["reserve-a", "reserve-b", "reserve-c"] };
+    try {
+      const result = AllocationEngine.runStrategy([committee], roster, {}, "date_asc");
+      const remaining = result.standbyPlan?.byPeriod?.[date + "|1"]?.teachers || [];
+      return {
+        ok: result.ok,
+        assigned: [result.committees?.[0]?.inv1?.id, result.committees?.[0]?.inv2?.id],
+        remainingReserve: remaining.map(item => item.id),
+        shortages: result.standbyPlan?.shortages || []
+      };
+    } finally {
+      state.standbyManualByPeriod = originalPins;
+    }
+  });
+  expect(result.ok).toBe(true);
+  expect(result.assigned.filter(id => id && id.startsWith("reserve-"))).toHaveLength(1);
+  expect(result.remainingReserve).toHaveLength(2);
   expect(result.shortages).toEqual([]);
 });
 
