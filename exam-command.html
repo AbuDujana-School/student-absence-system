@@ -1418,10 +1418,11 @@
         const validTeacherDirectorySubjectOverrides = parsed.teacherDirectorySubjectOverrides == null ||
           (typeof parsed.teacherDirectorySubjectOverrides === 'object' &&
             !Array.isArray(parsed.teacherDirectorySubjectOverrides) &&
-            Object.keys(parsed.teacherDirectorySubjectOverrides).length <= 3000 &&
+            Object.keys(parsed.teacherDirectorySubjectOverrides).length <= 500 &&
             Object.entries(parsed.teacherDirectorySubjectOverrides).every(([nameKey, subject]) =>
               typeof nameKey === 'string' && nameKey.trim().length > 0 && nameKey.length <= 200 &&
-              typeof subject === 'string' && subject.trim().length > 0 && subject.length <= 120));
+              typeof subject === 'string' && subject.trim().length > 0 && subject.length <= 120 &&
+              getTeacherDirectorySubjectClassification(subject) !== null));
         if (!validTeacherDirectorySubjectOverrides) return false;
         const importedTeachers = {
           omani: parsed.teachers.omani.map(teacher => ({
