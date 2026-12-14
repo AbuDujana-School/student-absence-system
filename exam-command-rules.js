@@ -366,6 +366,12 @@ function computeDailyStaffRequirement(committees) {
 
 function buildStandbyPlan(committees, teacherStats, releaseMap) {
   const groups = getStandbyPeriodGroups(committees || []);
+  const committeesByDate = new Map();
+  (committees || []).forEach(committee => {
+    const date = String(committee.date || '');
+    if (!committeesByDate.has(date)) committeesByDate.set(date, []);
+    committeesByDate.get(date).push(committee);
+  });
   const teacherById = new Map((teacherStats || []).filter(t => t && t.id).map(t => [t.id, t]));
   const assignedByDate = new Map();
   (committees || []).forEach(c => {
@@ -391,8 +397,9 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
         !ConstraintValidator.isExcused(t, group.date) &&
         !isCoreTeacherUnavailableOnDate(t, group.date) &&
         !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
-        !group.committees.filter(c => String(c.stageId || c.grade) === String(stageId))
-          .some(c => ConstraintValidator.isSubjectConflict(t, c))
+        (committeesByDate.get(String(group.date)) || [])
+          .filter(c => String(c.stageId || c.grade) === String(stageId))
+          .every(c => !ConstraintValidator.isSubjectConflict(t, c))
       )
     ]));
     const eligible = [...new Map([...eligibleByStage.values()].flat().map(t => [String(t.id),t])).values()];
@@ -509,40 +516,50 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
     });
   });
 
-  // Additional mobile standby is a separate availability pool. It never
-  // increases the mandatory standby requirement and excludes every teacher
-  // already assigned to a committee or selected as basic standby that day.
+  // Additional standby remains period-specific. A basic standby in a
+  // non-overlapping period may still be called as an extra in this period,
+  // while own-period and overlapping basic duties remain unavailable.
   const additionalByPeriod = {};
   const additionalByDate = {};
   statesByDate.forEach((dailyStates, date) => {
-    const basicIds = new Set(dailyStates.flatMap(periodState =>
-      periodState.chosen.map(teacher => String(teacher.id))
-    ));
-    const availableById = new Map();
+    const periodBounds = row => ({
+      start: Math.min(...row.group.committees.map(c => Number(c.startMin) || 0)),
+      end: Math.max(...row.group.committees.map(c => Number(c.endMin) || 0))
+    });
+    const overlaps = (left, right) => {
+      const a = periodBounds(left), b = periodBounds(right);
+      if (!a.start || !a.end || !b.start || !b.end) return true;
+      return a.start < b.end && b.start < a.end;
+    };
+    const dateAdditional = new Map();
     dailyStates.forEach(periodState => {
-      const group = periodState.group;
-      const extras = periodState.eligible
-        .filter(teacher => !basicIds.has(String(teacher.id)))
-        .sort((a,b) =>
-          (Number(a.hours) || 0) - (Number(b.hours) || 0) ||
-          ((a.daysSet?.size || 0) - (b.daysSet?.size || 0)) ||
-          String(a.id).localeCompare(String(b.id))
+      const ownBasicIds = new Set(periodState.chosen.map(teacher => String(teacher.id)));
+      const overlappingBasicIds = new Set(dailyStates
+        .filter(other => other !== periodState && overlaps(other, periodState))
+        .flatMap(other => other.chosen.map(teacher => String(teacher.id))));
+      const extras = [...new Map([...periodState.eligibleByStage.values()].flat()
+        .filter(teacher =>
+          !ownBasicIds.has(String(teacher.id)) &&
+          !overlappingBasicIds.has(String(teacher.id))
         )
+        .map(teacher => [String(teacher.id), teacher])).values()]
+        .sort(standbyRank)
         .map(teacher => ({
           id: teacher.id, name: teacher.name, nat: teacher.nat, subject: teacher.subject
         }));
-      byPeriod[group.key].additionalTeachers = extras;
-      additionalByPeriod[group.key] = extras;
+      byPeriod[periodState.group.key].additionalTeachers = extras;
+      additionalByPeriod[periodState.group.key] = extras;
       extras.forEach(teacher => {
-        if (!availableById.has(String(teacher.id))) {
-          availableById.set(String(teacher.id), { ...teacher, availablePeriods: [] });
-        }
-        availableById.get(String(teacher.id)).availablePeriods.push({
-          key: group.key, periodId: group.periodId, label: group.label
+        const id = String(teacher.id);
+        if (!dateAdditional.has(id)) dateAdditional.set(id, { ...teacher, availablePeriods: [] });
+        dateAdditional.get(id).availablePeriods.push({
+          key: periodState.group.key,
+          periodId: periodState.group.periodId,
+          label: periodState.group.label
         });
       });
     });
-    additionalByDate[date] = [...availableById.values()];
+    additionalByDate[date] = [...dateAdditional.values()];
   });
   return {
     byPeriod, byDate, requirementByDate, shortages,
