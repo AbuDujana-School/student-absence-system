@@ -256,7 +256,11 @@ assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTe
   html.includes("if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;") &&
   !html.includes("const oppositeNationalityPool = nationality =>"),
   'A confirmed opposite nationality must be preferred for the second seat, with fairness fallback when unavailable');
-assert.ok(html.includes('const hasEligibleOpposite = roster.some(t =>') && html.includes('warnings.push(`اللجنة غير مختلطة رغم وجود مراقب مؤهل من الفئة المقابلة؛ راجع التوزيع أو التثبيت اليدوي: ${c.committeeLabel}`)') && !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'A missed mixed-pair opportunity must be visible as a non-blocking warning');
+assert.ok(html.includes('const eligibleCandidates = roster.filter(t =>') &&
+  html.includes('const candidatePool = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;') &&
+  html.includes('function isExamCrossScienceFallbackCandidate(teacher, committee)') &&
+  html.includes('warnings.push(`اللجنة غير مختلطة رغم وجود مراقب مؤهل من الفئة المقابلة؛ راجع التوزيع أو التثبيت اليدوي: ${c.committeeLabel}`)') &&
+  !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Nationality diagnostics must use the same ordinary/fallback candidate pool as allocation and remain non-blocking');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
 assert.ok(html.includes("const standbyRank = (a,b) =>") &&
   html.includes("(Number(a.standbyDates?.length || 0) - Number(b.standbyDates?.length || 0))") &&
