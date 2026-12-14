@@ -478,19 +478,11 @@
         inv2:saved&&saved.inv2?Object.assign({},saved.inv2):null});
     });
     var validation = ConstraintValidator.validateSchedule(scoped,state.releaseMap||{});
-    var source = state.standbyPlan&&state.standbyPlan.byPeriod || state.standbyByPeriod || {};
-    var periods = Object.values(source).filter(function (x) {
-      var ids = Array.isArray(x&&x.stageIds)?x.stageIds.map(String):[];
-      var core = ids.some(function (id) { return ['grade9','grade10','grade11','تاسع','عاشر','حادي عشر'].includes(id); });
-      var has12 = ids.includes('grade12') || ids.includes('ثاني عشر');
-      return core && !has12;
-    });
-    var shortages = (state.standbyPlan&&state.standbyPlan.shortages||[]).filter(function (x) {
-      var id = val(x.stageId||x.grade);
-      return ['grade9','grade10','grade11','تاسع','عاشر','حادي عشر'].includes(id);
+    var periods = uniqueDates(records).flatMap(function (date) {
+      return standbyPeriods(date,'core').map(function (period) { return period.source; });
     });
     var context = {action:'general',expectedCommitteeUids:records.map(function (x) { return x.uid; }),
-      assignments:scoped,cloudSynced:cloudIsSynced(),validation:validation,standbyPeriods:periods,standbyShortages:shortages};
+      assignments:scoped,cloudSynced:cloudIsSynced(),validation:validation,standbyPeriods:periods,standbyShortages:[]};
     var gates = getPrintGateResults(state,context);
     if (typeof renderPrintGateChecklist === 'function') renderPrintGateChecklist(state,context);
     var blocked = gates.filter(function (x) { return !x.ok && x.blocking === true; });
