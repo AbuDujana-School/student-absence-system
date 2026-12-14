@@ -950,7 +950,14 @@ const ConstraintValidator = {
     const decisions = state.gradingReleaseDecisions && typeof state.gradingReleaseDecisions === 'object'
       ? state.gradingReleaseDecisions : {};
     const normalizeKey = value => normalizeTeacherExamSubject(value).replace(/\s+/g, ' ').trim();
-    const validExamDate = value => /^\d{4}\/\d{2}\/\d{2}$/.test(String(value || ''));
+    const validExamDate = value => {
+      const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(String(value || '').trim());
+      if (!match) return false;
+      const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+      const parsed = new Date(Date.UTC(year, month - 1, day));
+      return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 &&
+        parsed.getUTCDate() === day;
+    };
     const addToken = (date, groupId, stageId, subjectKey) => {
       if (!releaseMap[date]) releaseMap[date] = new Set();
       releaseMap[date].add('__release__:' + groupId + '|' + stageId + '|' + subjectKey);
