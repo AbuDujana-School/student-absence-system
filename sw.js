@@ -1,5 +1,5 @@
 // 2026-12-14: refresh the offline shell for administrator-selected correction releases.
-const CACHE_NAME = 'abudujana-app-v165';
+const CACHE_NAME = 'abudujana-app-v166';
 const APP_SHELL = [
   './',
   './index.html',
@@ -37,7 +37,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-management-view.js?v=20261212-shared-grade-settings-1',
   './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1',
   './exam-command-cloud.js?v=20261214-cloud-timeout-1',
-  './exam-command-print-gates.js?v=20261212-print-gates-2',
+  './exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1',
   './exam-command-distribution-manager.js?v=20261214-manual-release-2'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v105';
