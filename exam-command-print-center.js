@@ -558,14 +558,16 @@
       return grade12Scope ? item.stageId === 'grade12'
         : ['grade9','grade10','grade11'].includes(item.stageId);
     });
-    var maps = mapsForRoster(grade12Scope ? false : true);
+    // Resolve every assignment against the complete directory so teacher IDs remain stable,
+    // while the main 9–11 sheet lists every teacher in the system, including zero-duty rows.
+    var maps = mapsForRoster(false);
     var assignments = assignmentMap();
     var dates = uniqueDates(records);
     var duties = new Map();
     var rosterByKey = new Map();
 
     if (!grade12Scope) {
-      teacherRoster(true).forEach(function (teacher) {
+      teacherRoster(false).forEach(function (teacher) {
         rosterByKey.set(personKey(teacher), teacher);
       });
     }
