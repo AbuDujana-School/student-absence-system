@@ -3411,6 +3411,27 @@ function buildExactCoveragePayload() {
   };
 }
 
+test("standby quota is calculated per period from committee count, not active stages", async ({ page }) => {
+  await openExam(page, { role: "admin", payload: buildExactCoveragePayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const counts = await page.evaluate(() => {
+    const cases = [1, 7, 8, 14, 15, 21, 22, 28];
+    return cases.map((count, index) => {
+      const rows = Array.from({ length: count }, (_, row) => ({
+        uid: "standby-quota-" + index + "-" + row,
+        date: "2026/12/20",
+        periodId: "quota-" + index,
+        periodLabel: "الفترة " + index,
+        startMin: 480,
+        stageId: "grade9",
+        grade: "تاسع"
+      }));
+      return getStandbyPeriodGroups(rows)[0].requiredStandby;
+    });
+  });
+  expect(counts).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
+});
+
 test("exact monitor-seat coverage keeps every retained teacher assigned through fairness passes", async ({ page }) => {
   const payload = buildExactCoveragePayload();
   const calls = await openExam(page, { role: "admin", payload });
