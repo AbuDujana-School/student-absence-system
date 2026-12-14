@@ -5468,6 +5468,12 @@ test("correction release is chosen independently for each subject and stage", as
       { id: "arabic-g12", stageId: "grade12", grade: "ثاني عشر", day: "الأربعاء", date: "2032/05/02", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
       { id: "biology-g9", stageId: "grade9", grade: "تاسع", day: "الثلاثاء", date: "2032/05/03", subject: "الأحياء", subjKeys: ["الأحياء"] },
       { id: "biology-g10", stageId: "grade10", grade: "عاشر", day: "الأربعاء", date: "2032/05/04", subject: "الأحياء", subjKeys: ["الأحياء"] },
+      { id: "chemistry-g9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2032/05/02", subject: "الكيمياء", subjKeys: ["الكيمياء"] },
+      { id: "chemistry-g10", stageId: "grade10", grade: "عاشر", day: "الاثنين", date: "2032/05/03", subject: "الكيمياء", subjKeys: ["الكيمياء"] },
+      { id: "biology-g11", stageId: "grade11", grade: "حادي عشر", day: "الأربعاء", date: "2032/05/05", subject: "الأحياء", subjKeys: ["الأحياء"] },
+      { id: "geography-g11", stageId: "grade11", grade: "حادي عشر", day: "الخميس", date: "2032/05/06", subject: "الجغرافيا الاقتصادية", subjKeys: ["الجغرافيا الاقتصادية", "الدراسات الاجتماعية"] },
+      { id: "arts-g11", stageId: "grade11", grade: "حادي عشر", day: "الخميس", date: "2032/05/06", subject: "الفنون التشكيلية", subjKeys: ["الفنون التشكيلية"] },
+      { id: "it-g12", stageId: "grade12", grade: "ثاني عشر", day: "الخميس", date: "2032/05/06", subject: "تقنية المعلومات", subjKeys: ["تقنية المعلومات"] },
       { id: "math-g11", stageId: "grade11", grade: "حادي عشر", day: "الخميس", date: "2032/05/05", subject: "الرياضيات (الأساسية / المتقدمة)", subjKeys: ["الرياضيات"], trackOptions: ["الرياضيات الأساسية", "الرياضيات المتقدمة"] },
       { id: "history-g11", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2032/05/06", subject: "التاريخ (الحضارة الإسلامية)", subjKeys: ["التاريخ", "الدراسات الاجتماعية"] }
     ];
@@ -5483,6 +5489,10 @@ test("correction release is chosen independently for each subject and stage", as
       committee("arabic-g12", "grade12", "2032/05/02", "اللغة العربية", ["اللغة العربية"]),
       committee("biology-g9", "grade9", "2032/05/03", "الأحياء", ["الأحياء"]),
       committee("biology-g10", "grade10", "2032/05/04", "الأحياء", ["الأحياء"]),
+      committee("biology-g11", "grade11", "2032/05/05", "الأحياء", ["الأحياء"]),
+      committee("geography-g11", "grade11", "2032/05/06", "الجغرافيا الاقتصادية", ["الجغرافيا الاقتصادية", "الدراسات الاجتماعية"]),
+      committee("arts-g11", "grade11", "2032/05/06", "الفنون التشكيلية", ["الفنون التشكيلية"]),
+      committee("it-g12", "grade12", "2032/05/06", "تقنية المعلومات", ["تقنية المعلومات"]),
       committee("math-g11", "grade11", "2032/05/05", "الرياضيات الأساسية", ["الرياضيات"]),
       committee("math-g11", "grade11", "2032/05/05", "الرياضيات المتقدمة", ["الرياضيات"]),
       committee("history-g11", "grade11", "2032/05/06", "التاريخ (الحضارة الإسلامية)", ["التاريخ", "الدراسات الاجتماعية"])
@@ -5490,10 +5500,13 @@ test("correction release is chosen independently for each subject and stage", as
     const science9a = { id: "science-9a", name: "معلم أحياء تاسع 1", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] };
     const science9b = { id: "science-9b", name: "معلم أحياء تاسع 2", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] };
     const science10 = { id: "science-10", name: "معلم أحياء عاشر", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade10"] };
+    const science11 = { id: "science-11", name: "معلم أحياء حادي عشر", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade11"] };
+    const arts11 = { id: "arts-11", name: "معلم فنون حادي عشر", subject: "الفنون التشكيلية", directoryGroup: "activities-arts", stageIds: ["grade11"] };
+    const it12 = { id: "it-12", name: "معلم تقنية معلومات ثاني عشر", subject: "تقنية المعلومات", directoryGroup: "activities-it", stageIds: ["grade12"] };
     const arabic9 = { id: "arabic-9", name: "معلم عربي تاسع", subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"] };
     const social11 = { id: "social-11", name: "معلم دراسات", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social", stageIds: ["grade11"] };
     const math11 = { id: "math-11", name: "معلم رياضيات", subject: "الرياضيات", directoryGroup: "math", stageIds: ["grade11"] };
-    const roster = [science9a, science9b, science10, arabic9, social11, math11];
+    const roster = [science9a, science9b, science10, science11, arts11, it12, arabic9, social11, math11];
 
     const noDecision = ConstraintValidator.buildReleaseMap(source, roster);
     const findRow = (stageId, examId, subjectLabel) =>
@@ -5506,15 +5519,22 @@ test("correction release is chosen independently for each subject and stage", as
     const mathBasic = findRow("grade11", "math-g11", "الرياضيات الأساسية");
     const mathAdvanced = findRow("grade11", "math-g11", "الرياضيات المتقدمة");
     const history = noDecision.scheduleRows.find(row => row.examId === "history-g11");
+    const biology11 = findRow("grade11", "biology-g11", "الأحياء");
+    const geography = findRow("grade11", "geography-g11", "الجغرافيا الاقتصادية");
+    const arts = findRow("grade11", "arts-g11", "الفنون التشكيلية");
+    const it = findRow("grade12", "it-g12", "تقنية المعلومات");
 
-    state.gradingReleaseDecisions[biology9.key] = { status: "release", date: "2032/05/07" };
-    state.gradingReleaseDecisions[biology10.key] = { status: "release", date: "2032/05/08" };
+    state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date: "2032/05/10" };
     state.gradingReleaseDecisions[arabic9Row.key] = { status: "none" };
     const selected = ConstraintValidator.buildReleaseMap(source, roster);
 
     const compatibility = {
-      biologyHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "الأحياء", subjKeys: ["الأحياء"] }).some(item => item.groupId === "science-biology"),
-      historyHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "التاريخ", subjKeys: ["التاريخ"] }).some(item => item.groupId === "social"),
+      biologyGroupIsRecognized: ConstraintValidator.getGradingGroupsForExam({ subject: "الأحياء", subjKeys: ["الأحياء"] }).some(item => item.groupId === "science-biology"),
+      historyIsProtected: history?.policyLocked === true && history.status === "none",
+      geographyIsProtected: geography?.policyLocked === true && geography.status === "none",
+      artsIsProtected: arts?.policyLocked === true && arts.status === "none",
+      informationTechnologyIsProtected: it?.policyLocked === true && it.status === "none",
+      gradeElevenBiologyIsProtected: biology11?.policyLocked === true && biology11.status === "none",
       socialStudiesHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }).some(item => item.groupId === "social"),
       scienceCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(science9a, source.find(item => item.examId === "biology-g9")),
       scienceCanInvigilateHistory: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["التاريخ"] }),
@@ -5547,36 +5567,38 @@ test("correction release is chosen independently for each subject and stage", as
     const mixedAssignedGroups = new Set(mixedAssigned.map(teacher => teacher?.directoryGroup).filter(Boolean));
 
     const invalidDateRejected = (() => {
-      state.gradingReleaseDecisions[biology9.key] = { status: "release", date: "2032/05/03" };
+      state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date: "2032/05/15" };
       const invalid = ConstraintValidator.buildReleaseMap(source, roster);
       state.gradingReleaseSchedule = invalid.scheduleRows;
-      return invalid.scheduleRows.find(row => row.key === biology9.key)?.status === "invalid" &&
-        !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/03", invalid.releaseMap);
+      return invalid.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid" &&
+        !ConstraintValidator.isGradingReleaseDay(math11, "2032/05/15", invalid.releaseMap);
     })();
 
     return {
       engineModules: ["ScheduleAnalyzer","SubjectCompatibility","GradingReleasePlanner","CommitteeAllocator","StandbyAllocator","FairnessOptimizer","ConflictValidator","DistributionReporter"]
         .every(name => typeof window.ExamDistributionEngine?.[name] === "object"),
-      noAutoRelease: Object.keys(noDecision.releaseMap).length === 0 &&
-        !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/07", noDecision.releaseMap),
+      noUnselectedManualRelease: !ConstraintValidator.isGradingReleaseDay(math11, "2032/05/10", noDecision.releaseMap),
+      fixedBiologyDates: biology9?.status === "released" && biology9.releaseDate === "2032/05/02" &&
+        biology10?.status === "released" && biology10.releaseDate === "2032/05/03",
       separateArabicStages: !!arabic9Row && [
         ["grade10", "arabic-g10"],
         ["grade11", "arabic-g11"],
         ["grade12", "arabic-g12"]
       ].every(([stageId, examId]) => !!findRow(stageId, examId, "اللغة العربية")),
-      separateBiologyStages: !!biology9 && !!biology10 && biology9.key !== biology10.key,
+      separateBiologyStages: !!biology9 && !!biology10 && !!biology11 &&
+        biology9.key !== biology10.key && biology10.key !== biology11.key,
       separateMathTracks: !!mathBasic && !!mathAdvanced && mathBasic.key !== mathAdvanced.key,
       historyRowIsIndependent: !!history && history.stageId === "grade11",
       compatibility,
       selected: {
-        exactDatePreserved: selected.scheduleRows.find(row => row.key === biology9.key)?.releaseDate === "2032/05/07" &&
-          selected.scheduleRows.find(row => row.key === biology10.key)?.releaseDate === "2032/05/08",
-        allBiologyTeachersReleasedInTheirSelectedStage: ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/07", selected.releaseMap) &&
-          ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/07", selected.releaseMap) &&
-          ConstraintValidator.isGradingReleaseDay(science10, "2032/05/08", selected.releaseMap),
-        noCrossStageLeak: !ConstraintValidator.isGradingReleaseDay(science10, "2032/05/07", selected.releaseMap) &&
-          !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/08", selected.releaseMap),
-        unrelatedDepartmentUnaffected: !ConstraintValidator.isGradingReleaseDay(arabic9, "2032/05/07", selected.releaseMap),
+        exactDatePreserved: selected.scheduleRows.find(row => row.key === mathBasic.key)?.releaseDate === "2032/05/10",
+        allBiologyTeachersReleasedOnTheirStageChemistryDay: ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/02", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/02", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science10, "2032/05/03", selected.releaseMap),
+        noCrossStageLeak: !ConstraintValidator.isGradingReleaseDay(science10, "2032/05/02", selected.releaseMap) &&
+          !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/03", selected.releaseMap),
+        gradeElevenBiologyNotReleased: !ConstraintValidator.isGradingReleaseDay(science11, "2032/05/06", selected.releaseMap),
+        unrelatedDepartmentUnaffected: !ConstraintValidator.isGradingReleaseDay(arabic9, "2032/05/10", selected.releaseMap),
         explicitNoRelease: selected.scheduleRows.find(row => row.key === arabic9Row.key)?.status === "none",
         invalidDateRejected
       },
@@ -5597,7 +5619,13 @@ test("correction release is chosen independently for each subject and stage", as
   });
 
   expect(result.engineModules).toBe(true);
-  expect(result.noAutoRelease).toBe(true);
+  expect(result.noUnselectedManualRelease).toBe(true);
+  expect(result.fixedBiologyDates).toBe(true);
+  expect(result.compatibility.historyIsProtected).toBe(true);
+  expect(result.compatibility.geographyIsProtected).toBe(true);
+  expect(result.compatibility.artsIsProtected).toBe(true);
+  expect(result.compatibility.informationTechnologyIsProtected).toBe(true);
+  expect(result.compatibility.gradeElevenBiologyIsProtected).toBe(true);
   expect(result.separateArabicStages).toBe(true);
   await expect(page.locator("#nav-exam-grading-release")).toBeVisible();
   await page.locator("#nav-exam-grading-release").click();
@@ -5608,19 +5636,27 @@ test("correction release is chosen independently for each subject and stage", as
     .filter({ hasText: "الأحياء" })
     .filter({ hasText: "تاسع" })
     .first();
-  await biologyNinthRow.locator("[data-edm-release-date]").fill("2032-05-07");
+  await expect(biologyNinthRow.locator("[data-edm-release-date]")).toBeDisabled();
+  await expect(biologyNinthRow.locator("[data-edm-release-save]")).toBeDisabled();
+  await expect(biologyNinthRow.locator("[data-edm-release-none]")).toBeDisabled();
+  await expect(biologyNinthRow.locator(".edm-release-status")).toContainText("يوم اختبار الكيمياء");
+
+  const mathBasicRow = page.locator("#grading-release-control-rows tr")
+    .filter({ hasText: "الرياضيات الأساسية" })
+    .filter({ hasText: "حادي عشر" })
+    .first();
+  await mathBasicRow.locator("[data-edm-release-date]").fill("2032-05-10");
   await expect(page.locator("#edm-release-save-all")).toBeEnabled();
   await page.locator("#edm-release-save-all").click();
   await expect(page.locator("#edm-save-status")).toContainText("تم حفظ واعتماد مواعيد التفريغ المحددة سحابياً", { timeout: 15000 });
   await expect(page.locator("#edm-release-save-all")).toBeDisabled();
-  await expect(biologyNinthRow.locator(".edm-release-status")).toContainText("تفريغ معتمد");
   const savedUiDecision = await page.evaluate(() => {
     const row = state.gradingReleaseSchedule.find(item =>
-      item.stageId === "grade9" && item.examId === "biology-g9" && item.subjectLabel === "الأحياء"
+      item.stageId === "grade11" && item.examId === "math-g11" && item.subjectLabel === "الرياضيات الأساسية"
     );
     return row ? state.gradingReleaseDecisions[row.key] : null;
   });
-  expect(savedUiDecision).toEqual({ status: "release", date: "2032/05/07" });
+  expect(savedUiDecision).toEqual({ status: "release", date: "2032/05/10" });
   const arabicNinthRow = page.locator("#grading-release-control-rows tr")
     .filter({ hasText: "اللغة العربية" })
     .filter({ hasText: "تاسع" })
@@ -5639,15 +5675,15 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.separateBiologyStages).toBe(true);
   expect(result.separateMathTracks).toBe(true);
   expect(result.historyRowIsIndependent).toBe(true);
-  expect(result.compatibility.biologyHasManualReleaseOption).toBe(true);
-  expect(result.compatibility.historyHasManualReleaseOption).toBe(true);
+  expect(result.compatibility.biologyGroupIsRecognized).toBe(true);
   expect(result.compatibility.socialStudiesHasManualReleaseOption).toBe(true);
   expect(result.compatibility.scienceCannotInvigilateBiology).toBe(true);
   expect(result.compatibility.scienceCanInvigilateHistory).toBe(true);
   expect(result.compatibility.socialCannotInvigilateHistory).toBe(true);
   expect(result.selected.exactDatePreserved).toBe(true);
-  expect(result.selected.allBiologyTeachersReleasedInTheirSelectedStage).toBe(true);
+  expect(result.selected.allBiologyTeachersReleasedOnTheirStageChemistryDay).toBe(true);
   expect(result.selected.noCrossStageLeak).toBe(true);
+  expect(result.selected.gradeElevenBiologyNotReleased).toBe(true);
   expect(result.selected.unrelatedDepartmentUnaffected).toBe(true);
   expect(result.selected.explicitNoRelease).toBe(true);
   expect(result.selected.invalidDateRejected).toBe(true);
