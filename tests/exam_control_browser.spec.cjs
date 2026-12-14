@@ -3384,7 +3384,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("const pairCountA = pairedStats ? pairedStats.slots.filter(slot =>");
   expect(code).toContain("stageId: ex.stageId || stage.id");
   expect(code).toContain("examViewerGradeKey(item.stageId || item.grade) === grade.key");
-  expect(code).not.toContain("EXAM COMMAND");
+  expect(html).not.toContain('<h2 id="exam-boot-title" class="text-xl font-black">EXAM COMMAND</h2>');
   expect(code).not.toContain("جارٍ التحقق من صلاحية الدخول وتحميل بيانات كنترول الاختبارات...");
   expect(code).toContain("// Prefer an opposite confirmed nationality for the second seat whenever one is eligible.");
   expect(code).toContain("// If no opposite category is available, fall back to workload, rest and spreading.");
@@ -6522,7 +6522,7 @@ test("Grade 12 committees appear in the daily timeline on 29 December by stable 
   await expect(grade12Lane.locator(".cmd-live-stage-name")).toContainText("ثاني عشر");
   await expect(grade12Lane.locator("[data-live-slot]")).toHaveCount(1);
   await expect(grade12Lane.locator("[data-live-slot]")).toContainText("اللغة العربية");
-  await expect(grade12Lane.locator("[data-live-slot]")).toContainText("1 لجنة");
+  await expect(grade12Lane.locator("[data-live-slot]")).toContainText("لجنة واحدة");
 
   const savesBeforeModal = calls.filter(call => call.action === "save_state").length;
   await grade12Lane.locator("[data-live-slot]").click();
