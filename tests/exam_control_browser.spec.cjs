@@ -2717,7 +2717,7 @@ test("teacher directory pure helpers normalize, classify and group without mutat
   expect(result.physics).toMatchObject({ groupId: "science-physics", subject: "الفيزياء" });
   expect(result.chemistry).toMatchObject({ groupId: "science-chemistry", subject: "الكيمياء" });
   expect(result.biology).toMatchObject({ groupId: "science-biology", subject: "الأحياء" });
-  expect(result.environment).toMatchObject({ groupId: "science-environmental", subject: "العلوم البيئية" });
+  expect(result.environment).toMatchObject({ groupId: "science-biology", subject: "الأحياء" });
   expect(result.systems.groupId).toBe("school-systems");
   expect(result.administration.excluded).toBe(true);
   expect(result.stableId).toMatch(/^school_/);
@@ -2735,7 +2735,7 @@ test("science subjects normalize consistently, release through separate departme
       { id: "phy", subject: "الفيزياء", directoryGroup: "science-physics" },
       { id: "chem", subject: "الكيمياء", directoryGroup: "science-chemistry" },
       { id: "bio", subject: "الأحياء", directoryGroup: "science-biology" },
-      { id: "env", subject: "العلوم البيئية", directoryGroup: "science-environmental" }
+      { id: "env", subject: "العلوم البيئية", directoryGroup: "science-biology" }
     ];
     const scienceSubjects = ["الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية"];
     const releaseGroup = subject => ConstraintValidator.getGradingGroupsForExam({
@@ -2775,10 +2775,10 @@ test("science subjects normalize consistently, release through separate departme
   expect(result.physicsGroup).toBe("science-physics");
   expect(result.chemistryGroup).toBe("science-chemistry");
   expect(result.biologyGroup).toBe("science-biology");
-  expect(result.environmentalTeacherGroup).toBe("science-environmental");
+  expect(result.environmentalTeacherGroup).toBe("science-biology");
   expect(result.biologyExamReleaseGroup).toEqual(["science-biology"]);
-  expect(result.environmentalExamReleaseGroup).toEqual(["science-environmental"]);
-  expect(result.genericScienceReleaseGroups).toEqual(["science-physics", "science-chemistry", "science-biology", "science-environmental"]);
+  expect(result.environmentalExamReleaseGroup).toEqual(["science-biology"]);
+  expect(result.genericScienceReleaseGroups).toEqual(["science-physics", "science-chemistry", "science-biology"]);
   expect(result.familyRestrictions).toEqual([true, true, true, true]);
 });
 
@@ -2807,7 +2807,7 @@ test("environmental science correction release uses only the biology department"
       { id: "physics-teacher", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"] },
       { id: "chemistry-teacher", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"] },
       { id: "biology-teacher", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] },
-      { id: "environment-teacher", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade9"] }
+      { id: "environment-teacher", subject: "العلوم البيئية", directoryGroup: "science-biology", stageIds: ["grade9"] }
     ];
     const initial = ConstraintValidator.buildReleaseMap(records, teachers);
     const row = subject => initial.scheduleRows.find(item => item.subjectLabel === subject);
@@ -2832,8 +2832,8 @@ test("environmental science correction release uses only the biology department"
       biologyNotReleasedOnEnvironmentalExamDate: !ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/14", selected),
       physicsNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/14", selected),
       chemistryNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/14", selected),
-      environmentalTeacherReleasedOnlyOnEnvironmentalDate: ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/14", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/13", selected)
+      environmentalTeacherUsesBiologyReleaseDates: ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/13", selected) &&
+        ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/14", selected)
     };
   });
   expect(result.allRowsFound).toBe(true);
@@ -2843,7 +2843,7 @@ test("environmental science correction release uses only the biology department"
   expect(result.biologyNotReleasedOnEnvironmentalExamDate).toBe(true);
   expect(result.physicsNotReleasedOnEnvironmentalDate).toBe(true);
   expect(result.chemistryNotReleasedOnEnvironmentalDate).toBe(true);
-  expect(result.environmentalTeacherReleasedOnlyOnEnvironmentalDate).toBe(true);
+  expect(result.environmentalTeacherUsesBiologyReleaseDates).toBe(true);
 });
 
 
