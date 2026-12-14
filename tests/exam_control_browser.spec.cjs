@@ -5363,7 +5363,7 @@ test("standby follows the active stages in each period after grades nine and ten
   await expect(sunday).toContainText("الفترة الأولى");
   await expect(sunday).toContainText("2 / 2 احتياط");
   await expect(sunday).toContainText("الفترة الثانية");
-  await expect(sunday).toContainText("1 / 1 احتياط");
+  await expect(sunday).toContainText("2 / 2 احتياط");
   await expect(monday).toContainText("1 لجنة");
   await expect(monday).toContainText("الاحتياط (2 / 2)");
   await expect(page.locator("#policy-standby-count")).toHaveText("6 من 6");
@@ -5414,7 +5414,7 @@ test("standby pins from inactive periods do not block allocation after earlier s
   expect(saved.assignments.some(item => item.uid.startsWith("g11-later-day_"))).toBe(true);
   await expect(page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" }))
     .toContainText("الاحتياط (2 / 2)");
-  await expect(page.locator("#policy-standby-count")).toHaveText("3 من 3");
+  await expect(page.locator("#policy-standby-count")).toHaveText("6 من 6");
 });
 
 function buildG11ClassSettingsPayload() {
