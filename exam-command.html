@@ -1318,6 +1318,11 @@
       chartInstance: null
     };
 
+    // Last snapshot with a confirmed local recovery write. Every failed local
+    // persistence attempt restores this state before any cloud request is queued.
+    let lastDurableExamSnapshot = null;
+    let restoringDurableExamSnapshot = false;
+
     const StorageManager = {
       KEY: 'exam_invigilation_v5',
       serialize() {
@@ -1350,11 +1355,33 @@
       save() {
         if (!examCloudAccess || examCloudAccess.canManage !== true || examCloudConflict) return false;
         const snapshot = this.serialize();
-        if (!writeExamLocalCache(snapshot, examCloudRevision)) return false;
+        if (!writeExamLocalCache(snapshot, examCloudRevision)) {
+          let restored = false;
+          if (lastDurableExamSnapshot && !restoringDurableExamSnapshot) {
+            restoringDurableExamSnapshot = true;
+            try {
+              restored = this.hydrate(lastDurableExamSnapshot, { updateRollbackAnchor: false }) === true;
+              if (restored) {
+                state.selectedTeacherIds?.clear?.();
+                recomputeDerivedState();
+                if (typeof renderAll === 'function') renderAll();
+              }
+            } finally {
+              restoringDurableExamSnapshot = false;
+            }
+          }
+          const message = restored
+            ? 'تعذر حفظ نسخة الاسترداد المحلية؛ أُلغيت العملية واستُعيدت آخر نسخة محفوظة. لم يُرسل أي تغيير إلى الخادم.'
+            : 'تعذر حفظ نسخة الاسترداد المحلية؛ لم يُرسل أي تغيير إلى الخادم. راجع الاتصال أو مساحة التخزين قبل المتابعة.';
+          if (typeof setExamCloudStatus === 'function') setExamCloudStatus(message, 'bad');
+          if (typeof showToast === 'function') showToast(message, 'error');
+          return false;
+        }
+        lastDurableExamSnapshot = snapshot;
         queueExamCloudSave(snapshot);
         return true;
       },
-      hydrate(parsed) {
+      hydrate(parsed, options = {}) {
         if (!parsed || !parsed.teachers || !Array.isArray(parsed.teachers.omani) || !Array.isArray(parsed.teachers.expat)) {
           return false;
         }
@@ -1528,6 +1555,9 @@
         if (Number(parsed.schemaVersion) >= 6 && parsed.lastDistributedAt == null) {
           state.lastDistributedAt = null;
         }
+        if (options.updateRollbackAnchor !== false && !restoringDurableExamSnapshot) {
+          lastDurableExamSnapshot = this.serialize();
+        }
         return true;
       },
       load() {
@@ -1536,6 +1566,9 @@
         return false;
       }
     };
+    // A default anchor protects the first post-boot mutation if the cloud has no
+    // prior snapshot; successful cloud hydration replaces it with the server state.
+    lastDurableExamSnapshot = StorageManager.serialize();
 
     // =========================================================================
     // MODULE 5: Derived State & Standby Manager
@@ -3386,7 +3419,7 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(reader.result);
-          if (StorageManager.hydrate(parsed)) {
+          if (StorageManager.hydrate(parsed, { updateRollbackAnchor: false })) {
             document.getElementById('chk-grading-release').checked = state.enableGradingRelease;
             StorageManager.save();
             renderAll();
