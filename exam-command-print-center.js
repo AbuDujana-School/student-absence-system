@@ -385,20 +385,22 @@
       var body = pageRows.map(function (x) {
         var divider = '';
         if (x.stageId !== previous) {
-          divider = '<tr class="grade-divider"><td colspan="6">لجان الصف ' + esc(gradeName(x.stageId,x)) + '</td></tr>';
+          divider = '<tr class="grade-divider"><td colspan="5">لجان الصف ' + esc(gradeName(x.stageId,x)) + '</td></tr>';
           previous = x.stageId;
         }
         return divider + '<tr><td class="class-code"><bdi dir="ltr">' + esc(classCode(x)) + '</bdi></td>' +
-          '<td class="subject">' + esc(x.subject) + '</td><td class="committee">لجنة رقم ' + esc(x.committeeNum) +
-          '</td><td class="monitor-name">' + esc(x.inv1Name) + '</td><td class="monitor-name">' + esc(x.inv2Name) +
-          '</td><td class="signature-cell"><div></div><div></div></td></tr>';
+          '<td class="subject">' + esc(x.subject) + '</td><td class="committee">' +
+          (val(x.committeeNum) ? 'لجنة رقم ' + esc(x.committeeNum) : '') + '</td>' +
+          '<td class="monitor-pair"><div>المراقب الأول: ' + esc(x.inv1Name) + '</div>' +
+          '<div>المراقب الثاني: ' + esc(x.inv2Name) + '</div></td>' +
+          '<td class="signature-cell"><div></div><div></div></td></tr>';
       }).join('');
       return '<section class="os-page"><header class="os-header"><div><h1>' + esc(title) + '</h1><strong>' +
         esc(SCHOOL) + '</strong><p>' + esc(TERM) + '</p></div><div class="os-date"><strong>' + esc(model.day) +
         '</strong><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></div></header><div class="os-stats">' +
         '<span>عدد اللجان: ' + model.rows.length + '</span><span>عدد المراقبين: ' + model.monitorCount +
         '</span><span>عدد الاحتياط: ' + model.standby.length + '</span></div><table class="os-table"><thead><tr>' +
-        '<th>الصف</th><th>المادة</th><th>اللجنة</th><th>المراقب الأول</th><th>المراقب الثاني</th><th>التوقيع</th>' +
+        '<th>الصف</th><th>المادة</th><th>اللجنة</th><th>المراقبان</th><th>التوقيع</th>' +
         '</tr></thead><tbody>' + body + '</tbody></table><footer class="os-footer"><span>صفحة ' + (page+1) +
         ' من ' + pages.length + '</span><span>' + esc(SCHOOL) + '</span></footer></section>';
     }).join('');
@@ -463,9 +465,10 @@
       '#'+ROOT_ID+' .om-table tbody tr:nth-child(odd) td{background:#fff!important;}#'+ROOT_ID+' .om-table tbody tr:nth-child(even) td{background:#e6e6e6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-table tbody td:first-child{border-right:1.15pt solid #000;}#'+ROOT_ID+' .om-table tbody td sub{font-size:65%;vertical-align:sub;}',
       '#'+ROOT_ID+' .os-page{min-height:260mm;direction:rtl;}#'+ROOT_ID+' .os-stats{display:flex;justify-content:center;gap:5mm;border:1px solid #222;padding:2mm;margin:2mm 0 3mm;font-size:9pt;font-weight:700;}',
-      '#'+ROOT_ID+' .os-table th,#'+ROOT_ID+' .os-table td{font-size:9pt;padding:1.3mm 1mm;}#'+ROOT_ID+' .os-table td{height:10.5mm;}',
+      '#'+ROOT_ID+' .os-table th,#'+ROOT_ID+' .os-table td{font-size:9pt;padding:1.3mm 1mm;}#'+ROOT_ID+' .os-table td{height:15mm;}',
       '#'+ROOT_ID+' .os-table .class-code,#'+ROOT_ID+' .os-table .committee{text-align:center;font-weight:700;}#'+ROOT_ID+' .os-table .subject{font-weight:700;}',
-      '#'+ROOT_ID+' .os-table .signature-cell{padding:0!important;}#'+ROOT_ID+' .os-table .signature-cell div{height:5.2mm;border-bottom:.4pt solid #333;}#'+ROOT_ID+' .os-table .signature-cell div:last-child{border-bottom:0;}',
+      '#'+ROOT_ID+' .os-table .monitor-pair{padding:0!important;}#'+ROOT_ID+' .os-table .monitor-pair div{height:7.5mm;padding:1.2mm;border-bottom:.4pt solid #333;font-size:8.5pt;}#'+ROOT_ID+' .os-table .monitor-pair div:last-child{border-bottom:0;}',
+      '#'+ROOT_ID+' .os-table .signature-cell{padding:0!important;}#'+ROOT_ID+' .os-table .signature-cell div{height:7.5mm;border-bottom:.4pt solid #333;}#'+ROOT_ID+' .os-table .signature-cell div:last-child{border-bottom:0;}',
       '#'+ROOT_ID+' .grade-divider td{background:#e7e7e7!important;font-weight:700;text-align:right;border-top:1pt solid #000;}',
       '#'+ROOT_ID+' .os-reserve-page h2{text-align:right;font-size:13pt;margin:4mm 0 2mm;border-bottom:1pt solid #000;padding-bottom:1.5mm;}#'+ROOT_ID+' .reserve-table td{height:12mm;}',
       '#'+ROOT_ID+' .os-approvals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4mm;margin-top:12mm;}',
