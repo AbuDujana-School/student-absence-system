@@ -341,8 +341,11 @@
       const minimumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 1) : '';
       const maximumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 4) : '';
       const storedOffset = storedDate && row.examDate ? getSchoolWorkingDayOffset(row.examDate, storedDate.replace(/-/g, '/')) : null;
-      const useRecommendedDate = !!expectedReleaseDate &&
-        (row.status === 'invalid' || (Number(row.recommendedReleaseOffset) === 4 && storedOffset !== 4));
+      const recommendedOffset = Number(row.recommendedReleaseOffset || 3);
+      const useRecommendedDate = !!expectedReleaseDate && (
+        row.status === 'invalid' ||
+        (!policyLocked && row.recommendedReleaseDate && storedOffset !== recommendedOffset)
+      );
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(String(row.key));
       const releaseDateInput = hasPendingDate
         ? String(pendingReleaseDateEdits.get(String(row.key)) || '')
@@ -353,7 +356,10 @@
       const statusText = hasPendingDate
         ? 'تعديل غير محفوظ — استخدم زر الحفظ والاعتماد'
         : (useRecommendedDate
-          ? (row.recommendationReason || row.statusLabel || 'الموعد المقترح') + ' — ' + expectedReleaseDate.replace(/-/g, '/')
+          ? (row.recommendationWarning
+            ? row.recommendationWarning
+            : (row.recommendationReason || row.statusLabel || 'الموعد المقترح')) +
+              ' — ' + expectedReleaseDate.replace(/-/g, '/')
           : (row.statusLabel || ''));
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
