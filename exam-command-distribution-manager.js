@@ -569,6 +569,11 @@
     const oldLocks = { ...(state.lockedCommittees || {}) };
     const oldAudit = Array.isArray(state.auditLog) ? state.auditLog.slice() : [];
     const oldDiagnostics = state.lastOptimizationDiagnostics;
+    const oldDistributionMeta = {
+      dirty: state.distributionDirty,
+      version: state.distributionVersion,
+      lastDistributedAt: state.lastDistributedAt
+    };
     const previousHardViolations = new Set((state.lastValidation?.violations || [])
       .filter(message => !String(message).startsWith('نقص مراقبين في ')));
     const target = state.assignments.find(item => item.uid === uid);
@@ -625,8 +630,32 @@
     const currentSave = ++saveSequence;
     setStatus('جارٍ حفظ التعديل سحابياً...', 'busy');
     renderManager();
-    StorageManager.save();
-    const result = await flushExamCloudSave();
+    let result = null;
+    try {
+      const localSaved = StorageManager.save();
+      if (localSaved !== true) {
+        throw new Error('تعذر حفظ نسخة الاسترداد المحلية. أُلغي التعديل اليدوي واستُعيدت الحالة السابقة.');
+      }
+      result = await flushExamCloudSave();
+    } catch (error) {
+      // A failed local recovery write must not leave a manual assignment
+      // visible only in memory. Cloud failures remain recoverable in the
+      // shared flush handler and therefore do not roll back a durable cache.
+      state.assignments = oldAssignments;
+      state.lockedCommittees = oldLocks;
+      state.auditLog = oldAudit;
+      state.lastOptimizationDiagnostics = oldDiagnostics;
+      state.distributionDirty = oldDistributionMeta.dirty;
+      state.distributionVersion = oldDistributionMeta.version;
+      state.lastDistributedAt = oldDistributionMeta.lastDistributedAt;
+      recomputeDerivedState();
+      result = {
+        ok: false,
+        error: error?.message || 'حدث خطأ غير متوقع أثناء حفظ التعديل اليدوي.'
+      };
+    } finally {
+      if (currentSave === saveSequence) saving = false;
+    }
     if (currentSave !== saveSequence) return;
     saving = false;
     if (result?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
