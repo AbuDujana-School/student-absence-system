@@ -3104,7 +3104,7 @@ test("every mathematics teacher designation is barred from all mathematics exam 
     expect(teacher.blockedKeys, teacher.subject).toEqual([
       "الرياضيات", "الرياضيات الأساسية", "الرياضيات المتقدمة", "الرياضيات العامة"
     ]);
-    expect(teacher.conflicts, teacher.subject).toEqual([true, true, true]);
+    expect(teacher.conflicts, teacher.subject).toEqual([true, true, true, true]);
   }
 });
 
