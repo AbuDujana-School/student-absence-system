@@ -3381,8 +3381,8 @@ test("environmental science correction release uses only the biology department"
       examId: "science-release-" + index,
       stageId: "grade9",
       grade: "تاسع",
-      date: "2033/06/0" + (index + 1),
-      day: "الأحد",
+      date: ["2033/06/01", "2033/06/02", "2033/06/03", "2033/06/04"][index],
+      day: ["الأربعاء", "الخميس", "الجمعة", "السبت"][index],
       startMin: 480,
       endMin: 600,
       hours: 2,
@@ -3402,24 +3402,24 @@ test("environmental science correction release uses only the biology department"
     const biology = row("الأحياء");
     const environmental = row("العلوم البيئية");
     state.gradingReleaseDecisions = {
-      [physics.key]: { status: "release", date: "2033/06/11" },
-      [chemistry.key]: { status: "release", date: "2033/06/12" },
-      [biology.key]: { status: "release", date: "2033/06/13" },
-      [environmental.key]: { status: "release", date: "2033/06/14" }
+      [physics.key]: { status: "release", date: "2033/06/06" },
+      [chemistry.key]: { status: "release", date: "2033/06/07" },
+      [biology.key]: { status: "release", date: "2033/06/07" },
+      [environmental.key]: { status: "release", date: "2033/06/08" }
     };
     const selected = ConstraintValidator.buildReleaseMap(records, teachers).releaseMap;
     return {
       allRowsFound: !!physics && !!chemistry && !!biology && !!environmental,
-      separatePhysicsDate: ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/11", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/12", selected),
-      separateChemistryDate: ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/12", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/11", selected),
-      biologyOnBiologyExamDate: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/13", selected),
-      biologyAlsoReleasedOnEnvironmentalExamDate: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/14", selected),
-      physicsNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/14", selected),
-      chemistryNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/14", selected),
-      environmentalTeacherUsesBiologyReleaseDates: ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/13", selected) &&
-        ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/14", selected)
+      separatePhysicsDate: ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/06", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/07", selected),
+      separateChemistryDate: ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/07", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/06", selected),
+      biologyOnBiologyExamDate: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/07", selected),
+      biologyAlsoReleasedOnEnvironmentalExamDate: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/08", selected),
+      physicsNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/08", selected),
+      chemistryNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/08", selected),
+      environmentalTeacherUsesBiologyReleaseDates: ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/07", selected) &&
+        ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/08", selected)
     };
   });
   expect(result.allRowsFound).toBe(true);
