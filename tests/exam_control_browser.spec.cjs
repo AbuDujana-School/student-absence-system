@@ -762,7 +762,7 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
 
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
-  await expect(page.locator("#print-gate-list [data-print-gate]")).toHaveCount(7);
+  await expect(page.locator("#print-gate-list [data-print-gate]")).toHaveCount(8);
   await expect(page.locator("#print-gate-list [data-print-gate='distribution']")).toHaveAttribute("data-ready", "false");
   expect(calls.filter((call) => call.action === "save_state")).toHaveLength(0);
 });
@@ -788,11 +788,15 @@ test("print gate calculation separates hard blockers from roster and report-spec
         "2026/12/20|1": { date: "2026/12/20", label: "الفترة الأولى", required: 1, teachers: [] }
       },
       standbyPlan: { ok: false, shortages: [{ date: "2026/12/20", label: "الفترة الأولى", assigned: 0, required: 1 }] },
+      gradingReleasePlanOk: false,
+      gradingReleaseUnresolved: [{ stageId: "grade9", groupLabel: "معلمو الرياضيات", date: "2026/12/20", reason: "تاريخ غير صالح" }],
       distributionDirty: false
     };
     const before = JSON.stringify(snapshot);
     const preview = getPrintGateResults(snapshot);
     const daily = getPrintGateResults(snapshot, { action: "daily-comprehensive" });
+    const grade9Release = getPrintGateResults(snapshot, { action: "daily-comprehensive", assignments: [{ stageId: "grade9", inv1: { id: "teacher-omani" }, inv2: { id: "teacher-expat" } }] }).find(gate => gate.id === "release");
+    const grade12Release = getPrintGateResults(snapshot, { action: "grade12", assignments: [{ stageId: "grade12", inv1: { id: "teacher-omani" }, inv2: { id: "teacher-expat" } }] }).find(gate => gate.id === "release");
     const staleSnapshot = JSON.parse(JSON.stringify(snapshot));
     staleSnapshot.distributionDirty = true;
     const staleFreshness = getPrintGateResults(staleSnapshot).find(gate => gate.id === "freshness");
@@ -803,16 +807,20 @@ test("print gate calculation separates hard blockers from roster and report-spec
       rosterWarning: { ok: find(preview, "roster")?.ok, blocking: find(preview, "roster")?.blocking },
       previewStandby: { ok: find(preview, "standby")?.ok, blocking: find(preview, "standby")?.blocking },
       dailyStandby: { ok: find(daily, "standby")?.ok, blocking: find(daily, "standby")?.blocking },
+      grade9Release: { ok: grade9Release?.ok, blocking: grade9Release?.blocking },
+      grade12Release: { ok: grade12Release?.ok, blocking: grade12Release?.blocking },
       seats: { ok: find(preview, "seats")?.ok, blocking: find(preview, "seats")?.blocking },
       staleFreshness: staleFreshness?.ok
     };
   });
 
-  expect(result.ids).toEqual(["distribution", "freshness", "validation", "review", "seats", "roster", "standby"]);
+  expect(result.ids).toEqual(["distribution", "freshness", "validation", "release", "review", "seats", "roster", "standby"]);
   expect(result.unchanged).toBe(true);
   expect(result.rosterWarning).toEqual({ ok: false, blocking: false });
   expect(result.previewStandby).toEqual({ ok: false, blocking: false });
   expect(result.dailyStandby).toEqual({ ok: false, blocking: true });
+  expect(result.grade9Release).toEqual({ ok: false, blocking: true });
+  expect(result.grade12Release).toEqual({ ok: true, blocking: true });
   expect(result.seats).toEqual({ ok: true, blocking: true });
   expect(result.staleFreshness).toBe(false);
 });
