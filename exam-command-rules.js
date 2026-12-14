@@ -1185,8 +1185,11 @@ const ConstraintValidator = {
           const seatCount = dayCommittees.length * 2;
           const seatOwner = Array(seatCount).fill(-1);
           const teacherSeat = Array(roster.length).fill(-1);
+          const eligibleIdSets = eligibleByCommittee.map(list =>
+            new Set(list.map(item => String(item.id)))
+          );
           const eligibleMatrix = roster.map(teacher =>
-            eligibleByCommittee.map(list => list.some(item => String(item.id) === String(teacher.id)))
+            eligibleIdSets.map(ids => ids.has(String(teacher.id)))
           );
           const order = roster.map((teacher, index) => index).sort((a, b) =>
             eligibleMatrix[a].filter(Boolean).length - eligibleMatrix[b].filter(Boolean).length ||
