@@ -59,7 +59,7 @@ assert.ok(html.indexOf(coreScriptHref) < html.indexOf(dateUtilsScriptHref) && ht
   'Date/time utilities must load after core and before teacher rules and the main application');
 for (const helper of ['commandTimelineDateKey','commandTimelineTodayKey','commandTimelineDateLabel','commandTimelineTimeMinutes','scheduleDateDay','scheduleTimeMinutes','omanDateInputValue','dateInputToKey', 'formatExamCloudLastSync']) {
   assert.ok(dateUtils.includes('function ' + helper + '('), 'Date/time utilities must retain ' + helper);
-  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\('), 'Date/time helper must not be duplicated in HTML: ' + helper);
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('), 'Date/time helper must not be duplicated in HTML: ' + helper);
 }
 assert.ok(!html.includes('function formatExamCloudLastSync('),
   'Cloud sync timestamp formatting must not be duplicated in the main HTML');
@@ -227,9 +227,9 @@ for (const helper of [
   'bootExamCloud','requestExamAdminPin','resetExamObserversWithAdminPin',
   'executeExamControlReset','revalidateExamAccess','applyExamReadOnlyMode'
 ]) {
-  assert.match(cloud, new RegExp('(async\\s+)?function\\s+' + helper + '\\s*\('),
+  assert.match(cloud, new RegExp('(async\\s+)?function\\s+' + helper + '\\s*\\('),
     'Cloud/session module must retain ' + helper);
-  assert.doesNotMatch(html, new RegExp('(async\\s+)?function\\s+' + helper + '\\s*\('),
+  assert.doesNotMatch(html, new RegExp('(async\\s+)?function\\s+' + helper + '\\s*\\('),
     'Cloud/session function must not be duplicated in the main HTML: ' + helper);
 }
 assert.ok(cloud.includes('const EXAM_CONTROL_IS_PREVIEW') && cloud.includes('const EXAM_CONTROL_API ='),
@@ -296,7 +296,7 @@ assert.ok(!cloud.includes('const StorageManager =') && !cloud.includes('let stat
   'Cloud/session module must not own or recreate app state or StorageManager');
 for (const helper of ['renderSwapCandidates', 'renderDutyExchangeCandidates']) {
   assert.ok(dialogViews.includes('function ' + helper + '('), 'Dialog view module must retain ' + helper);
-  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\('),
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Dialog renderer must not be duplicated in main HTML: ' + helper);
 }
 assert.ok(html.includes('function openSwapModal(') && html.includes('function commitDutyExchange(') &&
@@ -323,7 +323,7 @@ assert.ok(core.includes('function normalizeG11ClassSettings('),
   'Grade 11 settings sanitizer must remain in the core hydration utilities');
 for (const helper of ['renderG11SectionSettingsEditor', 'renderScheduleManager', 'renderTeachers']) {
   assert.ok(managementView.includes('function ' + helper + '('), 'Management view must retain ' + helper);
-  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\('),
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Management renderer must not be duplicated in main HTML: ' + helper);
 }
 assert.ok(html.includes('function openScheduleManager(') &&
@@ -340,7 +340,7 @@ assert.ok(html.indexOf(dashboardScriptHref) < html.indexOf(resultsViewScriptHref
   'Results renderers must load after dashboard and before inline render orchestration');
 for (const helper of ['renderResults','renderDailySummary','renderFairnessChart','renderFilteredTables']) {
   assert.ok(resultsView.includes('function ' + helper + '('), 'Results view must retain ' + helper);
-  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\('),
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Results renderer must not be duplicated in the main HTML: ' + helper);
 }
 assert.ok(html.includes('function renderAll(') && managementView.includes('function renderTeachers('),
@@ -351,7 +351,7 @@ assert.ok(html.indexOf(uiHelpersScriptHref) < html.indexOf(dashboardScriptHref) 
   'Dashboard renderers must load after UI helpers and before inline state/event orchestration');
 for (const helper of ['renderDirtyState','renderHeaderStats','openCommandTimelineSlot','renderCommandTimeline','renderCommandPriorityQueue','renderDashboard','renderStage']) {
   assert.ok(dashboard.includes('function ' + helper + '('), 'Dashboard module must retain ' + helper);
-  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\('),
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Dashboard renderer must not be duplicated in the main HTML: ' + helper);
 }
 assert.ok(dashboard.includes('let activeCommandTimelineDate = null;') && dashboard.includes('let commandTimelineSlots = new Map();'),
@@ -373,7 +373,7 @@ assert.ok(uiHelpers.includes('function copyTextSafe('), 'External UI helper must
 assert.ok(uiHelpers.includes('function fallbackCopy('), 'External UI helper must retain the clipboard fallback');
 for (const helper of ['populateSubjectDropdowns', 'setCommandKpiNumber']) {
   assert.ok(uiHelpers.includes('function ' + helper + '('), 'UI module must retain ' + helper);
-  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\('),
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'UI function must not be duplicated in the main HTML: ' + helper);
 }
 assert.ok(uiHelpers.includes('const commandKpiAnimationFrames = new WeakMap();'),
@@ -386,7 +386,7 @@ assert.ok(dashboard.includes('function renderDashboard('),
   'Dashboard render orchestration must remain in the extracted dashboard module');
 for (const helper of ['renderTeacherDirectoryOverview', 'applyTeacherDirectoryGroupTheme']) {
   assert.ok(uiHelpers.includes('function ' + helper + '('), 'UI helpers must retain ' + helper);
-  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\('),
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Teacher directory presentation helper must not be duplicated in HTML: ' + helper);
 }
 assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
@@ -411,15 +411,15 @@ assert.match(core, /function getClassLabel\(/,
 assert.match(core, /function replaceSchedule\(/,
   'Core configuration must retain canonical schedule replacement');
 for (const helper of ['defaultG11Selection', 'defaultG11CommitteeSubjects', 'makeSampleTeachers', 'toTeacherAssignmentRecord', 'normalizeG11ClassSettings']) {
-  assert.match(core, new RegExp('function\\s+' + helper + '\\s*\('),
+  assert.match(core, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Core module must retain ' + helper);
-  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\('),
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Default factory must not be duplicated in main HTML: ' + helper);
 }
 assert.ok(rules.includes('function normalizeTeacherExamSubject('), 'Teacher-rules module must retain subject normalization');
 for (const helper of ['normalizeTeacherDirectoryName', 'classifySchoolDepartment', 'stableSchoolTeacherId', 'getTeacherDirectoryGroups']) {
   assert.ok(rules.includes('function ' + helper + '('), 'Teacher-rules module must retain ' + helper);
-  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\('),
+  assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Teacher directory pure helper must not be duplicated in the main HTML: ' + helper);
 }
 assert.ok(html.includes('async function readSchoolTeacherDirectory(') && html.includes('async function importSchoolTeacherDirectory('),
