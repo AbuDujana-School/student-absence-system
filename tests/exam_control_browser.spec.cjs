@@ -8459,3 +8459,220 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   expect(partialCoreSaved).toHaveLength(0);
   expect(unassignedCoreSaved.every(item=>String(item.uid||"").startsWith("manual_"))).toBe(true);
 });
+
+function buildSynthetic75ExamAuditPayload(options = {}) {
+  const dates = ["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24"];
+  const dayNames = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
+  const stages = [
+    { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1, 2, 3, 4, 5, 6], sortOrder: 9, tone: "grade9" },
+    { id: "grade10", label: "عاشر", sections: 8, committeeNumbers: [7, 8, 9, 10, 11, 12, 13, 14], sortOrder: 10, tone: "grade10" },
+    { id: "grade11", label: "حادي عشر", sections: 3, committeeNumbers: [15, 16, 17], sortOrder: 11, tone: "grade11" },
+    { id: "grade12", label: "ثاني عشر", sections: 2, committeeNumbers: [22, 23], sortOrder: 12, tone: "grade12" }
+  ];
+  const restricted = [
+    { subject: "الرياضيات", directoryGroup: "math" },
+    { subject: "الفيزياء", directoryGroup: "science-physics" },
+    { subject: "الكيمياء", directoryGroup: "science-chemistry" },
+    { subject: "الأحياء", directoryGroup: "science-biology" },
+    { subject: "العلوم البيئية", directoryGroup: "science-environmental" },
+    { subject: "الدراسات الاجتماعية", directoryGroup: "social" },
+    { subject: "اللغة الإنجليزية", directoryGroup: "english" },
+    { subject: "اللغة العربية", directoryGroup: "arabic" },
+    { subject: "التربية الإسلامية", directoryGroup: "islamic" },
+    { subject: "تقنية المعلومات", directoryGroup: "activities-it" },
+    { subject: "الرياضة المدرسية", directoryGroup: "activities-sports" },
+    { subject: "الفنون التشكيلية", directoryGroup: "activities-arts" },
+    { subject: "المهارات الموسيقية", directoryGroup: "activities-music" },
+    { subject: "المهارات الحياتية", directoryGroup: "activities-life-skills" }
+  ];  const teachers = Array.from({ length: 75 }, (_, index) => {
+    const profile = restricted[index] || { subject: "أخصائي", directoryGroup: "specialists" };
+    return {
+      id: "synthetic-" + String(index + 1).padStart(3, "0"),
+      name: "معلم وهمي " + String(index + 1).padStart(3, "0"),
+      nat: index % 2 === 0 ? "عماني" : "وافد",
+      subject: profile.subject,
+      directoryGroup: profile.directoryGroup,
+      nationalityNeedsReview: false,
+      classificationNeedsReview: false,
+      excludedDates: index === 74 ? [dates[2]] : []
+    };
+  });
+  const exams = [];
+  const g11ClassSettings = {};
+  const g11Selection = {};
+  const grade9Subjects = [
+    ["الرياضيات", ["الرياضيات"]],
+    ["اللغة العربية", ["اللغة العربية"]],
+    ["العلوم", ["العلوم"]],
+    ["التربية الإسلامية", ["التربية الإسلامية"]],
+    ["اللغة الإنجليزية", ["اللغة الإنجليزية"]]
+  ];
+  const grade10Subjects = [
+    ["العلوم", ["العلوم"]],
+    ["اللغة الإنجليزية", ["اللغة الإنجليزية"]],
+    ["الجغرافيا الاقتصادية", ["الجغرافيا الاقتصادية"]],
+    ["تقنية المعلومات", ["تقنية المعلومات"]],
+    ["المهارات الحياتية", ["المهارات الحياتية"]]
+  ];
+  const g11Plans = [
+    ["الرياضيات الأساسية", "الجغرافيا الاقتصادية", "الفيزياء", "التاريخ", "الأحياء"],
+    ["اللغة العربية", "اللغة الإنجليزية", "الكيمياء", "العلوم البيئية", "تقنية المعلومات"],
+    ["التربية الإسلامية", "الرياضة المدرسية", "العلوم", "الفنون التشكيلية", "المهارات الحياتية"],
+    ["اللغة العربية", "التاريخ", "الأحياء", "المهارات الموسيقية", "الفيزياء"],
+    ["اللغة الإنجليزية", "العلوم البيئية", "الجغرافيا الاقتصادية", "تقنية المعلومات", "المهارات الحياتية"]
+  ];
+  const grade12Subjects = [
+    ["اللغة الإنجليزية", ["اللغة الإنجليزية"]],
+    ["اللغة العربية", ["اللغة العربية"]],
+    ["الدراسات الاجتماعية", ["الدراسات الاجتماعية"]],
+    ["العلوم", ["العلوم"]],
+    ["التربية الإسلامية", ["التربية الإسلامية"]]
+  ];
+  const makeExam = (id, stageId, grade, date, day, periodId, start, end, subject, subjKeys) => {
+    const startMin = Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5));
+    const endMin = Number(end.slice(0, 2)) * 60 + Number(end.slice(3, 5));
+    return {
+      id, stageId, grade, day, date, periodId, start, end, startMin, endMin,
+      hours: (endMin - startMin) / 60, subject, subjKeys
+    };
+  };
+
+  dates.forEach((date, index) => {
+    const day = dayNames[index];
+    const g9 = grade9Subjects[index % grade9Subjects.length];
+    const g10 = grade10Subjects[index % grade10Subjects.length];
+    const g12 = grade12Subjects[index];
+    exams.push(makeExam("synthetic-g9-" + (index + 1), "grade9", "تاسع", date, day, "1", "08:00", "10:00", g9[0], g9[1]));
+    exams.push(makeExam("synthetic-g10-" + (index + 1), "grade10", "عاشر", date, day, "1", "08:00", "10:00", g10[0], g10[1]));
+    const g11Id = "synthetic-g11-" + (index + 1);
+    exams.push(makeExam(g11Id, "grade11", "حادي عشر", date, day, "1", "08:00", "10:00", "اختبارات متنوعة للحادي عشر", ["اختبارات متنوعة"]));
+    g11Selection[g11Id] = [15, 16, 17];
+    const plan = g11Plans[index];
+    g11ClassSettings[g11Id] = {
+      _mode: "varied",
+      "15": {
+        status: "groups", subject: "", start: "08:00", end: "10:00", periodId: "1",
+        groups: [
+          { id: g11Id + "-15-a", name: "المسار العلمي", subject: plan[0], room: "القاعة المشتركة" },
+          { id: g11Id + "-15-b", name: "المسار الأدبي", subject: plan[1], room: "القاعة المشتركة" }
+        ]
+      },
+      "16": {
+        status: "groups", subject: "", start: "08:00", end: "10:00", periodId: "1",
+        groups: [
+          { id: g11Id + "-16-a", name: "المجموعة أ", subject: plan[2], room: "قاعة أ" },
+          { id: g11Id + "-16-b", name: "المجموعة ب", subject: plan[3], room: "قاعة ب" }
+        ]
+      },
+      "17": {
+        status: "single", subject: plan[4], start: "08:00", end: "10:00", periodId: "1", groups: []
+      }
+    };
+    exams.push(makeExam("synthetic-g12-" + (index + 1), "grade12", "ثاني عشر", date, day, "2", "10:30", "12:30", g12[0], g12[1]));
+  });
+
+  if (options.includeScheduleOverlap) {
+    exams.push(makeExam(
+      "synthetic-g11-overlap", "grade11", "حادي عشر", dates[0], dayNames[0],
+      "1", "08:30", "10:30", "اختبار متداخل للشعبة", ["اللغة العربية"]
+    ));
+  }
+
+  return {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: stages,
+    examSchedule: exams,
+    g11Selection,
+    g11CommitteeSubjects: {},
+    g11ClassSettings,
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    assignments: null,
+    standbyByPeriod: {},
+    standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: true },
+    standbyManualByPeriod: {},
+    lockedCommittees: {},
+    enableGradingRelease: true,
+    distributionDirty: true,
+    isDemoMode: false
+  };
+}
+
+
+test("75-teacher synthetic maximum-roster audit boots all four grades and enforces current subject rules", async ({ page }) => {
+  const payload = buildSynthetic75ExamAuditPayload();
+  const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const audit = await page.evaluate(() => {
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const byId = new Map(roster.map(teacher => [teacher.id, teacher]));
+    const committees = getActiveCommittees();
+    const hasConflict = (id, subject) => ConstraintValidator.isSubjectConflict(
+      byId.get(id), { subjKeys: [subject], stageId: "grade11" }
+    );
+    const grade11 = committees.filter(item => item.stageId === "grade11");
+    const grade12 = committees.filter(item => item.stageId === "grade12");
+    const science = {
+      physicsOwn: hasConflict("synthetic-002", "الفيزياء"),
+      physicsChemistry: hasConflict("synthetic-002", "الكيمياء"),
+      physicsBiology: hasConflict("synthetic-002", "الأحياء"),
+      physicsEnvironmental: hasConflict("synthetic-002", "العلوم البيئية"),
+      chemistryOwn: hasConflict("synthetic-003", "الكيمياء"),
+      chemistryPhysics: hasConflict("synthetic-003", "الفيزياء"),
+      biologyOwn: hasConflict("synthetic-004", "الأحياء"),
+      biologyPhysics: hasConflict("synthetic-004", "الفيزياء"),
+      environmentalOwn: hasConflict("synthetic-005", "العلوم البيئية"),
+      environmentalPhysics: hasConflict("synthetic-005", "الفيزياء")
+    };
+    const math = ["الرياضيات", "الرياضيات الأساسية", "الرياضيات المتقدمة", "الرياضيات العامة"]
+      .map(subject => hasConflict("synthetic-001", subject));
+    const social = ["هذا وطني", "التاريخ", "الحضارة الإسلامية", "الجغرافيا الاقتصادية"]
+      .map(subject => hasConflict("synthetic-006", subject));
+    const lifeSkills = ["تقنية المعلومات", "الرياضة المدرسية", "الفنون التشكيلية", "المهارات الموسيقية"]
+      .map(subject => hasConflict("synthetic-014", subject));
+    return {
+      roster: roster.length,
+      committees: committees.length,
+      gradeCounts: Object.fromEntries(["grade9", "grade10", "grade11", "grade12"].map(id =>
+        [id, committees.filter(item => item.stageId === id).length]
+      )),
+      grade11Count: grade11.length,
+      grade11VariedSubjects: grade11.filter(item => (item.subjKeys || []).length > 1).length,
+      grade12Count: grade12.length,
+      grade12Dates: [...new Set(grade12.map(item => item.date))].sort(),
+      science, math, social, lifeSkills,
+      allTeachersAnonymized: roster.every(item => /^معلم وهمي /.test(item.name)),
+      assignmentsInitiallyEmpty: !Array.isArray(state.assignments) || state.assignments.length === 0
+    };
+  });
+
+  expect(audit.roster).toBe(75);
+  expect(audit.committees).toBeGreaterThan(0);
+  for (const grade of ["grade9", "grade10", "grade11", "grade12"]) {
+    expect(audit.gradeCounts[grade]).toBeGreaterThan(0);
+  }
+  expect(audit.grade11Count).toBeGreaterThan(0);
+  expect(audit.grade12Count).toBeGreaterThan(0);
+  expect(audit.grade12Dates).toEqual(["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24"]);
+  expect(audit.science).toEqual({
+    physicsOwn: true, physicsChemistry: false, physicsBiology: false, physicsEnvironmental: true,
+    chemistryOwn: true, chemistryPhysics: false, biologyOwn: true, biologyPhysics: false,
+    environmentalOwn: true, environmentalPhysics: false
+  });
+  expect(audit.math).toEqual([true, true, true, true]);
+  expect(audit.social).toEqual([true, true, true, true]);
+  expect(audit.lifeSkills).toEqual([true, true, true, true]);
+  expect(audit.allTeachersAnonymized).toBe(true);
+  expect(audit.assignmentsInitiallyEmpty).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+
+  test.info().annotations.push({
+    type: "synthetic-75-audit",
+    description: "75 fictional teachers, all four grades, varied Grade 11 schedule, separate Grade 12 dates, and current science/math/social/activity exclusions. No school-data writes."
+  });
+  console.log("[synthetic-75-audit-current-main] " + JSON.stringify(audit));
+});
