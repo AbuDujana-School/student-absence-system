@@ -8676,7 +8676,7 @@ test("a missing second monitor is saved as a repairable vacancy and an external 
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  const prepared = await page.evaluate(() => {
+  const prepared = await page.evaluate(async () => {
     const teacher = {
       id: "vacancy-first-monitor", name: "المراقب الأول", nat: "عماني",
       subject: "أخصائي", directoryGroup: "specialists", excludedDates: []
