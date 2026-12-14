@@ -25,20 +25,20 @@ const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
 const stylesheetHref = './exam-command.css?v=20261214-manual-release-2';
-const coreScriptHref = './exam-command-core.js?v=20261212-command-settings-1';
+const coreScriptHref = './exam-command-core.js?v=20261214-stage-scope-snapshot-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261214-manual-release-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-theme-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261213-grade12-print-3';
 const generalReportsScriptHref = './exam-command-general-reports.js?v=20261213-general-reports-7';
-const allocationScriptHref = './exam-command-allocation.js?v=20261213-general-distribution-1';
+const allocationScriptHref = './exam-command-allocation.js?v=20261214-eligibility-cache-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-grade12-3';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261214-manual-release-2';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261212-shared-grade-settings-1';
-const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261213-general-distribution-1';
-const cloudScriptHref = './exam-command-cloud.js?v=20261214-manual-release-1';
+const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261214-cloud-timeout-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-manual-release-2';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
@@ -232,6 +232,19 @@ for (const helper of [
 }
 assert.ok(cloud.includes('const EXAM_CONTROL_IS_PREVIEW') && cloud.includes('const EXAM_CONTROL_API ='),
   'Official-origin/API configuration must remain in the cloud module');
+assert.ok(cloud.includes('const requestTimeout = setTimeout(() => controller.abort(), 20000)') &&
+  cloud.includes("error.code = timedOut ? 'EXAM_CLOUD_TIMEOUT' : 'EXAM_CLOUD_NETWORK'") &&
+  cloud.includes('clearTimeout(requestTimeout)') &&
+  cloud.includes('return false;'),
+  'Cloud writes must have a finite timeout and report local-cache write failures');
+assert.ok(core.includes('...(Array.isArray(teacher.stageIds) ? { stageIds: teacher.stageIds.slice() } : {})'),
+  'Teacher stage eligibility must survive the existing assignment snapshot serializer');
+assert.ok(allocation.includes('baseEligibilityByTeacher') &&
+  allocation.includes('!isCoreTeacherUnavailableOnDate(teacher, committee.date)') &&
+  allocation.includes('teacherServesReleaseStage(teacher, committee.stageId || committee.grade)'),
+  'Cached allocation eligibility must preserve stage scope and core unavailability constraints');
+assert.ok(dialogViews.includes("if (!teacherServesReleaseStage(t, c.stageId || c.grade)) issues.push('لا يخدم هذه المرحلة');"),
+  'Swap candidates must not cross teacher stage eligibility');
 assert.ok(cloud.includes('const STUDENT_AFFAIRS_API =') &&
   cloud.includes("action: 'admin_reset_exam_observers', pin"),
   'Observer reset must send the entered password to the authenticated Student Affairs server action');
