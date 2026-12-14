@@ -553,10 +553,11 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
   });
   return {
     byPeriod, byDate, requirementByDate, shortages, additionalByPeriod, additionalByDate,
-    // Keep strict completeness separate from operational acceptability. A period
-    // with one or two eligible reserves is usable but must remain visibly short.
+    // Keep strict completeness separate from operational acceptability. A numeric
+    // reserve shortage (including zero available) is a warning, not a committee
+    // allocation blocker; invalid or conflicting manual reserve pins remain blocking.
     ok: shortages.length === 0,
-    acceptable: shortages.every(item => Number(item.assigned || 0) >= 1 && !(item.issues || []).length)
+    acceptable: shortages.every(item => !(item.issues || []).length)
   };
 }
 
