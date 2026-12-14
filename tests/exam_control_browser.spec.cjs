@@ -6216,7 +6216,7 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.coverageOptimization.planOk).toBe(true);
   expect(result.coverageOptimization.recommendedOffset).toBe(3);
   expect(result.coverageOptimization.recommendedDate).toBe(result.coverageOptimization.dayThree);
-  expect(result.coverageOptimization.reason).toContain("مدير النظام النهائي يدوياً");
+  expect(result.coverageOptimization.reason).toContain("يختار مدير النظام تاريخ التفريغ النهائي يدوياً");
   expect(result.coverageOptimization.savedReleaseMapUntouched).toBe(true);
   expect(result.compatibility.biologyGroupIsRecognized).toBe(true);
   expect(result.compatibility.socialStudiesHasManualReleaseOption).toBe(true);
