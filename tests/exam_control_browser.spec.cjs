@@ -4651,7 +4651,8 @@ function buildStandbyReleaseAndExcusePayload() {
   const dates = {
     dayOne: "2026/12/20",
     dayTwo: "2026/12/21",
-    dayThree: "2026/12/22"
+    dayThree: "2026/12/22",
+    releaseDay: "2026/12/24"
   };
   const teachers = Array.from({ length: 12 }, (_, index) => ({
     id: `standby-release-teacher-${index + 1}`,
@@ -4665,7 +4666,8 @@ function buildStandbyReleaseAndExcusePayload() {
     { id: "release-math", subject: "الرياضيات", subjKeys: ["الرياضيات"], date: dates.dayOne, day: "الأحد" },
     { id: "release-other-one", subject: "اختبار آخر", subjKeys: ["اختبار آخر"], date: dates.dayOne, day: "الأحد" },
     { id: "release-other-two", subject: "اختبار اليوم التالي", subjKeys: ["اختبار اليوم التالي"], date: dates.dayTwo, day: "الاثنين" },
-    { id: "release-other-three", subject: "اختبار اليوم الثالث", subjKeys: ["اختبار اليوم الثالث"], date: dates.dayThree, day: "الثلاثاء" }
+    { id: "release-other-three", subject: "اختبار اليوم الثالث", subjKeys: ["اختبار اليوم الثالث"], date: dates.dayThree, day: "الثلاثاء" },
+    { id: "release-other-four", subject: "اختبار يوم التفريغ", subjKeys: ["اختبار يوم التفريغ"], date: dates.releaseDay, day: "الخميس" }
   ].map((exam, index) => ({
     ...exam, stageId: "grade9", grade: "تاسع", start: "08:00", end: "10:00",
     startMin: 480, endMin: 600, hours: 2
@@ -4681,7 +4683,7 @@ function buildStandbyReleaseAndExcusePayload() {
     g11CommitteeSubjects: {},
     gradingReleaseDecisions: {
       [JSON.stringify(["grade9", "release-math", "الرياضيات", "math"])]: {
-        status: "release", date: dates.dayTwo
+        status: "release", date: dates.releaseDay
       }
     },
     teachers: {
@@ -4692,7 +4694,8 @@ function buildStandbyReleaseAndExcusePayload() {
       { uid: "release-math_c1", inv1Id: "standby-release-teacher-3", inv2Id: "standby-release-teacher-4" },
       { uid: "release-other-one_c1", inv1Id: "standby-release-teacher-1", inv2Id: "standby-release-teacher-2" },
       { uid: "release-other-two_c1", inv1Id: "standby-release-teacher-5", inv2Id: "standby-release-teacher-6" },
-      { uid: "release-other-three_c1", inv1Id: "standby-release-teacher-1", inv2Id: "standby-release-teacher-2" }
+      { uid: "release-other-three_c1", inv1Id: "standby-release-teacher-1", inv2Id: "standby-release-teacher-2" },
+      { uid: "release-other-four_c1", inv1Id: "standby-release-teacher-7", inv2Id: "standby-release-teacher-8" }
     ],
     distributionDirty: false
   };
@@ -4704,10 +4707,14 @@ test("standby excludes teachers on subject-correction release and excused dates"
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const nextDayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
+  const releaseDayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الخميس" });
   await expect(nextDayCard).toHaveCount(1);
-  await expect(nextDayCard).not.toContainText("معلم تصحيح الرياضيات");
+  await expect(nextDayCard).toContainText("معلم تصحيح الرياضيات");
   await expect(nextDayCard).not.toContainText("معلم معتذر");
   await expect(nextDayCard).toContainText("الاحتياط (2 / 2)");
+  await expect(releaseDayCard).toHaveCount(1);
+  await expect(releaseDayCard).not.toContainText("معلم تصحيح الرياضيات");
+  await expect(releaseDayCard).toContainText("الاحتياط (2 / 2)");
 });
 
 
@@ -4962,8 +4969,8 @@ test("locked committee cannot bypass a teacher's explicit excuse date", async ({
 
 test("locked committee cannot bypass a teacher's subject-correction release day", async ({ page }) => {
   const payload = buildLockedSubjectConflictPayload();
-  payload.examSchedule[1].date = "2026/12/21";
-  payload.examSchedule[1].day = "الاثنين";
+  payload.examSchedule[1].date = "2026/12/24";
+  payload.examSchedule[1].day = "الخميس";
   payload.lockedCommittees = {
     "locked-other-exam_c1": {
       inv1Id: "locked-subject-teacher-1",
@@ -4996,8 +5003,8 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
     id: "subject-key-release-exam",
     stageId: "subject-key-release-stage",
     grade: "تاسع",
-    day: "الاثنين",
-    date: "2026/12/21",
+    day: "الخميس",
+    date: "2026/12/24",
     start: "08:00",
     end: "10:00",
     startMin: 480,
