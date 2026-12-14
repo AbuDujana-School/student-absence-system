@@ -4346,7 +4346,13 @@ test("Grade 12 auto assignment prioritizes the highest actual core duty count be
       teacher.daysSet = new Set();
       teacher.maxDayIdx = -1;
       teacher.afternoonCount = 0;
-      teacher.slots = [];
+      teacher.slots = Array.from({ length: workload[teacher.id] ?? 0 }, (_, index) => ({
+        uid: `core-duty-${teacher.id}-${index}`,
+        stageId: "grade9",
+        grade: "تاسع",
+        date: `2026/12/${String(index + 1).padStart(2, "0")}`,
+        hours: 1
+      }));
     });
   });
 
@@ -4358,7 +4364,7 @@ test("Grade 12 auto assignment prioritizes the highest actual core duty count be
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" &&
     call.payload?.assignments?.some(item =>
-      item.uid === uid && item.inv1Id === "paid-top-omani" && item.inv2Id === "paid-next-expat"
+      item.uid === uid && item.inv1Id === "paid-top-omani" && item.inv2Id === "paid-second-omani"
     )
   ), { timeout: 10000 }).toBe(true);
   const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
