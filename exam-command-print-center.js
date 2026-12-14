@@ -64,7 +64,7 @@
     var records = getActiveCommittees();
     if (!Array.isArray(records)) return [];
     return records.filter(function (x) {
-      return x && dateParts(x.date) && stageId(x) && val(x.uid) && Number.isFinite(Number(x.committeeNum));
+      return x && dateParts(x.date) && stageId(x) && val(x.uid);
     }).map(function (x) {
       return Object.assign({}, x, {
         uid:val(x.uid), date:dateKey(x.date), stageId:stageId(x),
@@ -93,8 +93,10 @@
       if (!people.has(key)) people.set(key, { id:id, name:name, key:key, source:x, order:index });
     });
     var result = Array.from(people.values());
-    if (coreOnly && typeof isGrade12OnlyTeacher === 'function') {
-      result = result.filter(function (x) { return !isGrade12OnlyTeacher(x.source); });
+    if (coreOnly && typeof getCoreDistributionTeacherRoster === 'function') {
+      var allowed = new Set(getCoreDistributionTeacherRoster(result.map(function (x) { return x.source; }))
+        .map(function (x) { return val(x.id); }));
+      result = result.filter(function (x) { return allowed.has(x.id); });
     }
     return result;
   }
@@ -126,6 +128,14 @@
     });
     return map;
   }
+  function resolveSavedPerson(assignment, slot, maps) {
+    if (!assignment) return null;
+    if (assignment[slot]) return resolvePerson(assignment[slot], maps);
+    var id = val(assignment[slot + 'Id']);
+    if (id && maps.byId.has(id)) return maps.byId.get(id);
+    var name = val(assignment[slot + 'Name']);
+    return name ? resolvePerson({ name:name }, maps) : null;
+  }
   function normalizedStageIds(period, key, date) {
     var source = Array.isArray(period.stageIds) ? period.stageIds : [];
     var ids = source.map(function (raw) {
@@ -146,9 +156,12 @@
     return ids;
   }
   function standbyPeriods(date, scope) {
-    var a = state.standbyPlan && state.standbyPlan.byPeriod;
-    var b = state.standbyByPeriod;
-    var source = a && typeof a === 'object' && Object.keys(a).length ? a : (b || {});
+    var preferred = scope === 'core' && state.coreStandbyPlan && state.coreStandbyPlan.byPeriod
+      ? state.coreStandbyPlan.byPeriod : (state.standbyPlan && state.standbyPlan.byPeriod);
+    var fallback = scope === 'core' && state.coreStandbyPlan && state.coreStandbyPlan.byPeriod
+      ? state.coreStandbyPlan.byPeriod : state.standbyByPeriod;
+    var source = preferred && typeof preferred === 'object' && Object.keys(preferred).length
+      ? preferred : (fallback || {});
     var periods = [];
     Object.keys(source).forEach(function (key) {
       var period = source[key];
@@ -206,7 +219,11 @@
       if (code && !group.classes.includes(code)) group.classes.push(code);
       if (number && !group.committees.includes(number)) group.committees.push(number);
     });
-    return Array.from(groups.values()).sort(function (a,b) {
+    return Array.from(groups.values()).map(function (group) {
+      group.classes.sort(function (a,b) { return a.localeCompare(b,'en',{numeric:true}); });
+      group.committees.sort(function (a,b) { return Number(a)-Number(b); });
+      return group;
+    }).sort(function (a,b) {
       return a.date.localeCompare(b.date) ||
         ['grade9','grade10','grade11'].indexOf(a.stageId)-['grade9','grade10','grade11'].indexOf(b.stageId) ||
         a.start.localeCompare(b.start) || a.subject.localeCompare(b.subject,'ar');
@@ -262,7 +279,7 @@
       var saved = assignments.get(committee.uid);
       if (!saved) return;
       ['inv1','inv2'].forEach(function (slot) {
-        var person = resolvePerson(saved[slot],maps);
+        var person = resolveSavedPerson(saved,slot,maps);
         if (!person) return;
         var mark = '';
         if (committee.stageId === 'grade11') {
@@ -330,10 +347,10 @@
     });
     rows = rows.map(function (x) {
       var saved = assignments.get(x.uid);
-      var one = saved && saved.inv1 ? resolvePerson(saved.inv1,maps) : null;
-      var two = saved && saved.inv2 ? resolvePerson(saved.inv2,maps) : null;
-      return Object.assign({},x,{inv1Name:one?one.name:(saved&&saved.inv1?val(saved.inv1.name):''),
-        inv2Name:two?two.name:(saved&&saved.inv2?val(saved.inv2.name):'')});
+      var one = resolveSavedPerson(saved,'inv1',maps);
+      var two = resolveSavedPerson(saved,'inv2',maps);
+      return Object.assign({},x,{inv1Name:one?one.name:'',inv2Name:two?two.name:'',
+        inv1Key:personKey(one),inv2Key:personKey(two)});
     });
     var standby = [], indexByKey = new Map();
     uniqueDates(rows).forEach(function (d) {
@@ -355,13 +372,13 @@
       });
     });
     var monitorNames = new Set();
-    rows.forEach(function (x) { [x.inv1Name,x.inv2Name].forEach(function (n) { if (val(n)) monitorNames.add(val(n)); }); });
+    rows.forEach(function (x) { [x.inv1Key,x.inv2Key].forEach(function (key) { if (val(key)) monitorNames.add(val(key)); }); });
     var first = rows[0];
     return {date:date,day:dayName(date,first&&first.day),rows:rows,standby:standby,monitorCount:monitorNames.size};
   }
   function signaturePages(date,scope,title) {
     var model = signatureModel(date,scope), pages = [];
-    for (var i=0;i<model.rows.length;i+=18) pages.push(model.rows.slice(i,i+18));
+    for (var i=0;i<model.rows.length;i+=10) pages.push(model.rows.slice(i,i+10));
     if (!pages.length) pages.push([]);
     return pages.map(function (pageRows,page) {
       var previous = '';
