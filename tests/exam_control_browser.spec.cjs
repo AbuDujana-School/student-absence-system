@@ -3182,7 +3182,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;");
   expect(code).toContain("const targetHours = averageWorkHours * progress;");
   expect(code).toContain("if (afternoon && a.afternoonCount !== b.afternoonCount) return a.afternoonCount - b.afternoonCount;");
-  expect(code).toContain("// Nationality is only a final tie-break after workload and rest are equal.");
+  expect(code).not.toContain("// Nationality is only a final tie-break after workload and rest are equal.");
   expect(code).toContain("const currentDayIndex = ExamConfig.EXAM_DATES_ORDER.indexOf(c.date);");
   expect(code).toContain("const progress = activeDates.length ? (activeDayIndex + 1) / activeDates.length : 1;");
   expect(code).toContain("replacementOptions.sort((a, b) => Number(b.preservesMixedPair) - Number(a.preservesMixedPair));");
