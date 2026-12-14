@@ -3275,10 +3275,14 @@ function buildSubjectFamilyEligibilityPayload() {
     { id: "family-activities-exam", subject: "تقنية المعلومات", subjKeys: ["تقنية المعلومات"], startMin: 840, endMin: 960 },
     { id: "family-life-skills-exam", subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"], startMin: 960, endMin: 1080 },
     { id: "family-english-exam", subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"], startMin: 1080, endMin: 1200 }
-  ].map(exam => ({
-    ...exam, stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
-    start: "08:00", end: "10:00", hours: 2
-  }));
+  ].map(exam => {
+    const formatTime = minutes =>
+      `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+    return {
+      ...exam, stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+      start: formatTime(exam.startMin), end: formatTime(exam.endMin), hours: 2
+    };
+  });
   return {
     ...EMPTY_EXAM_PAYLOAD,
     schemaVersion: 6,
