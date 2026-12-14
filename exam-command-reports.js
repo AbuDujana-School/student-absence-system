@@ -433,17 +433,45 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
 // =========================================================================
 
 
-// Pure WhatsApp monitor-list message formatter; permission checks and sharing stay in the app.
+// WhatsApp roster is grouped by actual exam period. Basic standby names are
+// appended without exposing their standby role, exactly as requested by the school.
 function buildMonitorWhatsAppMessage(dates, committees) {
-  const lines = ['*المراقبون في مدرسة أبو دجانة الأنصاري*'];
+  const lines = [];
+  const plan = state.pendingDistributionProposal?.standbyPlan || state.coreStandbyPlan || state.standbyPlan || {};
+  const formatDate = value => {
+    const parts = normalizePrintDate(value).split('/');
+    return parts.length === 3 ? parts[2] + '\\\\' + parts[1] + '\\\\' + parts[0] : String(value || '');
+  };
   dates.forEach(date => {
     const dateRows = committees.filter(committee => normalizePrintDate(committee.date) === date);
     if (!dateRows.length) return;
-    const label = ExamConfig.EXAM_DATES_LABELS[date] || date;
-    const names = getAssignedMonitorNames(date, dateRows);
-    lines.push('', '*المراقبون ليوم ' + label + '*');
-    if (!names.length) lines.push('لا توجد أسماء مراقبين مكلفين.');
-    else names.forEach((name, index) => lines.push((index + 1) + '. ' + name));
+    const dayName = dateRows[0].day || ExamConfig.EXAM_DATES_LABELS[date] || '';
+    const dayLabel = dayName ? 'غدًا (' + dayName + ')' : 'غدًا';
+    lines.push('*المراقبون ليوم ' + dayLabel + '*', 'تاريخ (' + formatDate(date) + ')');
+    const periods = getStandbyPeriodGroups(dateRows);
+    periods.forEach((period, periodIndex) => {
+      const periodRows = dateRows.filter(row => getExamPeriodKey(row) === period.key)
+        .slice().sort((a,b) => Number(a.committeeNum || 0) - Number(b.committeeNum || 0));
+      const names = [];
+      const seen = new Set();
+      periodRows.forEach(row => [row.inv1, row.inv2].forEach(teacher => {
+        const name = String(teacher?.name || '').trim();
+        if (name && !seen.has(name)) { seen.add(name); names.push(name); }
+      }));
+      const standby = plan.byPeriod?.[period.key]?.teachers || [];
+      standby.forEach(teacher => {
+        const name = String(teacher?.name || '').trim();
+        if (name && !seen.has(name)) { seen.add(name); names.push(name); }
+      });
+      lines.push('', '*الفترة ' + (periodIndex === 0 ? 'الأولى' : periodIndex === 1 ? 'الثانية' : 'الثالثة') + '*');
+      if (!names.length) lines.push('لا توجد أسماء مكلفين.');
+      else names.forEach((name,index) => lines.push((index + 1) + '- ' + name));
+      if (periodIndex === 1) {
+        const firstCommittee = periodRows[0];
+        const start = firstCommittee?.start || '';
+        lines.push('', '*ملاحظة:*', 'تبدأ الفترة الثانية الساعة ' + (start || 'حسب الجدول المعتمد') + '.');
+      }
+    });
   });
   return lines.join('\n');
 }
