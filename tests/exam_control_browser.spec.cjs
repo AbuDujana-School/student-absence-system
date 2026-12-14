@@ -8693,6 +8693,9 @@ test("a missing second monitor is saved as a repairable vacancy and an external 
     }];
     state.teachers = { omani: [teacher], expat: [] };
     const committee = getActiveCommittees()[0];
+    const allocation = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(
+      [committee], [teacher], state.releaseMap || {}
+    );
     state.assignments = [{ ...committee, inv1: { ...teacher }, inv2: null }];
     state.distributionDirty = false;
     recomputeDerivedState();
@@ -8701,6 +8704,9 @@ test("a missing second monitor is saved as a repairable vacancy and an external 
     window.openExamDistributionManager();
     return {
       uid: committee.uid,
+      allocationOk: allocation.ok,
+      allocationHasVacancy: allocation.validation?.hasVacancies === true,
+      allocationSecondMissing: allocation.committees?.[0]?.inv2 == null,
       partialOk: partial.ok,
       hasVacancies: partial.hasVacancies,
       missingSecondCount: partial.missingSecondSeats?.length || 0,
@@ -8708,6 +8714,9 @@ test("a missing second monitor is saved as a repairable vacancy and an external 
     };
   });
 
+  expect(prepared.allocationOk).toBe(true);
+  expect(prepared.allocationHasVacancy).toBe(true);
+  expect(prepared.allocationSecondMissing).toBe(true);
   expect(prepared.partialOk).toBe(true);
   expect(prepared.hasVacancies).toBe(true);
   expect(prepared.missingSecondCount).toBe(1);
