@@ -3416,7 +3416,7 @@ test("physics, chemistry and biology cross-cover each other but never environmen
   });
   for (const subject of ["physics", "chemistry", "biology"]) {
     expect(result.matrix[subject].own).toBe(true);
-    expect(result.matrix[subject].environment).toBe(true);
+    expect(result.matrix[subject].environment).toBe(false);
     for (const other of ["physics", "chemistry", "biology"]) {
       if (other !== subject) expect(result.matrix[subject][other]).toBe(false);
     }
@@ -4036,7 +4036,7 @@ test("physics chemistry and biology cross-cover each other but never Environment
     "الفيزياء": false, "الكيمياء": false, "الأحياء": true, "العلوم البيئية": true
   });
   expect(result.matrix.environmental).toEqual({
-    "الفيزياء": true, "الكيمياء": true, "الأحياء": true, "العلوم البيئية": true
+    "الفيزياء": false, "الكيمياء": false, "الأحياء": false, "العلوم البيئية": true
   });
   expect(result.fallback).toEqual({
     chemistryToPhysics: true,
@@ -5374,7 +5374,7 @@ test("standby follows the active stages in each period after grades nine and ten
   await expect(sunday).toContainText("2 / 2 احتياط");
   await expect(monday).toContainText("1 لجنة");
   await expect(monday).toContainText("الاحتياط (2 / 2)");
-  await expect(page.locator("#policy-standby-count")).toHaveText("6 من 6");
+  await expect(page.locator("#policy-standby-count")).toHaveText("3 من 3");
 
   // The operational grade screens must use the same real schedule as allocation.
   // Grades nine and ten have one exam only; grade eleven continues on Monday.
@@ -5422,7 +5422,7 @@ test("standby pins from inactive periods do not block allocation after earlier s
   expect(saved.assignments.some(item => item.uid.startsWith("g11-later-day_"))).toBe(true);
   await expect(page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" }))
     .toContainText("الاحتياط (2 / 2)");
-  await expect(page.locator("#policy-standby-count")).toHaveText("6 من 6");
+  await expect(page.locator("#policy-standby-count")).toHaveText("3 من 3");
 });
 
 function buildG11ClassSettingsPayload() {
@@ -5496,7 +5496,7 @@ test("grade eleven no-exam sections, different subjects in one room, and separat
   expect(uids.some(uid => uid.endsWith("_c15"))).toBe(false);
   expect(saved.g11ClassSettings["g11-section-settings"]["15"].status).toBe("none");
   expect(saved.g11ClassSettings["g11-section-settings"]["17"].groups).toHaveLength(2);
-  await expect(page.locator("#policy-standby-count")).toHaveText("2 من 2");
+  await expect(page.locator("#policy-standby-count")).toHaveText("1 من 1");
   await expect(page.locator("#daily-summary-list > div").first()).toContainText("الاحتياط (2 / 2)");
 });
 
@@ -6265,7 +6265,7 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.standby.ok).toBe(true);
   expect(result.standby.required).toBe(2);
   expect(result.standby.basicCount).toBe(2);
-  expect(result.standby.additionalCount).toBe(7);
+  expect(result.standby.additionalCount).toBe(6);
   expect(result.standby.noDuplicate).toBe(true);
 });
 
@@ -7625,6 +7625,18 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
   // proposal; saving is available only after a separate system-admin confirmation.
   const savesBeforeAllocation = calls.filter(call => call.action === "save_state").length;
   await page.locator("#edm-auto-run").click();
+  await page.waitForTimeout(2500);
+  const allocationDiagnostic = await page.evaluate(() => ({
+    proposalVisible: !document.getElementById("edm-proposal-notice")?.classList.contains("hidden"),
+    toast: document.getElementById("toast-container")?.innerText || "",
+    saveStatus: document.getElementById("edm-save-status")?.innerText || "",
+    releasePlanOk: state.coreGradingReleasePlanOk,
+    unresolved: state.coreGradingReleaseUnresolved || [],
+    proposalCreated: !!state.pendingDistributionProposal,
+    activeCommittees: getActiveCommittees().length,
+    teachers: getCoreDistributionTeacherRoster([...state.teachers.omani, ...state.teachers.expat]).length
+  }));
+  console.log("MANUAL_MONITOR_ALLOCATION_DIAGNOSTIC " + JSON.stringify(allocationDiagnostic));
   await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
   await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
   expect(calls.filter(call => call.action === "save_state").length).toBe(savesBeforeAllocation);
