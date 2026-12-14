@@ -3429,7 +3429,7 @@ test("WhatsApp roster lists each period with its standby names and second-period
     return buildMonitorWhatsAppMessage([date], rows);
   });
   expect(message).toContain("المراقبون ليوم غد (الأحد)");
-  expect(message).toContain("تاريخ (20\\\\12\\\\2026)");
+  expect(message).toContain("تاريخ (20\\12\\2026)");
   expect(message).toContain("الفترة الأولى");
   expect(message).toContain("اسم احتياط أول");
   expect(message).toContain("الفترة الثانية");
