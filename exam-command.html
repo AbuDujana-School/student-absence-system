@@ -1348,10 +1348,11 @@
         };
       },
       save() {
-        if (!examCloudAccess || examCloudAccess.canManage !== true || examCloudConflict) return;
+        if (!examCloudAccess || examCloudAccess.canManage !== true || examCloudConflict) return false;
         const snapshot = this.serialize();
-        writeExamLocalCache(snapshot, examCloudRevision);
+        if (!writeExamLocalCache(snapshot, examCloudRevision)) return false;
         queueExamCloudSave(snapshot);
+        return true;
       },
       hydrate(parsed) {
         if (!parsed || !parsed.teachers || !Array.isArray(parsed.teachers.omani) || !Array.isArray(parsed.teachers.expat)) {
@@ -1959,6 +1960,24 @@
         return { ok: false, reason };
       }
 
+      const previousApprovalState = {
+        assignments: Array.isArray(state.assignments) ? state.assignments.map(item => ({
+          ...item,
+          inv1: item.inv1 ? { ...item.inv1 } : null,
+          inv2: item.inv2 ? { ...item.inv2 } : null
+        })) : state.assignments,
+        lastOptimizationDiagnostics: state.lastOptimizationDiagnostics,
+        distributionDirty: state.distributionDirty,
+        distributionVersion: state.distributionVersion,
+        lastDistributedAt: state.lastDistributedAt,
+        pendingDistributionProposal: state.pendingDistributionProposal,
+        auditLog: Array.isArray(state.auditLog) ? state.auditLog.slice() : state.auditLog,
+        releaseMap: state.releaseMap,
+        gradingReleaseSchedule: state.gradingReleaseSchedule,
+        gradingReleasePlanOk: state.gradingReleasePlanOk,
+        gradingReleaseUnresolved: state.gradingReleaseUnresolved
+      };
+
       const previousAssignmentsByUid = new Map(
         (Array.isArray(state.assignments) ? state.assignments : []).map(item => [item.uid, item])
       );
@@ -1988,7 +2007,35 @@
       recomputeDerivedState();
       logAudit('اعتماد توزيع المراقبة الآلي', 'اعتمد مدير النظام العام ' +
         state.assignments.length + ' لجنة بعد فحص التخصصات والتفريغ والاحتياط والعدالة.');
-      StorageManager.save();
+      let localSaved = false;
+      let localSaveError = null;
+      try {
+        localSaved = StorageManager.save();
+      } catch (error) {
+        localSaveError = error;
+      }
+      if (localSaved !== true) {
+        state.assignments = previousApprovalState.assignments;
+        state.lastOptimizationDiagnostics = previousApprovalState.lastOptimizationDiagnostics;
+        state.distributionDirty = previousApprovalState.distributionDirty;
+        state.distributionVersion = previousApprovalState.distributionVersion;
+        state.lastDistributedAt = previousApprovalState.lastDistributedAt;
+        state.pendingDistributionProposal = previousApprovalState.pendingDistributionProposal;
+        state.auditLog = previousApprovalState.auditLog;
+        state.releaseMap = previousApprovalState.releaseMap;
+        state.gradingReleaseSchedule = previousApprovalState.gradingReleaseSchedule;
+        state.gradingReleasePlanOk = previousApprovalState.gradingReleasePlanOk;
+        state.gradingReleaseUnresolved = previousApprovalState.gradingReleaseUnresolved;
+        recomputeDerivedState();
+        if (typeof window.refreshExamDistributionManager === 'function') {
+          window.refreshExamDistributionManager();
+        }
+        renderAll();
+        const reason = 'تعذر حفظ نسخة الاسترداد المحلية. لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم.' +
+          (localSaveError?.message ? ' ' + localSaveError.message : '');
+        showToast(reason, 'error');
+        return { ok: false, saved: false, reason };
+      }
 
       if (typeof window.refreshExamDistributionManager === 'function') window.refreshExamDistributionManager();
       renderAll();
@@ -2022,9 +2069,10 @@
       state.pendingDistributionProposal = null;
       state.distributionDirty = true;
       if (reason) logAudit('تعديل بيانات', `${reason} (التوزيع يحتاج إعادة احتساب)`);
-      StorageManager.save();
+      const saved = StorageManager.save();
       renderDirtyState();
       renderDashboard();
+      return saved === true;
     }
 
     function logAudit(action, details) {
