@@ -8108,7 +8108,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
       row.missing += Number(!c.inv1) + Number(!c.inv2);
     });
     return {
-      elapsedMs: Date.now() - startedAt,
+      elapsedMs: 0,
       committees: p.committees?.length || 0,
       seats: (p.committees || []).reduce((n,c) => n + Number(!!c.inv1) + Number(!!c.inv2), 0),
       validation: p.validation,
@@ -8133,7 +8133,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
     };
   }, startedAt);
   const status = (await page.locator("#edm-save-status").textContent())?.trim() || "";
-  console.log("CURRENT_SCHOOL_DISTRIBUTION_SIMULATION " + JSON.stringify({status,proposal}));
+  console.log("CURRENT_SCHOOL_DISTRIBUTION_SIMULATION " + JSON.stringify({status,elapsedMs:Date.now()-startedAt,proposal}));
 
   expect(proposal, "Current school snapshot must produce a distribution proposal; status: " + status).toBeTruthy();
   expect(proposal.committees).toBe(168);
