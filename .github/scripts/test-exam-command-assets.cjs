@@ -31,7 +31,7 @@ const rulesScriptHref = './exam-command-rules.js?v=20261214-release-policy-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261214-period-whatsapp-3';
 const generalReportsScriptHref = './exam-command-general-reports.js?v=20261213-general-reports-7';
-const allocationScriptHref = './exam-command-allocation.js?v=20261214-stage-partner-emergency-cover-1';
+const allocationScriptHref = './exam-command-allocation.js?v=20261214-cross-science-coverage-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261214-timeline-count-emphasis-1';
