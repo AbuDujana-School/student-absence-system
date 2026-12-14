@@ -8151,5 +8151,5 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   const savedAssignments = saved.payload?.assignments || saved.payload?.state?.assignments;
   expect(Array.isArray(savedAssignments)).toBe(true);
   expect(savedAssignments.filter(item => item.stageId !== "grade12")).toHaveLength(168);
-  expect(savedAssignments.every(item => item.inv1?.id && item.inv2?.id && item.inv1.id !== item.inv2.id)).toBe(true);
+  expect(savedAssignments.every(item => item.inv1Id && item.inv2Id && item.inv1Id !== item.inv2Id)).toBe(true);
 });
