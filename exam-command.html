@@ -1899,14 +1899,20 @@
       const totalCount = allTeachers.length;
       const analysis = ExamDistributionEngine.ScheduleAnalyzer.analyze(committees);
       const dailyRequirement = analysis.dailyRequirement;
-      const minimumDailyStaff = dailyRequirement.peak;
-      const peakDateInfo = dailyRequirement.details.find(item => item.date === dailyRequirement.peakDate);
-      if (totalCount < minimumDailyStaff) {
-        const msg = 'إجمالي المعلمين (' + totalCount + ') لا يكفي ليوم ' + dailyRequirement.peakDate +
-          ': ' + (peakDateInfo?.committeeCount || 0) + ' لجنة تحتاج ' +
-          ((peakDateInfo?.committeeCount || 0) * 2) + ' مراقباً و' +
-          (peakDateInfo?.requiredStandby || 0) + ' احتياط محسوب حسب عدد اللجان في كل فترة (الإجمالي ' +
-          minimumDailyStaff + ').';
+      // Reserve targets are intentionally excluded from the hard roster check.
+      // The allocator fills any eligible reserve it can; a shortfall is reported
+      // separately and never blocks a complete, valid set of committee seats.
+      const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>
+        Number(item.committeeCount || 0) * 2
+      ));
+      const peakDateInfo = dailyRequirement.details.find(item =>
+        Number(item.committeeCount || 0) * 2 === minimumDailyMonitorStaff
+      );
+      if (totalCount < minimumDailyMonitorStaff) {
+        const requiredMonitorSeats = Number(peakDateInfo?.committeeCount || 0) * 2;
+        const msg = 'إجمالي المعلمين (' + totalCount + ') لا يكفي لتغطية مقاعد مراقبي اللجان يوم ' +
+          (peakDateInfo?.date || dailyRequirement.peakDate) + ': المطلوب ' + requiredMonitorSeats +
+          ' مراقباً. نقص الاحتياط لا يمنع التوزيع، وسيظهر تنبيهاً منفصلاً إذا تعذر توفيره.';
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
       }
