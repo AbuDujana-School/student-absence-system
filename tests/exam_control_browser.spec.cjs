@@ -3194,7 +3194,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).not.toContain("// Nationality is only a final tie-break after workload and rest are equal.");
   expect(code).toContain("if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;");
   expect(code).toContain("if (gapA !== gapB) return gapB - gapA;");
-  expect(code).toContain("t.standbyPeriods.push(group.key)");
+  expect(code).toContain("teacher.standbyPeriods.push(group.key)");
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
   expect(code).toContain("(committeesByDate.get(String(group.date)) || [])");
   expect(code).toContain(".filter(c => String(c.stageId || c.grade) === String(stageId))");
