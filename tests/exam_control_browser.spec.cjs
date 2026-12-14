@@ -3191,7 +3191,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).not.toContain("if (minT.nat !== replacedSeatNat) continue;");
   expect(code).not.toContain("if (maxT.nat !== replacedMinSeatNat) continue;");
   expect(code).not.toContain("if (earlyT.nat !== lateSeatNat || lateT.nat !== earlySeatNat) continue;");
-  expect(code).toContain("// Nationality is only a final tie-break after workload and rest are equal.");
+  expect(code).not.toContain("// Nationality is only a final tie-break after workload and rest are equal.");
   expect(code).toContain("if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;");
   expect(code).toContain("if (gapA !== gapB) return gapB - gapA;");
   expect(code).toContain("t.standbyPeriods.push(group.key)");
