@@ -131,6 +131,12 @@ const accessReadStart = backend.indexOf('if (body.action === "get_teacher_access
 const saveAction = backend.slice(saveStart, accessReadStart);
 assert.match(saveAction, /if\s*\(!access\.can_manage\)\s*return\s+reply\(403/);
 assert.match(saveAction, /db\.rpc\(["']exam_control_save_state["']/);
+assert.match(
+  saveAction,
+  /if\\s*\\(!principal\\.isGeneralAdmin\\)[\\s\\S]*?gradingReleaseDecisionSignature\\(requestedDecisions\\)[\\s\\S]*?gradingReleaseDecisionSignature\\(currentDecisions\\)/,
+  'A non-general-admin manager must not change correction-release decisions in the cloud snapshot'
+);
+assert.match(backend, /function gradingReleaseDecisionSignature\\(value: unknown\\)/);
 
 const getGrantStart = backend.indexOf('if (body.action === "get_teacher_access")');
 const setGrantStart = backend.indexOf('if (body.action === "update_teacher_access")', getGrantStart);
