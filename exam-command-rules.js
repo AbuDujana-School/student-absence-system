@@ -514,12 +514,18 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
       return a.start < b.end && b.start < a.end;
     };
     const dateAdditional = new Map();
+    const additionalUsed = new Set(usedStandby);
     dailyStates.forEach(item => {
       const own = new Set(item.chosen.map(t=>String(t.id)));
       const overlapping = new Set(dailyStates.filter(other=>other!==item&&overlaps(other,item))
         .flatMap(other=>other.chosen.map(t=>String(t.id))));
-      const extras = item.eligible.filter(t=>!own.has(String(t.id))&&!overlapping.has(String(t.id)))
-        .sort(standbyRank).map(t=>({id:t.id,name:t.name,nat:t.nat,subject:t.subject}));
+      const extras = item.eligible.filter(t =>
+        !own.has(String(t.id)) &&
+        !overlapping.has(String(t.id)) &&
+        !usedStandby.has(String(t.id)) &&
+        !additionalUsed.has(String(t.id))
+      ).sort(standbyRank).map(t=>({id:t.id,name:t.name,nat:t.nat,subject:t.subject}));
+      extras.forEach(t => additionalUsed.add(String(t.id)));
       byPeriod[item.group.key].additionalTeachers = extras;
       additionalByPeriod[item.group.key] = extras;
       extras.forEach(t=>{
