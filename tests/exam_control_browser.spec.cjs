@@ -3543,11 +3543,12 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   const css = fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8");
   expect(code).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
   expect(code).toContain("function computePeakDailyCommitteeCount(committees)");
-  expect(code).toContain("const minimumDailyStaff = dailyRequirement.peak");
+  expect(code).toContain("const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>");
+  expect(code).toContain("Number(item.committeeCount || 0) * 2");
   expect(code).toContain("Coverage pass: if the roster is smaller than the available monitor slots");
-  expect(code).toContain("تنبيه عدالة: يوجد معلم بلا تكليف مراقبة");
-  expect(code).toContain("if (totalCount < minimumDailyStaff)");
-  expect(code).toContain("statusEl.className = totalT < dailyRequirement.peak");
+  expect(code).toContain("معلم لم يحصل على تكليف مراقبة بعد");
+  expect(code).toContain("if (totalCount < minimumDailyMonitorStaff)");
+  expect(code).toContain("policy-minimum-staff");
   expect(code).not.toContain("totalT < peak * 2 + 3");
   expect(code).not.toContain("state.teachers.omani.length < peak");
   expect(code).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
