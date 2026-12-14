@@ -412,8 +412,7 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
       group.stageIds.some(stageId => teacherServesReleaseStage(t, stageId)) &&
       !ConstraintValidator.isExcused(t, group.date) &&
       !isCoreTeacherUnavailableOnDate(t, group.date) &&
-      !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
-      !isTeacherPinnedAsStandbyOnDate(t.id, group.date)
+      !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap)
     );
     const pinnedIds = [...new Set((state.standbyManualByPeriod?.[group.key] || []).map(String))];
     return { group, eligible, eligibleById: new Map(eligible.map(t => [String(t.id),t])), pinnedIds, chosen: [], issues: [] };
