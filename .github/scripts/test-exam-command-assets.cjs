@@ -33,7 +33,7 @@ const rulesScriptHref = './exam-command-rules.js?v=20261214-boot-responsive-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261214-period-whatsapp-3';
 const generalReportsScriptHref = './exam-command-general-reports.js?v=20261214-no-print-gates-8';
-const allocationScriptHref = './exam-command-allocation.js?v=20261214-standby-shortage-2';
+const allocationScriptHref = './exam-command-allocation.js?v=20261214-bounded-fairness-search-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261214-standby-warning-2';
