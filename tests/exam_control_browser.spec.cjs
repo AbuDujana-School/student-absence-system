@@ -8078,6 +8078,7 @@ test("StorageManager globally restores the last durable cloud snapshot when a le
 
 test("current school snapshot (65 anonymized teachers, current release decisions and timetable) runs a full isolated approval simulation", async ({ page }) => {
   test.setTimeout(240000);
+  test.setTimeout(240000);
   const payload = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/current_exam_distribution_20261214.json"), "utf8"));
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 20000 });
