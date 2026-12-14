@@ -10,7 +10,7 @@ const APP_SHELL = [
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261129-independent-admin-1',
   './admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2',
-  './exam-control-integration.js?v=20261211-independent-control-1',
+  './exam-control-integration.js?v=20261214-home-print-center-2',
   './exam-command.html',
   './icons/icon-192.png',
   './icons/icon-512.png',
