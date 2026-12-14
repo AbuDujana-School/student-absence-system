@@ -847,7 +847,7 @@ test("one or two available reserve teachers are accepted with an explicit shorta
 });
 
 test("manual monitor assignment remains savable and printable when reserve coverage is short", async ({ page }) => {
-  const teachers = Array.from({ length: 4 }, (_, index) => ({
+  const teachers = Array.from({ length: 17 }, (_, index) => ({
     id: "manual-reserve-teacher-" + (index + 1),
     name: "مراقب يدوي " + (index + 1),
     nat: index % 2 ? "وافد" : "عماني",
@@ -861,12 +861,22 @@ test("manual monitor assignment remains savable and printable when reserve cover
     ...structuredClone(EMPTY_EXAM_PAYLOAD),
     schemaVersion: 6,
     examStages: [
-      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
-      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [8], sortOrder: 10, tone: "grade10" }
+      { id: "grade9", label: "تاسع", sections: 4, committeeNumbers: [1, 2, 3, 4], sortOrder: 9, tone: "grade9" },
+      { id: "grade10", label: "عاشر", sections: 4, committeeNumbers: [1, 2, 3, 4], sortOrder: 10, tone: "grade10" }
     ],
     examSchedule: [
-      { id: "manual-reserve-g9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"], periodId: "1" },
-      { id: "manual-reserve-g10", stageId: "grade10", grade: "عاشر", day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية", subjKeys: ["اللغة العربية"], periodId: "1" }
+      ...Array.from({ length: 4 }, (_, index) => ({
+        id: "manual-reserve-g9-" + index, stageId: "grade9", grade: "تاسع",
+        day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, subject: "الرياضيات",
+        subjKeys: ["الرياضيات"], periodId: "1"
+      })),
+      ...Array.from({ length: 4 }, (_, index) => ({
+        id: "manual-reserve-g10-" + index, stageId: "grade10", grade: "عاشر",
+        day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
+        subjKeys: ["اللغة العربية"], periodId: "1"
+      }))
     ],
     g11Selection: {},
     g11CommitteeSubjects: {},
@@ -881,7 +891,7 @@ test("manual monitor assignment remains savable and printable when reserve cover
   await page.locator("#edm-date-list [data-edm-date]").first().click();
 
   const used = new Set();
-  for (const [rowIndex, slot] of [[0, "inv1"], [0, "inv2"], [1, "inv1"], [1, "inv2"]]) {
+  for (const [rowIndex, slot] of Array.from({ length: 8 }, (_, index) => [index, ["inv1", "inv2"]]).flatMap(([rowIndex, slots]) => slots.map(slot => [rowIndex, slot]))) {
     const row = page.locator("#edm-committee-body tr").nth(rowIndex);
     const select = row.locator('select[data-edm-slot="' + slot + '"]');
     const available = await select.locator('option:not([value=""])').evaluateAll(options => options.map(option => option.value));
@@ -903,7 +913,7 @@ test("manual monitor assignment remains savable and printable when reserve cover
     distributionDirty: state.distributionDirty,
     distributionVersion: state.distributionVersion,
     lastDistributedAt: state.lastDistributedAt,
-    seatsComplete: state.assignments.length === 2 && state.assignments.every(item =>
+    seatsComplete: state.assignments.length === 8 && state.assignments.every(item =>
       !!item.inv1 && !!item.inv2 && item.inv1.id !== item.inv2.id
     ),
     validationOk: state.lastValidation?.ok === true,
