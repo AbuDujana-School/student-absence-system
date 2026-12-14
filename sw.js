@@ -1,5 +1,5 @@
-// 2026-12-14: refresh the offline shell for administrator-selected correction releases.
-const CACHE_NAME = 'abudujana-app-v166';
+// 2026-12-14: preserve the manual correction-release UI and refresh the shell after mainline v180.
+const CACHE_NAME = 'abudujana-app-v181';
 const APP_SHELL = [
   './',
   './index.html',
