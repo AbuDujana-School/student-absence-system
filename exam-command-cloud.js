@@ -557,6 +557,8 @@ async function bootExamCloud() {
       setExamCloudStatus('عرض اللجان • قراءة فقط', 'good');
       return;
     }
+    // Rebuild derived release and standby data even when the cloud snapshot has no assignments yet.
+    recomputeDerivedState();
     renderAll();
     switchTab('home');
     if (new URLSearchParams(location.search).has('securityAction')) {
