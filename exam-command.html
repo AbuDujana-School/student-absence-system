@@ -842,7 +842,7 @@
       <div class="glass-panel rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-xl font-black text-white">دليل معلمي ومراقبي الاختبارات حسب الأقسام</h2>
-          <p class="text-xs text-slate-300 mt-1">أدخل كل معلم في السطر الخاص به بصيغة: الاسم - المسمى الوظيفي / التخصص. تحدد خانة الإدخال الجنسية تلقائيًا، ويصنف النظام المعلمين حسب أقسامهم ومسمياتهم دون إدخال أسماء مسبقًا.</p>
+          <p class="text-xs text-slate-300 mt-1">أدخل المعلمين حسب التخصص والجنسية. دليل المدرسة للقراءة فقط، ويمكن لمدير النظام اعتماد قائمة الأسماء المطلوبة أو استيراد الدليل صراحةً دون حذف السجلات السابقة.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <label id="grading-release-label" class="flex items-center gap-2 bg-white/10 border border-white/25 px-3 py-2 rounded-xl text-xs font-bold text-white cursor-pointer">
@@ -2289,8 +2289,14 @@
               changed = true;
             }
           });
-          if (teacher.sourceCategory == null) teacher.sourceCategory = 'قائمة معتمدة من مدير النظام';
-          if (!Array.isArray(teacher.excludedDates)) teacher.excludedDates = [];
+          if (teacher.sourceCategory == null) {
+            teacher.sourceCategory = 'قائمة معتمدة من مدير النظام';
+            changed = true;
+          }
+          if (!Array.isArray(teacher.excludedDates)) {
+            teacher.excludedDates = [];
+            changed = true;
+          }
           if (changed) updated += 1;
           else unchanged += 1;
           return;
@@ -2936,6 +2942,8 @@
     async function importSchoolTeacherDirectory(){if(!requireExamManageAccess())return;const button=document.getElementById('btn-import-school-teachers');if(button){button.disabled=true;button.textContent='جارٍ قراءة الأسماء...';}try{const incoming=await readSchoolTeacherDirectory();if(!incoming.length)throw new Error('لم نجد أسماء مؤهلة بعد استبعاد الإدارة والبيانات التجريبية.');const old=[...state.teachers.omani,...state.teachers.expat],oldByName=new Map(old.map(t=>[normalizeTeacherDirectoryName(t.name),t]));const imported=incoming.map(item=>{const previous=oldByName.get(normalizeTeacherDirectoryName(item.name)),fromSchool=/عماني/.test(item.nationality)?'عماني':/وافد|غير عماني|مقيم/.test(item.nationality)?'وافد':'',nat=fromSchool||previous?.nat||'غير محدد';return{...(previous||{}),id:previous?.id||stableSchoolTeacherId(item.name),name:item.name,nat,subject:item.department.subject||'غير محدد (يراقب الكل)',directoryGroup:item.department.groupId||'unclassified',directoryGroupLabel:item.department.groupLabel||'موظفون آخرون',sourceCategory:item.category||'بدون تصنيف',source:'school-directory',nationalityNeedsReview:nat==='غير محدد',classificationNeedsReview:item.department.groupId==='unclassified',excludedDates:Array.isArray(previous?.excludedDates)?previous.excludedDates:[]};});const names=new Set(imported.map(t=>normalizeTeacherDirectoryName(t.name))),extras=state.isDemoMode?[]:old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name))).map(t=>t.source==='school-directory'?{...t,directoryGroup:'unclassified',directoryGroupLabel:'غير موجود في آخر استيراد من المدرسة',subject:'غير محدد (يلزم تحديد التخصص)',classificationNeedsReview:true,notInLatestSchoolDirectory:true}:t),merged=[...imported,...extras];state.teachers={omani:merged.filter(t=>t.nat==='عماني'),expat:merged.filter(t=>t.nat!=='عماني')};state.isDemoMode=false;state.selectedTeacherIds.clear();markDistributionDirty('استيراد دليل أسماء المدرسة إلى كنترول الاختبارات');renderAll();const unknown=merged.filter(t=>t.nat==='غير محدد').length,status=document.getElementById('teacher-import-status');if(status){status.classList.remove('hidden');status.textContent=`تم استيراد ${incoming.length} اسماً. ${unknown} جنسية بحاجة إلى تأكيد. استُبعدت الإدارة والبيانات التجريبية؛ جميع التعديلات التالية محلية داخل كنترول الاختبارات فقط.`;}showToast(`تم استيراد ${incoming.length} اسماً. أكّد الجنسيات غير المحددة قبل التوزيع.`,'success');}catch(error){showToast(error.message||'تعذر استيراد دليل المعلمين.','error');}finally{if(button){button.disabled=false;button.textContent='⬇️ استيراد أسماء المدرسة (قراءة فقط)';}}}
     function renderAll() {
       renderDirtyState();
+      const approvedRosterButton = document.getElementById('btn-apply-approved-teacher-roster');
+      if (approvedRosterButton) approvedRosterButton.classList.toggle('hidden', examCloudAccess?.isGeneralAdmin !== true);
       renderHeaderStats();
       renderDashboard();
       renderTeachers();
