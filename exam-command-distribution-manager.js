@@ -63,14 +63,14 @@
     const periods = standbyPeriods(date, list);
     const requiredSeats = list.length * 2;
     const assignedSeats = list.reduce((n, c) => n + Number(!!c.inv1) + Number(!!c.inv2), 0);
-    const requiredStandby = periods.reduce((n, p) => n + p.stageIds.length, 0);
+    const requiredStandby = periods.reduce((n, p) => n + Number(p.requiredStandby || Math.min(4, Math.ceil(p.committees.length / 7))), 0);
     const assignedStandby = periods.reduce((n, p) => n + p.teachers.length, 0);
     const proposal = activeProposal();
     const activePlan = proposal?.standbyPlan || state.coreStandbyPlan || {};
     const activeReleaseMap = proposal?.releaseMap || state.coreReleaseMap || {};
     const shortages = (activePlan.shortages || []).filter(item => dayKey(item.date) === date);
     const missingSeats = Math.max(0, requiredSeats - assignedSeats);
-    const missingStandby = periods.reduce((n, p) => n + Math.max(0, p.stageIds.length - p.teachers.length), 0);
+    const missingStandby = periods.reduce((n, p) => n + Math.max(0, Number(p.requiredStandby || Math.min(4, Math.ceil(p.committees.length / 7))) - p.teachers.length), 0);
     const dayValidation = ConstraintValidator.validateSchedule(list, activeReleaseMap, { enforceCoreScope: true });
     const violations = Array.isArray(dayValidation?.violations) ? dayValidation.violations : [];
     const dirty = !proposal && state.distributionDirty === true;
@@ -202,7 +202,7 @@
       const issue = (plan.shortages || []).some(item =>
         dayKey(item.date) === date && item.periodId === period.periodId);
       return '<div class="edm-standby-period"><div><strong>' + esc(period.label) +
-        '</strong><span>الاحتياط الأساسي: ' + period.teachers.length + '/' + period.stageIds.length +
+        '</strong><span>الاحتياط الأساسي: ' + period.teachers.length + '/' + Number(period.requiredStandby || Math.min(4, Math.ceil(period.committees.length / 7))) +
         (issue ? ' • يحتاج معالجة' : '') + '</span></div><p>' +
         (names || 'لم يكتمل تعيين الاحتياط الأساسي بعد') + '</p>' +
         '<details class="edm-additional-standby"><summary>الاحتياط الإضافي المتاح: ' +
