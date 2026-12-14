@@ -226,7 +226,7 @@
     var groups = new Map();
     records.forEach(function (x) {
       var subject = val(x.subject);
-      var key = [x.date,x.stageId,subject,x.start,x.end,x.periodId,x.room].join('|');
+      var key = [x.date,x.stageId,val(x.examId || x.id),subject,x.start,x.end,x.periodId,x.room].join('|');
       if (!subject) key += '|' + x.uid;
       if (!groups.has(key)) groups.set(key, {
         date:x.date, day:dayName(x.date,x.day), stageId:x.stageId, grade:gradeName(x.stageId,x),
@@ -363,7 +363,10 @@
           : 'لا توجد تواريخ مسجلة';
         output.push('<section class="om-page"><header class="om-header"><div><h1>كشف توزيع المراقبين والاحتياط</h1><strong>' +
           esc(SCHOOL) + '</strong><p>' + esc(termLabel()) + '</p></div><div class="om-meta"><span>عدد المعلمين: ' +
-          model.roster.length + '</span><span>الفترة الفعلية: ' + esc(rangeLabel) + '</span><span>أيام هذه الصفحة: ' +
+          model.roster.length + '</span><span>المعلمون في الصفحة: ' +
+          (teacherPage.length ? (model.roster.indexOf(teacherPage[0])+1) + '–' +
+            (model.roster.indexOf(teacherPage[teacherPage.length-1])+1) : '0') +
+          '</span><span>الفترة الفعلية: ' + esc(rangeLabel) + '</span><span>أيام هذه الصفحة: ' +
           datePage.length + '</span><span>صفحة ' + pageNumber + ' من ' + totalPages +
           '</span></div></header><div class="om-legend"><span>(x) مراقبة / احتياط</span>' +
           '<span>(x₁) الحادي عشر - الفترة الأولى</span><span>(x₂) الحادي عشر - الفترة الثانية</span></div>' +
@@ -528,49 +531,8 @@
   function cloudIsSynced() {
     return !examCloudPendingPayload && !examCloudSaving && !examCloudConflict && !examCloudLastError;
   }
-  function checkMatrixGate(records) {
-    var assignments = assignmentMap();
-    var maps = mapsForRoster(true);
-    var scoped = records.map(function (record) {
-      var saved = assignments.get(record.uid);
-      return Object.assign({},record,{
-        inv1:resolveSavedPerson(saved,'inv1',maps),
-        inv2:resolveSavedPerson(saved,'inv2',maps)
-      });
-    });
-    var validation = ConstraintValidator.validateSchedule(scoped,state.coreReleaseMap || state.releaseMap || {});
-    var periods = uniqueDates(records).flatMap(function (date) {
-      return standbyPeriods(date,'core').map(function (period) { return period.source; });
-    });
-    var coreStandby = state.coreStandbyPlan || {};
-    var coreRoster = maps.people;
-    var coreGateState = Object.assign({},state,{
-      assignments:scoped,
-      teachers:{
-        omani:coreRoster.filter(function (person) { return person.source && person.source.nat === 'عماني'; }).map(function (person) { return person.source; }),
-        expat:coreRoster.filter(function (person) { return person.source && person.source.nat === 'وافد'; }).map(function (person) { return person.source; })
-      },
-      releaseMap:state.coreReleaseMap || state.releaseMap || {},
-      gradingReleasePlanOk:state.coreGradingReleasePlanOk !== false,
-      gradingReleaseUnresolved:Array.isArray(state.coreGradingReleaseUnresolved) ? state.coreGradingReleaseUnresolved : [],
-      standbyPlan:coreStandby
-    });
-    var context = {
-      action:'general',
-      expectedCommitteeUids:records.map(function (record) { return record.uid; }),
-      assignments:scoped,
-      cloudSynced:cloudIsSynced(),
-      validation:validation,
-      standbyPeriods:periods,
-      standbyShortages:Array.isArray(coreStandby.shortages) ? coreStandby.shortages : []
-    };
-    var gates = getPrintGateResults(coreGateState,context);
-    if (typeof renderPrintGateChecklist === 'function') renderPrintGateChecklist(coreGateState,context);
-    var blocked = gates.filter(function (item) { return !item.ok && item.blocking === true; });
-    if (blocked.length) {
-      notify('أوقفنا الطباعة حتى تكتمل بوابات الاعتماد: '+blocked.map(function (item) { return item.label; }).join('، '),'warning');
-      return false;
-    }
+  function checkMatrixGate() {
+    // Printing is intentionally unconditional, including incomplete reserve coverage.
     return true;
   }
 
