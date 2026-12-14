@@ -439,7 +439,7 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
     });
 
     dailyStates.forEach(periodState => {
-      const { group, eligible, eligibleById, pinnedIds, chosen, issues } = periodState;
+      const { group, eligible, eligibleById, eligibleByStage, pinnedIds, chosen, issues } = periodState;
       if (pinnedIds.length > group.stageIds.length) {
         issues.push('عدد الاحتياط المثبت يدويًا يتجاوز المطلوب لهذه الفترة');
       }
