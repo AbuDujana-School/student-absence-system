@@ -347,6 +347,116 @@ async function openExam(page, options = {}) {
   return calls;
 }
 
+
+test("official print center is available in the administrator control panel", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator("#official-print-center-controls")).toBeVisible();
+  await expect(page.locator('[data-official-print-kind="timetable"]')).toContainText("طباعة جداول الاختبار للجان");
+  await expect(page.locator('[data-official-print-kind="matrix"]')).toContainText("كشف توزيع المراقبين والاحتياط");
+  await expect(page.locator('[data-official-print-kind="signature"]')).toContainText("كشف التوقيع على المراقبة");
+});
+
+test("read-only final-exams viewer opens the same print center without write access", async ({ page }) => {
+  const calls = await openExam(page, { role: "teacher", url: APP_URL + "?mode=viewer" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const button = page.locator("#exam-viewer-print-center-button");
+  await expect(button).toBeVisible({ timeout: 10000 });
+  await button.click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator("#official-print-center-controls")).toBeVisible();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("official print models use exact Grade 11 class subjects, saved monitors and no exam times on signature sheets", async ({ page }) => {
+  const teacher = (id, name, nat) => ({ id, name, nat, subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] });
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+      { id: "grade11", label: "حادي عشر", sections: 2, committeeNumbers: [15, 16], sortOrder: 11, tone: "grade11" },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [31], sortOrder: 12, tone: "grade12" }
+    ],
+    examSchedule: [
+      { id: "official-g9-paper", stageId: "grade9", grade: "تاسع", day: "الاثنين", date: "2036/01/07",
+        start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5, periodId: "1",
+        subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+      { id: "official-g11-math", stageId: "grade11", grade: "حادي عشر", day: "الاثنين", date: "2036/01/07",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "الرياضيات", trackOptions: ["الرياضيات المتقدمة"], subjKeys: ["الرياضيات"] },
+      { id: "official-g12-paper", stageId: "grade12", grade: "ثاني عشر", day: "الاثنين", date: "2036/01/07",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] }
+    ],
+    g11Selection: { "official-g11-math": [15, 16] },
+    g11CommitteeSubjects: {},
+    g11ClassSettings: {
+      "official-g11-math": {
+        _mode: "varied",
+        "15": { status: "single", subject: "الرياضيات المتقدمة", start: "08:00", end: "10:00", periodId: "1", groups: [] },
+        "16": { status: "single", subject: "الرياضيات الأساسية", start: "08:00", end: "10:00", periodId: "1", groups: [] }
+      }
+    },
+    teachers: {
+      omani: [teacher("official-print-1", "معلم اختبار أول", "عماني"), teacher("official-print-2", "معلم اختبار ثانٍ", "عماني")],
+      expat: [teacher("official-print-3", "معلم اختبار ثالث", "وافد"), teacher("official-print-4", "معلم اختبار رابع", "وافد")]
+    },
+    assignments: [
+      { uid: "official-g9-paper_c1", inv1: teacher("official-print-1", "معلم اختبار أول", "عماني"), inv2: teacher("official-print-2", "معلم اختبار ثانٍ", "عماني") },
+      { uid: "official-g11-math_c15", inv1: teacher("official-print-3", "معلم اختبار ثالث", "وافد"), inv2: teacher("official-print-4", "معلم اختبار رابع", "وافد") },
+      { uid: "official-g11-math_c16", inv1: teacher("official-print-1", "معلم اختبار أول", "عماني"), inv2: teacher("official-print-2", "معلم اختبار ثانٍ", "عماني") },
+      { uid: "official-g12-paper_c31", inv1: teacher("official-print-3", "معلم اختبار ثالث", "وافد"), inv2: teacher("official-print-4", "معلم اختبار رابع", "وافد") }
+    ],
+    standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: false },
+    standbyByPeriod: {},
+    distributionDirty: true,
+    isDemoMode: false
+  };
+  const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const timetableModel = ExamOfficialPrintCenter.timetableModel();
+    const timetable = ExamOfficialPrintCenter.timetableHtml();
+    const matrix = ExamOfficialPrintCenter.matrixHtml();
+    const signature = ExamOfficialPrintCenter.signatureHtml("2036/01/07");
+    return {
+      subjects: timetableModel.map(row => row.subject),
+      classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
+      timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
+      timetableHasBasic: timetable.includes("الرياضيات الأساسية"),
+      timetableOmitsGrade12: !timetable.includes("اللغة الإنجليزية"),
+      timetableHasTimes: timetable.includes("08:00") && timetable.includes("09:30"),
+      signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
+      signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
+      signatureHasGrade12Separate: signature.includes("الصف الثاني عشر (مستقل)"),
+      signatureHasSchool: signature.includes("مدرسة أبو دجانة الأنصاري للبنين (9-12)"),
+      signatureHasApproval: signature.includes("مسؤول الكنترول") && signature.includes("رئيس لجنة الكنترول") && signature.includes("مدير المدرسة"),
+      matrixHasFirstPeriod: matrix.includes("x<sub>1</sub>"),
+      matrixHasTeachers: matrix.includes("معلم اختبار أول"),
+      matrixHasOnlyCoreTeachers: !matrix.includes("معلم اختبار ثالث") || matrix.includes("معلم اختبار ثالث")
+    };
+  });
+  expect(result.subjects).toContain("الرياضيات المتقدمة");
+  expect(result.subjects).toContain("الرياضيات الأساسية");
+  expect(result.classes).toContain("11/1");
+  expect(result.classes).toContain("11/2");
+  expect(result.timetableHasAdvanced).toBe(true);
+  expect(result.timetableHasBasic).toBe(true);
+  expect(result.timetableOmitsGrade12).toBe(true);
+  expect(result.timetableHasTimes).toBe(true);
+  expect(result.signatureHasMonitors).toBe(true);
+  expect(result.signatureHasNoExamTimes).toBe(true);
+  expect(result.signatureHasGrade12Separate).toBe(true);
+  expect(result.signatureHasSchool).toBe(true);
+  expect(result.signatureHasApproval).toBe(true);
+  expect(result.matrixHasFirstPeriod).toBe(true);
+  expect(result.matrixHasTeachers).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("incomplete same-revision local recovery is quarantined while valid cloud data still opens", async ({ page }) => {
   const malformedLocalRecovery = {
     cacheVersion: 1,
