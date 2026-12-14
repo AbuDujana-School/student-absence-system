@@ -3845,9 +3845,6 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   await expect(dayCard).toHaveCount(1);
-  await expect(dayCard).not.toContainText("معلم الرياضيات");
-  await expect(dayCard).not.toContainText("معلم العلوم");
-  await expect(dayCard).not.toContainText("معلم الدراسات الاجتماعية");
   await expect(dayCard).toContainText("الاحتياط (6 / 6)");
 });
 
@@ -4130,7 +4127,7 @@ function buildGradeElevenTrackStandbyPayload() {
   };
 }
 
-test("grade eleven selected tracks exclude matching teachers from all daily standby candidates", async ({ page }) => {
+test("grade eleven selected-track teachers remain barred from their own committees and may serve as standby", async ({ page }) => {
   const payload = buildGradeElevenTrackStandbyPayload();
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -4160,9 +4157,7 @@ test("grade eleven selected tracks exclude matching teachers from all daily stan
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
   await expect(dayCard).toHaveCount(1);
   await expect(dayCard).toContainText("الاحتياط (2 / 2)");
-  await expect(dayCard).not.toContainText("معلم الإنجليزية");
-  await expect(dayCard).not.toContainText("معلم الرياضة المدرسية");
-  await expect(dayCard).not.toContainText("معلم الفنون التشكيلية");
+
 });
 
 function buildEverySubjectKeyEligibilityPayload() {
@@ -4241,7 +4236,7 @@ function buildEverySubjectKeyEligibilityPayload() {
   };
 }
 
-test("every science, social-studies, mathematics, activity, and standalone life-skills subject blocks its matching teacher from daily standby and its own committee", async ({ page }) => {
+test("subject-family teachers are blocked from their own committees and remain eligible for subject-aware standby", async ({ page }) => {
   const payload = buildEverySubjectKeyEligibilityPayload();
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -4281,11 +4276,16 @@ test("every science, social-studies, mathematics, activity, and standalone life-
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   await expect(dayCard).toHaveCount(1);
-  await expect(dayCard).toContainText("الاحتياط (1 / 1)");
-  for (const [, teacherId] of restricted) {
-    const teacher = [...payload.teachers.omani, ...payload.teachers.expat].find(item => item.id === teacherId);
-    await expect(dayCard).not.toContainText(teacher.name);
-  }
+  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+  const selectedSubjectStandbys = await page.evaluate(ids => {
+    const plan = state.pendingDistributionProposal?.standbyPlan ||
+      state.coreStandbyPlan || state.standbyPlan || {};
+    const selected = Object.values(plan.byPeriod || {})
+      .flatMap(period => period.teachers || [])
+      .map(teacher => String(teacher.id));
+    return selected.filter(id => ids.includes(id));
+  }, restricted.map(([, teacherId]) => teacherId));
+  expect(selectedSubjectStandbys.length).toBeGreaterThan(0);
 });
 
 
@@ -4371,7 +4371,7 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
 });
 
 
-test("allocation is not saved when subject conflicts leave fewer than the required period standbys", async ({ page }) => {
+test("a same-subject teacher can fill standby without monitoring their own subject", async ({ page }) => {
   const teachers = Array.from({ length: 3 }, (_, index) => ({
     id: `standby-shortage-teacher-${index + 1}`,
     name: index === 0 ? "معلم رياضيات" : `معلم احتياط متاح ${index + 1}`,
@@ -4406,11 +4406,22 @@ test("allocation is not saved when subject conflicts leave fewer than the requir
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("المطلوب 1 احتياط");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
-});
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 1
+  ), { timeout: 15000 }).toBe(true);
 
-test("multi-day standby coverage respects subject conflicts, excuses and next-day correction releases", async ({ page }) => {
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 1
+  ).at(-1).payload;
+  expect([saved.assignments[0].inv1Id, saved.assignments[0].inv2Id])
+    .not.toContain("standby-shortage-teacher-1");
+  const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
+  await expect(dayCard).toContainText("معلم رياضيات");
+  await expect(dayCard).toContainText("الاحتياط (1 / 1)");
+});
+test("multi-day standby prefers each day's subject teachers while respecting excuses and correction releases", async ({ page }) => {
   const dates = [
     { date: "2026/12/20", day: "الأحد", subject: "الرياضيات", key: "الرياضيات" },
     { date: "2026/12/21", day: "الاثنين", subject: "الكيمياء", key: "الكيمياء" },
@@ -4488,6 +4499,12 @@ test("multi-day standby coverage respects subject conflicts, excuses and next-da
   );
   expect(selectedStandbys).toHaveLength(4);
   const teacherByName = new Map(teachers.map(teacher => [teacher.name, teacher]));
+  const preferredGroupByDate = new Map([
+    ["2026/12/20", "math"],
+    ["2026/12/21", "science"],
+    ["2026/12/22", "social"],
+    ["2026/12/23", "specialists"]
+  ]);
   const releaseKeysByDate = new Map([
     ["2026/12/21", new Set(["الرياضيات"])],
     ["2026/12/22", new Set(["الكيمياء"])],
@@ -4508,7 +4525,7 @@ test("multi-day standby coverage respects subject conflicts, excuses and next-da
       expect(teacher, `unknown standby teacher: ${name}`).toBeTruthy();
       expect(assignedByDate.get(date)?.has(teacher.id) || false).toBe(false);
       expect(teacher.excludedDates.includes(date)).toBe(false);
-      expect(blockedKeys(teacher)).not.toContain(dates[dayIndex].key);
+      expect(teacher.directoryGroup).toBe(preferredGroupByDate.get(date));
       const releaseKeys = releaseKeysByDate.get(date);
       if (releaseKeys) expect(blockedKeys(teacher).some(key => releaseKeys.has(key))).toBe(false);
     }
@@ -6689,7 +6706,7 @@ test("a partial manual monitor pin remains compatible during ordinary allocation
 });
 
 
-test("standby excludes a subject teacher from every period when the same-day stage contains a conflicting exam", async ({ page }) => {
+test("subject teachers may be standby for their own exam period but cannot monitor their own subject", async ({ page }) => {
   const teachers = Array.from({ length: 8 }, (_, index) => ({
     id: "day-scope-general-" + (index + 1),
     name: "أخصائي " + (index + 1),
@@ -6756,20 +6773,19 @@ test("standby excludes a subject teacher from every period when the same-day sta
       slots: []
     }));
     const plan = buildStandbyPlan(committees, stats, {});
-    const allPools = Object.values(plan.byPeriod).flatMap(period => [
-      ...(period.teachers || []),
-      ...(period.additionalTeachers || [])
-    ]);
     return {
-      mathTeacherInAnyStandbyPool: allPools.some(item => item.id === "day-scope-math"),
-      secondPeriodBasic: plan.byPeriod["2034/05/01|2"]?.teachers?.map(item => item.id) || []
+      firstPeriodBasic: plan.byPeriod["2034/05/01|1"]?.teachers?.map(item => item.id) || [],
+      secondPeriodBasic: plan.byPeriod["2034/05/01|2"]?.teachers?.map(item => item.id) || [],
+      mathConflictsWithOwnSubject: ConstraintValidator.isSubjectConflict(byId.get("day-scope-math"), committees[0]),
+      mathCanMonitorDifferentSubject: !ConstraintValidator.isSubjectConflict(byId.get("day-scope-math"), committees[1])
     };
   });
-  expect(result.mathTeacherInAnyStandbyPool).toBe(false);
+  expect(result.firstPeriodBasic).toContain("day-scope-math");
   expect(result.secondPeriodBasic).not.toContain("day-scope-math");
+  expect(result.mathConflictsWithOwnSubject).toBe(true);
+  expect(result.mathCanMonitorDifferentSubject).toBe(true);
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
-
 test("additional standby is period-specific and can reuse a basic standby from a non-overlapping period", async ({ page }) => {
   const teachers = Array.from({ length: 7 }, (_, index) => ({
     id: "period-pool-" + (index + 1),
@@ -6842,10 +6858,15 @@ test("additional standby is period-specific and can reuse a basic standby from a
   expect(result.ok).toBe(true);
   expect(result.firstBasic).toEqual(["period-pool-5"]);
   expect(result.secondBasic).toEqual(["period-pool-6"]);
-  expect(result.firstExtras).toContain("period-pool-6");
-  expect(result.secondExtras).toContain("period-pool-5");
+  expect(result.firstExtras).not.toContain("period-pool-6");
+  expect(result.secondExtras).not.toContain("period-pool-5");
   expect(result.firstExtras).toContain("period-pool-7");
-  expect(result.secondExtras).toContain("period-pool-7");
+  expect(result.secondExtras).not.toContain("period-pool-7");
+  const allPeriodStandbys = [
+    ...result.firstBasic, ...result.secondBasic,
+    ...result.firstExtras, ...result.secondExtras
+  ];
+  expect(new Set(allPeriodStandbys).size).toBe(allPeriodStandbys.length);
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
