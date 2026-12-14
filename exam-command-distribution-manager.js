@@ -366,14 +366,16 @@
       const tone = row.status === 'released' ? 'released' :
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
-      const statusText = hasPendingDate
-        ? 'موعد مقترح أو معدل غير معتمد — راجع التاريخ ثم اعتمد جميع المواعيد أو هذا الصف'
-        : (row.recommendationWarning
-          ? row.recommendationWarning
-          : (useRecommendedDate
-            ? (row.recommendationReason || row.statusLabel || 'الموعد المقترح') +
-              ' — ' + expectedReleaseDate.replace(/-/g, '/')
-            : (row.statusLabel || '')));
+      const statusText = row.status === 'none'
+        ? (row.statusLabel || 'لا تفريغ — حسب قرار المدير')
+        : (hasPendingDate
+          ? 'موعد مقترح أو معدل غير معتمد — راجع التاريخ ثم اعتمد جميع المواعيد أو هذا الصف'
+          : (row.recommendationWarning
+            ? row.recommendationWarning
+            : (useRecommendedDate
+              ? (row.recommendationReason || row.statusLabel || 'الموعد المقترح') +
+                ' — ' + expectedReleaseDate.replace(/-/g, '/')
+              : (row.statusLabel || ''))));
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
