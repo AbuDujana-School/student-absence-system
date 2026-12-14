@@ -258,6 +258,10 @@ assert.ok(
   cloud.includes("}, 60000);"),
   'Cloud session module must revalidate exam access every 60 seconds'
 );
+assert.match(html, /save\\(\\) \\{[\\s\\S]*?if \\(!writeExamLocalCache\\(snapshot, examCloudRevision\\)\\) return false;[\\s\\S]*?queueExamCloudSave\\(snapshot\\);[\\s\\S]*?return true;/,
+  'StorageManager must stop before cloud persistence when the local recovery snapshot cannot be written');
+assert.match(html, /const localSaved = StorageManager\\.save\\(\\);[\\s\\S]*?if \\(localSaved !== true\\)[\\s\\S]*?لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم/,
+  'Distribution approval must roll back when local recovery persistence fails');
 assert.ok(html.includes('let state = {') && html.includes('const StorageManager = {'),
   'Canonical app state and local persistence serializer must remain in the main application');
 assert.ok(html.includes('bootExamCloud();'),
