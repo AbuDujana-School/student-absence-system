@@ -3006,6 +3006,132 @@ test("science invigilation permits cross-specialty support but blocks own subjec
 });
 
 
+test("non-teaching specialists and individual-skills staff may invigilate every subject while subject teachers keep their exclusions", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const allSubjects = [
+      "اللغة العربية", "اللغة الإنجليزية", "التربية الإسلامية",
+      "الرياضيات", "الرياضيات الأساسية", "الرياضيات المتقدمة",
+      "الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية",
+      "الدراسات الاجتماعية", "هذا وطني", "التاريخ", "الحضارة الإسلامية", "الجغرافيا الاقتصادية",
+      "الرياضة المدرسية", "الفنون التشكيلية", "المهارات الموسيقية", "المهارات الحياتية"
+    ];
+    const allAllowedRoles = [
+      "قسم المهارات الفردية",
+      "فني مختبر علوم",
+      "أخصائي توجيه مهني",
+      "أخصائي أنظمة مدرسية",
+      "أخصائي أنشطة مدرسية",
+      "أخصائي مصادر التعلم",
+      "أخصائي نفسي",
+      "فني"
+    ];
+    const allAllowed = allAllowedRoles.map(role => {
+      const classification = classifySchoolDepartment(role);
+      const teacher = { subject: classification.subject, directoryGroup: classification.groupId };
+      return {
+        role, groupId: classification.groupId,
+        blocked: ConstraintValidator.getBlockedKeys(teacher.subject, teacher.directoryGroup),
+        conflicts: allSubjects.filter(subject => ConstraintValidator.isSubjectConflict(teacher, { subjKeys: [subject] }))
+      };
+    });
+    const restrictedRoles = [
+      ["معلم الرياضة المدرسية", ["الرياضة المدرسية"]],
+      ["معلم الفنون التشكيلية", ["الفنون التشكيلية"]],
+      ["معلم المهارات الموسيقية", ["المهارات الموسيقية"]],
+      ["معلم الدراسات الاجتماعية", ["الدراسات الاجتماعية","هذا وطني","التاريخ","الحضارة الإسلامية","الجغرافيا الاقتصادية"]],
+      ["معلم رياضيات", ["الرياضيات","الرياضيات الأساسية","الرياضيات المتقدمة"]],
+      ["معلم إنجليزي", ["اللغة الإنجليزية"]],
+      ["معلم عربي", ["اللغة العربية"]],
+      ["معلم تربية إسلامية", ["التربية الإسلامية"]]
+    ].map(([role, expected]) => {
+      const classification = classifySchoolDepartment(role);
+      return {
+        role,
+        expected,
+        blocked: ConstraintValidator.getBlockedKeys(classification.subject, classification.groupId)
+      };
+    });
+    const lifeSkills = classifySchoolDepartment("معلم المهارات الحياتية");
+    const individualSkills = classifySchoolDepartment("قسم المهارات الفردية");
+    return { allSubjects, allAllowed, restrictedRoles, lifeSkills, individualSkills };
+  });
+  expect(result.allAllowed.map(item => item.groupId)).toEqual([
+    "activities-individual-skills", "science-lab-tech", "career", "school-systems",
+    "school-activities-specialist", "learning-resources", "psychological", "technical"
+  ]);
+  for (const item of result.allAllowed) {
+    expect(item.blocked, item.role).toEqual([]);
+    expect(item.conflicts, item.role).toEqual([]);
+  }
+  for (const item of result.restrictedRoles) {
+    expect(item.blocked, item.role).toEqual(expect.arrayContaining(item.expected));
+  }
+  expect(result.lifeSkills.groupId).toBe("activities-life-skills");
+  expect(result.individualSkills.groupId).toBe("activities-individual-skills");
+});
+
+
+test("Arabic subject teachers are prioritized as standby when all three grades sit the same exam", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    state.examStages = [
+      { id: "grade9", label: "تاسع" },
+      { id: "grade10", label: "عاشر" },
+      { id: "grade11", label: "حادي عشر" }
+    ];
+    const stages = ["grade9", "grade10", "grade11"];
+    const committees = stages.flatMap(stageId =>
+      Array.from({ length: 7 }, (_, index) => ({
+        uid: "uniform-arabic-" + stageId + "-" + (index + 1),
+        date: "2038/12/29",
+        day: "الثلاثاء",
+        stageId,
+        grade: state.examStages.find(stage => stage.id === stageId).label,
+        committeeNum: index + 1,
+        periodId: "1",
+        start: "08:00",
+        end: "10:00",
+        startMin: 480,
+        endMin: 600,
+        hours: 2,
+        subject: "اللغة العربية",
+        subjKeys: ["اللغة العربية"]
+      }))
+    );
+    const makeTeacher = (id, subject, directoryGroup) => ({
+      id, name: id, nat: id.endsWith("1") ? "عماني" : "وافد",
+      subject, directoryGroup, stageIds: stages.slice(),
+      excludedDates: [], hours: 0, daysSet: new Set(),
+      slots: [], standbyDates: [], standbyPeriods: []
+    });
+    const teachers = [
+      makeTeacher("arabic-1", "اللغة العربية", "arabic"),
+      makeTeacher("arabic-2", "اللغة العربية", "arabic"),
+      makeTeacher("arabic-3", "اللغة العربية", "arabic"),
+      makeTeacher("general-1", "أخصائي", "specialists"),
+      makeTeacher("general-2", "أخصائي", "specialists"),
+      makeTeacher("general-3", "أخصائي", "specialists")
+    ];
+    const plan = buildStandbyPlan(committees, teachers, {});
+    const englishTeacher = { subject: "اللغة الإنجليزية", directoryGroup: "english" };
+    const grade11DifferentSubject = { subjKeys: ["الرياضيات"], stageId: "grade11" };
+    return {
+      required: plan.byPeriod["2038/12/29|1"]?.required,
+      selected: plan.byPeriod["2038/12/29|1"]?.teachers.map(item => item.id) || [],
+      shortages: plan.shortages,
+      englishCanMonitorDifferentSubject: !ConstraintValidator.isSubjectConflict(englishTeacher, grade11DifferentSubject)
+    };
+  });
+  expect(result.required).toBe(3);
+  expect(result.selected).toEqual(["arabic-1", "arabic-2", "arabic-3"]);
+  expect(result.shortages).toEqual([]);
+  expect(result.englishCanMonitorDifferentSubject).toBe(true);
+});
+
+
 test("scientific cross-cover is used only when ordinary eligible monitors are insufficient", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
