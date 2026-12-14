@@ -16,7 +16,7 @@ function normalizeTeacherExamSubject(value) {
   const token = normalizeArabicExamToken(raw);
   if (!token) return '';
   if (token.includes('مهارات') && token.includes('فردي')) return 'المهارات الفردية';
-  if (token.includes('مهارات حياتي')) return 'المهارات الحياتية';
+  if (token.includes('مهارات') && token.includes('حياتي')) return 'المهارات الحياتية';
   // Legacy combined science labels must be recognized before the word "بيئية"
   // inside that old label is mistaken for the standalone Environmental Science subject.
   if (token.startsWith('العلوم (شامل') || (token.includes('شامل') && token.includes('علوم'))) {
@@ -47,7 +47,7 @@ function matchSubjectKeyword(raw) {
   if (s.includes('جغراف')) return 'الجغرافيا الاقتصادية';
   if (s.includes('تاريخ')) return 'التاريخ';
   if (s.includes('مهارات') && s.includes('فردي')) return 'المهارات الفردية';
-  if (s.includes('مهارات حياتي')) return 'المهارات الحياتية';
+  if (s.includes('مهارات') && s.includes('حياتي')) return 'المهارات الحياتية';
   if (s.includes('تقن') || s.includes('حاسوب')) return 'تقنية المعلومات';
   if (s.includes('رياضة')) return 'الرياضة المدرسية';
   if (s.includes('فنون')) return 'الفنون التشكيلية';
@@ -605,6 +605,17 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   if (normalized === 'المهارات الموسيقية') return 'activities-music';
   return 'subject:' + normalized;
 }
+
+// Correction-release matching has its own subject-family keys. It must not
+// reuse invigilation exclusions: environmental science belongs to the biology
+// correction-release group even though invigilators from science cannot monitor it.
+function getTeacherGradingReleaseSubjectKeys(teacherObj) {
+  const groupId = getTeacherGradingReleaseGroupId(teacherObj);
+  if (groupId === 'science-physics') return ['العلوم', 'الفيزياء'];
+  if (groupId === 'science-chemistry') return ['العلوم', 'الكيمياء'];
+  if (groupId === 'science-biology') return ['العلوم', 'الأحياء', 'العلوم البيئية'];
+  return ConstraintValidator.getBlockedKeys(teacherObj?.subject, teacherObj?.directoryGroup);
+}
 function getTeacherStageIds(teacherObj) {
   const candidates = ['stageIds','stages','teachingStages','allowedStages','gradeIds','grades'];
   for (const field of candidates) {
@@ -794,7 +805,7 @@ const ConstraintValidator = {
     const groupId = getTeacherGradingReleaseGroupId(teacherObj);
     const dayTokens = releaseMap && releaseMap[date];
     if (!groupId || !dayTokens || !(dayTokens instanceof Set)) return false;
-    const teacherKeys = this.getBlockedKeys(teacherObj.subject, teacherObj.directoryGroup)
+    const teacherKeys = getTeacherGradingReleaseSubjectKeys(teacherObj)
       .map(value => normalizeTeacherExamSubject(value));
     const prefix = '__release__:' + groupId + '|';
     for (const token of dayTokens) {
@@ -929,7 +940,7 @@ const ConstraintValidator = {
           const teacherCount = roster.filter(teacher => {
             if (getTeacherGradingReleaseGroupId(teacher) !== group.groupId) return false;
             if (!teacherServesReleaseStage(teacher, event.stageId)) return false;
-            const blockedKeys = this.getBlockedKeys(teacher.subject, teacher.directoryGroup).map(normalizeKey);
+            const blockedKeys = getTeacherGradingReleaseSubjectKeys(teacher).map(normalizeKey);
             return subjectMatchKeys.some(matchKey => blockedKeys.includes(matchKey));
           }).length;
 
@@ -1132,7 +1143,7 @@ function classifySchoolDepartment(raw) {
   if (/دراس|وطني|تاريخ|جغراف|حضار/.test(v)) return { groupId: 'social', groupLabel: 'معلمو الدراسات الاجتماعية', subject: 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' };
   if (/رياضيات/.test(v)) return { groupId: 'math', groupLabel: 'معلمو الرياضيات', subject: 'الرياضيات' };
   if (v.includes('مهارات') && v.includes('فردي')) return { groupId: 'activities-individual-skills', groupLabel: 'قسم المهارات الفردية', subject: 'المهارات الفردية' };
-  if (/مهارات حياتي/.test(v)) return { groupId: 'activities-life-skills', groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية' };
+  if (v.includes('مهارات') && v.includes('حياتي')) return { groupId: 'activities-life-skills', groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية' };
   if (/رياضة/.test(v)) return { groupId: 'activities-sports', groupLabel: 'معلمو الرياضة المدرسية', subject: 'الرياضة المدرسية' };
   if (/فنون/.test(v)) return { groupId: 'activities-arts', groupLabel: 'معلمو الفنون التشكيلية', subject: 'الفنون التشكيلية' };
   if (/موسيق/.test(v)) return { groupId: 'activities-music', groupLabel: 'معلمو المهارات الموسيقية', subject: 'المهارات الموسيقية' };
