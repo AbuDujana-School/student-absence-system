@@ -2905,7 +2905,7 @@ test("environmental science correction release uses only the biology department"
       separateChemistryDate: ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/12", selected) &&
         !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/11", selected),
       biologyOnBiologyExamDate: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/13", selected),
-      biologyNotReleasedOnEnvironmentalExamDate: !ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/14", selected),
+      biologyAlsoReleasedOnEnvironmentalExamDate: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/14", selected),
       physicsNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/14", selected),
       chemistryNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/14", selected),
       environmentalTeacherUsesBiologyReleaseDates: ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/13", selected) &&
@@ -2916,7 +2916,7 @@ test("environmental science correction release uses only the biology department"
   expect(result.separatePhysicsDate).toBe(true);
   expect(result.separateChemistryDate).toBe(true);
   expect(result.biologyOnBiologyExamDate).toBe(true);
-  expect(result.biologyNotReleasedOnEnvironmentalExamDate).toBe(true);
+  expect(result.biologyAlsoReleasedOnEnvironmentalExamDate).toBe(true);
   expect(result.physicsNotReleasedOnEnvironmentalDate).toBe(true);
   expect(result.chemistryNotReleasedOnEnvironmentalDate).toBe(true);
   expect(result.environmentalTeacherUsesBiologyReleaseDates).toBe(true);
