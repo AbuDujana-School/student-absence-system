@@ -6495,3 +6495,55 @@ test("manual monitor local-cache failures roll back safely and release the manag
     delete window.__examManualOriginalSetItem;
   });
 });
+
+
+test("StorageManager globally restores the last durable cloud snapshot when a legacy direct save fails locally", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  const outcome = await page.evaluate(() => {
+    const teacher = state.teachers.omani[0] || state.teachers.expat[0];
+    if (!teacher) throw new Error("The fixture must contain at least one school teacher.");
+    const originalName = teacher.name;
+    const pendingBefore = !!examCloudPendingPayload;
+    const savingBefore = !!examCloudSaving;
+    const nativeSetItem = Storage.prototype.setItem;
+
+    teacher.name = originalName + " — تعديل غير محفوظ";
+    Storage.prototype.setItem = function(key, value) {
+      if (key === "exam_control_local_cache_v1") {
+        throw new Error("SIMULATED_GLOBAL_LOCAL_SAVE_FAILURE");
+      }
+      return nativeSetItem.call(this, key, value);
+    };
+
+    let saved = false;
+    try {
+      saved = StorageManager.save();
+    } finally {
+      Storage.prototype.setItem = nativeSetItem;
+    }
+
+    const restoredTeacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === teacher.id);
+    return {
+      saved,
+      originalName,
+      restoredName: restoredTeacher?.name || null,
+      pendingBefore,
+      pendingAfter: !!examCloudPendingPayload,
+      savingBefore,
+      savingAfter: !!examCloudSaving,
+      durableAnchorPresent: !!lastDurableExamSnapshot
+    };
+  });
+
+  expect(outcome.saved).toBe(false);
+  expect(outcome.restoredName).toBe(outcome.originalName);
+  expect(outcome.pendingAfter).toBe(outcome.pendingBefore);
+  expect(outcome.savingAfter).toBe(outcome.savingBefore);
+  expect(outcome.durableAnchorPresent).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+});
