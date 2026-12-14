@@ -276,9 +276,9 @@ assert.ok(html.includes("!hasSameDay(teacherMap[teacher.id], c)"), 'A teacher mu
 assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه"), 'Independent validation must reject every same-day double assignment');
 assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
 assert.ok(html.includes("if (!validation.ok) return { ok: false, error:"), 'The allocator must reject a result that fails independent validation');
-assert.ok(html.includes('const needsReview = (validation?.requiresReview || []).length > 0') && html.includes("id: 'review'") && html.includes('blocking: requiresCommitteePlan'), 'Print must be blocked until assigned teacher nationality and subject data are confirmed');
-assert.ok(html.includes("String(inv.subject).includes('غير محدد')"), 'Every unconfirmed subject label, including the old monitor-all placeholder, must block final printing');
-assert.ok(html.includes("const requiresStandby = ['daily-comprehensive', 'daily', 'general'].includes(action)") && html.includes("id: 'standby'") && html.includes('blocking: requiresStandby'), 'Standby shortage must block only reports that contain standby details');
+assert.ok(html.includes('if (reviewCount) notices.push(reviewCount + \' ملاحظة تتطلب تأكيد بيانات الجنسية أو التخصص قبل الطباعة\')') && html.includes('if (unassignedCount) notices.push(unassignedCount + \' معلم لم يحصل على تكليف مراقبة بعد\')'), 'Unconfirmed teacher data and unassigned teachers must remain visible as report review notices');
+assert.ok(html.includes("if (standbyShortages) notices.push(standbyShortages + ' فترة لم يكتمل فيها الاحتياط المطلوب حسب عدد اللجان')"), 'Standby shortages must remain visible as report warnings');
+assert.ok(html.includes('function getPrintGateResults()') && html.includes('Printing is intentionally unconditional') && html.includes('return [];'), 'No report warning or readiness issue may create a print-blocking gate');
 assert.ok(html.includes('state.gradingReleaseDecisions') && html.includes("decision?.status === 'release'") && html.includes("decision?.status === 'none'") && html.includes("String(decision.date || '')"), 'Correction release must follow an explicit per-exam, per-subject, per-stage administrator date or no-release decision');
 assert.doesNotMatch(html, /const assignedIdx = examDayIdx \+ 1;/, 'Correction release must never be auto-assigned to the next exam day');
 assert.ok(html.includes("const aSlack = a.eligible.length - a.pinnedIds.length - aSlots") &&
