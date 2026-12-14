@@ -255,6 +255,9 @@ assert.ok(html.includes("const standbyRank = (a,b) =>") &&
   html.includes("(Number(a.standbyPeriods?.length || 0) - Number(b.standbyPeriods?.length || 0))") &&
   html.includes("(Number(a.hours) || 0) - (Number(b.hours) || 0)"),
   'Daily standby must rotate teachers fairly, favoring fewer prior standby days and lower monitoring load');
+assert.ok(html.includes("const isGrade12Committee = c.stageId === 'grade12' || c.grade === 'ثاني عشر'") &&
+  html.includes("if (isGrade12Committee && a.hours !== b.hours) return b.hours - a.hours;"),
+  'Paid Grade 12 auto-assignment must prefer teachers who have already carried more monitoring hours');
 assert.ok(html.includes("!hasSameDay(teacherMap[teacher.id], c)"), 'A teacher must never be assigned to two committees on the same day');
 assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه"), 'Independent validation must reject every same-day double assignment');
 assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
