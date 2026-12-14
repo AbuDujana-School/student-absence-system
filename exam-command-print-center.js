@@ -874,7 +874,11 @@
     }
     if (!html) { notify('لا توجد سجلات فعلية مناسبة لهذا المستند في التاريخ أو الجدول المحدد.'); return false; }
 
-    document.getElementById('modal-print-center')?.classList.add('hidden');
+    var printModal = document.getElementById('modal-print-center');
+    if (printModal) {
+      printModal.classList.add('hidden');
+      printModal.style.removeProperty('display');
+    }
     renderRoot(html,kind); printing = true;
     var cleaned = false;
     var cleanup = function () {
@@ -903,8 +907,7 @@
     if (dates.includes(current)) select.value = current;
   }
   function openSharedCenter() {
-    // Opening is read-only. Keep the authorization decision explicit so the
-    // viewer regression can distinguish a denied gate from a missed click.
+    // Opening is read-only. Keep the authorization decision explicit.
     var stateReady = typeof state !== 'undefined' && !!state;
     var hasAccessRecord = typeof examCloudAccess !== 'undefined' && !!examCloudAccess;
     var authenticatedViewer = isAuthenticatedViewer();
@@ -926,14 +929,27 @@
       return;
     }
     refreshDateOptions();
-    if (modal) modal.classList.remove('hidden');
+    if (modal) {
+      modal.classList.remove('hidden');
+      if (authenticatedViewer) modal.style.setProperty('display','flex','important');
+    }
     root.__examPrintCenterViewerDebug.opened = !!modal && !modal.classList.contains('hidden');
+    root.__examPrintCenterViewerDebug.display = modal ? getComputedStyle(modal).display : '';
   }
   function injectCenter() {
     var modal = document.getElementById('modal-print-center');
     // In viewer mode the admin shell is hidden. Keep this one shared modal as
     // a direct body child so both the admin header and viewer header can open it.
     if (modal && modal.parentElement !== document.body) document.body.appendChild(modal);
+    if (modal && modal.dataset.printCenterViewerVisibilityBridge !== 'true') {
+      modal.dataset.printCenterViewerVisibilityBridge = 'true';
+      modal.addEventListener('click',function (event) {
+        if (event.target === modal ||
+            (event.target.closest && event.target.closest('#btn-close-print-center'))) {
+          modal.style.removeProperty('display');
+        }
+      });
+    }
     var host = modal && modal.querySelector('.glass-light');
     if (host && !document.getElementById('official-print-center-controls')) {
       var section = document.createElement('section');
