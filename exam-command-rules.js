@@ -855,13 +855,10 @@ const ConstraintValidator = {
     const isBroadScienceTeacher = ['science','science-unclassified'].includes(group) ||
       normalizedSubject === 'العلوم' ||
       normalizedSubject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
-    // A named science teacher may support the other scientific subjects when
-    // staffing requires it, but never monitors their own subject or Environmental Science.
-    // Broad/unclassified science records remain blocked from the entire science family.
-    const scienceBlockedKeys = ownScienceSubject
-      ? [...new Set(['العلوم', ownScienceSubject, 'العلوم البيئية'])]
-      : (isBroadScienceTeacher || scienceGroups.has(group) ? scienceKeys : null);
-    const isScienceTeacher = Array.isArray(scienceBlockedKeys);
+    // Every science teacher is excluded from every science-family exam.
+    // This is a hard restriction, not a fallback preference.
+    const isScienceTeacher = scienceGroups.has(group) || isBroadScienceTeacher || !!ownScienceSubject;
+    const scienceBlockedKeys = isScienceTeacher ? scienceKeys : null;
     const custom = state.distributionPolicy?.subjectCompatibility?.[group];
     if (custom && Array.isArray(custom.blockedSubjects)) {
       const customKeys = custom.blockedSubjects.map(value => normalizeTeacherExamSubject(value));
@@ -1397,12 +1394,9 @@ const ConstraintValidator = {
           !committees.some(other => other.uid !== c.uid && other.date === c.date &&
             (other.inv1?.id === t.id || other.inv2?.id === t.id))
         );
-        // Match pickDeterministic exactly: cross-science candidates are not
-        // considered while any ordinary eligible candidate exists.
-        const ordinaryCandidates = eligibleCandidates.filter(t =>
-          !isExamCrossScienceFallbackCandidate(t, c)
-        );
-        const candidatePool = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
+        // Eligibility already enforces the hard subject exclusions, including
+        // the complete science-family restriction for all science teachers.
+        const candidatePool = eligibleCandidates;
         const oppositeCandidates = candidatePool.filter(t => t.nat !== c.inv1.nat);
         if (oppositeCandidates.length && !state.lockedCommittees[c.uid]) {
           // Include date and candidate names so repeated committee labels on different
@@ -1531,25 +1525,6 @@ function getTeacherDirectorySubjectClassification(value) {
     'activities-arts','activities-music'
   ]);
   return explicitGroups.has(classification.groupId) ? classification : null;
-}
-
-// Keep the allocator and validator on the same definition of the exceptional
-// cross-science fallback pool. It is considered only when no ordinary eligible
-// teacher exists for the committee; it is never the preferred pool.
-function isExamCrossScienceFallbackCandidate(teacher, committee) {
-  const subject = normalizeTeacherExamSubject(teacher?.subject);
-  const explicit = getTeacherDirectorySubjectClassification(subject);
-  const group = explicit?.groupId || String(teacher?.directoryGroup || '').trim();
-  const scienceSubjectKeys = new Set(['الفيزياء','الكيمياء','الأحياء','العلوم البيئية']);
-  const scienceTeacherGroups = new Set([
-    'science','science-unclassified','science-physics','science-chemistry',
-    'science-biology','science-environmental'
-  ]);
-  if (!scienceTeacherGroups.has(group) || !scienceSubjectKeys.has(subject)) return false;
-  const committeeKeys = (Array.isArray(committee?.subjKeys) && committee.subjKeys.length
-    ? committee.subjKeys : [committee?.subject || '']).map(normalizeTeacherExamSubject);
-  return committeeKeys.some(key => scienceSubjectKeys.has(key)) &&
-    !committeeKeys.includes(subject);
 }
 
 function getTeacherDirectoryGroups(list) {
