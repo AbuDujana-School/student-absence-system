@@ -661,6 +661,68 @@ function teacherServesReleaseStage(teacherObj, stageId) {
     return !!match && aliases.has(match[1]);
   });
 }
+// School correction releases may be scheduled only on working days (Sunday–Thursday).
+// The returned offset is the number of working days after the exam; weekends are not counted.
+function getSchoolWorkingDayOffset(examDate, releaseDate) {
+  const parse = value => {
+    const match = /^(\\d{4})\\/(\\d{2})\\/(\\d{2})$/.exec(String(value || '').trim().replace(/-/g, '/'));
+    if (!match) return null;
+    const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+    const stamp = Date.UTC(year, month - 1, day);
+    const parsed = new Date(stamp);
+    return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 &&
+      parsed.getUTCDate() === day ? stamp : null;
+  };
+  const start = parse(examDate);
+  const end = parse(releaseDate);
+  if (start === null || end === null || end <= start) return null;
+  const endDay = new Date(end).getUTCDay();
+  if (endDay === 5 || endDay === 6) return null;
+  let offset = 0;
+  for (let stamp = start + 86400000; stamp <= end; stamp += 86400000) {
+    const weekday = new Date(stamp).getUTCDay();
+    if (weekday >= 0 && weekday <= 4) offset++;
+  }
+  return offset;
+}
+
+function getCorrectionReleasePolicy(stageId, groupId, subjectMatchKeys) {
+  const stage = String(stageId || '').trim();
+  const keys = [...new Set((Array.isArray(subjectMatchKeys) ? subjectMatchKeys : [])
+    .map(value => normalizeTeacherExamSubject(value).replace(/\\s+/g, ' ').trim())
+    .filter(Boolean))];
+  const noRelease = (reason) => ({ mode: 'fixed-none', reason });
+  if (groupId === 'activities-arts') return noRelease('الفنون التشكيلية لا تُفرّغ للتصحيح');
+  if (groupId === 'activities-it') return noRelease('تقنية المعلومات لا تُفرّغ للتصحيح');
+  if (groupId === 'science-biology' && stage === 'grade11') {
+    return noRelease('معلمو الأحياء لا يُفرّغون للصف الحادي عشر');
+  }
+  const protectedSocialSubjects = new Set(['التاريخ', 'الجغرافيا', 'الجغرافيا الاقتصادية', 'الحضارة الإسلامية']);
+  if (groupId === 'social' && keys.some(value => protectedSocialSubjects.has(value))) {
+    return noRelease('التاريخ والجغرافيا لا يُفرّغان للتصحيح');
+  }
+  if (groupId === 'science-biology' && ['grade9', 'grade10'].includes(stage) &&
+      keys.some(value => value === 'الأحياء' || value === 'العلوم البيئية')) {
+    const chemistryExam = (Array.isArray(state.examSchedule) ? state.examSchedule : []).find(exam => {
+      if (String(exam?.stageId || '') !== stage) return false;
+      const chemistryKeys = [
+        ...(Array.isArray(exam?.subjKeys) ? exam.subjKeys : []),
+        exam?.subject || ''
+      ].map(value => normalizeTeacherExamSubject(value));
+      return chemistryKeys.includes('الكيمياء');
+    });
+    const chemistryDate = String(chemistryExam?.date || '').trim().replace(/-/g, '/');
+    return {
+      mode: 'fixed-release',
+      date: chemistryDate,
+      reason: chemistryDate
+        ? 'يُفرّغ معلمو الأحياء للصفين التاسع والعاشر في يوم اختبار الكيمياء للمرحلة نفسها'
+        : 'لم يُعثر على تاريخ اختبار الكيمياء لهذه المرحلة'
+    };
+  }
+  return { mode: 'manual', reason: '' };
+}
+
 const EXAM_GRADING_RELEASE_GROUP_META = {
   'science-physics': {
     label: 'معلمو الفيزياء',
@@ -935,12 +997,25 @@ const ConstraintValidator = {
         groups.forEach(group => {
           const key = JSON.stringify([event.stageId, event.examId, subjectKey, group.groupId]);
           const decision = decisions[key] && typeof decisions[key] === 'object' ? decisions[key] : null;
-          const decisionStatus = decision?.status === 'release' || decision?.status === 'none'
-            ? decision.status : 'pending';
-          const selectedDate = decisionStatus === 'release'
-            ? String(decision.date || '').trim().replace(/-/g, '/') : '';
+          const policy = getCorrectionReleasePolicy(event.stageId, group.groupId, subjectMatchKeys);
+          const decisionStatus = policy.mode === 'fixed-none' ? 'none'
+            : (policy.mode === 'fixed-release' ? 'release'
+              : (decision?.status === 'release' || decision?.status === 'none' ? decision.status : 'pending'));
+          const selectedDate = policy.mode === 'fixed-release'
+            ? String(policy.date || '')
+            : (decisionStatus === 'release' ? String(decision.date || '').trim().replace(/-/g, '/') : '');
+          const workingDayOffset = policy.mode === 'manual'
+            ? getSchoolWorkingDayOffset(event.examDate, selectedDate) : null;
           const dateIsValid = decisionStatus !== 'release' ||
-            (validExamDate(event.examDate) && validExamDate(selectedDate) && selectedDate > event.examDate);
+            (policy.mode === 'fixed-release'
+              ? validExamDate(selectedDate) && (() => {
+                  const day = new Date(Date.UTC(...selectedDate.split('/').map((part, index) =>
+                    Number(part) - (index === 1 ? 1 : 0)
+                  ))).getUTCDay();
+                  return day >= 0 && day <= 4;
+                })()
+              : validExamDate(event.examDate) && validExamDate(selectedDate) &&
+                Number.isInteger(workingDayOffset) && workingDayOffset >= 1 && workingDayOffset <= 4);
           const teacherCount = roster.filter(teacher => {
             if (getTeacherGradingReleaseGroupId(teacher) !== group.groupId) return false;
             if (!teacherServesReleaseStage(teacher, event.stageId)) return false;
@@ -951,16 +1026,23 @@ const ConstraintValidator = {
           let status = decisionStatus;
           let statusLabel = 'لم يحدد المدير قرار التفريغ';
           let releaseDateLabel = '—';
-          if (decisionStatus === 'none') {
+          if (policy.mode === 'fixed-none') {
+            status = 'none';
+            statusLabel = 'لا تفريغ — سياسة ثابتة: ' + policy.reason;
+          } else if (decisionStatus === 'none') {
             statusLabel = 'لا تفريغ — حسب قرار المدير';
           } else if (decisionStatus === 'release' && dateIsValid) {
             status = 'released';
-            statusLabel = 'تفريغ معتمد في التاريخ المحدد';
+            statusLabel = policy.mode === 'fixed-release'
+              ? policy.reason
+              : 'تفريغ معتمد خلال ' + workingDayOffset + ' يوم عمل';
             releaseDateLabel = selectedDate;
             subjectMatchKeys.forEach(matchKey => addToken(selectedDate, group.groupId, event.stageId, matchKey));
           } else if (decisionStatus === 'release') {
             status = 'invalid';
-            statusLabel = 'تاريخ التفريغ يجب أن يكون بعد تاريخ الاختبار وبصيغة صحيحة';
+            statusLabel = policy.mode === 'fixed-release'
+              ? policy.reason
+              : 'تاريخ التفريغ يجب أن يكون خلال 1–4 أيام عمل (الأحد إلى الخميس) بعد الاختبار';
             unresolved.push({
               key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
               date: event.examDate, groupLabel: group.groupLabel, reason: statusLabel
@@ -989,7 +1071,9 @@ const ConstraintValidator = {
             releaseDateLabel,
             teacherCount,
             status,
-            statusLabel
+            statusLabel,
+            policyLocked: policy.mode !== 'manual',
+            policyReason: policy.reason || ''
           });
         });
       });
