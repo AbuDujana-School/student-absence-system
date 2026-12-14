@@ -337,8 +337,11 @@ assert.match(html, /function renderResults\(\)[\s\S]*?assignedStats = stats\.sli
   'Workload hour rankings must derive from actual teacher statistics');
 assert.match(html, /const byDays = stats\.slice\(\)\.sort/,
   'Workload day rankings must derive from actual teacher duty-day sets');
-assert.match(html, /state\.lastOptimizationDiagnostics = bestResult\.optimizationDiagnostics/,
-  'The successful distribution must expose the diagnostics returned by the allocation engine');
+assert.ok(html.includes("state.pendingDistributionProposal = {") &&
+  html.includes("optimizationDiagnostics: bestResult.optimizationDiagnostics || null") &&
+  html.includes("state.lastOptimizationDiagnostics = proposal.optimizationDiagnostics || null;") &&
+  html.includes("No assignment, version, audit log, official schedule or storage write is"),
+  'The preview must retain optimizer diagnostics in a pending proposal and apply them only after explicit approval');
 assert.match(html, /acceptedExchangeCount/,
   'Pass 5 must report the actual number of accepted pairwise exchanges');
 assert.match(html, /lastAcceptedExchangeType/,
