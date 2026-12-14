@@ -2299,6 +2299,7 @@
         omani: state.teachers?.omani || [],
         expat: state.teachers?.expat || []
       }));
+      const previousTeacherSubjectOverrides = JSON.parse(JSON.stringify(state.teacherDirectorySubjectOverrides || {}));
       const roster = [...previousTeachers.omani, ...previousTeachers.expat];
       const usedIds = new Set(roster.map(teacher => String(teacher.id || '')));
       let added = 0;
@@ -2396,6 +2397,7 @@
       );
       if (!locallySaved) {
         state.teachers = previousTeachers;
+        state.teacherDirectorySubjectOverrides = previousTeacherSubjectOverrides;
         recomputeDerivedState();
         renderAll();
         const message = 'تعذر حفظ القائمة محلياً؛ أُعيدت بيانات المعلمين كما كانت ولم تُرسل إلى الخادم.';
