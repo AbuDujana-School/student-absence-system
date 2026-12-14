@@ -248,7 +248,7 @@ assert.ok(html.includes('data-row-name='), 'Imported teacher names must be edita
 assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be reviewable');
 assert.ok(html.includes("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];"), 'Every retained teacher must enter the workload fairness pool, including provisionally unclassified names');
 assert.ok(html.includes('function computeDailyStaffRequirement(committees)'), 'Staffing needs must be derived from all active committees and distinct stages in each period');
-assert.ok(html.includes('const minimumDailyStaff = dailyRequirement.peak'), 'The busiest day must have two unique monitors per committee plus the committee-count standby quota for every active period');
+assert.ok(html.includes('const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>') && html.includes('Number(item.committeeCount || 0) * 2') && html.includes('Reserve targets are intentionally excluded from the hard roster check.'), 'The hard roster check must require two unique monitors per committee and must exclude the standby quota');
 assert.ok(html.includes('Coverage pass: if the roster is smaller than the available monitor slots'), 'Every retained teacher must receive a first assignment when enough committee slots exist');
 assert.ok(html.includes('تنبيه عدالة: يوجد معلم بلا تكليف مراقبة') && html.includes("id: 'roster'") && html.includes('blocking: false'), 'An unassigned teacher must remain a non-blocking fairness warning');
 assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)") &&
