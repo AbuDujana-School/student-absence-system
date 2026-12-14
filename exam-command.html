@@ -4324,20 +4324,7 @@
     });
     document.getElementById('print-center-date-from').addEventListener('change', () => updatePrintCenterSummary(state, getPrintGateContext('preview', getSelectedPrintDates())));
     document.getElementById('print-center-date-to').addEventListener('change', () => updatePrintCenterSummary(state, getPrintGateContext('preview', getSelectedPrintDates())));
-    document.getElementById('print-gate-list').addEventListener('click', event => {
-      const button = event.target.closest('[data-print-fix]');
-      if (!button) return;
-      const target = button.dataset.printFix;
-      printCenterModal.classList.add('hidden');
-      if (target === 'teachers' || target === 'results') {
-        switchTab(target);
-      } else if (target === 'distribution') {
-        switchTab('home');
-        document.getElementById('btn-run-algo')?.click();
-      } else {
-        switchTab('home');
-      }
-    });
+    // Readiness gates and their repair shortcuts were removed; print actions remain available.
     printCenterModal.addEventListener('click', event => {
       const actionButton = event.target.closest('[data-print-action]');
       if (!actionButton) return;
