@@ -6357,3 +6357,55 @@ test("manual correction release dates and no-release decisions are acknowledged 
     /تم الحفظ السحابي/.test(value || "")
   ), { timeout: 10000 }).toBe(true);
 });
+
+
+test("manual correction release rolls back when the local recovery cache cannot be written", async ({ page }) => {
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      { id: "local-fail-g9-math", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "الرياضيات", subjKeys: ["الرياضيات"] }
+    ],
+    teachers: {
+      omani: [{
+        id: "local-fail-math-teacher", name: "معلم الرياضيات", nat: "عماني",
+        subject: "الرياضيات", directoryGroup: "math", stageIds: ["grade9"], excludedDates: []
+      }],
+      expat: []
+    },
+    assignments: null
+  };
+  const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#nav-exam-grading-release").click();
+  const row = page.locator("#grading-release-control-rows tr[data-edm-release-row]").first();
+  await expect(row).toContainText("الرياضيات");
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+
+  await page.evaluate(() => {
+    window.__examReleaseOriginalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key === "exam_control_local_cache_v1") {
+        throw new Error("SIMULATED_RELEASE_LOCAL_SAVE_FAILURE");
+      }
+      return window.__examReleaseOriginalSetItem.call(this, key, value);
+    };
+  });
+  await row.locator("[data-edm-release-date]").fill("2026-12-21");
+  await row.locator("[data-edm-release-save]").click();
+
+  await expect.poll(() => page.evaluate(() =>
+    Object.keys(state.gradingReleaseDecisions || {}).length
+  ), { timeout: 5000 }).toBe(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+
+  await page.evaluate(() => {
+    Storage.prototype.setItem = window.__examReleaseOriginalSetItem;
+    delete window.__examReleaseOriginalSetItem;
+  });
+});
