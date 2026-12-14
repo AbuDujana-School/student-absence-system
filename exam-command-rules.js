@@ -1077,16 +1077,7 @@ const ConstraintValidator = {
             : (decisionStatus === 'release' ? String(decision.date || '').trim().replace(/-/g, '/') : '');
           const workingDayOffset = policy.mode === 'manual'
             ? getSchoolWorkingDayOffset(event.examDate, selectedDate) : null;
-          const dateIsValid = decisionStatus !== 'release' ||
-            (policy.mode === 'fixed-release'
-              ? validExamDate(selectedDate) && (() => {
-                  const day = new Date(Date.UTC(...selectedDate.split('/').map((part, index) =>
-                    Number(part) - (index === 1 ? 1 : 0)
-                  ))).getUTCDay();
-                  return day >= 0 && day <= 4;
-                })()
-              : validExamDate(event.examDate) && validExamDate(selectedDate) &&
-                Number.isInteger(workingDayOffset) && workingDayOffset >= 3 && workingDayOffset <= 30);
+          const dateIsValid = decisionStatus !== 'release' || validExamDate(selectedDate);
           const teacherCount = roster.filter(teacher => {
             if (getTeacherGradingReleaseGroupId(teacher) !== group.groupId) return false;
             if (!teacherServesReleaseStage(teacher, event.stageId)) return false;
@@ -1106,26 +1097,24 @@ const ConstraintValidator = {
             status = 'released';
             statusLabel = policy.mode === 'fixed-release'
               ? policy.reason
-              : 'تفريغ معتمد بعد ' + workingDayOffset + ' أيام عمل';
+              : 'تفريغ معتمد في التاريخ الذي حدده المدير';
             releaseDateLabel = selectedDate;
             subjectMatchKeys.forEach(matchKey => addToken(selectedDate, group.groupId, event.stageId, matchKey));
           } else if (decisionStatus === 'release') {
             status = 'invalid';
             statusLabel = policy.mode === 'fixed-release'
               ? policy.reason
-              : 'تاريخ التفريغ يجب أن يكون بعد الاختبار بثلاثة أيام عمل كاملة (الأحد إلى الخميس)';
+              : 'تاريخ التفريغ المحدد غير صالح؛ اختر تاريخاً تقويمياً صحيحاً';
             unresolved.push({
               key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
               date: event.examDate, selectedDate,
-              minimumReleaseDate: validExamDate(event.examDate)
-                ? getSchoolWorkingDayDate(event.examDate, 3).replace(/-/g, '/') : '',
+              minimumReleaseDate: '',
               groupLabel: group.groupLabel, reason: statusLabel
             });
           }
 
           const examDateLabel = (event.examDay ? event.examDay + ' ' : '') + event.examDate;
-          const recommendedReleaseDate = policy.mode === 'manual' && validExamDate(event.examDate)
-            ? getSchoolWorkingDayDate(event.examDate, 3).replace(/-/g, '/') : '';
+          const recommendedReleaseDate = '';
           scheduleRows.push({
             key,
             stageId: event.stageId,
@@ -1374,13 +1363,12 @@ const ConstraintValidator = {
         }
       });
     } else {
+      // No automatic date, offset, or recommendation: the General Admin alone
+      // chooses whether to release and the exact calendar date for every subject.
       scheduleRows.forEach(row => {
-        if (row.policyLocked || !validExamDate(row.examDate)) return;
-        row.recommendedReleaseOffset = 3;
-        row.recommendedReleaseDate = getSchoolWorkingDayDate(row.examDate, 3).replace(/-/g, '/');
-        row.recommendationReason = options.skipRecommendationOptimization === true
-          ? 'أقرب موعد مسموح بعد ثلاثة أيام عمل؛ التاريخ للتهيئة فقط والاعتماد النهائي لمدير النظام.'
-          : 'أقرب موعد مسموح بعد ثلاثة أيام عمل؛ يختار مدير النظام تاريخ التفريغ النهائي يدوياً.';
+        row.recommendedReleaseOffset = null;
+        row.recommendedReleaseDate = '';
+        row.recommendationReason = 'يحدد مدير النظام قرار التفريغ وتاريخه يدوياً.';
       });
     }
 

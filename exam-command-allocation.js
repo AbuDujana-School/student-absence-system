@@ -368,9 +368,11 @@ const AllocationEngine = {
           const maxFreeForMin = !maxT.slots.some(s => s.uid !== cMax.uid && s.date === cMin.date);
           const minFreeForMax = !minT.slots.some(s => s.uid !== cMin.uid && s.date === cMax.date);
           if (!maxFreeForMin || !minFreeForMax) continue;
-          const mixedBefore = pairMixScore(maxT, otherForMax) + pairMixScore(minT, otherForMin);
-          const mixedAfter = pairMixScore(minT, otherForMax) + pairMixScore(maxT, otherForMin);
-          if (mixedAfter < mixedBefore) continue;
+          // Preserve the nationality quality of each committee independently.
+          // Comparing only the aggregate score can silently turn one mixed
+          // committee into a same-nationality pair while improving another.
+          if (pairMixScore(minT, otherForMax) < pairMixScore(maxT, otherForMax) ||
+              pairMixScore(maxT, otherForMin) < pairMixScore(minT, otherForMin)) continue;
 
           if (Math.abs((maxT.hours - cMax.hours + cMin.hours) - (minT.hours - cMin.hours + cMax.hours)) < Math.abs(maxT.hours - minT.hours)) {
             maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
@@ -416,9 +418,10 @@ const AllocationEngine = {
           const otherForEarly = isInv1Early ? cEarly.inv2 : cEarly.inv1;
           if (earlyT.slots.some(x => x.uid !== cEarly.uid && x.date === cLate.date)) continue;
           if (lateT.slots.some(x => x.uid !== cLate.uid && x.date === cEarly.date)) continue;
-          const mixedBefore = pairMixScore(lateT, otherForLate) + pairMixScore(earlyT, otherForEarly);
-          const mixedAfter = pairMixScore(earlyT, otherForLate) + pairMixScore(lateT, otherForEarly);
-          if (mixedAfter < mixedBefore) continue;
+          // A day-spread swap may not degrade either affected committee's
+          // mixed-nationality pairing, even when the aggregate score is equal.
+          if (pairMixScore(earlyT, otherForLate) < pairMixScore(lateT, otherForLate) ||
+              pairMixScore(lateT, otherForEarly) < pairMixScore(earlyT, otherForEarly)) continue;
 
           earlyT.slots = earlyT.slots.filter(x => x.uid !== cEarly.uid);
           lateT.slots = lateT.slots.filter(x => x.uid !== cLate.uid);
@@ -527,9 +530,11 @@ const AllocationEngine = {
                   !isBaseEligibleForCommittee(lowT, cHigh)) continue;
               const otherForLow = lowRole === 'inv1' ? cLow.inv2 : cLow.inv1;
               const otherForHigh = highRole === 'inv1' ? cHigh.inv2 : cHigh.inv1;
-              const mixedBefore = pairMixScore(lowT, otherForLow) + pairMixScore(highT, otherForHigh);
-              const mixedAfter = pairMixScore(highT, otherForLow) + pairMixScore(lowT, otherForHigh);
-              if (mixedAfter < mixedBefore) continue;
+              // Keep each committee's nationality mix intact during 2-Opt.
+              // An aggregate-only comparison can trade away a mixed pair in one
+              // committee for another and leave avoidable same-nationality pairs.
+              if (pairMixScore(highT, otherForLow) < pairMixScore(lowT, otherForLow) ||
+                  pairMixScore(lowT, otherForHigh) < pairMixScore(highT, otherForHigh)) continue;
 
               const nextLowHours = lowT.hours - cLow.hours + cHigh.hours;
               const nextHighHours = highT.hours - cHigh.hours + cLow.hours;
@@ -625,6 +630,75 @@ const AllocationEngine = {
       recomputeOne(highT.id);
 
       (nextStandbyCounts || []).forEach(([key, count]) => standbyCountByPeriod.set(key, count));
+    }
+
+    // Final nationality repair: fairness swaps above may leave a same-nationality
+    // pair even when an eligible opposite-nationality teacher exists. Repair each
+    // unlocked seat independently, without weakening subject, date, stage, reserve,
+    // manual-pin, or retained-roster constraints.
+    let nationalityRepairCount = 0;
+    for (const c of committees) {
+      if (state.lockedCommittees?.[c.uid]) continue;
+      if (!c.inv1 || !c.inv2 || !hasKnownNationality(c.inv1) ||
+          !hasKnownNationality(c.inv2) || c.inv1.nat !== c.inv2.nat) continue;
+
+      const tryRepairSeat = (slotKey, partner) => {
+        const current = c[slotKey];
+        const currentStats = current && teacherMap[current.id];
+        if (!currentStats || currentStats.slots.length <= 1 || isMonitorSeatPinned(c, slotKey)) return false;
+
+        const currentHours = currentStats.hours;
+        const candidateHourSpread = values => {
+          const totals = values.map(value => value.hours);
+          return Math.max(...totals) - Math.min(...totals);
+        };
+        const beforeSpread = candidateHourSpread(Object.values(teacherMap));
+        const eligible = allTeachers.filter(candidate => {
+          if (candidate.id === current.id || candidate.id === partner.id ||
+              !hasKnownNationality(candidate) || candidate.nat === partner.nat ||
+              !isBaseEligibleForCommittee(candidate, c) ||
+              hasSameDay(teacherMap[candidate.id], c) ||
+              isTeacherPinnedAsStandbyOnDate(candidate.id, c.date)) return false;
+          const candidateStats = teacherMap[candidate.id];
+          if (!candidateStats) return false;
+          // Nationality repair must never worsen the workload spread. Moving a
+          // seat from a teacher with only slightly more hours can otherwise
+          // create a new underloaded teacher and fail the fairness invariant.
+          const projected = Object.values(teacherMap).map(stats => ({
+            hours: stats.hours +
+              (stats === currentStats ? -c.hours : 0) +
+              (stats === candidateStats ? c.hours : 0)
+          }));
+          return candidateHourSpread(projected) <= beforeSpread;
+        });
+        const ordinary = eligible.filter(candidate => !isExamCrossScienceFallbackCandidate(candidate, c));
+        const pool = ordinary.length ? ordinary : eligible;
+        pool.sort((a, b) => {
+          const aStats = teacherMap[a.id], bStats = teacherMap[b.id];
+          if (aStats.hours !== bStats.hours) return aStats.hours - bStats.hours;
+          if (aStats.daysSet.size !== bStats.daysSet.size) return aStats.daysSet.size - bStats.daysSet.size;
+          return String(a.id).localeCompare(String(b.id));
+        });
+        const replacement = pool[0];
+        if (!replacement) return false;
+
+        currentStats.slots = currentStats.slots.filter(slot => slot.uid !== c.uid);
+        teacherMap[replacement.id].slots.push(c);
+        c[slotKey] = { ...replacement };
+        recomputeOne(current.id);
+        recomputeOne(replacement.id);
+        nationalityRepairCount++;
+        return true;
+      };
+
+      // Prefer replacing the more heavily loaded seat; never remove a teacher's
+      // final assignment. The second attempt covers cases where only one seat is movable.
+      const firstKey = teacherMap[c.inv1.id]?.hours >= teacherMap[c.inv2.id]?.hours ? 'inv1' : 'inv2';
+      const secondKey = firstKey === 'inv1' ? 'inv2' : 'inv1';
+      const firstPartner = c[firstKey === 'inv1' ? 'inv2' : 'inv1'];
+      if (!tryRepairSeat(firstKey, firstPartner)) {
+        tryRepairSeat(secondKey, c[secondKey === 'inv1' ? 'inv2' : 'inv1']);
+      }
     }
 
     // Final coverage invariant: when the number of available monitor seats can cover
