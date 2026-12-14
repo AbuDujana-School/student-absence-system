@@ -246,9 +246,21 @@
 
   function timetableModel() {
     var records = activeRecords().filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
+    function preciseSubject(record) {
+      var subject = val(record.subject);
+      if (record.stageId !== 'grade11' || typeof getStageClassSetting !== 'function') return subject;
+      var exam = (Array.isArray(state.examSchedule) ? state.examSchedule : [])
+        .find(function (item) { return val(item.id) === val(record.examId || record.id); });
+      if (!exam) return subject;
+      var setting = getStageClassSetting(exam,record.committeeNum,true);
+      // In "all sections" mode, the committee builder can expose the exam's
+      // generic title. The saved per-section setting is the authoritative track.
+      if (setting && setting.status === 'single' && val(setting.subject)) return val(setting.subject);
+      return subject;
+    }
     var groups = new Map();
     records.forEach(function (x) {
-      var subject = val(x.subject);
+      var subject = preciseSubject(x);
       var key = [x.date,x.stageId,val(x.examId || x.id),subject,x.start,x.end,x.periodId,x.room].join('|');
       if (!subject) key += '|' + x.uid;
       if (!groups.has(key)) groups.set(key, {
