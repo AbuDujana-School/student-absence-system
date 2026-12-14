@@ -469,7 +469,7 @@ function buildMonitorWhatsAppMessage(dates, committees) {
       const periodLabel = periodNumber === 1 ? 'الأولى' : periodNumber === 2 ? 'الثانية' : 'الثالثة';
       lines.push('', '*الفترة ' + periodLabel + '*');
       if (!names.length) lines.push('لا توجد أسماء مكلفين.');
-      else names.forEach((name,index) => lines.push((index + 1) + '- ' + name));
+      else names.forEach((name,index) => lines.push((index + 1) + '. ' + name));
       if (periodNumber === 2) {
         const firstCommittee = periodRows[0];
         const start = firstCommittee?.start || '';
