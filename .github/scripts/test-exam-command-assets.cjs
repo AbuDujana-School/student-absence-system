@@ -267,7 +267,7 @@ assert.ok(storageSaveSource.includes('if (!writeExamLocalCache(snapshot, examClo
   'StorageManager must stop before cloud persistence when the local recovery snapshot cannot be written');
 const approvalStart = html.indexOf('async function approveExamDistributionProposal()');
 const approvalSource = html.slice(approvalStart, approvalStart + 14000);
-assert.ok(approvalSource.includes('const localSaved = StorageManager.save();') &&
+assert.ok(approvalSource.includes('localSaved = StorageManager.save();') &&
   approvalSource.includes('if (localSaved !== true)') &&
   approvalSource.includes('لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم'),
   'Distribution approval must roll back when local recovery persistence fails');
