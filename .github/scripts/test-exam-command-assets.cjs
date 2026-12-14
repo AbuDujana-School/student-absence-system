@@ -659,11 +659,18 @@ assert.ok(releaseDecisionStart >= 0 && releaseDecisionEnd > releaseDecisionStart
   'Individual correction-release decisions must let newer local snapshots queue while the cloud writer serializes revisions');
 const generalPdfStart = generalReports.indexOf('function createPdf(kind)');
 const generalPdfSource = generalReports.slice(generalPdfStart);
+const warningBlockStart = generalPdfSource.indexOf('if (warnings.length) {');
+const warningBlockEnd = generalPdfSource.indexOf('\n    if (!model.teachers.length && !model.committees.length)', warningBlockStart);
+const warningBlock = generalPdfSource.slice(warningBlockStart, warningBlockEnd);
 assert.ok(generalPdfStart >= 0 &&
   generalPdfSource.includes('var warnings = collectExportWarnings(model, state).concat(crossGrade12Conflicts(model));') &&
-  !/if \(warnings\.length\)\s*\{[\s\S]*?return false;/.test(generalPdfSource) &&
-  generalPdfSource.includes('if (!model.teachers.length && !model.committees.length)'),
-  'General PDFs must treat completeness and sync checks as warnings, retaining only the no-actual-data message');
+  warningBlockStart >= 0 && warningBlockEnd > warningBlockStart &&
+  warningBlock.includes('notify(') && !warningBlock.includes('return false;') &&
+  warningBlockEnd > warningBlockStart,
+  'General PDFs must treat completeness and sync checks as warning-only, not as an export gate');
+assert.ok(generalPdfSource.includes('if (!model.teachers.length && !model.committees.length)') &&
+  generalPdfSource.includes('if (!html)'),
+  'General PDF export may show explanatory errors only when there is no actual report data');
 assert.match(css, /body:not\(\.theme-light\) \.stage-switch-btn\[data-stage="grade10"\][\s\S]*?background:#1E3A8A[\s\S]*?color:#DBEAFE/,
   'Grade switch controls must have a readable blue treatment in dark mode');
 assert.match(css, /body:not\(\.theme-light\) #tab-stage button\[data-grade-tone="grade11"\][\s\S]*?background:#4C1D95[\s\S]*?color:#EDE9FE/,
