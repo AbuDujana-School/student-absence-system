@@ -355,12 +355,12 @@
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
       const statusText = hasPendingDate
         ? 'تعديل غير محفوظ — استخدم زر الحفظ والاعتماد'
-        : (useRecommendedDate
-          ? (row.recommendationWarning
-            ? row.recommendationWarning
-            : (row.recommendationReason || row.statusLabel || 'الموعد المقترح')) +
+        : (row.recommendationWarning
+          ? row.recommendationWarning
+          : (useRecommendedDate
+            ? (row.recommendationReason || row.statusLabel || 'الموعد المقترح') +
               ' — ' + expectedReleaseDate.replace(/-/g, '/')
-          : (row.statusLabel || ''));
+            : (row.statusLabel || '')));
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
