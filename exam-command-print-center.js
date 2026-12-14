@@ -906,6 +906,15 @@
     }).join('');
     if (dates.includes(current)) select.value = current;
   }
+  function handleViewerPrintClick(event) {
+    if (event && event.__examPrintCenterHandled) return;
+    if (event) event.__examPrintCenterHandled = true;
+    if (event && typeof event.preventDefault === 'function') event.preventDefault();
+    root.__examPrintCenterViewerDebug = root.__examPrintCenterViewerDebug || {};
+    root.__examPrintCenterViewerDebug.clickCaptured = true;
+    openSharedCenter();
+  }
+
   function openSharedCenter() {
     // Opening is read-only. Keep the authorization decision explicit.
     var stateReady = typeof state !== 'undefined' && !!state;
@@ -931,7 +940,7 @@
     refreshDateOptions();
     if (modal) {
       modal.classList.remove('hidden');
-      if (authenticatedViewer) modal.style.setProperty('display','flex','important');
+      modal.style.setProperty('display','flex','important');
     }
     root.__examPrintCenterViewerDebug.opened = !!modal && !modal.classList.contains('hidden');
     root.__examPrintCenterViewerDebug.display = modal ? getComputedStyle(modal).display : '';
@@ -978,10 +987,17 @@
     if (viewerActions && !document.getElementById('exam-viewer-print-center-button')) {
       var button = document.createElement('button');
       button.id='exam-viewer-print-center-button'; button.type='button';
+      button.dataset.printCenterHandler='true';
       button.className='rounded-xl px-4 py-2 text-xs font-extrabold text-white border border-white/20';
       button.style.background='rgba(255,255,255,.10)'; button.textContent='مركز الطباعة';
       var themeButton=document.getElementById('exam-viewer-theme-toggle');
       viewerActions.insertBefore(button,themeButton||null);
+      button.addEventListener('click',handleViewerPrintClick);
+    } else if (document.getElementById('exam-viewer-print-center-button') &&
+               document.getElementById('exam-viewer-print-center-button').dataset.printCenterHandler !== 'true') {
+      var existingViewerButton=document.getElementById('exam-viewer-print-center-button');
+      existingViewerButton.dataset.printCenterHandler='true';
+      existingViewerButton.addEventListener('click',handleViewerPrintClick);
     }
   }
   function initialize() {
@@ -1004,10 +1020,7 @@
       var viewerButton = target && target.closest
         ? target.closest('#exam-viewer-print-center-button') : null;
       if (!viewerButton) return;
-      event.preventDefault();
-      root.__examPrintCenterViewerDebug = root.__examPrintCenterViewerDebug || {};
-      root.__examPrintCenterViewerDebug.clickCaptured = true;
-      openSharedCenter();
+      handleViewerPrintClick(event);
     },true);
     document.getElementById('btn-print-menu')?.addEventListener('click',function () {
       root.setTimeout(refreshDateOptions,0);
