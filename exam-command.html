@@ -1589,7 +1589,7 @@
               inv2: s && s.inv2Id && tById[s.inv2Id] ? { ...tById[s.inv2Id] } : null
             };
           });
-          recomputeDerivedState();
+          recomputeDerivedState({ skipReleaseOptimization: options.skipReleaseOptimization === true });
         } else if (Number(parsed.schemaVersion) >= 6) {
           // v6 backups explicitly store null after an intentional schedule reset.
           // Legacy v5 backups may omit assignments; preserve the live allocation.
@@ -1616,7 +1616,7 @@
     // =========================================================================
     // MODULE 5: Derived State & Standby Manager
     // =========================================================================
-    function recomputeDerivedState() {
+    function recomputeDerivedState(options = {}) {
       const committees = state.assignments || [];
       refreshActiveStandbyPeriodKeys(committees.length ? committees : getActiveCommittees());
       const releasePlan = ConstraintValidator.buildReleaseMap(committees.length ? committees : getActiveCommittees());
@@ -1662,7 +1662,9 @@
       const activeSource = committees.length ? committees : getActiveCommittees();
       const coreCommittees = getCoreDistributionCommittees(activeSource);
       const coreRoster = getCoreDistributionTeacherRoster(allTeachers);
-      const coreReleasePlan = ConstraintValidator.buildReleaseMap(coreCommittees, coreRoster);
+      const coreReleasePlan = ConstraintValidator.buildReleaseMap(coreCommittees, coreRoster, {
+        skipRecommendationOptimization: options.skipReleaseOptimization === true
+      });
       state.coreReleaseMap = coreReleasePlan.releaseMap;
       state.coreGradingReleaseSchedule = coreReleasePlan.scheduleRows;
       state.coreGradingReleasePlanOk = coreReleasePlan.ok === true;
