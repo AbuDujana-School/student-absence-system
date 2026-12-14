@@ -5501,6 +5501,8 @@ test("correction release is chosen independently for each subject and stage", as
     const science9b = { id: "science-9b", name: "معلم أحياء تاسع 2", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] };
     const science10 = { id: "science-10", name: "معلم أحياء عاشر", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade10"] };
     const science11 = { id: "science-11", name: "معلم أحياء حادي عشر", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade11"] };
+    const chemistryTeacher = { id: "science-chem", name: "معلم كيمياء", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"] };
+    const physicsTeacher = { id: "science-phys", name: "معلم فيزياء", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"] };
     const arts11 = { id: "arts-11", name: "معلم فنون حادي عشر", subject: "الفنون التشكيلية", directoryGroup: "activities-arts", stageIds: ["grade11"] };
     const it12 = { id: "it-12", name: "معلم تقنية معلومات ثاني عشر", subject: "تقنية المعلومات", directoryGroup: "activities-it", stageIds: ["grade12"] };
     const arabic9 = { id: "arabic-9", name: "معلم عربي تاسع", subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"] };
@@ -5537,6 +5539,12 @@ test("correction release is chosen independently for each subject and stage", as
       gradeElevenBiologyIsProtected: biology11?.policyLocked === true && biology11.status === "none",
       socialStudiesHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }).some(item => item.groupId === "social"),
       scienceCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(science9a, source.find(item => item.examId === "biology-g9")),
+      biologyCanInvigilateChemistry: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الكيمياء"] }),
+      biologyCanInvigilatePhysics: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الفيزياء"] }),
+      chemistryCanInvigilateBiology: !ConstraintValidator.isSubjectConflict(chemistryTeacher, { subjKeys: ["الأحياء"] }),
+      physicsCanInvigilateBiology: !ConstraintValidator.isSubjectConflict(physicsTeacher, { subjKeys: ["الأحياء"] }),
+      chemistryCannotInvigilateChemistry: ConstraintValidator.isSubjectConflict(chemistryTeacher, { subjKeys: ["الكيمياء"] }),
+      physicsCannotInvigilatePhysics: ConstraintValidator.isSubjectConflict(physicsTeacher, { subjKeys: ["الفيزياء"] }),
       scienceCanInvigilateHistory: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["التاريخ"] }),
       socialCannotInvigilateHistory: ConstraintValidator.isSubjectConflict(social11, { subjKeys: ["التاريخ"] })
     };
@@ -5566,6 +5574,36 @@ test("correction release is chosen independently for each subject and stage", as
       : [];
     const mixedAssignedGroups = new Set(mixedAssigned.map(teacher => teacher?.directoryGroup).filter(Boolean));
 
+    const crossScienceTeacher = (id, subject, directoryGroup, nat) => ({
+      id, name: id, subject, directoryGroup, nat, stageIds: ["grade9"], excludedDates: []
+    });
+    const scienceCrossCommittee = (uid, subject) =>
+      committee(uid, "grade9", "2034/05/03", subject, [subject]);
+    const crossChemistryPlan = AllocationEngine.runStrategy([
+      scienceCrossCommittee("cross-chemistry", "الكيمياء")
+    ], [
+      crossScienceTeacher("a-biology", "الأحياء", "science-biology", "عماني"),
+      crossScienceTeacher("b-physics", "الفيزياء", "science-physics", "وافد"),
+      crossScienceTeacher("z-specialist-om", "أخصائي", "specialists", "عماني"),
+      crossScienceTeacher("z-specialist-exp", "أخصائي", "specialists", "وافد"),
+      crossScienceTeacher("own-chemistry", "الكيمياء", "science-chemistry", "عماني")
+    ], {}, "date_asc");
+    const crossChemistryIds = crossChemistryPlan.ok
+      ? [crossChemistryPlan.committees[0].inv1.id, crossChemistryPlan.committees[0].inv2.id]
+      : [];
+    const crossBiologyPlan = AllocationEngine.runStrategy([
+      scienceCrossCommittee("cross-biology", "الأحياء")
+    ], [
+      crossScienceTeacher("a-chemistry", "الكيمياء", "science-chemistry", "عماني"),
+      crossScienceTeacher("b-physics", "الفيزياء", "science-physics", "وافد"),
+      crossScienceTeacher("z-specialist-om", "أخصائي", "specialists", "عماني"),
+      crossScienceTeacher("z-specialist-exp", "أخصائي", "specialists", "وافد"),
+      crossScienceTeacher("own-biology", "الأحياء", "science-biology", "عماني")
+    ], {}, "date_asc");
+    const crossBiologyIds = crossBiologyPlan.ok
+      ? [crossBiologyPlan.committees[0].inv1.id, crossBiologyPlan.committees[0].inv2.id]
+      : [];
+
     const invalidDateRejected = (() => {
       const isRejected = date => {
         state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date };
@@ -5588,7 +5626,15 @@ test("correction release is chosen independently for each subject and stage", as
         getSchoolWorkingDayOffset("2032/05/05", "2032/05/11") === 4 &&
         getSchoolWorkingDayOffset("2032/05/05", "2032/05/12") === 5 &&
         getSchoolWorkingDayOffset("2032/05/05", "2032/05/15") === null &&
-        getSchoolWorkingDayDate("2032/05/05", 3) === "2032-05-10",
+        getSchoolWorkingDayDate("2032/05/05", 3) === "2032-05-10" &&
+        getSchoolWorkingDayDate("2026/12/20", 3) === "2026-12-23" &&
+        getSchoolWorkingDayDate("2026/12/21", 3) === "2026-12-24" &&
+        getSchoolWorkingDayDate("2026/12/22", 3) === "2026-12-27" &&
+        getSchoolWorkingDayDate("2026/12/23", 3) === "2026-12-28" &&
+        getSchoolWorkingDayDate("2026/12/24", 3) === "2026-12-29" &&
+        getSchoolWorkingDayDate("2026/12/27", 3) === "2026-12-30" &&
+        getSchoolWorkingDayDate("2026/12/28", 3) === "2026-12-31" &&
+        mathBasic?.recommendedReleaseDate === "2032/05/10",
       fixedBiologyDates: biology9?.status === "released" && biology9.releaseDate === "2032/05/02" &&
         biology10?.status === "released" && biology10.releaseDate === "2032/05/03",
       separateArabicStages: !!arabic9Row && [
@@ -5618,6 +5664,16 @@ test("correction release is chosen independently for each subject and stage", as
         ok: mixedPlan.ok,
         assignedAcrossDepartments: mixedAssignedGroups.size === 2,
         subjectTeacherExcluded: mixedAssigned.every(teacher => teacher?.id !== "mix-arabic")
+      },
+      crossScienceCoverage: {
+        chemistryPlanOk: crossChemistryPlan.ok,
+        biologyTeacherCanCoverChemistry: crossChemistryIds.includes("a-biology"),
+        physicsTeacherCanCoverChemistry: crossChemistryIds.includes("b-physics"),
+        biologyPlanOk: crossBiologyPlan.ok,
+        chemistryTeacherCanCoverBiology: crossBiologyIds.includes("a-chemistry"),
+        physicsTeacherCanCoverBiology: crossBiologyIds.includes("b-physics"),
+        ownSubjectStillExcluded: !crossChemistryIds.includes("own-chemistry") &&
+          !crossBiologyIds.includes("own-biology")
       },
       standby: {
         ok: standbyPlan.ok,
@@ -5690,6 +5746,12 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.compatibility.biologyGroupIsRecognized).toBe(true);
   expect(result.compatibility.socialStudiesHasManualReleaseOption).toBe(true);
   expect(result.compatibility.scienceCannotInvigilateBiology).toBe(true);
+  expect(result.compatibility.biologyCanInvigilateChemistry).toBe(true);
+  expect(result.compatibility.biologyCanInvigilatePhysics).toBe(true);
+  expect(result.compatibility.chemistryCanInvigilateBiology).toBe(true);
+  expect(result.compatibility.physicsCanInvigilateBiology).toBe(true);
+  expect(result.compatibility.chemistryCannotInvigilateChemistry).toBe(true);
+  expect(result.compatibility.physicsCannotInvigilatePhysics).toBe(true);
   expect(result.compatibility.scienceCanInvigilateHistory).toBe(true);
   expect(result.compatibility.socialCannotInvigilateHistory).toBe(true);
   expect(result.selected.exactDatePreserved).toBe(true);
@@ -5703,6 +5765,13 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.mixedPool.ok).toBe(true);
   expect(result.mixedPool.assignedAcrossDepartments).toBe(true);
   expect(result.mixedPool.subjectTeacherExcluded).toBe(true);
+  expect(result.crossScienceCoverage.chemistryPlanOk).toBe(true);
+  expect(result.crossScienceCoverage.biologyTeacherCanCoverChemistry).toBe(true);
+  expect(result.crossScienceCoverage.physicsTeacherCanCoverChemistry).toBe(true);
+  expect(result.crossScienceCoverage.biologyPlanOk).toBe(true);
+  expect(result.crossScienceCoverage.chemistryTeacherCanCoverBiology).toBe(true);
+  expect(result.crossScienceCoverage.physicsTeacherCanCoverBiology).toBe(true);
+  expect(result.crossScienceCoverage.ownSubjectStillExcluded).toBe(true);
   expect(result.standby.ok).toBe(true);
   expect(result.standby.required).toBe(1);
   expect(result.standby.basicCount).toBe(1);
