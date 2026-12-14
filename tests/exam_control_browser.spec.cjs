@@ -3577,6 +3577,73 @@ test("standby selection prefers subject teachers while keeping them out of their
 });
 
 
+test("Grade 12 auto assignment rewards the highest eligible monitoring workloads and prefers a mixed-nationality pair", async ({ page }) => {
+  const teachers = [
+    { id: "paid-top-omani", name: "مراقب أعلى ساعات عماني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "paid-next-expat", name: "مراقب ساعات تال وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "paid-second-omani", name: "مراقب ثاني عماني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "paid-third-expat", name: "مراقب ثالث وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "paid-fourth-omani", name: "مراقب رابع عماني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "paid-fifth-expat", name: "مراقب خامس وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] }
+  ];
+  const uid = "grade12-paid-priority_c22";
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12, tone: "grade12" }
+    ],
+    examSchedule: [
+      {
+        id: "grade12-paid-priority", stageId: "grade12", grade: "ثاني عشر",
+        day: "الأربعاء", date: "2026/12/30", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"]
+      }
+    ],
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    assignments: [{ uid, inv1Id: null, inv2Id: null }],
+    distributionDirty: false
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => {
+    const workload = {
+      "paid-top-omani": 12,
+      "paid-next-expat": 4,
+      "paid-second-omani": 10,
+      "paid-third-expat": 3,
+      "paid-fourth-omani": 1,
+      "paid-fifth-expat": 0
+    };
+    (state.teacherStats || []).forEach(teacher => {
+      teacher.hours = workload[teacher.id] ?? 0;
+      teacher.daysSet = new Set();
+      teacher.maxDayIdx = -1;
+      teacher.afternoonCount = 0;
+      teacher.slots = [];
+    });
+  });
+
+  await page.locator('[data-open-stage="grade12"]').first().click();
+  await page.locator('[data-open-committee="' + uid + '"]').click();
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await page.locator("#btn-comm-auto").click();
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.assignments?.some(item =>
+      item.uid === uid && item.inv1Id === "paid-top-omani" && item.inv2Id === "paid-next-expat"
+    )
+  ), { timeout: 10000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
+  const committee = saved.assignments.find(item => item.uid === uid);
+  expect([committee.inv1Id, committee.inv2Id]).toEqual(["paid-top-omani", "paid-next-expat"]);
+});
+
 function buildInsufficientMonitorRosterPayload() {
   const teachers = Array.from({ length: 12 }, (_, index) => ({
     id: `shortage-teacher-${index + 1}`,
