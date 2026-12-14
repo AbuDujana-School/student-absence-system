@@ -901,7 +901,18 @@ test("manual monitor assignment can complete the committee plan with a reserve w
     ),
     validationOk: state.lastValidation?.ok === true,
     standbyOk: state.standbyPlan?.ok === true,
-    standbyShortages: state.standbyPlan?.shortages || []
+    standbyShortages: state.standbyPlan?.shortages || [],
+    daySummary: (() => {
+      const day = window.ExamDistributionManager?.daySummary?.("2026/12/20");
+      return day ? { complete: day.complete, missingStandby: day.missingStandby } : null;
+    })(),
+    reporter: window.ExamDistributionEngine.DistributionReporter.build({
+      analysis: { dates: ["2026/12/20"], committees: [{}], periodGroups: [], dailyRequirement: {} },
+      releasePlan: { ok: true, entitlements: [], scheduleRows: [], unresolved: [] },
+      allocation: { ok: true, strategy: "test", metrics: {}, compositeScore: 100 },
+      validation: { ok: true, violations: [] },
+      standbyPlan: { ok: false, shortages: [{ date: "2026/12/20", label: "الفترة الأولى", required: 3, assigned: 1 }] }
+    })
   }));
   expect(manualState.distributionDirty).toBe(false);
   expect(manualState.distributionVersion).toBeGreaterThan(0);
@@ -910,6 +921,9 @@ test("manual monitor assignment can complete the committee plan with a reserve w
   expect(manualState.validationOk).toBe(true);
   expect(manualState.standbyOk).toBe(false);
   expect(manualState.standbyShortages.length).toBeGreaterThan(0);
+  expect(manualState.reporter.ok).toBe(true);
+  expect(manualState.reporter.standbyComplete).toBe(false);
+  expect(manualState.reporter.standbyShortages).toHaveLength(1);
 
   await page.evaluate(() => {
     window.__examPrintCalls = 0;
