@@ -128,6 +128,32 @@ const AllocationEngine = {
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
       !hasSameDay(teacherMap[teacher.id], c);
+    const diagnoseNoCandidate = (committee, excludeId = null) => {
+      const staticEligible = allTeachers.filter(t => isBaseEligibleForCommittee(t, committee));
+      const assignedToday = staticEligible.filter(t => hasSameDay(teacherMap[t.id], committee));
+      const counts = {
+        roster: allTeachers.length,
+        staticEligible: staticEligible.length,
+        alreadyAssignedToday: assignedToday.length,
+        freeAfterSameDayRule: staticEligible.length - assignedToday.length - Number(staticEligible.some(t => String(t.id) === String(excludeId))),
+        blockedByStage: allTeachers.filter(t => !teacherServesReleaseStage(t, committee.stageId || committee.grade)).length,
+        blockedByOwnSubject: allTeachers.filter(t => ConstraintValidator.isSubjectConflict(t, committee)).length,
+        blockedByCorrectionRelease: allTeachers.filter(t => ConstraintValidator.isGradingReleaseDay(t, committee.date, releaseMap)).length,
+        blockedByExcuse: allTeachers.filter(t => ConstraintValidator.isExcused(t, committee.date)).length,
+        blockedByManualStandby: allTeachers.filter(t => isTeacherPinnedAsStandbyOnDate(t.id, committee.date)).length
+      };
+      return {
+        committee: {
+          uid: committee.uid, number: committee.committeeNum, stageId: committee.stageId,
+          subject: committee.subject, date: committee.date, periodId: committee.periodId
+        },
+        counts,
+        alreadyAssignedToday: assignedToday.map(t => ({
+          id: t.id, subject: t.subject, nat: t.nat,
+          committeeNumbers: teacherMap[t.id].slots.filter(slot => slot.date === committee.date).map(slot => slot.committeeNum)
+        }))
+      };
+    };
 
     const stageDemandCounts = new Map();
     committees.forEach(committee => {
@@ -199,12 +225,12 @@ const AllocationEngine = {
     for (const c of unlocked) {
       if (!c.inv1) {
         const t1 = pickDeterministic(allTeachers, c, c.inv2?.id || null, c.inv2 || null);
-        if (!t1) return { ok: false, error: `تعذر توفير مراقب أول للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}` };
+        if (!t1) return { ok: false, error: `تعذر توفير مراقب أول للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}`, diagnostics: diagnoseNoCandidate(c, c.inv2?.id || null) };
         assignSlot(t1, c, 1);
       }
       if (!c.inv2) {
         const t2 = pickDeterministic(allTeachers, c, c.inv1?.id || null, c.inv1 || null);
-        if (!t2) return { ok: false, error: `تعذر توفير مراقب ثانٍ للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}` };
+        if (!t2) return { ok: false, error: `تعذر توفير مراقب ثانٍ للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}`, diagnostics: diagnoseNoCandidate(c, c.inv1?.id || null) };
         assignSlot(t2, c, 2);
       }
     }
