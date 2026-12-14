@@ -2493,6 +2493,7 @@ test("core default factories preserve Grade 11 setup and sample teacher records 
       classificationNeedsReview: true,
       directoryGroup: "math",
       directoryGroupLabel: "معلمو الرياضيات",
+      stageIds: ["grade9", "grade10"],
       excludedDates: ["2026/12/20"],
       internalNote: "must not be copied"
     };
@@ -2564,7 +2565,8 @@ test("core default factories preserve Grade 11 setup and sample teacher records 
     nationalityNeedsReview: false,
     classificationNeedsReview: true,
     directoryGroup: "math",
-    directoryGroupLabel: "معلمو الرياضيات"
+    directoryGroupLabel: "معلمو الرياضيات",
+    stageIds: ["grade9", "grade10"]
   });
   expect(result.sourceTeacherUnchanged).toBe(true);
   expect(result.normalizedSettings).toEqual({
