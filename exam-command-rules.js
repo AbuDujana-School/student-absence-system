@@ -428,7 +428,8 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
     if (!statesByDate.has(item.group.date)) statesByDate.set(item.group.date, []);
     statesByDate.get(item.group.date).push(item);
   });
-  statesByDate.forEach(dailyStates => {
+  const usedStandbyByDate = new Map();
+  statesByDate.forEach((dailyStates, date) => {
     const usedStandby = new Set();
     const pinnedOwnerByTeacher = new Map();
     dailyStates.forEach(item => item.pinnedIds.forEach(id => {
@@ -501,6 +502,7 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
         required, assigned:chosen.length, missing:Math.max(0,required-chosen.length), issues
       });
     });
+    usedStandbyByDate.set(date, new Set(usedStandby));
   });
   const additionalByPeriod = {}, additionalByDate = {};
   statesByDate.forEach((dailyStates,date) => {
@@ -514,7 +516,7 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
       return a.start < b.end && b.start < a.end;
     };
     const dateAdditional = new Map();
-    const additionalUsed = new Set(usedStandby);
+    const additionalUsed = new Set(usedStandbyByDate.get(date) || []);
     dailyStates.forEach(item => {
       const own = new Set(item.chosen.map(t=>String(t.id)));
       const overlapping = new Set(dailyStates.filter(other=>other!==item&&overlaps(other,item))
@@ -522,7 +524,6 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
       const extras = item.eligible.filter(t =>
         !own.has(String(t.id)) &&
         !overlapping.has(String(t.id)) &&
-        !usedStandby.has(String(t.id)) &&
         !additionalUsed.has(String(t.id))
       ).sort(standbyRank).map(t=>({id:t.id,name:t.name,nat:t.nat,subject:t.subject}));
       extras.forEach(t => additionalUsed.add(String(t.id)));
