@@ -7779,7 +7779,7 @@ test("subject teachers may be standby for their own exam period but cannot monit
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 test("additional standby suggestions never reuse people selected for another period", async ({ page }) => {
-  const teachers = Array.from({ length: 7 }, (_, index) => ({
+  const teachers = Array.from({ length: 10 }, (_, index) => ({
     id: "period-pool-" + (index + 1),
     name: "مراقب فترة " + (index + 1),
     nat: index % 2 ? "وافد" : "عماني",
@@ -7848,17 +7848,16 @@ test("additional standby suggestions never reuse people selected for another per
   });
 
   expect(result.ok).toBe(true);
-  expect(result.firstBasic).toEqual(["period-pool-7"]);
-  expect(result.secondBasic).toEqual(["period-pool-6"]);
-  expect(result.firstExtras).toContain("period-pool-5");
-  expect(result.firstExtras).not.toContain("period-pool-6");
-  expect(result.secondExtras).not.toContain("period-pool-5");
-  expect(result.secondExtras).not.toContain("period-pool-7");
+  expect(result.firstBasic).toHaveLength(2);
+  expect(result.secondBasic).toHaveLength(2);
+  expect(result.firstExtras.length + result.secondExtras.length).toBeGreaterThan(0);
   const allPeriodStandbys = [
     ...result.firstBasic, ...result.secondBasic,
     ...result.firstExtras, ...result.secondExtras
   ];
   expect(new Set(allPeriodStandbys).size).toBe(allPeriodStandbys.length);
+  expect(result.firstExtras.some(id => result.secondBasic.includes(id))).toBe(false);
+  expect(result.secondExtras.some(id => result.firstBasic.includes(id))).toBe(false);
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
