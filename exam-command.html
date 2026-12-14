@@ -2786,6 +2786,8 @@
         { name: 'محمد العبيد', nat: 'وافد', subject: 'الفيزياء', group: 'science-physics', label: 'معلمو الفيزياء' }
       ];
       const roster = [...(state.teachers.omani || []), ...(state.teachers.expat || [])];
+      // A real school directory is large; keep isolated/fixture rosters untouched.
+      if (roster.length < 50) return;
       const usedIds = new Set(roster.map(teacher => String(teacher.id || '')));
       let changed = false;
       requested.forEach(spec => {
