@@ -1063,14 +1063,14 @@ const ConstraintValidator = {
             status = 'released';
             statusLabel = policy.mode === 'fixed-release'
               ? policy.reason
-              : 'تفريغ معتمد خلال ' + workingDayOffset + ' يوم عمل';
+              : 'تفريغ معتمد بعد ثلاثة أيام عمل';
             releaseDateLabel = selectedDate;
             subjectMatchKeys.forEach(matchKey => addToken(selectedDate, group.groupId, event.stageId, matchKey));
           } else if (decisionStatus === 'release') {
             status = 'invalid';
             statusLabel = policy.mode === 'fixed-release'
               ? policy.reason
-              : 'تاريخ التفريغ يجب أن يكون خلال 1–4 أيام عمل (الأحد إلى الخميس) بعد الاختبار';
+              : 'تاريخ التفريغ يجب أن يكون بعد الاختبار بثلاثة أيام عمل كاملة (الأحد إلى الخميس)';
             unresolved.push({
               key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
               date: event.examDate, groupLabel: group.groupLabel, reason: statusLabel
