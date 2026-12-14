@@ -3,6 +3,23 @@
 // =========================================================================
 const AllocationEngine = {
   runStrategy(baseCommittees, allTeachers, releaseMap, sortMode) {
+    const iterator = this.runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode);
+    let step;
+    do { step = iterator.next(); } while (!step.done);
+    return step.value;
+  },
+  async runStrategyAsync(baseCommittees, allTeachers, releaseMap, sortMode) {
+    const iterator = this.runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode);
+    let step = iterator.next();
+    while (!step.done) {
+      // Let the browser paint status/progress and process input between bounded
+      // optimization batches instead of monopolizing the main UI thread.
+      await new Promise(resolve => setTimeout(resolve, 0));
+      step = iterator.next();
+    }
+    return step.value;
+  },
+  *runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode) {
     const committees = baseCommittees.map(c => ({ ...c, inv1: null, inv2: null }));
     const teacherMap = {};
     allTeachers.forEach(t => {
@@ -247,6 +264,7 @@ const AllocationEngine = {
     // Pass 3: Hours Fairness Swaps (skipping locked committees)
     // Nationality must never veto an otherwise valid hours-fairness or day-spread improvement.
     for (let iter = 0; iter < 600; iter++) {
+      if (iter % 8 === 0) yield;
       const list = Object.values(teacherMap).sort((a, b) => b.hours - a.hours || b.daysSet.size - a.daysSet.size);
       const maxT = list[0], minT = list[list.length - 1];
       if (maxT.hours - minT.hours <= 0.5 && maxT.daysSet.size - minT.daysSet.size <= 1) break;
@@ -304,6 +322,7 @@ const AllocationEngine = {
 
     // Pass 4: Day-Spread Swaps
     for (let iter = 0; iter < 300; iter++) {
+      if (iter % 8 === 0) yield;
       const list = Object.values(teacherMap).sort((a, b) => a.maxDayIdx - b.maxDayIdx);
       const earlyT = list[0], lateT = list[list.length - 1];
       if (lateT.maxDayIdx - earlyT.maxDayIdx <= 1) break;
@@ -395,6 +414,7 @@ const AllocationEngine = {
     const MAX_EXCHANGE_ITERATIONS = 16;
     const MAX_EXCHANGE_EVALUATIONS_PER_ITERATION = 12000;
     for (let iter = 0; iter < MAX_EXCHANGE_ITERATIONS; iter++) {
+      yield;
       exchangeIterations++;
       let iterationEvaluations = 0;
       const list = Object.values(teacherMap).filter(t => t.slots.length > 0)
