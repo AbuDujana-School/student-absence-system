@@ -10,7 +10,7 @@
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
   </style>
-    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261214-timeline-card-redesign-1" />
+    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261214-direct-entry-shell-2" />
 
   
 
@@ -38,7 +38,7 @@
   <!-- Toast Notification -->
   <div id="toast-container" class="no-print fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-sm" role="status" aria-live="polite" aria-relevant="additions text"></div>
 
-  <div id="exam-viewer-root" dir="rtl" class="min-h-screen w-full pb-10">
+  <div id="exam-viewer-root" dir="rtl" inert class="min-h-screen w-full pb-10">
     <header class="exam-viewer-header sticky top-0 z-30 border-b border-white/10" style="background:rgba(8,24,39,.88);backdrop-filter:blur(16px)">
       <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
@@ -425,7 +425,7 @@
   </div>
 
   <!-- Top Command Header -->
-  <header class="exam-command-header no-print glass-panel sticky top-0 z-30 border-t-0 border-x-0">
+  <header inert class="exam-command-header no-print glass-panel sticky top-0 z-30 border-t-0 border-x-0">
     <div class="exam-command-header-main max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-3">
         <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-400 to-emerald-600 text-white flex items-center justify-center font-black text-xl shadow-lg">
@@ -504,7 +504,7 @@
   </header>
 
   <!-- Main Content -->
-  <main class="no-print flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+  <main inert class="no-print flex-1 max-w-7xl w-full mx-auto px-4 py-6">
 
     <section id="tab-grading-release" class="tab-panel hidden space-y-5">
       <section class="edm-release-panel" aria-label="تفريغ المواد للتصحيح">
