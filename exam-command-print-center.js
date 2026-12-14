@@ -947,7 +947,6 @@
       button.id='exam-viewer-print-center-button'; button.type='button';
       button.className='rounded-xl px-4 py-2 text-xs font-extrabold text-white border border-white/20';
       button.style.background='rgba(255,255,255,.10)'; button.textContent='مركز الطباعة';
-      button.addEventListener('click',openSharedCenter);
       var themeButton=document.getElementById('exam-viewer-theme-toggle');
       viewerActions.insertBefore(button,themeButton||null);
     }
@@ -957,6 +956,15 @@
     initialized = true;
     injectCenter();
     refreshDateOptions();
+    // Use delegated handling because the viewer header is re-rendered after cloud hydration.
+    // The print action is read-only and remains available to authenticated view-only users.
+    document.addEventListener('click',function (event) {
+      var viewerButton = event.target && event.target.closest
+        ? event.target.closest('#exam-viewer-print-center-button') : null;
+      if (!viewerButton) return;
+      event.preventDefault();
+      openSharedCenter();
+    });
     document.getElementById('btn-print-menu')?.addEventListener('click',function () {
       root.setTimeout(refreshDateOptions,0);
     });
