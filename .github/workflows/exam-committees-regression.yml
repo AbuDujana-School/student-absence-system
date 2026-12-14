@@ -84,6 +84,7 @@ jobs:
           node --check exam-command-viewer.js
           node --check exam-command-reports.js
           node --check exam-command-general-reports.js
+          node --check exam-command-print-center.js
           node --check .github/scripts/test-exam-general-reports.cjs
           node --check exam-command-allocation.js
           node --check exam-command-ui-helpers.js
