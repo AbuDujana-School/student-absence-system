@@ -1001,10 +1001,10 @@ test("manual monitor assignment remains savable and printable when reserve cover
     used.add(next);
     await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
       .toBe(savesBefore + 1);
+    await expect(page.locator("#edm-save-status")).toContainText("تم حفظ التعديل يدوياً", { timeout: 15000 });
     if (rowIndex === 7 && slot === "inv2") {
-      await expect(page.locator("#edm-save-status")).toContainText("تم اعتماد التوزيع اليدوي وحفظه سحابياً", { timeout: 15000 });
-    } else {
-      await expect(page.locator("#edm-save-status")).toContainText("تم حفظ التعديل يدوياً", { timeout: 15000 });
+      await expect(page.locator("#edm-save-status")).toContainText("نقص احتياط", { timeout: 15000 });
+      await expect(page.locator("#edm-save-status")).toContainText("لا يمنع ذلك استكمال مقاعد اللجان", { timeout: 15000 });
     }
   }
 
@@ -4152,12 +4152,19 @@ function buildInsufficientMonitorRosterPayload() {
   };
 }
 
-test("zero available reserve remains a warning when all monitor seats are covered, and printing stays available", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildInsufficientMonitorRosterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  const savesBefore = calls.filter(call => call.action === "save_state").length;
+test("saved complete committee assignments remain valid and printable with zero available reserves", async ({ page }) => {
+  const payload = buildInsufficientMonitorRosterPayload();
+  payload.assignments = Array.from({ length: 6 }, (_, index) => ({
+    uid: "shortage-exam-day_c" + (index + 1),
+    inv1Id: "shortage-teacher-" + (index * 2 + 1),
+    inv2Id: "shortage-teacher-" + (index * 2 + 2)
+  }));
+  payload.distributionDirty = false;
+  payload.distributionVersion = 1;
+  payload.lastDistributedAt = "2026-12-14T09:00:00.000Z";
 
-  await runDistributionThroughManager(page);
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const actual = await page.evaluate(() => {
     const assignments = Array.isArray(state.assignments) ? state.assignments : [];
@@ -4166,7 +4173,7 @@ test("zero available reserve remains a warning when all monitor seats are covere
     return {
       dirty: state.distributionDirty,
       assignmentCount: assignments.length,
-      seatsComplete: assignments.every(item =>
+      seatsComplete: assignments.length === 6 && assignments.every(item =>
         !!item.inv1 && !!item.inv2 && item.inv1.id !== item.inv2.id
       ),
       assignedSeatCount: ids.length,
@@ -4192,13 +4199,7 @@ test("zero available reserve remains a warning when all monitor seats are covere
   expect(actual.standbyStrictlyComplete).toBe(false);
   expect(actual.standbyAcceptable).toBe(true);
   expect(actual.shortage).toEqual({ required: 1, assigned: 0, missing: 1, issues: [] });
-
-  const writes = calls.filter(call => call.action === "save_state");
-  expect(writes.length).toBeGreaterThan(savesBefore);
-  const saved = writes.at(-1).payload;
-  expect(saved.assignments).toHaveLength(6);
-  const savedIds = saved.assignments.flatMap(item => [item.inv1Id, item.inv2Id]).filter(Boolean);
-  expect(new Set(savedIds).size).toBe(12);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
   await page.evaluate(() => {
     window.__examPrintCalls = 0;
@@ -5853,9 +5854,9 @@ test("correction release is chosen independently for each subject and stage", as
         return invalid.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid" &&
           !ConstraintValidator.isGradingReleaseDay(math11, date, invalid.releaseMap);
       };
-      return isRejected("2032/05/06") && // day 1
-        isRejected("2032/05/11") && // day 4
-        isRejected("2032/05/15"); // Friday
+      return isRejected("2032/05/12") && // day 5
+        isRejected("2032/05/14") && // Friday
+        isRejected("2032/05/15"); // Saturday
     })();
 
     const coverageOptimization = (() => {
