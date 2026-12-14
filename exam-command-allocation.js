@@ -107,6 +107,22 @@ const AllocationEngine = {
     // during an allocation run; only same-day occupancy changes.
     const isBaseEligibleForCommittee = (teacher, c) =>
       baseEligibilityByTeacher.get(teacher.id)?.get(c.uid) === true;
+    // Schedule the most constrained committees first. In particular, do not
+    // consume ordinary staff on flexible committees before scarce subjects have
+    // received their seats; science cross-cover remains a last-resort pool.
+    const originalCommitteeOrder = new Map(unlocked.map((committee, index) => [committee.uid, index]));
+    const candidateCounts = new Map(unlocked.map(committee => {
+      const eligible = allTeachers.filter(teacher => isBaseEligibleForCommittee(teacher, committee));
+      const ordinary = eligible.filter(teacher => !isExamCrossScienceFallbackCandidate(teacher, committee));
+      return [committee.uid, { ordinary: ordinary.length, total: eligible.length }];
+    }));
+    unlocked.sort((a, b) => {
+      const aCount = candidateCounts.get(a.uid) || { ordinary: 0, total: 0 };
+      const bCount = candidateCounts.get(b.uid) || { ordinary: 0, total: 0 };
+      return aCount.ordinary - bCount.ordinary ||
+        aCount.total - bCount.total ||
+        originalCommitteeOrder.get(a.uid) - originalCommitteeOrder.get(b.uid);
+    });
     // Named science cross-cover is a controlled fallback: prefer ordinary
     // eligible staff, and use physics/chemistry/biology cross-cover only when
     // the ordinary pool cannot fill this seat. Environmental Science stays blocked.
