@@ -1397,19 +1397,24 @@ const ConstraintValidator = {
     const warnings = [];
     const requiresReview = [];
     const byTeacherDate = {};
+    const missingSecondSeats = [];
 
     committees.forEach(c => {
-      if (!c.inv1 || !c.inv2) {
-        violations.push(`نقص مراقبين في ${c.committeeLabel} (${c.subject})`);
+      if (!c.inv1) {
+        violations.push(`نقص المراقب الأول في ${c.committeeLabel} (${c.subject})`);
         return;
       }
-      if (c.inv1.id === c.inv2.id) {
+      if (!c.inv2) {
+        missingSecondSeats.push({ uid: c.uid, committeeLabel: c.committeeLabel, subject: c.subject, date: c.date });
+        warnings.push(`اللجنة تحتاج استكمال المراقب الثاني: ${c.committeeLabel} (${c.subject}) يوم ${c.date}`);
+      }
+      if (c.inv2 && c.inv1.id === c.inv2.id) {
         violations.push(`تكرار نفس المعلم في ${c.committeeLabel}`);
       }
       const inv1HasKnownNationality = ['عماني', 'وافد'].includes(c.inv1.nat) && c.inv1.nationalityNeedsReview !== true;
-      const inv2HasKnownNationality = ['عماني', 'وافد'].includes(c.inv2.nat) && c.inv2.nationalityNeedsReview !== true;
+      const inv2HasKnownNationality = !!c.inv2 && ['عماني', 'وافد'].includes(c.inv2.nat) && c.inv2.nationalityNeedsReview !== true;
       const isMixedNationality = inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat !== c.inv2.nat;
-      if (inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat === c.inv2.nat) {
+      if (c.inv2 && inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat === c.inv2.nat) {
         const roster = [...state.teachers.omani, ...state.teachers.expat];
         const eligibleCandidates = roster.filter(t =>
           t.id !== c.inv1.id && t.id !== c.inv2.id &&
@@ -1436,12 +1441,12 @@ const ConstraintValidator = {
         } else {
           warnings.push(`اللجنة غير مختلطة لعدم توفر مراقب مؤهل من الفئة المقابلة أو لكونها مقفلة: ${c.committeeLabel}`);
         }
-      } else if (!isMixedNationality) {
+      } else if (c.inv2 && !isMixedNationality) {
         // Unconfirmed nationality is not treated as a different category and
         // must not block a teacher from receiving a fair monitoring assignment.
         warnings.push(`تحتاج جنسية أحد مراقبي اللجنة إلى تأكيد قبل اعتماد اختلاطها: ${c.committeeLabel}`);
       }
-      [c.inv1, c.inv2].forEach(inv => {
+      [c.inv1, c.inv2].filter(Boolean).forEach(inv => {
         if (options.enforceCoreScope === true) {
           if (!teacherServesReleaseStage(inv, c.stageId || c.grade)) {
             violations.push('المعلم ' + inv.name + ' غير مرتبط بالمرحلة ' + (c.grade || c.stageId) + '.');
@@ -1474,7 +1479,7 @@ const ConstraintValidator = {
       }
     });
 
-    return { ok: violations.length === 0, violations, warnings, requiresReview: [...new Set(requiresReview)] };
+    return { ok: violations.length === 0, violations, warnings, missingSecondSeats, hasVacancies: missingSecondSeats.length > 0, complete: missingSecondSeats.length === 0 && violations.length === 0, requiresReview: [...new Set(requiresReview)] };
   }
 };
 
