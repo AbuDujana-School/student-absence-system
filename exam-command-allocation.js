@@ -85,9 +85,14 @@ const AllocationEngine = {
       }
       baseEligibilityByTeacher.set(teacher.id, byCommittee);
     }
+    // Reuse the immutable eligibility matrix in every fairness pass. Subject,
+    // stage, excuse, correction-release and pinned-standby rules do not change
+    // during an allocation run; only same-day occupancy changes.
+    const isBaseEligibleForCommittee = (teacher, c) =>
+      baseEligibilityByTeacher.get(teacher.id)?.get(c.uid) === true;
     const isEligibleForCommittee = (teacher, c, excludeId = null) =>
       teacher.id !== excludeId &&
-      baseEligibilityByTeacher.get(teacher.id)?.get(c.uid) === true &&
+      isBaseEligibleForCommittee(teacher, c) &&
       !hasSameDay(teacherMap[teacher.id], c);
 
     function pickDeterministic(pool, c, excludeId, pairedTeacher = null) {
@@ -261,7 +266,7 @@ const AllocationEngine = {
         const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cLate, lateRole)) continue;
         if (activeDates.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
-        if (!teacherServesReleaseStage(earlyT, cLate.stageId || cLate.grade) || isCoreTeacherUnavailableOnDate(earlyT, cLate.date) || ConstraintValidator.isExcused(earlyT, cLate.date) || ConstraintValidator.isSubjectConflict(earlyT, cLate) || ConstraintValidator.isGradingReleaseDay(earlyT, cLate.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(earlyT.id, cLate.date)) continue;
+        if (!isBaseEligibleForCommittee(earlyT, cLate)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
           const earlyIsInv1 = cEarly.inv1.id === earlyT.id;
@@ -269,7 +274,7 @@ const AllocationEngine = {
           if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
           if (Math.abs(cLate.hours - cEarly.hours) > 0.01) continue;
           if (activeDates.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
-          if (!teacherServesReleaseStage(lateT, cEarly.stageId || cEarly.grade) || isCoreTeacherUnavailableOnDate(lateT, cEarly.date) || ConstraintValidator.isExcused(lateT, cEarly.date) || ConstraintValidator.isSubjectConflict(lateT, cEarly) || ConstraintValidator.isGradingReleaseDay(lateT, cEarly.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(lateT.id, cEarly.date)) continue;
+          if (!isBaseEligibleForCommittee(lateT, cEarly)) continue;
           if (cEarly.inv1.id === lateT.id || cEarly.inv2.id === lateT.id) continue;
           const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = earlyIsInv1;
           const otherForLate = isInv1Late ? cLate.inv2 : cLate.inv1;
@@ -375,18 +380,8 @@ const AllocationEngine = {
 
               if (lowT.slots.some(s => s.uid !== cLow.uid && s.date === cHigh.date) ||
                   highT.slots.some(s => s.uid !== cHigh.uid && s.date === cLow.date)) continue;
-              if (!teacherServesReleaseStage(highT, cLow.stageId || cLow.grade) ||
-                  isCoreTeacherUnavailableOnDate(highT, cLow.date) ||
-                  ConstraintValidator.isExcused(highT, cLow.date) ||
-                  ConstraintValidator.isSubjectConflict(highT, cLow) ||
-                  ConstraintValidator.isGradingReleaseDay(highT, cLow.date, releaseMap) ||
-                  isTeacherPinnedAsStandbyOnDate(highT.id, cLow.date) ||
-                  !teacherServesReleaseStage(lowT, cHigh.stageId || cHigh.grade) ||
-                  isCoreTeacherUnavailableOnDate(lowT, cHigh.date) ||
-                  ConstraintValidator.isExcused(lowT, cHigh.date) ||
-                  ConstraintValidator.isSubjectConflict(lowT, cHigh) ||
-                  ConstraintValidator.isGradingReleaseDay(lowT, cHigh.date, releaseMap) ||
-                  isTeacherPinnedAsStandbyOnDate(lowT.id, cHigh.date)) continue;
+              if (!isBaseEligibleForCommittee(highT, cLow) ||
+                  !isBaseEligibleForCommittee(lowT, cHigh)) continue;
 
               const nextLowHours = lowT.hours - cLow.hours + cHigh.hours;
               const nextHighHours = highT.hours - cHigh.hours + cLow.hours;
