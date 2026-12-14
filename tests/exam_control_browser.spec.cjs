@@ -8086,6 +8086,20 @@ test("current school snapshot (65 anonymized teachers, current release decisions
     const committees = getCoreDistributionCommittees(getActiveCommittees());
     const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
     const plan = window.ExamDistributionEngine.GradingReleasePlanner.plan(committees, roster);
+    const teacherReleaseDays = roster.map(t => {
+      const groupId = getTeacherGradingReleaseGroupId(t);
+      const subjectKeys = getTeacherGradingReleaseSubjectKeys(t).map(normalizeTeacherExamSubject);
+      const rows = (plan.scheduleRows || []).filter(row =>
+        row.status === "released" && row.groupId === groupId &&
+        teacherServesReleaseStage(t, row.stageId) &&
+        (row.subjectMatchKeys || []).some(key => subjectKeys.includes(normalizeTeacherExamSubject(key)))
+      );
+      const dates = [...new Set(rows.map(row => row.releaseDate).filter(Boolean))].sort();
+      return {name:t.name,subject:t.subject,nat:t.nat,group:groupId||t.directoryGroup||"غير مصنف",releaseDays:dates.length,dates};
+    });
+    const releaseDistribution = teacherReleaseDays.reduce((out,t) => {
+      const key=String(t.releaseDays); out[key]=(out[key]||0)+1; return out;
+    }, {});
     return {
       unresolved: (plan.unresolved || []).map(item => ({
         stageId: item.stageId, examId: item.examId, groupLabel: item.groupLabel,
@@ -8094,7 +8108,15 @@ test("current school snapshot (65 anonymized teachers, current release decisions
       invalidRows: (plan.scheduleRows || []).filter(item => item.status === "invalid").map(item => ({
         stage: item.stageLabel, subject: item.subjectLabel, group: item.groupLabel,
         examDate: item.examDate, releaseDate: item.releaseDate, statusLabel: item.statusLabel
-      }))
+      })),
+      releaseDistribution,
+      zeroReleaseTeachers: teacherReleaseDays.filter(t=>t.releaseDays===0),
+      teacherReleaseDays,
+      grade12: {
+        examRows:(state.examSchedule||[]).filter(row=>row.stageId==="grade12").map(row=>({id:row.id,date:row.date,subject:row.subject})),
+        dedicatedTeacherCount:(state.grade12DedicatedTeacherIds||[]).length,
+        assignedCommitteeCount:(Array.isArray(state.assignments)?state.assignments.filter(isGrade12CommitteeRecord).length:0)
+      }
     };
   });
   console.log("CURRENT_SCHOOL_RELEASE_AUDIT " + JSON.stringify(currentReleaseAudit));
