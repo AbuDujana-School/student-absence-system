@@ -840,7 +840,7 @@ test("print gate calculation separates hard blockers from roster and report-spec
 
 
 test("manual monitor assignment can complete the committee plan with a reserve warning; only reserve-bearing prints are blocked", async ({ page }) => {
-  const teachers = Array.from({ length: 5 }, (_, index) => ({
+  const teachers = Array.from({ length: 4 }, (_, index) => ({
     id: "manual-reserve-teacher-" + (index + 1),
     name: "مراقب يدوي " + (index + 1),
     nat: index % 2 ? "وافد" : "عماني",
@@ -3176,8 +3176,8 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).not.toContain("totalT < peak * 2 + 3");
   expect(code).not.toContain("state.teachers.omani.length < peak");
   expect(code).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
-  expect(code).toContain("// Workload, rest and spreading always outrank nationality composition.");
-  expect(code).toContain("// Only break an otherwise equal fairness tie in favor of a confirmed mixed pair.");
+  expect(code).toContain("// Prefer an opposite confirmed nationality for the second seat whenever one is eligible.");
+  expect(code).toContain("// If no opposite category is available, fall back to workload, rest and spreading.");
   expect(code).not.toContain("const oppositeNationalityPool = nationality =>");
   expect(code).toContain("const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;");
   expect(code).toContain("const targetHours = averageWorkHours * progress;");
@@ -4532,21 +4532,35 @@ test("multi-day standby prefers each day's subject teachers while respecting exc
   }
 });
 
-test("duplicate teacher IDs cannot inflate the eligible standby count for two active stages", async ({ page }) => {
-  const teachers = [
-    { id: "monitor-1", name: "مراقب واحد", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-    { id: "monitor-2", name: "مراقب اثنان", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-    { id: "monitor-3", name: "مراقب ثلاثة", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
-    { id: "monitor-4", name: "مراقب أربعة", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+test("duplicate teacher IDs cannot inflate the two-reserve quota for eight committees", async ({ page }) => {
+  const teachers = Array.from({ length: 16 }, (_, index) => ({
+    id: "monitor-" + (index + 1),
+    name: "مراقب " + (index + 1),
+    nat: index % 2 ? "وافد" : "عماني",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: []
+  }));
+  teachers.push(
     { id: "z-duplicate", name: "احتياط مكرر 1", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
     { id: "z-duplicate", name: "احتياط مكرر 2", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }
-  ];
+  );
+  const lockedCommittees = {};
+  for (let index = 0; index < 8; index++) {
+    const stage = index < 4 ? "grade9" : "grade10";
+    const number = index < 4 ? index + 1 : index + 3;
+    const examId = stage === "grade9" ? "standby-duplicate-grade9" : "standby-duplicate-grade10";
+    lockedCommittees[examId + "_c" + number] = {
+      inv1Id: "monitor-" + (index * 2 + 1),
+      inv2Id: "monitor-" + (index * 2 + 2)
+    };
+  }
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
     schemaVersion: 6,
     examStages: [
-      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
-      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [7], sortOrder: 10, tone: "grade10" }
+      { id: "grade9", label: "تاسع", sections: 4, committeeNumbers: [1, 2, 3, 4], sortOrder: 9, tone: "grade9" },
+      { id: "grade10", label: "عاشر", sections: 4, committeeNumbers: [7, 8, 9, 10], sortOrder: 10, tone: "grade10" }
     ],
     examSchedule: [
       {
@@ -4562,10 +4576,7 @@ test("duplicate teacher IDs cannot inflate the eligible standby count for two ac
     ],
     g11Selection: {},
     g11CommitteeSubjects: {},
-    lockedCommittees: {
-      "standby-duplicate-grade9_c1": { inv1Id: "monitor-1", inv2Id: "monitor-2" },
-      "standby-duplicate-grade10_c7": { inv1Id: "monitor-3", inv2Id: "monitor-4" }
-    },
+    lockedCommittees,
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
@@ -4575,12 +4586,10 @@ test("duplicate teacher IDs cannot inflate the eligible standby count for two ac
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-
   await runDistributionThroughManager(page);
   await expect(page.locator("#toast-container")).toContainText("المطلوب 2 احتياط");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
-
 
 function buildStagePeriodAndEarlyFinishPayload() {
   const teachers = Array.from({ length: 18 }, (_, index) => ({
@@ -4642,9 +4651,9 @@ test("standby follows the active stages in each period after grades nine and ten
 
   const sunday = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   const monday = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
-  await expect(sunday).toContainText("الاحتياط (4 / 4)");
+  await expect(sunday).toContainText("الاحتياط (2 / 2)");
   await expect(sunday).toContainText("الفترة الأولى");
-  await expect(sunday).toContainText("3 / 3 احتياط");
+  await expect(sunday).toContainText("1 / 1 احتياط");
   await expect(sunday).toContainText("الفترة الثانية");
   await expect(sunday).toContainText("1 / 1 احتياط");
   await expect(monday).toContainText("1 لجنة");
@@ -6477,7 +6486,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v107'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v110'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
