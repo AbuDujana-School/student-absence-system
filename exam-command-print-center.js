@@ -2,6 +2,7 @@
   'use strict';
 
   var SCHOOL = 'مدرسة أبو دجانة الأنصاري للبنين (9-12)';
+  var TERM = '';
   function termLabel() {
     var subtitle = val(document.getElementById('exam-command-subtitle') && document.getElementById('exam-command-subtitle').textContent);
     var prefix = 'مدرسة أبو دجانة الأنصاري';
@@ -116,8 +117,8 @@
     var result = Array.from(people.values());
     if (coreOnly && typeof getCoreDistributionTeacherRoster === 'function') {
       var allowed = new Set(getCoreDistributionTeacherRoster(result.map(function (x) { return x.source; }))
-        .map(function (x) { return val(x.id); }));
-      result = result.filter(function (x) { return allowed.has(x.id); });
+        .map(function (x) { return val(x.id) || 'name:' + val(x.name).replace(/\\s+/g,' '); }));
+      result = result.filter(function (x) { return allowed.has(x.id || 'name:' + x.name); });
     }
     return result;
   }
