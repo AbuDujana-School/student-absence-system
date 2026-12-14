@@ -128,6 +128,10 @@ const AllocationEngine = {
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
       !hasSameDay(teacherMap[teacher.id], c);
+    const pairMixScore = (teacher, partner) =>
+      hasKnownNationality(teacher) && hasKnownNationality(partner) && teacher.nat !== partner.nat ? 1 : 0;
+    const preservesPairMix = (oldTeacher, newTeacher, partner) =>
+      pairMixScore(newTeacher, partner) >= pairMixScore(oldTeacher, partner);
     const diagnoseNoCandidate = (committee, excludeId = null) => {
       const staticEligible = allTeachers.filter(t => isBaseEligibleForCommittee(t, committee));
       const assignedToday = staticEligible.filter(t => hasSameDay(teacherMap[t.id], committee));
@@ -306,7 +310,9 @@ const AllocationEngine = {
 
         // Never remove a teacher's final monitoring assignment during a fairness transfer.
         // Retained teachers must remain represented in the final monitoring roster.
-        if (maxT.slots.length > 1 && !hasSameDay(minT, cMax) && (maxT.hours - minT.hours > cMax.hours - 0.01)) {
+        if (maxT.slots.length > 1 && !hasSameDay(minT, cMax) &&
+            preservesPairMix(maxT, minT, otherPartner) &&
+            (maxT.hours - minT.hours > cMax.hours - 0.01)) {
           maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
           minT.slots.push(cMax);
           if (isInv1Max) cMax.inv1 = { ...minT };
@@ -328,6 +334,9 @@ const AllocationEngine = {
           const maxFreeForMin = !maxT.slots.some(s => s.uid !== cMax.uid && s.date === cMin.date);
           const minFreeForMax = !minT.slots.some(s => s.uid !== cMin.uid && s.date === cMax.date);
           if (!maxFreeForMin || !minFreeForMax) continue;
+          const mixedBefore = pairMixScore(maxT, otherForMax) + pairMixScore(minT, otherForMin);
+          const mixedAfter = pairMixScore(minT, otherForMax) + pairMixScore(maxT, otherForMin);
+          if (mixedAfter < mixedBefore) continue;
 
           if (Math.abs((maxT.hours - cMax.hours + cMin.hours) - (minT.hours - cMin.hours + cMax.hours)) < Math.abs(maxT.hours - minT.hours)) {
             maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
@@ -373,6 +382,9 @@ const AllocationEngine = {
           const otherForEarly = isInv1Early ? cEarly.inv2 : cEarly.inv1;
           if (earlyT.slots.some(x => x.uid !== cEarly.uid && x.date === cLate.date)) continue;
           if (lateT.slots.some(x => x.uid !== cLate.uid && x.date === cEarly.date)) continue;
+          const mixedBefore = pairMixScore(lateT, otherForLate) + pairMixScore(earlyT, otherForEarly);
+          const mixedAfter = pairMixScore(earlyT, otherForLate) + pairMixScore(lateT, otherForEarly);
+          if (mixedAfter < mixedBefore) continue;
 
           earlyT.slots = earlyT.slots.filter(x => x.uid !== cEarly.uid);
           lateT.slots = lateT.slots.filter(x => x.uid !== cLate.uid);
@@ -479,6 +491,11 @@ const AllocationEngine = {
                   highT.slots.some(s => s.uid !== cHigh.uid && s.date === cLow.date)) continue;
               if (!isBaseEligibleForCommittee(highT, cLow) ||
                   !isBaseEligibleForCommittee(lowT, cHigh)) continue;
+              const otherForLow = lowRole === 'inv1' ? cLow.inv2 : cLow.inv1;
+              const otherForHigh = highRole === 'inv1' ? cHigh.inv2 : cHigh.inv1;
+              const mixedBefore = pairMixScore(lowT, otherForLow) + pairMixScore(highT, otherForHigh);
+              const mixedAfter = pairMixScore(highT, otherForLow) + pairMixScore(lowT, otherForHigh);
+              if (mixedAfter < mixedBefore) continue;
 
               const nextLowHours = lowT.hours - cLow.hours + cHigh.hours;
               const nextHighHours = highT.hours - cHigh.hours + cLow.hours;
