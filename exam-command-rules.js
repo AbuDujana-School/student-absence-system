@@ -551,7 +551,14 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
     });
     additionalByDate[date]=[...dateAdditional.values()];
   });
-  return { byPeriod, byDate, requirementByDate, shortages, additionalByPeriod, additionalByDate, ok:shortages.length===0 };
+  return {
+    byPeriod, byDate, requirementByDate, shortages, additionalByPeriod, additionalByDate,
+    // Keep strict completeness separate from operational acceptability. A numeric
+    // reserve shortage (including zero available) is a warning, not a committee
+    // allocation blocker; invalid or conflicting manual reserve pins remain blocking.
+    ok: shortages.length === 0,
+    acceptable: shortages.every(item => !(item.issues || []).length)
+  };
 }
 
 function computePeakDailyCommitteeCount(committees) {
@@ -661,6 +668,89 @@ function teacherServesReleaseStage(teacherObj, stageId) {
     return !!match && aliases.has(match[1]);
   });
 }
+// School correction releases may be scheduled only on working days (Sunday–Thursday).
+// The returned offset is the number of working days after the exam; weekends are not counted.
+function getSchoolWorkingDayOffset(examDate, releaseDate) {
+  const parse = value => {
+    const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(String(value || '').trim().replace(/-/g, '/'));
+    if (!match) return null;
+    const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+    const stamp = Date.UTC(year, month - 1, day);
+    const parsed = new Date(stamp);
+    return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 &&
+      parsed.getUTCDate() === day ? stamp : null;
+  };
+  const start = parse(examDate);
+  const end = parse(releaseDate);
+  if (start === null || end === null || end <= start) return null;
+  const endDay = new Date(end).getUTCDay();
+  if (endDay === 5 || endDay === 6) return null;
+  let offset = 0;
+  for (let stamp = start + 86400000; stamp <= end; stamp += 86400000) {
+    const weekday = new Date(stamp).getUTCDay();
+    if (weekday >= 0 && weekday <= 4) offset++;
+  }
+  return offset;
+}
+
+function getSchoolWorkingDayDate(examDate, offset = 3) {
+  const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(String(examDate || '').trim().replace(/-/g, '/'));
+  if (!match || !Number.isInteger(Number(offset)) || Number(offset) < 1 || Number(offset) > 10) return '';
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  const start = Date.UTC(year, month - 1, day);
+  const parsed = new Date(start);
+  if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 ||
+      parsed.getUTCDate() !== day) return '';
+  let remaining = Number(offset);
+  for (let stamp = start + 86400000; remaining > 0; stamp += 86400000) {
+    const weekday = new Date(stamp).getUTCDay();
+    if (weekday >= 0 && weekday <= 4) remaining--;
+    if (remaining === 0) {
+      const result = new Date(stamp);
+      return [result.getUTCFullYear(), String(result.getUTCMonth() + 1).padStart(2, '0'),
+        String(result.getUTCDate()).padStart(2, '0')].join('-');
+    }
+  }
+  return '';
+}
+
+function getCorrectionReleasePolicy(stageId, groupId, subjectMatchKeys, scheduleSource = state.examSchedule) {
+  const stage = String(stageId || '').trim();
+  const keys = [...new Set((Array.isArray(subjectMatchKeys) ? subjectMatchKeys : [])
+    .map(value => normalizeTeacherExamSubject(value).replace(/\s+/g, ' ').trim())
+    .filter(Boolean))];
+  const noRelease = (reason) => ({ mode: 'fixed-none', reason });
+  if (groupId === 'activities-arts') return noRelease('الفنون التشكيلية لا تُفرّغ للتصحيح');
+  if (groupId === 'activities-it') return noRelease('تقنية المعلومات لا تُفرّغ للتصحيح');
+  if (groupId === 'science-biology' && stage === 'grade11') {
+    return noRelease('معلمو الأحياء لا يُفرّغون للصف الحادي عشر');
+  }
+  const protectedSocialSubjects = new Set(['التاريخ', 'الجغرافيا', 'الجغرافيا الاقتصادية', 'الحضارة الإسلامية']);
+  if (groupId === 'social' && keys.some(value => protectedSocialSubjects.has(value))) {
+    return noRelease('التاريخ والجغرافيا لا يُفرّغان للتصحيح');
+  }
+  if (groupId === 'science-biology' && ['grade9', 'grade10'].includes(stage) &&
+      keys.some(value => value === 'الأحياء' || value === 'العلوم البيئية')) {
+    const chemistryExam = (Array.isArray(scheduleSource) ? scheduleSource : []).find(exam => {
+      if (String(exam?.stageId || '') !== stage) return false;
+      const chemistryKeys = [
+        ...(Array.isArray(exam?.subjKeys) ? exam.subjKeys : []),
+        exam?.subject || ''
+      ].map(value => normalizeTeacherExamSubject(value));
+      return chemistryKeys.includes('الكيمياء');
+    });
+    const chemistryDate = String(chemistryExam?.date || '').trim().replace(/-/g, '/');
+    return {
+      mode: 'fixed-release',
+      date: chemistryDate,
+      reason: chemistryDate
+        ? 'يُفرّغ معلمو الأحياء للصفين التاسع والعاشر في يوم اختبار الكيمياء للمرحلة نفسها'
+        : 'لم يُعثر على تاريخ اختبار الكيمياء لهذه المرحلة'
+    };
+  }
+  return { mode: 'manual', reason: '' };
+}
+
 const EXAM_GRADING_RELEASE_GROUP_META = {
   'science-physics': {
     label: 'معلمو الفيزياء',
@@ -888,7 +978,14 @@ const ConstraintValidator = {
     const decisions = state.gradingReleaseDecisions && typeof state.gradingReleaseDecisions === 'object'
       ? state.gradingReleaseDecisions : {};
     const normalizeKey = value => normalizeTeacherExamSubject(value).replace(/\s+/g, ' ').trim();
-    const validExamDate = value => /^\d{4}\/\d{2}\/\d{2}$/.test(String(value || ''));
+    const validExamDate = value => {
+      const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(String(value || '').trim());
+      if (!match) return false;
+      const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+      const parsed = new Date(Date.UTC(year, month - 1, day));
+      return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 &&
+        parsed.getUTCDate() === day;
+    };
     const addToken = (date, groupId, stageId, subjectKey) => {
       if (!releaseMap[date]) releaseMap[date] = new Set();
       releaseMap[date].add('__release__:' + groupId + '|' + stageId + '|' + subjectKey);
@@ -935,12 +1032,26 @@ const ConstraintValidator = {
         groups.forEach(group => {
           const key = JSON.stringify([event.stageId, event.examId, subjectKey, group.groupId]);
           const decision = decisions[key] && typeof decisions[key] === 'object' ? decisions[key] : null;
-          const decisionStatus = decision?.status === 'release' || decision?.status === 'none'
-            ? decision.status : 'pending';
-          const selectedDate = decisionStatus === 'release'
-            ? String(decision.date || '').trim().replace(/-/g, '/') : '';
+          const policySchedule = [...examRows.values()].map(row => row.exam || row.records[0]).filter(Boolean);
+          const policy = getCorrectionReleasePolicy(event.stageId, group.groupId, subjectMatchKeys, policySchedule);
+          const decisionStatus = policy.mode === 'fixed-none' ? 'none'
+            : (policy.mode === 'fixed-release' ? 'release'
+              : (decision?.status === 'release' || decision?.status === 'none' ? decision.status : 'pending'));
+          const selectedDate = policy.mode === 'fixed-release'
+            ? String(policy.date || '')
+            : (decisionStatus === 'release' ? String(decision.date || '').trim().replace(/-/g, '/') : '');
+          const workingDayOffset = policy.mode === 'manual'
+            ? getSchoolWorkingDayOffset(event.examDate, selectedDate) : null;
           const dateIsValid = decisionStatus !== 'release' ||
-            (validExamDate(event.examDate) && validExamDate(selectedDate) && selectedDate > event.examDate);
+            (policy.mode === 'fixed-release'
+              ? validExamDate(selectedDate) && (() => {
+                  const day = new Date(Date.UTC(...selectedDate.split('/').map((part, index) =>
+                    Number(part) - (index === 1 ? 1 : 0)
+                  ))).getUTCDay();
+                  return day >= 0 && day <= 4;
+                })()
+              : validExamDate(event.examDate) && validExamDate(selectedDate) &&
+                Number.isInteger(workingDayOffset) && workingDayOffset >= 1 && workingDayOffset <= 4);
           const teacherCount = roster.filter(teacher => {
             if (getTeacherGradingReleaseGroupId(teacher) !== group.groupId) return false;
             if (!teacherServesReleaseStage(teacher, event.stageId)) return false;
@@ -951,16 +1062,23 @@ const ConstraintValidator = {
           let status = decisionStatus;
           let statusLabel = 'لم يحدد المدير قرار التفريغ';
           let releaseDateLabel = '—';
-          if (decisionStatus === 'none') {
+          if (policy.mode === 'fixed-none') {
+            status = 'none';
+            statusLabel = 'لا تفريغ — سياسة ثابتة: ' + policy.reason;
+          } else if (decisionStatus === 'none') {
             statusLabel = 'لا تفريغ — حسب قرار المدير';
           } else if (decisionStatus === 'release' && dateIsValid) {
             status = 'released';
-            statusLabel = 'تفريغ معتمد في التاريخ المحدد';
+            statusLabel = policy.mode === 'fixed-release'
+              ? policy.reason
+              : 'تفريغ معتمد بعد ' + workingDayOffset + ' أيام عمل';
             releaseDateLabel = selectedDate;
             subjectMatchKeys.forEach(matchKey => addToken(selectedDate, group.groupId, event.stageId, matchKey));
           } else if (decisionStatus === 'release') {
             status = 'invalid';
-            statusLabel = 'تاريخ التفريغ يجب أن يكون بعد تاريخ الاختبار وبصيغة صحيحة';
+            statusLabel = policy.mode === 'fixed-release'
+              ? policy.reason
+              : 'تاريخ التفريغ يجب أن يكون بعد الاختبار بثلاثة أيام عمل كاملة (الأحد إلى الخميس)';
             unresolved.push({
               key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
               date: event.examDate, groupLabel: group.groupLabel, reason: statusLabel
@@ -968,6 +1086,8 @@ const ConstraintValidator = {
           }
 
           const examDateLabel = (event.examDay ? event.examDay + ' ' : '') + event.examDate;
+          const recommendedReleaseDate = policy.mode === 'manual' && validExamDate(event.examDate)
+            ? getSchoolWorkingDayDate(event.examDate, 3).replace(/-/g, '/') : '';
           scheduleRows.push({
             key,
             stageId: event.stageId,
@@ -985,15 +1105,238 @@ const ConstraintValidator = {
             examLabel: subjectLabel,
             examDate: event.examDate,
             examDateLabel,
+            recommendedReleaseDate,
             releaseDate: status === 'released' ? selectedDate : null,
             releaseDateLabel,
             teacherCount,
             status,
-            statusLabel
+            statusLabel,
+            policyLocked: policy.mode !== 'manual',
+            policyReason: policy.reason || ''
           });
         });
       });
     });
+
+
+    // Recommend correction-release dates against the real 9–11 committee and
+    // standby demand. This is advisory only: releaseMap above still reflects
+    // the General Admin's saved decisions and is never silently overwritten.
+    const hasManualStandbyPins = Object.values(state.standbyManualByPeriod || {})
+      .some(ids => Array.isArray(ids) && ids.length > 0);
+    const hasManualCommitteeLocks = Object.keys(state.lockedCommittees || {}).length > 0;
+    const mayOptimizeRecommendations = Array.isArray(teacherRoster) && roster.length > 0 &&
+      source.length > 0 && (state.assignments == null || state.distributionDirty === true) &&
+      !hasManualStandbyPins && !hasManualCommitteeLocks;
+
+    if (mayOptimizeRecommendations) {
+      const manualRows = scheduleRows.filter(row => {
+        if (row.policyLocked || !validExamDate(row.examDate) || Number(row.teacherCount || 0) <= 0) return false;
+        const saved = decisions[String(row.key)];
+        return saved?.status !== 'none';
+      });
+      const fixedRows = scheduleRows.filter(row =>
+        row.policyLocked && row.status === 'released' && validExamDate(row.releaseDate)
+      );
+      const offsets = new Map(manualRows.map(row => [String(row.key), 3]));
+      const workingDate = (row, offset) =>
+        getSchoolWorkingDayDate(row.examDate, offset).replace(/-/g, '/');
+
+      const buildRecommendationMap = plan => {
+        const map = {};
+        const add = (date, row) => {
+          if (!date) return;
+          if (!map[date]) map[date] = new Set();
+          (row.subjectMatchKeys || []).forEach(subjectKey => {
+            const normalized = normalizeKey(subjectKey);
+            if (normalized) map[date].add('__release__:' + row.groupId + '|' + row.stageId + '|' + normalized);
+          });
+        };
+        fixedRows.forEach(row => add(row.releaseDate, row));
+        manualRows.forEach(row => add(workingDate(row, plan.get(String(row.key)) || 3), row));
+        return map;
+      };
+
+      const evaluateRecommendationMap = (map, plan) => {
+        const releaseTeacherIdsByDate = new Map();
+        const recordReleaseLoad = (row, date) => {
+          if (!date) return;
+          if (!releaseTeacherIdsByDate.has(date)) releaseTeacherIdsByDate.set(date, new Set());
+          const releasedIds = releaseTeacherIdsByDate.get(date);
+          roster.forEach(teacher => {
+            if (getTeacherGradingReleaseGroupId(teacher) !== row.groupId ||
+                !teacherServesReleaseStage(teacher, row.stageId)) return;
+            const teacherKeys = getTeacherGradingReleaseSubjectKeys(teacher).map(normalizeKey);
+            if ((row.subjectMatchKeys || []).some(subjectKey => teacherKeys.includes(normalizeKey(subjectKey)))) {
+              releasedIds.add(String(teacher.id));
+            }
+          });
+        };
+        fixedRows.forEach(row => recordReleaseLoad(row, row.releaseDate));
+        manualRows.forEach(row => recordReleaseLoad(row, workingDate(row, plan.get(String(row.key)) || 3)));
+        const releaseLoadValues = [...releaseTeacherIdsByDate.values()].map(ids => ids.size);
+        const correctionLoadBalance = releaseLoadValues.reduce((sum, count) => sum + count * count, 0);
+        const maximumCorrectionLoad = releaseLoadValues.length ? Math.max(...releaseLoadValues) : 0;
+
+        const workingCommittees = source.map(item => ({ ...item, inv1: null, inv2: null }));
+        const statById = new Map(roster.map(teacher => [String(teacher.id), {
+          ...teacher,
+          hours: 0,
+          daysSet: new Set(),
+          maxDayIdx: -1,
+          afternoonCount: 0,
+          standbyDates: [],
+          standbyPeriods: [],
+          slots: []
+        }]));
+        let missingMonitors = 0;
+
+        const examDates = [...new Set(workingCommittees.map(item => String(item.date || '')))]
+          .filter(Boolean).sort();
+        const dayIndex = new Map(examDates.map((date, index) => [date, index]));
+
+        for (const date of examDates) {
+          const dayCommittees = workingCommittees.filter(item => String(item.date || '') === date);
+          const eligibleByCommittee = dayCommittees.map(committee =>
+            roster.filter(teacher =>
+              teacherServesReleaseStage(teacher, committee.stageId || committee.grade) &&
+              !isCoreTeacherUnavailableOnDate(teacher, date) &&
+              !ConstraintValidator.isExcused(teacher, date) &&
+              !ConstraintValidator.isSubjectConflict(teacher, committee) &&
+              !ConstraintValidator.isGradingReleaseDay(teacher, date, map) &&
+              !isTeacherPinnedAsStandbyOnDate(teacher.id, date)
+            )
+          );
+
+          // Maximum bipartite matching: one person can occupy only one seat
+          // on a date; each committee contributes exactly two seats.
+          const seatCount = dayCommittees.length * 2;
+          const seatOwner = Array(seatCount).fill(-1);
+          const teacherSeat = Array(roster.length).fill(-1);
+          const eligibleIdSets = eligibleByCommittee.map(list =>
+            new Set(list.map(item => String(item.id)))
+          );
+          const eligibleMatrix = roster.map(teacher =>
+            eligibleIdSets.map(ids => ids.has(String(teacher.id)))
+          );
+          const order = roster.map((teacher, index) => index).sort((a, b) =>
+            eligibleMatrix[a].filter(Boolean).length - eligibleMatrix[b].filter(Boolean).length ||
+            String(roster[a].id).localeCompare(String(roster[b].id))
+          );
+          const augment = (teacherIndex, seenSeats) => {
+            for (let seat = 0; seat < seatCount; seat++) {
+              const committeeIndex = Math.floor(seat / 2);
+              if (!eligibleMatrix[teacherIndex][committeeIndex] || seenSeats.has(seat)) continue;
+              seenSeats.add(seat);
+              const currentOwner = seatOwner[seat];
+              if (currentOwner < 0 || augment(currentOwner, seenSeats)) {
+                seatOwner[seat] = teacherIndex;
+                teacherSeat[teacherIndex] = seat;
+                return true;
+              }
+            }
+            return false;
+          };
+          let matched = 0;
+          order.forEach(index => {
+            // An earlier augmenting path may already have assigned this teacher.
+            // Never start a second root search for an already-matched teacher.
+            if (teacherSeat[index] >= 0) return;
+            if (augment(index, new Set())) matched++;
+          });
+          missingMonitors += Math.max(0, seatCount - matched);
+
+          seatOwner.forEach((teacherIndex, seat) => {
+            if (teacherIndex < 0) return;
+            const committeeIndex = Math.floor(seat / 2);
+            const committee = dayCommittees[committeeIndex];
+            const originalIndex = workingCommittees.findIndex(item => item.uid === committee.uid);
+            const teacher = roster[teacherIndex];
+            const assignment = { id: teacher.id, name: teacher.name, nat: teacher.nat, subject: teacher.subject };
+            if (seat % 2 === 0) workingCommittees[originalIndex].inv1 = assignment;
+            else workingCommittees[originalIndex].inv2 = assignment;
+
+            const stats = statById.get(String(teacher.id));
+            if (stats) {
+              stats.hours += Number(committee.hours) || 0;
+              stats.daysSet.add(date);
+              stats.maxDayIdx = Math.max(stats.maxDayIdx, dayIndex.get(date) ?? -1);
+              if ((Number(committee.startMin) || 0) >= 600) stats.afternoonCount++;
+              stats.slots.push(workingCommittees[originalIndex]);
+            }
+          });
+        }
+
+        const standby = buildStandbyPlan(workingCommittees, [...statById.values()], map);
+        const standbyMissing = (standby.shortages || []).reduce((sum, item) =>
+          sum + Math.max(0, Number(item.missing) || 0), 0);
+        const standbyIssues = (standby.shortages || []).reduce((sum, item) =>
+          sum + (Array.isArray(item.issues) ? item.issues.length : 0), 0);
+        return {
+          score: missingMonitors * 1000000 + standbyMissing * 10000 + standbyIssues * 1000,
+          correctionLoadBalance,
+          maximumCorrectionLoad,
+          missingMonitors,
+          standbyMissing,
+          standbyIssues
+        };
+      };
+
+      let current = evaluateRecommendationMap(buildRecommendationMap(offsets), offsets);
+      let iterations = 0;
+      const maximumIterations = Math.max(1, manualRows.length * 4);
+      const isBetterPlan = (candidate, baseline) =>
+        candidate.score < baseline.score ||
+        (candidate.score === baseline.score &&
+          (candidate.correctionLoadBalance < baseline.correctionLoadBalance ||
+            (candidate.correctionLoadBalance === baseline.correctionLoadBalance &&
+              candidate.maximumCorrectionLoad < baseline.maximumCorrectionLoad)));
+      while (iterations < maximumIterations) {
+        iterations++;
+        let best = null;
+        for (const row of manualRows) {
+          const key = String(row.key);
+          const currentOffset = offsets.get(key) || 3;
+          for (const candidateOffset of [4, 2, 1]) {
+            if (candidateOffset === currentOffset) continue;
+            const candidateOffsets = new Map(offsets);
+            candidateOffsets.set(key, candidateOffset);
+            const metrics = evaluateRecommendationMap(buildRecommendationMap(candidateOffsets), candidateOffsets);
+            const preference = candidateOffset === 4 ? 0 : candidateOffset === 2 ? 1 : 2;
+            if (isBetterPlan(metrics, current) &&
+                (!best || isBetterPlan(metrics, best.metrics) ||
+                  (!isBetterPlan(best.metrics, metrics) && preference < best.preference))) {
+              best = { key, candidateOffset, metrics, preference };
+            }
+          }
+        }
+        if (!best) break;
+        offsets.set(best.key, best.candidateOffset);
+        current = best.metrics;
+      }
+
+      manualRows.forEach(row => {
+        const offset = offsets.get(String(row.key)) || 3;
+        const date = workingDate(row, offset);
+        row.recommendedReleaseOffset = offset;
+        row.recommendedReleaseDate = date;
+        row.recommendationReason = offset === 3
+          ? 'الموعد الأساسي بعد ثلاثة أيام عمل'
+          : 'اقتراح ترحيل التفريغ إلى اليوم ' + (offset === 4 ? 'الرابع' : offset === 2 ? 'الثاني' : 'الأول') +
+            ' لتأمين التغطية؛ التاريخ المقترح ' + date;
+        if (current.score > 0) {
+          row.recommendationWarning = 'بقي نقص تقديري بعد اختبار أفضل المواعيد: ' +
+            current.missingMonitors + ' مقعد مراقبة و' + current.standbyMissing + ' احتياط.';
+        }
+      });
+    } else {
+      scheduleRows.forEach(row => {
+        if (row.policyLocked || !validExamDate(row.examDate)) return;
+        row.recommendedReleaseOffset = 3;
+        row.recommendedReleaseDate = getSchoolWorkingDayDate(row.examDate, 3).replace(/-/g, '/');
+        row.recommendationReason = 'الموعد الأساسي بعد ثلاثة أيام عمل؛ لم يُجرَ تحسين آلي بسبب وجود تثبيتات يدوية أو توزيع محفوظ.';
+      });
+    }
 
     const stageOrder = new Map((state.examStages || []).map((stage, index) => [
       String(stage.id), Number.isFinite(Number(stage.sortOrder)) ? Number(stage.sortOrder) : index

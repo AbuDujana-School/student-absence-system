@@ -156,8 +156,16 @@ assert.match(html, /container\.innerHTML = stagePrintSections/, 'Stage print mod
 assert.doesNotMatch(html, /container\.innerHTML = sec9 \+ sec10 \+ sec11/, 'Stage print mode must not be limited to the original three grades');
 assert.match(html, /hideMeta: true/, 'Daily reports must omit distribution version and extraction timestamp');
 assert.match(html, /daily-observer-second \{ border-top:1px dashed/, 'The second observer must be separated by a dashed line');
-assert.match(html, /function checkPrintAllowed\(action = 'preview', selectedDates = null\)[\s\S]*?getPrintGateResults\(state, gateContext\)[\s\S]*?gate\.blocking === true/, 'Printing must retain the report-aware stale-plan and blocking-gate guards');
-assert.match(html, /state\.distributionDirty !== true/, 'Print freshness must reject edits made after the last approved allocation or manual plan');
+assert.match(html, /function checkPrintAllowed\(\)\s*\{[\s\S]*?return true;\s*\}/, 'Printing must remain unconditionally available regardless of readiness or stale-plan status');
+assert.match(html, /function getPrintGateResults\(\)\s*\{[\s\S]*?return \[\];/, 'Legacy print-gate API must return no blocking gates');
+const printAllowedStart = html.indexOf('function checkPrintAllowed()');
+const printAllowedEnd = html.indexOf('function executePrint(', printAllowedStart);
+const printAllowedSource = html.slice(printAllowedStart, printAllowedEnd);
+assert.ok(printAllowedStart >= 0 && printAllowedEnd > printAllowedStart &&
+  printAllowedSource.includes('return true;') &&
+  !printAllowedSource.includes('gate.blocking') &&
+  !printAllowedSource.includes('return false;'),
+  'The print action guard itself must never block report opening or printing');
 assert.match(html, /function executePrint\(mode, dailyDate = null\)/, 'Existing non-daily and timeline print actions must remain available');
 assert.ok(html.includes('<col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%">'), 'Daily sheet must keep the subject column compact and observers wide');
 assert.match(html, /direction:ltr; unicode-bidi:isolate/, 'Class code must preserve the grade-first visual order in RTL content');
@@ -240,9 +248,9 @@ assert.ok(html.includes('data-row-name='), 'Imported teacher names must be edita
 assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be reviewable');
 assert.ok(html.includes("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];"), 'Every retained teacher must enter the workload fairness pool, including provisionally unclassified names');
 assert.ok(html.includes('function computeDailyStaffRequirement(committees)'), 'Staffing needs must be derived from all active committees and distinct stages in each period');
-assert.ok(html.includes('const minimumDailyStaff = dailyRequirement.peak'), 'The busiest day must have two unique monitors per committee plus the committee-count standby quota for every active period');
+assert.ok(html.includes('const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>') && html.includes('Number(item.committeeCount || 0) * 2') && html.includes('Reserve targets are intentionally excluded from the hard roster check.'), 'The hard roster check must require two unique monitors per committee and must exclude the standby quota');
 assert.ok(html.includes('Coverage pass: if the roster is smaller than the available monitor slots'), 'Every retained teacher must receive a first assignment when enough committee slots exist');
-assert.ok(html.includes('تنبيه عدالة: يوجد معلم بلا تكليف مراقبة') && html.includes("id: 'roster'") && html.includes('blocking: false'), 'An unassigned teacher must remain a non-blocking fairness warning');
+assert.ok(html.includes('if (unassignedCount) notices.push(unassignedCount + \' معلم لم يحصل على تكليف مراقبة بعد\')') && html.includes('reviewNote.textContent = notices.length ? notices.join'), 'Unassigned retained teachers must remain visible as a review notice rather than being silently omitted');
 assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)") &&
   html.includes("Prefer an opposite confirmed nationality for the second seat whenever one is eligible.") &&
   html.includes("if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;") &&
@@ -268,9 +276,9 @@ assert.ok(html.includes("!hasSameDay(teacherMap[teacher.id], c)"), 'A teacher mu
 assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه"), 'Independent validation must reject every same-day double assignment');
 assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
 assert.ok(html.includes("if (!validation.ok) return { ok: false, error:"), 'The allocator must reject a result that fails independent validation');
-assert.ok(html.includes('const needsReview = (validation?.requiresReview || []).length > 0') && html.includes("id: 'review'") && html.includes('blocking: requiresCommitteePlan'), 'Print must be blocked until assigned teacher nationality and subject data are confirmed');
-assert.ok(html.includes("String(inv.subject).includes('غير محدد')"), 'Every unconfirmed subject label, including the old monitor-all placeholder, must block final printing');
-assert.ok(html.includes("const requiresStandby = ['daily-comprehensive', 'daily', 'general'].includes(action)") && html.includes("id: 'standby'") && html.includes('blocking: requiresStandby'), 'Standby shortage must block only reports that contain standby details');
+assert.ok(html.includes('if (reviewCount) notices.push(reviewCount + \' ملاحظة تتطلب تأكيد بيانات الجنسية أو التخصص قبل الطباعة\')') && html.includes('if (unassignedCount) notices.push(unassignedCount + \' معلم لم يحصل على تكليف مراقبة بعد\')'), 'Unconfirmed teacher data and unassigned teachers must remain visible as report review notices');
+assert.ok(html.includes("if (standbyShortages) notices.push(standbyShortages + ' فترة لم يكتمل فيها الاحتياط المطلوب حسب عدد اللجان')"), 'Standby shortages must remain visible as report warnings');
+assert.ok(html.includes('function getPrintGateResults()') && html.includes('Printing is intentionally unconditional') && html.includes('return [];'), 'No report warning or readiness issue may create a print-blocking gate');
 assert.ok(html.includes('state.gradingReleaseDecisions') && html.includes("decision?.status === 'release'") && html.includes("decision?.status === 'none'") && html.includes("String(decision.date || '')"), 'Correction release must follow an explicit per-exam, per-subject, per-stage administrator date or no-release decision');
 assert.doesNotMatch(html, /const assignedIdx = examDayIdx \+ 1;/, 'Correction release must never be auto-assigned to the next exam day');
 assert.ok(html.includes("const aSlack = a.eligible.length - a.pinnedIds.length - aSlots") &&

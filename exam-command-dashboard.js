@@ -407,9 +407,14 @@ function renderDashboard() {
   const alerts = [];
   if (state.isDemoMode) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: '⚠️ النظام يعمل حالياً ببيانات تجريبية — أدخل أسماء المعلمين الفعليين قبل الطباعة الرسمية.' });
   if (state.distributionDirty) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: '🔄 تم تعديل البيانات؛ اضغط «توزيع المراقبة» لتحديث النتائج.' });
-  if (totalT < dailyRequirement.peak) {
-    const peakInfo = dailyRequirement.details.find(item => item.date === dailyRequirement.peakDate);
-    alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي ليوم ${dailyRequirement.peakDate}: ${peakInfo?.committeeCount || 0} لجنة و${peakInfo?.requiredStandby || 0} احتياط محسوب حسب عدد اللجان في كل فترة.` });
+  const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>
+    Number(item.committeeCount || 0) * 2
+  ));
+  if (totalT < minimumDailyMonitorStaff) {
+    const peakInfo = dailyRequirement.details.find(item =>
+      Number(item.committeeCount || 0) * 2 === minimumDailyMonitorStaff
+    );
+    alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي لتغطية مقاعد مراقبي اللجان يوم ${peakInfo?.date || dailyRequirement.peakDate}: المطلوب ${minimumDailyMonitorStaff} مراقباً.` });
   }
   Object.values(state.standbyByPeriod || {}).forEach(period => {
     if (period.teachers.length < period.required) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: `🛡️ احتياط ${period.date} — ${period.label}: ${period.teachers.length}/${period.required} فقط` });

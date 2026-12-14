@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
+// Keep the standalone asset-version expectations aligned with exam-command.html.
+
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
@@ -27,20 +29,20 @@ const sw = fs.readFileSync('sw.js', 'utf8');
 const stylesheetHref = './exam-command.css?v=20261214-timeline-committee-count-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261214-science-eligibility-v2';
+const rulesScriptHref = './exam-command-rules.js?v=20261214-standby-shortage-3';
 const viewerScriptHref = './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261214-period-whatsapp-3';
-const generalReportsScriptHref = './exam-command-general-reports.js?v=20261213-general-reports-7';
-const allocationScriptHref = './exam-command-allocation.js?v=20261214-stage-partner-emergency-cover-1';
+const generalReportsScriptHref = './exam-command-general-reports.js?v=20261214-no-print-gates-8';
+const allocationScriptHref = './exam-command-allocation.js?v=20261214-standby-shortage-2';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
-const dashboardScriptHref = './exam-command-dashboard.js?v=20261214-timeline-count-emphasis-1';
+const dashboardScriptHref = './exam-command-dashboard.js?v=20261214-standby-warning-2';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261214-fair-standby-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261214-science-directory-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-inline-boot-shell-2';
-const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-standby-quota-2';
+const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-release-rapid-save-4';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -55,6 +57,10 @@ assert.ok(html.includes('src="' + dateUtilsScriptHref + '"'),
   'Exam Control must load the versioned date/time utilities script');
 assert.ok(html.indexOf(coreScriptHref) < html.indexOf(dateUtilsScriptHref) && html.indexOf(dateUtilsScriptHref) < html.indexOf(rulesScriptHref),
   'Date/time utilities must load after core and before teacher rules and the main application');
+assert.ok(html.includes("const coreRecommendationByKey = new Map") &&
+  html.includes("recommendedReleaseOffset: recommendation.recommendedReleaseOffset") &&
+  html.includes("recommendationWarning: recommendation.recommendationWarning"),
+  "Core 9–11 release recommendations must reach the visible full-school release table without replacing saved release decisions");
 for (const helper of ['commandTimelineDateKey','commandTimelineTodayKey','commandTimelineDateLabel','commandTimelineTimeMinutes','scheduleDateDay','scheduleTimeMinutes','omanDateInputValue','dateInputToKey', 'formatExamCloudLastSync']) {
   assert.ok(dateUtils.includes('function ' + helper + '('), 'Date/time utilities must retain ' + helper);
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('), 'Date/time helper must not be duplicated in HTML: ' + helper);
@@ -464,28 +470,24 @@ assert.match(reports, /const gates = getPrintGateResults\(state, gateContext\)/,
   'The report engine must pass the supplied state to the pure print-gate calculator');
 assert.doesNotMatch(reports, /getPrintGateResults\(\)/,
   'No report presentation helper may call the print-gate calculator without an explicit state snapshot');
-assert.match(html, /renderPrintGateChecklist\(state, gateContext\)/,
-  'The print permission guard must pass the canonical state to the checklist renderer');
+assert.match(html, /function checkPrintAllowed\(\)\s*\{[\s\S]*?return true;/,
+  'Print execution must not be blocked by readiness or completeness conditions');
 assert.match(html, /updatePrintCenterSummary\(state, getPrintGateContext\('preview', getSelectedPrintDates\(\)\)\)/,
   'Every print-center update must receive the canonical state explicitly');
 assert.doesNotMatch(html, /function renderPrintGateChecklist\(/,
   'Print gate presentation must not be duplicated in main HTML');
 assert.doesNotMatch(html, /function updatePrintCenterSummary\(/,
   'Print center summary must not be duplicated in main HTML');
-assert.match(printGates, /function getPrintGateResults\(state, context = \{\}\)/,
-  'The standalone print gate module must calculate approval gates from an explicit state snapshot');
-assert.match(printGates, /id: 'roster'[\s\S]*?blocking: false/,
-  'A teacher without a monitoring assignment must remain a non-blocking fairness warning');
-assert.match(printGates, /const requiresStandby = \['daily-comprehensive', 'daily', 'general'\]/,
-  'Standby completeness must block only reports that include standby lists');
+assert.match(printGates, /function getPrintGateResults\(\)[\s\S]*?return \[\];/,
+  'The print gate module must return no blocking conditions for any report');
 assert.match(distributionManager, /اعتماد توزيع يدوي/,
   'A complete manually assigned schedule must be accepted without an automatic allocation run');
 assert.doesNotMatch(printGates, /\b(?:StorageManager|document|window|localStorage|requireExamManageAccess)\b/,
   'The print gate calculator must not access persistence, the DOM, browser storage or authorization');
 assert.doesNotMatch(printGates, /\bstate\.[A-Za-z_$][\w$]*\s*=(?!=)/,
   'The print gate calculator must not mutate the supplied application state');
-assert.ok(html.includes('getPrintGateResults(state, gateContext)') && html.includes('function checkPrintAllowed(') && html.includes('function executePrint(') && html.includes('function openPrintCenter('),
-  'The main app must pass its current state to the extracted calculator and retain print permission/execution orchestration');
+assert.ok(html.includes('function checkPrintAllowed(') && html.includes('function executePrint(') && html.includes('function openPrintCenter('),
+  'The main app must retain print execution orchestration without approval gates');
 assert.doesNotMatch(html, /function getPrintGateResults\(/,
   'Print gate calculation must not be duplicated in the main HTML');
 assert.match(reports, /pageStyle\.textContent\s*=/,
@@ -543,7 +545,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v189['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v196['\"]/,
   'Service Worker shell cache must advance when versioned Exam Control assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -638,8 +640,37 @@ assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\
   'Only the manually selected monitor seat must remain pinned during allocation');
 assert.doesNotMatch(allocation, /isTemporallyFrozen|temporalFrozenDates|frozenIds/,
   'The allocator must not freeze any committee solely because of its exam date');
-assert.match(allocation, /if \(nextCount < group\.requiredStandby\) \{ preservesStandby = false; break; \}/,
-  'Pass 3B must preserve the minimum standby count for every active exam period');
+assert.match(allocation, /const minimumStandbyToPreserve = Math\.min\(1, Number\(currentCount\) \|\| 0\)/,
+  'Pass 3B must preserve one reserve only when at least one is actually available');
+assert.match(rules, /acceptable: shortages\.every\(item => !\(item\.issues \|\| \[\]\)\.length\)/,
+  'A numeric reserve shortage, including zero available, must remain non-blocking while manual reserve conflicts stay invalid');
+assert.match(html, /const minimumDailyMonitorStaff = Math\.max\(0,[\s\S]*?Number\(item\.committeeCount \|\| 0\) \* 2/);
+assert.doesNotMatch(html, /const minimumDailyStaff = dailyRequirement\.peak/,
+  'The automatic distribution precheck must not include the optional reserve target in monitor-seat capacity');
+assert.match(dashboard, /const minimumDailyMonitorStaff = Math\.max\(0,[\s\S]*?Number\(item\.committeeCount \|\| 0\) \* 2/,
+  'The dashboard must distinguish monitor-seat shortages from reserve shortages');
+const releaseDecisionStart = distributionManager.indexOf('async function saveGradingReleaseDecision(');
+const releaseDecisionEnd = distributionManager.indexOf('function renderProposalNotice()', releaseDecisionStart);
+const releaseDecisionSource = distributionManager.slice(releaseDecisionStart, releaseDecisionEnd);
+assert.ok(releaseDecisionStart >= 0 && releaseDecisionEnd > releaseDecisionStart &&
+  !releaseDecisionSource.includes('saving = true;') &&
+  !releaseDecisionSource.includes('saving = false;') &&
+  releaseDecisionSource.includes('await flushExamCloudSave()'),
+  'Individual correction-release decisions must let newer local snapshots queue while the cloud writer serializes revisions');
+const generalPdfStart = generalReports.indexOf('function createPdf(kind)');
+const generalPdfSource = generalReports.slice(generalPdfStart);
+const warningBlockStart = generalPdfSource.indexOf('if (warnings.length) {');
+const warningBlockEnd = generalPdfSource.indexOf('\n    if (!model.teachers.length && !model.committees.length)', warningBlockStart);
+const warningBlock = generalPdfSource.slice(warningBlockStart, warningBlockEnd);
+assert.ok(generalPdfStart >= 0 &&
+  generalPdfSource.includes('var warnings = collectExportWarnings(model, state).concat(crossGrade12Conflicts(model));') &&
+  warningBlockStart >= 0 && warningBlockEnd > warningBlockStart &&
+  warningBlock.includes('notify(') && !warningBlock.includes('return false;') &&
+  warningBlockEnd > warningBlockStart,
+  'General PDFs must treat completeness and sync checks as warning-only, not as an export gate');
+assert.ok(generalPdfSource.includes('if (!model.teachers.length && !model.committees.length)') &&
+  generalPdfSource.includes('if (!html)'),
+  'General PDF export may show explanatory errors only when there is no actual report data');
 assert.match(css, /body:not\(\.theme-light\) \.stage-switch-btn\[data-stage="grade10"\][\s\S]*?background:#1E3A8A[\s\S]*?color:#DBEAFE/,
   'Grade switch controls must have a readable blue treatment in dark mode');
 assert.match(css, /body:not\(\.theme-light\) #tab-stage button\[data-grade-tone="grade11"\][\s\S]*?background:#4C1D95[\s\S]*?color:#EDE9FE/,

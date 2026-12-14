@@ -120,12 +120,30 @@ async function openExam(page, options = {}) {
   let cloudRevision = 4;
   let saveAttempts = 0;
   let resolveFirstSaveConflict = null;
+  let resolveFirstSaveSuccessfully = null;
   let signalFirstSaveStarted = null;
   const firstSaveStarted = new Promise(resolve => { signalFirstSaveStarted = resolve; });
-  calls.waitForHeldFirstSave = () => firstSaveStarted;
+  // A missed save trigger must fail this test promptly, not hold the entire
+  // browser job until its 20-minute workflow timeout.
+  calls.waitForHeldFirstSave = (timeoutMs = 15000) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error("Timed out waiting for the mocked first cloud save to start."));
+    }, timeoutMs);
+    firstSaveStarted.then(() => {
+      clearTimeout(timer);
+      resolve();
+    }, error => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
   calls.resolveHeldFirstSaveAsConflict = () => {
     if (!resolveFirstSaveConflict) throw new Error("No held first save is waiting for a conflict response.");
     resolveFirstSaveConflict();
+  };
+  calls.resolveHeldFirstSaveAsSuccess = () => {
+    if (!resolveFirstSaveSuccessfully) throw new Error("No held first save is waiting for a success response.");
+    resolveFirstSaveSuccessfully();
   };
   const token = options.withToken === false ? "" : "a".repeat(64);
 
@@ -292,6 +310,15 @@ async function openExam(page, options = {}) {
             error: "هناك نسخة سحابية أحدث من هذه النسخة.",
             revision: 5
           }));
+          resolveFirstSaveSuccessfully = () => {
+            cloudPayload = body.payload;
+            cloudRevision = Number(body.expected_revision || cloudRevision) + 1;
+            resolve(jsonResponse(route, 200, {
+              ok: true,
+              revision: cloudRevision,
+              updated_at: "2026-12-09T00:01:00.000Z"
+            }));
+          };
           signalFirstSaveStarted();
         });
       }
@@ -774,73 +801,152 @@ test("teacher with view-only access can inspect and print menus but cannot mutat
 
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
-  await expect(page.locator("#print-gate-list [data-print-gate]")).toHaveCount(8);
-  await expect(page.locator("#print-gate-list [data-print-gate='distribution']")).toHaveAttribute("data-ready", "false");
+  await expect(page.locator("#print-gate-list")).toHaveCount(0);
   expect(calls.filter((call) => call.action === "save_state")).toHaveLength(0);
 });
 
-test("print gate calculation separates hard blockers from roster and report-specific standby warnings", async ({ page }) => {
+test("all exam reports remain printable without readiness or reserve gates", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  const result = await page.evaluate(() => {
-    const snapshot = {
-      assignments: [{
-        uid: "committee-a",
-        inv1: { id: "teacher-omani" },
-        inv2: { id: "teacher-expat" }
-      }],
-      teacherStats: [{ id: "teacher-omani" }, { id: "teacher-expat" }],
-      lastValidation: { ok: true, requiresReview: [] },
-      teachers: {
-        omani: [{ id: "teacher-omani", name: "معلم عماني" }, { id: "teacher-unused", name: "معلم بلا تكليف" }],
-        expat: [{ id: "teacher-expat", name: "معلم وافد" }]
-      },
-      standbyByPeriod: {
-        "2026/12/20|1": { date: "2026/12/20", label: "الفترة الأولى", required: 1, teachers: [] }
-      },
-      standbyPlan: { ok: false, shortages: [{ date: "2026/12/20", label: "الفترة الأولى", assigned: 0, required: 1 }] },
-      gradingReleasePlanOk: false,
-      gradingReleaseUnresolved: [{ stageId: "grade9", groupLabel: "معلمو الرياضيات", date: "2026/12/20", reason: "تاريخ غير صالح" }],
-      distributionDirty: false
-    };
-    const before = JSON.stringify(snapshot);
-    const preview = getPrintGateResults(snapshot);
-    const daily = getPrintGateResults(snapshot, { action: "daily-comprehensive" });
-    const grade9Release = getPrintGateResults(snapshot, { action: "daily-comprehensive", assignments: [{ stageId: "grade9", inv1: { id: "teacher-omani" }, inv2: { id: "teacher-expat" } }] }).find(gate => gate.id === "release");
-    const grade12Release = getPrintGateResults(snapshot, { action: "grade12", assignments: [{ stageId: "grade12", inv1: { id: "teacher-omani" }, inv2: { id: "teacher-expat" } }] }).find(gate => gate.id === "release");
-    const staleSnapshot = JSON.parse(JSON.stringify(snapshot));
-    staleSnapshot.distributionDirty = true;
-    const staleFreshness = getPrintGateResults(staleSnapshot).find(gate => gate.id === "freshness");
-    const find = (gates, id) => gates.find(gate => gate.id === id);
-    return {
-      ids: preview.map(gate => gate.id),
-      unchanged: JSON.stringify(snapshot) === before,
-      rosterWarning: { ok: find(preview, "roster")?.ok, blocking: find(preview, "roster")?.blocking },
-      previewStandby: { ok: find(preview, "standby")?.ok, blocking: find(preview, "standby")?.blocking },
-      dailyStandby: { ok: find(daily, "standby")?.ok, blocking: find(daily, "standby")?.blocking },
-      grade9Release: { ok: grade9Release?.ok, blocking: grade9Release?.blocking },
-      grade12Release: { ok: grade12Release?.ok, blocking: grade12Release?.blocking },
-      seats: { ok: find(preview, "seats")?.ok, blocking: find(preview, "seats")?.blocking },
-      staleFreshness: staleFreshness?.ok
-    };
-  });
-
-  expect(result.ids).toEqual(["distribution", "freshness", "validation", "release", "review", "seats", "roster", "standby"]);
-  expect(result.unchanged).toBe(true);
-  expect(result.rosterWarning).toEqual({ ok: false, blocking: false });
-  expect(result.previewStandby).toEqual({ ok: false, blocking: false });
-  expect(result.dailyStandby).toEqual({ ok: false, blocking: true });
-  expect(result.grade9Release).toEqual({ ok: false, blocking: true });
-  expect(result.grade12Release).toEqual({ ok: true, blocking: true });
-  expect(result.seats).toEqual({ ok: true, blocking: true });
-  expect(result.staleFreshness).toBe(false);
+  const result = await page.evaluate(() => ({
+    gates: getPrintGateResults({ assignments: [], standbyPlan: { ok: false }, distributionDirty: true }),
+    allowed: checkPrintAllowed("daily-comprehensive", ["2026/12/20"]),
+    hasGateChecklist: !!document.querySelector("#print-gate-checklist"),
+    hasGateList: !!document.querySelector("#print-gate-list")
+  }));
+  expect(result.gates).toEqual([]);
+  expect(result.allowed).toBe(true);
+  expect(result.hasGateChecklist).toBe(false);
+  expect(result.hasGateList).toBe(false);
 });
 
 
+test("general PDF reports remain printable with dirty and incomplete saved assignments", async ({ page }) => {
+  const payload = {
+    ...structuredClone(EMPTY_EXAM_PAYLOAD),
+    schemaVersion: 6,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      { id: "general-pdf-g9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] }
+    ],
+    teachers: {
+      omani: [{
+        id: "general-pdf-teacher", name: "معلم اختبار فعلي", nat: "عماني",
+        subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: []
+      }],
+      expat: []
+    },
+    assignments: null,
+    distributionDirty: false,
+    isDemoMode: false
+  };
+  const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-test("manual monitor assignment can complete the committee plan with a reserve warning; only reserve-bearing prints are blocked", async ({ page }) => {
-  const teachers = Array.from({ length: 4 }, (_, index) => ({
+  const result = await page.evaluate(() => {
+    const committees = getActiveCommittees();
+    state.assignments = committees.map(item => ({
+      ...item,
+      inv1: { id: "general-pdf-teacher", name: "معلم اختبار فعلي", nat: "عماني", subject: "أخصائي" },
+      inv2: null
+    }));
+    state.distributionDirty = true;
+    window.__generalPdfPrintCalls = 0;
+    window.print = () => { window.__generalPdfPrintCalls += 1; };
+    const committeeResult = window.ExamGeneralReports.exportCommitteesPdf();
+    const committeeMarkup = document.getElementById("print-area").innerHTML;
+    const monitorResult = window.ExamGeneralReports.exportMonitorsPdf();
+    const monitorMarkup = document.getElementById("print-area").innerHTML;
+    return {
+      committeeResult,
+      monitorResult,
+      printCalls: window.__generalPdfPrintCalls,
+      committeeHasRealTeacher: committeeMarkup.includes("معلم اختبار فعلي"),
+      monitorHasRealTeacher: monitorMarkup.includes("معلم اختبار فعلي"),
+      committeeMarkupLength: committeeMarkup.length,
+      monitorMarkupLength: monitorMarkup.length
+    };
+  });
+
+  expect(result.committeeResult).toBe(true);
+  expect(result.monitorResult).toBe(true);
+  expect(result.printCalls).toBe(2);
+  expect(result.committeeHasRealTeacher).toBe(true);
+  expect(result.monitorHasRealTeacher).toBe(true);
+  expect(result.committeeMarkupLength).toBeGreaterThan(100);
+  expect(result.monitorMarkupLength).toBeGreaterThan(100);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("one or two available reserve teachers are accepted with an explicit shortage", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const outcomes = await page.evaluate(() => {
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sections: 15, committeeNumbers: Array.from({ length: 15 }, (_, i) => i + 1) }
+    ];
+    const committees = Array.from({ length: 15 }, (_, index) => ({
+      uid: "reserve-shortage-" + index,
+      date: "2026/12/20",
+      periodId: "1",
+      stageId: "grade9",
+      grade: "تاسع",
+      startMin: 480,
+      endMin: 600,
+      start: "08:00",
+      end: "10:00",
+      hours: 2,
+      committeeNum: index + 1,
+      committeeLabel: "لجنة رقم " + (index + 1),
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"],
+      inv1: { id: "assigned-" + (index * 2) },
+      inv2: { id: "assigned-" + (index * 2 + 1) }
+    }));
+    return [0, 1, 2].map(availableCount => {
+      const teachers = Array.from({ length: 30 + availableCount }, (_, index) => ({
+        id: "assigned-" + index,
+        name: "معلم " + index,
+        nat: index % 2 ? "وافد" : "عماني",
+        subject: "أخصائي",
+        stageIds: ["grade9"],
+        excludedDates: [],
+        standbyDates: [],
+        standbyPeriods: [],
+        hours: 0,
+        daysSet: new Set()
+      }));
+      const plan = buildStandbyPlan(committees, teachers, {});
+      const strategy = AllocationEngine.runStrategy(committees, teachers, {}, "date_asc");
+      return {
+        availableCount,
+        required: plan.shortages[0]?.required || 0,
+        assigned: plan.shortages[0]?.assigned || 0,
+        strictComplete: plan.ok,
+        acceptable: plan.acceptable,
+        hasWarning: plan.shortages.length > 0,
+        strategyOk: strategy.ok,
+        strategyStandbyAcceptable: strategy.standbyPlan?.acceptable === true,
+        strategyStandbyShortage: strategy.standbyPlan?.shortages?.[0]?.assigned || 0
+      };
+    });
+  });
+
+  expect(outcomes).toEqual([
+    { availableCount: 0, required: 3, assigned: 0, strictComplete: false, acceptable: true, hasWarning: true, strategyOk: true, strategyStandbyAcceptable: true, strategyStandbyShortage: 0 },
+    { availableCount: 1, required: 3, assigned: 1, strictComplete: false, acceptable: true, hasWarning: true, strategyOk: true, strategyStandbyAcceptable: true, strategyStandbyShortage: 1 },
+    { availableCount: 2, required: 3, assigned: 2, strictComplete: false, acceptable: true, hasWarning: true, strategyOk: true, strategyStandbyAcceptable: true, strategyStandbyShortage: 2 }
+  ]);
+});
+
+test("manual monitor assignment remains savable and printable when reserve coverage is short", async ({ page }) => {
+  const teachers = Array.from({ length: 17 }, (_, index) => ({
     id: "manual-reserve-teacher-" + (index + 1),
     name: "مراقب يدوي " + (index + 1),
     nat: index % 2 ? "وافد" : "عماني",
@@ -854,12 +960,22 @@ test("manual monitor assignment can complete the committee plan with a reserve w
     ...structuredClone(EMPTY_EXAM_PAYLOAD),
     schemaVersion: 6,
     examStages: [
-      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
-      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [8], sortOrder: 10, tone: "grade10" }
+      { id: "grade9", label: "تاسع", sections: 4, committeeNumbers: [1, 2, 3, 4], sortOrder: 9, tone: "grade9" },
+      { id: "grade10", label: "عاشر", sections: 4, committeeNumbers: [5, 6, 7, 8], sortOrder: 10, tone: "grade10" }
     ],
     examSchedule: [
-      { id: "manual-reserve-g9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"], periodId: "1" },
-      { id: "manual-reserve-g10", stageId: "grade10", grade: "عاشر", day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية", subjKeys: ["اللغة العربية"], periodId: "1" }
+      {
+        id: "manual-reserve-g9", stageId: "grade9", grade: "تاسع",
+        day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, subject: "الرياضيات",
+        subjKeys: ["الرياضيات"], periodId: "1"
+      },
+      {
+        id: "manual-reserve-g10", stageId: "grade10", grade: "عاشر",
+        day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
+        subjKeys: ["اللغة العربية"], periodId: "1"
+      }
     ],
     g11Selection: {},
     g11CommitteeSubjects: {},
@@ -869,39 +985,89 @@ test("manual monitor assignment can complete the committee plan with a reserve w
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  // Seed a valid, partially completed manual table: 15 of 16 seats are filled.
+  // One UI save must complete the plan while leaving one real teacher as reserve
+  // against a required quota of two; shortage is a warning, never a save blocker.
+  const seeded = await page.evaluate(() => {
+    const committees = getActiveCommittees();
+    const roster = getCoreDistributionTeacherRoster([
+      ...(state.teachers?.omani || []),
+      ...(state.teachers?.expat || [])
+    ]);
+    if (committees.length !== 8 || roster.length !== 17) {
+      return { committees: committees.length, teachers: roster.length };
+    }
+    const toRecord = teacher => ({
+      id: teacher.id,
+      name: teacher.name,
+      nat: teacher.nat,
+      subject: teacher.subject,
+      directoryGroup: teacher.directoryGroup,
+      directoryGroupLabel: teacher.directoryGroupLabel,
+      classificationNeedsReview: teacher.classificationNeedsReview,
+      nationalityNeedsReview: teacher.nationalityNeedsReview
+    });
+    state.assignments = committees.map((committee, index) => ({
+      ...committee,
+      inv1: toRecord(roster[index * 2]),
+      inv2: index < 7 ? toRecord(roster[index * 2 + 1]) : null
+    }));
+    state.distributionDirty = true;
+    recomputeDerivedState();
+    return {
+      committees: state.assignments.length,
+      filledSeats: state.assignments.reduce((count, item) => count + Number(!!item.inv1) + Number(!!item.inv2), 0),
+      remainingTeachers: roster.length - new Set(state.assignments.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean)).size,
+      validationRejectsIncompletePlan: state.lastValidation?.ok === false
+    };
+  });
+  expect(seeded).toEqual({
+    committees: 8,
+    filledSeats: 15,
+    remainingTeachers: 2,
+    validationRejectsIncompletePlan: true
+  });
+
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator("#edm-date-list [data-edm-date]").first().click();
 
-  const used = new Set();
-  for (const [rowIndex, slot] of [[0, "inv1"], [0, "inv2"], [1, "inv1"], [1, "inv2"]]) {
-    const row = page.locator("#edm-committee-body tr").nth(rowIndex);
-    const select = row.locator('select[data-edm-slot="' + slot + '"]');
-    const available = await select.locator('option:not([value=""])').evaluateAll(options => options.map(option => option.value));
-    const next = available.find(id => !used.has(id));
-    expect(next, "each committee seat must have a distinct teacher option").toBeTruthy();
-    const savesBefore = calls.filter(call => call.action === "save_state").length;
-    await select.selectOption(next);
-    used.add(next);
-    await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
-      .toBe(savesBefore + 1);
-    if (rowIndex === 1 && slot === "inv2") {
-      await expect(page.locator("#edm-save-status")).toContainText("تم اعتماد التوزيع اليدوي وحفظه سحابياً", { timeout: 15000 });
-    } else {
-      await expect(page.locator("#edm-save-status")).toContainText("تم حفظ التعديل يدوياً", { timeout: 15000 });
-    }
-  }
+  const finalSeat = page.locator("#edm-committee-body tr").nth(7)
+    .locator('select[data-edm-slot="inv2"]');
+  const available = await finalSeat.locator('option:not([value=""])').evaluateAll(options =>
+    options.map(option => option.value)
+  );
+  expect(available).toHaveLength(2);
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await finalSeat.selectOption(available[0]);
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBe(savesBefore + 1);
+  await expect(page.locator("#edm-save-status")).toContainText(
+    "تم اعتماد التوزيع اليدوي وحفظه سحابياً", { timeout: 15000 }
+  );
+  await expect(page.locator("#edm-save-status")).toContainText("نقص احتياط", { timeout: 15000 });
+  await expect(page.locator("#edm-save-status")).toContainText(
+    "لا يلغي الاعتماد ولا يمنع", { timeout: 15000 }
+  );
 
   const manualState = await page.evaluate(() => ({
     distributionDirty: state.distributionDirty,
     distributionVersion: state.distributionVersion,
     lastDistributedAt: state.lastDistributedAt,
-    seatsComplete: state.assignments.length === 2 && state.assignments.every(item =>
+    seatsComplete: state.assignments.length === 8 && state.assignments.every(item =>
       !!item.inv1 && !!item.inv2 && item.inv1.id !== item.inv2.id
     ),
     validationOk: state.lastValidation?.ok === true,
     standbyOk: state.standbyPlan?.ok === true,
-    standbyShortages: state.standbyPlan?.shortages || []
+    standbyShortages: state.coreStandbyPlan?.shortages || [],
+    reporter: window.ExamDistributionEngine.DistributionReporter.build({
+      analysis: { dates: ["2026/12/20"], committees: [{}], periodGroups: [], dailyRequirement: {} },
+      releasePlan: { ok: true, entitlements: [], scheduleRows: [], unresolved: [] },
+      allocation: { ok: true, strategy: "test", metrics: {}, compositeScore: 100 },
+      validation: { ok: true, violations: [] },
+      standbyPlan: { ok: false, shortages: [{ date: "2026/12/20", label: "الفترة الأولى", required: 2, assigned: 1 }] }
+    })
   }));
   expect(manualState.distributionDirty).toBe(false);
   expect(manualState.distributionVersion).toBeGreaterThan(0);
@@ -910,6 +1076,9 @@ test("manual monitor assignment can complete the committee plan with a reserve w
   expect(manualState.validationOk).toBe(true);
   expect(manualState.standbyOk).toBe(false);
   expect(manualState.standbyShortages.length).toBeGreaterThan(0);
+  expect(manualState.reporter.ok).toBe(true);
+  expect(manualState.reporter.standbyComplete).toBe(false);
+  expect(manualState.reporter.standbyShortages).toHaveLength(1);
 
   await page.evaluate(() => {
     window.__examPrintCalls = 0;
@@ -920,16 +1089,18 @@ test("manual monitor assignment can complete the committee plan with a reserve w
   await page.locator("#print-center-date-modes [data-print-date-mode='range']").click();
   await page.locator("#print-center-date-from").fill("2026-12-20");
   await page.locator("#print-center-date-to").fill("2026-12-20");
-
   await page.locator("[data-print-action='daily-comprehensive']").click();
-  await expect(page.locator("#print-gate-list [data-print-gate='standby']")).toHaveAttribute("data-blocking", "true");
-  await expect(page.locator("#toast-container")).toContainText("الطباعة متوقفة لهذا الكشف");
-
-  await page.locator("[data-print-action='monitors']").click();
   await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(1);
   await expect(page.locator("#toast-container")).not.toContainText("الطباعة متوقفة لهذا الكشف");
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  // Reopening the Print Center resets the date selector to today; restore the requested range.
+  await page.locator("#print-center-date-modes [data-print-date-mode='range']").click();
+  await page.locator("#print-center-date-from").fill("2026-12-20");
+  await page.locator("#print-center-date-to").fill("2026-12-20");
+  await page.locator("[data-print-action='monitors']").click();
+  await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(2);
 });
-
 test("unauthorized teacher is rejected before the exam state is requested", async ({ page }) => {
   const calls = await openExam(page, { role: "teacher", accessStatus: 403 });
 
@@ -3240,7 +3411,7 @@ test("scientific cross-cover is used only when ordinary eligible monitors are in
   expect(result.emergencyValidation).toEqual([]);
 });
 
-test("environmental science correction release uses only the biology department", async ({ page }) => {
+test("environmental science correction release follows the same-stage chemistry date for the biology department only", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -3252,8 +3423,8 @@ test("environmental science correction release uses only the biology department"
       examId: "science-release-" + index,
       stageId: "grade9",
       grade: "تاسع",
-      date: "2033/06/0" + (index + 1),
-      day: "الأحد",
+      date: ["2033/06/01", "2033/06/02", "2033/06/03", "2033/06/04"][index],
+      day: ["الأربعاء", "الخميس", "الجمعة", "السبت"][index],
       startMin: 480,
       endMin: 600,
       hours: 2,
@@ -3272,37 +3443,47 @@ test("environmental science correction release uses only the biology department"
     const chemistry = row("الكيمياء");
     const biology = row("الأحياء");
     const environmental = row("العلوم البيئية");
+
+    // Physics and Chemistry remain administrator-selected; Biology and Environmental
+    // Science are fixed to the Chemistry exam date and cannot be assigned arbitrary dates.
     state.gradingReleaseDecisions = {
-      [physics.key]: { status: "release", date: "2033/06/11" },
-      [chemistry.key]: { status: "release", date: "2033/06/12" },
-      [biology.key]: { status: "release", date: "2033/06/13" },
-      [environmental.key]: { status: "release", date: "2033/06/14" }
+      [physics.key]: { status: "release", date: "2033/06/06" },
+      [chemistry.key]: { status: "release", date: "2033/06/07" }
     };
-    const selected = ConstraintValidator.buildReleaseMap(records, teachers).releaseMap;
+    const selectedPlan = ConstraintValidator.buildReleaseMap(records, teachers);
+    const selected = selectedPlan.releaseMap;
+    const selectedRow = subject => selectedPlan.scheduleRows.find(item => item.subjectLabel === subject);
+    const selectedPhysics = selectedRow("الفيزياء");
+    const selectedChemistry = selectedRow("الكيمياء");
+    const selectedBiology = selectedRow("الأحياء");
+    const selectedEnvironmental = selectedRow("العلوم البيئية");
     return {
       allRowsFound: !!physics && !!chemistry && !!biology && !!environmental,
-      separatePhysicsDate: ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/11", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/12", selected),
-      separateChemistryDate: ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/12", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/11", selected),
-      biologyOnBiologyExamDate: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/13", selected),
-      biologyAlsoReleasedOnEnvironmentalExamDate: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/14", selected),
-      physicsNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/14", selected),
-      chemistryNotReleasedOnEnvironmentalDate: !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/14", selected),
-      environmentalTeacherUsesBiologyReleaseDates: ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/13", selected) &&
-        ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/14", selected)
+      physicsDecisionIsIndependent: selectedPhysics?.status === "released" && selectedPhysics.releaseDate === "2033/06/06" &&
+        ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/06", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/07", selected),
+      chemistryDecisionIsIndependent: selectedChemistry?.status === "released" && selectedChemistry.releaseDate === "2033/06/07" &&
+        ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/07", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/06", selected),
+      biologyUsesChemistryExamDate: selectedBiology?.policyLocked === true && selectedBiology.status === "released" &&
+        selectedBiology.releaseDate === "2033/06/02" &&
+        ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/02", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/03", selected),
+      environmentalUsesChemistryExamDate: selectedEnvironmental?.policyLocked === true && selectedEnvironmental.status === "released" &&
+        selectedEnvironmental.releaseDate === "2033/06/02" &&
+        ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/02", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/04", selected),
+      otherDepartmentsUnaffected: !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/02", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/02", selected)
     };
   });
   expect(result.allRowsFound).toBe(true);
-  expect(result.separatePhysicsDate).toBe(true);
-  expect(result.separateChemistryDate).toBe(true);
-  expect(result.biologyOnBiologyExamDate).toBe(true);
-  expect(result.biologyAlsoReleasedOnEnvironmentalExamDate).toBe(true);
-  expect(result.physicsNotReleasedOnEnvironmentalDate).toBe(true);
-  expect(result.chemistryNotReleasedOnEnvironmentalDate).toBe(true);
-  expect(result.environmentalTeacherUsesBiologyReleaseDates).toBe(true);
+  expect(result.physicsDecisionIsIndependent).toBe(true);
+  expect(result.chemistryDecisionIsIndependent).toBe(true);
+  expect(result.biologyUsesChemistryExamDate).toBe(true);
+  expect(result.environmentalUsesChemistryExamDate).toBe(true);
+  expect(result.otherDepartmentsUnaffected).toBe(true);
 });
-
 
 test("teacher directory filters and department cards remain readable in dark and light themes", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
@@ -3427,11 +3608,12 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   const css = fs.readFileSync(path.join(REPO_ROOT, "exam-command.css"), "utf8");
   expect(code).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
   expect(code).toContain("function computePeakDailyCommitteeCount(committees)");
-  expect(code).toContain("const minimumDailyStaff = dailyRequirement.peak");
+  expect(code).toContain("const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>");
+  expect(code).toContain("Number(item.committeeCount || 0) * 2");
   expect(code).toContain("Coverage pass: if the roster is smaller than the available monitor slots");
-  expect(code).toContain("تنبيه عدالة: يوجد معلم بلا تكليف مراقبة");
-  expect(code).toContain("if (totalCount < minimumDailyStaff)");
-  expect(code).toContain("statusEl.className = totalT < dailyRequirement.peak");
+  expect(code).toContain("معلم لم يحصل على تكليف مراقبة بعد");
+  expect(code).toContain("if (totalCount < minimumDailyMonitorStaff)");
+  expect(code).toContain("policy-minimum-staff");
   expect(code).not.toContain("totalT < peak * 2 + 3");
   expect(code).not.toContain("state.teachers.omani.length < peak");
   expect(code).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
@@ -4012,13 +4194,72 @@ function buildInsufficientMonitorRosterPayload() {
   };
 }
 
-test("allocation refuses an undersized roster without saving a partial or unsafe schedule", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildInsufficientMonitorRosterPayload() });
+test("saved complete committee assignments remain valid and printable with zero available reserves", async ({ page }) => {
+  const payload = buildInsufficientMonitorRosterPayload();
+  payload.assignments = Array.from({ length: 6 }, (_, index) => ({
+    uid: "shortage-exam-day_c" + (index + 1),
+    inv1Id: "shortage-teacher-" + (index * 2 + 1),
+    inv2Id: "shortage-teacher-" + (index * 2 + 2)
+  }));
+  payload.distributionDirty = false;
+  payload.distributionVersion = 1;
+  payload.lastDistributedAt = "2026-12-14T09:00:00.000Z";
+
+  const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("لا يكفي");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  const actual = await page.evaluate(() => {
+    const assignments = Array.isArray(state.assignments) ? state.assignments : [];
+    const ids = assignments.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean);
+    const shortage = (state.standbyPlan?.shortages || [])[0] || null;
+    return {
+      dirty: state.distributionDirty,
+      assignmentCount: assignments.length,
+      seatsComplete: assignments.length === 6 && assignments.every(item =>
+        !!item.inv1 && !!item.inv2 && item.inv1.id !== item.inv2.id
+      ),
+      assignedSeatCount: ids.length,
+      uniqueAssignedCount: new Set(ids.map(String)).size,
+      validationOk: state.lastValidation?.ok === true,
+      standbyStrictlyComplete: state.standbyPlan?.ok === true,
+      standbyAcceptable: state.standbyPlan?.acceptable === true,
+      shortage: shortage ? {
+        required: shortage.required,
+        assigned: shortage.assigned,
+        missing: shortage.missing,
+        issues: shortage.issues || []
+      } : null
+    };
+  });
+
+  expect(actual.dirty).toBe(false);
+  expect(actual.assignmentCount).toBe(6);
+  expect(actual.seatsComplete).toBe(true);
+  expect(actual.assignedSeatCount).toBe(12);
+  expect(actual.uniqueAssignedCount).toBe(12);
+  expect(actual.validationOk).toBe(true);
+  expect(actual.standbyStrictlyComplete).toBe(false);
+  expect(actual.standbyAcceptable).toBe(true);
+  expect(actual.shortage).toEqual({ required: 1, assigned: 0, missing: 1, issues: [] });
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+
+  const printResult = await page.evaluate(() => {
+    window.__examPrintCalls = 0;
+    window.print = () => { window.__examPrintCalls += 1; };
+    const committeesPrinted = window.ExamGeneralReports.exportCommitteesPdf();
+    const monitorsPrinted = window.ExamGeneralReports.exportMonitorsPdf();
+    const monitorMarkup = document.getElementById("print-area")?.innerHTML || "";
+    return {
+      committeesPrinted,
+      monitorsPrinted,
+      printCalls: window.__examPrintCalls,
+      realMonitorNamePresent: monitorMarkup.includes("معلم عجز 1")
+    };
+  });
+  expect(printResult.committeesPrinted).toBe(true);
+  expect(printResult.monitorsPrinted).toBe(true);
+  expect(printResult.printCalls).toBe(2);
+  expect(printResult.realMonitorNamePresent).toBe(true);
 });
 
 
@@ -4834,7 +5075,7 @@ test("multi-day standby prefers each day's subject teachers while respecting exc
   }
 });
 
-test("duplicate teacher IDs cannot inflate the two-reserve quota for eight committees", async ({ page }) => {
+test("duplicate teacher IDs count once toward reserves without blocking a complete eight-committee distribution", async ({ page }) => {
   const teachers = Array.from({ length: 16 }, (_, index) => ({
     id: "monitor-" + (index + 1),
     name: "مراقب " + (index + 1),
@@ -4888,9 +5129,54 @@ test("duplicate teacher IDs cannot inflate the two-reserve quota for eight commi
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("المطلوب 2 احتياط");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+
+  const actual = await page.evaluate(() => {
+    const assignments = Array.isArray(state.assignments) ? state.assignments : [];
+    const ids = assignments.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean);
+    const periods = Object.values(state.standbyPlan?.byPeriod || {});
+    const period = periods.find(item => item.required === 2) || periods[0] || {};
+    const shortage = (state.standbyPlan?.shortages || []).find(item => item.required === 2) || null;
+    return {
+      dirty: state.distributionDirty,
+      assignmentCount: assignments.length,
+      seatsComplete: assignments.every(item =>
+        !!item.inv1 && !!item.inv2 && item.inv1.id !== item.inv2.id
+      ),
+      assignedSeatCount: ids.length,
+      uniqueAssignedCount: new Set(ids.map(String)).size,
+      validationOk: state.lastValidation?.ok === true,
+      standbyStrictlyComplete: state.standbyPlan?.ok === true,
+      standbyAcceptable: state.standbyPlan?.acceptable === true,
+      selectedStandbyIds: (period.teachers || []).map(item => String(item.id)),
+      shortage: shortage ? {
+        required: shortage.required,
+        assigned: shortage.assigned,
+        missing: shortage.missing,
+        issues: shortage.issues || []
+      } : null
+    };
+  });
+
+  expect(actual.dirty).toBe(false);
+  expect(actual.assignmentCount).toBe(8);
+  expect(actual.seatsComplete).toBe(true);
+  expect(actual.assignedSeatCount).toBe(16);
+  expect(actual.uniqueAssignedCount).toBe(16);
+  expect(actual.validationOk).toBe(true);
+  expect(actual.standbyStrictlyComplete).toBe(false);
+  expect(actual.standbyAcceptable).toBe(true);
+  expect(actual.selectedStandbyIds).toEqual(["z-duplicate"]);
+  expect(actual.shortage).toEqual({ required: 2, assigned: 1, missing: 1, issues: [] });
+
+  const writes = calls.filter(call => call.action === "save_state");
+  expect(writes.length).toBeGreaterThan(savesBefore);
+  const saved = writes.at(-1).payload;
+  expect(saved.assignments).toHaveLength(8);
+  const savedIds = saved.assignments.flatMap(item => [item.inv1Id, item.inv2Id]).filter(Boolean);
+  expect(new Set(savedIds).size).toBe(16);
 });
 
 function buildStagePeriodAndEarlyFinishPayload() {
@@ -5468,6 +5754,12 @@ test("correction release is chosen independently for each subject and stage", as
       { id: "arabic-g12", stageId: "grade12", grade: "ثاني عشر", day: "الأربعاء", date: "2032/05/02", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
       { id: "biology-g9", stageId: "grade9", grade: "تاسع", day: "الثلاثاء", date: "2032/05/03", subject: "الأحياء", subjKeys: ["الأحياء"] },
       { id: "biology-g10", stageId: "grade10", grade: "عاشر", day: "الأربعاء", date: "2032/05/04", subject: "الأحياء", subjKeys: ["الأحياء"] },
+      { id: "chemistry-g9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2032/05/02", subject: "الكيمياء", subjKeys: ["الكيمياء"] },
+      { id: "chemistry-g10", stageId: "grade10", grade: "عاشر", day: "الاثنين", date: "2032/05/03", subject: "الكيمياء", subjKeys: ["الكيمياء"] },
+      { id: "biology-g11", stageId: "grade11", grade: "حادي عشر", day: "الأربعاء", date: "2032/05/05", subject: "الأحياء", subjKeys: ["الأحياء"] },
+      { id: "geography-g11", stageId: "grade11", grade: "حادي عشر", day: "الخميس", date: "2032/05/06", subject: "الجغرافيا الاقتصادية", subjKeys: ["الجغرافيا الاقتصادية", "الدراسات الاجتماعية"] },
+      { id: "arts-g11", stageId: "grade11", grade: "حادي عشر", day: "الخميس", date: "2032/05/06", subject: "الفنون التشكيلية", subjKeys: ["الفنون التشكيلية"] },
+      { id: "it-g12", stageId: "grade12", grade: "ثاني عشر", day: "الخميس", date: "2032/05/06", subject: "تقنية المعلومات", subjKeys: ["تقنية المعلومات"] },
       { id: "math-g11", stageId: "grade11", grade: "حادي عشر", day: "الخميس", date: "2032/05/05", subject: "الرياضيات (الأساسية / المتقدمة)", subjKeys: ["الرياضيات"], trackOptions: ["الرياضيات الأساسية", "الرياضيات المتقدمة"] },
       { id: "history-g11", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2032/05/06", subject: "التاريخ (الحضارة الإسلامية)", subjKeys: ["التاريخ", "الدراسات الاجتماعية"] }
     ];
@@ -5481,8 +5773,14 @@ test("correction release is chosen independently for each subject and stage", as
       committee("arabic-g10", "grade10", "2032/05/02", "اللغة العربية", ["اللغة العربية"]),
       committee("arabic-g11", "grade11", "2032/05/02", "اللغة العربية", ["اللغة العربية"]),
       committee("arabic-g12", "grade12", "2032/05/02", "اللغة العربية", ["اللغة العربية"]),
+      committee("chemistry-g9", "grade9", "2032/05/02", "الكيمياء", ["الكيمياء"]),
+      committee("chemistry-g10", "grade10", "2032/05/03", "الكيمياء", ["الكيمياء"]),
       committee("biology-g9", "grade9", "2032/05/03", "الأحياء", ["الأحياء"]),
       committee("biology-g10", "grade10", "2032/05/04", "الأحياء", ["الأحياء"]),
+      committee("biology-g11", "grade11", "2032/05/05", "الأحياء", ["الأحياء"]),
+      committee("geography-g11", "grade11", "2032/05/06", "الجغرافيا الاقتصادية", ["الجغرافيا الاقتصادية", "الدراسات الاجتماعية"]),
+      committee("arts-g11", "grade11", "2032/05/06", "الفنون التشكيلية", ["الفنون التشكيلية"]),
+      committee("it-g12", "grade12", "2032/05/06", "تقنية المعلومات", ["تقنية المعلومات"]),
       committee("math-g11", "grade11", "2032/05/05", "الرياضيات الأساسية", ["الرياضيات"]),
       committee("math-g11", "grade11", "2032/05/05", "الرياضيات المتقدمة", ["الرياضيات"]),
       committee("history-g11", "grade11", "2032/05/06", "التاريخ (الحضارة الإسلامية)", ["التاريخ", "الدراسات الاجتماعية"])
@@ -5490,10 +5788,15 @@ test("correction release is chosen independently for each subject and stage", as
     const science9a = { id: "science-9a", name: "معلم أحياء تاسع 1", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] };
     const science9b = { id: "science-9b", name: "معلم أحياء تاسع 2", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] };
     const science10 = { id: "science-10", name: "معلم أحياء عاشر", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade10"] };
+    const science11 = { id: "science-11", name: "معلم أحياء حادي عشر", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade11"] };
+    const chemistryTeacher = { id: "science-chem", name: "معلم كيمياء", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"] };
+    const physicsTeacher = { id: "science-phys", name: "معلم فيزياء", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"] };
+    const arts11 = { id: "arts-11", name: "معلم فنون حادي عشر", subject: "الفنون التشكيلية", directoryGroup: "activities-arts", stageIds: ["grade11"] };
+    const it12 = { id: "it-12", name: "معلم تقنية معلومات ثاني عشر", subject: "تقنية المعلومات", directoryGroup: "activities-it", stageIds: ["grade12"] };
     const arabic9 = { id: "arabic-9", name: "معلم عربي تاسع", subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"] };
     const social11 = { id: "social-11", name: "معلم دراسات", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social", stageIds: ["grade11"] };
     const math11 = { id: "math-11", name: "معلم رياضيات", subject: "الرياضيات", directoryGroup: "math", stageIds: ["grade11"] };
-    const roster = [science9a, science9b, science10, arabic9, social11, math11];
+    const roster = [science9a, science9b, science10, science11, arts11, it12, arabic9, social11, math11];
 
     const noDecision = ConstraintValidator.buildReleaseMap(source, roster);
     const findRow = (stageId, examId, subjectLabel) =>
@@ -5506,17 +5809,30 @@ test("correction release is chosen independently for each subject and stage", as
     const mathBasic = findRow("grade11", "math-g11", "الرياضيات الأساسية");
     const mathAdvanced = findRow("grade11", "math-g11", "الرياضيات المتقدمة");
     const history = noDecision.scheduleRows.find(row => row.examId === "history-g11");
+    const biology11 = findRow("grade11", "biology-g11", "الأحياء");
+    const geography = findRow("grade11", "geography-g11", "الجغرافيا الاقتصادية");
+    const arts = findRow("grade11", "arts-g11", "الفنون التشكيلية");
+    const it = findRow("grade12", "it-g12", "تقنية المعلومات");
 
-    state.gradingReleaseDecisions[biology9.key] = { status: "release", date: "2032/05/07" };
-    state.gradingReleaseDecisions[biology10.key] = { status: "release", date: "2032/05/08" };
+    state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date: "2032/05/10" };
     state.gradingReleaseDecisions[arabic9Row.key] = { status: "none" };
     const selected = ConstraintValidator.buildReleaseMap(source, roster);
 
     const compatibility = {
-      biologyHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "الأحياء", subjKeys: ["الأحياء"] }).some(item => item.groupId === "science-biology"),
-      historyHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "التاريخ", subjKeys: ["التاريخ"] }).some(item => item.groupId === "social"),
+      biologyGroupIsRecognized: ConstraintValidator.getGradingGroupsForExam({ subject: "الأحياء", subjKeys: ["الأحياء"] }).some(item => item.groupId === "science-biology"),
+      historyIsProtected: history?.policyLocked === true && history.status === "none",
+      geographyIsProtected: geography?.policyLocked === true && geography.status === "none",
+      artsIsProtected: arts?.policyLocked === true && arts.status === "none",
+      informationTechnologyIsProtected: it?.policyLocked === true && it.status === "none",
+      gradeElevenBiologyIsProtected: biology11?.policyLocked === true && biology11.status === "none",
       socialStudiesHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }).some(item => item.groupId === "social"),
       scienceCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(science9a, source.find(item => item.examId === "biology-g9")),
+      biologyCanInvigilateChemistry: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الكيمياء"] }),
+      biologyCanInvigilatePhysics: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الفيزياء"] }),
+      chemistryCanInvigilateBiology: !ConstraintValidator.isSubjectConflict(chemistryTeacher, { subjKeys: ["الأحياء"] }),
+      physicsCanInvigilateBiology: !ConstraintValidator.isSubjectConflict(physicsTeacher, { subjKeys: ["الأحياء"] }),
+      chemistryCannotInvigilateChemistry: ConstraintValidator.isSubjectConflict(chemistryTeacher, { subjKeys: ["الكيمياء"] }),
+      physicsCannotInvigilatePhysics: ConstraintValidator.isSubjectConflict(physicsTeacher, { subjKeys: ["الفيزياء"] }),
       scienceCanInvigilateHistory: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["التاريخ"] }),
       socialCannotInvigilateHistory: ConstraintValidator.isSubjectConflict(social11, { subjKeys: ["التاريخ"] })
     };
@@ -5546,37 +5862,151 @@ test("correction release is chosen independently for each subject and stage", as
       : [];
     const mixedAssignedGroups = new Set(mixedAssigned.map(teacher => teacher?.directoryGroup).filter(Boolean));
 
+    const crossScienceTeacher = (id, subject, directoryGroup, nat) => ({
+      id, name: id, subject, directoryGroup, nat, stageIds: ["grade9"], excludedDates: []
+    });
+    const scienceCrossCommittee = (uid, subject) =>
+      committee(uid, "grade9", "2034/05/03", subject, [subject]);
+    const crossChemistryPlan = AllocationEngine.runStrategy([
+      scienceCrossCommittee("cross-chemistry", "الكيمياء")
+    ], [
+      crossScienceTeacher("a-biology", "الأحياء", "science-biology", "عماني"),
+      crossScienceTeacher("b-physics", "الفيزياء", "science-physics", "وافد"),
+      crossScienceTeacher("own-chemistry", "الكيمياء", "science-chemistry", "عماني")
+    ], {}, "date_asc");
+    const crossChemistryIds = crossChemistryPlan.ok
+      ? [crossChemistryPlan.committees[0].inv1.id, crossChemistryPlan.committees[0].inv2.id]
+      : [];
+    const crossBiologyPlan = AllocationEngine.runStrategy([
+      scienceCrossCommittee("cross-biology", "الأحياء")
+    ], [
+      crossScienceTeacher("a-chemistry", "الكيمياء", "science-chemistry", "عماني"),
+      crossScienceTeacher("b-physics", "الفيزياء", "science-physics", "وافد"),
+      crossScienceTeacher("own-biology", "الأحياء", "science-biology", "عماني")
+    ], {}, "date_asc");
+    const crossBiologyIds = crossBiologyPlan.ok
+      ? [crossBiologyPlan.committees[0].inv1.id, crossBiologyPlan.committees[0].inv2.id]
+      : [];
+
     const invalidDateRejected = (() => {
-      state.gradingReleaseDecisions[biology9.key] = { status: "release", date: "2032/05/03" };
-      const invalid = ConstraintValidator.buildReleaseMap(source, roster);
-      state.gradingReleaseSchedule = invalid.scheduleRows;
-      return invalid.scheduleRows.find(row => row.key === biology9.key)?.status === "invalid" &&
-        !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/03", invalid.releaseMap);
+      const isRejected = date => {
+        state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date };
+        const invalid = ConstraintValidator.buildReleaseMap(source, roster);
+        state.gradingReleaseSchedule = invalid.scheduleRows;
+        return invalid.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid" &&
+          !ConstraintValidator.isGradingReleaseDay(math11, date, invalid.releaseMap);
+      };
+      return isRejected("2032/05/12") && // day 5
+        isRejected("2032/05/14") && // Friday
+        isRejected("2032/05/15"); // Saturday
+    })();
+
+    const coverageOptimization = (() => {
+      const previous = {
+        examStages: state.examStages,
+        examSchedule: state.examSchedule,
+        gradingReleaseDecisions: state.gradingReleaseDecisions,
+        assignments: state.assignments,
+        distributionDirty: state.distributionDirty,
+        standbyManualByPeriod: state.standbyManualByPeriod,
+        lockedCommittees: state.lockedCommittees,
+        grade12DedicatedTeacherIds: state.grade12DedicatedTeacherIds
+      };
+      try {
+        state.examStages = [{ id: "grade9", label: "تاسع", sortOrder: 9 }];
+        state.examSchedule = [];
+        state.gradingReleaseDecisions = {};
+        state.assignments = null;
+        state.distributionDirty = true;
+        state.standbyManualByPeriod = {};
+        state.lockedCommittees = {};
+        state.grade12DedicatedTeacherIds = [];
+        const releaseExamDate = "2032/05/03";
+        const dayThree = getSchoolWorkingDayDate(releaseExamDate, 3).replace(/-/g, "/");
+        const dayFour = getSchoolWorkingDayDate(releaseExamDate, 4).replace(/-/g, "/");
+        const makeCommittee = (uid, examId, date, subject, committeeNum) => ({
+          uid, examId, stageId: "grade9", grade: "تاسع", date, day: "",
+          startMin: 480, endMin: 600, periodId: "1", hours: 2,
+          subject, subjKeys: [subject], committeeNum
+        });
+        const optimizerSource = [
+          makeCommittee("english-trigger", "english-trigger", releaseExamDate, "اللغة الإنجليزية", 1),
+          makeCommittee("math-cover-1", "math-cover", dayThree, "الرياضيات", 1),
+          makeCommittee("math-cover-2", "math-cover", dayThree, "الرياضيات", 2),
+          makeCommittee("math-cover-3", "math-cover", dayThree, "الرياضيات", 3)
+        ];
+        const optimizerRoster = [
+          ...Array.from({ length: 4 }, (_, index) => ({
+            id: "optimizer-english-" + index, name: "معلم إنجليزي " + index,
+            subject: "اللغة الإنجليزية", directoryGroup: "english", nat: index % 2 ? "وافد" : "عماني",
+            stageIds: ["grade9"], excludedDates: []
+          })),
+          ...Array.from({ length: 6 }, (_, index) => ({
+            id: "optimizer-specialist-" + index, name: "أخصائي " + index,
+            subject: "أخصائي", directoryGroup: "specialists", nat: index % 2 ? "وافد" : "عماني",
+            stageIds: ["grade9"], excludedDates: []
+          }))
+        ];
+        const plan = ConstraintValidator.buildReleaseMap(optimizerSource, optimizerRoster);
+        const row = plan.scheduleRows.find(item =>
+          item.examId === "english-trigger" && item.groupId === "english"
+        );
+        return {
+          planOk: plan.ok,
+          dayThree,
+          dayFour,
+          recommendedOffset: row?.recommendedReleaseOffset,
+          recommendedDate: row?.recommendedReleaseDate,
+          reason: row?.recommendationReason || "",
+          savedReleaseMapUntouched: !ConstraintValidator.isGradingReleaseDay(
+            optimizerRoster[0], dayThree, plan.releaseMap
+          )
+        };
+      } finally {
+        Object.assign(state, previous);
+      }
     })();
 
     return {
       engineModules: ["ScheduleAnalyzer","SubjectCompatibility","GradingReleasePlanner","CommitteeAllocator","StandbyAllocator","FairnessOptimizer","ConflictValidator","DistributionReporter"]
         .every(name => typeof window.ExamDistributionEngine?.[name] === "object"),
-      noAutoRelease: Object.keys(noDecision.releaseMap).length === 0 &&
-        !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/07", noDecision.releaseMap),
+      noUnselectedManualRelease: !ConstraintValidator.isGradingReleaseDay(math11, "2032/05/10", noDecision.releaseMap),
+      workingDayOffsets: getSchoolWorkingDayOffset("2032/05/05", "2032/05/06") === 1 &&
+        getSchoolWorkingDayOffset("2032/05/05", "2032/05/10") === 3 &&
+        getSchoolWorkingDayOffset("2032/05/05", "2032/05/11") === 4 &&
+        getSchoolWorkingDayOffset("2032/05/05", "2032/05/12") === 5 &&
+        getSchoolWorkingDayOffset("2032/05/05", "2032/05/15") === null &&
+        getSchoolWorkingDayDate("2032/05/05", 3) === "2032-05-10" &&
+        getSchoolWorkingDayDate("2026/12/20", 3) === "2026-12-23" &&
+        getSchoolWorkingDayDate("2026/12/21", 3) === "2026-12-24" &&
+        getSchoolWorkingDayDate("2026/12/22", 3) === "2026-12-27" &&
+        getSchoolWorkingDayDate("2026/12/23", 3) === "2026-12-28" &&
+        getSchoolWorkingDayDate("2026/12/24", 3) === "2026-12-29" &&
+        getSchoolWorkingDayDate("2026/12/27", 3) === "2026-12-30" &&
+        getSchoolWorkingDayDate("2026/12/28", 3) === "2026-12-31" &&
+        mathBasic?.recommendedReleaseDate === "2032/05/10",
+      fixedBiologyDates: biology9?.status === "released" && biology9.releaseDate === "2032/05/02" &&
+        biology10?.status === "released" && biology10.releaseDate === "2032/05/03",
       separateArabicStages: !!arabic9Row && [
         ["grade10", "arabic-g10"],
         ["grade11", "arabic-g11"],
         ["grade12", "arabic-g12"]
       ].every(([stageId, examId]) => !!findRow(stageId, examId, "اللغة العربية")),
-      separateBiologyStages: !!biology9 && !!biology10 && biology9.key !== biology10.key,
+      separateBiologyStages: !!biology9 && !!biology10 && !!biology11 &&
+        biology9.key !== biology10.key && biology10.key !== biology11.key,
       separateMathTracks: !!mathBasic && !!mathAdvanced && mathBasic.key !== mathAdvanced.key,
       historyRowIsIndependent: !!history && history.stageId === "grade11",
+      coverageOptimization,
       compatibility,
       selected: {
-        exactDatePreserved: selected.scheduleRows.find(row => row.key === biology9.key)?.releaseDate === "2032/05/07" &&
-          selected.scheduleRows.find(row => row.key === biology10.key)?.releaseDate === "2032/05/08",
-        allBiologyTeachersReleasedInTheirSelectedStage: ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/07", selected.releaseMap) &&
-          ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/07", selected.releaseMap) &&
-          ConstraintValidator.isGradingReleaseDay(science10, "2032/05/08", selected.releaseMap),
-        noCrossStageLeak: !ConstraintValidator.isGradingReleaseDay(science10, "2032/05/07", selected.releaseMap) &&
-          !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/08", selected.releaseMap),
-        unrelatedDepartmentUnaffected: !ConstraintValidator.isGradingReleaseDay(arabic9, "2032/05/07", selected.releaseMap),
+        exactDatePreserved: selected.scheduleRows.find(row => row.key === mathBasic.key)?.releaseDate === "2032/05/10",
+        allBiologyTeachersReleasedOnTheirStageChemistryDay: ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/02", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/02", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science10, "2032/05/03", selected.releaseMap),
+        noCrossStageLeak: !ConstraintValidator.isGradingReleaseDay(science10, "2032/05/02", selected.releaseMap) &&
+          !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/03", selected.releaseMap),
+        gradeElevenBiologyNotReleased: !ConstraintValidator.isGradingReleaseDay(science11, "2032/05/06", selected.releaseMap),
+        unrelatedDepartmentUnaffected: !ConstraintValidator.isGradingReleaseDay(arabic9, "2032/05/10", selected.releaseMap),
         explicitNoRelease: selected.scheduleRows.find(row => row.key === arabic9Row.key)?.status === "none",
         invalidDateRejected
       },
@@ -5585,6 +6015,16 @@ test("correction release is chosen independently for each subject and stage", as
         ok: mixedPlan.ok,
         assignedAcrossDepartments: mixedAssignedGroups.size === 2,
         subjectTeacherExcluded: mixedAssigned.every(teacher => teacher?.id !== "mix-arabic")
+      },
+      crossScienceCoverage: {
+        chemistryPlanOk: crossChemistryPlan.ok,
+        biologyTeacherCanCoverChemistry: crossChemistryIds.includes("a-biology"),
+        physicsTeacherCanCoverChemistry: crossChemistryIds.includes("b-physics"),
+        biologyPlanOk: crossBiologyPlan.ok,
+        chemistryTeacherCanCoverBiology: crossBiologyIds.includes("a-chemistry"),
+        physicsTeacherCanCoverBiology: crossBiologyIds.includes("b-physics"),
+        ownSubjectStillExcluded: !crossChemistryIds.includes("own-chemistry") &&
+          !crossBiologyIds.includes("own-biology")
       },
       standby: {
         ok: standbyPlan.ok,
@@ -5597,7 +6037,14 @@ test("correction release is chosen independently for each subject and stage", as
   });
 
   expect(result.engineModules).toBe(true);
-  expect(result.noAutoRelease).toBe(true);
+  expect(result.noUnselectedManualRelease).toBe(true);
+  expect(result.workingDayOffsets).toBe(true);
+  expect(result.fixedBiologyDates).toBe(true);
+  expect(result.compatibility.historyIsProtected).toBe(true);
+  expect(result.compatibility.geographyIsProtected).toBe(true);
+  expect(result.compatibility.artsIsProtected).toBe(true);
+  expect(result.compatibility.informationTechnologyIsProtected).toBe(true);
+  expect(result.compatibility.gradeElevenBiologyIsProtected).toBe(true);
   expect(result.separateArabicStages).toBe(true);
   await expect(page.locator("#nav-exam-grading-release")).toBeVisible();
   await page.locator("#nav-exam-grading-release").click();
@@ -5608,19 +6055,27 @@ test("correction release is chosen independently for each subject and stage", as
     .filter({ hasText: "الأحياء" })
     .filter({ hasText: "تاسع" })
     .first();
-  await biologyNinthRow.locator("[data-edm-release-date]").fill("2032-05-07");
+  await expect(biologyNinthRow.locator("[data-edm-release-date]")).toBeDisabled();
+  await expect(biologyNinthRow.locator("[data-edm-release-save]")).toBeDisabled();
+  await expect(biologyNinthRow.locator("[data-edm-release-none]")).toBeDisabled();
+  await expect(biologyNinthRow.locator(".edm-release-status")).toContainText("يوم اختبار الكيمياء");
+
+  const mathBasicRow = page.locator("#grading-release-control-rows tr")
+    .filter({ hasText: "الرياضيات الأساسية" })
+    .filter({ hasText: "حادي عشر" })
+    .first();
+  await mathBasicRow.locator("[data-edm-release-date]").fill("2032-05-10");
   await expect(page.locator("#edm-release-save-all")).toBeEnabled();
   await page.locator("#edm-release-save-all").click();
   await expect(page.locator("#edm-save-status")).toContainText("تم حفظ واعتماد مواعيد التفريغ المحددة سحابياً", { timeout: 15000 });
   await expect(page.locator("#edm-release-save-all")).toBeDisabled();
-  await expect(biologyNinthRow.locator(".edm-release-status")).toContainText("تفريغ معتمد");
   const savedUiDecision = await page.evaluate(() => {
     const row = state.gradingReleaseSchedule.find(item =>
-      item.stageId === "grade9" && item.examId === "biology-g9" && item.subjectLabel === "الأحياء"
+      item.stageId === "grade11" && item.examId === "math-g11" && item.subjectLabel === "الرياضيات الأساسية"
     );
     return row ? state.gradingReleaseDecisions[row.key] : null;
   });
-  expect(savedUiDecision).toEqual({ status: "release", date: "2032/05/07" });
+  expect(savedUiDecision).toEqual({ status: "release", date: "2032/05/10" });
   const arabicNinthRow = page.locator("#grading-release-control-rows tr")
     .filter({ hasText: "اللغة العربية" })
     .filter({ hasText: "تاسع" })
@@ -5639,15 +6094,26 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.separateBiologyStages).toBe(true);
   expect(result.separateMathTracks).toBe(true);
   expect(result.historyRowIsIndependent).toBe(true);
-  expect(result.compatibility.biologyHasManualReleaseOption).toBe(true);
-  expect(result.compatibility.historyHasManualReleaseOption).toBe(true);
+  expect(result.coverageOptimization.planOk).toBe(true);
+  expect(result.coverageOptimization.recommendedOffset).toBe(4);
+  expect(result.coverageOptimization.recommendedDate).toBe(result.coverageOptimization.dayFour);
+  expect(result.coverageOptimization.reason).toContain("اليوم الرابع");
+  expect(result.coverageOptimization.savedReleaseMapUntouched).toBe(true);
+  expect(result.compatibility.biologyGroupIsRecognized).toBe(true);
   expect(result.compatibility.socialStudiesHasManualReleaseOption).toBe(true);
   expect(result.compatibility.scienceCannotInvigilateBiology).toBe(true);
+  expect(result.compatibility.biologyCanInvigilateChemistry).toBe(true);
+  expect(result.compatibility.biologyCanInvigilatePhysics).toBe(true);
+  expect(result.compatibility.chemistryCanInvigilateBiology).toBe(true);
+  expect(result.compatibility.physicsCanInvigilateBiology).toBe(true);
+  expect(result.compatibility.chemistryCannotInvigilateChemistry).toBe(true);
+  expect(result.compatibility.physicsCannotInvigilatePhysics).toBe(true);
   expect(result.compatibility.scienceCanInvigilateHistory).toBe(true);
   expect(result.compatibility.socialCannotInvigilateHistory).toBe(true);
   expect(result.selected.exactDatePreserved).toBe(true);
-  expect(result.selected.allBiologyTeachersReleasedInTheirSelectedStage).toBe(true);
+  expect(result.selected.allBiologyTeachersReleasedOnTheirStageChemistryDay).toBe(true);
   expect(result.selected.noCrossStageLeak).toBe(true);
+  expect(result.selected.gradeElevenBiologyNotReleased).toBe(true);
   expect(result.selected.unrelatedDepartmentUnaffected).toBe(true);
   expect(result.selected.explicitNoRelease).toBe(true);
   expect(result.selected.invalidDateRejected).toBe(true);
@@ -5655,6 +6121,13 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.mixedPool.ok).toBe(true);
   expect(result.mixedPool.assignedAcrossDepartments).toBe(true);
   expect(result.mixedPool.subjectTeacherExcluded).toBe(true);
+  expect(result.crossScienceCoverage.chemistryPlanOk).toBe(true);
+  expect(result.crossScienceCoverage.biologyTeacherCanCoverChemistry).toBe(true);
+  expect(result.crossScienceCoverage.physicsTeacherCanCoverChemistry).toBe(true);
+  expect(result.crossScienceCoverage.biologyPlanOk).toBe(true);
+  expect(result.crossScienceCoverage.chemistryTeacherCanCoverBiology).toBe(true);
+  expect(result.crossScienceCoverage.physicsTeacherCanCoverBiology).toBe(true);
+  expect(result.crossScienceCoverage.ownSubjectStillExcluded).toBe(true);
   expect(result.standby.ok).toBe(true);
   expect(result.standby.required).toBe(1);
   expect(result.standby.basicCount).toBe(1);
@@ -7321,6 +7794,100 @@ test("manual correction release dates and no-release decisions are acknowledged 
   ), { timeout: 10000 }).toBe(true);
 });
 
+
+
+test("rapid correction-release decisions stay cached and serialize cloud revisions", async ({ page }) => {
+  const payload = {
+    ...structuredClone(EMPTY_EXAM_PAYLOAD),
+    schemaVersion: 6,
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    g11ClassSettings: {},
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      { id: "rapid-release-math", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "الرياضيات", subjKeys: ["الرياضيات"] },
+      { id: "rapid-release-arabic", stageId: "grade9", grade: "تاسع", day: "الاثنين", date: "2026/12/21",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اللغة العربية", subjKeys: ["اللغة العربية"] }
+    ],
+    teachers: {
+      omani: [{
+        id: "rapid-release-math-teacher", name: "معلم رياضيات سريع", nat: "عماني",
+        subject: "الرياضيات", directoryGroup: "math", stageIds: ["grade9"], excludedDates: []
+      }],
+      expat: [{
+        id: "rapid-release-arabic-teacher", name: "معلم عربي سريع", nat: "وافد",
+        subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: []
+      }]
+    },
+    assignments: null,
+    distributionDirty: false
+  };
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    holdFirstSave: true,
+    url: APP_URL + "?mode=admin"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#nav-exam-grading-release").click();
+
+  const mathRow = page.locator("#grading-release-control-rows tr[data-edm-release-row]")
+    .filter({ hasText: "الرياضيات" }).first();
+  const arabicRow = page.locator("#grading-release-control-rows tr[data-edm-release-row]")
+    .filter({ hasText: "اللغة العربية" }).first();
+  await expect(mathRow.locator("[data-edm-release-save]")).toBeEnabled();
+  await expect(arabicRow.locator("[data-edm-release-none]")).toBeEnabled();
+
+  const mathKey = await mathRow.getAttribute("data-edm-release-row");
+  const arabicKey = await arabicRow.getAttribute("data-edm-release-row");
+  await mathRow.locator("[data-edm-release-date]").fill("2026-12-21");
+  await mathRow.locator("[data-edm-release-save]").click();
+  await calls.waitForHeldFirstSave();
+
+  // A second edit is allowed while the first cloud write is unresolved.
+  await arabicRow.locator("[data-edm-release-none]").click();
+  const cacheDuringFlight = await page.evaluate(() => JSON.parse(
+    localStorage.getItem("exam_control_local_cache_v1") || "null"
+  ));
+  expect(cacheDuringFlight).toBeTruthy();
+  expect(cacheDuringFlight.payload.gradingReleaseDecisions[mathKey]).toEqual({
+    status: "release", date: "2026/12/21"
+  });
+  expect(cacheDuringFlight.payload.gradingReleaseDecisions[arabicKey]).toEqual({ status: "none" });
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
+
+  calls.resolveHeldFirstSaveAsSuccess();
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBe(2);
+  await expect.poll(() => page.evaluate(() => ({
+    revision: examCloudRevision,
+    conflict: examCloudConflict,
+    pending: !!examCloudPendingPayload
+  }))).toEqual({ revision: 6, conflict: false, pending: false });
+
+  const writes = calls.filter(call => call.action === "save_state");
+  expect(writes.map(call => call.expected_revision)).toEqual([4, 5]);
+  expect(writes[1].payload.gradingReleaseDecisions[mathKey]).toEqual({
+    status: "release", date: "2026/12/21"
+  });
+  expect(writes[1].payload.gradingReleaseDecisions[arabicKey]).toEqual({ status: "none" });
+
+  await page.waitForTimeout(1100);
+  const durableCache = await page.evaluate(() => JSON.parse(
+    localStorage.getItem("exam_control_local_cache_v1") || "null"
+  ));
+  expect(durableCache).toBeTruthy();
+  expect(durableCache.baseRevision).toBe(6);
+  expect(durableCache.payload.gradingReleaseDecisions[mathKey]).toEqual({
+    status: "release", date: "2026/12/21"
+  });
+  expect(durableCache.payload.gradingReleaseDecisions[arabicKey]).toEqual({ status: "none" });
+});
 
 test("manual correction release rolls back when the local recovery cache cannot be written", async ({ page }) => {
   const payload = {

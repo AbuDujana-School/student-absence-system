@@ -377,17 +377,6 @@
         </div>
       </section>
 
-      <section id="print-gate-checklist" class="rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4 space-y-3" aria-live="polite">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h3 class="font-black text-slate-900 text-sm">جاهزية الطباعة الرسمية</h3>
-            <p class="text-[10px] text-slate-600 mt-1">تظهر جميع بوابات الاعتماد السبعة وحالة كل شرط قبل الطباعة.</p>
-          </div>
-          <strong id="print-gate-progress" class="shrink-0 rounded-xl bg-slate-200 text-slate-700 px-3 py-2 text-xs font-black">0 / 7</strong>
-        </div>
-        <div id="print-gate-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-      </section>
-
       <section class="space-y-3">
         <h3 class="font-black text-slate-900 text-sm">الكشوف اليومية</h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -520,7 +509,7 @@
         <div class="edm-release-heading">
           <div>
             <h2 class="text-lg font-black">تفريغ المواد للتصحيح</h2>
-            <p>كل مادة في كل مرحلة لها قرار مستقل. يحدد مدير النظام تاريخ التفريغ بعد الاختبار أو يختار «لا تفريغ». عند اعتماد التاريخ يُفرّغ جميع معلمي المادة المعنيين بالمرحلة في ذلك اليوم فقط.</p>
+            <p>كل مادة في كل مرحلة لها قرار مستقل. للمواد القابلة للتفريغ يكون تاريخ التفريغ بعد الاختبار بثلاثة أيام عمل كاملة (الأحد إلى الخميس)، أو يختار المدير «لا تفريغ». تطبق السياسات الثابتة تلقائياً: تفريغ الأحياء للتاسع والعاشر في يوم اختبار الكيمياء، وعدم تفريغ الأحياء للحادي عشر أو التاريخ والجغرافيا أو الفنون التشكيلية أو تقنية المعلومات. عند اعتماد التاريخ يُفرّغ معلمو المادة المعنيون بالمرحلة المحددة فقط.</p>
           </div>
           <span class="edm-release-admin-note">مدير النظام فقط</span>
         </div>
@@ -1271,20 +1260,20 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261214-science-eligibility-v2"></script>
+<script src="./exam-command-rules.js?v=20261214-standby-shortage-3"></script>
 <script src="./exam-command-viewer.js?v=20261214-stage-id-normalization-1"></script>
 <script src="./exam-command-reports.js?v=20261214-period-whatsapp-3"></script>
-<script src="./exam-command-general-reports.js?v=20261213-general-reports-7"></script>
-<script src="./exam-command-allocation.js?v=20261214-stage-partner-emergency-cover-1"></script>
+<script src="./exam-command-general-reports.js?v=20261214-no-print-gates-8"></script>
+<script src="./exam-command-allocation.js?v=20261214-standby-shortage-2"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
-<script src="./exam-command-dashboard.js?v=20261214-timeline-count-emphasis-1"></script>
+<script src="./exam-command-dashboard.js?v=20261214-standby-warning-2"></script>
 <script src="./exam-command-results-view.js?v=20261214-fair-standby-1"></script>
 <script src="./exam-command-management-view.js?v=20261214-science-directory-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261214-swap-stage-guard-1"></script>
 <script src="./exam-command-cloud.js?v=20261214-inline-boot-shell-2"></script>
-<script src="./exam-command-distribution-manager.js?v=20261214-standby-quota-2"></script>
-<script src="./exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261214-release-rapid-save-4"></script>
+<script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -1679,6 +1668,24 @@
       state.coreGradingReleasePlanOk = coreReleasePlan.ok === true;
       state.coreGradingReleaseUnresolved = coreReleasePlan.unresolved || [];
 
+      // The visible release table uses the full-school schedule for backward
+      // compatibility. Copy only 9–11 recommendation metadata from the isolated
+      // core planner; never replace the saved release map or Grade 12 records.
+      const coreRecommendationByKey = new Map((coreReleasePlan.scheduleRows || []).map(row => [
+        String(row.key), row
+      ]));
+      state.gradingReleaseSchedule = (state.gradingReleaseSchedule || []).map(row => {
+        const recommendation = coreRecommendationByKey.get(String(row.key));
+        if (!recommendation) return row;
+        return {
+          ...row,
+          recommendedReleaseDate: recommendation.recommendedReleaseDate || row.recommendedReleaseDate || '',
+          recommendedReleaseOffset: recommendation.recommendedReleaseOffset ?? row.recommendedReleaseOffset,
+          recommendationReason: recommendation.recommendationReason || row.recommendationReason || '',
+          recommendationWarning: recommendation.recommendationWarning || ''
+        };
+      });
+
       const coreTeacherMap = {};
       coreRoster.forEach(teacher => {
         coreTeacherMap[teacher.id] = {
@@ -1816,8 +1823,11 @@
             fairnessScore: allocation.compositeScore ?? null,
             validation,
             standbyShortages: standbyPlan.shortages || [],
+            // Reserve shortages are operational warnings, not blockers for
+            // assigning all committee seats or approving a valid monitoring plan.
             ok: releasePlan.ok === true && allocation.ok === true &&
-              validation.ok === true && standbyPlan.ok === true
+              validation.ok === true,
+            standbyComplete: standbyPlan.ok === true
           };
         }
       })
@@ -1889,14 +1899,20 @@
       const totalCount = allTeachers.length;
       const analysis = ExamDistributionEngine.ScheduleAnalyzer.analyze(committees);
       const dailyRequirement = analysis.dailyRequirement;
-      const minimumDailyStaff = dailyRequirement.peak;
-      const peakDateInfo = dailyRequirement.details.find(item => item.date === dailyRequirement.peakDate);
-      if (totalCount < minimumDailyStaff) {
-        const msg = 'إجمالي المعلمين (' + totalCount + ') لا يكفي ليوم ' + dailyRequirement.peakDate +
-          ': ' + (peakDateInfo?.committeeCount || 0) + ' لجنة تحتاج ' +
-          ((peakDateInfo?.committeeCount || 0) * 2) + ' مراقباً و' +
-          (peakDateInfo?.requiredStandby || 0) + ' احتياط محسوب حسب عدد اللجان في كل فترة (الإجمالي ' +
-          minimumDailyStaff + ').';
+      // Reserve targets are intentionally excluded from the hard roster check.
+      // The allocator fills any eligible reserve it can; a shortfall is reported
+      // separately and never blocks a complete, valid set of committee seats.
+      const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>
+        Number(item.committeeCount || 0) * 2
+      ));
+      const peakDateInfo = dailyRequirement.details.find(item =>
+        Number(item.committeeCount || 0) * 2 === minimumDailyMonitorStaff
+      );
+      if (totalCount < minimumDailyMonitorStaff) {
+        const requiredMonitorSeats = Number(peakDateInfo?.committeeCount || 0) * 2;
+        const msg = 'إجمالي المعلمين (' + totalCount + ') لا يكفي لتغطية مقاعد مراقبي اللجان يوم ' +
+          (peakDateInfo?.date || dailyRequirement.peakDate) + ': المطلوب ' + requiredMonitorSeats +
+          ' مراقباً. نقص الاحتياط لا يمنع التوزيع، وسيظهر تنبيهاً منفصلاً إذا تعذر توفيره.';
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
       }
@@ -1939,14 +1955,18 @@
         return { ok: false, reason: msg };
       }
       const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(bestResult.committees, bestResult.teacherStats, releaseMap);
-      if (!standbyPlan.ok) {
-        const shortage = standbyPlan.shortages[0];
-        const msg = shortage
-          ? 'لا يكتمل الاحتياط الأساسي يوم ' + shortage.date + ' (' + shortage.label +
-            '): المطلوب ' + shortage.required + ' والمتاح ' + shortage.assigned + '.'
-          : 'تعذر التحقق من الاحتياط الأساسي.';
+      if (!standbyPlan || !Array.isArray(standbyPlan.shortages)) {
+        const msg = 'تعذر حساب الاحتياط؛ لم يتأثر جدول اللجان ولم يتم إنشاء المقترح.';
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
+      }
+      if (!standbyPlan.ok && !silent) {
+        const shortage = standbyPlan.shortages[0];
+        showToast(shortage
+          ? 'تنبيه: نقص الاحتياط يوم ' + shortage.date + ' (' + shortage.label +
+            ')؛ المطلوب ' + shortage.required + ' والمتاح ' + shortage.assigned +
+            '. يمكنك متابعة توزيع اللجان واعتمادها، وسيبقى النقص ظاهراً للمدير.'
+          : 'تنبيه: يوجد نقص في الاحتياط. يمكنك متابعة اعتماد اللجان.', 'warning');
       }
 
       const engineReport = ExamDistributionEngine.DistributionReporter.build({
@@ -2076,13 +2096,18 @@
         standbyDates: []
       }));
       const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(proposal.committees, freshTeacherStats, freshReleasePlan.releaseMap);
-      if (!standbyPlan.ok) {
-        const shortage = standbyPlan.shortages[0];
-        const reason = shortage
-          ? 'لا يمكن اعتماد المقترح بسبب نقص الاحتياط الأساسي يوم ' + shortage.date + ' (' + shortage.label + ').'
-          : 'تعذر التحقق النهائي من الاحتياط الأساسي.';
+      if (!standbyPlan || !Array.isArray(standbyPlan.shortages)) {
+        const reason = 'تعذر التحقق من بيانات الاحتياط؛ لم يتم اعتماد المقترح.';
         showToast(reason, 'error');
         return { ok: false, reason };
+      }
+      if (!standbyPlan.ok) {
+        const shortage = standbyPlan.shortages[0];
+        showToast(shortage
+          ? 'سيُعتمد جدول اللجان مع تسجيل نقص الاحتياط يوم ' + shortage.date +
+            ' (' + shortage.label + ')؛ المطلوب ' + shortage.required +
+            ' والمتاح ' + shortage.assigned + '.'
+          : 'سيُعتمد جدول اللجان مع تسجيل نقص الاحتياط للمراجعة.', 'warning');
       }
 
       const previousApprovalState = {
@@ -4208,32 +4233,14 @@
       };
     }
 
-    function checkPrintAllowed(action = 'preview', selectedDates = null) {
-      const gateContext = getPrintGateContext(action, selectedDates);
-      const gates = getPrintGateResults(state, gateContext);
-      renderPrintGateChecklist(state, gateContext);
-      const blocked = gates.filter(gate => !gate.ok && gate.blocking === true);
-      if (blocked.length) {
-        const labels = blocked.map(gate => gate.label).join('، ');
-        showToast('الطباعة متوقفة لهذا الكشف: ' + labels + '. راجع بوابات الاعتماد.', 'warning');
-        return false;
-      }
+    function checkPrintAllowed() {
+      // No readiness, reserve, synchronization, validation or completeness
+      // gate is allowed to block printing.
       return true;
     }
 
     function executePrint(mode, dailyDate = null) {
       const gateAction = mode === 'daily' ? 'daily' : mode;
-      if (mode === 'grade12') {
-        const dates = getSelectedPrintDates();
-        const dateSet = new Set(dates.map(normalizePrintDate));
-        const hasGrade12 = getActiveCommittees().some(item =>
-          (item.stageId === 'grade12' || item.grade === 'ثاني عشر') && dateSet.has(normalizePrintDate(item.date))
-        );
-        if (!hasGrade12) {
-          showToast('لا توجد لجان للصف الثاني عشر في الفترة المحددة للطباعة.', 'warning');
-          return;
-        }
-      }
       if (!checkPrintAllowed(gateAction, dailyDate ? [dailyDate] : null)) return;
       const totalHours = state.assignments.reduce((sum, committee) => sum + committee.hours, 0);
       renderPrintArea(state.assignments, state.teacherStats, totalHours, mode, dailyDate);
@@ -4323,20 +4330,7 @@
     });
     document.getElementById('print-center-date-from').addEventListener('change', () => updatePrintCenterSummary(state, getPrintGateContext('preview', getSelectedPrintDates())));
     document.getElementById('print-center-date-to').addEventListener('change', () => updatePrintCenterSummary(state, getPrintGateContext('preview', getSelectedPrintDates())));
-    document.getElementById('print-gate-list').addEventListener('click', event => {
-      const button = event.target.closest('[data-print-fix]');
-      if (!button) return;
-      const target = button.dataset.printFix;
-      printCenterModal.classList.add('hidden');
-      if (target === 'teachers' || target === 'results') {
-        switchTab(target);
-      } else if (target === 'distribution') {
-        switchTab('home');
-        document.getElementById('btn-run-algo')?.click();
-      } else {
-        switchTab('home');
-      }
-    });
+    // Readiness gates and their repair shortcuts were removed; print actions remain available.
     printCenterModal.addEventListener('click', event => {
       const actionButton = event.target.closest('[data-print-action]');
       if (!actionButton) return;

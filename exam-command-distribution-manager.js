@@ -5,6 +5,7 @@
   let saving = false;
   let saveSequence = 0;
   const pendingReleaseDateEdits = new Map();
+  const automaticReleaseDateSuggestions = new Set();
   const byId = id => document.getElementById(id);
   const root = () => byId(rootId);
   const canManage = () => examCloudAccess?.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE;
@@ -75,7 +76,8 @@
     const violations = Array.isArray(dayValidation?.violations) ? dayValidation.violations : [];
     const dirty = !proposal && state.distributionDirty === true;
     const releasePlanOk = proposal ? proposal.releasePlan?.ok === true : state.coreGradingReleasePlanOk !== false;
-    const complete = !dirty && releasePlanOk && !missingSeats && !missingStandby && !shortages.length && violations.length === 0;
+    // Missing reserve seats are a visible warning, not a committee-plan blocker.
+    const complete = !dirty && releasePlanOk && !missingSeats && violations.length === 0;
     return {
       date, list, periods, day: list[0]?.day || '', requiredSeats, assignedSeats, missingSeats,
       requiredStandby, assignedStandby, missingStandby, shortages, violations, dirty, releasePlanOk, complete
@@ -115,14 +117,16 @@
       '<div class="edm-kpi"><strong>' + standby + '</strong><span>مقاعد الاحتياط المطلوبة</span></div>';
     cards.innerHTML = days.map(item => {
       const label = (item.day ? item.day + ' • ' : '') + dateLabel(item.date);
-      const text = item.complete ? 'مكتمل' : item.dirty ? 'بحاجة إلى إعادة اعتماد' : 'غير مكتمل';
-      const badge = item.complete ? 'edm-pill-good' : 'edm-pill-warn';
+      const hasStandbyWarning = item.missingStandby > 0 || item.shortages.length > 0;
+      const text = item.dirty ? 'بحاجة إلى إعادة اعتماد' : !item.complete ? 'غير مكتمل'
+        : hasStandbyWarning ? 'مكتمل • نقص احتياط' : 'مكتمل';
+      const badge = item.complete && !hasStandbyWarning ? 'edm-pill-good' : 'edm-pill-warn';
       const progress = item.requiredSeats ? Math.round(item.assignedSeats / item.requiredSeats * 100) : 0;
       return '<button type="button" class="edm-date-card" data-edm-date="' + esc(item.date) + '">' +
         '<span class="edm-date-card-top"><strong>' + esc(label) + '</strong><span class="edm-pill ' + badge + '">' + text + '</span></span>' +
         '<span class="edm-date-card-metrics"><b>' + item.list.length + '</b> لجنة <i>•</i> <b>' + item.assignedSeats + '/' + item.requiredSeats + '</b> مقعد مراقبة</span>' +
         '<span class="edm-date-card-progress"><span style="width:' + progress + '%"></span></span>' +
-        '<span class="edm-date-card-bottom"><span>شاغر: ' + item.missingSeats + '</span><span>احتياط: ' + item.assignedStandby + '/' + item.requiredStandby + '</span></span></button>';
+        '<span class="edm-date-card-bottom"><span>شاغر: ' + item.missingSeats + '</span><span>احتياط: ' + item.assignedStandby + '/' + item.requiredStandby + (hasStandbyWarning ? ' • تنبيه' : '') + '</span></span></button>';
     }).join('');
   }
 
@@ -311,8 +315,8 @@
     }
     if (status) {
       status.textContent = count
-        ? 'توجد ' + count + ' تعديلات على تواريخ التفريغ لم تُعتمد بعد.'
-        : 'لا توجد تعديلات غير محفوظة.';
+        ? 'توجد ' + count + ' توصيات أو تعديلات على تواريخ التفريغ لم تُعتمد بعد.'
+        : 'لا توجد توصيات غير معتمدة.';
       status.className = 'text-xs ' + (count ? 'font-bold text-amber-200' : 'text-slate-300');
     }
   }
@@ -331,25 +335,64 @@
     const canEdit = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
     const html = rows.map(row => {
       const storedDate = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
-      const hasPendingDate = pendingReleaseDateEdits.has(String(row.key));
-      const releaseDateInput = hasPendingDate ? String(pendingReleaseDateEdits.get(String(row.key)) || '') : storedDate;
+      const policyLocked = row.policyLocked === true;
+      const canEditRow = canEdit && !policyLocked;
+      const expectedReleaseDate = !policyLocked && row.examDate
+        ? String(row.recommendedReleaseDate || getSchoolWorkingDayDate(row.examDate, 3)).replace(/\//g, '-') : '';
+      const minimumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 1) : '';
+      const maximumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 4) : '';
+      const storedOffset = storedDate && row.examDate ? getSchoolWorkingDayOffset(row.examDate, storedDate.replace(/-/g, '/')) : null;
+      const recommendedOffset = Number(row.recommendedReleaseOffset || 3);
+      const useRecommendedDate = !!expectedReleaseDate && (
+        row.status === 'invalid' ||
+        (!policyLocked && row.recommendedReleaseDate && storedOffset !== recommendedOffset)
+      );
+      const releaseKey = String(row.key);
+      const shouldStageRecommendation = canEdit && !policyLocked && row.status !== 'none' &&
+        Number(row.teacherCount || 0) > 0 && useRecommendedDate && !!expectedReleaseDate;
+      if (shouldStageRecommendation) {
+        if (!pendingReleaseDateEdits.has(releaseKey) || automaticReleaseDateSuggestions.has(releaseKey)) {
+          pendingReleaseDateEdits.set(releaseKey, expectedReleaseDate);
+          automaticReleaseDateSuggestions.add(releaseKey);
+        }
+      } else if (automaticReleaseDateSuggestions.has(releaseKey)) {
+        pendingReleaseDateEdits.delete(releaseKey);
+        automaticReleaseDateSuggestions.delete(releaseKey);
+      }
+      const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
+      const releaseDateInput = hasPendingDate
+        ? String(pendingReleaseDateEdits.get(String(row.key)) || '')
+        : (useRecommendedDate ? expectedReleaseDate : (storedDate || expectedReleaseDate));
       const tone = row.status === 'released' ? 'released' :
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
-      const statusText = hasPendingDate ? 'تعديل غير محفوظ — استخدم زر الحفظ والاعتماد' : (row.statusLabel || '');
+      const statusText = row.status === 'none'
+        ? (row.statusLabel || 'لا تفريغ — حسب قرار المدير')
+        : (hasPendingDate
+          ? 'موعد مقترح أو معدل غير معتمد — راجع التاريخ ثم اعتمد جميع المواعيد أو هذا الصف'
+          : (row.recommendationWarning
+            ? row.recommendationWarning
+            : (useRecommendedDate
+              ? (row.recommendationReason || row.statusLabel || 'الموعد المقترح') +
+                ' — ' + expectedReleaseDate.replace(/-/g, '/')
+              : (row.statusLabel || ''))));
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
         '<td class="edm-release-date-cell">' + esc(row.examDateLabel || row.examDate || '—') + '</td>' +
         '<td><input type="date" data-edm-release-date value="' + esc(releaseDateInput) + '"' +
-          (row.examDate ? ' min="' + esc(nextDateInput(row.examDate)) + '"' : '') +
-          (canEdit ? '' : ' disabled') + ' aria-label="تاريخ تفريغ ' + esc(row.subjectLabel || '') +
+          (minimumReleaseDate ? ' min="' + esc(minimumReleaseDate) + '"' : '') +
+          (maximumReleaseDate ? ' max="' + esc(maximumReleaseDate) + '"' : '') +
+          (canEditRow ? '' : ' disabled') + (policyLocked ? ' title="' + esc(row.policyReason || row.statusLabel || 'قرار ثابت') + '"' : '') +
+          ' aria-label="تاريخ تفريغ ' + esc(row.subjectLabel || '') +
           ' للمرحلة ' + esc(row.stageLabel || '') + '">' +
           '<small class="edm-release-status ' + (hasPendingDate ? 'invalid' : tone) + '">' + esc(statusText) + '</small></td>' +
         '<td><div class="edm-release-actions">' +
-          '<button type="button" data-edm-release-save="' + esc(row.key) + '"' + (canEdit ? '' : ' disabled') +
+          '<button type="button" data-edm-release-save="' + esc(row.key) + '"' + (canEditRow ? '' : ' disabled') +
+            (policyLocked ? ' title="' + esc(row.policyReason || row.statusLabel || 'قرار ثابت') + '"' : '') +
             '>' + saveLabel + '</button>' +
-          '<button type="button" data-edm-release-none="' + esc(row.key) + '"' + (canEdit ? '' : ' disabled') +
+          '<button type="button" data-edm-release-none="' + esc(row.key) + '"' + (canEditRow ? '' : ' disabled') +
+            (policyLocked ? ' title="' + esc(row.policyReason || row.statusLabel || 'قرار ثابت') + '"' : '') +
             '>لا تفريغ</button>' +
         '</div></td>' +
         '<td class="edm-release-count">' + Number(row.teacherCount || 0) + ' معلم</td>' +
@@ -365,15 +408,16 @@
     const rowElement = input.closest('tr[data-edm-release-row]');
     const key = String(rowElement?.dataset.edmReleaseRow || '');
     const row = (state.gradingReleaseSchedule || []).find(item => String(item.key) === key);
-    if (!key || !row) return;
+    if (!key || !row || row.policyLocked === true) return;
     const value = String(input.value || '');
     const savedValue = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
+    automaticReleaseDateSuggestions.delete(key);
     if (value === savedValue) pendingReleaseDateEdits.delete(key);
     else pendingReleaseDateEdits.set(key, value);
     const status = rowElement.querySelector('.edm-release-status');
     if (status) {
       status.textContent = pendingReleaseDateEdits.has(key)
-        ? 'تعديل غير محفوظ — استخدم زر الحفظ والاعتماد'
+        ? 'موعد مقترح أو معدل غير معتمد — راجع التاريخ ثم اعتمد جميع المواعيد أو هذا الصف'
         : (row.statusLabel || '');
       status.classList.toggle('invalid', pendingReleaseDateEdits.has(key));
     }
@@ -403,9 +447,11 @@
             parsed.getUTCMonth() === month - 1 &&
             parsed.getUTCDate() === day;
         })();
-      if (!row || !validDate || !row.examDate || date <= dayKey(row.examDate)) {
-        setStatus('يوجد تاريخ تفريغ فارغ أو غير صحيح أو ليس بعد الاختبار. صحّح التاريخ أو استخدم «لا تفريغ» للصف المقصود.', 'bad');
-        showToast('تعذر الاعتماد: راجع التواريخ المحددة، ويجب أن يأتي كل تاريخ بعد الاختبار.', 'warning');
+      const workingDayOffset = row?.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
+      if (!row || row.policyLocked === true || !validDate ||
+          !Number.isInteger(workingDayOffset) || workingDayOffset < 1 || workingDayOffset > 4) {
+        setStatus('تاريخ التفريغ يجب أن يكون خلال 1–4 أيام عمل بعد الاختبار (الأحد إلى الخميس).', 'bad');
+        showToast('تعذر الاعتماد: اختر تاريخاً من يوم إلى أربعة أيام عمل بعد الاختبار.', 'warning');
         return;
       }
       decisions[key] = { status: 'release', date };
@@ -443,6 +489,7 @@
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
         edits.forEach(([key, value]) => {
           if (pendingReleaseDateEdits.get(key) === value) pendingReleaseDateEdits.delete(key);
+          automaticReleaseDateSuggestions.delete(key);
         });
         setStatus('تم حفظ واعتماد مواعيد التفريغ المحددة سحابياً.', 'good');
         showToast('تم حفظ واعتماد مواعيد التفريغ المحددة.', 'success');
@@ -492,6 +539,11 @@
       showToast('تعذر العثور على مادة الاختبار. حدّث الشاشة ثم أعد المحاولة.', 'error');
       return;
     }
+    if (row.policyLocked === true) {
+      showToast('هذا التفريغ محكوم بسياسة ثابتة ولا يمكن تغييره يدوياً: ' + (row.policyReason || row.statusLabel || ''), 'warning');
+      renderGradingReleaseControls();
+      return;
+    }
     let decision = null;
     if (status === 'release') {
       const date = String(selectedDate || '').trim().replace(/-/g, '/');
@@ -503,8 +555,10 @@
             parsed.getUTCMonth() === month - 1 &&
             parsed.getUTCDate() === day;
         })();
-      if (!validDate || !row.examDate || date <= dayKey(row.examDate)) {
-        showToast('اختر تاريخاً صحيحاً يأتي بعد تاريخ الاختبار.', 'warning');
+      const workingDayOffset = row.examDate ? getSchoolWorkingDayOffset(row.examDate, date) : null;
+      if (!validDate || !Number.isInteger(workingDayOffset) ||
+          workingDayOffset < 1 || workingDayOffset > 4) {
+        showToast('اختر تاريخاً من يوم إلى أربعة أيام عمل بعد الاختبار (الأحد إلى الخميس).', 'warning');
         return;
       }
       decision = { status: 'release', date };
@@ -521,7 +575,11 @@
       pendingDistributionProposal: state.pendingDistributionProposal,
       auditLog: Array.isArray(state.auditLog) ? state.auditLog.slice() : state.auditLog
     };
-    saving = true;
+    // StorageManager.save writes the newest local recovery snapshot immediately.
+    // Keep this single-decision path out of the manager-wide network lock: if a
+    // second date is selected while the first cloud write is in flight, the cloud
+    // queue coalesces it and flushes it using the revision acknowledged by the
+    // preceding write instead of rejecting the user's next edit.
     try {
       state.gradingReleaseDecisions = {
         ...(state.gradingReleaseDecisions || {}),
@@ -547,6 +605,7 @@
       const saved = await flushExamCloudSave();
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
         pendingReleaseDateEdits.delete(String(row.key));
+        automaticReleaseDateSuggestions.delete(String(row.key));
         const message = status === 'release'
           ? 'تم حفظ تاريخ التفريغ سحابياً وتطبيقه على معلمي التخصص المعني في المرحلة المحددة فقط.'
           : 'تم حفظ قرار «لا تفريغ» سحابياً لهذه المادة والمرحلة.';
@@ -564,7 +623,6 @@
       setStatus('احتُفظ بالقرار في النسخة المحلية للمراجعة، ولم يتأكد حفظه سحابياً: ' + message, 'bad');
       showToast(message, 'error');
     } finally {
-      saving = false;
       renderGradingReleaseControls();
       updateReleaseSaveAllButton();
       renderManager();
@@ -792,7 +850,13 @@
       renderAll();
       renderManager();
       const shortage = state.coreStandbyPlan?.shortages?.[0];
-      if (!state.distributionDirty) {
+      if (!state.distributionDirty && shortage) {
+        const warning = 'تم اعتماد التوزيع اليدوي وحفظه سحابياً بعد اكتمال اللجان؛ بقي نقص احتياط ' +
+          shortage.label + ' يوم ' + dateLabel(shortage.date) +
+          '. النقص لا يلغي الاعتماد ولا يمنع استكمال مقاعد اللجان أو الطباعة.';
+        setStatus(warning, 'warn');
+        showToast('اعتمد التوزيع اليدوي وحُفظ سحابياً. تنبيه: نقص الاحتياط ظاهر للمراجعة ويمكن استكماله يدوياً.', 'warning');
+      } else if (!state.distributionDirty) {
         setStatus('تم اعتماد التوزيع اليدوي وحفظه سحابياً بعد اكتمال اللجان.', 'good');
         showToast('تم اعتماد التوزيع اليدوي وحفظه سحابياً. لم تُشغّل خوارزمية التوزيع الآلي.', 'success');
       } else if (shortage) {
