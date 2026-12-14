@@ -21,6 +21,7 @@
         .map(t => {
           const issues = [];
           if (ConstraintValidator.isSubjectConflict(t, c)) issues.push('تعارض التخصص');
+          if (!teacherServesReleaseStage(t, c.stageId || c.grade)) issues.push('لا يخدم هذه المرحلة');
           if (ConstraintValidator.isExcused(t, c.date)) issues.push('يوم استثناء');
           if (ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap)) issues.push('يوم تصحيح');
           if (t.slots.some(slot => slot.uid !== c.uid && slot.date === c.date)) issues.push('مكلف بمراقبة أخرى في اليوم نفسه');
