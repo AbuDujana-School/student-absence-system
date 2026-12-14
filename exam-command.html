@@ -2764,104 +2764,6 @@
 
     async function readSchoolTeacherDirectory(){let schoolDb=null;try{if(typeof indexedDB.databases!=='function')throw new Error('تعذر التحقق من وجود قاعدة بيانات المدرسة دون إنشائها.');const databases=await indexedDB.databases();if(!databases.some(item=>item.name==='abuDujanaOffline'))throw new Error('لا توجد نسخة محلية من قاعدة بيانات المدرسة.');const database=await new Promise((resolve,reject)=>{const req=indexedDB.open('abuDujanaOffline');req.onupgradeneeded=()=>{try{req.transaction?.abort();}catch(_){}reject(new Error('تغيرت قاعدة بيانات المدرسة أثناء القراءة؛ أُلغيت عملية الفتح لمنع إنشاء قاعدة جديدة.'));};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('قاعدة بيانات المدرسة مشغولة'));});try{if(database.objectStoreNames.contains('state')){const row=await new Promise((resolve,reject)=>{const tx=database.transaction('state','readonly'),req=tx.objectStore('state').get('snapshot');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error);});if(row?.snapshotJson){const snapshot=JSON.parse(row.snapshotJson);schoolDb=snapshot?.db||snapshot;}}}finally{database.close();}}catch(error){console.warn('Read-only school directory lookup failed.',error);}if(!schoolDb){try{const raw=localStorage.getItem('abuDujana_db_v30');if(raw)schoolDb=JSON.parse(raw);}catch(_){}}if(!schoolDb||!Array.isArray(schoolDb.teachers))throw new Error('لم نعثر على نسخة محلية محدثة. افتح تطبيق أبو دجانة وسجّل الدخول وانتظر اكتمال المزامنة ثم أعد الاستيراد من المتصفح نفسه.');const rows=[...(schoolDb.teachers||[])],seen=new Set();return rows.map(row=>{const p=row?.permissions||{},name=String(row?.name||'').trim(),category=String(p.category||row?.category||'').trim(),department=(p.admin===true||p.additionalAdmin===true)?{excluded:true}:classifySchoolDepartment(category+' '+name);return{name,category,department,nationality:String(row?.nationality||p.nationality||p.nat||'').trim()};}).filter(item=>{const key=normalizeTeacherDirectoryName(item.name);if(!key||seen.has(key)||item.department.excluded)return false;seen.add(key);return true;});}
     async function importSchoolTeacherDirectory(){if(!requireExamManageAccess())return;const button=document.getElementById('btn-import-school-teachers');if(button){button.disabled=true;button.textContent='جارٍ قراءة الأسماء...';}try{const incoming=await readSchoolTeacherDirectory();if(!incoming.length)throw new Error('لم نجد أسماء مؤهلة بعد استبعاد الإدارة والبيانات التجريبية.');const old=[...state.teachers.omani,...state.teachers.expat],oldByName=new Map(old.map(t=>[normalizeTeacherDirectoryName(t.name),t]));const imported=incoming.map(item=>{const previous=oldByName.get(normalizeTeacherDirectoryName(item.name)),fromSchool=/عماني/.test(item.nationality)?'عماني':/وافد|غير عماني|مقيم/.test(item.nationality)?'وافد':'',nat=fromSchool||previous?.nat||'غير محدد';return{...(previous||{}),id:previous?.id||stableSchoolTeacherId(item.name),name:item.name,nat,subject:item.department.subject||'غير محدد (يراقب الكل)',directoryGroup:item.department.groupId||'unclassified',directoryGroupLabel:item.department.groupLabel||'موظفون آخرون',sourceCategory:item.category||'بدون تصنيف',source:'school-directory',nationalityNeedsReview:nat==='غير محدد',classificationNeedsReview:item.department.groupId==='unclassified',excludedDates:Array.isArray(previous?.excludedDates)?previous.excludedDates:[]};});const names=new Set(imported.map(t=>normalizeTeacherDirectoryName(t.name))),extras=state.isDemoMode?[]:old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name))).map(t=>t.source==='school-directory'?{...t,directoryGroup:'unclassified',directoryGroupLabel:'غير موجود في آخر استيراد من المدرسة',subject:'غير محدد (يلزم تحديد التخصص)',classificationNeedsReview:true,notInLatestSchoolDirectory:true}:t),merged=[...imported,...extras];state.teachers={omani:merged.filter(t=>t.nat==='عماني'),expat:merged.filter(t=>t.nat!=='عماني')};state.isDemoMode=false;state.selectedTeacherIds.clear();markDistributionDirty('استيراد دليل أسماء المدرسة إلى كنترول الاختبارات');renderAll();const unknown=merged.filter(t=>t.nat==='غير محدد').length,status=document.getElementById('teacher-import-status');if(status){status.classList.remove('hidden');status.textContent=`تم استيراد ${incoming.length} اسماً. ${unknown} جنسية بحاجة إلى تأكيد. استُبعدت الإدارة والبيانات التجريبية؛ جميع التعديلات التالية محلية داخل كنترول الاختبارات فقط.`;}showToast(`تم استيراد ${incoming.length} اسماً. أكّد الجنسيات غير المحددة قبل التوزيع.`,'success');}catch(error){showToast(error.message||'تعذر استيراد دليل المعلمين.','error');}finally{if(button){button.disabled=false;button.textContent='⬇️ استيراد أسماء المدرسة (قراءة فقط)';}}}
-    async function applyRequestedScienceTeacherRoster() {
-      if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
-          EXAM_COMMITTEES_VIEWER_MODE || state.isDemoMode === true) return;
-      const requested = [
-        { name: 'أسامه عيسى الجديدي', nat: 'عماني', subject: 'الكيمياء', group: 'science-chemistry', label: 'معلمو الكيمياء' },
-        { name: 'سعيد حمد النوفلي', nat: 'عماني', subject: 'الفيزياء', group: 'science-physics', label: 'معلمو الفيزياء' },
-        { name: 'أسامه غريب الخميسي', nat: 'عماني', subject: 'الفيزياء', group: 'science-physics', label: 'معلمو الفيزياء' },
-        { name: 'هلال جميل المخمري', nat: 'عماني', subject: 'الأحياء', group: 'science-biology', label: 'معلمو الأحياء' },
-        { name: 'علاء سالم السهي', nat: 'عماني', subject: 'الأحياء', group: 'science-biology', label: 'معلمو الأحياء' },
-        { name: 'أحمد عامر الذيابي', nat: 'عماني', subject: 'الأحياء', group: 'science-biology', label: 'معلمو الأحياء' },
-        { name: 'محمد عبدالله السعدي', nat: 'عماني', subject: 'تقنية المعلومات', group: 'activities-it', label: 'معلمو تقنية المعلومات' },
-        { name: 'حسان محمد الجابري', nat: 'عماني', subject: 'تقنية المعلومات', group: 'activities-it', label: 'معلمو تقنية المعلومات' },
-        { name: 'محمد حسن حسن', nat: 'وافد', subject: 'الكيمياء', group: 'science-chemistry', label: 'معلمو الكيمياء' },
-        { name: 'محمود رمضان ادريس', nat: 'وافد', subject: 'الكيمياء', group: 'science-chemistry', label: 'معلمو الكيمياء' },
-        { name: 'أسامة محمد فتيان', nat: 'وافد', subject: 'الأحياء', group: 'science-biology', label: 'معلمو الأحياء' },
-        { name: 'إسلام أحمد ابوالمجد', nat: 'وافد', subject: 'الأحياء', group: 'science-biology', label: 'معلمو الأحياء' },
-        { name: 'ابراهيم منسي شمس الدين', nat: 'وافد', subject: 'الأحياء', group: 'science-biology', label: 'معلمو الأحياء' },
-        { name: 'جمال السيد', nat: 'وافد', subject: 'الفيزياء', group: 'science-physics', label: 'معلمو الفيزياء' },
-        { name: 'إبراهيم البشير', nat: 'وافد', subject: 'الفيزياء', group: 'science-physics', label: 'معلمو الفيزياء' },
-        { name: 'محمد العبيد', nat: 'وافد', subject: 'الفيزياء', group: 'science-physics', label: 'معلمو الفيزياء' }
-      ];
-      const roster = [...(state.teachers.omani || []), ...(state.teachers.expat || [])];
-      // Apply only to a populated school roster that still has the legacy science
-      // department. Small isolated browser fixtures and non-science directories remain untouched.
-      if (roster.length < 50 || roster.filter(teacher => teacher.directoryGroup === 'science').length < 6) return;
-      const usedIds = new Set(roster.map(teacher => String(teacher.id || '')));
-      let changed = false;
-      requested.forEach(spec => {
-        const nameKey = normalizeTeacherDirectoryName(spec.name);
-        const matches = roster.filter(teacher => normalizeTeacherDirectoryName(teacher.name) === nameKey);
-        if (matches.length) {
-          matches.forEach(teacher => {
-            const next = {
-              nat: spec.nat,
-              subject: spec.subject,
-              directoryGroup: spec.group,
-              directoryGroupLabel: spec.label,
-              nationalityNeedsReview: false,
-              classificationNeedsReview: false
-            };
-            Object.entries(next).forEach(([key, value]) => {
-              if (teacher[key] !== value) {
-                teacher[key] = value;
-                changed = true;
-              }
-            });
-          });
-          return;
-        }
-        let id = stableSchoolTeacherId(spec.name);
-        let suffix = 2;
-        while (usedIds.has(id)) id = stableSchoolTeacherId(spec.name) + '_' + suffix++;
-        usedIds.add(id);
-        roster.push({
-          id,
-          name: spec.name,
-          nat: spec.nat,
-          subject: spec.subject,
-          directoryGroup: spec.group,
-          directoryGroupLabel: spec.label,
-          sourceCategory: 'إضافة معتمدة إلى كنترول الاختبارات',
-          source: 'exam-control-admin-seed',
-          nationalityNeedsReview: false,
-          classificationNeedsReview: false,
-          excludedDates: []
-        });
-        changed = true;
-      });
-      if (!changed) {
-        setTeacherDirectorySaveStatus('تم التحقق من قائمة التخصصات والأسماء؛ لا توجد إضافة أو تعديل مطلوب.', 'good');
-        return;
-      }
-      state.teachers = {
-        omani: roster.filter(teacher => teacher.nat === 'عماني'),
-        expat: roster.filter(teacher => teacher.nat !== 'عماني')
-      };
-      state.isDemoMode = false;
-      recomputeDerivedState();
-      const localSaved = markDistributionDirty('إضافة الأسماء المعتمدة وفصل أقسام الفيزياء والكيمياء والأحياء وتقنية المعلومات');
-      if (localSaved !== true) {
-        setTeacherDirectorySaveStatus('تعذر حفظ قائمة التخصصات محلياً؛ لم يُعتمد أي تغيير سحابياً.', 'bad');
-        return;
-      }
-      renderAll();
-      setTeacherDirectorySaveStatus('تم تجهيز الأسماء والتخصصات. جارٍ تأكيد الحفظ السحابي...', 'pending');
-      const cloudSave = await flushExamCloudSave();
-      if (cloudSave?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
-        setTeacherDirectorySaveStatus('تم حفظ أسماء المعلمين الستة عشر وتخصصاتهم في كنترول الاختبارات.', 'good');
-        showToast('تم تحديث أقسام العلوم وتقنية المعلومات وإضافة الأسماء دون تكرار.', 'success');
-      } else {
-        const message = examCloudConflict
-          ? 'تعذر اعتماد تحديث قائمة المعلمين بسبب تعارض سحابي. بقيت النسخة المحلية للمراجعة.'
-          : (cloudSave?.error || 'لم يصل تأكيد حفظ قائمة المعلمين سحابياً.');
-        setTeacherDirectorySaveStatus(message, 'bad');
-        showToast(message, 'error');
-      }
-    }
-
     function renderAll() {
       renderDirtyState();
       renderHeaderStats();
@@ -4188,10 +4090,7 @@
     });
     document.getElementById('btn-exam-reset-schedule')?.addEventListener('click', () => executeExamControlReset('schedule'));
     document.getElementById('btn-exam-reset-observers')?.addEventListener('click', () => executeExamControlReset('observers'));
-    bootExamCloud().then(() => applyRequestedScienceTeacherRoster()).catch(error => {
-      console.error('The approved Exam Control teacher list could not be applied.', error);
-      setTeacherDirectorySaveStatus(error?.message || 'تعذر تحديث قائمة التخصصات؛ بقيت البيانات الحالية دون حذف.', 'bad');
-    });
+    bootExamCloud();
   </script>
 </body>
 </html>
