@@ -8103,7 +8103,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   // Hypothetical in-memory correction only: the current database snapshot is untouched.
   await page.evaluate(() => {
     const corrections = [
-      [JSON.stringify(["grade10", "g10_2", "الدراسات الاجتماعية", "social"]), "2026/12/24"],
+      [JSON.stringify(["grade10", "g10_2", "الدراسات الاجتماعية", "social"]), "2026/12/27"],
       [JSON.stringify(["grade11", "g11_1", "الرياضيات الأساسية", "math"]), "2026/12/23"]
     ];
     for (const [key, date] of corrections) {
