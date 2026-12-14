@@ -2113,7 +2113,14 @@
       const missingRosterTeachers = [];
       (proposal.committees || []).forEach(committee => {
         [committee.inv1, committee.inv2].filter(Boolean).forEach(invigilator => {
-          if (!rosterById.has(String(invigilator.id))) {
+          if (invigilator.externalManual === true) {
+            const externalId = String(invigilator.id || '');
+            const validExternal = /^external:[A-Za-z0-9:_-]{1,180}$/.test(externalId) &&
+              typeof invigilator.name === 'string' && invigilator.name.trim().length > 0 &&
+              invigilator.name.length <= 160 && invigilator.externalScope === 'committee-seat' &&
+              !rosterById.has(externalId);
+            if (!validExternal) missingRosterTeachers.push('بيانات المراقب الخارجي غير صالحة أو تتعارض مع معرف معلم: ' + (invigilator.name || externalId));
+          } else if (!rosterById.has(String(invigilator.id))) {
             missingRosterTeachers.push('المعلم غير موجود في الدليل: ' + (invigilator.name || invigilator.id));
           }
         });
