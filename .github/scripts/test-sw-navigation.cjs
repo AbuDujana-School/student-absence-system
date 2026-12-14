@@ -108,7 +108,7 @@ async function navigate(path) {
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
   const rulesUrl = scope + './exam-command-rules.js?v=20261214-standby-quota-3';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261212-viewer-theme-1';
-  const reportsUrl = scope + './exam-command-reports.js?v=20261214-period-whatsapp-2';
+  const reportsUrl = scope + './exam-command-reports.js?v=20261214-period-whatsapp-3';
   const generalReportsUrl = scope + './exam-command-general-reports.js?v=20261213-general-reports-7';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261214-pair-stage-diversity-2';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
