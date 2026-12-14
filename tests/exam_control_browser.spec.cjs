@@ -6306,6 +6306,9 @@ test("manual correction release dates and no-release decisions are acknowledged 
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
     schemaVersion: 6,
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    g11ClassSettings: {},
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
     ],
@@ -6363,6 +6366,9 @@ test("manual correction release rolls back when the local recovery cache cannot 
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
     schemaVersion: 6,
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    g11ClassSettings: {},
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
     ],
