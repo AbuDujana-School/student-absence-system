@@ -6545,7 +6545,17 @@ test("Grade 12 committees appear in the daily timeline on 29 December by stable 
     }];
     renderExamViewer();
   });
-  await expect(page.locator('#cmd-live-days [data-live-date="2026/12/29"]')).toBeVisible();
+  const grade12DateCard = page.locator('#cmd-live-days [data-live-date="2026/12/29"]');
+  await expect(grade12DateCard).toBeVisible();
+  await expect(grade12DateCard.locator("small")).toContainText("29/12");
+  await expect(grade12DateCard.locator("strong")).toHaveText("لجنة واحدة");
+  const upcomingCardStyle = await grade12DateCard.evaluate(element => ({
+    labelColor: getComputedStyle(element.querySelector("strong")).color,
+    backgroundImage: getComputedStyle(element).backgroundImage
+  }));
+  expect(upcomingCardStyle.labelColor).toBe("rgb(30, 58, 138)");
+  expect(upcomingCardStyle.backgroundImage).toContain("219, 234, 254");
+
   await expect(page.locator("#ev-sum-g12")).toHaveText("1");
   const viewerGrade12 = page.locator('#exam-viewer-list [data-view-grade-section="grade12"]');
   await expect(viewerGrade12).toBeVisible();
