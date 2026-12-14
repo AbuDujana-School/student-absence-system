@@ -585,9 +585,10 @@ const AllocationEngine = {
                     ? Number(eligibleIds.has(lowT.id)) - Number(eligibleIds.has(highT.id))
                     : Number(eligibleIds.has(highT.id)) - Number(eligibleIds.has(lowT.id));
                   const nextCount = currentCount + delta;
-                  // Preserve one eligible reserve where at least one is already
-                  // available. If none is available, keep the shortage non-blocking.
-                  const minimumStandbyToPreserve = Math.min(1, Number(currentCount) || 0);
+                  // Preserve two eligible reserves where two are available.
+                  // If fewer exist, preserve the actual available count and keep
+                  // a numeric shortage as a warning rather than blocking allocation.
+                  const minimumStandbyToPreserve = Math.min(2, Number(currentCount) || 0);
                   if (nextCount < minimumStandbyToPreserve) { preservesStandby = false; break; }
                   nextStandbyCounts.push([group.key, nextCount]);
                 }
@@ -637,8 +638,8 @@ const AllocationEngine = {
       };
     }
 
-    // Independently build the per-period standby plan. Every period needs one
-    // standby per active stage, with no teacher repeated on the same date.
+    // Independently build the per-period standby plan. Keep at least two reserves
+    // per period where staffing allows, with no teacher repeated on the same date.
     const standbyPlan = buildStandbyPlan(committees, Object.values(teacherMap), releaseMap);
     if (!standbyPlan.acceptable) {
       const shortage = standbyPlan.shortages[0];
@@ -660,7 +661,7 @@ const AllocationEngine = {
       exchangeIterations,
       exchangeEvaluations,
       lastAcceptedExchangeType,
-      acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، ويحافظ على احتياطي واحد إذا كان متاحاً أصلاً؛ ونقص العدد المستهدف يبقى تنبيهاً.'
+      acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، ويحافظ على احتياطيين إذا كانا متاحين أصلاً، ويقبل فرق يوم مراقبة واحداً عند تعذر المساواة؛ ونقص العدد المستهدف يبقى تنبيهاً.'
     };
     return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, standbyPlan, teacherStats: Object.values(teacherMap) };
   }
