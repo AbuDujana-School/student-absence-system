@@ -1784,12 +1784,20 @@
           for (const strategy of strategies) {
             const result = AllocationEngine.runStrategy(committees, roster, releaseMap, strategy);
             if (result.ok) {
-              if (!best || result.compositeScore > best.compositeScore) {
-                best = { ...result, strategy };
-              }
-            } else {
-              lastError = result.error || lastError;
-            }
+              if (!best || result.compositeScore > best.compositeScore) best = { ...result, strategy };
+            } else lastError = result.error || lastError;
+          }
+          return best ? { ...best, ok: true } : { ok: false, error: lastError };
+        },
+        async allocateAsync(committees, roster, releaseMap) {
+          const strategies = ['hours_desc', 'date_asc', 'afternoon_first'];
+          let best = null;
+          let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
+          for (const strategy of strategies) {
+            const result = await AllocationEngine.runStrategyAsync(committees, roster, releaseMap, strategy);
+            if (result.ok) {
+              if (!best || result.compositeScore > best.compositeScore) best = { ...result, strategy };
+            } else lastError = result.error || lastError;
           }
           return best ? { ...best, ok: true } : { ok: false, error: lastError };
         }
@@ -1880,7 +1888,7 @@
       return (hash >>> 0).toString(16) + ':' + raw.length;
     }
 
-    function runDistribution(silent = false) {
+    async function runDistribution(silent = false) {
       if (!requireExamManageAccess()) return { ok: false, reason: 'no_manage_access' };
       state.pendingDistributionProposal = null;
       const configurationIssues = getScheduleConfigurationIssues({ includeGrade12: false });
@@ -1920,7 +1928,7 @@
         return { ok: false, reason: msg };
       }
 
-      const releasePlan = ExamDistributionEngine.GradingReleasePlanner.plan(committees, allTeachers);
+      const releasePlan = ExamDistributionEngine.GradingReleasePlanner.plan(committees, allTeachers, { skipRecommendationOptimization: true });
       if (!releasePlan.ok) {
         const pending = releasePlan.unresolved?.[0];
         const msg = pending
@@ -1932,7 +1940,7 @@
         return { ok: false, reason: msg, releasePlan };
       }
       const releaseMap = releasePlan.releaseMap;
-      const allocationResult = ExamDistributionEngine.CommitteeAllocator.allocate(committees, allTeachers, releaseMap);
+      const allocationResult = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap);
       if (!allocationResult.ok) {
         if (!silent) showToast(allocationResult.error, 'error');
         return { ok: false, reason: allocationResult.error };
@@ -2040,7 +2048,7 @@
         return { ok: false, reason };
       }
 
-      const freshReleasePlan = ConstraintValidator.buildReleaseMap(currentCommittees, allTeachers);
+      const freshReleasePlan = ConstraintValidator.buildReleaseMap(currentCommittees, allTeachers, { skipRecommendationOptimization: true });
       if (!freshReleasePlan.ok) {
         const reason = 'لم تعد جميع استحقاقات التفريغ قابلة للتخطيط؛ لم يُعتمد المقترح.';
         showToast(reason, 'error');
@@ -4134,9 +4142,15 @@
 
     document.getElementById('chk-grading-release').checked = true;
     document.getElementById('chk-grading-release').disabled = true;
-    document.getElementById('btn-run-algo').addEventListener('click', () => runDistribution(false));
-    document.getElementById('btn-run-algo-empty').addEventListener('click', () => runDistribution(false));
-    document.getElementById('btn-smart-rebalance')?.addEventListener('click', () => runDistribution(false));
+    const runLegacyDistribution = () => {
+      runDistribution(false).catch(error => {
+        console.error('Exam distribution failed:', error);
+        showToast(error?.message || 'تعذر احتساب التوزيع. لم يتم حفظ أي تغيير.', 'error');
+      });
+    };
+    document.getElementById('btn-run-algo').addEventListener('click', runLegacyDistribution);
+    document.getElementById('btn-run-algo-empty').addEventListener('click', runLegacyDistribution);
+    document.getElementById('btn-smart-rebalance')?.addEventListener('click', runLegacyDistribution);
 
     // Theme Toggle (Dark / Light)
     function applyTheme(theme) {
