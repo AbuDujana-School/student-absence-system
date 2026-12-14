@@ -527,9 +527,11 @@ const AllocationEngine = {
           const highT = list[j];
           if (highT.hours < lowT.hours + 0.01) continue;
           for (const cLow of lowT.slots) {
+            if (!cLow.inv1 || !cLow.inv2) continue;
             const lowRole = cLow.inv1?.id === lowT.id ? 'inv1' : (cLow.inv2?.id === lowT.id ? 'inv2' : null);
             if (!lowRole || isMonitorSeatPinned(cLow, lowRole)) continue;
             for (const cHigh of highT.slots) {
+              if (!cHigh.inv1 || !cHigh.inv2) continue;
               exchangeEvaluations++;
               if (cLow.uid === cHigh.uid) continue;
               const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
