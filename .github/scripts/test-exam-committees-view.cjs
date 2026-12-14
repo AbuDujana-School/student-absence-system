@@ -8,6 +8,7 @@ const html = fs.readFileSync('exam-command.html', 'utf8') + '\n' + fs.readFileSy
 const integration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const index = fs.readFileSync('index.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
+const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 
 assert.match(html, /mode.{0,12}viewer.{0,100}exam-committees-viewer/, 'Viewer mode must be selected before the document renders');
 
@@ -220,7 +221,7 @@ for (const blockedSubject of ['هذا وطني','الحضارة الإسلامي
   assert.ok(html.includes(blockedSubject), 'Missing subject conflict rule for ' + blockedSubject);
 }
 assert.ok(html.includes("return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills teachers must be blocked from their own subject and the four activity subjects');
-assert.ok(html.includes("if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية']"), 'Life-skills must have a standalone subject-conflict rule');
+assert.ok(html.includes("if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills must retain its own conflict and be excluded from the four activity subjects');
 assert.ok(html.includes("function normalizeTeacherExamSubject(value)") && html.includes("return subject.includes('مهارات حياتي') ? 'المهارات الحياتية' : subject"), 'Legacy life-skills subject values must normalize without changing stored records');
 assert.ok(html.includes("normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')!==subjVal"), 'Teacher subject filters must recognize legacy life-skills records under the standalone specialty');
 assert.ok(html.includes("const subject=normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')"), 'Teacher rows must display legacy life-skills records with the canonical standalone label');
@@ -368,5 +369,8 @@ assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data
   'Grade 10 dark home card must use the blue brand palette');
 assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade11"\][\s\S]*?linear-gradient\(145deg,#4C1D95/,
   'Grade 11 dark home card must use the violet brand palette');
+
+assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDistributionProposal\(\);[\s\S]*?finally\s*\{[\s\S]*?saving = false;[\s\S]*?renderManager\(\);/,
+  'Distribution approval must always release its busy state when validation or cloud persistence throws');
 
 console.log('Exam committees view separation tests passed.');
