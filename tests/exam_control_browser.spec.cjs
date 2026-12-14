@@ -2803,6 +2803,48 @@ test("administrator applies the approved 16-teacher science and IT roster withou
 });
 
 
+test("changing a teacher specialty exposes and completes an explicit cloud save", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.schemaVersion = 6;
+  payload.teachers = {
+    omani: [{
+      id: "teacher-specialty-save",
+      name: "معلم اختبار حفظ التخصص",
+      nat: "عماني",
+      subject: "الرياضيات",
+      directoryGroup: "math",
+      directoryGroupLabel: "معلمو الرياضيات",
+      excludedDates: []
+    }],
+    expat: []
+  };
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator('[data-tab="teachers"]').click();
+
+  const subjectSelect = page.locator('[data-row-subj="teacher-specialty-save"]');
+  await expect(subjectSelect).toHaveValue("الرياضيات");
+  await subjectSelect.selectOption("الكيمياء");
+  await expect(page.locator("#teacher-directory-save-status"))
+    .toContainText("تم تسجيل تخصص معلم اختبار حفظ التخصص محلياً");
+  await expect(page.locator("#btn-save-teacher-directory-changes")).toBeEnabled();
+
+  await page.locator("#btn-save-teacher-directory-changes").click();
+  await expect(page.locator("#teacher-directory-save-status"))
+    .toContainText("تم حفظ تغييرات المعلمين واعتمادها سحابياً", { timeout: 15000 });
+
+  const saved = calls.filter(call => call.action === "save_state").at(-1)?.payload;
+  expect(saved?.teachers?.omani).toHaveLength(1);
+  expect(saved.teachers.omani[0]).toMatchObject({
+    id: "teacher-specialty-save",
+    subject: "الكيمياء",
+    directoryGroup: "science-chemistry",
+    directoryGroupLabel: "معلمو الكيمياء"
+  });
+});
+
+
 test("science subjects normalize consistently, release through separate departments, and retain family-wide invigilation conflicts", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
