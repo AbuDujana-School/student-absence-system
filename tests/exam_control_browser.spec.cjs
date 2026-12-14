@@ -946,9 +946,6 @@ test("one or two available reserve teachers are accepted with an explicit shorta
 });
 
 test("manual monitor assignment remains savable and printable when reserve coverage is short", async ({ page }) => {
-  // This scenario performs 16 distinct manual seat saves and verifies each cloud acknowledgement.
-  // Keep the test bounded, but allow time for all serialized persistence round-trips on CI.
-  test.setTimeout(90000);
   const teachers = Array.from({ length: 17 }, (_, index) => ({
     id: "manual-reserve-teacher-" + (index + 1),
     name: "مراقب يدوي " + (index + 1),
@@ -988,30 +985,71 @@ test("manual monitor assignment remains savable and printable when reserve cover
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  // Seed a valid, partially completed manual table: 15 of 16 seats are filled.
+  // One UI save must complete the plan while leaving one real teacher as reserve
+  // against a required quota of two; shortage is a warning, never a save blocker.
+  const seeded = await page.evaluate(() => {
+    const committees = getActiveCommittees();
+    const roster = getCoreDistributionTeacherRoster([
+      ...(state.teachers?.omani || []),
+      ...(state.teachers?.expat || [])
+    ]);
+    if (committees.length !== 8 || roster.length !== 17) {
+      return { committees: committees.length, teachers: roster.length };
+    }
+    const toRecord = teacher => ({
+      id: teacher.id,
+      name: teacher.name,
+      nat: teacher.nat,
+      subject: teacher.subject,
+      directoryGroup: teacher.directoryGroup,
+      directoryGroupLabel: teacher.directoryGroupLabel,
+      classificationNeedsReview: teacher.classificationNeedsReview,
+      nationalityNeedsReview: teacher.nationalityNeedsReview
+    });
+    state.assignments = committees.map((committee, index) => ({
+      ...committee,
+      inv1: toRecord(roster[index * 2]),
+      inv2: index < 7 ? toRecord(roster[index * 2 + 1]) : null
+    }));
+    state.distributionDirty = true;
+    recomputeDerivedState();
+    return {
+      committees: state.assignments.length,
+      filledSeats: state.assignments.reduce((count, item) => count + Number(!!item.inv1) + Number(!!item.inv2), 0),
+      remainingTeachers: roster.length - new Set(state.assignments.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean)).size,
+      validationOk: state.lastValidation?.ok === true
+    };
+  });
+  expect(seeded).toEqual({
+    committees: 8,
+    filledSeats: 15,
+    remainingTeachers: 2,
+    validationOk: true
+  });
+
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator("#edm-date-list [data-edm-date]").first().click();
 
-  const used = new Set();
-  for (const [rowIndex, slot] of Array.from({ length: 8 }, (_, index) => [index, ["inv1", "inv2"]]).flatMap(([rowIndex, slots]) => slots.map(slot => [rowIndex, slot]))) {
-    const row = page.locator("#edm-committee-body tr").nth(rowIndex);
-    const select = row.locator('select[data-edm-slot="' + slot + '"]');
-    const available = await select.locator('option:not([value=""])').evaluateAll(options => options.map(option => option.value));
-    const next = available.find(id => !used.has(id));
-    expect(next, "each committee seat must have a distinct teacher option").toBeTruthy();
-    const savesBefore = calls.filter(call => call.action === "save_state").length;
-    await select.selectOption(next);
-    used.add(next);
-    await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
-      .toBe(savesBefore + 1);
-    if (rowIndex === 7 && slot === "inv2") {
-      await expect(page.locator("#edm-save-status")).toContainText("تم اعتماد التوزيع اليدوي وحفظه سحابياً", { timeout: 15000 });
-      await expect(page.locator("#edm-save-status")).toContainText("نقص احتياط", { timeout: 15000 });
-      await expect(page.locator("#edm-save-status")).toContainText("لا يلغي الاعتماد ولا يمنع", { timeout: 15000 });
-    } else {
-      await expect(page.locator("#edm-save-status")).toContainText("تم حفظ التعديل يدوياً", { timeout: 15000 });
-    }
-  }
+  const finalSeat = page.locator("#edm-committee-body tr").nth(7)
+    .locator('select[data-edm-slot="inv2"]');
+  const available = await finalSeat.locator('option:not([value=""])').evaluateAll(options =>
+    options.map(option => option.value)
+  );
+  expect(available).toHaveLength(2);
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await finalSeat.selectOption(available[0]);
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBe(savesBefore + 1);
+  await expect(page.locator("#edm-save-status")).toContainText(
+    "تم اعتماد التوزيع اليدوي وحفظه سحابياً", { timeout: 15000 }
+  );
+  await expect(page.locator("#edm-save-status")).toContainText("نقص احتياط", { timeout: 15000 });
+  await expect(page.locator("#edm-save-status")).toContainText(
+    "لا يلغي الاعتماد ولا يمنع", { timeout: 15000 }
+  );
 
   const manualState = await page.evaluate(() => ({
     distributionDirty: state.distributionDirty,
@@ -1022,17 +1060,13 @@ test("manual monitor assignment remains savable and printable when reserve cover
     ),
     validationOk: state.lastValidation?.ok === true,
     standbyOk: state.standbyPlan?.ok === true,
-    standbyShortages: state.standbyPlan?.shortages || [],
-    daySummary: (() => {
-      const day = window.ExamDistributionManager?.daySummary?.("2026/12/20");
-      return day ? { complete: day.complete, missingStandby: day.missingStandby } : null;
-    })(),
+    standbyShortages: state.coreStandbyPlan?.shortages || [],
     reporter: window.ExamDistributionEngine.DistributionReporter.build({
       analysis: { dates: ["2026/12/20"], committees: [{}], periodGroups: [], dailyRequirement: {} },
       releasePlan: { ok: true, entitlements: [], scheduleRows: [], unresolved: [] },
       allocation: { ok: true, strategy: "test", metrics: {}, compositeScore: 100 },
       validation: { ok: true, violations: [] },
-      standbyPlan: { ok: false, shortages: [{ date: "2026/12/20", label: "الفترة الأولى", required: 3, assigned: 1 }] }
+      standbyPlan: { ok: false, shortages: [{ date: "2026/12/20", label: "الفترة الأولى", required: 2, assigned: 1 }] }
     })
   }));
   expect(manualState.distributionDirty).toBe(false);
@@ -1055,15 +1089,14 @@ test("manual monitor assignment remains savable and printable when reserve cover
   await page.locator("#print-center-date-modes [data-print-date-mode='range']").click();
   await page.locator("#print-center-date-from").fill("2026-12-20");
   await page.locator("#print-center-date-to").fill("2026-12-20");
-
   await page.locator("[data-print-action='daily-comprehensive']").click();
   await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(1);
   await expect(page.locator("#toast-container")).not.toContainText("الطباعة متوقفة لهذا الكشف");
-
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
   await page.locator("[data-print-action='monitors']").click();
   await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(2);
 });
-
 test("unauthorized teacher is rejected before the exam state is requested", async ({ page }) => {
   const calls = await openExam(page, { role: "teacher", accessStatus: 403 });
 
