@@ -3452,6 +3452,13 @@ function buildLockedSubjectConflictPayload() {
     ],
     g11Selection: {},
     g11CommitteeSubjects: {},
+    // The correction-release decision is an explicit administrator choice,
+    // not an automatically inferred next-day rule.
+    gradingReleaseDecisions: {
+      [JSON.stringify(["grade9", "locked-math-exam", "الرياضيات", "math"])]: {
+        status: "release", date: "2026/12/21"
+      }
+    },
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
@@ -3509,6 +3516,11 @@ function buildStandbyReleaseAndExcusePayload() {
     ],
     g11Selection: {},
     g11CommitteeSubjects: {},
+    gradingReleaseDecisions: {
+      [JSON.stringify(["grade9", "release-math", "الرياضيات", "math"])]: {
+        status: "release", date: dates.dayTwo
+      }
+    },
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
@@ -3706,6 +3718,10 @@ function buildEverySubjectKeyEligibilityPayload() {
     examStages: stages,
     g11Selection: {},
     g11CommitteeSubjects: {},
+    gradingReleaseDecisions: Object.fromEntries(cases.map((item, index) => [
+      JSON.stringify(["subject-key-stage-" + (index + 1), "subject-key-exam-" + (index + 1), item.key, item.group]),
+      { status: "release", date: "2026/12/21" }
+    ])),
     teachers: {
       omani: [...restricted, ...general].filter(teacher => teacher.nat === "عماني"),
       expat: [...restricted, ...general].filter(teacher => teacher.nat === "وافد")
