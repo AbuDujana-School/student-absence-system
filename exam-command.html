@@ -1816,8 +1816,11 @@
             fairnessScore: allocation.compositeScore ?? null,
             validation,
             standbyShortages: standbyPlan.shortages || [],
+            // Reserve shortages are operational warnings, not blockers for
+            // assigning all committee seats or approving a valid monitoring plan.
             ok: releasePlan.ok === true && allocation.ok === true &&
-              validation.ok === true && standbyPlan.ok === true
+              validation.ok === true,
+            standbyComplete: standbyPlan.ok === true
           };
         }
       })
@@ -1939,14 +1942,18 @@
         return { ok: false, reason: msg };
       }
       const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(bestResult.committees, bestResult.teacherStats, releaseMap);
-      if (!standbyPlan.ok) {
-        const shortage = standbyPlan.shortages[0];
-        const msg = shortage
-          ? 'لا يكتمل الاحتياط الأساسي يوم ' + shortage.date + ' (' + shortage.label +
-            '): المطلوب ' + shortage.required + ' والمتاح ' + shortage.assigned + '.'
-          : 'تعذر التحقق من الاحتياط الأساسي.';
+      if (!standbyPlan || !Array.isArray(standbyPlan.shortages)) {
+        const msg = 'تعذر حساب الاحتياط؛ لم يتأثر جدول اللجان ولم يتم إنشاء المقترح.';
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
+      }
+      if (!standbyPlan.ok && !silent) {
+        const shortage = standbyPlan.shortages[0];
+        showToast(shortage
+          ? 'تنبيه: نقص الاحتياط يوم ' + shortage.date + ' (' + shortage.label +
+            ')؛ المطلوب ' + shortage.required + ' والمتاح ' + shortage.assigned +
+            '. يمكنك متابعة توزيع اللجان واعتمادها، وسيبقى النقص ظاهراً للمدير.'
+          : 'تنبيه: يوجد نقص في الاحتياط. يمكنك متابعة اعتماد اللجان.', 'warning');
       }
 
       const engineReport = ExamDistributionEngine.DistributionReporter.build({
@@ -2076,13 +2083,18 @@
         standbyDates: []
       }));
       const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(proposal.committees, freshTeacherStats, freshReleasePlan.releaseMap);
-      if (!standbyPlan.ok) {
-        const shortage = standbyPlan.shortages[0];
-        const reason = shortage
-          ? 'لا يمكن اعتماد المقترح بسبب نقص الاحتياط الأساسي يوم ' + shortage.date + ' (' + shortage.label + ').'
-          : 'تعذر التحقق النهائي من الاحتياط الأساسي.';
+      if (!standbyPlan || !Array.isArray(standbyPlan.shortages)) {
+        const reason = 'تعذر التحقق من بيانات الاحتياط؛ لم يتم اعتماد المقترح.';
         showToast(reason, 'error');
         return { ok: false, reason };
+      }
+      if (!standbyPlan.ok) {
+        const shortage = standbyPlan.shortages[0];
+        showToast(shortage
+          ? 'سيُعتمد جدول اللجان مع تسجيل نقص الاحتياط يوم ' + shortage.date +
+            ' (' + shortage.label + ')؛ المطلوب ' + shortage.required +
+            ' والمتاح ' + shortage.assigned + '.'
+          : 'سيُعتمد جدول اللجان مع تسجيل نقص الاحتياط للمراجعة.', 'warning');
       }
 
       const previousApprovalState = {
