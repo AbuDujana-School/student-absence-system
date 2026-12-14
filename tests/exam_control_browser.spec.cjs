@@ -2747,6 +2747,7 @@ test("administrator applies the approved 16-teacher science and IT roster withou
 
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator('[data-tab="teachers"]').click();
   const applyButton = page.locator("#btn-apply-approved-teacher-roster");
   await expect(applyButton).toBeVisible();
 
