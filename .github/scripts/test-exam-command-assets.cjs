@@ -261,10 +261,20 @@ assert.ok(
 const storageSaveStart = html.indexOf('      save() {', html.indexOf('const StorageManager = {'));
 const storageSaveEnd = html.indexOf('      hydrate(parsed)', storageSaveStart);
 const storageSaveSource = html.slice(storageSaveStart, storageSaveEnd);
-assert.ok(storageSaveSource.includes('if (!writeExamLocalCache(snapshot, examCloudRevision)) return false;') &&
-  storageSaveSource.includes('queueExamCloudSave(snapshot);') &&
+const failedWriteStart = storageSaveSource.indexOf('if (!writeExamLocalCache(snapshot, examCloudRevision)) {');
+const successfulWriteStart = storageSaveSource.indexOf('lastDurableExamSnapshot = snapshot;');
+const failedWriteSource = storageSaveSource.slice(failedWriteStart, successfulWriteStart);
+assert.ok(failedWriteStart >= 0 && successfulWriteStart > failedWriteStart &&
+  failedWriteSource.includes('this.hydrate(lastDurableExamSnapshot, { updateRollbackAnchor: false })') &&
+  failedWriteSource.includes("لم يُرسل أي تغيير إلى الخادم") &&
+  !failedWriteSource.includes('queueExamCloudSave(snapshot);') &&
+  storageSaveSource.indexOf('queueExamCloudSave(snapshot);', successfulWriteStart) > successfulWriteStart &&
   storageSaveSource.includes('return true;'),
-  'StorageManager must stop before cloud persistence when the local recovery snapshot cannot be written');
+  'StorageManager must restore the last durable snapshot and stop before cloud persistence when local recovery writing fails');
+assert.ok(html.includes('let lastDurableExamSnapshot = null;') &&
+  html.includes('options.updateRollbackAnchor !== false') &&
+  html.includes('StorageManager.hydrate(parsed, { updateRollbackAnchor: false })'),
+  'Rollback baseline must follow validated cloud hydration and must not be overwritten by an uncommitted backup import');
 const approvalStart = html.indexOf('async function approveExamDistributionProposal()');
 const approvalSource = html.slice(approvalStart, approvalStart + 14000);
 assert.ok(approvalSource.includes('localSaved = StorageManager.save();') &&
