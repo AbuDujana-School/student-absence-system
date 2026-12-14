@@ -2729,7 +2729,6 @@ test("teacher directory pure helpers normalize, classify and group without mutat
 
 test("administrator applies the approved 16-teacher science and IT roster without duplicates or loss of teacher history", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
-  payload.schemaVersion = 6;
   payload.teachers = {
     omani: [],
     expat: [{
@@ -2806,7 +2805,6 @@ test("administrator applies the approved 16-teacher science and IT roster withou
 
 test("changing a teacher specialty exposes and completes an explicit cloud save", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
-  payload.schemaVersion = 6;
   payload.teachers = {
     omani: [{
       id: "teacher-specialty-save",
@@ -5055,6 +5053,7 @@ test("correction release is chosen independently for each subject and stage", as
   await biologyNinthRow.locator("[data-edm-release-date]").fill("2032-05-07");
   await expect(page.locator("#edm-release-save-all")).toBeEnabled();
   await page.locator("#edm-release-save-all").click();
+  await expect(page.locator("#edm-save-status")).toContainText("تم حفظ واعتماد مواعيد التفريغ المحددة سحابياً", { timeout: 15000 });
   await expect(page.locator("#edm-release-save-all")).toBeDisabled();
   await expect(biologyNinthRow.locator(".edm-release-status")).toContainText("تفريغ معتمد");
   const savedUiDecision = await page.evaluate(() => {
