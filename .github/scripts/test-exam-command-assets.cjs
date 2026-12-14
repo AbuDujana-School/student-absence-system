@@ -57,6 +57,10 @@ assert.ok(html.includes('src="' + dateUtilsScriptHref + '"'),
   'Exam Control must load the versioned date/time utilities script');
 assert.ok(html.indexOf(coreScriptHref) < html.indexOf(dateUtilsScriptHref) && html.indexOf(dateUtilsScriptHref) < html.indexOf(rulesScriptHref),
   'Date/time utilities must load after core and before teacher rules and the main application');
+assert.ok(html.includes("const coreRecommendationByKey = new Map") &&
+  html.includes("recommendedReleaseOffset: recommendation.recommendedReleaseOffset") &&
+  html.includes("recommendationWarning: recommendation.recommendationWarning"),
+  "Core 9–11 release recommendations must reach the visible full-school release table without replacing saved release decisions");
 for (const helper of ['commandTimelineDateKey','commandTimelineTodayKey','commandTimelineDateLabel','commandTimelineTimeMinutes','scheduleDateDay','scheduleTimeMinutes','omanDateInputValue','dateInputToKey', 'formatExamCloudLastSync']) {
   assert.ok(dateUtils.includes('function ' + helper + '('), 'Date/time utilities must retain ' + helper);
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('), 'Date/time helper must not be duplicated in HTML: ' + helper);
