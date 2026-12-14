@@ -349,7 +349,7 @@ function getStandbyPeriodGroups(committees) {
     ...group,
     stageIds: [...group.stageIds].sort(),
     stageLabels: Object.fromEntries(group.stageLabels),
-    requiredStandby: Math.min(4, Math.ceil(group.committees.length / 7))
+    requiredStandby: Math.min(4, Math.max(2, Math.ceil(group.committees.length / 7)))
   })).sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.periodId.localeCompare(b.periodId));
 }
 
@@ -461,6 +461,9 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
       pinnedIds.forEach(id => {
         const teacher = eligibleById.get(id);
         if (!teacher) {
+          // A manually reserved teacher may be drawn into a missing monitor seat
+          // by the allocator; do not report that deliberate draw as a broken pin.
+          if (assignedIds.has(id)) return;
           issues.push('معلم الاحتياط المثبت غير متاح أو لديه تعارض: ' + (teacherById.get(id)?.name || id));
           return;
         }
