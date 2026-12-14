@@ -167,15 +167,43 @@ const AllocationEngine = {
       stageDemandCounts.set(stageKey, (stageDemandCounts.get(stageKey) || 0) + 1);
     });
 
+    const reservePulledByPeriod = new Map();
     function pickDeterministic(pool, c, excludeId, pairedTeacher = null) {
       const curDayIdx = (activeDateIndex.get(c.date) ?? -1);
       const aft = isAfternoon(c);
       // Hard constraints: no same-day double duty, no subject conflict, no excuse,
       // and no monitoring on the teacher's next-day correction release.
       const eligibleCandidates = pool.filter(t => isEligibleForCommittee(t, c, excludeId));
-      if (eligibleCandidates.length === 0) return null;
       const ordinaryCandidates = eligibleCandidates.filter(t => !isExamCrossScienceFallbackCandidate(t, c));
-      const candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
+      let candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
+      const reserveCandidateIds = new Set();
+      // Emergency reserve draw: if no ordinary/cross-science candidate can fill
+      // this seat, draw at most two manually reserved staff from this period,
+      // and only when more than two reserves are pinned so two remain available.
+      if (!candidates.length) {
+        const periodKey = getExamPeriodKey(c);
+        const pinnedIds = [...new Set((state.standbyManualByPeriod?.[periodKey] || []).map(String))];
+        const alreadyPulled = reservePulledByPeriod.get(periodKey) || new Set();
+        const pullLimit = Math.min(2, Math.max(0, pinnedIds.length - 2));
+        if (alreadyPulled.size < pullLimit) {
+          const pinnedSet = new Set(pinnedIds);
+          const reserveCandidates = pool.filter(t =>
+            String(t.id) !== String(excludeId || '') &&
+            pinnedSet.has(String(t.id)) &&
+            !alreadyPulled.has(String(t.id)) &&
+            teacherServesReleaseStage(t, c.stageId || c.grade) &&
+            !isCoreTeacherUnavailableOnDate(t, c.date) &&
+            !ConstraintValidator.isExcused(t, c.date) &&
+            !ConstraintValidator.isSubjectConflict(t, c) &&
+            !ConstraintValidator.isGradingReleaseDay(t, c.date, releaseMap) &&
+            !hasSameDay(teacherMap[t.id], c)
+          );
+          const reserveOrdinary = reserveCandidates.filter(t => !isExamCrossScienceFallbackCandidate(t, c));
+          candidates = reserveOrdinary.length ? reserveOrdinary : reserveCandidates;
+          candidates.forEach(t => reserveCandidateIds.add(String(t.id)));
+        }
+      }
+      if (!candidates.length) return null;
       const pairedNationality = hasKnownNationality(pairedTeacher) ? pairedTeacher.nat : null;
 
       candidates.sort((a, b) => {
@@ -222,7 +250,14 @@ const AllocationEngine = {
         if (pairCountA !== pairCountB) return pairCountA - pairCountB;
         return a.id.localeCompare(b.id);
       });
-      return candidates[0];
+      const chosen = candidates[0];
+      if (chosen && reserveCandidateIds.has(String(chosen.id))) {
+        const periodKey = getExamPeriodKey(c);
+        const pulled = reservePulledByPeriod.get(periodKey) || new Set();
+        pulled.add(String(chosen.id));
+        reservePulledByPeriod.set(periodKey, pulled);
+      }
+      return chosen;
     }
 
     for (const c of unlocked) {
