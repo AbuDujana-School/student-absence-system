@@ -377,17 +377,6 @@
         </div>
       </section>
 
-      <section id="print-gate-checklist" class="rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4 space-y-3" aria-live="polite">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h3 class="font-black text-slate-900 text-sm">جاهزية الطباعة الرسمية</h3>
-            <p class="text-[10px] text-slate-600 mt-1">تظهر جميع بوابات الاعتماد السبعة وحالة كل شرط قبل الطباعة.</p>
-          </div>
-          <strong id="print-gate-progress" class="shrink-0 rounded-xl bg-slate-200 text-slate-700 px-3 py-2 text-xs font-black">0 / 7</strong>
-        </div>
-        <div id="print-gate-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-      </section>
-
       <section class="space-y-3">
         <h3 class="font-black text-slate-900 text-sm">الكشوف اليومية</h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -4220,32 +4209,14 @@
       };
     }
 
-    function checkPrintAllowed(action = 'preview', selectedDates = null) {
-      const gateContext = getPrintGateContext(action, selectedDates);
-      const gates = getPrintGateResults(state, gateContext);
-      renderPrintGateChecklist(state, gateContext);
-      const blocked = gates.filter(gate => !gate.ok && gate.blocking === true);
-      if (blocked.length) {
-        const labels = blocked.map(gate => gate.label).join('، ');
-        showToast('الطباعة متوقفة لهذا الكشف: ' + labels + '. راجع بوابات الاعتماد.', 'warning');
-        return false;
-      }
+    function checkPrintAllowed() {
+      // No readiness, reserve, synchronization, validation or completeness
+      // gate is allowed to block printing.
       return true;
     }
 
     function executePrint(mode, dailyDate = null) {
       const gateAction = mode === 'daily' ? 'daily' : mode;
-      if (mode === 'grade12') {
-        const dates = getSelectedPrintDates();
-        const dateSet = new Set(dates.map(normalizePrintDate));
-        const hasGrade12 = getActiveCommittees().some(item =>
-          (item.stageId === 'grade12' || item.grade === 'ثاني عشر') && dateSet.has(normalizePrintDate(item.date))
-        );
-        if (!hasGrade12) {
-          showToast('لا توجد لجان للصف الثاني عشر في الفترة المحددة للطباعة.', 'warning');
-          return;
-        }
-      }
       if (!checkPrintAllowed(gateAction, dailyDate ? [dailyDate] : null)) return;
       const totalHours = state.assignments.reduce((sum, committee) => sum + committee.hours, 0);
       renderPrintArea(state.assignments, state.teacherStats, totalHours, mode, dailyDate);
