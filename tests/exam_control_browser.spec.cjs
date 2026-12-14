@@ -2926,7 +2926,7 @@ test("changing a teacher specialty exposes and completes an explicit cloud save"
 });
 
 
-test("science subjects normalize consistently, release through separate departments, and retain family-wide invigilation conflicts", async ({ page }) => {
+test("science invigilation permits cross-specialty support but blocks own subject and environmental science", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -2934,53 +2934,127 @@ test("science subjects normalize consistently, release through separate departme
       { id: "phy", subject: "الفيزياء", directoryGroup: "science-physics" },
       { id: "chem", subject: "الكيمياء", directoryGroup: "science-chemistry" },
       { id: "bio", subject: "الأحياء", directoryGroup: "science-biology" },
-      { id: "env", subject: "العلوم البيئية", directoryGroup: "science-biology" }
+      { id: "env", subject: "العلوم البيئية", directoryGroup: "science-environmental" }
     ];
     const scienceSubjects = ["الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية"];
     const releaseGroup = subject => ConstraintValidator.getGradingGroupsForExam({
       subject, subjKeys: [subject]
     }).map(item => item.groupId);
+    const conflictMatrix = teachers.map(teacher =>
+      scienceSubjects.map(subject => ConstraintValidator.isSubjectConflict(teacher, { subjKeys: [subject] }))
+    );
+    const individual = classifySchoolDepartment("قسم المهارات الفردية");
+    const individualTeacher = {
+      id: "individual-skills", subject: "المهارات الفردية",
+      directoryGroup: "activities-individual-skills"
+    };
+    const individualCanMonitorAll = [
+      "اللغة العربية", "الرياضيات", "العلوم البيئية", "الفيزياء", "الكيمياء"
+    ].every(subject => !ConstraintValidator.isSubjectConflict(individualTeacher, { subjKeys: [subject] }));
+    const environmentalGroups = getTeacherDirectoryGroups([teachers[3]]).map(group => group.id);
     return {
       physicsSpelling: normalizeTeacherExamSubject("الفيزيا"),
       chemistrySpelling: normalizeTeacherExamSubject("كيميا"),
       biologySpelling: normalizeTeacherExamSubject("احياء"),
       environmentalSpelling: normalizeTeacherExamSubject("علوم بيئية"),
+      individualSpelling: normalizeTeacherExamSubject("مهارات فردية"),
       physicsKeyword: matchSubjectKeyword("معلم فيزياء"),
       chemistryKeyword: matchSubjectKeyword("كيميا"),
       biologyKeyword: matchSubjectKeyword("احياء"),
       physicsGroup: getTeacherGradingReleaseGroupId(teachers[0]),
       chemistryGroup: getTeacherGradingReleaseGroupId(teachers[1]),
       biologyGroup: getTeacherGradingReleaseGroupId(teachers[2]),
-      environmentalTeacherGroup: getTeacherGradingReleaseGroupId(teachers[3]),
+      environmentalTeacherReleaseGroup: getTeacherGradingReleaseGroupId(teachers[3]),
+      environmentalDirectoryGroup: classifySchoolDepartment("العلوم البيئية").groupId,
       biologyExamReleaseGroup: releaseGroup("الأحياء"),
       environmentalExamReleaseGroup: releaseGroup("العلوم البيئية"),
       genericScienceReleaseGroups: releaseGroup("العلوم"),
-      familyRestrictions: teachers.map(teacher => {
-        const blocked = ConstraintValidator.getBlockedKeys(teacher.subject, teacher.directoryGroup);
-        return scienceSubjects.every(subject => blocked.includes(subject)) &&
-          scienceSubjects.every(subject => ConstraintValidator.isSubjectConflict(
-            teacher, { subjKeys: [subject] }
-          ));
-      })
+      conflictMatrix,
+      individual,
+      individualCanMonitorAll,
+      environmentalGroups
     };
   });
   expect(result.physicsSpelling).toBe("الفيزياء");
   expect(result.chemistrySpelling).toBe("الكيمياء");
   expect(result.biologySpelling).toBe("الأحياء");
   expect(result.environmentalSpelling).toBe("العلوم البيئية");
+  expect(result.individualSpelling).toBe("المهارات الفردية");
   expect(result.physicsKeyword).toBe("الفيزياء");
   expect(result.chemistryKeyword).toBe("الكيمياء");
   expect(result.biologyKeyword).toBe("الأحياء");
   expect(result.physicsGroup).toBe("science-physics");
   expect(result.chemistryGroup).toBe("science-chemistry");
   expect(result.biologyGroup).toBe("science-biology");
-  expect(result.environmentalTeacherGroup).toBe("science-biology");
+  expect(result.environmentalTeacherReleaseGroup).toBe("science-biology");
+  expect(result.environmentalDirectoryGroup).toBe("science-environmental");
+  expect(result.environmentalGroups).toEqual(["science-environmental"]);
   expect(result.biologyExamReleaseGroup).toEqual(["science-biology"]);
   expect(result.environmentalExamReleaseGroup).toEqual(["science-biology"]);
   expect(result.genericScienceReleaseGroups).toEqual(["science-physics", "science-chemistry", "science-biology"]);
-  expect(result.familyRestrictions).toEqual([true, true, true, true]);
+  expect(result.conflictMatrix).toEqual([
+    [true, false, false, true],
+    [false, true, false, true],
+    [false, false, true, true],
+    [false, false, false, true]
+  ]);
+  expect(result.individual).toMatchObject({
+    groupId: "activities-individual-skills",
+    groupLabel: "قسم المهارات الفردية"
+  });
+  expect(result.individualCanMonitorAll).toBe(true);
 });
 
+
+test("scientific cross-cover is used only when ordinary eligible monitors are insufficient", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const committee = {
+      uid: "science-fallback-c1", date: "2038/05/01", day: "الأحد",
+      stageId: "grade9", grade: "تاسع", committeeNum: 1,
+      start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      hours: 2, periodId: "1", subject: "الفيزياء", subjKeys: ["الفيزياء"]
+    };
+    const makeTeacher = (id, subject, directoryGroup, nat) => ({
+      id, name: id, nat, subject, directoryGroup,
+      stageIds: ["grade9"], excludedDates: []
+    });
+    const physics = makeTeacher("physics-own", "الفيزياء", "science-physics", "عماني");
+    const chemistry = makeTeacher("chemistry-cross", "الكيمياء", "science-chemistry", "وافد");
+    const biology = makeTeacher("biology-cross", "الأحياء", "science-biology", "عماني");
+    const environment = makeTeacher("environment-cross", "العلوم البيئية", "science-environmental", "وافد");
+    const generalA = makeTeacher("general-a", "أخصائي", "specialists", "عماني");
+    const generalB = makeTeacher("general-b", "أخصائي", "specialists", "وافد");
+    const run = teachers => {
+      state.examStages = [
+        { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 }
+      ];
+      state.examSchedule = [];
+      state.lockedCommittees = {};
+      state.standbyManualByPeriod = {};
+      refreshActiveStandbyPeriodKeys([committee]);
+      return AllocationEngine.runStrategy([committee], teachers, {}, "date_asc");
+    };
+    const ordinary = run([physics, chemistry, biology, environment, generalA, generalB]);
+    const emergency = run([physics, chemistry, biology, environment, generalA]);
+    return {
+      ordinaryOk: ordinary.ok,
+      ordinarySubjects: ordinary.ok ? [ordinary.committees[0].inv1.subject, ordinary.committees[0].inv2.subject] : [],
+      ordinaryValidation: ordinary.ok ? ordinary.validation.violations : [ordinary.error],
+      emergencyOk: emergency.ok,
+      emergencySubjects: emergency.ok ? [emergency.committees[0].inv1.subject, emergency.committees[0].inv2.subject] : [],
+      emergencyValidation: emergency.ok ? emergency.validation.violations : [emergency.error]
+    };
+  });
+  expect(result.ordinaryOk, result.ordinaryValidation.join("؛ ")).toBe(true);
+  expect(result.ordinarySubjects).toEqual(["أخصائي", "أخصائي"]);
+  expect(result.ordinaryValidation).toEqual([]);
+  expect(result.emergencyOk, result.emergencyValidation.join("؛ ")).toBe(true);
+  expect(result.emergencySubjects.filter(subject => ["الفيزياء", "الكيمياء", "الأحياء"].includes(subject))).toHaveLength(1);
+  expect(result.emergencySubjects).not.toContain("الفيزياء");
+  expect(result.emergencyValidation).toEqual([]);
+});
 
 test("environmental science correction release uses only the biology department", async ({ page }) => {
   await openExam(page, { role: "admin" });
