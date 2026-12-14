@@ -2123,7 +2123,10 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   const waUrl = await page.evaluate(() => window.__openedWhatsAppUrl);
   expect(waUrl).toContain("https://wa.me/?text=");
   const message = decodeURIComponent(waUrl.split("?text=")[1]);
-  expect(message).toContain("المراقبون ليوم الاثنين");
+  expect(message).toContain("المراقبون ليوم غد (الاثنين)");
+  expect(message).toContain("الفترة الأولى");
+  expect(message).toContain("تاريخ (");
+  expect(message).not.toContain("احتياط");
   expect(message).toContain("معلم اختبار 57");
   expect(message).not.toContain("لجنة رقم");
 
@@ -3497,7 +3500,7 @@ function buildStandbySubjectEligibilityPayload() {
   };
 }
 
-test("standby selection excludes a teacher whose subject conflicts with any exam that day", async ({ page }) => {
+test("standby selection prefers subject teachers while keeping them out of their own exam committees", async ({ page }) => {
   const payload = buildStandbySubjectEligibilityPayload();
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -3520,8 +3523,8 @@ test("standby selection excludes a teacher whose subject conflicts with any exam
 
   const mathDayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   await expect(mathDayCard).toHaveCount(1);
-  // The subject-conflicted teacher must be excluded from both committee seats and standby.
-  await expect(mathDayCard).not.toContainText("معلم رياضيات");
+  // A teacher is never assigned to their own subject committee, but may be selected as standby.
+  await expect(mathDayCard).toContainText("معلم رياضيات");
   await expect(mathDayCard).toContainText("الاحتياط (1 / 1)");
 });
 
