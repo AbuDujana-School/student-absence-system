@@ -275,7 +275,10 @@ assert.ok(html.includes('state.gradingReleaseDecisions') && html.includes("decis
 assert.doesNotMatch(html, /const assignedIdx = examDayIdx \+ 1;/, 'Correction release must never be auto-assigned to the next exam day');
 assert.ok(html.includes("const aSlack = a.eligible.length - a.pinnedIds.length - aSlots") &&
   html.includes("const candidates = eligible.filter(t =>") &&
-  html.includes("!usedStandby.has(String(t.id)) && !chosen.some(item => String(item.id) === String(t.id))") &&
+  html.includes("!usedStandby.has(String(t.id)) &&") &&
+   html.includes("!chosen.some(item => String(item.id) === String(t.id)) &&") &&
+   html.includes("pinnedOwnerByTeacher.get(String(t.id)) === group.key") &&
+   html.includes("additionalUsed.has(String(t.id))") &&
   html.includes("return teachesExamA - teachesExamB || standbyRank(a,b);") &&
   html.includes("candidates.slice(0, remaining).forEach(t => assign(t))"),
   'Standby candidates must prefer tested-subject teachers, rotate fairly, and remain unique across the day');
