@@ -337,7 +337,7 @@
       const policyLocked = row.policyLocked === true;
       const canEditRow = canEdit && !policyLocked;
       const expectedReleaseDate = !policyLocked && row.examDate
-        ? String(row.recommendedReleaseDate || getSchoolWorkingDayDate(row.examDate, 3)).replace(/\\//g, '-') : '';
+        ? String(row.recommendedReleaseDate || getSchoolWorkingDayDate(row.examDate, 3)).replace(/\//g, '-') : '';
       const minimumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 1) : '';
       const maximumReleaseDate = !policyLocked && row.examDate ? getSchoolWorkingDayDate(row.examDate, 4) : '';
       const storedOffset = storedDate && row.examDate ? getSchoolWorkingDayOffset(row.examDate, storedDate.replace(/-/g, '/')) : null;
