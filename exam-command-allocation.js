@@ -107,23 +107,8 @@ const AllocationEngine = {
     // during an allocation run; only same-day occupancy changes.
     const isBaseEligibleForCommittee = (teacher, c) =>
       baseEligibilityByTeacher.get(teacher.id)?.get(c.uid) === true;
-    // Keep scientific cross-cover as a fallback pool, not as the default.
-    // The helper is used by pickDeterministic below to prefer ordinary eligible staff.
-    const scienceSubjectKeys = new Set(['الفيزياء','الكيمياء','الأحياء','العلوم البيئية']);
-    const scienceTeacherGroups = new Set([
-      'science','science-unclassified','science-physics','science-chemistry',
-      'science-biology','science-environmental'
-    ]);
-    const isCrossScienceFallbackCandidate = (teacher, committee) => {
-      const subject = normalizeTeacherExamSubject(teacher?.subject);
-      const explicit = getTeacherDirectorySubjectClassification(subject);
-      const group = explicit?.groupId || String(teacher?.directoryGroup || '').trim();
-      if (!scienceTeacherGroups.has(group) || !scienceSubjectKeys.has(subject)) return false;
-      const committeeKeys = (Array.isArray(committee?.subjKeys) && committee.subjKeys.length
-        ? committee.subjKeys : [committee?.subject || '']).map(normalizeTeacherExamSubject);
-      return committeeKeys.some(key => scienceSubjectKeys.has(key)) &&
-        !committeeKeys.includes(subject);
-    };
+    // Shared with validation so diagnostics use the exact same fallback pool.
+    const isCrossScienceFallbackCandidate = isExamCrossScienceFallbackCandidate;
     const isEligibleForCommittee = (teacher, c, excludeId = null) =>
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
