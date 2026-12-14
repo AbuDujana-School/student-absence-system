@@ -747,6 +747,8 @@ const ConstraintValidator = {
     const normalizedSubject = normalizeTeacherExamSubject(subject);
     const explicit = getTeacherDirectorySubjectClassification(normalizedSubject);
     const group = explicit?.groupId || String(directoryGroup || '').trim();
+    const normalizedSubjectToken = normalizeArabicExamToken(subject);
+    const isMathTeacher = group === 'math' || normalizedSubjectToken.includes('رياضيات');
     const scienceKeys = ['العلوم','الفيزياء','الكيمياء','الأحياء','العلوم البيئية'];
     const scienceSubjectByGroup = {
       'science-physics': 'الفيزياء',
@@ -779,7 +781,9 @@ const ConstraintValidator = {
     if (['specialists','career','school-systems','school-activities-specialist','learning-resources','psychological','technical','science-lab-tech','activities-individual-skills'].includes(group) ||
         normalizedSubject === 'المهارات الفردية') return [];
     if (group === 'social' || normalizedSubject === 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' || normalizedSubject === 'الدراسات الاجتماعية') return ['الدراسات الاجتماعية','هذا وطني','التاريخ','الحضارة الإسلامية','الجغرافيا','الجغرافيا الاقتصادية'];
-    if (group === 'math' || normalizedSubject === 'الرياضيات') return ['الرياضيات','الرياضيات الأساسية','الرياضيات المتقدمة'];
+    // Every math designation is excluded from every mathematics exam level,
+    // including generic, basic, advanced and legacy title variants.
+    if (isMathTeacher) return ['الرياضيات','الرياضيات الأساسية','الرياضيات المتقدمة'];
     if (group === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية'];
     if (group === 'activities-it' || normalizedSubject === 'تقنية المعلومات') return ['تقنية المعلومات'];
     if (group === 'activities-sports' || normalizedSubject === 'الرياضة المدرسية') return ['الرياضة المدرسية'];
