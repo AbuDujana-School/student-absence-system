@@ -686,6 +686,27 @@ function getSchoolWorkingDayOffset(examDate, releaseDate) {
   return offset;
 }
 
+function getSchoolWorkingDayDate(examDate, offset = 3) {
+  const match = /^(\\d{4})\\/(\\d{2})\\/(\\d{2})$/.exec(String(examDate || '').trim().replace(/-/g, '/'));
+  if (!match || !Number.isInteger(Number(offset)) || Number(offset) < 1 || Number(offset) > 10) return '';
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  const start = Date.UTC(year, month - 1, day);
+  const parsed = new Date(start);
+  if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 ||
+      parsed.getUTCDate() !== day) return '';
+  let remaining = Number(offset);
+  for (let stamp = start + 86400000; remaining > 0; stamp += 86400000) {
+    const weekday = new Date(stamp).getUTCDay();
+    if (weekday >= 0 && weekday <= 4) remaining--;
+    if (remaining === 0) {
+      const result = new Date(stamp);
+      return [result.getUTCFullYear(), String(result.getUTCMonth() + 1).padStart(2, '0'),
+        String(result.getUTCDate()).padStart(2, '0')].join('-');
+    }
+  }
+  return '';
+}
+
 function getCorrectionReleasePolicy(stageId, groupId, subjectMatchKeys) {
   const stage = String(stageId || '').trim();
   const keys = [...new Set((Array.isArray(subjectMatchKeys) ? subjectMatchKeys : [])
@@ -1022,7 +1043,7 @@ const ConstraintValidator = {
                   return day >= 0 && day <= 4;
                 })()
               : validExamDate(event.examDate) && validExamDate(selectedDate) &&
-                Number.isInteger(workingDayOffset) && workingDayOffset >= 1 && workingDayOffset <= 4);
+                workingDayOffset === 3);
           const teacherCount = roster.filter(teacher => {
             if (getTeacherGradingReleaseGroupId(teacher) !== group.groupId) return false;
             if (!teacherServesReleaseStage(teacher, event.stageId)) return false;
