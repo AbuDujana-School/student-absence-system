@@ -118,7 +118,7 @@ async function navigate(path) {
   const managementViewUrl = scope + './exam-command-management-view.js?v=20261214-science-directory-2';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261214-inline-boot-shell-2';
-  const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1';
+  const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
   const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261214-reserve-warning-2';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
