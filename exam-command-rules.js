@@ -239,7 +239,6 @@ function isGrade12OnlyTeacher(teacher) {
   if (!teacher || typeof teacher !== 'object') return false;
   const id = String(teacher.id || '');
   if (id && (state.grade12DedicatedTeacherIds || []).map(String).includes(id)) return true;
-  if (id && isTeacherAssignedToAnyGrade12(id)) return true;
   if (teacher.grade12Only === true || teacher.grade12Dedicated === true ||
       teacher.isGrade12Teacher === true || String(teacher.examStageId || '') === 'grade12') return true;
   const scope = getTeacherStageIds(teacher);
@@ -263,17 +262,15 @@ function getGrade12DedicatedTeacherIds(assignments = state.assignments) {
 function getCoreDistributionTeacherRoster(teachers) {
   const source = Array.isArray(teachers) ? teachers : [];
   if (state.gradingReleasePolicy?.allowGrade12TeachersInCore === true) return source.slice();
-  const protectedIds = new Set([
-    ...(state.grade12DedicatedTeacherIds || []).map(String),
-    ...getGrade12DedicatedTeacherIds()
-  ]);
+  // A normal Grade 12 assignment does not make a shared-roster teacher
+  // permanently unavailable to Grades 9–11; only an explicit admin protection does.
+  const protectedIds = new Set((state.grade12DedicatedTeacherIds || []).map(String));
   return source.filter(teacher =>
     !protectedIds.has(String(teacher.id)) && !isGrade12OnlyTeacher(teacher)
   );
 }
 
 function isTeacherAssignedToGrade12OnDate(teacherId, date) {
-  if (state.gradingReleasePolicy?.allowGrade12TeachersInCore !== true) return false;
   return (Array.isArray(state.assignments) ? state.assignments : []).some(item =>
     isGrade12CommitteeRecord(item) && String(item.date || '') === String(date || '') &&
     (String(item.inv1?.id || '') === String(teacherId) || String(item.inv2?.id || '') === String(teacherId))
@@ -1487,6 +1484,25 @@ const ConstraintValidator = {
     Object.values(byTeacherDate).forEach(list => {
       if (list.length > 1) {
         violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه: ${list[0].date}`);
+      }
+    });
+
+    // Grade 12 is a paid one-off duty: each directory teacher may receive
+    // at most one Grade 12 committee assignment across the entire exam period.
+    const grade12ByTeacher = new Map();
+    committees.filter(isGrade12CommitteeRecord).forEach(committee => {
+      [committee.inv1, committee.inv2].filter(inv => inv && inv.externalManual !== true).forEach(inv => {
+        const id = String(inv.id || '');
+        if (!id) return;
+        if (!grade12ByTeacher.has(id)) grade12ByTeacher.set(id, new Set());
+        grade12ByTeacher.get(id).add(String(committee.uid));
+      });
+    });
+    grade12ByTeacher.forEach((committeeIds, teacherId) => {
+      if (committeeIds.size > 1) {
+        const teacher = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+          .find(item => String(item.id) === teacherId);
+        violations.push(`لا يجوز تكليف المعلم ${teacher?.name || teacherId} بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.`);
       }
     });
 
