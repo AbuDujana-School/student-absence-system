@@ -386,7 +386,17 @@ const AllocationEngine = {
 
     let acceptedExchangeCount = 0;
     let lastAcceptedExchangeType = null;
-    for (let iter = 0; iter < 120; iter++) {
+    let exchangeIterations = 0;
+    let exchangeEvaluations = 0;
+    // Bound the synchronous 2-Opt search. The former 120 full all-pairs sweeps
+    // multiplied teacher-pair and assignment-pair counts on the UI thread and
+    // could freeze the browser with a full-school roster. Each pass now has a
+    // deterministic candidate budget and the total pass count is capped.
+    const MAX_EXCHANGE_ITERATIONS = 16;
+    const MAX_EXCHANGE_EVALUATIONS_PER_ITERATION = 12000;
+    for (let iter = 0; iter < MAX_EXCHANGE_ITERATIONS; iter++) {
+      exchangeIterations++;
+      let iterationEvaluations = 0;
       const list = Object.values(teacherMap).filter(t => t.slots.length > 0)
         .sort((a, b) => a.hours - b.hours || a.id.localeCompare(b.id));
       const hourCounts = countValues(list.map(t => Math.round(t.hours * 100)));
@@ -416,7 +426,9 @@ const AllocationEngine = {
           for (const cLow of lowT.slots) {
             const lowRole = cLow.inv1?.id === lowT.id ? 'inv1' : (cLow.inv2?.id === lowT.id ? 'inv2' : null);
             if (!lowRole || isMonitorSeatPinned(cLow, lowRole)) continue;
-            for (const cHigh of highT.slots) {
+            exchangeSearch: for (const cHigh of highT.slots) {
+              if (++iterationEvaluations > MAX_EXCHANGE_EVALUATIONS_PER_ITERATION) break exchangeSearch;
+              exchangeEvaluations++;
               if (cLow.uid === cHigh.uid) continue;
               const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
               if (!highRole || isMonitorSeatPinned(cHigh, highRole)) continue;
@@ -552,6 +564,8 @@ const AllocationEngine = {
     const optimizationDiagnostics = {
       pass: 'Pass 5 / 2-Opt Local Search',
       acceptedExchangeCount,
+      exchangeIterations,
+      exchangeEvaluations,
       lastAcceptedExchangeType,
       acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، ويحافظ على احتياطي واحد إذا كان متاحاً أصلاً؛ ونقص العدد المستهدف يبقى تنبيهاً.'
     };
