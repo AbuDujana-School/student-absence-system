@@ -29,20 +29,20 @@ const sw = fs.readFileSync('sw.js', 'utf8');
 const stylesheetHref = './exam-command.css?v=20261214-timeline-committee-count-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261214-release-optimizer-2';
+const rulesScriptHref = './exam-command-rules.js?v=20261214-standby-shortage-3';
 const viewerScriptHref = './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261214-period-whatsapp-3';
-const generalReportsScriptHref = './exam-command-general-reports.js?v=20261213-general-reports-7';
-const allocationScriptHref = './exam-command-allocation.js?v=20261214-cross-science-coverage-1';
+const generalReportsScriptHref = './exam-command-general-reports.js?v=20261214-no-print-gates-8';
+const allocationScriptHref = './exam-command-allocation.js?v=20261214-standby-shortage-2';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
-const dashboardScriptHref = './exam-command-dashboard.js?v=20261214-timeline-count-emphasis-1';
+const dashboardScriptHref = './exam-command-dashboard.js?v=20261214-standby-warning-2';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261214-fair-standby-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261214-science-directory-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-inline-boot-shell-2';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-release-optimizer-3';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-release-rapid-save-4';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
@@ -545,7 +545,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v195['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v196['\"]/,
   'Service Worker shell cache must advance when versioned Exam Control assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -640,8 +640,30 @@ assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\
   'Only the manually selected monitor seat must remain pinned during allocation');
 assert.doesNotMatch(allocation, /isTemporallyFrozen|temporalFrozenDates|frozenIds/,
   'The allocator must not freeze any committee solely because of its exam date');
-assert.match(allocation, /if \(nextCount < group\.requiredStandby\) \{ preservesStandby = false; break; \}/,
-  'Pass 3B must preserve the minimum standby count for every active exam period');
+assert.match(allocation, /const minimumStandbyToPreserve = Math\.min\(1, Number\(currentCount\) \|\| 0\)/,
+  'Pass 3B must preserve one reserve only when at least one is actually available');
+assert.match(rules, /acceptable: shortages\.every\(item => !\(item\.issues \|\| \[\]\)\.length\)/,
+  'A numeric reserve shortage, including zero available, must remain non-blocking while manual reserve conflicts stay invalid');
+assert.match(html, /const minimumDailyMonitorStaff = Math\.max\(0,[\s\S]*?Number\(item\.committeeCount \|\| 0\) \* 2/);
+assert.doesNotMatch(html, /const minimumDailyStaff = dailyRequirement\.peak/,
+  'The automatic distribution precheck must not include the optional reserve target in monitor-seat capacity');
+assert.match(dashboard, /const minimumDailyMonitorStaff = Math\.max\(0,[\s\S]*?Number\(item\.committeeCount \|\| 0\) \* 2/,
+  'The dashboard must distinguish monitor-seat shortages from reserve shortages');
+const releaseDecisionStart = distributionManager.indexOf('async function saveGradingReleaseDecision(');
+const releaseDecisionEnd = distributionManager.indexOf('function renderProposalNotice()', releaseDecisionStart);
+const releaseDecisionSource = distributionManager.slice(releaseDecisionStart, releaseDecisionEnd);
+assert.ok(releaseDecisionStart >= 0 && releaseDecisionEnd > releaseDecisionStart &&
+  !releaseDecisionSource.includes('saving = true;') &&
+  !releaseDecisionSource.includes('saving = false;') &&
+  releaseDecisionSource.includes('await flushExamCloudSave()'),
+  'Individual correction-release decisions must let newer local snapshots queue while the cloud writer serializes revisions');
+const generalPdfStart = generalReports.indexOf('function createPdf(kind)');
+const generalPdfSource = generalReports.slice(generalPdfStart);
+assert.ok(generalPdfStart >= 0 &&
+  generalPdfSource.includes('var warnings = collectExportWarnings(model, state).concat(crossGrade12Conflicts(model));') &&
+  !/if \(warnings\.length\)\s*\{[\s\S]*?return false;/.test(generalPdfSource) &&
+  generalPdfSource.includes('if (!model.teachers.length && !model.committees.length)'),
+  'General PDFs must treat completeness and sync checks as warnings, retaining only the no-actual-data message');
 assert.match(css, /body:not\(\.theme-light\) \.stage-switch-btn\[data-stage="grade10"\][\s\S]*?background:#1E3A8A[\s\S]*?color:#DBEAFE/,
   'Grade switch controls must have a readable blue treatment in dark mode');
 assert.match(css, /body:not\(\.theme-light\) #tab-stage button\[data-grade-tone="grade11"\][\s\S]*?background:#4C1D95[\s\S]*?color:#EDE9FE/,
