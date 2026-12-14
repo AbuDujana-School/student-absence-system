@@ -334,7 +334,8 @@
     }
     const canEdit = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
     const html = rows.map(row => {
-      const storedDate = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
+      const storedValue = row.releaseDate || row.savedReleaseDate || '';
+      const storedDate = storedValue ? dayKey(storedValue).replace(/\\//g, '-') : '';
       const policyLocked = row.policyLocked === true;
       const canEditRow = canEdit && !policyLocked;
       const expectedReleaseDate = !policyLocked && row.examDate
