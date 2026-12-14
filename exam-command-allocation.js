@@ -107,7 +107,13 @@ const AllocationEngine = {
       candidates.sort((a, b) => {
         const ta = teacherMap[a.id];
         const tb = teacherMap[b.id];
-        // Workload, rest and spreading always outrank nationality composition.
+        // Prefer an opposite confirmed nationality for the second seat whenever one is eligible.
+        // If no opposite category is available, fall back to workload, rest and spreading.
+        if (pairedNationality) {
+          const oppositeA = hasKnownNationality(a) && a.nat !== pairedNationality;
+          const oppositeB = hasKnownNationality(b) && b.nat !== pairedNationality;
+          if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;
+        }
         const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;
         const targetHours = averageWorkHours * progress;
         const deficitA = targetHours - ta.hours;
@@ -121,12 +127,20 @@ const AllocationEngine = {
         const restedA = gapA >= 2, restedB = gapB >= 2;
         if (restedA !== restedB) return restedA ? -1 : 1;
         if (gapA !== gapB) return gapB - gapA;
-        // Only break an otherwise equal fairness tie in favor of a confirmed mixed pair.
-        if (pairedNationality) {
-          const oppositeA = hasKnownNationality(a) && a.nat !== pairedNationality;
-          const oppositeB = hasKnownNationality(b) && b.nat !== pairedNationality;
-          if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;
-        }
+        // Prefer less-used stages for this teacher, without disturbing the hour/rest balance.
+        const currentStageId = String(c.stageId || c.grade || '');
+        const stageCountA = ta.slots.filter(slot => String(slot.stageId || slot.grade || '') === currentStageId).length;
+        const stageCountB = tb.slots.filter(slot => String(slot.stageId || slot.grade || '') === currentStageId).length;
+        if (stageCountA !== stageCountB) return stageCountA - stageCountB;
+        // Rotate partners so the same pair is not repeatedly assigned together.
+        const pairedStats = pairedTeacher?.id ? teacherMap[pairedTeacher.id] : null;
+        const pairCountA = pairedStats ? pairedStats.slots.filter(slot =>
+          slot.inv1?.id === a.id || slot.inv2?.id === a.id
+        ).length : 0;
+        const pairCountB = pairedStats ? pairedStats.slots.filter(slot =>
+          slot.inv1?.id === b.id || slot.inv2?.id === b.id
+        ).length : 0;
+        if (pairCountA !== pairCountB) return pairCountA - pairCountB;
         return a.id.localeCompare(b.id);
       });
       return candidates[0];
@@ -313,11 +327,7 @@ const AllocationEngine = {
         !ConstraintValidator.isExcused(t, group.date) &&
         !isCoreTeacherUnavailableOnDate(t, group.date) &&
         !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
-        group.stageIds.some(stageId => {
-          const stageCommittees = group.committees.filter(c => String(c.stageId || c.grade) === String(stageId));
-          return teacherServesReleaseStage(t, stageId) &&
-            !stageCommittees.some(c => ConstraintValidator.isSubjectConflict(t, c));
-        }) &&
+        group.stageIds.some(stageId => teacherServesReleaseStage(t, stageId)) &&
         (!isTeacherPinnedAsStandbyOnDate(t.id, group.date) || pinnedInThisPeriod.has(String(t.id)))
       ).map(t => t.id));
       standbyEligibleByPeriod.set(group.key, eligibleIds);
@@ -437,7 +447,7 @@ const AllocationEngine = {
                     ? Number(eligibleIds.has(lowT.id)) - Number(eligibleIds.has(highT.id))
                     : Number(eligibleIds.has(highT.id)) - Number(eligibleIds.has(lowT.id));
                   const nextCount = currentCount + delta;
-                  if (nextCount < group.stageIds.length) { preservesStandby = false; break; }
+                  if (nextCount < group.requiredStandby) { preservesStandby = false; break; }
                   nextStandbyCounts.push([group.key, nextCount]);
                 }
               }
@@ -494,7 +504,7 @@ const AllocationEngine = {
       return {
         ok: false,
         error: shortage
-          ? `لا يمكن اعتماد التوزيع يوم ${shortage.date} (${shortage.label}): المطلوب ${shortage.required} احتياط حسب المراحل النشطة، والمتاح ${shortage.assigned}. ${(shortage.issues || []).join('؛ ')}`
+          ? `لا يمكن اعتماد التوزيع يوم ${shortage.date} (${shortage.label}): المطلوب ${shortage.required} احتياط حسب عدد اللجان (معلم لكل سبع لجان)، والمتاح ${shortage.assigned}. ${(shortage.issues || []).join('؛ ')}`
           : 'تعذر استكمال الاحتياط للفترات النشطة.'
       };
     }

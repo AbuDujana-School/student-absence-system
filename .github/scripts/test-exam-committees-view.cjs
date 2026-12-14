@@ -240,13 +240,30 @@ assert.ok(html.includes('data-row-name='), 'Imported teacher names must be edita
 assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be reviewable');
 assert.ok(html.includes("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];"), 'Every retained teacher must enter the workload fairness pool, including provisionally unclassified names');
 assert.ok(html.includes('function computeDailyStaffRequirement(committees)'), 'Staffing needs must be derived from all active committees and distinct stages in each period');
-assert.ok(html.includes('const minimumDailyStaff = dailyRequirement.peak'), 'The busiest day must have two unique monitors per committee plus the stage-based standby count for every active period');
+assert.ok(html.includes('const minimumDailyStaff = dailyRequirement.peak'), 'The busiest day must have two unique monitors per committee plus the committee-count standby quota for every active period');
 assert.ok(html.includes('Coverage pass: if the roster is smaller than the available monitor slots'), 'Every retained teacher must receive a first assignment when enough committee slots exist');
 assert.ok(html.includes('تنبيه عدالة: يوجد معلم بلا تكليف مراقبة') && html.includes("id: 'roster'") && html.includes('blocking: false'), 'An unassigned teacher must remain a non-blocking fairness warning');
-assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)") && html.includes("// Workload, rest and spreading always outrank nationality composition.") && html.includes("// Only break an otherwise equal fairness tie in favor of a confirmed mixed pair.") && !html.includes("const oppositeNationalityPool = nationality =>"), 'Committee workload fairness must outrank nationality pairing, which is only a tie-breaker');
-assert.ok(html.includes('const hasEligibleOpposite = roster.some(t =>') && html.includes('warnings.push(`تفضيل تكوين لجنة مختلطة متاح، لكن لا يُقدَّم على عدالة نصاب المراقبة: ${c.committeeLabel}`)') && !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Mixed nationality must remain a non-blocking preference and never override workload fairness');
+assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)") &&
+  html.includes("Prefer an opposite confirmed nationality for the second seat whenever one is eligible.") &&
+  html.includes("if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;") &&
+  !html.includes("const oppositeNationalityPool = nationality =>"),
+  'A confirmed opposite nationality must be preferred for the second seat, with fairness fallback when unavailable');
+assert.ok(html.includes('const hasEligibleOpposite = roster.some(t =>') && html.includes('warnings.push(`اللجنة غير مختلطة رغم وجود مراقب مؤهل من الفئة المقابلة؛ راجع التوزيع أو التثبيت اليدوي: ${c.committeeLabel}`)') && !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'A missed mixed-pair opportunity must be visible as a non-blocking warning');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
-assert.ok(html.includes("const standbyRank = (a,b) =>") && html.includes("(Number(b.hours) || 0) - (Number(a.hours) || 0)"), 'Daily standby must prioritize the teachers carrying the highest monitoring hours');
+assert.ok(html.includes("const standbyRank = (a,b) =>") &&
+  html.includes("(Number(a.standbyDates?.length || 0) - Number(b.standbyDates?.length || 0))") &&
+  html.includes("(Number(a.standbyPeriods?.length || 0) - Number(b.standbyPeriods?.length || 0))") &&
+  html.includes("(Number(a.hours) || 0) - (Number(b.hours) || 0)"),
+  'Daily standby must rotate teachers fairly, favoring fewer prior standby days and lower monitoring load');
+assert.ok(html.includes("const grade12Hours = teacher => (teacher.slots || [])") &&
+  html.includes("const coreHoursA = Math.max(0, (Number(a.hours) || 0) - grade12Hours(a))") &&
+  html.includes("if (coreHoursA !== coreHoursB) return coreHoursB - coreHoursA;") &&
+  html.includes("const paidHoursA = grade12Hours(a), paidHoursB = grade12Hours(b);"),
+  'Paid Grade 12 auto-assignment must favor teachers with higher 9–11 monitoring hours and spread paid Grade 12 hours');
+assert.ok(html.includes("const stageEligible = t => isGrade12Committee") &&
+  html.includes("teacherServesReleaseStage(t, 'grade12')") &&
+  html.includes("!isCoreTeacherUnavailableOnDate(t, c.date)"),
+  'Manual committee auto-assignment must respect stage eligibility and preserve Grade 12 resource separation');
 assert.ok(html.includes("!hasSameDay(teacherMap[teacher.id], c)"), 'A teacher must never be assigned to two committees on the same day');
 assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه"), 'Independent validation must reject every same-day double assignment');
 assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
@@ -256,10 +273,18 @@ assert.ok(html.includes("String(inv.subject).includes('غير محدد')"), 'Eve
 assert.ok(html.includes("const requiresStandby = ['daily-comprehensive', 'daily', 'general'].includes(action)") && html.includes("id: 'standby'") && html.includes('blocking: requiresStandby'), 'Standby shortage must block only reports that contain standby details');
 assert.ok(html.includes('state.gradingReleaseDecisions') && html.includes("decision?.status === 'release'") && html.includes("decision?.status === 'none'") && html.includes("String(decision.date || '')"), 'Correction release must follow an explicit per-exam, per-subject, per-stage administrator date or no-release decision');
 assert.doesNotMatch(html, /const assignedIdx = examDayIdx \+ 1;/, 'Correction release must never be auto-assigned to the next exam day');
-assert.ok(html.includes("const aSlack = a.eligible.filter(t => !a.pinnedIds.includes(String(t.id))).length - aSlots") &&
-  html.includes(".filter(t => !usedStandby.has(String(t.id)) && !chosen.some(item => String(item.id) === String(t.id)))") &&
-  html.includes(".sort(standbyRank)[0]"),
-  'Standby candidates must be selected by deterministic workload, eligibility and daily uniqueness ranking');
+assert.ok(html.includes("const aSlack = a.eligible.length - a.pinnedIds.length - aSlots") &&
+  html.includes("const candidates = eligible.filter(t =>") &&
+  html.includes("const usedStandbyByDate = new Map()") &&
+  html.includes("usedStandbyByDate.set(date, new Set(usedStandby))") &&
+  html.includes("new Set(usedStandbyByDate.get(date) || [])") &&
+  html.includes("!usedStandby.has(String(t.id)) &&") &&
+   html.includes("!chosen.some(item => String(item.id) === String(t.id)) &&") &&
+   html.includes("pinnedOwnerByTeacher.get(String(t.id)) === group.key") &&
+   html.includes("additionalUsed.has(String(t.id))") &&
+  html.includes("return teachesExamA - teachesExamB || standbyRank(a,b);") &&
+  html.includes("candidates.slice(0, remaining).forEach(t => assign(t))"),
+  'Standby candidates must prefer tested-subject teachers, rotate fairly, and remain unique across the day');
 assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
 assert.ok(["groupId: 'science-physics'","groupId: 'science-chemistry'","groupId: 'science-biology'","groupId: 'science-unclassified'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'specialists'","groupId: 'career'","groupId: 'science-lab-tech'"].every(value => html.includes(value)), 'School science specialties, life-skills, specialists, career guidance and technical staff must be classified');

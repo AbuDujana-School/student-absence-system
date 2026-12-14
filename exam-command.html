@@ -1050,13 +1050,13 @@
 
         <section id="allocation-policy-overview" class="glass-light rounded-3xl p-4 sm:p-5 space-y-3 border border-slate-300/80 shadow-lg">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-            <div><h3 class="text-sm font-black text-slate-900">ميزان التوزيع والراحة</h3><p class="text-[11px] text-slate-600 mt-1">قراءة مباشرة لامتداد التكليف، اختلاط اللجان، واحتياط كل فترة بحسب المراحل النشطة.</p></div>
+            <div><h3 class="text-sm font-black text-slate-900">ميزان التوزيع والراحة</h3><p class="text-[11px] text-slate-600 mt-1">قراءة مباشرة لامتداد التكليف، اختلاط اللجان، واحتياط كل فترة بحسب عدد اللجان الفعلي.</p></div>
             <span class="rounded-full bg-slate-900 text-white px-3 py-1 text-[10px] font-extrabold">قواعد التوزيع المعتمدة</span>
           </div>
           <div class="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
             <article class="rounded-2xl p-3 bg-gradient-to-br from-sky-100 to-white border border-sky-300"><span class="block text-[10px] font-extrabold text-sky-900">داخل ميزان العدالة</span><strong id="policy-roster-count" class="block text-2xl font-black text-sky-950 mt-1">0</strong><span id="policy-minimum-staff" class="block text-[10px] text-sky-800 mt-1">جميع الأسماء في القائمة</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-teal-100 to-white border border-teal-300"><span class="block text-[10px] font-extrabold text-teal-900">اللجان المختلطة</span><strong id="policy-mixed-count" class="block text-2xl font-black text-teal-950 mt-1">0 / 0</strong><span class="block text-[10px] text-teal-800 mt-1">عماني + وافد متى أمكن</span></article>
-            <article class="rounded-2xl p-3 bg-gradient-to-br from-amber-100 to-white border border-amber-300"><span class="block text-[10px] font-extrabold text-amber-900">الاحتياط حسب الفترات</span><strong id="policy-standby-count" class="block text-2xl font-black text-amber-950 mt-1">0 / 0</strong><span class="block text-[10px] text-amber-800 mt-1">فترات اكتمل فيها احتياط المراحل النشطة</span></article>
+            <article class="rounded-2xl p-3 bg-gradient-to-br from-amber-100 to-white border border-amber-300"><span class="block text-[10px] font-extrabold text-amber-900">الاحتياط حسب الفترات</span><strong id="policy-standby-count" class="block text-2xl font-black text-amber-950 mt-1">0 / 0</strong><span class="block text-[10px] text-amber-800 mt-1">فترات اكتمل فيها عدد الاحتياط المطلوب حسب اللجان</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-sky-100 to-white border border-sky-300"><span class="block text-[10px] font-extrabold text-sky-900">امتداد التكليف للنهاية</span><strong id="policy-spread-count" class="block text-2xl font-black text-sky-950 mt-1">0 / 0</strong><span class="block text-[10px] text-sky-800 mt-1">معلمون لهم تكليف في آخر يومين</span></article>
           </div>
           <p id="policy-review-note" role="status" class="rounded-xl border border-slate-300 bg-slate-100 text-slate-800 px-3 py-2 text-xs font-bold">لم يُنفذ التوزيع بعد.</p>
@@ -1241,7 +1241,7 @@
           </div>
         </div>
         <section class="edm-standby-box">
-          <h3>ملخص الاحتياط حسب الفترة والمرحلة</h3>
+          <h3>ملخص الاحتياط حسب الفترة وعدد اللجان</h3>
           <div id="edm-standby-summary"></div>
         </section>
         <div class="edm-table-scroll">
@@ -1263,19 +1263,19 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261214-it-directory-reconcile-1"></script>
+<script src="./exam-command-rules.js?v=20261214-standby-quota-3"></script>
 <script src="./exam-command-viewer.js?v=20261212-viewer-theme-1"></script>
-<script src="./exam-command-reports.js?v=20261213-grade12-print-3"></script>
+<script src="./exam-command-reports.js?v=20261214-period-whatsapp-3"></script>
 <script src="./exam-command-general-reports.js?v=20261213-general-reports-7"></script>
-<script src="./exam-command-allocation.js?v=20261214-eligibility-cache-1"></script>
+<script src="./exam-command-allocation.js?v=20261214-pair-stage-diversity-2"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
-<script src="./exam-command-dashboard.js?v=20261212-grade12-3"></script>
-<script src="./exam-command-results-view.js?v=20261214-manual-release-2"></script>
+<script src="./exam-command-dashboard.js?v=20261214-fair-standby-1"></script>
+<script src="./exam-command-results-view.js?v=20261214-fair-standby-1"></script>
 <script src="./exam-command-management-view.js?v=20261214-science-directory-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261214-swap-stage-guard-1"></script>
 <script src="./exam-command-cloud.js?v=20261214-cloud-timeout-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261214-release-save-all-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261214-standby-quota-2"></script>
 <script src="./exam-command-print-gates.js?v=20261214-scoped-release-print-gate-1"></script>
 <script>
     // =========================================================================
@@ -1887,7 +1887,7 @@
         const msg = 'إجمالي المعلمين (' + totalCount + ') لا يكفي ليوم ' + dailyRequirement.peakDate +
           ': ' + (peakDateInfo?.committeeCount || 0) + ' لجنة تحتاج ' +
           ((peakDateInfo?.committeeCount || 0) * 2) + ' مراقباً و' +
-          (peakDateInfo?.requiredStandby || 0) + ' احتياط حسب المراحل النشطة في الفترات (الإجمالي ' +
+          (peakDateInfo?.requiredStandby || 0) + ' احتياط محسوب حسب عدد اللجان في كل فترة (الإجمالي ' +
           minimumDailyStaff + ').';
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
@@ -3334,9 +3334,17 @@
           const otherSlots = t.slots.filter(s => s.uid !== c.uid);
           return !otherSlots.some(s => s.date === c.date);
         };
+        const isGrade12Committee = isGrade12CommitteeRecord(c);
+        const stageEligible = t => isGrade12Committee
+          ? teacherServesReleaseStage(t, 'grade12')
+          : teacherServesReleaseStage(t, c.stageId || c.grade) &&
+              !isCoreTeacherUnavailableOnDate(t, c.date);
         const cand = pool.filter(t =>
-          t.id !== excludeId && !ConstraintValidator.isExcused(t, c.date) &&
-          !ConstraintValidator.isSubjectConflict(t, c) && !ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap) && isFree(t)
+          t.id !== excludeId && stageEligible(t) &&
+          !ConstraintValidator.isExcused(t, c.date) &&
+          !ConstraintValidator.isSubjectConflict(t, c) &&
+          !ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap) &&
+          isFree(t)
         );
         if (!cand.length) return null;
         const pairedNat = hasConfirmedNationality(pairedTeacher) ? pairedTeacher.nat : null;
@@ -3347,11 +3355,36 @@
         const averageWorkHours = state.teacherStats.reduce((sum, teacher) => sum + teacher.hours, 0) / Math.max(state.teacherStats.length, 1);
         const targetHours = averageWorkHours * progress;
         const afternoon = c.startMin >= 600;
+        const pairedStats = pairedTeacher?.id
+          ? state.teacherStats.find(item => String(item.id) === String(pairedTeacher.id))
+          : null;
+        const grade12Hours = teacher => (teacher.slots || [])
+          .filter(slot => isGrade12CommitteeRecord(slot))
+          .reduce((sum, slot) => sum + (Number(slot.hours) || 0), 0);
         cand.sort((a, b) => {
-          const deficitA = targetHours - a.hours;
-          const deficitB = targetHours - b.hours;
-          if (Math.abs(deficitA - deficitB) > 0.25) return deficitB - deficitA;
-          if (a.hours !== b.hours) return a.hours - b.hours;
+          // A confirmed mixed pair is the preferred composition in every grade.
+          if (pairedNat) {
+            const oppositeA = hasConfirmedNationality(a) && a.nat !== pairedNat;
+            const oppositeB = hasConfirmedNationality(b) && b.nat !== pairedNat;
+            if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;
+          }
+          // Grade 12 invigilation is paid separately: offer those seats first
+          // to teachers who already carried the highest monitoring-hour load.
+          const grade12Duty = isGrade12CommitteeRecord(c);
+          if (grade12Duty) {
+            // Keep Grade 12 opportunities with the highest 9–11 workloads,
+            // while spreading the paid Grade 12 hours within that high-load group.
+            const coreHoursA = Math.max(0, (Number(a.hours) || 0) - grade12Hours(a));
+            const coreHoursB = Math.max(0, (Number(b.hours) || 0) - grade12Hours(b));
+            if (coreHoursA !== coreHoursB) return coreHoursB - coreHoursA;
+            const paidHoursA = grade12Hours(a), paidHoursB = grade12Hours(b);
+            if (paidHoursA !== paidHoursB) return paidHoursA - paidHoursB;
+          } else {
+            const deficitA = targetHours - a.hours;
+            const deficitB = targetHours - b.hours;
+            if (Math.abs(deficitA - deficitB) > 0.25) return deficitB - deficitA;
+            if (a.hours !== b.hours) return a.hours - b.hours;
+          }
           if (afternoon && a.afternoonCount !== b.afternoonCount) return a.afternoonCount - b.afternoonCount;
           if (a.daysSet.size !== b.daysSet.size) return a.daysSet.size - b.daysSet.size;
           const gapA = currentDayIndex - a.maxDayIdx;
@@ -3359,12 +3392,21 @@
           const restedA = gapA >= 2, restedB = gapB >= 2;
           if (restedA !== restedB) return restedA ? -1 : 1;
           if (gapA !== gapB) return gapB - gapA;
-          // Nationality is only a final tie-break after workload and rest are equal.
-          if (pairedNat) {
-            const oppositeA = hasConfirmedNationality(a) && a.nat !== pairedNat;
-            const oppositeB = hasConfirmedNationality(b) && b.nat !== pairedNat;
-            if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;
-          }
+          const currentStageId = String(c.stageId || c.grade || '');
+          const stageCountA = (a.slots || []).filter(slot =>
+            String(slot.stageId || slot.grade || '') === currentStageId
+          ).length;
+          const stageCountB = (b.slots || []).filter(slot =>
+            String(slot.stageId || slot.grade || '') === currentStageId
+          ).length;
+          if (stageCountA !== stageCountB) return stageCountA - stageCountB;
+          const pairCountA = pairedStats ? (pairedStats.slots || []).filter(slot =>
+            slot.inv1?.id === a.id || slot.inv2?.id === a.id
+          ).length : 0;
+          const pairCountB = pairedStats ? (pairedStats.slots || []).filter(slot =>
+            slot.inv1?.id === b.id || slot.inv2?.id === b.id
+          ).length : 0;
+          if (pairCountA !== pairCountB) return pairCountA - pairCountB;
           return a.id.localeCompare(b.id);
         });
         return cand[0];

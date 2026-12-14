@@ -409,7 +409,7 @@ function renderDashboard() {
   if (state.distributionDirty) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: '🔄 تم تعديل البيانات؛ اضغط «توزيع المراقبة» لتحديث النتائج.' });
   if (totalT < dailyRequirement.peak) {
     const peakInfo = dailyRequirement.details.find(item => item.date === dailyRequirement.peakDate);
-    alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي ليوم ${dailyRequirement.peakDate}: ${peakInfo?.committeeCount || 0} لجنة و${peakInfo?.requiredStandby || 0} احتياط حسب المراحل النشطة.` });
+    alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي ليوم ${dailyRequirement.peakDate}: ${peakInfo?.committeeCount || 0} لجنة و${peakInfo?.requiredStandby || 0} احتياط محسوب حسب عدد اللجان في كل فترة.` });
   }
   Object.values(state.standbyByPeriod || {}).forEach(period => {
     if (period.teachers.length < period.required) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: `🛡️ احتياط ${period.date} — ${period.label}: ${period.teachers.length}/${period.required} فقط` });

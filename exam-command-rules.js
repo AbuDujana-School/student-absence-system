@@ -345,7 +345,8 @@ function getStandbyPeriodGroups(committees) {
   return [...groups.values()].map(group => ({
     ...group,
     stageIds: [...group.stageIds].sort(),
-    stageLabels: Object.fromEntries(group.stageLabels)
+    stageLabels: Object.fromEntries(group.stageLabels),
+    requiredStandby: Math.min(4, Math.ceil(group.committees.length / 7))
   })).sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.periodId.localeCompare(b.periodId));
 }
 
@@ -374,8 +375,8 @@ function computeDailyStaffRequirement(committees) {
     if (!byDate.has(group.date)) byDate.set(group.date, { date: group.date, committeeCount: 0, requiredStandby: 0, periods: [] });
     const row = byDate.get(group.date);
     row.committeeCount += group.committees.length;
-    row.requiredStandby += group.stageIds.length;
-    row.periods.push({ key: group.key, label: group.label, required: group.stageIds.length, stageIds: group.stageIds.slice() });
+    row.requiredStandby += group.requiredStandby;
+    row.periods.push({ key: group.key, label: group.label, required: group.requiredStandby, committeeCount: group.committees.length, stageIds: group.stageIds.slice() });
   });
   const details = [...byDate.values()].map(row => ({
     ...row,
@@ -388,206 +389,166 @@ function computeDailyStaffRequirement(committees) {
 
 function buildStandbyPlan(committees, teacherStats, releaseMap) {
   const groups = getStandbyPeriodGroups(committees || []);
-  const committeesByDate = new Map();
-  (committees || []).forEach(committee => {
-    const date = String(committee.date || '');
-    if (!committeesByDate.has(date)) committeesByDate.set(date, []);
-    committeesByDate.get(date).push(committee);
-  });
-  const teacherById = new Map((teacherStats || []).filter(t => t && t.id).map(t => [t.id, t]));
+  const teacherById = new Map((teacherStats || []).filter(t => t && t.id).map(t => [String(t.id), t]));
   const assignedByDate = new Map();
   (committees || []).forEach(c => {
     if (!assignedByDate.has(c.date)) assignedByDate.set(c.date, new Set());
-    [c.inv1?.id, c.inv2?.id].filter(Boolean).forEach(id => assignedByDate.get(c.date).add(id));
+    [c.inv1?.id, c.inv2?.id].filter(Boolean).forEach(id => assignedByDate.get(c.date).add(String(id)));
   });
-  const byPeriod = {};
-  const byDate = {};
-  const requirementByDate = {};
-  const shortages = [];
+  const byPeriod = {}, byDate = {}, requirementByDate = {}, shortages = [];
+  const subjectKeys = group => [...new Set(group.committees.flatMap(c =>
+    (Array.isArray(c.subjKeys) && c.subjKeys.length ? c.subjKeys : [c.subject || ''])
+      .map(normalizeTeacherExamSubject).filter(Boolean)))];
+  const subjectGroups = group => new Set(group.committees.flatMap(c =>
+    ConstraintValidator.getGradingGroupsForExam({
+      subject: c.subject,
+      subjKeys: Array.isArray(c.subjKeys) && c.subjKeys.length ? c.subjKeys : [c.subject || '']
+    }).map(item => item.groupId)
+  ));
   const standbyRank = (a,b) =>
-    (Number(b.hours) || 0) - (Number(a.hours) || 0) ||
-    ((b.daysSet?.size || 0) - (a.daysSet?.size || 0)) ||
-    ((a.standbyPeriods?.length || 0) - (b.standbyPeriods?.length || 0)) ||
+    (Number(a.standbyDates?.length || 0) - Number(b.standbyDates?.length || 0)) ||
+    (Number(a.standbyPeriods?.length || 0) - Number(b.standbyPeriods?.length || 0)) ||
+    (Number(a.hours) || 0) - (Number(b.hours) || 0) ||
+    ((a.daysSet?.size || 0) - (b.daysSet?.size || 0)) ||
     String(a.id).localeCompare(String(b.id));
-
   const periodStates = groups.map(group => {
     const assignedIds = assignedByDate.get(group.date) || new Set();
-    const eligibleByStage = new Map(group.stageIds.map(stageId => [stageId,
-      [...teacherById.values()].filter(t =>
-        !assignedIds.has(t.id) &&
-        teacherServesReleaseStage(t, stageId) &&
-        !ConstraintValidator.isExcused(t, group.date) &&
-        !isCoreTeacherUnavailableOnDate(t, group.date) &&
-        !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
-        (committeesByDate.get(String(group.date)) || [])
-          .filter(c => String(c.stageId || c.grade) === String(stageId))
-          .every(c => !ConstraintValidator.isSubjectConflict(t, c))
-      )
-    ]));
-    const eligible = [...new Map([...eligibleByStage.values()].flat().map(t => [String(t.id),t])).values()];
-    return {
-      group,
-      eligible,
-      eligibleById: new Map(eligible.map(t => [String(t.id), t])),
-      eligibleByStage,
-      pinnedIds: [...new Set((state.standbyManualByPeriod?.[group.key] || []).map(String))],
-      chosen: [],
-      issues: []
-    };
+    const eligible = [...teacherById.values()].filter(t =>
+      !assignedIds.has(String(t.id)) &&
+      group.stageIds.some(stageId => teacherServesReleaseStage(t, stageId)) &&
+      !ConstraintValidator.isExcused(t, group.date) &&
+      !isCoreTeacherUnavailableOnDate(t, group.date) &&
+      !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap)
+    );
+    const pinnedIds = [...new Set((state.standbyManualByPeriod?.[group.key] || []).map(String))];
+    return { group, eligible, eligibleById: new Map(eligible.map(t => [String(t.id),t])), pinnedIds, chosen: [], issues: [] };
   });
-
-  // Allocate scarce and manually reserved periods first. This avoids consuming
-  // a teacher who is the only eligible standby for a later period on the same day.
   const statesByDate = new Map();
-  periodStates.forEach(periodState => {
-    const date = periodState.group.date;
-    if (!statesByDate.has(date)) statesByDate.set(date, []);
-    statesByDate.get(date).push(periodState);
+  periodStates.forEach(item => {
+    if (!statesByDate.has(item.group.date)) statesByDate.set(item.group.date, []);
+    statesByDate.get(item.group.date).push(item);
   });
-
+  const usedStandbyByDate = new Map();
   statesByDate.forEach((dailyStates, date) => {
     const usedStandby = new Set();
+    const pinnedOwnerByTeacher = new Map();
+    dailyStates.forEach(item => item.pinnedIds.forEach(id => {
+      if (!pinnedOwnerByTeacher.has(id)) pinnedOwnerByTeacher.set(id, item.group.key);
+    }));
     dailyStates.sort((a,b) => {
-      const aPinned = Math.min(a.pinnedIds.length, a.group.stageIds.length);
-      const bPinned = Math.min(b.pinnedIds.length, b.group.stageIds.length);
-      if (aPinned !== bPinned) return bPinned - aPinned;
-      const aSlots = Math.max(0, a.group.stageIds.length - aPinned);
-      const bSlots = Math.max(0, b.group.stageIds.length - bPinned);
-      const aSlack = a.eligible.filter(t => !a.pinnedIds.includes(String(t.id))).length - aSlots;
-      const bSlack = b.eligible.filter(t => !b.pinnedIds.includes(String(t.id))).length - bSlots;
-      return aSlack - bSlack ||
-        a.group.startMin - b.group.startMin ||
+      const aSlots = Math.max(0, a.group.requiredStandby - a.pinnedIds.length);
+      const bSlots = Math.max(0, b.group.requiredStandby - b.pinnedIds.length);
+      const aSlack = a.eligible.length - a.pinnedIds.length - aSlots;
+      const bSlack = b.eligible.length - b.pinnedIds.length - bSlots;
+      return aSlack - bSlack || a.group.startMin - b.group.startMin ||
         a.group.periodId.localeCompare(b.group.periodId);
     });
-
     dailyStates.forEach(periodState => {
-      const { group, eligible, eligibleById, eligibleByStage, pinnedIds, chosen, issues } = periodState;
-      if (pinnedIds.length > group.stageIds.length) {
-        issues.push('عدد الاحتياط المثبت يدويًا يتجاوز المطلوب لهذه الفترة');
-      }
-      const stageAssignments = [];
-      const assignedStageIds = new Set();
+      const { group, eligible, eligibleById, pinnedIds, chosen, issues } = periodState;
+      const required = group.requiredStandby;
+      if (pinnedIds.length > required) issues.push('عدد الاحتياط المثبت يدويًا يتجاوز المطلوب لهذه الفترة');
+      const assign = (teacher, pinned = false) => {
+        chosen.push(teacher);
+        usedStandby.add(String(teacher.id));
+        if (!Array.isArray(teacher.standbyPeriods)) teacher.standbyPeriods = [];
+        if (!teacher.standbyPeriods.includes(group.key)) teacher.standbyPeriods.push(group.key);
+        if (!Array.isArray(teacher.standbyDates)) teacher.standbyDates = [];
+        if (!teacher.standbyDates.includes(group.date)) teacher.standbyDates.push(group.date);
+      };
       pinnedIds.forEach(id => {
-        const teacher = eligibleById.get(String(id));
+        const teacher = eligibleById.get(id);
         if (!teacher) {
           issues.push('معلم الاحتياط المثبت غير متاح أو لديه تعارض: ' + (teacherById.get(id)?.name || id));
           return;
         }
-        if (usedStandby.has(String(id)) || chosen.some(item => String(item.id) === String(id))) {
+        if (usedStandby.has(id) || chosen.some(item => String(item.id) === id)) {
           issues.push('المعلم مثبت احتياطًا في فترة أخرى من اليوم نفسه: ' + teacher.name);
           return;
         }
-        const stageId = group.stageIds.find(candidate =>
-          !assignedStageIds.has(candidate) &&
-          (eligibleByStage.get(candidate) || []).some(item => String(item.id) === String(id))
+        assign(teacher, true);
+      });
+      const periodSubjects = subjectKeys(group);
+      const periodSubjectGroups = subjectGroups(group);
+      const teachesExam = teacher => {
+        const normalizedSubject = normalizeTeacherExamSubject(teacher.subject);
+        const teacherGroupId = getTeacherGradingReleaseGroupId(teacher);
+        const directoryGroup = String(teacher.directoryGroup || '').trim();
+        const isBroadScienceTeacher =
+          ['science','science-unclassified'].includes(directoryGroup) ||
+          ['العلوم','العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)'].includes(normalizedSubject);
+        const periodHasScienceSubject = [...periodSubjectGroups].some(groupId =>
+          String(groupId).startsWith('science-')
         );
-        if (!stageId) {
-          issues.push('المعلم المثبت لا يخدم أي مرحلة مطلوبة في هذه الفترة: ' + teacher.name);
-          return;
-        }
-        chosen.push(teacher);
-        assignedStageIds.add(stageId);
-        stageAssignments.push({ stageId, stageLabel: group.stageLabels[stageId] || stageId, teacher });
-        usedStandby.add(String(id));
+        return periodSubjects.includes(normalizedSubject) ||
+          periodSubjectGroups.has(teacherGroupId) ||
+          (isBroadScienceTeacher && periodHasScienceSubject);
+      };
+      const remaining = Math.max(0, required - chosen.length);
+      const candidates = eligible.filter(t =>
+        !usedStandby.has(String(t.id)) &&
+        !chosen.some(item => String(item.id) === String(t.id)) &&
+        (!pinnedOwnerByTeacher.has(String(t.id)) || pinnedOwnerByTeacher.get(String(t.id)) === group.key)
+      ).sort((a,b) => {
+        const teachesExamA = teachesExam(a) ? 0 : 1;
+        const teachesExamB = teachesExam(b) ? 0 : 1;
+        return teachesExamA - teachesExamB || standbyRank(a,b);
       });
-
-      const pendingStages = group.stageIds.filter(stageId => !assignedStageIds.has(stageId))
-        .sort((a,b) =>
-          (eligibleByStage.get(a) || []).filter(t => !usedStandby.has(String(t.id))).length -
-          (eligibleByStage.get(b) || []).filter(t => !usedStandby.has(String(t.id))).length
-        );
-      pendingStages.forEach(stageId => {
-        const teacher = (eligibleByStage.get(stageId) || [])
-          .filter(t => !usedStandby.has(String(t.id)) && !chosen.some(item => String(item.id) === String(t.id)))
-          .sort(standbyRank)[0];
-        if (!teacher) {
-          issues.push('لا يوجد احتياط مؤهل للمرحلة ' + (group.stageLabels[stageId] || stageId));
-          return;
-        }
-        chosen.push(teacher);
-        assignedStageIds.add(stageId);
-        stageAssignments.push({ stageId, stageLabel: group.stageLabels[stageId] || stageId, teacher });
-        usedStandby.add(String(teacher.id));
-      });
-
-      chosen.forEach(t => {
-        if (!Array.isArray(t.standbyPeriods)) t.standbyPeriods = [];
-        if (!t.standbyPeriods.includes(group.key)) t.standbyPeriods.push(group.key);
-        if (!Array.isArray(t.standbyDates)) t.standbyDates = [];
-        if (!t.standbyDates.includes(date)) t.standbyDates.push(date);
-      });
-
+      candidates.slice(0, remaining).forEach(t => assign(t));
       const entry = {
         key: group.key, date: group.date, periodId: group.periodId, label: group.label, startMin: group.startMin,
-        required: group.stageIds.length, stageIds: group.stageIds.slice(),
-        committeeCount: group.committees.length,
-        teachers: chosen.map(t => ({ id: t.id, name: t.name, nat: t.nat, subject: t.subject })),
-        stageAssignments: stageAssignments.map(item => ({ stageId: item.stageId, stageLabel: item.stageLabel, teacher: { id: item.teacher.id, name: item.teacher.name, nat: item.teacher.nat, subject: item.teacher.subject } }))
+        required, stageIds: group.stageIds.slice(), committeeCount: group.committees.length,
+        teachers: chosen.map(t => ({ id:t.id, name:t.name, nat:t.nat, subject:t.subject })),
+        stageAssignments: chosen.map(t => {
+          const stageId = group.stageIds.find(id => teacherServesReleaseStage(t,id)) || group.stageIds[0] || '';
+          return { stageId, stageLabel: group.stageLabels[stageId] || stageId,
+            teacher: { id:t.id, name:t.name, nat:t.nat, subject:t.subject } };
+        })
       };
       byPeriod[group.key] = entry;
-      byDate[date] = byDate[date] || [];
-      byDate[date].push(...entry.teachers);
-      requirementByDate[date] = (requirementByDate[date] || 0) + entry.required;
-      if (issues.length || chosen.length < entry.required) {
-        shortages.push({
-          date, periodId: group.periodId, label: group.label,
-          required: entry.required, assigned: chosen.length,
-          missing: Math.max(0, entry.required - chosen.length), issues
-        });
-      }
+      byDate[group.date] = byDate[group.date] || [];
+      byDate[group.date].push(...entry.teachers);
+      requirementByDate[group.date] = (requirementByDate[group.date] || 0) + required;
+      if (issues.length || chosen.length < required) shortages.push({
+        date:group.date, periodId:group.periodId, label:group.label,
+        required, assigned:chosen.length, missing:Math.max(0,required-chosen.length), issues
+      });
     });
+    usedStandbyByDate.set(date, new Set(usedStandby));
   });
-
-  // Additional standby remains period-specific. A basic standby in a
-  // non-overlapping period may still be called as an extra in this period,
-  // while own-period and overlapping basic duties remain unavailable.
-  const additionalByPeriod = {};
-  const additionalByDate = {};
-  statesByDate.forEach((dailyStates, date) => {
-    const periodBounds = row => ({
-      start: Math.min(...row.group.committees.map(c => Number(c.startMin) || 0)),
-      end: Math.max(...row.group.committees.map(c => Number(c.endMin) || 0))
+  const additionalByPeriod = {}, additionalByDate = {};
+  statesByDate.forEach((dailyStates,date) => {
+    const bounds = row => ({
+      start: Math.min(...row.group.committees.map(c => Number(c.startMin)||0)),
+      end: Math.max(...row.group.committees.map(c => Number(c.endMin)||0))
     });
-    const overlaps = (left, right) => {
-      const a = periodBounds(left), b = periodBounds(right);
+    const overlaps = (left,right) => {
+      const a=bounds(left), b=bounds(right);
       if (!a.start || !a.end || !b.start || !b.end) return true;
       return a.start < b.end && b.start < a.end;
     };
     const dateAdditional = new Map();
-    dailyStates.forEach(periodState => {
-      const ownBasicIds = new Set(periodState.chosen.map(teacher => String(teacher.id)));
-      const overlappingBasicIds = new Set(dailyStates
-        .filter(other => other !== periodState && overlaps(other, periodState))
-        .flatMap(other => other.chosen.map(teacher => String(teacher.id))));
-      const extras = [...new Map([...periodState.eligibleByStage.values()].flat()
-        .filter(teacher =>
-          !ownBasicIds.has(String(teacher.id)) &&
-          !overlappingBasicIds.has(String(teacher.id))
-        )
-        .map(teacher => [String(teacher.id), teacher])).values()]
-        .sort(standbyRank)
-        .map(teacher => ({
-          id: teacher.id, name: teacher.name, nat: teacher.nat, subject: teacher.subject
-        }));
-      byPeriod[periodState.group.key].additionalTeachers = extras;
-      additionalByPeriod[periodState.group.key] = extras;
-      extras.forEach(teacher => {
-        const id = String(teacher.id);
-        if (!dateAdditional.has(id)) dateAdditional.set(id, { ...teacher, availablePeriods: [] });
-        dateAdditional.get(id).availablePeriods.push({
-          key: periodState.group.key,
-          periodId: periodState.group.periodId,
-          label: periodState.group.label
-        });
+    const additionalUsed = new Set(usedStandbyByDate.get(date) || []);
+    dailyStates.forEach(item => {
+      const own = new Set(item.chosen.map(t=>String(t.id)));
+      const overlapping = new Set(dailyStates.filter(other=>other!==item&&overlaps(other,item))
+        .flatMap(other=>other.chosen.map(t=>String(t.id))));
+      const extras = item.eligible.filter(t =>
+        !own.has(String(t.id)) &&
+        !overlapping.has(String(t.id)) &&
+        !additionalUsed.has(String(t.id))
+      ).sort(standbyRank).map(t=>({id:t.id,name:t.name,nat:t.nat,subject:t.subject}));
+      extras.forEach(t => additionalUsed.add(String(t.id)));
+      byPeriod[item.group.key].additionalTeachers = extras;
+      additionalByPeriod[item.group.key] = extras;
+      extras.forEach(t=>{
+        const id=String(t.id);
+        if(!dateAdditional.has(id)) dateAdditional.set(id,{...t,availablePeriods:[]});
+        dateAdditional.get(id).availablePeriods.push({key:item.group.key,periodId:item.group.periodId,label:item.group.label});
       });
     });
-    additionalByDate[date] = [...dateAdditional.values()];
+    additionalByDate[date]=[...dateAdditional.values()];
   });
-  return {
-    byPeriod, byDate, requirementByDate, shortages,
-    additionalByPeriod, additionalByDate,
-    ok: shortages.length === 0
-  };
+  return { byPeriod, byDate, requirementByDate, shortages, additionalByPeriod, additionalByDate, ok:shortages.length===0 };
 }
 
 function computePeakDailyCommitteeCount(committees) {
@@ -1053,7 +1014,7 @@ const ConstraintValidator = {
         );
         if (hasEligibleOpposite && !state.lockedCommittees[c.uid]) {
           // Nationality mixing is a preference only; it must never override workload fairness.
-          warnings.push(`تفضيل تكوين لجنة مختلطة متاح، لكن لا يُقدَّم على عدالة نصاب المراقبة: ${c.committeeLabel}`);
+          warnings.push(`اللجنة غير مختلطة رغم وجود مراقب مؤهل من الفئة المقابلة؛ راجع التوزيع أو التثبيت اليدوي: ${c.committeeLabel}`);
         } else {
           warnings.push(`اللجنة غير مختلطة لعدم توفر مراقب مؤهل من الفئة المقابلة أو لكونها مقفلة: ${c.committeeLabel}`);
         }
