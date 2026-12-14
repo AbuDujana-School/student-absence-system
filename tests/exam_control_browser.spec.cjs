@@ -2123,9 +2123,9 @@ test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsA
   const waUrl = await page.evaluate(() => window.__openedWhatsAppUrl);
   expect(waUrl).toContain("https://wa.me/?text=");
   const message = decodeURIComponent(waUrl.split("?text=")[1]);
-  expect(message).toContain("المراقبون ليوم غدًا (الاثنين)");
+  expect(message).toContain("المراقبون ليوم غدا");
   expect(message).toContain("الفترة الأولى");
-  expect(message).toContain("تاريخ (");
+  expect(message).toContain("تاريخ (21\\\\12\\\\2026)");
   expect(message).not.toContain("احتياط");
   expect(message).toContain("معلم اختبار 57");
   expect(message).not.toContain("لجنة رقم");
@@ -3441,9 +3441,9 @@ test("WhatsApp roster lists each period with its standby names and second-period
 test("standby quota is calculated per period from committee count, not active stages", async ({ page }) => {
   await openExam(page, { role: "admin", payload: buildExactCoveragePayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  const counts = await page.evaluate(() => {
+  const result = await page.evaluate(() => {
     const cases = [1, 7, 8, 14, 15, 21, 22, 28];
-    return cases.map((count, index) => {
+    const counts = cases.map((count, index) => {
       const rows = Array.from({ length: count }, (_, row) => ({
         uid: "standby-quota-" + index + "-" + row,
         date: "2026/12/20",
@@ -3455,8 +3455,39 @@ test("standby quota is calculated per period from committee count, not active st
       }));
       return getStandbyPeriodGroups(rows)[0].requiredStandby;
     });
+    const date = "2026/12/20";
+    const committees = ["1", "2"].flatMap(periodId =>
+      Array.from({ length: 7 }, (_, index) => ({
+        uid: "manual-pin-" + periodId + "-" + index,
+        date, periodId, periodLabel: "الفترة " + periodId,
+        startMin: periodId === "1" ? 480 : 600,
+        start: periodId === "1" ? "08:00" : "10:00",
+        endMin: periodId === "1" ? 600 : 720,
+        stageId: "grade9", grade: "تاسع",
+        subject: "اختبار تجريبي", subjKeys: ["اختبار تجريبي"],
+        committeeNum: index + 1
+      }))
+    );
+    const teachers = [
+      { id: "pinned-period-two", name: "معلم مثبت للفترة الثانية", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [], hours: 0, daysSet: new Set(), slots: [] },
+      { id: "automatic-period-one", name: "معلم احتياط آلي للفترة الأولى", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [], hours: 0, daysSet: new Set(), slots: [] }
+    ];
+    const originalPins = state.standbyManualByPeriod;
+    state.standbyManualByPeriod = { [date + "|2"]: ["pinned-period-two"] };
+    let plan;
+    try { plan = buildStandbyPlan(committees, teachers, {}); }
+    finally { state.standbyManualByPeriod = originalPins; }
+    return {
+      counts,
+      periodOne: plan.byPeriod[date + "|1"].teachers.map(item => item.id),
+      periodTwo: plan.byPeriod[date + "|2"].teachers.map(item => item.id),
+      shortages: plan.shortages
+    };
   });
-  expect(counts).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
+  expect(result.counts).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
+  expect(result.periodOne).toEqual(["automatic-period-one"]);
+  expect(result.periodTwo).toEqual(["pinned-period-two"]);
+  expect(result.shortages).toEqual([]);
 });
 
 test("exact monitor-seat coverage keeps every retained teacher assigned through fairness passes", async ({ page }) => {
