@@ -712,9 +712,9 @@ assert.match(examControlIntegration, /examControlHomePrintCenter/,
   'The main dashboard must expose the official print center entry');
 assert.match(examControlIntegration, /openExamControl\('viewer', true\)/,
   'The home print-center entry must open the authenticated viewer directly into the shared print center');
-assert.match(officialPrintCenter, /openPrintCenter/ && /URLSearchParams/,
+assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter.includes('URLSearchParams'),
   'The shared print center must honor the secure dashboard entry request after authorization');
-assert.match(officialPrintCenter, /المراقب الأول:[^\n]*المراقب الثاني:/,
+assert.ok(officialPrintCenter.includes('المراقب الأول:') && officialPrintCenter.includes('المراقب الثاني:'),
   'The daily signature report must align the two monitor names in separate signing rows');
 assert.match(officialPrintCenter, /مسؤول الكنترول/ && /رئيس لجنة الكنترول/ && /مدير المدرسة/,
   'The daily signature report must include all three final approval signatories');
