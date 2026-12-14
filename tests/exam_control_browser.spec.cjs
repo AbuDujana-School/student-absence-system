@@ -6007,7 +6007,7 @@ function buildStandbyHighestWorkloadPayload() {
   return payload;
 }
 
-test("standby selection prioritizes the highest accumulated monitoring hours among eligible teachers", async ({ page }) => {
+test("standby selection rotates toward teachers with lower accumulated monitoring load", async ({ page }) => {
   const payload = buildStandbyHighestWorkloadPayload();
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -6028,11 +6028,11 @@ test("standby selection prioritizes the highest accumulated monitoring hours amo
     "duty-day-two_c1"
   ]);
 
-  // Teachers 1 and 2 each carry two prior two-hour monitor duties. They are
-  // eligible on Tuesday, while teachers 5 and 6 have no monitoring hours.
+  // Teachers 1 and 2 each carry two prior two-hour monitor duties. Standby
+  // rotation favors eligible teachers with the lower accumulated monitoring load.
   const tuesday = page.locator("#daily-summary-list > div").filter({ hasText: "الثلاثاء" });
-  await expect(tuesday).toContainText(/معلم تبديل 1|معلم تبديل 2/);
-  await expect(tuesday).not.toContainText(/معلم تبديل [5-9]|معلم تبديل 10/);
+  await expect(tuesday).toContainText(/معلم تبديل (?:5|6|7|8|9|10)/);
+  await expect(tuesday).not.toContainText(/معلم تبديل (?:1|2)(?:\\D|$)/);
   await expect(tuesday).toContainText("الاحتياط (1 / 1)");
 });
 
