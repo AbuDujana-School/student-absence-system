@@ -437,7 +437,7 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
 // appended without exposing their standby role, exactly as requested by the school.
 function buildMonitorWhatsAppMessage(dates, committees) {
   const lines = [];
-  const plan = state.pendingDistributionProposal?.standbyPlan || state.coreStandbyPlan || state.standbyPlan || {};
+  const plan = state.pendingDistributionProposal?.standbyPlan || state.standbyPlan || state.coreStandbyPlan || {};
   const formatDate = value => {
     const parts = normalizePrintDate(value).split('/');
     return parts.length === 3 ? parts[2] + '\\' + parts[1] + '\\' + parts[0] : String(value || '');
