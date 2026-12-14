@@ -8736,6 +8736,7 @@ test("a missing second monitor is saved as a repairable vacancy and an external 
       rosterHasExternal: [...state.teachers.omani, ...state.teachers.expat]
         .some(teacher => teacher.id === item?.inv2?.id),
       statsHasExternal: (state.teacherStats || []).some(teacher => teacher.id === item?.inv2?.id),
+      externalInTeacherLock: state.lockedCommittees?.[item?.uid]?.inv2Id === item?.inv2?.id,
       valid: state.lastValidation?.ok === true
     };
   }), { timeout: 15000 }).toEqual({
@@ -8743,6 +8744,7 @@ test("a missing second monitor is saved as a repairable vacancy and an external 
     name: "موظف خارجي للاختبار",
     rosterHasExternal: false,
     statsHasExternal: false,
+    externalInTeacherLock: false,
     valid: true
   });
 
