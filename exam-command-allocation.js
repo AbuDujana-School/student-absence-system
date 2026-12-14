@@ -418,7 +418,7 @@ const AllocationEngine = {
 
       let bestExchange = null;
       let bestDelta = -0.0001;
-      for (let i = 0; i < list.length; i++) {
+      exchangeSearch: for (let i = 0; i < list.length; i++) {
         const lowT = list[i];
         for (let j = i + 1; j < list.length; j++) {
           const highT = list[j];
@@ -426,7 +426,7 @@ const AllocationEngine = {
           for (const cLow of lowT.slots) {
             const lowRole = cLow.inv1?.id === lowT.id ? 'inv1' : (cLow.inv2?.id === lowT.id ? 'inv2' : null);
             if (!lowRole || isMonitorSeatPinned(cLow, lowRole)) continue;
-            exchangeSearch: for (const cHigh of highT.slots) {
+            for (const cHigh of highT.slots) {
               if (++iterationEvaluations > MAX_EXCHANGE_EVALUATIONS_PER_ITERATION) break exchangeSearch;
               exchangeEvaluations++;
               if (cLow.uid === cHigh.uid) continue;
