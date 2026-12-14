@@ -221,7 +221,7 @@ for (const blockedSubject of ['هذا وطني','الحضارة الإسلامي
   assert.ok(html.includes(blockedSubject), 'Missing subject conflict rule for ' + blockedSubject);
 }
 assert.ok(html.includes("return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills teachers must be blocked from their own subject and the four activity subjects');
-assert.ok(html.includes("if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills must retain its own conflict and be excluded from the four activity subjects');
+assert.ok(html.includes("if (group === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"), 'Life-skills must retain its own conflict and be excluded from the four activity subjects');
 assert.ok(html.includes("function normalizeTeacherExamSubject(value)") && html.includes("if (token.includes('مهارات حياتي')) return 'المهارات الحياتية';") && html.includes("return raw.replace(/\\s+/g, ' ').trim();"), 'Legacy life-skills and Arabic spelling variants must normalize without changing stored records');
 assert.ok(html.includes("normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')!==subjVal"), 'Teacher subject filters must recognize legacy life-skills records under the standalone specialty');
 assert.ok(html.includes("const rawSubject=normalizeTeacherExamSubject(t.subject||'غير محدد (يراقب الكل)')") && html.includes("subject=rawSubject==='العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)'"), 'Teacher rows must display legacy combined science records as unclassified until reviewed');
@@ -229,7 +229,7 @@ assert.ok(html.includes("const subject = normalizeTeacherExamSubject(teacher.sub
 assert.ok(html.includes("groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية'"), 'School import must expose life-skills as a distinct teacher department');
 assert.ok(html.includes("'المهارات الحياتية': 'activities-life-skills'") &&
   html.includes("'activities-life-skills': { label: 'معلمو المهارات الحياتية', matchSubjects: ['المهارات الحياتية']") &&
-  html.includes("if (directoryGroup === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"),
+  html.includes("if (group === 'activities-life-skills' || normalizedSubject === 'المهارات الحياتية') return ['المهارات الحياتية','تقنية المعلومات','الرياضة المدرسية','الفنون التشكيلية','المهارات الموسيقية']"),
   'Life-skills must map to a standalone release group and preserve its own subject/activity conflict restrictions');
 assert.ok(html.includes("async function readSchoolTeacherDirectory()") && html.includes("indexedDB.open('abuDujanaOffline')") && html.includes("transaction('state','readonly')"), 'School directory must be read from the local snapshot only');
 const directoryReader = html.slice(html.indexOf('async function readSchoolTeacherDirectory()'), html.indexOf('function stableSchoolTeacherId('));
