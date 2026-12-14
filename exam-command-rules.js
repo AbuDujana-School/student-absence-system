@@ -714,7 +714,7 @@ function getSchoolWorkingDayDate(examDate, offset = 3) {
   return '';
 }
 
-function getCorrectionReleasePolicy(stageId, groupId, subjectMatchKeys) {
+function getCorrectionReleasePolicy(stageId, groupId, subjectMatchKeys, scheduleSource = state.examSchedule) {
   const stage = String(stageId || '').trim();
   const keys = [...new Set((Array.isArray(subjectMatchKeys) ? subjectMatchKeys : [])
     .map(value => normalizeTeacherExamSubject(value).replace(/\s+/g, ' ').trim())
@@ -731,7 +731,7 @@ function getCorrectionReleasePolicy(stageId, groupId, subjectMatchKeys) {
   }
   if (groupId === 'science-biology' && ['grade9', 'grade10'].includes(stage) &&
       keys.some(value => value === 'الأحياء' || value === 'العلوم البيئية')) {
-    const chemistryExam = (Array.isArray(state.examSchedule) ? state.examSchedule : []).find(exam => {
+    const chemistryExam = (Array.isArray(scheduleSource) ? scheduleSource : []).find(exam => {
       if (String(exam?.stageId || '') !== stage) return false;
       const chemistryKeys = [
         ...(Array.isArray(exam?.subjKeys) ? exam.subjKeys : []),
@@ -1032,7 +1032,8 @@ const ConstraintValidator = {
         groups.forEach(group => {
           const key = JSON.stringify([event.stageId, event.examId, subjectKey, group.groupId]);
           const decision = decisions[key] && typeof decisions[key] === 'object' ? decisions[key] : null;
-          const policy = getCorrectionReleasePolicy(event.stageId, group.groupId, subjectMatchKeys);
+          const policySchedule = [...examRows.values()].map(row => row.exam || row.records[0]).filter(Boolean);
+          const policy = getCorrectionReleasePolicy(event.stageId, group.groupId, subjectMatchKeys, policySchedule);
           const decisionStatus = policy.mode === 'fixed-none' ? 'none'
             : (policy.mode === 'fixed-release' ? 'release'
               : (decision?.status === 'release' || decision?.status === 'none' ? decision.status : 'pending'));
