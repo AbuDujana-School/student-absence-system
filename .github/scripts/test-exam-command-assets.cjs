@@ -24,23 +24,23 @@ const distributionManager = fs.readFileSync('exam-command-distribution-manager.j
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261212-command-ui-6';
+const stylesheetHref = './exam-command.css?v=20261214-manual-release-2';
 const coreScriptHref = './exam-command-core.js?v=20261212-command-settings-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261212-command-rules-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261214-manual-release-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261212-viewer-theme-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261213-grade12-print-3';
 const generalReportsScriptHref = './exam-command-general-reports.js?v=20261213-general-reports-7';
-const allocationScriptHref = './exam-command-allocation.js?v=20261212-allocation-no-freeze-1';
+const allocationScriptHref = './exam-command-allocation.js?v=20261213-general-distribution-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261212-grade12-3';
-const resultsViewScriptHref = './exam-command-results-view.js?v=20261212-results-no-freeze-1';
+const resultsViewScriptHref = './exam-command-results-view.js?v=20261214-manual-release-2';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261212-shared-grade-settings-1';
-const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261212-dialog-views-1';
-const cloudScriptHref = './exam-command-cloud.js?v=20261213-admin-password-reset-1';
+const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261213-general-distribution-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261214-manual-release-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261212-print-gates-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261212-manager-no-freeze-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-manual-release-2';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.ok(html.includes('href="' + stylesheetHref + '"'),
