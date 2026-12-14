@@ -38,7 +38,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261214-swap-stage-guard-1',
   './exam-command-cloud.js?v=20261214-inline-boot-shell-2',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261214-release-optimizer-2'
+  './exam-command-distribution-manager.js?v=20261214-release-optimizer-3'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v110';
 function fetchWithTimeout(request, timeoutMs = 7000) {
