@@ -4506,3 +4506,15 @@ body:not(.theme-light) .edm-release-count{color:#7dd3fc!important}
 body:not(.theme-light) .edm-release-actions button[data-edm-release-none]{
   background:#243e58;border-color:#69819a;color:#f8fafc;
 }
+
+
+/* Shared dialog layers must remain above the fixed distribution manager (z-index: 1200). */
+#modal-confirm,
+#modal-excuse,
+#modal-import-preview,
+#modal-committee,
+#modal-swap,
+#modal-duty-exchange,
+#modal-print-center {
+  z-index: 1300 !important;
+}
