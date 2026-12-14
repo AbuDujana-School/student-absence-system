@@ -55,7 +55,7 @@ function renderResults() {
   const notices = [];
   if (reviewCount) notices.push(reviewCount + ' ملاحظة تتطلب تأكيد بيانات الجنسية أو التخصص قبل الطباعة');
   if (unassignedCount) notices.push(unassignedCount + ' معلم لم يحصل على تكليف مراقبة بعد');
-  if (standbyShortages) notices.push(standbyShortages + ' فترة لم يكتمل فيها الاحتياط المطلوب حسب المراحل النشطة');
+  if (standbyShortages) notices.push(standbyShortages + ' فترة لم يكتمل فيها الاحتياط المطلوب حسب عدد اللجان');
   if (state.lastValidation && state.lastValidation.violations && state.lastValidation.violations.length) notices.push(state.lastValidation.violations.length + ' مخالفة تمنع الاعتماد');
   reviewNote.textContent = notices.length ? notices.join(' • ') : 'مؤشرات التوزيع مكتملة وفق البيانات الحالية؛ راجع تفاصيل كل لجنة قبل الاعتماد.';
   reviewNote.className = notices.length ? 'rounded-xl border border-amber-400 bg-amber-50 text-amber-950 px-3 py-2 text-xs font-extrabold' : 'rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 px-3 py-2 text-xs font-extrabold';
