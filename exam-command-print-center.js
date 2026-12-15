@@ -548,12 +548,9 @@
           '<td class="sig-signatures"><div class="split-row"></div><div class="split-row"></div></td></tr>';
       }).join('');
       var lastPage = page === pages.length - 1;
-      var reserve = lastPage ? reservePages(model) : '';
-      var approvals = lastPage ? approvalHtml() : '';
-      var dutyList = lastPage && model.standby.length
-        ? '<section class="duty-section"><div class="duty-heading">مراقبو الدور</div><div class="duty-list">' +
-          model.standby.map(function (item,index) { return '<div>'+(index+1)+'. '+esc(item.name)+'</div>'; }).join('') +
-          '</div></section>' : '';
+      // Floor/duty monitors have no verified independent source in the current data model.
+      // Never relabel standby teachers as floor monitors in an official signature sheet.
+      var dutyList = '';
       return '<section class="os-page"><header class="official-header">' +
         '<div class="header-right">وزارة التعليم<br>مدرسة أبو دجانة الأنصاري (تاسع إلى 12)</div>' +
         '<div class="header-center"><h1>' + esc(title) + '</h1><p>اليوم: ' +
