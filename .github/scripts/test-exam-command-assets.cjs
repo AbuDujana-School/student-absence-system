@@ -995,6 +995,13 @@ const printSandbox = {
   getStageClassSetting(exam,committeeNum){
     return {status:'single',subject:exam.subject,start:exam.start,end:exam.end,periodId:exam.periodId};
   },
+  getExamPeriodId(record){
+    const explicit = String(record?.periodId || record?.periodNumber || record?.period || '').trim();
+    if (explicit) return explicit;
+    const startMin = Number(record?.startMin);
+    if (Number.isFinite(startMin)) return 'start-' + startMin;
+    return 'start-' + String(record?.start || 'unknown');
+  },
   getExamPeriodLabel(record){
     if(record.periodId==='1') return 'الفترة الأولى';
     if(record.periodId==='2') return 'الفترة الثانية';
