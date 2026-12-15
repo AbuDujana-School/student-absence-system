@@ -6756,6 +6756,78 @@ test("failed cloud replacement restores the old assignments and confirms a cloud
   }))).toEqual(before.assignments);
 });
 
+test("failed cloud replacement restores the old assignments and confirms a cloud rollback", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await runDistributionThroughManager(page);
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ), { timeout: 15000 }).toBe(true);
+  const before = await page.evaluate(() => ({
+    assignments: state.assignments.map(item => ({
+      uid: item.uid, inv1Id: item.inv1?.id || null, inv2Id: item.inv2?.id || null
+    })),
+    locks: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
+    pins: JSON.parse(JSON.stringify(state.standbyManualByPeriod || {})),
+    audit: JSON.parse(JSON.stringify(state.auditLog || []))
+  }));
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
+  await page.locator("#stage-exams-grid [data-open-committee]").first().click();
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await page.locator('#modal-committee [data-comm-pick="1"]').click();
+  await expect(page.locator("#modal-swap")).toBeVisible();
+  const candidateId = await page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    return getMonitorReplacementCandidates(committee, 1).find(item => item.ok)?.t.id || null;
+  });
+  expect(candidateId).toBeTruthy();
+
+  let failOneSave = true;
+  await page.route(API_URL, async route => {
+    const request = route.request();
+    let body = {};
+    try { body = request.postDataJSON() || {}; } catch (_) {}
+    if (body.action === "save_state" && failOneSave) {
+      failOneSave = false;
+      return route.abort("failed");
+    }
+    return route.fallback();
+  });
+
+  await page.locator(`#modal-swap-list [data-confirm-swap="${candidateId}"]`).click();
+  await expect(page.locator("#toast-container"))
+    .toContainText("أُعيدت التكليفات السابقة محلياً وسحابياً", { timeout: 15000 });
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(savesBefore);
+
+  const after = await page.evaluate(() => ({
+    assignments: state.assignments.map(item => ({
+      uid: item.uid, inv1Id: item.inv1?.id || null, inv2Id: item.inv2?.id || null
+    })),
+    locks: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
+    pins: JSON.parse(JSON.stringify(state.standbyManualByPeriod || {})),
+    audit: JSON.parse(JSON.stringify(state.auditLog || [])),
+    cache: JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null")
+  }));
+  expect(after.assignments).toEqual(before.assignments);
+  expect(after.locks).toEqual(before.locks);
+  expect(after.pins).toEqual(before.pins);
+  expect(after.audit).toEqual(before.audit);
+
+  const rollbackSave = calls.filter(call => call.action === "save_state").at(-1);
+  expect(rollbackSave.payload.assignments.map(item => ({
+    uid: item.uid, inv1Id: item.inv1Id, inv2Id: item.inv2Id
+  }))).toEqual(before.assignments);
+  expect(after.cache.payload.assignments.map(item => ({
+    uid: item.uid, inv1Id: item.inv1Id, inv2Id: item.inv2Id
+  }))).toEqual(before.assignments);
+});
+
 test("two monitors can exchange their assignments across different days atomically", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
