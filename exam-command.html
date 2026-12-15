@@ -1792,7 +1792,7 @@
         canInvigilate(teacher, committee) {
           return !!teacher && !!committee && !ConstraintValidator.isSubjectConflict(teacher, committee);
         },
-        servesStage: (teacher, stageId) => teacherServesReleaseStage(teacher, stageId),
+        servesStage: (teacher, stageId) => teacherCanMonitorExamStage(teacher, stageId),
         releaseGroup: teacher => getTeacherGradingReleaseGroupId(teacher),
         gradingGroupsForExam: exam => ConstraintValidator.getGradingGroupsForExam(exam)
       }),
@@ -3585,8 +3585,7 @@
         if (selectedPlans.length >= requiredSeats) break;
         const teacher = fullStatsById.get(String(coreStat.id));
         if (!teacher || reservedTeacherIds.has(String(teacher.id))) continue;
-        if (isGrade12OnlyTeacher(teacher) ||
-            !teacherServesReleaseStage(teacher, 'grade12') ||
+        if (!teacherCanMonitorExamStage(teacher, 'grade12') ||
             isTeacherAssignedToAnyGrade12(teacher.id) ||
             isCoreTeacherUnavailableOnDate(teacher, grade12Committee.date) ||
             ConstraintValidator.isExcused(teacher, grade12Committee.date) ||
@@ -3695,7 +3694,7 @@
             String(item.id) === String(plan.teacher.id)
           );
           if (!teacher ||
-              !teacherServesReleaseStage(teacher, 'grade12') ||
+              !teacherCanMonitorExamStage(teacher, 'grade12') ||
               isTeacherAssignedToAnyGrade12(teacher.id) ||
               isCoreTeacherUnavailableOnDate(teacher, c.date) ||
               ConstraintValidator.isExcused(teacher, c.date) ||
@@ -3807,7 +3806,7 @@
         const pairedNat = hasConfirmedNationality(pairedTeacher) ? pairedTeacher.nat : null;
         const candidates = (state.teacherStats || []).filter(teacher =>
           String(teacher.id) !== String(excludeId || '') &&
-          teacherServesReleaseStage(teacher, c.stageId || c.grade) &&
+          teacherCanMonitorExamStage(teacher, c.stageId || c.grade) &&
           !isCoreTeacherUnavailableOnDate(teacher, c.date) &&
           !ConstraintValidator.isExcused(teacher, c.date) &&
           !ConstraintValidator.isSubjectConflict(teacher, c) &&
@@ -4322,8 +4321,8 @@
       const issues = [];
       if (!teacher || !teacher.id) return ['بيانات المعلم البديل غير متاحة.'];
       if (partner && String(teacher.id) === String(partner.id)) issues.push('لا يجوز تكرار المراقب نفسه في اللجنة.');
-      if (!teacherServesReleaseStage(teacher, committee.stageId || committee.grade)) {
-        issues.push('المعلم غير مرتبط بهذه المرحلة.');
+      if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
+        issues.push('بيانات المعلم غير موجودة في دليل المدرسة.');
       }
       if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date)) {
         issues.push('المعلم مخصص للصف الثاني عشر أو مكلف فيه في اليوم نفسه.');
