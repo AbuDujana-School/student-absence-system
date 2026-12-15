@@ -63,6 +63,10 @@ assert.match(html, /--exam-g9:#1D4ED8;--exam-g9-soft:#60A5FA;/, 'Grade 9 must us
 assert.match(html, /--exam-g10:#047857;--exam-g10-soft:#34D399;/, 'Grade 10 must use the requested emerald identity');
 assert.match(html, /--exam-g11:#B45309;--exam-g11-soft:#FBBF24;/, 'Grade 11 must use the requested amber/bronze identity');
 assert.match(html, /--exam-g12:#0B192C;--exam-g12-soft:#FBBF24;/, 'Grade 12 must use the requested navy and gold identity');
+const finalGradePaletteStart = html.lastIndexOf('/* Final palette enforcement: remove legacy purple grade-11 overrides in every exam surface. */');
+assert.ok(finalGradePaletteStart >= 0, 'The final grade palette override must follow all legacy styles');
+assert.doesNotMatch(html.slice(finalGradePaletteStart), /#7C3AED|#4C1D95|#8B5CF6/,
+  'The final grade palette block must not reintroduce purple into any grade identity');
 assert.match(html, /\/\* Final palette enforcement: remove legacy purple grade-11 overrides in every exam surface\. \*\//,
   'The final grade palette override must be present after all legacy CSS rules');
 assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade11"\]\{[^}]*linear-gradient\(145deg,#78350F 0%,#251B12 100%\)!important/,
