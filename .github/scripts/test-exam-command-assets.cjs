@@ -992,11 +992,18 @@ assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
 assert.ok(printApi.hoursHtml([printDate1]).includes('04:00'),
   'The hours report must print the exact 04:00 total for the teacher with three saved duties');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
-assert.ok(daySignatureHtml.includes('معلم احتياط فعلي') &&
+assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
+  daySignatureHtml.includes('وزارة التعليم') &&
+  daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري (تاسع إلى 12)') &&
+  daySignatureHtml.includes('11/1') &&
+  !daySignatureHtml.includes('سلطنة عُمان') &&
+  !daySignatureHtml.includes('وزارة التربية والتعليم') &&
+  !daySignatureHtml.includes('التكليف البديل') &&
+  !daySignatureHtml.includes('توقيع مسؤول الكنترول') &&
   !daySignatureHtml.includes('معلم اختبار ثان</td>') &&
   !daySignatureHtml.includes('08:00') &&
   !daySignatureHtml.includes('وقت الحضور'),
-  'The daily signature sheet must show only genuine reserve teachers and omit all test/arrival times');
+  'The daily signature sheet must use the requested school header and numeric class code, show the actual dated duty list, and omit legacy reserve/approval/time fields');
 const filteredTimetable = printApi.timetableModel([printDate2]);
 assert.equal(filteredTimetable.length,1,
   'A selected single date must exclude all other examination dates');
