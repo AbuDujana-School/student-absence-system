@@ -3998,6 +3998,9 @@
     }
 
     async function persistDutyEditAtomically(snapshot) {
+      if (dutyEditSaving) return false;
+      dutyEditSaving = true;
+      try {
       if (!StorageManager.save()) {
         restoreDutyEditSnapshot(snapshot);
         renderAll();
@@ -4045,6 +4048,9 @@
         showToast('فشل حفظ التغيير؛ أُعيدت التكليفات محلياً، ولم يتأكد التراجع السحابي بعد. ستبقى نسخة الاسترداد متاحة. السبب: ' + failure, 'error');
       }
       return false;
+      } finally {
+        dutyEditSaving = false;
+      }
     }
 
 
@@ -4087,16 +4093,11 @@
 
       logAudit('استبدال مراقب ببديل مؤهل',
         `${c.committeeLabel} (${c.subject}) يوم ${c.date}: ${previousMonitor.name} ← ${newTM.name}`);
-      dutyEditSaving = true;
-      try {
-        if (await persistDutyEditAtomically(snapshot)) {
-          document.getElementById('modal-swap').classList.add('hidden');
-          if (state.activeCommitteeUid === c.uid) openCommitteeModal(c.uid);
-          renderAll();
-          showToast(`تم استبدال ${previousMonitor.name} بـ ${newTM.name} بعد التحقق والحفظ المحلي والسحابي.`, 'success');
-        }
-      } finally {
-        dutyEditSaving = false;
+      if (await persistDutyEditAtomically(snapshot)) {
+        document.getElementById('modal-swap').classList.add('hidden');
+        if (state.activeCommitteeUid === c.uid) openCommitteeModal(c.uid);
+        renderAll();
+        showToast(`تم استبدال ${previousMonitor.name} بـ ${newTM.name} بعد التحقق والحفظ المحلي والسحابي.`, 'success');
       }
     });
 
@@ -4165,16 +4166,11 @@
 
       logAudit('تبادل متبادل لتكليفَي مراقبة',
         `${current.day} ${current.date} — ${current.committeeLabel}: ${currentTeacher?.name || 'المراقب'} ⇄ ${otherTeacher?.name || 'المراقب'} ⇄ ${other.day} ${other.date} — ${other.committeeLabel}`);
-      dutyEditSaving = true;
-      try {
-        if (await persistDutyEditAtomically(snapshot)) {
-          document.getElementById('modal-duty-exchange').classList.add('hidden');
-          document.getElementById('modal-committee').classList.add('hidden');
-          renderAll();
-          showToast('تم تبادل التكليفين بعد إعادة فحص الأهلية والتعارض والنصاب وتأكيد الحفظ المحلي والسحابي.', 'success');
-        }
-      } finally {
-        dutyEditSaving = false;
+      if (await persistDutyEditAtomically(snapshot)) {
+        document.getElementById('modal-duty-exchange').classList.add('hidden');
+        document.getElementById('modal-committee').classList.add('hidden');
+        renderAll();
+        showToast('تم تبادل التكليفين بعد إعادة فحص الأهلية والتعارض والنصاب وتأكيد الحفظ المحلي والسحابي.', 'success');
       }
     }
 
