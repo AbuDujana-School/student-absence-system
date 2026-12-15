@@ -374,7 +374,7 @@
     target.innerHTML = groups.map(group => {
       const periodId = String(group.periodId || String(group.key || '').split('|').slice(1).join('|'));
       const selected = assignments.filter(item =>
-        String(item.date) === String(date) && String(item.periodId) === periodId
+        dayKey(item.date) === dayKey(date) && String(item.periodId) === periodId
       );
       const selectedIds = new Set(selected.map(item => String(item.teacherId)));
       const selectedHtml = selected.map(item => {
@@ -461,10 +461,10 @@
       }
     }
     if (remove && !existing.some(item =>
-      item.date === date && item.periodId === periodId && String(item.teacherId) === String(teacherId)
+      dayKey(item.date) === dayKey(date) && item.periodId === periodId && String(item.teacherId) === String(teacherId)
     )) return false;
     if (!remove && existing.some(item =>
-      item.date === date && item.periodId === periodId && String(item.teacherId) === String(teacherId)
+      dayKey(item.date) === dayKey(date) && item.periodId === periodId && String(item.teacherId) === String(teacherId)
     )) {
       renderDetails(activeDate);
       return false;
@@ -473,14 +473,14 @@
     const snapshot = captureDutyEditSnapshot();
     if (remove) {
       state.floorMonitorAssignments = existing.filter(item =>
-        !(item.date === date && item.periodId === periodId && String(item.teacherId) === String(teacherId))
+        !(dayKey(item.date) === dayKey(date) && item.periodId === periodId && String(item.teacherId) === String(teacherId))
       );
     } else {
       state.floorMonitorAssignments = [...existing, { date, periodId, teacherId: String(teacher.id) }];
     }
     logAudit(remove ? 'إزالة تكليف مراقب دور' : 'تكليف مراقب دور',
       (remove ? 'إزالة ' : 'إضافة ') + (teacher?.name || teacherId) +
-      ' للفترة ' + periodId + ' يوم ' + date + '؛ التكليف مستقل ولا يحجز المعلم من توزيع اللجان.');
+      ' للفترة ' + periodId + ' يوم ' + date + '؛ ويمنع تكليف المعلم بمراقبة أخرى في التاريخ نفسه.');
     recomputeDerivedState();
     saving = true;
     renderDetails(activeDate);
