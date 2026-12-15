@@ -284,9 +284,14 @@ function getCoreDistributionTeacherRoster(teachers) {
   return Array.isArray(teachers) ? teachers.slice() : [];
 }
 
+function normalizeExamDutyDate(value) {
+  return String(value || '').slice(0, 10).replace(/-/g, '/');
+}
+
 function isTeacherAssignedToGrade12OnDate(teacherId, date) {
-  return (Array.isArray(state.assignments) ? state.assignments : []).some(item =>
-    isGrade12CommitteeRecord(item) && String(item.date || '') === String(date || '') &&
+  const targetDate = normalizeExamDutyDate(date);
+  return !!targetDate && (Array.isArray(state.assignments) ? state.assignments : []).some(item =>
+    isGrade12CommitteeRecord(item) && normalizeExamDutyDate(item.date) === targetDate &&
     (String(item.inv1?.id || '') === String(teacherId) || String(item.inv2?.id || '') === String(teacherId))
   );
 }
