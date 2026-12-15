@@ -498,7 +498,7 @@ function buildMonitorWhatsAppMessage(dates, committees) {
     const dayName = dateRows[0].day || ExamConfig.EXAM_DATES_LABELS[date] || '';
     const dayLabel = 'غدا';
     lines.push('*المراقبون ليوم ' + dayLabel + '*', 'تاريخ (' + formatDate(date) + ')');
-    const periods = getStandbyPeriodGroups(dateRows);
+    const periods = getExamPeriodGroups(dateRows);
     periods.forEach((period, periodIndex) => {
       const periodRows = dateRows.filter(row => getExamPeriodKey(row) === period.key)
         .slice().sort((a,b) => Number(a.committeeNum || 0) - Number(b.committeeNum || 0));
