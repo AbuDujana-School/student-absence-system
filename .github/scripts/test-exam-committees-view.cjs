@@ -282,11 +282,14 @@ assert.ok(html.includes("const standbyRank = (a,b) =>") &&
   html.includes("(Number(a.standbyPeriods?.length || 0) - Number(b.standbyPeriods?.length || 0))") &&
   html.includes("(Number(a.hours) || 0) - (Number(b.hours) || 0)"),
   'Daily standby must rotate teachers fairly, favoring fewer prior standby days and lower monitoring load');
-assert.ok(html.includes("const grade12Hours = teacher => (teacher.slots || [])") &&
-  html.includes("const coreHoursA = Math.max(0, (Number(a.hours) || 0) - grade12Hours(a))") &&
-  html.includes("if (coreHoursA !== coreHoursB) return coreHoursB - coreHoursA;") &&
-  html.includes("const paidHoursA = grade12Hours(a), paidHoursB = grade12Hours(b);"),
-  'Paid Grade 12 auto-assignment must favor teachers with higher 9–11 monitoring hours and spread paid Grade 12 hours');
+assert.ok(html.includes("function buildGrade12RebalancePlan(grade12Committee, requiredSeats)") &&
+  html.includes("const coreHours:") === false &&
+  html.includes("coreHours: Number(coreStat.hours || 0)") &&
+  html.includes("transferredHours + 0.001 < requiredHours") &&
+  html.includes("Number(after.daysSet?.size || 0) > before.days") &&
+  html.includes("Number(after.hours || 0) > before.hours + 0.001") &&
+  html.includes("await persistDutyEditAtomically(snapshot)"),
+  'Paid Grade 12 must go to the highest core workloads only after backfilling core seats without increasing their hours or unique monitoring days');
 assert.ok(html.includes("const stageEligible = t => isGrade12Committee") &&
   html.includes("teacherServesReleaseStage(t, 'grade12')") &&
   html.includes("!isCoreTeacherUnavailableOnDate(t, c.date, c)"),
