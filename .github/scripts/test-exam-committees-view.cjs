@@ -309,7 +309,7 @@ assert.ok(
   allocation.includes('blockedByNationality: requiredNationality') &&
   allocation.includes('requiredNationality: requiredNationality || null') &&
   distributionManager.includes('data-pre-nationality') &&
-  distributionManager.includes("nationality === 'عماني' || nationality === 'وافد'"),
+  html.includes("nationality === 'عماني' || nationality === 'وافد'"),
   'A selected Omani/expatriate one-monitor policy must persist, filter allocation candidates and be validated before approval'
 );
 
