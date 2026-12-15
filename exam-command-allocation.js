@@ -50,9 +50,6 @@ const AllocationEngine = {
     });
     allTeachers = [...rosterById.values()];
     const committees = baseCommittees.map(c => ({ ...c, inv1: null, inv2: null }));
-    // Refresh active period keys before evaluating eligibility so explicit manual
-    // standby pins are honored by initial allocation and every fairness pass.
-    refreshActiveStandbyPeriodKeys(committees);
     const teacherMap = {};
     allTeachers.forEach(t => {
       teacherMap[t.id] = { ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1, afternoonCount: 0, slots: [] };
@@ -131,13 +128,12 @@ const AllocationEngine = {
           !ConstraintValidator.isExcused(teacher, committee.date) &&
           !ConstraintValidator.isSubjectConflict(teacher, committee) &&
           !ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap) &&
-          !isManuallyPinnedReserveForAllocation(teacher.id, committee.date) &&
           !floorMonitorConflict(teacher, committee));
       }
       baseEligibilityByTeacher.set(teacher.id, byCommittee);
     }
     // Reuse the immutable eligibility matrix in every fairness pass. Subject,
-    // stage, excuse, correction-release and pinned-standby rules do not change
+    // stage, excuse and correction-release eligibility rules do not change
     // during an allocation run; only same-day occupancy changes.
     const isBaseEligibleForCommittee = (teacher, c) =>
       baseEligibilityByTeacher.get(teacher.id)?.get(c.uid) === true;
@@ -346,7 +342,7 @@ const AllocationEngine = {
         const isInv1Max = cMax.inv1.id === maxT.id;
         const maxRole = isInv1Max ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cMax, maxRole)) continue;
-        if (!teacherCanMonitorExamStage(minT, cMax.stageId || cMax.grade) || isCoreTeacherUnavailableOnDate(minT, cMax.date, cMax) || ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || floorMonitorConflict(minT, cMax) || isManuallyPinnedReserveForAllocation(minT.id, cMax.date)) continue;
+        if (!teacherCanMonitorExamStage(minT, cMax.stageId || cMax.grade) || isCoreTeacherUnavailableOnDate(minT, cMax.date, cMax) || ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || floorMonitorConflict(minT, cMax)) continue;
         if (cMax.inv1.id === minT.id || cMax.inv2?.id === minT.id) continue;
         const otherPartner = isInv1Max ? cMax.inv2 : cMax.inv1;
 
@@ -368,7 +364,7 @@ const AllocationEngine = {
           const minRole = isInv1Min ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cMin, minRole)) continue;
           if (cMax.hours <= cMin.hours) continue;
-          if (!teacherCanMonitorExamStage(maxT, cMin.stageId || cMin.grade) || isCoreTeacherUnavailableOnDate(maxT, cMin.date, cMin) || ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap) || floorMonitorConflict(maxT, cMin) || isManuallyPinnedReserveForAllocation(maxT.id, cMin.date)) continue;
+          if (!teacherCanMonitorExamStage(maxT, cMin.stageId || cMin.grade) || isCoreTeacherUnavailableOnDate(maxT, cMin.date, cMin) || ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap) || floorMonitorConflict(maxT, cMin)) continue;
           if (cMin.inv1.id === maxT.id || cMin.inv2?.id === maxT.id) continue;
           const otherForMax = isInv1Max ? cMax.inv2 : cMax.inv1;
           const otherForMin = isInv1Min ? cMin.inv2 : cMin.inv1;
@@ -439,8 +435,6 @@ const AllocationEngine = {
     // This searches balanced pairwise assignment exchanges beyond the current max/min
     // teacher extremes. Candidate moves must not worsen hour, afternoon, unique-day,
     // or day-span spread, and are checked against manual locks, temporal freezes,
-    // The core allocation and 2-Opt optimizer do not reserve teachers for standby.
-    // Standby suggestions are computed separately after all committee seats are assigned.
     const exchangeTeacherRecords = Object.fromEntries(allTeachers.map(t => [t.id, t]));
 
     const countValues = values => {
@@ -667,12 +661,6 @@ const AllocationEngine = {
       };
     }
 
-    // Independently build the per-period standby plan. Keep at least two reserves
-    // per period where staffing allows, with no teacher repeated on the same date.
-    // Standby shortages are reported independently and never veto a valid
-    // core-monitor distribution; reserves are not a staffing-seat requirement.
-    const standbyPlan = buildStandbyPlan(committees, Object.values(teacherMap), releaseMap);
-
     const validation = ConstraintValidator.validateSchedule(committees, releaseMap);
     if (!validation.ok) return { ok: false, error: validation.violations.slice(0, 4).join('؛ ') || 'فشل التحقق المستقل من التوزيع' };
     const metrics = computeFairnessMetrics(Object.values(teacherMap), committees, validation);
@@ -683,8 +671,8 @@ const AllocationEngine = {
       exchangeIterations,
       exchangeEvaluations,
       lastAcceptedExchangeType,
-      acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، ويحافظ على احتياطيين إذا كانا متاحين أصلاً، ويقبل فرق يوم مراقبة واحداً عند تعذر المساواة؛ ونقص العدد المستهدف يبقى تنبيهاً.'
+      acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، وويقبل فرق يوم مراقبة واحداً عند تعذر المساواة؛ ونقص العدد المستهدف يبقى تنبيهاً.'
     };
-    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, standbyPlan, teacherStats: Object.values(teacherMap) };
+    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, teacherStats: Object.values(teacherMap) };
   }
 };
