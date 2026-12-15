@@ -198,6 +198,29 @@ Deno.test("accepts independent floor-monitor assignments for registered teachers
   assert(validExamPayload(payload), "A floor-monitor assignment must be stored separately when it references a teacher in the directory.");
 });
 
+Deno.test("accepts floor-monitor assignments for automatically keyed periods derived from exam start time", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.teachers.omani = [{ id: "floor-auto-period-teacher", name: "مراقب فترة تلقائية" }];
+  payload.examSchedule = [{
+    id: "g9-floor-auto-period-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    subject: "الرياضيات",
+    date: "2026/12/20",
+    periodId: "",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+  }];
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "start-480",
+    teacherId: "floor-auto-period-teacher",
+  }];
+  assert(validExamPayload(payload), "The payload validator must use the same start-derived period key as the Exam Control scheduler.");
+});
+
 Deno.test("rejects invalid floor-monitor teachers, dates, periods and duplicate assignments", () => {
   const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
   payload.teachers.expat = [{ id: "floor-teacher-1", name: "مراقب الدور" }];

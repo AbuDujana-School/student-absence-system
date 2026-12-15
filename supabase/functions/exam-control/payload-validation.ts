@@ -69,9 +69,11 @@ function validFloorMonitorAssignments(
   const scheduledPeriods = new Set<string>();
   for (const exam of examSchedule) {
     if (!isPlainObject(exam) || !validCalendarDate(exam.date)) continue;
-    const periodValue = exam.periodId ?? exam.periodNumber ?? exam.period;
-    if (periodValue === undefined || periodValue === null || String(periodValue).trim() === "") continue;
-    scheduledPeriods.add(String(exam.date) + "|" + String(periodValue));
+    const explicitPeriod = String(exam.periodId || exam.periodNumber || exam.period || "").trim();
+    const startMin = Number(exam.startMin);
+    const periodValue = explicitPeriod ||
+      (Number.isFinite(startMin) ? "start-" + startMin : "start-" + String(exam.start || "unknown"));
+    if (periodValue) scheduledPeriods.add(String(exam.date) + "|" + periodValue);
   }
   const seen = new Set<string>();
   const seenActiveTeacherDays = new Set<string>();

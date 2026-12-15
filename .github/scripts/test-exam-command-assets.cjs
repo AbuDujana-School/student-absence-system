@@ -23,6 +23,7 @@ const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8'
 const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
 const examControlIntegration = fs.readFileSync('exam-control-integration.js', 'utf8');
@@ -575,7 +576,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v238['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v239['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v133['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -780,10 +781,11 @@ assert.ok(officialPrintCenter.includes('مراقبو الدور حسب الفت�
   officialPrintCenter.includes('state.floorMonitorAssignments'),
   'Daily signature sheet must include only the saved independent floor-monitor assignments, not the legacy reserve pool');
 assert.ok(html.includes('const activePeriods = new Set();') &&
-  html.includes('activePeriods.add(exam.date.slice(0, 10).replace(/-/g, \'/\') + \'|\' + String(periodValue));') &&
+  (html.match(/const periodValue = getExamPeriodId\(exam\);/g) || []).length >= 2 &&
   html.includes('isActivePeriod && seenActiveTeacherDays.has(teacherDay)') &&
-  html.includes('if (isActivePeriod) seenActiveTeacherDays.add(teacherDay);'),
-  'Backup restore must allow an orphaned record beside one active duty, while rejecting multiple active duties on the same date');
+  html.includes('if (isActivePeriod) seenActiveTeacherDays.add(teacherDay);') &&
+  payloadValidation.includes('Number.isFinite(startMin) ? "start-" + startMin'),
+  'Backup restore and server payload validation must recognize the same explicit and start-derived active-period keys');
 assert.ok(html.includes('Preserve removed-period records for review.') &&
   html.includes('Legacy manual pins are migrated even when their old period is no') &&
   html.includes('const existingActiveFloorDays = new Set(state.floorMonitorAssignments') &&
@@ -813,7 +815,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v238['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v239['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
