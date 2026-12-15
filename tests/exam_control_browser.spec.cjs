@@ -1337,6 +1337,10 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
   await expect(page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")).toBeVisible();
 
+  await page.evaluate(() => {
+    state.distributionDirty = true;
+    refreshExamDistributionManager();
+  });
   const floorOptions = await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
     .locator('option:not([value=""])').evaluateAll(options => options.map(option => option.value));
   const coreAssignedIds = seeded.assignmentSignature.flatMap(item => item.slice(1).filter(Boolean));
@@ -1347,6 +1351,9 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(optionNames.length).toBeGreaterThan(0);
   expect(optionNames).toEqual(optionNames.slice().sort((a, b) => a.localeCompare(b, "ar")));
   expect(floorOptions).not.toEqual(expect.arrayContaining(coreAssignedIds));
+
+  // Restore the saved roster state before testing the manual persistence path.
+  await page.evaluate(() => { state.distributionDirty = false; });
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
   await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
