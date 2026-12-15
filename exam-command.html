@@ -2735,6 +2735,38 @@
         });
       }
 
+      // Carry manually assigned floor monitors with a date-only schedule move.
+      // Move a saved period assignment only when every committee in its old group
+      // maps to exactly one new period group; ambiguous splits remain untouched.
+      const oldPeriodGroups = getExamPeriodGroups(previousCommittees);
+      const newPeriodGroups = getExamPeriodGroups(nextCommittees);
+      const nextGroupByCommitteeUid = new Map();
+      newPeriodGroups.forEach(group => group.committees.forEach(committee => {
+        nextGroupByCommitteeUid.set(String(committee.uid), group);
+      }));
+      const migratedFloorAssignments = (Array.isArray(state.floorMonitorAssignments)
+        ? state.floorMonitorAssignments : []).map(assignment => {
+        const oldKey = String(assignment.date || '').replace(/-/g, '/') + '|' + String(assignment.periodId || '');
+        const oldGroup = oldPeriodGroups.find(group => group.key === oldKey);
+        if (!oldGroup || !oldGroup.committees.length) return assignment;
+        const targetGroups = new Set(oldGroup.committees.map(committee =>
+          nextGroupByCommitteeUid.get(String(committee.uid))?.key || ''
+        ).filter(Boolean));
+        if (targetGroups.size !== 1 || oldGroup.committees.some(committee =>
+          !nextGroupByCommitteeUid.has(String(committee.uid))
+        )) return assignment;
+        const target = newPeriodGroups.find(group => group.key === [...targetGroups][0]);
+        return target ? { ...assignment, date: target.date, periodId: target.periodId } : assignment;
+      });
+      const seenFloorAssignments = new Set();
+      state.floorMonitorAssignments = migratedFloorAssignments.filter(assignment => {
+        const key = [String(assignment.date || '').replace(/-/g, '/'),
+          String(assignment.periodId || ''), String(assignment.teacherId || '')].join('|');
+        if (seenFloorAssignments.has(key)) return false;
+        seenFloorAssignments.add(key);
+        return true;
+      });
+
       recomputeDerivedState();
       state.distributionDirty = previousDirty;
       state.lockedCommittees = previousLocks;
