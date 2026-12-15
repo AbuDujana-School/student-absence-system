@@ -525,7 +525,7 @@
           '<td class="sig-signatures"><div class="split-row"></div><div class="split-row"></div></td></tr>';
       }).join('');
       var lastPage = page === pages.length - 1;
-      var reserve = lastPage ? reserveTableHtml(model.standby) : '';
+      var reserve = lastPage ? reservePages(model) : '';
       var approvals = lastPage ? approvalHtml() : '';
       return '<section class="os-page"><header class="official-header">' +
         '<div class="header-right">سلطنة عُمان<br>وزارة التربية والتعليم<br>' + esc(SCHOOL) + '</div>' +
@@ -538,6 +538,10 @@
         '<footer class="os-footer"><span>صفحة ' + (page+1) + ' من ' + pages.length +
         '</span><span>' + esc(SCHOOL) + '</span></footer></section>';
     }).join('');
+  }
+  function reservePages(model) {
+    if (!model.standby.length) return '';
+    return reserveTableHtml(model.standby);
   }
   function reserveTableHtml(standby) {
     if (!Array.isArray(standby) || !standby.length) return '';
