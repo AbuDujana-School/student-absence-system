@@ -162,9 +162,21 @@ Deno.test("rejects extra fields in explicit no-release decisions", () => {
 });
 
 
-Deno.test("accepts independent floor-monitor assignments for registered teachers", () => {
+Deno.test("accepts independent floor-monitor assignments for registered teachers and scheduled periods", () => {
   const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
   payload.teachers.omani = [{ id: "floor-teacher-1", name: "مراقب الدور" }];
+  payload.examSchedule = [{
+    id: "g9-floor-duty-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    subject: "الرياضيات",
+    date: "2026/12/20",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+  }];
   payload.floorMonitorAssignments = [{
     date: "2026/12/20",
     periodId: "1",
@@ -176,6 +188,18 @@ Deno.test("accepts independent floor-monitor assignments for registered teachers
 Deno.test("rejects invalid floor-monitor teachers, dates, periods and duplicate assignments", () => {
   const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
   payload.teachers.expat = [{ id: "floor-teacher-1", name: "مراقب الدور" }];
+  payload.examSchedule = [{
+    id: "g9-floor-duty-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    subject: "الرياضيات",
+    date: "2026/12/20",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+  }];
   payload.floorMonitorAssignments = [{
     date: "2026/12/20",
     periodId: "1",
@@ -189,6 +213,13 @@ Deno.test("rejects invalid floor-monitor teachers, dates, periods and duplicate 
     teacherId: "floor-teacher-1",
   }];
   assert(!validExamPayload(payload), "A floor-monitor assignment must use a real calendar date.");
+
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "2",
+    teacherId: "floor-teacher-1",
+  }];
+  assert(!validExamPayload(payload), "A floor-monitor assignment must reference a period present in the actual exam schedule.");
 
   payload.floorMonitorAssignments = [{
     date: "2026/12/20",
