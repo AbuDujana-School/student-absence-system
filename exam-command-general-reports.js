@@ -170,7 +170,7 @@
         displayLines: formatTeacherNameLines(teacher.name),
         source: teacher,
         duties: Object.create(null),
-        reserveDates: new Set()
+        floorMonitorDates: new Set()
       };
       teachers.push(person);
       if (id) byId.set(id, person);
@@ -222,50 +222,51 @@
       });
     });
 
-    var plan = state.standbyPlan && state.standbyPlan.byPeriod
-      ? state.standbyPlan.byPeriod
-      : (state.standbyByPeriod || {});
-    var standbyByDate = Object.create(null);
-    Object.keys(plan).forEach(function (key) {
-      var period = plan[key];
-      if (!period || !Array.isArray(period.teachers)) return;
-      var date = normalizeDate(period.date || String(key).split('|')[0]);
+    var floorMonitorByDate = Object.create(null);
+    (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function (assignment) {
+      var date = normalizeDate(assignment && assignment.date);
       if (!allowedDates.has(date)) return;
-      var periodStages = Array.isArray(period.stageIds) ? period.stageIds.map(stageIdFromLabel).filter(Boolean) : [];
+      var person = byId.get(String(assignment.teacherId || ''));
+      if (!person) {
+        unmatched.push('مراقب دور غير مطابق لدليل المعلمين: ' + String(assignment.teacherId || ''));
+        return;
+      }
+      var periodId = String(assignment.periodId || '');
+      var periodRecords = allScheduled.filter(function (record) {
+        return normalizeDate(record.date) === date && String(record.periodId || '') === periodId;
+      });
+      var periodStages = periodRecords.map(function (record) {
+        return record.stageId || stageIdFromLabel(record.grade);
+      });
       var included = periodStages.filter(function (id) { return INCLUDED_STAGES.indexOf(id) !== -1; });
       if (!included.length) return;
       var sharedWithGrade12 = periodStages.indexOf('grade12') !== -1;
-      var periodView = {
-        key: String(key),
-        date: date,
-        label: String(period.label || 'الفترة'),
-        sharedWithGrade12: sharedWithGrade12,
-        teachers: []
-      };
-      if (!sharedWithGrade12) {
-        period.teachers.forEach(function (record) {
-          var person = personFromRecord(record, byId, byName, duplicates);
-          if (!person) {
-            unmatched.push(String(record && (record.name || record.id) || 'معلم احتياط غير معروف'));
-            return;
-          }
-          person.reserveDates.add(date);
-          periodView.teachers.push(person);
-        });
+      var firstRecord = periodRecords[0];
+      var label = firstRecord && typeof getExamPeriodLabel === 'function'
+        ? String(getExamPeriodLabel(firstRecord) || '')
+        : '';
+      var key = date + '|' + periodId;
+      if (!floorMonitorByDate[date]) floorMonitorByDate[date] = [];
+      var periodView = floorMonitorByDate[date].find(function (item) { return item.key === key; });
+      if (!periodView) {
+        periodView = {
+          key: key, date: date, label: label || ('الفترة ' + periodId),
+          sharedWithGrade12: sharedWithGrade12, teachers: []
+        };
+        floorMonitorByDate[date].push(periodView);
       }
-      periodView.teachers = periodView.teachers.filter(function (person, index, list) {
-        return list.findIndex(function (item) { return item.key === person.key; }) === index;
-      });
-      if (!standbyByDate[date]) standbyByDate[date] = [];
-      standbyByDate[date].push(periodView);
+      if (!periodView.teachers.some(function (item) { return item.key === person.key; })) {
+        periodView.teachers.push(person);
+        person.floorMonitorDates.add(date);
+      }
     });
 
     teachers.sort(function (a, b) {
       var first = AR_COLLATOR ? AR_COLLATOR.compare(a.displayName, b.displayName) : a.displayName.localeCompare(b.displayName);
       return first || a.name.localeCompare(b.name);
     });
-    Object.keys(standbyByDate).forEach(function (date) {
-      standbyByDate[date].sort(function (a, b) { return a.label.localeCompare(b.label, 'ar'); });
+    Object.keys(floorMonitorByDate).forEach(function (date) {
+      floorMonitorByDate[date].sort(function (a, b) { return a.label.localeCompare(b.label, 'ar'); });
     });
 
     return {
@@ -274,7 +275,7 @@
       teachers: teachers,
       committees: scoped,
       allCommittees: allScheduled,
-      standbyByDate: standbyByDate,
+      floorMonitorByDate: floorMonitorByDate,
       unmatched: Array.from(new Set(unmatched)),
       gradeDefinitions: INCLUDED_STAGES.map(function (id) {
         var stage = stages.find(function (item) { return item.id === id; }) || { id: id, committeeNumbers: [] };
@@ -312,7 +313,7 @@
     var sub = '<div class="gmr-subhead-line"><div class="gmr-sub-side"></div><div class="gmr-sub-side"></div>';
     model.days.forEach(function () {
       sub += '<div class="gmr-subhead g9">9</div><div class="gmr-subhead g10">10</div>' +
-        '<div class="gmr-subhead g11">11</div><div class="gmr-subhead reserve">ح</div>';
+        '<div class="gmr-subhead g11">11</div><div class="gmr-subhead reserve">دور</div>';
     });
     return top + sub + '</div>';
   }
@@ -326,8 +327,8 @@
         html += monitorCellHtml(teacher, day.key, 'grade9') +
           monitorCellHtml(teacher, day.key, 'grade10') +
           monitorCellHtml(teacher, day.key, 'grade11');
-        html += teacher.reserveDates.has(day.key)
-          ? '<div class="gc is-gray"><span>احتياط</span></div>'
+        html += teacher.floorMonitorDates.has(day.key)
+          ? '<div class="gc is-gray"><span>مراقب الدور</span></div>'
           : '<div class="gc gc-empty reserve-empty"></div>';
       });
       return html + '</div>';
@@ -369,13 +370,13 @@
     return '<div class="cc-cell">' + html + '</div>';
   }
 
-  function standbyCellHtml(model, date) {
-    var periods = model.standbyByDate[date] || [];
-    if (!periods.length) return '<div class="cc-cell cc-standby-cell"><span class="sb-empty">لا يوجد احتياط مسجل</span></div>';
+  function floorMonitorCellHtml(model, date) {
+    var periods = model.floorMonitorByDate[date] || [];
+    if (!periods.length) return '<div class="cc-cell cc-standby-cell"><span class="sb-empty">لا يوجد مراقب دور مسجل</span></div>';
     var html = periods.map(function (period) {
       if (period.sharedWithGrade12) {
         return '<div class="sb-period"><strong>' + escapeHtml(period.label) +
-          '</strong><div class="sb-empty">احتياط فترة مشتركة بين مراحل متعددة؛ لا تُدرج في هذا التقرير.</div></div>';
+          '</strong><div class="sb-empty">فترة مشتركة مع الصف الثاني عشر؛ تظهر الأسماء مرة واحدة في كشف الدور.</div></div>';
       }
       var names = period.teachers.map(function (teacher) {
         return '<span class="sb-name">' + escapeHtml(personName(teacher)) + '</span>';
@@ -405,8 +406,8 @@
       return html + '</div>';
     }).join('');
     var standby = '<div class="cc-grid cc-row-grid cc-standby-row" style="--grade-accent:' + stage.color + '">' +
-      '<div class="cc-class-code cc-standby-title">الاحتياط اليومي</div>' +
-      model.days.map(function (day) { return standbyCellHtml(model, day.key); }).join('') + '</div>';
+      '<div class="cc-class-code cc-standby-title">مراقب الدور</div>' +
+      model.days.map(function (day) { return floorMonitorCellHtml(model, day.key); }).join('') + '</div>';
     var footer = '<footer class="gmr-footer"><span>مدرسة أبو دجانة الأنصاري</span><span>صفحة ' +
       (pageIndex + 1) + ' من 3</span></footer>';
     return '<section class="cc-page" style="--grade-accent:' + stage.color +
@@ -500,18 +501,7 @@
       }
     });
     if (model.unmatched.length) errors.push('توجد أسماء تكليف أو احتياط غير مطابقة لدليل المعلمين: ' + model.unmatched.slice(0, 3).join('، '));
-    Object.keys(model.standbyByDate).forEach(function (date) {
-      (model.standbyByDate[date] || []).forEach(function (period) {
-        (period.teachers || []).forEach(function (teacher) {
-          var hasMonitorDuty = Object.keys(teacher.duties).some(function (key) {
-            return key.indexOf(date + '|') === 0;
-          });
-          if (hasMonitorDuty) {
-            errors.push('المعلم ' + teacher.displayName + ' مُسجل مراقباً واحتياطياً في اليوم نفسه ' + date + '.');
-          }
-        });
-      });
-    });
+
     try {
       if (typeof ConstraintValidator !== 'undefined' && model.committees.length) {
         var validation = ConstraintValidator.validateSchedule(model.committees, state.releaseMap || {});
