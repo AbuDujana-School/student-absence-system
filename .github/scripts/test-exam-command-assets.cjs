@@ -563,9 +563,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v232['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v233['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v129['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v130['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -766,11 +766,12 @@ assert.ok(officialPrintCenter.includes('مسؤول الكنترول') && officia
 assert.ok(officialPrintCenter.includes('مراقبو الدور حسب الفترة') &&
   officialPrintCenter.includes('state.floorMonitorAssignments'),
   'Daily signature sheet must include only the saved independent floor-monitor assignments, not the legacy reserve pool');
-assert.ok(html.includes('const seenTeacherDays = new Set();') &&
-  html.includes('seen.has(key) || seenTeacherDays.has(teacherDay)') &&
-  html.includes('seenTeacherDays.add(teacherDay);'),
-  'Backup restore validation must reject assigning one floor monitor more than once on the same date');
-assert.ok(html.includes('Keep structurally valid saved records even when their period has') &&
+assert.ok(html.includes('const activePeriods = new Set();') &&
+  html.includes('activePeriods.add(exam.date.slice(0, 10).replace(/-/g, \'/\') + \'|\' + String(periodValue));') &&
+  html.includes('isActivePeriod && seenActiveTeacherDays.has(teacherDay)') &&
+  html.includes('if (isActivePeriod) seenActiveTeacherDays.add(teacherDay);'),
+  'Backup restore must allow an orphaned record beside one active duty, while rejecting multiple active duties on the same date');
+assert.ok(html.includes('Preserve removed-period records for review.') &&
   html.includes('Legacy manual pins are migrated even when their old period is no'),
   'Backup restore and legacy migration must preserve orphaned floor-monitor assignments for manager review');
 assert.doesNotMatch(examControlIntegration, /createHomePrintCenterButton|ensureHomePrintCenterButton|examControlHomePrintCenter|openExamControl\(['"]viewer['"]\s*,\s*true\)/,

@@ -1413,11 +1413,17 @@
         const validFloorMonitorAssignments = parsed.floorMonitorAssignments == null ||
           (Array.isArray(parsed.floorMonitorAssignments) && parsed.floorMonitorAssignments.length <= 2000 &&
             (() => {
+              const activePeriods = new Set();
+              (Array.isArray(parsed.examSchedule) ? parsed.examSchedule : []).forEach(exam => {
+                if (!exam || typeof exam !== 'object' || Array.isArray(exam) || typeof exam.date !== 'string') return;
+                const periodValue = exam.periodId ?? exam.periodNumber ?? exam.period;
+                if (periodValue === undefined || periodValue === null || String(periodValue).trim() === '') return;
+                activePeriods.add(exam.date.slice(0, 10).replace(/-/g, '/') + '|' + String(periodValue));
+              });
               const seen = new Set();
-              const seenTeacherDays = new Set();
-              // Keep structurally valid saved records even when their period has
-              // since been removed or renamed. The manager exposes those records
-              // for explicit review instead of rejecting the whole backup.
+              const seenActiveTeacherDays = new Set();
+              // Preserve removed-period records for review. Only active assignments
+              // consume the teacher's one-monitor-per-day allowance.
               return parsed.floorMonitorAssignments.every(item => {
                 if (!item || typeof item !== 'object' || Array.isArray(item) ||
                     typeof item.date !== 'string' || !/^\d{4}\/\d{2}\/\d{2}$/.test(item.date) ||
@@ -1429,9 +1435,10 @@
                     parsedDate.getUTCDate() !== day) return false;
                 const key = item.date + '|' + item.periodId + '|' + item.teacherId;
                 const teacherDay = item.date + '|' + item.teacherId;
-                if (seen.has(key) || seenTeacherDays.has(teacherDay)) return false;
+                const isActivePeriod = activePeriods.has(item.date + '|' + item.periodId);
+                if (seen.has(key) || (isActivePeriod && seenActiveTeacherDays.has(teacherDay))) return false;
                 seen.add(key);
-                seenTeacherDays.add(teacherDay);
+                if (isActivePeriod) seenActiveTeacherDays.add(teacherDay);
                 return true;
               });
             })());
