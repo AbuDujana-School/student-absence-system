@@ -755,7 +755,7 @@ assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
   officialPrintCenter.includes("'كشف توزيع المراقبين والاحتياط'") &&
   officialPrintCenter.includes("'كشف التوقيع على المراقبة'") &&
-  officialPrintCenter.includes("'كشف ساعات المراقبة للمراقبين'"),
+  officialPrintCenter.includes("'كشف رصد ساعات المراقبة الفعلية للمعلمين'"),
   'Each isolated PDF document must use its own report heading as its suggested filename');
 assert.ok(!/root\\.print\\(\\)/.test(officialPrintCenter),
   'The official print center must never print the full control-room document');
