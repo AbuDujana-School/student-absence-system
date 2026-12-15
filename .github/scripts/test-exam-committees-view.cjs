@@ -335,7 +335,7 @@ assert.ok(integration.includes("getElementById(ADMIN_CARD_ID)?.remove()"), 'The 
 
 
 /* Date-only schedule transfer and live-timeline safeguards. */
-assert.match(html, /schemaVersion: 6/,
+assert.match(html, /schemaVersion: 7/,
   'Removing schedule emergency controls must not force a schema-version migration');
 assert.doesNotMatch(html, /temporalFrozenDates|isExamScheduleDateTemporallyFrozen|isExamCommitteeTemporallyFrozen|hasFrozenScheduleEditorChanges|examEmergency/,
   'Schedule-specific emergency previews and temporal freezes must be fully removed from the Exam Control module');
