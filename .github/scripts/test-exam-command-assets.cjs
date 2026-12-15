@@ -1016,6 +1016,19 @@ assert.ok(combinedCommitteeReport.includes('الكشف الشامل للجان �
   combinedCommitteeReport.includes('معلم اختبار ثان') &&
   combinedCommitteeReport.includes('reserve-table'),
   'The comprehensive report must preserve actual committee numbers, monitor names and reserve entries for 9–11');
+assert.equal((combinedCommitteeReport.match(/class="cr-row"/g) || []).length,5,
+  'The comprehensive report must render every active committee exactly once across the four grades for the selected day');
+for (const committeeNo of ['لجنة رقم 1','لجنة رقم 7','لجنة رقم 15','لجنة رقم 16','لجنة رقم 3']) {
+  assert.ok(combinedCommitteeReport.includes(committeeNo),
+    'The comprehensive report must preserve saved committee number: ' + committeeNo);
+}
+assert.ok(combinedCommitteeReport.includes('الفيزياء') &&
+  combinedCommitteeReport.includes('مراقب ثان للصف الثاني عشر') &&
+  combinedCommitteeReport.includes('أسماء المراقبين') &&
+  combinedCommitteeReport.includes('التوقيع') &&
+  combinedCommitteeReport.includes('صفحة 1 من'),
+  'The comprehensive report must include Grade 12 subject/monitor data, signature lines and page numbering');
+
 assert.ok(officialPrintCenter.includes('data-official-preview-kind="comprehensive"') &&
   officialPrintCenter.includes('data-official-print-kind="comprehensive"') &&
   officialPrintCenter.includes('الصف الثاني عشر — مسار مستقل'),
