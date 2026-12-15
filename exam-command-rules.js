@@ -548,7 +548,9 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
           periodSubjectGroups.has(teacherGroupId) ||
           (isBroadScienceTeacher && periodHasScienceSubject);
       };
-      const remaining = Math.max(0, required - chosen.length);
+      // Recommendations are advisory only. The system must never appoint a
+      // standby teacher automatically; only IDs explicitly pinned by the
+      // general administrator are included in the assigned teachers list.
       const candidates = eligible.filter(t =>
         !usedStandby.has(String(t.id)) &&
         !chosen.some(item => String(item.id) === String(t.id)) &&
@@ -558,7 +560,7 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
         const teachesExamB = teachesExam(b) ? 0 : 1;
         return teachesExamA - teachesExamB || standbyRank(a,b);
       });
-      candidates.slice(0, remaining).forEach(t => assign(t));
+      periodState.suggestedTeachers = candidates;
       const entry = {
         key: group.key, date: group.date, periodId: group.periodId, label: group.label, startMin: group.startMin,
         required, stageIds: group.stageIds.slice(), committeeCount: group.committees.length,
@@ -597,11 +599,11 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
       const own = new Set(item.chosen.map(t=>String(t.id)));
       const overlapping = new Set(dailyStates.filter(other=>other!==item&&overlaps(other,item))
         .flatMap(other=>other.chosen.map(t=>String(t.id))));
-      const extras = item.eligible.filter(t =>
+      const extras = (item.suggestedTeachers || []).filter(t =>
         !own.has(String(t.id)) &&
         !overlapping.has(String(t.id)) &&
         !additionalUsed.has(String(t.id))
-      ).sort(standbyRank).map(t=>({id:t.id,name:t.name,nat:t.nat,subject:t.subject}));
+      ).map(t=>({id:t.id,name:t.name,nat:t.nat,subject:t.subject}));
       extras.forEach(t => additionalUsed.add(String(t.id)));
       byPeriod[item.group.key].additionalTeachers = extras;
       additionalByPeriod[item.group.key] = extras;
