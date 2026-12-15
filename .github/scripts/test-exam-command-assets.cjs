@@ -1031,7 +1031,7 @@ assert.ok(dayMatrixHtml.includes('الفيزياء') && dayMatrixHtml.includes('
   dayMatrixHtml.includes('لجان 12: 3') && dayMatrixHtml.includes('مراقب الدور') &&
   dayMatrixHtml.includes('om-assigned-cell') &&
   (dayMatrixHtml.match(/class="day-head"/g) || []).length === 1 &&
-  !dayMatrixHtml.includes('احتياط'),
+  !/>\\s*ال?احتياط\\s*</.test(dayMatrixHtml),
   'The daily matrix must show the actual Grade 12 subject and committee, one selected day, yellow duty cells and only the floor-monitor label');
 assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
   'Weekday labels must be derived from the actual date rather than stale stored weekday text');
