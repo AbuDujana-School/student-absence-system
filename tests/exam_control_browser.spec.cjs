@@ -1223,27 +1223,26 @@ test("all exam reports remain printable without readiness gates", async ({ page 
 
 
 
-test("automatic distribution is blocked until every active period has an assigned floor monitor", async ({ page }) => {
+test("automatic distribution does not require a floor monitor for every active period", async ({ page }) => {
   const payload = buildDutySwapFixture();
-  const calls = await openExam(page, { role: "admin", payload });
+  await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
-  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
-  await expect(page.locator("#edm-auto-run")).toBeEnabled();
-  const beforeAssignments = await page.evaluate(() => JSON.stringify(state.assignments));
-  await page.locator("#edm-auto-run").click();
-  await expect(page.locator("#edm-save-status")).toContainText(
-    "لا يمكن إجراء التوزيع قبل تعيين مراقب دور صالح", { timeout: 15000 }
-  );
-  const after = await page.evaluate(() => ({
-    proposal: state.pendingDistributionProposal,
-    assignments: JSON.stringify(state.assignments),
-    floors: state.floorMonitorAssignments || []
-  }));
-  expect(after.proposal).toBeNull();
-  expect(after.floors).toHaveLength(0);
-  expect(after.assignments).toBe(beforeAssignments);
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+
+  const result = await page.evaluate(() => {
+    const committees = getCoreDistributionCommittees(getActiveCommittees());
+    const original = state.floorMonitorAssignments;
+    state.floorMonitorAssignments = [];
+    const issues = getFloorMonitorAssignmentIssues(committees, state.releaseMap || {});
+    state.floorMonitorAssignments = original;
+    return {
+      activePeriods: getExamPeriodGroups(committees).length,
+      manualAssignments: state.floorMonitorAssignments.length,
+      issues
+    };
+  });
+  expect(result.activePeriods).toBeGreaterThan(0);
+  expect(result.manualAssignments).toBe(0);
+  expect(result.issues).toEqual([]);
 });
 
 test("floor monitor assignments persist separately, preserve core seats, and appear in official print models", async ({ page }) => {
