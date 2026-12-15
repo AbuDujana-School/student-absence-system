@@ -558,6 +558,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixHasSecondPeriod: matrix.includes("المهارات الحياتية"),
       hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2026/12/20")?.totalMinutes,
       hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2026/12/20")?.totalMinutes,
+      hoursFloorOnlyTeacherDays: hoursCore.roster.find(teacher => teacher.id === "official-print-6")?.actualDutyCount,
+      hoursFloorOnlyTeacherMinutes: hoursCore.roster.find(teacher => teacher.id === "official-print-6")?.actualMinutes,
       hoursCombinedTeacherOneDays: hoursCombined.roster.find(teacher => teacher.id === "official-print-1")?.actualDutyCount,
       hoursCombinedGrade12Days: hoursCombined.roster.find(teacher => teacher.id === "official-print-12-only")?.actualDutyCount,
       hoursPaidGrade12CoreMinutes: hoursCombined.roster.find(teacher => teacher.id === "official-print-12-only")?.coreMinutes,
@@ -659,10 +661,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursPaidGrade12Minutes).toBe(120);
   expect(result.hoursPaidGrade12EquivalentMinutes).toBe(120);
   expect(result.hoursGrade12DedicatedTotal).toBe(120);
-  // 9–11 core reporting excludes both Grade 12-only teachers; paid Grade 12 remains in its own and combined report.
-  expect(result.hoursRosterCount).toBe(6);
+  // The school-wide directory appears in 9–11 and combined reports; paid Grade 12 minutes remain separately itemized.
+  expect(result.hoursRosterCount).toBe(8);
   expect(result.hoursGrade12RosterCount).toBe(2);
-  expect(result.hoursRosterIncludesGrade12Teacher).toBe(false);
+  expect(result.hoursRosterIncludesGrade12Teacher).toBe(true);
+  expect(result.hoursFloorOnlyTeacherDays).toBe(1);
+  expect(result.hoursFloorOnlyTeacherMinutes).toBe(0);
   expect(result.hoursShowsActualDuration).toBe(true);
   expect(result.hoursShowsGrade12Combined).toBe(true);
   expect(result.hoursShowsUniqueDates).toBe(true);
