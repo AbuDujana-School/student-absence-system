@@ -736,8 +736,10 @@ assert.ok(officialPrintCenter.includes('function timetableModel('),
   'Committee timetable must be built from live committee records');
 assert.ok(officialPrintCenter.includes('function matrixModel(') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
-  officialPrintCenter.includes('duties.get(key).floorMonitor = true;'),
-  'Monitor matrix must use saved core assignments and the independent persisted floor-monitor records');
+  officialPrintCenter.includes('duty.floorMonitor = true') &&
+  officialPrintCenter.includes('gradeOrder = {grade9:9,grade10:10,grade11:11,grade12:12}') &&
+  !officialPrintCenter.includes('standbyPeriods(date,scope).forEach'),
+  'Monitor matrix must use saved assignments for all grades and independent persisted floor-monitor records, never reserve pools');
 assert.ok(officialPrintCenter.includes('function signatureModel(') &&
   officialPrintCenter.includes('getRequiredMonitorCount(x)') &&
   officialPrintCenter.includes("'غير مطلوب'"),
