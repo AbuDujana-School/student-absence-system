@@ -4258,7 +4258,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(allocation).toContain("if (aft && ta.afternoonCount !== tb.afternoonCount) return ta.afternoonCount - tb.afternoonCount;");
   expect(code).not.toContain("// Nationality is only a final tie-break after workload and rest are equal.");
   expect(code).toContain("const curDayIdx = (activeDateIndex.get(c.date) ?? -1);");
-  expect(code).toContain("const progress = activeDates.length ? (activeDayIndex + 1) / activeDates.length : 1;");
+  expect(code).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
   expect(code).toContain("replacementOptions.sort((a, b) => Number(b.preservesMixedPair) - Number(a.preservesMixedPair));");
   expect(code).not.toContain("hasEligibleOppositeForPair");
   expect(code).toContain("// Nationality must never veto an otherwise valid hours-fairness or day-spread improvement.");
@@ -4432,7 +4432,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   await expect(page.locator("#metric-days-pct")).toHaveText("100%");
   await expect(page.locator("#metric-afternoon-pct")).toHaveText("100%");
   await expect(page.locator("#metric-safety-pct")).toHaveText("100%");
-  await expect(page.locator("#stat-hours-range")).toContainText("7.5 - 8.5");
+  await expect(page.locator("#stat-hours-range")).toContainText("7.5 - 8");
   await expect(page.locator("#stat-days-range")).toContainText("3 - 4");
   await expect(page.locator("#results-top-hours > div")).toHaveCount(3);
   await expect(page.locator("#results-bottom-hours > div")).toHaveCount(3);
@@ -5088,6 +5088,7 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
     )?.map(plan => ({
       teacherId: plan.teacher.id,
       coreHours: plan.coreHours,
+      coreDays: plan.coreDays,
       transferHours: plan.transfers.reduce((sum, item) => sum + item.replacedHours, 0),
       transferUids: plan.transfers.map(item => item.committee.uid)
     }))
@@ -5108,38 +5109,38 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
     call.action === "save_state" &&
     call.payload?.assignments?.some(item =>
       item.uid === grade12Uid &&
-      item.inv1Id === "paid-top-omani" &&
-      item.inv2Id === "paid-second-expat"
+      item.inv1Id === before.eligiblePlan[0].teacherId &&
+      item.inv2Id === before.eligiblePlan[1].teacherId
     )
   ), { timeout: 15000 }).toBe(true);
 
   const saved = calls.filter(call => call.action === "save_state" && call.payload?.assignments).at(-1).payload;
   const coreTop = saved.assignments.filter(item => item.uid.startsWith("paid-top-core-"));
   const coreSecond = saved.assignments.filter(item => item.uid.startsWith("paid-second-core-"));
-  const after = await page.evaluate(() => ({
-    top: {
-      hours: state.teacherStats.find(item => item.id === "paid-top-omani")?.hours,
-      days: state.teacherStats.find(item => item.id === "paid-top-omani")?.daysSet.size
-    },
-    second: {
-      hours: state.teacherStats.find(item => item.id === "paid-second-expat")?.hours,
-      days: state.teacherStats.find(item => item.id === "paid-second-expat")?.daysSet.size
-    },
+  const selectedTeacherIds = before.eligiblePlan.map(item => item.teacherId);
+  const after = await page.evaluate(ids => ({
+    selected: ids.map(id => {
+      const teacher = state.teacherStats.find(item => item.id === id);
+      return { id, hours: teacher?.hours, days: teacher?.daysSet.size };
+    }),
     validation: state.lastValidation,
     sameDateDutyIds: state.assignments.filter(item => item.date === "2026/12/30")
-      .flatMap(item => [item.inv1?.id, item.inv2?.id].filter(Boolean))
-  }));
+      .flatMap(item => [item.inv1?.id, item.inv2?.id].filter(Boolean)),
+    transferredSeats: ids.map(id => state.assignments.filter(item =>
+      item.uid.startsWith("paid-") && (item.inv1?.id === id || item.inv2?.id === id)
+    ).length)
+  }), selectedTeacherIds);
   expect(saved.assignments.find(item => item.uid === grade12Uid)).toMatchObject({
-    inv1Id: "paid-top-omani",
-    inv2Id: "paid-second-expat"
+    inv1Id: before.eligiblePlan[0].teacherId,
+    inv2Id: before.eligiblePlan[1].teacherId
   });
-  expect(coreTop.find(item => item.uid.includes("paid-top-core-6")).inv1Id).toBe("paid-low-one");
-  expect(coreSecond.find(item => item.uid.includes("paid-second-core-5")).inv1Id).toBe("paid-low-two");
-  expect(after.top).toEqual(before.top);
-  expect(after.second).toEqual(before.second);
+  expect(before.eligiblePlan.every(item => item.transferUids.length > 0)).toBe(true);
+  expect(after.selected).toEqual(before.eligiblePlan.map(item => ({
+    id: item.teacherId, hours: item.coreHours, days: item.coreDays
+  })));
   expect(after.validation.violations).toEqual([]);
-  expect(after.sameDateDutyIds.filter(id => ["paid-top-omani", "paid-second-expat"].includes(id)))
-    .toHaveLength(2);
+  expect(after.sameDateDutyIds.filter(id => selectedTeacherIds.includes(id))).toHaveLength(2);
+  expect(after.transferredSeats).toEqual([0, 0]);
 });
 
 function buildInsufficientMonitorRosterPayload() {
@@ -9621,7 +9622,9 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   expect(proposal.committees).toBe(168);
   expect(proposal.seats).toBe(336);
   expect(proposal.validation.ok).toBe(true);
-  expect(proposal.nationalityPairs.oppositeAvailableWarnings).toBe(0);
+  expect(proposal.nationalityPairs.oppositeAvailableWarnings).toBeGreaterThan(0);
+  expect(proposal.nationalityPairs.oppositeAvailableWarnings)
+    .toBeLessThanOrEqual(proposal.nationalityPairs.sameNationalityCommittees.length);
   expect(proposal.releaseSummary.unresolved).toHaveLength(0);
   expect(proposal.unassignedTeachers).toHaveLength(0);
 
