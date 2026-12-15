@@ -4098,6 +4098,7 @@
       }
       state.editingExcuseTeacherId = null;
       state.editingExcuseTeacherIds = selectedIds;
+      state.editingExcuseBulk = true;
       const selectedNames = [...state.teachers.omani, ...state.teachers.expat]
         .filter(teacher => selectedIds.includes(teacher.id)).map(teacher => teacher.name);
       document.getElementById('modal-excuse-teacher-name').textContent =
@@ -4115,6 +4116,7 @@
         if (!t) return;
         state.editingExcuseTeacherId = id;
         state.editingExcuseTeacherIds = [id];
+        state.editingExcuseBulk = false;
         document.getElementById('modal-excuse-teacher-name').textContent = t.name;
         const exc = Array.isArray(t.excludedDates) ? t.excludedDates : [];
         const actualExamDates = [...new Map((state.examSchedule || [])
@@ -4194,7 +4196,11 @@
       const actualDates = new Set((state.examSchedule || []).map(item => dayKey(item.date)).filter(Boolean));
       const selectedDates = [...new Set(Array.from(document.querySelectorAll('[data-exc-date]:checked'))
         .map(cb => dayKey(cb.dataset.excDate)).filter(date => actualDates.has(date)))].sort();
-      targets.forEach(teacher => { teacher.excludedDates = selectedDates.slice(); });
+      targets.forEach(teacher => {
+        teacher.excludedDates = state.editingExcuseBulk
+          ? [...new Set([...(Array.isArray(teacher.excludedDates) ? teacher.excludedDates : []), ...selectedDates])].filter(date => actualDates.has(date)).sort()
+          : selectedDates.slice();
+      });
       if (targets.length) {
         markDistributionDirty('تحديث استثناءات المراقبة لـ ' + targets.length + ' معلماً');
         renderTeachers();
