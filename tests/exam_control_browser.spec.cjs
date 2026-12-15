@@ -3930,6 +3930,16 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
 });
 
 
+test("fairness refinement passes do not skip configured one-seat committees", () => {
+  const allocation = fs.readFileSync(path.join(REPO_ROOT, "exam-command-allocation.js"), "utf8");
+  for (const role of ["cMax", "cMin", "cLate", "cEarly", "cLow", "cHigh"]) {
+    expect(allocation).toContain("if (!" + role + ".inv1) continue;");
+    expect(allocation).not.toContain("if (!" + role + ".inv1 || !" + role + ".inv2) continue;");
+  }
+  // The nationality-pair refinement still requires two confirmed monitors by design.
+  expect(allocation).toContain("!hasKnownNationality(c.inv2)");
+});
+
 test("allocation engine enforces daily staffing, mixed pairs, one duty per day, stage-based period standbys and workload spread", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   const fixture = buildAllocationPolicyPayload();
