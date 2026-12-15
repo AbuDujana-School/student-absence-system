@@ -438,6 +438,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     ],
     standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: false },
     standbyByPeriod: {},
+    floorMonitorAssignments: [{ date: "2026/12/20", teacherId: "official-print-5" }],
     grade12DedicatedTeacherIds: ["official-print-12-only"],
     distributionDirty: true,
     isDemoMode: false
@@ -506,6 +507,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       uniformMathSubjects,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       coreStandby: matrixModel.duties.get("id:official-print-5|2026/12/20")?.standby === true,
+      matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-5|2026/12/20")?.floorMonitor === true,
+      matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-monitor">مراقب الدور</span>'),
+      matrixHasYellowDuty: matrix.includes("background:#fff2b3"),
+      matrixHasVerticalFloorMonitor: matrix.includes("writing-mode:vertical-rl"),
+      matrixGradeOrder: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.map(item => item.stageId),
       grade12StandbyNames: grade12Signature.standby.map(item => item.name),
       timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
       timetableHasBasic: timetable.includes("الرياضيات الأساسية"),
@@ -588,7 +594,14 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixHasTeachers).toBe(true);
   expect(result.matrixIncludesGrade12DedicatedTeacher).toBe(true);
-  expect(result.coreStandby).toBe(true);
+  expect(result.coreStandby).toBe(false);
+  expect(result.matrixHasFloorMonitor).toBe(true);
+  expect(result.matrixHasFloorMonitorCell).toBe(true);
+  expect(result.matrixHasYellowDuty).toBe(true);
+  expect(result.matrixHasVerticalFloorMonitor).toBe(true);
+  expect(result.matrixGradeOrder[0]).toBe("grade9");
+  expect(result.matrixGradeOrder.slice(1).every(stage => stage === "grade11")).toBe(true);
+  // Reserve-plan names are not re-labelled as floor monitors in the daily matrix.
   // The Grade 12-only teacher is already assigned to committee 31 on this date.
   // Do not duplicate an assigned invigilator in the standby table.
   expect(result.grade12StandbyNames).toEqual([]);
