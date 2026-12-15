@@ -221,6 +221,24 @@ Deno.test("rejects invalid floor-monitor teachers, dates, periods and duplicate 
   }];
   assert(!validExamPayload(payload), "A floor-monitor assignment must reference a period present in the actual exam schedule.");
 
+  payload.examSchedule.push({
+    id: "g10-floor-duty-exam",
+    stageId: "grade10",
+    grade: "عاشر",
+    subject: "اللغة العربية",
+    date: "2026/12/20",
+    periodId: "2",
+    start: "10:30",
+    end: "12:00",
+    startMin: 630,
+    endMin: 720,
+  });
+  payload.floorMonitorAssignments = [
+    { date: "2026/12/20", periodId: "1", teacherId: "floor-teacher-1" },
+    { date: "2026/12/20", periodId: "2", teacherId: "floor-teacher-1" },
+  ];
+  assert(!validExamPayload(payload), "A teacher must not receive two floor-monitor duties on one day, even in different periods.");
+
   payload.floorMonitorAssignments = [{
     date: "2026/12/20",
     periodId: " ",
