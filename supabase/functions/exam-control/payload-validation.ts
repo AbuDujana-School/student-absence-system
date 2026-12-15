@@ -16,7 +16,7 @@ function validMonitorCountByStageDate(value: unknown): boolean {
   if (!isPlainObject(value) || Object.keys(value).length > 2500) return false;
   return Object.entries(value).every(([key, count]) => {
     if (!/^[-A-Za-z0-9_]{1,128}\|\d{4}\/\d{2}\/\d{2}$/.test(key) ||
-        ![1, 2].includes(Number(count)) || !validCalendarDate(key.split("|")[1])) return false;
+        (count !== 1 && count !== 2) || !validCalendarDate(key.split("|")[1])) return false;
     return true;
   });
 }
