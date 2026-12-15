@@ -733,7 +733,7 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
   expect(download.suggestedFilename()).toMatch(/^exam_control_local_recovery_.*\.json$/);
 });
 
-async function runDistributionThroughManager(page) {
+async function seedFloorMonitorsForTest(page) {
   // Test fixtures emulate the administrator selecting a real floor monitor
   // before asking the allocator to run. This is fixture setup only; product
   // code never fills a missing floor monitor automatically.
@@ -753,9 +753,8 @@ async function runDistributionThroughManager(page) {
       if (!usedByDate.has(date)) usedByDate.set(date, new Set());
       if (id) usedByDate.get(date).add(id);
     });
-    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
     const currentAssignments = Array.isArray(state.assignments) ? state.assignments : [];
-    const currentFloorIdsByDate = new Map();
     periods.forEach(period => {
       const exists = floors.some(item =>
         String(item.date || '').replace(/-/g, '/') === period.date &&
@@ -772,15 +771,13 @@ async function runDistributionThroughManager(page) {
           (item.stageId === 'grade12' || item.grade === 'ثاني عشر') &&
           [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
         );
-        if (paidConflict) return false;
-        if (state.distributionDirty !== true) {
-          const currentCoreConflict = currentAssignments.some(item =>
-            String(item.date || '').replace(/-/g, '/') === period.date &&
-            item.stageId !== 'grade12' && item.grade !== 'ثاني عشر' &&
-            [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
-          );
-          if (currentCoreConflict) return false;
-        }
+        if (paidConflict || isCoreTeacherUnavailableOnDate(teacher, period.date)) return false;
+        const currentCoreConflict = currentAssignments.some(item =>
+          String(item.date || '').replace(/-/g, '/') === period.date &&
+          item.stageId !== 'grade12' && item.grade !== 'ثاني عشر' &&
+          [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
+        );
+        if (currentCoreConflict) return false;
         if (ConstraintValidator.isExcused(teacher, period.date)) return false;
         if (ConstraintValidator.isGradingReleaseDay(teacher, period.date, state.releaseMap || {})) return false;
         return true;
@@ -807,6 +804,10 @@ async function runDistributionThroughManager(page) {
     });
     state.floorMonitorAssignments = floors;
   });
+}
+
+async function runDistributionThroughManager(page) {
+  await seedFloorMonitorsForTest(page);
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#edm-auto-run")).toBeEnabled();
@@ -7007,6 +7008,7 @@ test("automatic allocation stays preview-only until system administrator approva
   const savesBefore = calls.filter(call => call.action === "save_state").length;
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await seedFloorMonitorsForTest(page);
   await page.locator("#edm-auto-run").click();
   await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
 
@@ -8535,8 +8537,8 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
     options.map(option => option.value));
   expect(otherFirstOptions).not.toContain(teacherId);
 
-  // The manual pin remains fixed. The automatic allocator must first produce a
-  // proposal; saving is available only after a separate system-admin confirmation.
+  // The manual pin remains fixed. Floor monitors are independently selected for this test fixture.
+  await seedFloorMonitorsForTest(page);
   const savesBeforeAllocation = calls.filter(call => call.action === "save_state").length;
   await page.locator("#edm-auto-run").click();
   await page.waitForTimeout(2500);
@@ -9231,6 +9233,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   const startedAt = Date.now();
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await seedFloorMonitorsForTest(page);
   await page.locator("#edm-auto-run").click({ timeout: 180000 });
   await expect.poll(async () => {
     if (await page.locator("#edm-proposal-notice").isVisible()) return "proposal";
