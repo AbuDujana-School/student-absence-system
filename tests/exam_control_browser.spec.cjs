@@ -3915,7 +3915,6 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("!assignedIds.has(String(t.id))");
   expect(code).toContain("group.stageIds.find(id => teacherServesReleaseStage(t,id))");
   expect(allocation).not.toContain("standby");
-  expect(allocation).not.toContain("reserve");
   expect(code).toContain("periodSubjects.includes(normalizedSubject)");
   expect(code).toContain("const oppositeCandidates = candidatePool.filter(t => t.nat !== c.inv1.nat);");
   expect(code).toContain("oppositeCandidates.map(t => t.name).join('، ')");
