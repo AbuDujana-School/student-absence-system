@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 
 const APP_ORIGIN = process.env.EXAM_CONTROL_TEST_ORIGIN || "https://abudujana-school.github.io";
 const APP_BASE = process.env.EXAM_CONTROL_TEST_BASE || "/student-absence-system/";
@@ -8,10 +9,20 @@ const APP_URL = APP_ORIGIN + APP_BASE + "exam-command.html";
 const API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-control";
 const STUDENT_AFFAIRS_API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/student-affairs";
 const REPO_ROOT = path.join(__dirname, "..");
+const examCoreContext = { URLSearchParams, location: { search: "" } };
+vm.runInNewContext(
+  fs.readFileSync(path.join(REPO_ROOT, "exam-command-core.js"), "utf8") +
+    "\n;globalThis.__examDefaults = { schedule: ExamConfig.getDefaultSchedule(), stages: ExamConfig.getDefaultStages() };",
+  examCoreContext
+);
+const DEFAULT_EXAM_SCHEDULE = JSON.parse(JSON.stringify(examCoreContext.__examDefaults.schedule));
+const DEFAULT_EXAM_STAGES = JSON.parse(JSON.stringify(examCoreContext.__examDefaults.stages));
 
 const EMPTY_EXAM_PAYLOAD = {
   // Current-schema baseline. Legacy versions are supplied explicitly by migration tests.
   schemaVersion: 7,
+  examSchedule: DEFAULT_EXAM_SCHEDULE,
+  examStages: DEFAULT_EXAM_STAGES,
   monitorCountByStageDate: {},
   floorMonitorAssignments: [],
   g11Selection: { g11_1: [15], g11_3: [16] },
