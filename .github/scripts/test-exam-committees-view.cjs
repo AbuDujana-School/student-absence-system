@@ -319,6 +319,23 @@ assert.ok(html.includes("const aSlack = a.eligible.length - a.pinnedIds.length -
   html.includes("periodState.suggestedTeachers = candidates") &&
   !html.includes("candidates.slice(0, remaining).forEach(t => assign(t))"),
   'Standby candidates must prefer tested-subject teachers, rotate fairly, and remain unique across the day');
+
+assert.ok(distributionManager.includes('async function saveStandbyManualAssignment') &&
+  distributionManager.includes('data-edm-standby-save') &&
+  distributionManager.includes('data-edm-standby-teacher') &&
+  distributionManager.includes('state.standbyManualByPeriod = { ...(state.standbyManualByPeriod || {}), [group.key]: ids }'),
+  'Standby must be selected explicitly by the administrator and stored in the existing manual pins map');
+assert.ok(distributionManager.includes('recomputeDerivedState();\\n    const dayRecords = getActiveCommittees()') &&
+  distributionManager.includes('await persistDutyEditAtomically(snapshot)') &&
+  distributionManager.includes('restoreDutyEditSnapshot(snapshot)'),
+  'Manual standby selection must revalidate current duty conflicts and use atomic persistence with rollback');
+assert.ok(distributionManager.includes('examCloudAccess?.isGeneralAdmin === true') &&
+  distributionManager.includes('otherPeriodPins.has(id)') &&
+  distributionManager.includes('!allowed.has(id) || !rosterById.has(id)'),
+  'Only the general administrator may select eligible directory teachers and no teacher may be pinned in multiple periods on one day');
+assert.ok(distributionManager.includes('لا يُعيّن النظام الاحتياط تلقائياً') &&
+  distributionManager.includes('ولا يدخل المرشح في مقاعد مراقبي اللجان'),
+  'Standby recommendations must remain separate from committee monitor seats');
 assert.ok(distributionManager.includes('async function saveStandbyManualAssignment') &&
   distributionManager.includes('data-edm-standby-save') &&
   distributionManager.includes('captureDutyEditSnapshot()') &&
