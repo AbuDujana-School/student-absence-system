@@ -7022,11 +7022,20 @@ test("monitor replacement uses every live eligible teacher rather than the legac
 
   const candidateId = await page.evaluate(() => {
     const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
-    const legacyPeriod = state.standbyByPeriod?.[getExamPeriodKey(committee)];
-    const legacyIds = new Set([
-      ...(legacyPeriod?.teachers || []).map(item => String(item.id)),
-      ...(legacyPeriod?.additionalTeachers || []).map(item => String(item.id))
-    ]);
+    const candidates = getMonitorReplacementCandidates(committee, 1).filter(item => item.ok);
+    // Deliberately leave only one live teacher in the legacy standby snapshot;
+    // replacement candidates must still come from the full current directory.
+    const legacyPeriod = state.standbyByPeriod?.[getExamPeriodKey(committee)] || {};
+    const selectedLegacy = candidates[0]?.t || null;
+    state.standbyByPeriod = {
+      ...(state.standbyByPeriod || {}),
+      [getExamPeriodKey(committee)]: {
+        ...legacyPeriod,
+        teachers: selectedLegacy ? [{ id: selectedLegacy.id, name: selectedLegacy.name }] : [],
+        additionalTeachers: []
+      }
+    };
+    const legacyIds = new Set(selectedLegacy ? [String(selectedLegacy.id)] : []);
     return getMonitorReplacementCandidates(committee, 1)
       .find(item => item.ok && !legacyIds.has(String(item.t.id)))?.t.id || null;
   });
