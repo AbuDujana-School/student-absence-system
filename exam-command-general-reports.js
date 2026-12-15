@@ -374,14 +374,13 @@
     var periods = model.floorMonitorByDate[date] || [];
     if (!periods.length) return '<div class="cc-cell cc-standby-cell"><span class="sb-empty">لا يوجد مراقب دور مسجل</span></div>';
     var html = periods.map(function (period) {
-      if (period.sharedWithGrade12) {
-        return '<div class="sb-period"><strong>' + escapeHtml(period.label) +
-          '</strong><div class="sb-empty">فترة مشتركة مع الصف الثاني عشر؛ تظهر الأسماء مرة واحدة في كشف الدور.</div></div>';
-      }
       var names = period.teachers.map(function (teacher) {
         return '<span class="sb-name">' + escapeHtml(personName(teacher)) + '</span>';
       }).join('، ');
-      return '<div class="sb-period"><strong>' + escapeHtml(period.label) + '</strong><div>' + names + '</div></div>';
+      var note = period.sharedWithGrade12
+        ? '<em>فترة مشتركة مع الصف الثاني عشر — تُعرض هنا مرة واحدة</em>'
+        : '';
+      return '<div class="sb-period"><strong>' + escapeHtml(period.label) + '</strong><div>' + names + '</div>' + note + '</div>';
     }).join('');
     return '<div class="cc-cell cc-standby-cell">' + html + '</div>';
   }
