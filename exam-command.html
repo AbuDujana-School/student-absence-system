@@ -3440,7 +3440,7 @@
         const stageEligible = t => isGrade12Committee
           ? teacherServesReleaseStage(t, 'grade12')
           : teacherServesReleaseStage(t, c.stageId || c.grade) &&
-              !isCoreTeacherUnavailableOnDate(t, c.date);
+              !isCoreTeacherUnavailableOnDate(t, c.date, c);
         const cand = pool.filter(t =>
           t.id !== excludeId && stageEligible(t) &&
           !ConstraintValidator.isExcused(t, c.date) &&
