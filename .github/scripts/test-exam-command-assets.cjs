@@ -45,7 +45,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261215-floor-monitor-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-floor-monitor-2';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-floor-monitor-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -563,9 +563,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v233['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v234['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v130['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v131['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -741,6 +741,7 @@ assert.ok(officialPrintCenter.includes('function timetableModel('),
   'Committee timetable must be built from live committee records');
 assert.ok(officialPrintCenter.includes('function matrixModel(') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
+  officialPrintCenter.includes('activeFloorPeriodKeys.has(date + \'|\' + val(assignment.periodId))') &&
   officialPrintCenter.includes('duty.floorMonitor = true') &&
   officialPrintCenter.includes('gradeOrder = {grade9:9,grade10:10,grade11:11,grade12:12}') &&
   !officialPrintCenter.includes('standbyPeriods(date,scope).forEach'),
@@ -986,7 +987,10 @@ const demoState = {
   examSchedule:demoExams,
   assignments:demoAssignments,
   teachers:{omani:demoTeachers,expat:[]},
-  floorMonitorAssignments:[{date:printDate1,periodId:'1',teacherId:'print-t5'}],
+  floorMonitorAssignments:[
+    {date:printDate1,periodId:'1',teacherId:'print-t5'},
+    {date:printDate1,periodId:'99',teacherId:'print-t4'}
+  ],
 };
 const printDocument = {
   getElementById(){return null;},
@@ -1034,7 +1038,7 @@ assert.ok(twoPeriodMatrix.doublePeriodDates.has(printDate1) &&
   'A day explicitly configured with both Grade 11 periods must show x1 and x2');
 const t5DayOne = twoPeriodMatrix.duties.get('id:print-t5|'+printDate1);
 assert.ok(!t4DayOne && t5DayOne && t5DayOne.floorMonitor,
-  'The matrix must ignore the legacy standby pool and show only the separately saved floor-monitor assignment');
+  'The matrix must ignore orphaned floor-monitor periods and show only separately saved assignments linked to active periods');
 const singlePeriodMatrix = printApi.matrixModel([printDate2]);
 const t1DayTwo = singlePeriodMatrix.duties.get('id:print-t1|'+printDate2);
 assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&

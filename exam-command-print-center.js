@@ -378,11 +378,15 @@
         });
       });
     });
-    // Floor monitors come only from the independent saved floor-monitor
-    // assignment records only; no automatic pool is consulted.
+    // Only assignments tied to a period in the active committee schedule
+    // count in the duty matrix. Orphaned records remain in storage for review.
+    var activeFloorPeriodKeys = new Set(records.map(function (record) {
+      return dateKey(record.date) + '|' + getExamPeriodId(record);
+    }));
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function (assignment) {
       var date = dateKey(assignment && assignment.date);
-      if (!dates.includes(date)) return;
+      if (!dates.includes(date) ||
+          !activeFloorPeriodKeys.has(date + '|' + val(assignment.periodId))) return;
       var person = maps.byId.get(String(assignment.teacherId || ''));
       if (!person) return;
       var duty = ensureDuty(person,date);
