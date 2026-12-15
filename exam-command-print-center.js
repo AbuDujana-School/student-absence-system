@@ -1263,6 +1263,14 @@
         else if (event.target && event.target.matches('#official-print-date-single,#official-print-date-from,#official-print-date-to')) updateDateFilterControls();
       });
       section.addEventListener('click',function (event) {
+        var grade12Target=event.target.closest('[data-official-grade12-print]');
+        if (grade12Target) {
+          var modal=document.getElementById('modal-print-center');
+          if (modal) modal.classList.add('hidden');
+          if (typeof root.executePrint === 'function') root.executePrint('grade12');
+          else notify('تعذر تهيئة تقرير الصف الثاني عشر المستقل.','error');
+          return;
+        }
         var target=event.target.closest('[data-official-preview-kind],[data-official-print-kind]');
         if (!target) return;
         var kind=target.getAttribute('data-official-preview-kind')||target.getAttribute('data-official-print-kind');
