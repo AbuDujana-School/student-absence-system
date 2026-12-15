@@ -4556,7 +4556,7 @@ test("Grade 12 paid duties are excluded from Grades 9-11 fairness and workload r
   expect(result.validation.violations).toEqual([]);
 });
 
-test("Grade 12 paid monitoring is one committee per teacher across dates and keeps the shared roster available", async ({ page }) => {
+test("Grade 12 is one paid committee per teacher across dates and blocks every second duty on that date", async ({ page }) => {
   const teachers = [
     { id: "g12-once-1", name: "مراقب مدفوع أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
     { id: "g12-once-2", name: "مراقب مدفوع ثان", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
@@ -4569,175 +4569,200 @@ test("Grade 12 paid monitoring is one committee per teacher across dates and kee
     ...EMPTY_EXAM_PAYLOAD,
     schemaVersion: 7,
     examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
       { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12, tone: "grade12" }
     ],
     examSchedule: [
-      {
-        id: "grade12-once-first", stageId: "grade12", grade: "ثاني عشر",
+      { id: "grade12-once-first", stageId: "grade12", grade: "ثاني عشر",
         day: "الأربعاء", date: "2026/12/30", start: "08:00", end: "10:00",
         startMin: 480, endMin: 600, hours: 2, periodId: "1",
-        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"]
-      },
-      {
-        id: "grade12-once-second", stageId: "grade12", grade: "ثاني عشر",
+        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"] },
+      { id: "grade12-once-second", stageId: "grade12", grade: "ثاني عشر",
         day: "الخميس", date: "2026/12/31", start: "08:00", end: "10:00",
         startMin: 480, endMin: 600, hours: 2, periodId: "1",
-        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"]
-      }
+        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"] }
     ],
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
     },
     assignments: [
-      { uid: firstUid, inv1Id: null, inv2Id: null },
-      { uid: secondUid, inv1Id: null, inv2Id: null }
+      { uid: firstUid, inv1Id: "g12-once-1", inv2Id: "g12-once-2" },
+      { uid: secondUid, inv1Id: "g12-once-3", inv2Id: "g12-once-4" }
     ],
     gradingReleasePolicy: { allowGrade12TeachersInCore: false },
     distributionDirty: false
   };
-  const calls = await openExam(page, { role: "admin", payload });
+  await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator('[data-open-stage="grade12"]').first().click();
 
-  for (const uid of [firstUid, secondUid]) {
-    await page.locator('[data-open-committee="' + uid + '"]').click();
-    await expect(page.locator("#modal-committee")).toBeVisible();
-    await page.locator("#btn-comm-auto").click();
-    await expect.poll(() => calls.some(call =>
-      call.action === "save_state" &&
-      call.payload?.assignments?.some(item => item.uid === uid && item.inv1Id && item.inv2Id)
-    ), { timeout: 10000 }).toBe(true);
-    await page.locator("#btn-close-committee").click();
-  }
-
-  const saved = calls.filter(call => call.action === "save_state" && call.payload?.assignments).at(-1).payload;
-  const grade12Assignments = saved.assignments.filter(item => [firstUid, secondUid].includes(item.uid));
-  expect(grade12Assignments).toHaveLength(2);
-  const assignedIds = grade12Assignments.flatMap(item => [item.inv1Id, item.inv2Id]);
-  expect(new Set(assignedIds).size).toBe(4);
-
-  const sharedPool = await page.evaluate(() => {
-    const assignedId = state.assignments.find(item => item.uid === "grade12-once-first_c22").inv1.id;
-    const teacher = state.teacherStats.find(item => item.id === assignedId);
-    const coreRoster = getCoreDistributionTeacherRoster([...state.teachers.omani, ...state.teachers.expat]);
-    const committee = state.assignments.find(item => item.uid === "grade12-once-first_c22");
+  const result = await page.evaluate(() => {
+    const teacherId = "g12-once-1";
+    const first = state.assignments.find(item => item.uid === "grade12-once-first_c22");
+    const teacher = state.teacherStats.find(item => item.id === teacherId);
+    const roster = getCoreDistributionTeacherRoster([...state.teachers.omani, ...state.teachers.expat]);
+    const sameDayCore = {
+      uid: "invalid-core-same-day",
+      stageId: "grade9", grade: "تاسع", date: first.date, day: first.day,
+      subject: "الرياضيات", subjKeys: ["الرياضيات"], start: "11:00", end: "13:00",
+      startMin: 660, endMin: 780, hours: 2, periodId: "2",
+      committeeNum: 1, committeeLabel: "لجنة رقم 1",
+      inv1: { id: teacherId, name: teacher.name, nat: teacher.nat, subject: teacher.subject },
+      inv2: { id: "g12-once-4", name: "مراقب مدفوع رابع", nat: "وافد", subject: "أخصائي" }
+    };
+    const sameDayValidation = ConstraintValidator.validateSchedule([...state.assignments, sameDayCore], state.releaseMap);
+    const duplicateGrade12 = { ...first, uid: "grade12-duplicate-regression_c22", date: "2027/01/03" };
+    const duplicateValidation = ConstraintValidator.validateSchedule([...state.assignments, duplicateGrade12], state.releaseMap);
     return {
-      retainedInCoreRoster: coreRoster.some(item => item.id === assignedId),
-      unavailableOnGrade12Date: isCoreTeacherUnavailableOnDate(teacher, committee.date),
-      availableOnOtherDate: !isCoreTeacherUnavailableOnDate(teacher, "2027/01/02")
+      validCurrentState: state.lastValidation?.ok === true,
+      rosterRetainsSharedTeacher: roster.some(item => item.id === teacherId),
+      blockedOnPaidDate: isCoreTeacherUnavailableOnDate(teacher, first.date),
+      availableOnAnotherDate: !isCoreTeacherUnavailableOnDate(teacher, "2027/01/02"),
+      sameDayViolations: sameDayValidation.violations,
+      duplicateGrade12Violations: duplicateValidation.violations
     };
   });
-  expect(sharedPool).toEqual({
-    retainedInCoreRoster: true,
-    unavailableOnGrade12Date: true,
-    availableOnOtherDate: true
-  });
 
-  const duplicateValidation = await page.evaluate(() => {
-    const first = state.assignments.find(item => item.uid === "grade12-once-first_c22");
-    const duplicate = { ...first, uid: "grade12-duplicate-regression", date: "2027/01/03" };
-    const result = ConstraintValidator.validateSchedule([...state.assignments, duplicate], state.releaseMap);
-    return result.violations;
-  });
-  expect(duplicateValidation.join("؛ ")).toContain("بأكثر من لجنة واحدة في الصف الثاني عشر");
+  expect(result.validCurrentState).toBe(true);
+  expect(result.rosterRetainsSharedTeacher).toBe(true);
+  expect(result.blockedOnPaidDate).toBe(true);
+  expect(result.availableOnAnotherDate).toBe(true);
+  expect(result.sameDayViolations.join("؛ ")).toContain("أكثر من لجنة في اليوم نفسه");
+  expect(result.duplicateGrade12Violations.join("؛ ")).toContain("بأكثر من لجنة واحدة في الصف الثاني عشر");
 });
 
 
-test("Grade 12 auto assignment prioritizes the highest actual core duty count before nationality pairing", async ({ page }) => {
+test("Grade 12 compensates the highest core workloads by transferring core seats without increasing their hours or days", async ({ page }) => {
   const teachers = [
     { id: "paid-top-omani", name: "مراقب أعلى ساعات عماني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
-    { id: "paid-next-expat", name: "مراقب ساعات تال وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
-    { id: "paid-second-omani", name: "مراقب ثاني عماني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
-    { id: "paid-third-expat", name: "مراقب ثالث وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
-    { id: "paid-fourth-omani", name: "مراقب رابع عماني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
-    { id: "paid-fifth-expat", name: "مراقب خامس وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] }
+    { id: "paid-second-expat", name: "مراقب ثاني أعلى ساعات وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "paid-top-partner", name: "شريك المراقب الأول", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11"], excludedDates: [] },
+    { id: "paid-second-partner", name: "شريك المراقب الثاني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11"], excludedDates: [] },
+    { id: "paid-low-one", name: "بديل منخفض النصاب الأول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11"], excludedDates: [] },
+    { id: "paid-low-two", name: "بديل منخفض النصاب الثاني", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11"], excludedDates: [] }
   ];
-  const uid = "grade12-paid-priority_c22";
+  const coreRows = [];
+  for (let index = 0; index < 6; index++) {
+    coreRows.push({
+      id: "paid-top-core-" + (index + 1), stageId: "grade9", grade: "تاسع",
+      day: "الأحد", date: index === 5 ? "2026/12/30" : "2026/12/" + String(20 + index).padStart(2, "0"),
+      start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2,
+      periodId: "1", subject: "اختبار أساسي " + (index + 1), subjKeys: ["اختبار أساسي"]
+    });
+  }
+  for (let index = 0; index < 5; index++) {
+    coreRows.push({
+      id: "paid-second-core-" + (index + 1), stageId: "grade9", grade: "تاسع",
+      day: "الاثنين", date: index === 4 ? "2026/12/30" : "2026/12/" + String(25 + index).padStart(2, "0"),
+      start: index === 4 ? "10:00" : "08:00",
+      end: index === 4 ? "12:00" : "10:00",
+      startMin: index === 4 ? 600 : 480,
+      endMin: index === 4 ? 720 : 600,
+      hours: 2, periodId: index === 4 ? "2" : "1",
+      subject: "اختبار أساسي تالٍ " + (index + 1), subjKeys: ["اختبار أساسي"]
+    });
+  }
+  const grade12Uid = "grade12-paid-priority_c22";
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
     schemaVersion: 7,
     examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
       { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12, tone: "grade12" }
     ],
     examSchedule: [
-      {
-        id: "grade12-paid-priority", stageId: "grade12", grade: "ثاني عشر",
+      ...coreRows,
+      { id: "grade12-paid-priority", stageId: "grade12", grade: "ثاني عشر",
         day: "الأربعاء", date: "2026/12/30", start: "08:00", end: "10:00",
         startMin: 480, endMin: 600, hours: 2, periodId: "1",
-        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"]
-      }
+        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"] }
     ],
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
     },
-    assignments: [{ uid, inv1Id: null, inv2Id: null }],
-    distributionDirty: false
+    assignments: [
+      ...coreRows.map((exam, index) => ({
+        uid: exam.id + "_c1",
+        inv1Id: index < 6 ? "paid-top-omani" : "paid-second-expat",
+        inv2Id: index < 6 ? "paid-top-partner" : "paid-second-partner"
+      })),
+      { uid: grade12Uid, inv1Id: null, inv2Id: null }
+    ],
+    gradingReleasePolicy: { allowGrade12TeachersInCore: false },
+    distributionDirty: false,
+    distributionVersion: 4,
+    lastDistributedAt: "2026-12-15T09:00:00.000Z"
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.evaluate(() => {
-    const workload = {
-      "paid-top-omani": 12,
-      "paid-next-expat": 4,
-      "paid-second-omani": 10,
-      "paid-third-expat": 3,
-      "paid-fourth-omani": 1,
-      "paid-fifth-expat": 0
-    };
-    (state.teacherStats || []).forEach(teacher => {
-      teacher.hours = workload[teacher.id] ?? 0;
-      teacher.daysSet = new Set();
-      teacher.maxDayIdx = -1;
-      teacher.afternoonCount = 0;
-      teacher.slots = Array.from({ length: workload[teacher.id] ?? 0 }, (_, index) => ({
-        uid: `core-duty-${teacher.id}-${index}`,
-        stageId: "grade9",
-        grade: "تاسع",
-        date: `2026/12/${String(index + 1).padStart(2, "0")}`,
-        hours: 1
-      }));
-    });
-  });
+
+  const before = await page.evaluate(() => ({
+    top: {
+      hours: state.teacherStats.find(item => item.id === "paid-top-omani")?.hours,
+      days: state.teacherStats.find(item => item.id === "paid-top-omani")?.daysSet.size
+    },
+    second: {
+      hours: state.teacherStats.find(item => item.id === "paid-second-expat")?.hours,
+      days: state.teacherStats.find(item => item.id === "paid-second-expat")?.daysSet.size
+    },
+    eligiblePlan: buildGrade12RebalancePlan(
+      state.assignments.find(item => item.uid === "grade12-paid-priority_c22"), 2
+    )?.map(plan => ({
+      teacherId: plan.teacher.id,
+      coreHours: plan.coreHours,
+      transferHours: plan.transfers.reduce((sum, item) => sum + item.replacedHours, 0),
+      transferUids: plan.transfers.map(item => item.committee.uid)
+    }))
+  }));
+  expect(before.top.hours).toBe(12);
+  expect(before.top.days).toBe(6);
+  expect(before.second.hours).toBe(10);
+  expect(before.second.days).toBe(5);
+  expect(before.eligiblePlan?.map(item => item.teacherId)).toEqual(["paid-top-omani", "paid-second-expat"]);
+  expect(before.eligiblePlan.every(item => item.transferHours >= 2)).toBe(true);
 
   await page.locator('[data-open-stage="grade12"]').first().click();
-  await page.locator('[data-open-committee="' + uid + '"]').click();
+  await page.locator('[data-open-committee="' + grade12Uid + '"]').click();
   await expect(page.locator("#modal-committee")).toBeVisible();
   await page.locator("#btn-comm-auto").click();
-  await page.waitForTimeout(250);
-  const grade12AutoDiagnostic = await page.evaluate(() => {
-    const item = state.assignments.find(entry => entry.uid === "grade12-paid-priority_c22");
-    return {
-      assignment: item ? {
-        inv1Id:item.inv1Id || item.inv1?.id || null,
-        inv2Id:item.inv2Id || item.inv2?.id || null
-      } : null,
-      toast: document.getElementById("toast-container")?.innerText || "",
-      teacherStats: (state.teacherStats || []).map(teacher => ({
-        id:teacher.id, nat:teacher.nat, slotCount:(teacher.slots || []).length,
-        coreDutyCount:(teacher.slots || []).filter(slot => slot.stageId !== "grade12").length,
-        hours:teacher.hours
-      }))
-    };
-  });
-  const savedGrade12 = calls.filter(call =>
-    call.action === "save_state" && call.payload?.assignments
-  ).at(-1)?.payload?.assignments?.find(item => item.uid === "grade12-paid-priority_c22") || null;
-  console.log("[GRADE12_AUTO_DIAGNOSTIC]", JSON.stringify({
-    ...grade12AutoDiagnostic,
-    savedAssignment:savedGrade12 ? {inv1Id:savedGrade12.inv1Id,inv2Id:savedGrade12.inv2Id} : null
-  }));
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" &&
     call.payload?.assignments?.some(item =>
-      item.uid === uid && item.inv1Id === "paid-top-omani" && item.inv2Id === "paid-second-omani"
+      item.uid === grade12Uid &&
+      item.inv1Id === "paid-top-omani" &&
+      item.inv2Id === "paid-second-expat"
     )
-  ), { timeout: 10000 }).toBe(true);
-  const saved = calls.filter(call => call.action === "save_state").at(-1).payload;
-  const committee = saved.assignments.find(item => item.uid === uid);
-  expect([committee.inv1Id, committee.inv2Id]).toEqual(["paid-top-omani", "paid-second-omani"]);
+  ), { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call => call.action === "save_state" && call.payload?.assignments).at(-1).payload;
+  const coreTop = saved.assignments.filter(item => item.uid.startsWith("paid-top-core-"));
+  const coreSecond = saved.assignments.filter(item => item.uid.startsWith("paid-second-core-"));
+  const after = await page.evaluate(() => ({
+    top: {
+      hours: state.teacherStats.find(item => item.id === "paid-top-omani")?.hours,
+      days: state.teacherStats.find(item => item.id === "paid-top-omani")?.daysSet.size
+    },
+    second: {
+      hours: state.teacherStats.find(item => item.id === "paid-second-expat")?.hours,
+      days: state.teacherStats.find(item => item.id === "paid-second-expat")?.daysSet.size
+    },
+    validation: state.lastValidation,
+    sameDateDutyIds: state.assignments.filter(item => item.date === "2026/12/30")
+      .flatMap(item => [item.inv1?.id, item.inv2?.id].filter(Boolean))
+  }));
+  expect(saved.assignments.find(item => item.uid === grade12Uid)).toMatchObject({
+    inv1Id: "paid-top-omani",
+    inv2Id: "paid-second-expat"
+  });
+  expect(coreTop.find(item => item.uid === "paid-top-core-6").inv1Id).toBe("paid-low-one");
+  expect(coreSecond.find(item => item.uid === "paid-second-core-5").inv1Id).toBe("paid-low-two");
+  expect(after.top).toEqual(before.top);
+  expect(after.second).toEqual(before.second);
+  expect(after.validation.violations).toEqual([]);
+  expect(after.sameDateDutyIds.filter(id => ["paid-top-omani", "paid-second-expat"].includes(id)))
+    .toHaveLength(2);
 });
 
 function buildInsufficientMonitorRosterPayload() {
