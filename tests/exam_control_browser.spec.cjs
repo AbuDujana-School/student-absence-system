@@ -6128,7 +6128,25 @@ test("duplicate teacher IDs count once toward reserves without blocking a comple
   const actual = await page.evaluate(() => {
     const assignments = Array.isArray(state.assignments) ? state.assignments : [];
     const ids = assignments.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean);
+    const duplicateTeacher = (state.teacherStats || []).find(item => String(item.id) === "z-duplicate");
     const periods = Object.values(state.standbyPlan?.byPeriod || {});
+    console.log("[duplicate-standby-diagnostics]", JSON.stringify({
+      duplicateTeacher: duplicateTeacher ? {
+        name: duplicateTeacher.name, nat: duplicateTeacher.nat, subject: duplicateTeacher.subject,
+        directoryGroup: duplicateTeacher.directoryGroup, excludedDates: duplicateTeacher.excludedDates,
+        slots: duplicateTeacher.slots?.length
+      } : null,
+      periodSummary: periods.map(item => ({
+        key: item.key, required: item.required,
+        selected: item.teachers?.map(t => t.id),
+        suggested: item.additionalTeachers?.map(t => t.id)
+      })),
+      grade12Assigned: (state.assignments || []).some(item =>
+        String(item.inv1?.id || "") === "z-duplicate" || String(item.inv2?.id || "") === "z-duplicate"
+      ),
+      floorDuties: state.floorMonitorAssignments || [],
+      releaseTokens: [...(state.releaseMap?.["2026/12/20"] || [])]
+    }));
     const period = periods.find(item => item.required === 2) || periods[0] || {};
     const shortage = (state.standbyPlan?.shortages || []).find(item => item.required === 2) || null;
     return {
