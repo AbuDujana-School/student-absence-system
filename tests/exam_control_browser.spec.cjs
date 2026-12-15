@@ -10,7 +10,7 @@ const STUDENT_AFFAIRS_API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functi
 const REPO_ROOT = path.join(__dirname, "..");
 
 const EMPTY_EXAM_PAYLOAD = {
-  // Deliberately legacy v5 fixture: boot must migrate it to the server's v6 contract.
+  // Deliberately legacy v5 fixture: boot upgrades writes to schema v7 while preserving legacy reads.
   schemaVersion: 5,
   g11Selection: { g11_1: [15], g11_3: [16] },
   g11CommitteeSubjects: {
