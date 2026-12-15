@@ -540,7 +540,7 @@
       var body = pageRows.map(function (x) {
         return '<tr><td class="sig-committee">' +
           (val(x.committeeNum) ? 'لجنة رقم ' + esc(x.committeeNum) : '') +
-          '</td><td class="sig-grade">' + esc(gradeName(x.stageId,x)) + '</td>' +
+          '</td><td class="sig-grade">' + '<bdi dir="ltr">' + esc(classCode(x)) + '</bdi>' + '</td>' +
           '<td class="sig-subject">' + esc(x.subject) + '</td>' +
           '<td class="sig-invigilators" aria-label="المراقب الأول: ' + esc(x.inv1Name) +
           '؛ المراقب الثاني: ' + esc(x.inv2Name) + '"><div class="split-row">' + esc(x.inv1Name) +
@@ -548,16 +548,17 @@
           '<td class="sig-signatures"><div class="split-row"></div><div class="split-row"></div></td></tr>';
       }).join('');
       var lastPage = page === pages.length - 1;
-      var reserve = lastPage ? reservePages(model) : '';
-      var approvals = lastPage ? approvalHtml() : '';
+      // Floor/duty monitors have no verified independent source in the current data model.
+      // Never relabel standby teachers as floor monitors in an official signature sheet.
+      var dutyList = '';
       return '<section class="os-page"><header class="official-header">' +
-        '<div class="header-right">سلطنة عُمان<br>وزارة التربية والتعليم<br>' + esc(SCHOOL) + '</div>' +
+        '<div class="header-right">وزارة التعليم<br>مدرسة أبو دجانة الأنصاري (تاسع إلى 12)</div>' +
         '<div class="header-center"><h1>' + esc(title) + '</h1><p>اليوم: ' +
         esc(model.day) + ' | التاريخ: ' + esc(displayDate(date)) + '</p></div>' +
-        '<div class="header-left">' + esc(termLabel()) + '</div></header>' +
+        '<div class="header-left" dir="rtl">' + esc(termLabel()) + '</div></header>' +
         '<table class="os-table"><thead><tr><th>رقم اللجنة</th><th>الصف</th><th>المادة</th>' +
         '<th>أسماء المراقبين</th><th>التوقيع</th></tr></thead><tbody>' + body +
-        '</tbody></table>' + reserve + approvals + '</section>';
+        '</tbody></table>' + dutyList + '</section>';
     }).join('');
   }
   function reservePages(model) {
@@ -866,7 +867,24 @@
       '#'+ROOT_ID+' h1{font-size:15pt;text-align:center;font-weight:700;margin:0 0 1mm;}#'+ROOT_ID+' .op-page h1,#'+ROOT_ID+' .os-page h1{font-size:16pt;}#'+ROOT_ID+' .summary-page h1{font-size:15.5pt;}',
       '#'+ROOT_ID+' .official-header{display:flex;justify-content:space-between;align-items:stretch;gap:2mm;border:1pt solid #111;border-bottom:2pt solid #111;padding:2mm;margin-bottom:3mm;direction:rtl;background:#f7f9fb!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-page .official-header,#'+ROOT_ID+' .oh-page .official-header{padding-bottom:1.6mm;margin-bottom:2.1mm;}',
-      '#'+ROOT_ID+' .os-page .official-header{border:1.5px solid #000;padding:2mm 3mm;margin-bottom:2.5mm;}',
+      '#'+ROOT_ID+' .os-page{font-family:"Times New Roman",serif!important;color:#000;background:#fff;direction:rtl;}',
+      '#'+ROOT_ID+' .os-page .official-header{border:1.5px solid #000;padding:2mm 3mm;margin-bottom:2.5mm;background:#fff!important;}',
+      '#'+ROOT_ID+' .os-page .header-right{width:28%;font-size:11pt;text-align:right;white-space:normal;}',
+      '#'+ROOT_ID+' .os-page .header-left{width:30%;font-size:10.5pt;text-align:center;direction:rtl;display:flex;align-items:center;justify-content:center;}',
+      '#'+ROOT_ID+' .os-page .header-center{width:42%;flex:none;background:#fff!important;border:0;}',
+      '#'+ROOT_ID+' .os-page .os-table .sig-committee{width:11%;}',
+      '#'+ROOT_ID+' .os-page .os-table .sig-grade{width:10%;direction:ltr;}',
+      '#'+ROOT_ID+' .os-page .os-table .sig-subject{width:21%;}',
+      '#'+ROOT_ID+' .os-page .os-table .sig-invigilators{width:36%;padding:0;}',
+      '#'+ROOT_ID+' .os-page .os-table .sig-signatures{width:22%;padding:0;}',
+      '#'+ROOT_ID+' .os-page .os-table tbody tr{height:auto;break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .os-page .split-row{height:auto;min-height:9mm;line-height:1.3;padding:4px 8px;white-space:normal;overflow-wrap:break-word;word-break:normal;display:flex;align-items:center;text-align:right;}',
+      '#'+ROOT_ID+' .os-page .sig-invigilators .split-row:first-child,#'+ROOT_ID+' .os-page .sig-signatures .split-row:first-child{border-bottom:1px solid #000;}',
+      '#'+ROOT_ID+' .os-page .duty-section{margin-top:5mm;break-inside:avoid;page-break-inside:avoid;font-size:11pt;}',
+      '#'+ROOT_ID+' .os-page .duty-heading{font-weight:700;font-size:11.5pt;text-decoration:underline;margin-bottom:2mm;text-align:right;}',
+      '#'+ROOT_ID+' .os-page .duty-list{margin:0;padding-right:5mm;line-height:1.65;font-weight:700;}',
+      '#'+ROOT_ID+' .os-page .reserve-table,#'+ROOT_ID+' .os-page .os-approvals,#'+ROOT_ID+' .os-page .section-title{display:none!important;}',
+      '#'+ROOT_ID+' .os-page .os-table th{background:#efefef!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .os-page .header-center h1{text-decoration:underline;}#'+ROOT_ID+' .os-page .header-center p{font-size:12pt;}',
       '#'+ROOT_ID+' .header-right,#'+ROOT_ID+' .header-left{font-size:11pt;font-weight:700;line-height:1.4;width:27%;display:flex;align-items:center;}#'+ROOT_ID+' .om-page .header-right,#'+ROOT_ID+' .om-page .header-left{font-size:12pt;}#'+ROOT_ID+' .oh-page .header-right,#'+ROOT_ID+' .oh-page .header-left{font-size:11.5pt;}',
       '#'+ROOT_ID+' .header-center{text-align:center;flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;background:#dce6ef!important;border:1px solid #8b9bab;padding:1.2mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
@@ -1049,6 +1067,16 @@
     });
   }
 
+  function officialDocumentTitle(kind) {
+    return ({
+      timetable: 'جداول الاختبارات لجميع اللجان',
+      matrix: 'كشف توزيع المراقبين والاحتياط',
+      signature: 'كشف التوقيع على المراقبة',
+      hours: 'كشف ساعات المراقبة للمراقبين',
+      summary: 'ملخص جدول الاختبارات واللجان'
+    })[kind] || 'مستند الاختبارات';
+  }
+
   function previewOfficial(kind) {
     var dates = printDatesFromControls();
     if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
@@ -1073,6 +1101,7 @@
     var pageWidth = landscape ? '297mm' : '210mm';
     var pageHeight = landscape ? '210mm' : '297mm';
     var margin = pageMarginFor(kind);
+    var documentTitle = officialDocumentTitle(kind);
     var dialog = document.createElement('div');
     dialog.id = 'official-print-preview-dialog';
     dialog.setAttribute('role','dialog');
@@ -1088,7 +1117,7 @@
     frame.style.cssText = 'width:100%;flex:1;min-height:0;border:0;border-radius:8px;background:#d1d5db;';
     var pageRules = '@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
     var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#d1d5db!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;padding:9mm!important;margin:10px auto!important;background:#fff!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;overflow:visible!important;}}';
-    frame.srcdoc = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" dir="rtl">'+html+'</main></body></html>';
+    frame.srcdoc = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" dir="rtl">'+html+'</main></body></html>';
     toolbar.querySelector('[data-preview-close]').addEventListener('click',function(){dialog.remove();});
     toolbar.querySelector('[data-preview-print]').addEventListener('click',function(){
       try { frame.contentWindow.focus(); frame.contentWindow.print(); }
@@ -1128,12 +1157,13 @@
     // legacy #print-area content and live committee cards to leak into official PDFs.
     var landscape = paperIsLandscape(kind);
     var margin = pageMarginFor(kind);
+    var documentTitle = officialDocumentTitle(kind);
     var frame = document.createElement('iframe');
     frame.title = 'مستند الاختبارات الرسمي للطباعة';
     frame.setAttribute('aria-hidden','true');
     frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;';
     var pageRules = '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
-    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+pageRules+printCss()+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
+    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
     var cleaned = false;
     var cleanup = function () {
       if (cleaned) return;
