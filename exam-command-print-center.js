@@ -444,54 +444,46 @@
   }
   function matrixHtml(dateFilter) {
     var model = matrixModel(dateFilter);
-    var teacherPages = [], dayPages = [];
+    var teacherPages = [];
     for (var ti=0;ti<model.roster.length;ti+=10) teacherPages.push(model.roster.slice(ti,ti+10));
-    if (model.dates.length) dayPages.push(model.dates);
     if (!teacherPages.length) teacherPages.push([]);
-    if (!dayPages.length) dayPages.push([]);
-    var totalPages = teacherPages.length * dayPages.length;
-    var pageNumber = 0;
     var output = [];
     teacherPages.forEach(function (teacherPage) {
-      dayPages.forEach(function (datePage) {
-        pageNumber++;
-        var dayHeaders = datePage.map(function (date) {
-          var first = activeRecords(dateFilter).find(function (x) { return x.date === date; });
-          return '<th colspan="4" class="day-group"><span>' + esc(dayName(date,first && first.day)) +
-            '</span><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></th>';
+      var dayHeaders = model.dates.map(function (date) {
+        var first = activeRecords(dateFilter).find(function (x) { return x.date === date; });
+        return '<th class="day-group"><span>' + esc(dayName(date,first && first.day)) +
+          '</span><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></th>';
+      }).join('');
+      var rows = teacherPage.map(function (teacher) {
+        var cells = model.dates.map(function (date) {
+          var duty = model.duties.get(personKey(teacher)+'|'+date) ||
+            {grade9:false,grade10:false,grade11:new Set(),standby:false};
+          var marks = [];
+          if (duty.grade9 || duty.grade10) marks.push('x');
+          Array.from(duty.grade11).sort().forEach(function (mark) {
+            if (!marks.includes(mark)) marks.push(mark);
+          });
+          var value = marks.length ? marks.join('، ') : (duty.standby ? 'احتياط' : '-');
+          return '<td class="' + (duty.standby && !marks.length ? 'reserve-cell' : '') + '">' +
+            esc(value) + '</td>';
         }).join('');
-        var subHeaders = datePage.map(function () {
-          return '<th class="day-first">9</th><th>10</th><th>11</th><th>احتياط</th>';
-        }).join('');
-        var rows = teacherPage.map(function (teacher) {
-          var cells = datePage.map(function (date) {
-            var duty = model.duties.get(personKey(teacher)+'|'+date) ||
-              {grade9:false,grade10:false,grade11:new Set(),standby:false};
-            var x11 = Array.from(duty.grade11).sort().map(function (mark) {
-              return esc(mark);
-            }).join(', ');
-            return '<td class="day-first">' + (duty.grade9?'x':'') + '</td><td>' +
-              (duty.grade10?'x':'') + '</td><td>' + x11 +
-              '</td><td class="' + (duty.standby?'reserve-cell':'') + '">' +
-              (duty.standby?'احتياط':'') + '</td>';
-          }).join('');
-          return '<tr><td class="teacher-index">' + (model.roster.indexOf(teacher)+1) +
-            '</td><td class="teacher-name">' + esc(teacher.name) + '</td>' + cells + '</tr>';
-        }).join('');
-        output.push('<section class="om-page">' + officialHeaderHtml(
-          'كشف توزيع المراقبين والاحتياط',
-          termLabel(),
-          'إدارة الكنترول والاختبارات<br>التاريخ: ' + esc(printDateToday())
-        ) + '<div class="om-legend"><span>(x) مراقبة أساسية / تكليف بفترة واحدة</span>' +
-          (datePage.some(function(date){return model.doublePeriodDates.has(date);})
-            ? '<span>(x1) الحادي عشر - الفترة الأولى</span><span>(x2) الحادي عشر - الفترة الثانية</span>' : '') +
-          '<span>احتياط</span></div>' +
-          '<table class="om-table"><thead><tr><th class="teacher-index-head" rowspan="2">م</th><th class="teacher-head" rowspan="2">اسم المعلم</th>' +
-          dayHeaders + '</tr><tr>' + subHeaders + '</tr></thead><tbody>' + rows +
-          '</tbody></table><div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
-          '<div>رئيس لجنة الكنترول: ........................................</div>' +
-          '<div>اعتماد مدير المدرسة: ........................................</div></div></section>');
-      });
+        return '<tr><td class="teacher-index">' + (model.roster.indexOf(teacher)+1) +
+          '</td><td class="teacher-name">' + esc(teacher.name) + '</td>' + cells + '</tr>';
+      }).join('');
+      output.push('<section class="om-page">' + officialHeaderHtml(
+        'كشف توزيع المراقبين والاحتياط',
+        termLabel(),
+        'إدارة الكنترول والاختبارات<br>التاريخ: ' + esc(printDateToday())
+      ) + '<div class="om-legend"><span>(x) مراقبة أساسية / تكليف بفترة واحدة</span>' +
+        (model.dates.some(function(date){return model.doublePeriodDates.has(date);})
+          ? '<span>(x1) الحادي عشر - الفترة الأولى</span><span>(x2) الحادي عشر - الفترة الثانية</span>' : '') +
+        '<span>احتياط</span></div>' +
+        '<table class="om-table"><thead><tr><th class="teacher-index-head">م</th>' +
+        '<th class="teacher-head">اسم المعلم</th>' + dayHeaders +
+        '</tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
+        '<div>رئيس لجنة الكنترول: ........................................</div>' +
+        '<div>اعتماد مدير المدرسة: ........................................</div></div></section>');
     });
     return output.join('');
   }
