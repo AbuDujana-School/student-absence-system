@@ -3693,8 +3693,14 @@ body.edm-manager-open { overflow:hidden!important; }
   margin:13px 0;padding:12px;border:1px solid #f3c969;border-radius:13px;
   background:#fffbeb;
 }
-#exam-distribution-manager .edm-floor-monitor-orphans>strong{
-  display:block;color:#92400e;font-size:12px;font-weight:950;
+#exam-distribution-manager .edm-floor-monitor-orphans-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+#exam-distribution-manager .edm-floor-monitor-orphans-head strong{
+  display:block;color:#92400e;font-size:13px;font-weight:950;
+}
+#exam-distribution-manager .edm-floor-monitor-orphans-head span{
+  color:#92400e;font-size:10px;font-weight:900;
 }
 #exam-distribution-manager .edm-floor-monitor-orphan{
   margin-top:8px;border-color:#f5d78e;background:#fff;
