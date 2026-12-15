@@ -19,7 +19,7 @@ type ExamPayloadFixture = {
 
 function basePayload(): ExamPayloadFixture {
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     examSchedule: [],
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1] },
@@ -32,8 +32,14 @@ function basePayload(): ExamPayloadFixture {
   };
 }
 
-Deno.test("accepts the intentionally unconfigured Grade 12 stage", () => {
-  assert(validExamPayload(basePayload()), "A zero-section Grade 12 stage must be accepted before school configuration.");
+Deno.test("accepts schema v7 and the intentionally unconfigured Grade 12 stage", () => {
+  assert(validExamPayload(basePayload()), "A schema v7 zero-section Grade 12 stage must be accepted before school configuration.");
+});
+
+Deno.test("rejects v6 writes while the client retains the v6 read and migration path", () => {
+  const payload = basePayload();
+  payload.schemaVersion = 6;
+  assert(!validExamPayload(payload), "New cloud writes must use schema v7; v6 compatibility is read-only.");
 });
 
 Deno.test("rejects zero sections for every stage except Grade 12", () => {
