@@ -3468,6 +3468,7 @@
             );
             return !alreadyWorkingOnPaidDate &&
               !isTeacherAssignedToGrade12OnDate(replacementId, grade12Committee.date) &&
+              !isTeacherPinnedAsStandbyOnDate(replacementId, grade12Committee.date) &&
               !ConstraintValidator.isExcused(item.t, grade12Committee.date) &&
               !ConstraintValidator.isGradingReleaseDay(item.t, grade12Committee.date, state.releaseMap) &&
               !ConstraintValidator.isFloorMonitorConflict(item.t, grade12Committee);
@@ -3504,6 +3505,7 @@
             ConstraintValidator.isSubjectConflict(teacher, grade12Committee) ||
             ConstraintValidator.isGradingReleaseDay(teacher, grade12Committee.date, state.releaseMap) ||
             ConstraintValidator.isFloorMonitorConflict(teacher, grade12Committee) ||
+            isTeacherPinnedAsStandbyOnDate(teacher.id, grade12Committee.date) ||
             hasFloorDutyOnPaidDate(teacher.id)) continue;
 
         const coreSlots = (coreStat.slots || [])
@@ -4240,6 +4242,9 @@
       if (ConstraintValidator.isExcused(teacher, committee.date)) issues.push('المعلم معتذر في هذا اليوم.');
       if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) {
         issues.push('هذا يوم تفريغ تصحيح مادة المعلم.');
+      }
+      if (isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date)) {
+        issues.push('المعلم مثبت احتياطاً في هذا اليوم ولا يجوز سحبه من التثبيت.');
       }
       if (ConstraintValidator.isFloorMonitorConflict(teacher, committee)) {
         issues.push('لدى المعلم تكليف مراقب دور في فترة متداخلة زمنياً.');
