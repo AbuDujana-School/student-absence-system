@@ -713,6 +713,10 @@
     return number > 2 ? 'الفترة رقم ' + number : '';
   }
 
+  // Workload accounting keeps the two bases separately (core 9–11 and paid Grade 12).
+  // In combined mode each teacher/date is one unique duty day; the three printed
+  // totals are core minutes, paid minutes and their additive equivalent total.
+  // This reporting view does not feed paid Grade 12 minutes back into core allocation fairness.
   function hoursModel(scope, dateFilter) {
     var grade12Scope = scope === 'grade12';
     var combinedScope = scope === 'combined';
