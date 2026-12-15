@@ -209,12 +209,12 @@
   function renderSeatPolicies(date, list) {
     const target = byId('edm-seat-policy-list');
     if (!target) return;
-    // Seat-count controls are intentionally exposed only for Grades 9 and 10.
-    // Grades 11 and 12 retain their existing two-monitor policy.
+    // Every stage uses the same persisted per-date seat policy. Missing keys
+    // deliberately resolve to the default of two monitors in getRequiredMonitorCount.
     const configurableStages = new Map();
     (list || []).forEach(committee => {
       const stageId = String(committee.stageId || committee.grade || '');
-      if (!['grade9', 'grade10'].includes(stageId) || configurableStages.has(stageId)) return;
+      if (!['grade9', 'grade10', 'grade11', 'grade12'].includes(stageId) || configurableStages.has(stageId)) return;
       const stage = (state.examStages || []).find(item => String(item.id) === stageId);
       configurableStages.set(stageId, {
         stageId,
@@ -237,7 +237,7 @@
       '<option value="2"' + (item.required === 2 ? ' selected' : '') + '>مراقبان</option>' +
       '</select></label>'
     ).join('') +
-    '<p class="edm-policy-hint">يحدد مدير النظام عدد المراقبين لكل لجنة في التاسع والعاشر بشكل مستقل لكل تاريخ. لا يغيّر هذا الإعداد لجان الحادي عشر أو الثاني عشر.</p>';
+    '<p class="edm-policy-hint">يحدد مدير النظام عدد المراقبين لكل لجنة في الصفوف 9–12 بشكل مستقل لكل تاريخ. القيمة الافتراضية مراقبان ما لم يُحفظ اختيار مختلف.</p>';
   }
 
   function floorMonitorConflict(teacherId, date, periodId, targetGroup, dayRecords, allGroups) {
