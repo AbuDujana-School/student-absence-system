@@ -1000,7 +1000,7 @@
       '#'+ROOT_ID+' .os-page .duty-section{margin-top:5mm;break-inside:avoid;page-break-inside:avoid;font-size:11pt;}',
       '#'+ROOT_ID+' .os-page .duty-heading{font-weight:700;font-size:11.5pt;text-decoration:underline;margin-bottom:2mm;text-align:right;}',
       '#'+ROOT_ID+' .os-page .duty-list{margin:0;padding-right:5mm;line-height:1.65;font-weight:700;}',
-      '#'+ROOT_ID+' .os-page .os-approvals,#'+ROOT_ID+' .os-page .section-title{display:none!important;',
+      '#'+ROOT_ID+' .os-page .os-approvals,#'+ROOT_ID+' .os-page .section-title{display:none!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-title{display:block!important;font-size:11pt;font-weight:700;margin:2.5mm 0 1mm;background:#ececec!important;border:1px solid #000;padding:1.2mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table{display:table!important;width:100%;margin-top:2mm;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table thead{display:table-header-group!important;}',
