@@ -6730,6 +6730,25 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
   expect(saved?.monitorCountByStageDate?.["grade9|2026/12/20"]).toBe(1);
   expect(saved?.assignments?.find(item => item.uid === "duty-day-one_c1")?.inv2Id).toBeNull();
   expect(saved?.assignments?.find(item => item.uid === "duty-day-two_c1")?.inv2Id).toBeTruthy();
+
+  // Increasing the requirement again must not pretend the old distribution
+  // is complete or rewrite the timestamp as if a new distribution occurred.
+  const lastRealDistribution = await page.evaluate(() => state.lastDistributedAt);
+  await seatPolicy.selectOption("2");
+  await expect.poll(() => page.evaluate(() => ({
+    dirty: state.distributionDirty,
+    complete: state.lastValidation?.complete,
+    timestamp: state.lastDistributedAt,
+    secondSeat: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv2?.id || null
+  })), { timeout: 15000 }).toEqual({
+    dirty: true,
+    complete: false,
+    timestamp: lastRealDistribution,
+    secondSeat: null
+  });
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload?.monitorCountByStageDate?.["grade9|2026/12/20"] === 2
+  ), { timeout: 15000 }).toBe(true);
 });
 
 test("all Grade 9–12 teachers share invigilation while correction-release scope stays stage-specific", async ({ page }) => {
