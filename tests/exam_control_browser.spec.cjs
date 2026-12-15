@@ -553,6 +553,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2026/12/20")?.totalMinutes,
       hoursCombinedTeacherOneDays: hoursCombined.roster.find(teacher => teacher.id === "official-print-1")?.actualDutyCount,
       hoursCombinedGrade12Days: hoursCombined.roster.find(teacher => teacher.id === "official-print-12-only")?.actualDutyCount,
+      hoursPaidGrade12CoreMinutes: hoursCombined.roster.find(teacher => teacher.id === "official-print-12-only")?.coreMinutes,
+      hoursPaidGrade12Minutes: hoursCombined.roster.find(teacher => teacher.id === "official-print-12-only")?.grade12Minutes,
+      hoursPaidGrade12EquivalentMinutes: hoursCombined.roster.find(teacher => teacher.id === "official-print-12-only")?.equivalentMinutes,
       hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2026/12/20")?.totalMinutes,
       hoursGrade12RosterCount: hoursGrade12.roster.length,
       hoursRosterCount: hoursCore.roster.length,
@@ -560,6 +563,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursShowsActualDuration: hours.includes("01:30") && hours.includes("02:00"),
       hoursShowsGrade12Combined: hours.includes("معلم ثاني عشر حصري"),
       hoursShowsUniqueDates: hours.includes("أيام المراقبة (تواريخ فريدة)"),
+      hoursShowsSeparatedCategories: hours.includes("ساعات 9–11 الأساسية") &&
+        hours.includes("ساعات الثاني عشر المدفوعة") && hours.includes("المجموع المكافئ"),
       comprehensiveShowsCore: printDocuments.comprehensive.includes("الصفوف 9–11"),
       comprehensiveShowsGrade12: printDocuments.comprehensive.includes("الصف الثاني عشر — مسار مستقل") &&
         printDocuments.comprehensive.includes("معلم ثاني عشر حصري"),
@@ -637,6 +642,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursCoreTeacherFourTotal).toBe(90);
   expect(result.hoursCombinedTeacherOneDays).toBe(1);
   expect(result.hoursCombinedGrade12Days).toBe(1);
+  expect(result.hoursPaidGrade12CoreMinutes).toBe(0);
+  expect(result.hoursPaidGrade12Minutes).toBe(120);
+  expect(result.hoursPaidGrade12EquivalentMinutes).toBe(120);
   expect(result.hoursGrade12DedicatedTotal).toBe(120);
   expect(result.hoursRosterCount).toBe(7);
   expect(result.hoursGrade12RosterCount).toBe(2);
@@ -644,6 +652,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursShowsActualDuration).toBe(true);
   expect(result.hoursShowsGrade12Combined).toBe(true);
   expect(result.hoursShowsUniqueDates).toBe(true);
+  expect(result.hoursShowsSeparatedCategories).toBe(true);
   expect(result.hoursNoStandardReference).toBe(true);
   expect(result.comprehensiveShowsCore).toBe(true);
   expect(result.comprehensiveShowsGrade12).toBe(true);
