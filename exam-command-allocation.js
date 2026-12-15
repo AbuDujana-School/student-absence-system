@@ -122,7 +122,9 @@ const AllocationEngine = {
     for (const teacher of allTeachers) {
       const byCommittee = new Map();
       for (const committee of committees) {
+        const requiredNationality = getRequiredMonitorNationality(committee);
         byCommittee.set(committee.uid,
+          (!requiredNationality || (teacher.nat === requiredNationality && teacher.nationalityNeedsReview !== true)) &&
           teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade) &&
           !isCoreTeacherUnavailableOnDate(teacher, committee.date, committee) &&
           !ConstraintValidator.isExcused(teacher, committee.date) &&
