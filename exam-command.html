@@ -3847,19 +3847,18 @@
       showToast('تم تصدير ملف Excel (CSV) بنجاح', 'success');
     });
 
-    // Safe same-period standby replacement. The outgoing monitor becomes a pinned standby.
+    // Replacement candidates are drawn from the live teacher directory and
+    // revalidated at commit time; the legacy reserve snapshot is not authoritative.
     function openSwapModal(uid, role) {
       const c = (state.assignments || []).find(x => x.uid === uid);
       if (!c || ![1,2].includes(Number(role))) return;
-      const period = state.standbyByPeriod?.[getExamPeriodKey(c)];
-      const availableBasic = period?.teachers || [];
-      const availableAdditional = period?.additionalTeachers || [];
-      if (!period || (!availableBasic.length && !availableAdditional.length)) {
-        showToast('لا يوجد احتياط مؤهل لهذه الفترة. راجع الاحتياط الأساسي والإضافي.', 'warning');
-        return;
+      const candidates = getMonitorReplacementCandidates(c, role);
+      if (!candidates.some(item => item.ok)) {
+        showToast('لا يوجد بديل يستوفي شروط الأهلية والتعارض لهذه اللجنة حالياً.', 'warning');
       }
       state.swapTarget = { uid, role: Number(role) };
-      document.getElementById('modal-swap-info').textContent = `${c.subject} • ${c.day} ${c.date} • ${period.label} • أساسي ${availableBasic.length}/${period.required} • إضافي ${availableAdditional.length}`;
+      document.getElementById('modal-swap-info').textContent =
+        `${c.subject} • ${c.day} ${c.date} • ${c.committeeLabel} • المرشحون من سجل المعلمين الفعلي`;
       document.getElementById('modal-swap-search').value = '';
       renderSwapCandidates();
       document.getElementById('modal-swap').classList.remove('hidden');
@@ -3889,7 +3888,11 @@
       return {
         assignments: cloneAssignmentSnapshot(),
         lockedCommittees: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
-        standbyManualByPeriod: cloneStandbyPins()
+        standbyManualByPeriod: cloneStandbyPins(),
+        auditLog: JSON.parse(JSON.stringify(state.auditLog || [])),
+        distributionDirty: state.distributionDirty === true,
+        distributionVersion: Number(state.distributionVersion || 0),
+        lastDistributedAt: state.lastDistributedAt || null
       };
     }
 
@@ -3897,83 +3900,173 @@
       state.assignments = snapshot.assignments;
       state.lockedCommittees = snapshot.lockedCommittees;
       state.standbyManualByPeriod = snapshot.standbyManualByPeriod;
+      state.auditLog = snapshot.auditLog;
+      state.distributionDirty = snapshot.distributionDirty;
+      state.distributionVersion = snapshot.distributionVersion;
+      state.lastDistributedAt = snapshot.lastDistributedAt;
       recomputeDerivedState();
+    }
+
+    function getMonitorReplacementEligibilityIssues(teacher, committee, releasedUid = null, partner = null) {
+      const issues = [];
+      if (!teacher || !teacher.id) return ['بيانات المعلم البديل غير متاحة.'];
+      if (partner && String(teacher.id) === String(partner.id)) issues.push('لا يجوز تكرار المراقب نفسه في اللجنة.');
+      if (!teacherServesReleaseStage(teacher, committee.stageId || committee.grade)) {
+        issues.push('المعلم غير مرتبط بهذه المرحلة.');
+      }
+      if (isCoreTeacherUnavailableOnDate(teacher, committee.date)) {
+        issues.push('المعلم مخصص للصف الثاني عشر أو مكلف فيه في اليوم نفسه.');
+      }
+      if (ConstraintValidator.isSubjectConflict(teacher, committee)) issues.push('تعارض تخصص مع مادة الاختبار.');
+      if (ConstraintValidator.isExcused(teacher, committee.date)) issues.push('المعلم معتذر في هذا اليوم.');
+      if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) {
+        issues.push('هذا يوم تفريغ تصحيح مادة المعلم.');
+      }
+      if ((teacher.slots || []).some(slot =>
+        String(slot.uid) !== String(releasedUid || '') &&
+        String(slot.uid) !== String(committee.uid) &&
+        String(slot.date) === String(committee.date)
+      )) issues.push('لدى المعلم تكليف مراقبة آخر في اليوم نفسه.');
+      if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>
+        item.uid !== committee.uid && item.uid !== releasedUid && isGrade12CommitteeRecord(item) &&
+        (String(item.inv1?.id || '') === String(teacher.id) || String(item.inv2?.id || '') === String(teacher.id))
+      )) issues.push('استنفد المعلم تكليف الصف الثاني عشر الوحيد.');
+      return [...new Set(issues)];
+    }
+
+    function getMonitorReplacementCandidates(committee, role, query = '') {
+      if (!committee || ![1, 2].includes(Number(role))) return [];
+      const outgoing = Number(role) === 1 ? committee.inv1 : committee.inv2;
+      const partner = Number(role) === 1 ? committee.inv2 : committee.inv1;
+      const search = String(query || '').trim().toLocaleLowerCase('ar');
+      const hasKnownNationality = teacher =>
+        ['عماني', 'وافد'].includes(teacher?.nat) && teacher.nationalityNeedsReview !== true;
+      return (state.teacherStats || [])
+        .filter(teacher => teacher?.id && String(teacher.id) !== String(outgoing?.id || '') &&
+          String(teacher.id) !== String(partner?.id || '') &&
+          (!search || String(teacher.name || '').toLocaleLowerCase('ar').includes(search)))
+        .map(teacher => {
+          const issues = getMonitorReplacementEligibilityIssues(teacher, committee, null, partner);
+          const pairingPreferred = hasKnownNationality(partner) && hasKnownNationality(teacher) &&
+            teacher.nat !== partner.nat;
+          return { t: teacher, issues, ok: issues.length === 0, pairingPreferred };
+        })
+        .sort((a, b) =>
+          Number(b.ok) - Number(a.ok) ||
+          Number(b.pairingPreferred) - Number(a.pairingPreferred) ||
+          Number(a.t.hours || 0) - Number(b.t.hours || 0) ||
+          (committee.startMin >= 600
+            ? Number(a.t.afternoonCount || 0) - Number(b.t.afternoonCount || 0)
+            : 0) ||
+          ((a.t.daysSet?.size || 0) - (b.t.daysSet?.size || 0)) ||
+          String(a.t.name || '').localeCompare(String(b.t.name || ''), 'ar')
+        );
+    }
+
+    async function persistDutyEditAtomically(snapshot) {
+      if (!StorageManager.save()) {
+        restoreDutyEditSnapshot(snapshot);
+        renderAll();
+        showToast('تعذر حفظ نسخة الاسترداد المحلية؛ أُعيدت التكليفات السابقة دون إرسال التغيير.', 'error');
+        return false;
+      }
+
+      const cloudResult = await flushExamCloudSave();
+      if (cloudResult?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
+        return true;
+      }
+
+      const failure = cloudResult?.error || 'لم يؤكد الخادم حفظ التعديل.';
+      restoreDutyEditSnapshot(snapshot);
+      const restoredPayload = StorageManager.serialize();
+      let rollbackConfirmed = false;
+
+      if (examCloudConflict) {
+        const localRestored = writeExamLocalCache(restoredPayload, examCloudRevision);
+        const backup = {
+          cacheVersion: 1,
+          baseRevision: examCloudRevision,
+          savedAt: new Date().toISOString(),
+          payload: restoredPayload
+        };
+        examCloudLocalBackup = backup;
+        preserveExamLocalBackup(backup);
+        document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
+        if (!localRestored) {
+          setExamCloudStatus('تعذر حفظ نسخة الاسترداد بعد تعارض النسخة السحابية.', 'bad');
+        }
+      } else if (StorageManager.save()) {
+        const rollbackResult = await flushExamCloudSave();
+        rollbackConfirmed = rollbackResult?.ok === true && !examCloudPendingPayload && !examCloudConflict;
+      } else {
+        writeExamLocalCache(restoredPayload, examCloudRevision);
+      }
+
+      renderAll();
+      if (rollbackConfirmed) {
+        showToast('فشل حفظ التغيير؛ أُعيدت التكليفات السابقة محلياً وسحابياً. السبب: ' + failure, 'error');
+      } else if (examCloudConflict) {
+        showToast('فشل حفظ التغيير؛ أُعيدت التكليفات محلياً، لكن تعارض نسخة الخادم منع تأكيد التراجع السحابي. حُفظت نسخة استرداد للمراجعة.', 'error');
+      } else {
+        showToast('فشل حفظ التغيير؛ أُعيدت التكليفات محلياً، ولم يتأكد التراجع السحابي بعد. ستبقى نسخة الاسترداد متاحة. السبب: ' + failure, 'error');
+      }
+      return false;
     }
 
 
 
-    document.getElementById('modal-swap-list').addEventListener('click', (e) => {
-      if (!requireExamManageAccess()) return;
+    document.getElementById('modal-swap-list').addEventListener('click', async (e) => {
+      if (!requireExamManageAccess() || saving) return;
       const btn = e.target.closest('[data-confirm-swap]');
       if (!btn || btn.disabled || !state.swapTarget) return;
       const newTId = btn.dataset.confirmSwap;
       const { uid, role } = state.swapTarget;
-      const c = state.assignments.find(x => x.uid === uid);
-      const newTM = state.teacherStats.find(t => t.id === newTId);
+      const c = (state.assignments || []).find(x => x.uid === uid);
+      const newTM = (state.teacherStats || []).find(t => String(t.id) === String(newTId));
       if (!c || !newTM) return;
 
-      const periodKey = getExamPeriodKey(c);
-      const period = state.standbyByPeriod?.[periodKey];
-      const currentStandbyIds = new Set([
-        ...(period?.teachers || []).map(t => t.id),
-        ...(period?.additionalTeachers || []).map(t => t.id)
-      ]);
-      if (!currentStandbyIds.has(newTId)) {
-        showToast('تغيرت قائمة الاحتياط لهذه الفترة. أغلق النافذة وأعد المحاولة.', 'warning');
+      const previousMonitor = Number(role) === 1 ? c.inv1 : c.inv2;
+      const partner = Number(role) === 1 ? c.inv2 : c.inv1;
+      if (!previousMonitor || String(previousMonitor.id) === String(newTId)) return;
+      const currentIssues = getMonitorReplacementEligibilityIssues(newTM, c, null, partner);
+      if (currentIssues.length) {
+        showToast('تغيرت أهلية البديل قبل التنفيذ: ' + currentIssues.join('؛ '), 'warning');
+        renderSwapCandidates();
         return;
       }
-      const previousMonitor = role === 1 ? c.inv1 : c.inv2;
-      if (!previousMonitor || previousMonitor.id === newTId) return;
-      const snapshot = captureDutyEditSnapshot();
 
-      if (role === 1) c.inv1 = toTeacherAssignmentRecord(newTM);
+      const snapshot = captureDutyEditSnapshot();
+      if (Number(role) === 1) c.inv1 = toTeacherAssignmentRecord(newTM);
       else c.inv2 = toTeacherAssignmentRecord(newTM);
       if (c.inv1 && c.inv2) {
         state.lockedCommittees[c.uid] = { inv1Id: c.inv1.id, inv2Id: c.inv2.id };
       }
 
-      const pinned = new Set((state.standbyManualByPeriod[periodKey] || []).map(String));
-      const wasBasicStandby = (period?.teachers || []).some(t => String(t.id) === String(newTId));
-      if (wasBasicStandby) {
-        // Replace the basic standby seat with the outgoing monitor. An additional
-        // standby does not consume that mandatory seat; it remains mobile.
-        pinned.delete(String(newTId));
-        pinned.add(String(previousMonitor.id));
-      }
-      state.standbyManualByPeriod[periodKey] = [...pinned];
-
       recomputeDerivedState();
-      const refreshedPeriod = state.standbyByPeriod?.[periodKey];
-      const formerMonitorIsStandby =
-        (refreshedPeriod?.teachers || []).some(t => String(t.id) === String(previousMonitor.id)) ||
-        (refreshedPeriod?.additionalTeachers || []).some(t => String(t.id) === String(previousMonitor.id));
-      if (!state.lastValidation?.ok || !state.standbyPlan?.ok || !formerMonitorIsStandby) {
-        const reason = state.standbyPlan?.shortages?.[0];
+      if (!state.lastValidation?.ok) {
         restoreDutyEditSnapshot(snapshot);
-        showToast(reason
-          ? 'تعذر التبديل: احتياط ' + reason.label + ' يوم ' + reason.date + ' لا يكتمل بعد التغيير.'
-          : 'تعذر التبديل بسبب تعارض في الجدول. أُعيدت التكليفات كما كانت.', 'error');
+        renderAll();
+        showToast('تعذر الاستبدال بعد إعادة التحقق من أهلية اللجنة والتعارضات والنصاب؛ أُعيدت التكليفات كما كانت.', 'error');
         return;
       }
 
-      logAudit('تبديل مراقب مع احتياط الفترة',
-        `${c.committeeLabel} (${c.subject}): ${previousMonitor.name} ← ${newTM.name}؛ أصبح ${previousMonitor.name} احتياطًا في ${period.label}`);
-
-      if (!StorageManager.save()) return;
-      document.getElementById('modal-swap').classList.add('hidden');
-      if (state.activeCommitteeUid === c.uid) openCommitteeModal(c.uid);
-      renderAll();
-      showToast(`تم إحلال ${newTM.name} محل ${previousMonitor.name} ونقل المراقب السابق إلى احتياط الفترة.`, 'success');
+      logAudit('استبدال مراقب ببديل مؤهل',
+        `${c.committeeLabel} (${c.subject}) يوم ${c.date}: ${previousMonitor.name} ← ${newTM.name}`);
+      saving = true;
+      try {
+        if (await persistDutyEditAtomically(snapshot)) {
+          document.getElementById('modal-swap').classList.add('hidden');
+          if (state.activeCommitteeUid === c.uid) openCommitteeModal(c.uid);
+          renderAll();
+          showToast(`تم استبدال ${previousMonitor.name} بـ ${newTM.name} بعد التحقق والحفظ المحلي والسحابي.`, 'success');
+        }
+      } finally {
+        saving = false;
+      }
     });
 
-    function getDutyExchangeEligibilityError(teacher, committee, releasedUid) {
-      if (!teacher) return 'بيانات أحد المعلمين غير متاحة.';
-      if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تعارض تخصص مع مادة الاختبار.';
-      if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم معتذر في هذا اليوم.';
-      if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) return 'هذا يوم تصحيح مادة المعلم.';
-      if (isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date)) return 'المعلم مثبت احتياطًا في هذا اليوم.';
-      if ((teacher.slots || []).some(slot => slot.uid !== releasedUid && slot.date === committee.date)) return 'لدى المعلم تكليف آخر في اليوم نفسه.';
-      return '';
+    function getDutyExchangeEligibilityError(teacher, committee, releasedUid, partner = null) {
+      return getMonitorReplacementEligibilityIssues(teacher, committee, releasedUid, partner).join('؛ ');
     }
 
     function openDutyExchangeModal(uid, role) {
@@ -3992,53 +4085,61 @@
       document.getElementById('modal-duty-exchange').classList.remove('hidden');
     }
 
-    function commitDutyExchange(otherUid, otherRole) {
-      if (!requireExamManageAccess()) return;
+    async function commitDutyExchange(otherUid, otherRole) {
+      if (!requireExamManageAccess() || saving) return;
       if (!state.dutyExchangeTarget) return;
       const { uid, role } = state.dutyExchangeTarget;
       const current = (state.assignments || []).find(c => c.uid === uid);
       const other = (state.assignments || []).find(c => c.uid === otherUid);
-      if (!current || !other || current.date === other.date) {
-        showToast('اختر تكليفًا صحيحًا في يوم مختلف.', 'warning');
+      if (!current || !other || current.date === other.date || ![1,2].includes(Number(role)) || ![1,2].includes(Number(otherRole))) {
+        showToast('اختر تكليفين صحيحين في يومين مختلفين ومقعدين صالحين.', 'warning');
         return;
       }
-      const currentTeacherId = (role === 1 ? current.inv1 : current.inv2)?.id;
-      const otherTeacherId = (otherRole === 1 ? other.inv1 : other.inv2)?.id;
-      const currentTeacher = state.teacherStats.find(t => t.id === currentTeacherId);
-      const otherTeacher = state.teacherStats.find(t => t.id === otherTeacherId);
-      const issueA = getDutyExchangeEligibilityError(otherTeacher, current, other.uid);
-      const issueB = getDutyExchangeEligibilityError(currentTeacher, other, current.uid);
+      const currentTeacher = (state.teacherStats || []).find(t =>
+        String(t.id) === String((Number(role) === 1 ? current.inv1 : current.inv2)?.id || '')
+      );
+      const otherTeacher = (state.teacherStats || []).find(t =>
+        String(t.id) === String((Number(otherRole) === 1 ? other.inv1 : other.inv2)?.id || '')
+      );
+      const currentPartner = Number(role) === 1 ? current.inv2 : current.inv1;
+      const otherPartner = Number(otherRole) === 1 ? other.inv2 : other.inv1;
+      const issueA = getDutyExchangeEligibilityError(otherTeacher, current, other.uid, currentPartner);
+      const issueB = getDutyExchangeEligibilityError(currentTeacher, other, current.uid, otherPartner);
       if (issueA || issueB) {
-        showToast('تعذر التبادل: ' + [issueA, issueB].filter(Boolean).join('؛ '), 'error');
+        showToast('تعذر التبادل بعد إعادة فحص الأهلية: ' + [issueA, issueB].filter(Boolean).join('؛ '), 'error');
         renderDutyExchangeCandidates();
         return;
       }
 
       const snapshot = captureDutyEditSnapshot();
-      if (role === 1) current.inv1 = toTeacherAssignmentRecord(otherTeacher);
+      if (Number(role) === 1) current.inv1 = toTeacherAssignmentRecord(otherTeacher);
       else current.inv2 = toTeacherAssignmentRecord(otherTeacher);
-      if (otherRole === 1) other.inv1 = toTeacherAssignmentRecord(currentTeacher);
+      if (Number(otherRole) === 1) other.inv1 = toTeacherAssignmentRecord(currentTeacher);
       else other.inv2 = toTeacherAssignmentRecord(currentTeacher);
-      state.lockedCommittees[current.uid] = { inv1Id: current.inv1.id, inv2Id: current.inv2.id };
-      state.lockedCommittees[other.uid] = { inv1Id: other.inv1.id, inv2Id: other.inv2.id };
+      state.lockedCommittees[current.uid] = { inv1Id: current.inv1?.id || null, inv2Id: current.inv2?.id || null };
+      state.lockedCommittees[other.uid] = { inv1Id: other.inv1?.id || null, inv2Id: other.inv2?.id || null };
 
       recomputeDerivedState();
-      if (!state.lastValidation?.ok || !state.standbyPlan?.ok) {
-        const shortage = state.standbyPlan?.shortages?.[0];
+      if (!state.lastValidation?.ok) {
         restoreDutyEditSnapshot(snapshot);
-        showToast(shortage
-          ? 'تعذر التبادل: نقص احتياط ' + shortage.label + ' يوم ' + shortage.date + ' (' + shortage.assigned + '/' + shortage.required + ').'
-          : 'تعذر التبادل لأن أحد شروط المراقبة لم يعد متحققًا. لم تتغير التكليفات.', 'error');
+        renderAll();
+        showToast('تعذر التبادل: فشل التحقق النهائي من التداخل والتخصص والاستثناءات والنصاب؛ لم تتغير التكليفات.', 'error');
         return;
       }
 
-      logAudit('تبادل تكليف مراقبة بين يومين',
-        `${current.day} ${current.date} — ${current.committeeLabel}: ${currentTeacher.name} ⇄ ${otherTeacher.name} ⇄ ${other.day} ${other.date} — ${other.committeeLabel}`);
-      if (!StorageManager.save()) return;
-      document.getElementById('modal-duty-exchange').classList.add('hidden');
-      document.getElementById('modal-committee').classList.add('hidden');
-      renderAll();
-      showToast('تم تبادل التكليفين في اليومين، واعتماد المراقبين والاحتياط بعد التحقق.', 'success');
+      logAudit('تبادل متبادل لتكليفَي مراقبة',
+        `${current.day} ${current.date} — ${current.committeeLabel}: ${currentTeacher?.name || 'المراقب'} ⇄ ${otherTeacher?.name || 'المراقب'} ⇄ ${other.day} ${other.date} — ${other.committeeLabel}`);
+      saving = true;
+      try {
+        if (await persistDutyEditAtomically(snapshot)) {
+          document.getElementById('modal-duty-exchange').classList.add('hidden');
+          document.getElementById('modal-committee').classList.add('hidden');
+          renderAll();
+          showToast('تم تبادل التكليفين بعد إعادة فحص الأهلية والتعارض والنصاب وتأكيد الحفظ المحلي والسحابي.', 'success');
+        }
+      } finally {
+        saving = false;
+      }
     }
 
     document.getElementById('modal-duty-exchange-search').addEventListener('input', renderDutyExchangeCandidates);
