@@ -67,9 +67,10 @@
     return p ? String(p.day).padStart(2,'0') + '/' + String(p.month).padStart(2,'0') + '/' + p.year : '';
   }
   function dayName(input, supplied) {
-    if (val(supplied)) return val(supplied);
     var p = dateParts(input);
-    return p ? ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][p.date.getUTCDay()] : '';
+    return p
+      ? ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][p.date.getUTCDay()]
+      : val(supplied);
   }
   function stageId(record) {
     var id = val(record && record.stageId);
