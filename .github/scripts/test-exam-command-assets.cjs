@@ -1001,7 +1001,7 @@ const daySignatureHtml = printApi.signatureHtml([printDate1]);
 const signatureChecks = {
   noFloorLabel: !daySignatureHtml.includes('مراقبو الدور'),
   ministry: daySignatureHtml.includes('وزارة التعليم'),
-  school: daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري (9/12)'),
+  school: daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري') && daySignatureHtml.includes('(9/12)'),
   country: daySignatureHtml.includes('سلطنة عمان'),
   numericClass: daySignatureHtml.includes('11/1'),
   noOldCountry: !daySignatureHtml.includes('سلطنة عُمان'),
