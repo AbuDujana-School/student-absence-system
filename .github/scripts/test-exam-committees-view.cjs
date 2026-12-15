@@ -289,7 +289,7 @@ assert.ok(html.includes("const grade12Hours = teacher => (teacher.slots || [])")
   'Paid Grade 12 auto-assignment must favor teachers with higher 9–11 monitoring hours and spread paid Grade 12 hours');
 assert.ok(html.includes("const stageEligible = t => isGrade12Committee") &&
   html.includes("teacherServesReleaseStage(t, 'grade12')") &&
-  html.includes("!isCoreTeacherUnavailableOnDate(t, c.date)"),
+  html.includes("!isCoreTeacherUnavailableOnDate(t, c.date, c)"),
   'Manual committee auto-assignment must respect stage eligibility and preserve Grade 12 resource separation');
 assert.ok(html.includes("!hasSameDay(teacherMap[teacher.id], c)"), 'A teacher must never be assigned to two committees on the same day');
 assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه"), 'Independent validation must reject every same-day double assignment');
