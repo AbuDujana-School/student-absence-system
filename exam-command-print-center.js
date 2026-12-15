@@ -1251,7 +1251,12 @@
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">3. كشف التوقيع على المراقبة</strong><small>يُنشأ كشف مستقل لكل يوم ضمن النطاق، بلا أوقات اختبار أو حضور أو ملاحظات.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="signature" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="signature" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">4. كشف ساعات المراقبة للمراقبين</strong><small>اللجان الفعلية ومددها بالدقائق ومجموع الوقت لكل معلم.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="hours" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="hours" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">5. ملخص جدول الاختبارات واللجان حسب الصفوف والفترات</strong><small>كل صف ومادته وفترته وتوقيته واللجان التي تختبر فعلياً.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="summary" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="summary" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
-        '</div>';
+        '</div>' +
+        '<section class="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">' +
+          '<strong class="block text-sm text-amber-950">طباعة الصف الثاني عشر — مستقل</strong>' +
+          '<p class="text-xs text-amber-900">تقرير مراقبي الصف الثاني عشر منفصل عن كشوف الصفوف 9–11 وحسابات نصابها.</p>' +
+          '<button type="button" data-official-grade12-print class="rounded-lg border border-amber-400 bg-white px-3 py-2 text-xs font-bold text-amber-950">طباعة تقرير الصف الثاني عشر</button>' +
+        '</section>';
       host.appendChild(section);
       section.addEventListener('change',function (event) {
         if (event.target && event.target.matches('#official-print-date-mode')) updateDateFilterControls();
