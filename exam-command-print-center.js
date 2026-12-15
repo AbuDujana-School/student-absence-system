@@ -546,6 +546,69 @@
     return output.join('');
   }
 
+  function comprehensiveStandby(date, scope, rows) {
+    var plan = scope === 'core'
+      ? (state.coreStandbyPlan || state.standbyPlan || {})
+      : (state.standbyPlan || {});
+    var source = plan.byPeriod && typeof plan.byPeriod === 'object'
+      ? plan.byPeriod : (state.standbyByPeriod || {});
+    var wanted = scope === 'core'
+      ? ['grade9','grade10','grade11'] : ['grade12'];
+    var assigned = new Set();
+    (rows || []).forEach(function (record) {
+      [record.inv1Key,record.inv2Key].forEach(function (key) {
+        if (val(key)) assigned.add(val(key));
+      });
+    });
+    var result = [];
+    Object.keys(source).sort().forEach(function (key) {
+      var period = source[key];
+      if (!period || !Array.isArray(period.teachers)) return;
+      if (dateKey(period.date || String(key).split('|')[0]) !== date) return;
+      var periodId = val(period.periodId || period.id || String(key).split('|')[1]);
+      var stageIds = Array.isArray(period.stageIds) ? period.stageIds.map(function (item) {
+        var id = val(item);
+        if (/تاسع/.test(id)) return 'grade9';
+        if (/عاشر/.test(id)) return 'grade10';
+        if (/حادي عشر/.test(id)) return 'grade11';
+        if (/ثاني عشر/.test(id)) return 'grade12';
+        return id;
+      }).filter(Boolean) : [];
+      if (!stageIds.length) {
+        stageIds = Array.from(new Set(activeRecords(date).filter(function (record) {
+          return record.date === date && (!periodId || val(record.periodId) === periodId);
+        }).map(function (record) { return record.stageId; })));
+      }
+      if (!stageIds.some(function (id) { return wanted.includes(id); })) return;
+      var teachers = period.teachers.slice();
+      if (Array.isArray(period.stageAssignments) && period.stageAssignments.length) {
+        teachers = period.stageAssignments.filter(function (item) {
+          var id = val(item && item.stageId);
+          if (/تاسع/.test(id)) id = 'grade9';
+          else if (/عاشر/.test(id)) id = 'grade10';
+          else if (/حادي عشر/.test(id)) id = 'grade11';
+          else if (/ثاني عشر/.test(id)) id = 'grade12';
+          return wanted.includes(id);
+        }).map(function (item) { return item.teacher; }).filter(Boolean);
+      } else if (stageIds.some(function (id) { return !wanted.includes(id); })) {
+        // A mixed-stage reserve pool without explicit per-stage attribution is ambiguous.
+        return;
+      }
+      teachers.forEach(function (teacher) {
+        var id = val(teacher && teacher.id);
+        var name = val(teacher && teacher.name);
+        var personKeyValue = id ? 'id:' + id : (name ? 'name:' + name.replace(/\s+/g,' ') : '');
+        if (!name || !personKeyValue || assigned.has(personKeyValue)) return;
+        assigned.add(personKeyValue);
+        result.push({
+          name:name,
+          task:val(period.committeeLabel || period.task || period.label || ('الفترة ' + (periodId || '')))
+        });
+      });
+    });
+    return result;
+  }
+
   function comprehensiveReportHtml(dateFilter) {
     var dates = Array.isArray(dateFilter) ? dateFilter.slice() :
       (dateFilter ? [dateKey(dateFilter)] : []);
@@ -588,6 +651,7 @@
             '<div class="cr-section-title">'+scope.label+'</div><table class="cr-table"><thead><tr>'+
             '<th>رقم اللجنة</th><th>الصف / الشعبة</th><th>المادة الاختبارية</th>'+
             '<th>أسماء المراقبين</th><th>التوقيع</th><th>وقت الاختبار</th></tr></thead><tbody>'+body+'</tbody></table>'+
+            floorDuty +
             (lastPage ? '<div class="cr-approvals"><span>مسؤول الكنترول: __________________</span>'+
               '<span>رئيس لجنة الكنترول: __________________</span><span>اعتماد مدير المدرسة: __________________</span></div>' : '')+
             '<footer class="cr-footer">مدرسة أبو دجانة الأنصاري للبنين (9–12) | مستخرج من بيانات الكنترول المحفوظة</footer></section>');
