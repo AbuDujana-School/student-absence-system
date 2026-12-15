@@ -1199,8 +1199,8 @@
 <script src="./exam-command-allocation.js?v=20261214-cooperative-fairness-1"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
-<script src="./exam-command-dashboard.js?v=20261214-standby-warning-2"></script>
-<script src="./exam-command-results-view.js?v=20261214-fair-standby-1"></script>
+<script src="./exam-command-dashboard.js?v=20261215-floor-monitor-1"></script>
+<script src="./exam-command-results-view.js?v=20261215-floor-monitor-1"></script>
 <script src="./exam-command-management-view.js?v=20261214-science-directory-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261215-grade12-single-duty-1"></script>
 <script src="./exam-command-cloud.js?v=20261214-responsive-boot-1"></script>
@@ -1226,8 +1226,6 @@
       selectedTeacherIds: new Set(),
       assignments: null,
       teacherStats: null,
-      standbyRequirementByDate: {},
-      standbyManualByPeriod: {},
       g11ClassSettings: {},
       releaseMap: {},
       gradingReleaseSchedule: [],
@@ -1245,10 +1243,7 @@
       coreTeacherStats: [],
       coreLastValidation: { ok: true, violations: [], warnings: [], requiresReview: [] },
       coreFairnessMetrics: { hoursPct: 0, daysPct: 0, afternoonPct: 0, safetyPct: 100, hoursVariance: 0, daysVariance: 0, afternoonVariance: 0 },
-      coreStandbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: true },
       pendingDistributionProposal: null,
-      additionalStandbyByPeriod: {},
-      additionalStandbyByDate: {},
       lockedCommittees: {},
       auditLog: [],
       distributionDirty: false,
@@ -1987,9 +1982,7 @@
       const totalCount = allTeachers.length;
       const analysis = ExamDistributionEngine.ScheduleAnalyzer.analyze(committees);
       const dailyRequirement = analysis.dailyRequirement;
-      // Reserve targets are intentionally excluded from the hard roster check.
-      // The allocator fills any eligible reserve it can; a shortfall is reported
-      // separately and never blocks a complete, valid set of committee seats.
+      // Only actual committee-monitor seats determine the hard daily roster requirement.
       const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>
         Number(item.minimumTeachers ?? item.requiredSeats ?? 0)
       ));
@@ -2000,7 +1993,7 @@
         const requiredMonitorSeats = Number(peakDateInfo?.minimumTeachers ?? peakDateInfo?.requiredSeats ?? 0);
         const msg = 'إجمالي المعلمين (' + totalCount + ') لا يكفي لتغطية مقاعد مراقبي اللجان يوم ' +
           (peakDateInfo?.date || dailyRequirement.peakDate) + ': المطلوب ' + requiredMonitorSeats +
-          ' مراقباً. نقص الاحتياط لا يمنع التوزيع، وسيظهر تنبيهاً منفصلاً إذا تعذر توفيره.';
+          ' مراقباً لتغطية مقاعد اللجان.';
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
       }
@@ -2747,7 +2740,7 @@
       recomputeDerivedState();      recomputeDerivedState();
       state.distributionDirty = previousDirty;
       state.lockedCommittees = previousLocks;
-      logAudit('تغيير تاريخ اختبار', 'تم نقل موعد الاختبار مع إبقاء معرفات اللجان ومراقبيها وإعدادات الشعب والاحتياط دون إعادة توزيع آلي.');
+      logAudit('تغيير تاريخ اختبار', 'تم نقل موعد الاختبار مع إبقاء معرفات اللجان ومراقبيها وإعدادات الشعب دون إعادة توزيع آلي.');
       if (!StorageManager.save()) return false;
       scheduleEditorBaseline = JSON.stringify({
         examSchedule: state.examSchedule,
@@ -4487,7 +4480,6 @@
         `---`,
         ...sortedSlots.map((s, i) => `${i + 1}. ${s.day} ${s.date} (${s.start}-${s.end}): *${s.subject}* | ${s.committeeLabel}`)
       ];
-      if (t.standbyDates.length) lines.push(`🛡️ أيام الاحتياط: ${t.standbyDates.join('، ')}`);
       copyTextSafe(lines.join('\n'));
     });
 
