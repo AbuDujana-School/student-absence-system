@@ -45,7 +45,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-hours-ranked-v29';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-comprehensive-9-12-v30';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -562,7 +562,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v224['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v225['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -782,10 +782,22 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v224['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v225['"]/,
   'The Service Worker shell cache must advance for the home navigation update');
 
 
+assert.ok(officialPrintCenter.includes('function comprehensiveReportHtml(dateFilter)') &&
+  officialPrintCenter.includes('function comprehensiveStandby(date, scope, rows)') &&
+  officialPrintCenter.includes("standby:comprehensiveStandby(date,scope,rows)") &&
+  officialPrintCenter.includes('مراقبو الدور — تكليف مستقل عن الاحتياط') &&
+  officialPrintCenter.includes('class="cr-table reserve-table"') &&
+  officialPrintCenter.includes('صفحة '),
+  'The comprehensive report must use an independent committee/Grade 12 section, separate true reserve data from floor-monitor duties, and paginate the output');
+assert.ok(officialPrintCenter.includes("else if (kind === 'comprehensive') html = comprehensiveReportHtml(dates);") &&
+  officialPrintCenter.includes('data-official-preview-kind="comprehensive"') &&
+  officialPrintCenter.includes('data-official-print-kind="comprehensive"') &&
+  officialPrintCenter.includes("comprehensive: 'الكشف الشامل للجان والمراقبين (9–12)'"),
+  'The sixth official document must be available through its own preview and print actions');
 assert.ok(officialPrintCenter.includes('function hoursModel('),
   'Actual monitoring hours must use saved committee assignments');
 assert.ok(officialPrintCenter.includes('function summaryModel('),
@@ -1003,6 +1015,18 @@ assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
 assert.ok(oneDayHours.roster[0].id === 'print-t2' &&
   oneDayHours.roster[0].actualMinutes >= oneDayHours.roster[1].actualMinutes,
   'The actual-hours roster must be ordered from the highest total to the lowest');
+const combinedDayHours = printApi.hoursModel('combined',[printDate1]);
+assert.equal(combinedDayHours.roster.find(teacher => teacher.id === 'print-t1')?.actualDutyCount,1,
+  'Combined workload must count a teacher/date once even when the teacher has more than one period assignment');
+assert.ok(printApi.hoursHtml([printDate1]).includes('أيام المراقبة (تواريخ فريدة)'),
+  'The combined actual-hours report must expose the unique-date count beside the hours total');
+const comprehensiveDay = printApi.comprehensiveReportHtml([printDate1]);
+assert.ok(comprehensiveDay.includes('الكشف الشامل للجان والمراقبين') &&
+  comprehensiveDay.includes('معلم مراقب دور فعلي') &&
+  comprehensiveDay.includes('معلم احتياط قديم') &&
+  comprehensiveDay.includes('reserve-table') &&
+  comprehensiveDay.includes('مراقبو الدور — تكليف مستقل عن الاحتياط'),
+  'The comprehensive report must show actual floor monitors and the independent standby plan in distinct tables');
 const rankedHoursHtml = printApi.hoursHtml([printDate1]);
 assert.ok(rankedHoursHtml.includes('04:00'),
   'The hours report must print the exact 04:00 total for the teacher with three saved duties');
