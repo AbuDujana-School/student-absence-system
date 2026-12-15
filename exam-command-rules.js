@@ -409,6 +409,12 @@ function isTeacherPinnedAsStandbyOnDate(teacherId, date) {
   );
 }
 
+// Core allocation and its fairness refinements must respect only explicit manual
+// reserve pins for currently active periods, not the generated reserve pool.
+function isManuallyPinnedReserveForAllocation(teacherId, date) {
+  return isTeacherPinnedAsStandbyOnDate(teacherId, date);
+}
+
 function computeDailyStaffRequirement(committees) {
   const byDate = new Map();
   (committees || []).forEach(committee => {
