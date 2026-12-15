@@ -873,8 +873,10 @@ assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)')
   'Preview and direct printing must apply the daily signature approval gate to signature and comprehensive reports for every selected date');
 assert.ok(officialPrintCenter.includes('function durationMinutes(record)') &&
   officialPrintCenter.includes('function formatDuration(minutes)') &&
-  officialPrintCenter.includes('formatDuration(actual.reduce'),
-  'Supervision hours must be summed in exact minutes and formatted as HH:MM');
+  officialPrintCenter.includes('formatDuration(coreMinutes)') &&
+  officialPrintCenter.includes('formatDuration(grade12Minutes)') &&
+  officialPrintCenter.includes('formatDuration(coreMinutes + grade12Minutes)'),
+  'Core hours and paid Grade 12 hours must be summed in exact minutes and their equivalent total formatted as HH:MM');
 assert.ok(officialPrintCenter.includes("var schedulePeriodLabel = typeof getExamPeriodLabel === 'function'") &&
   officialPrintCenter.includes("'الفترة غير محددة في الجدول'"),
   'Auto-timed summary rows must use the schedule period label instead of guessing first or second period');
