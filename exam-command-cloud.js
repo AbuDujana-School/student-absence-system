@@ -386,12 +386,19 @@ function flushExamCloudSave() {
         examCloudPendingPayload = null;
         // The recovery remains downloadable; never retry it automatically over newer cloud state.
         if (recoveryPayload) {
-          examCloudLocalBackup = {
+          const backup = {
             cacheVersion: 1,
             baseRevision: examCloudRevision,
             savedAt: new Date().toISOString(),
             payload: recoveryPayload
           };
+          examCloudLocalBackup = backup;
+          // Persist the conflicted snapshot for reload/download recovery; never queue it again.
+          const localSaved = writeExamLocalCache(recoveryPayload, examCloudRevision);
+          preserveExamLocalBackup(backup);
+          if (!localSaved) {
+            setExamCloudStatus('تعارض نسخة • تعذر حفظ الاسترداد محلياً', 'bad');
+          }
           document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
         }
         attemptedSnapshot = null;
