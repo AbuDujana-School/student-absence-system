@@ -50,16 +50,29 @@
           const issues = [incomingIssue, outgoingIssue].filter(Boolean);
           const searchable = [otherTeacher.name, other.subject, other.grade, other.date, other.day, other.committeeLabel].join(' ').toLocaleLowerCase('ar');
           if (q && !searchable.includes(q)) return;
-          const currentDutyHours = Math.max(0, Number(current.hours) || 0);
-          const otherDutyHours = Math.max(0, Number(other.hours) || 0);
-          const outgoingHours = Math.max(0, Number(outgoing?.hours) || 0);
-          const incomingHours = Math.max(0, Number(incoming?.hours) || 0);
-          // Rank valid swaps by the actual workload spread after exchanging both
-          // duties, rather than by date/name. This is a recommendation only;
-          // final eligibility is recalculated again at commit time.
-          const outgoingAfterHours = Math.max(0, outgoingHours - currentDutyHours + otherDutyHours);
-          const incomingAfterHours = Math.max(0, incomingHours - otherDutyHours + currentDutyHours);
-          const resultingWorkloadGap = Math.abs(outgoingAfterHours - incomingAfterHours);
+          const currentStart = Number(current.startMin);
+          const currentEnd = Number(current.endMin);
+          const otherStart = Number(other.startMin);
+          const otherEnd = Number(other.endMin);
+          const currentDutyHours = Number.isFinite(currentStart) && Number.isFinite(currentEnd) && currentEnd > currentStart
+            ? (currentEnd - currentStart) / 60 : null;
+          const otherDutyHours = Number.isFinite(otherStart) && Number.isFinite(otherEnd) && otherEnd > otherStart
+            ? (otherEnd - otherStart) / 60 : null;
+          const outgoingHours = Number(outgoing?.hours);
+          const incomingHours = Number(incoming?.hours);
+          if (currentDutyHours === null || otherDutyHours === null ||
+              !Number.isFinite(outgoingHours) || !Number.isFinite(incomingHours)) {
+            issues.push('تعذر حساب نصاب الساعات الفعلي أو مدة أحد التكليفين من البيانات المسجلة؛ لا يمكن اعتماد ترتيب نصاب لهذا التبادل.');
+          }
+          // Use the exact scheduled duration of each exchanged duty and the
+          // actual recorded teacher totals. Missing source values disqualify the
+          // recommendation instead of being silently treated as zero.
+          const outgoingAfterHours = currentDutyHours === null || otherDutyHours === null || !Number.isFinite(outgoingHours)
+            ? null : Math.max(0, outgoingHours - currentDutyHours + otherDutyHours);
+          const incomingAfterHours = currentDutyHours === null || otherDutyHours === null || !Number.isFinite(incomingHours)
+            ? null : Math.max(0, incomingHours - otherDutyHours + currentDutyHours);
+          const resultingWorkloadGap = outgoingAfterHours === null || incomingAfterHours === null
+            ? Number.POSITIVE_INFINITY : Math.abs(outgoingAfterHours - incomingAfterHours);
           items.push({
             other, otherRole, otherTeacher, issues, ok: issues.length === 0,
             outgoingHours, incomingHours, outgoingAfterHours, incomingAfterHours,
@@ -79,7 +92,7 @@
           <div class="min-w-0 flex-1">
             <div class="font-extrabold text-slate-900 text-xs">${SecurityUtils.escapeHtml(item.otherTeacher.name)}</div>
             <div class="text-[10px] text-slate-600 mt-1">${SecurityUtils.escapeHtml(item.other.day)} ${SecurityUtils.escapeHtml(item.other.date)} • ${SecurityUtils.escapeHtml(item.other.start)}–${SecurityUtils.escapeHtml(item.other.end)} • ${SecurityUtils.escapeHtml(item.other.grade)} • ${SecurityUtils.escapeHtml(item.other.subject)}</div>
-            <div class="text-[10px] text-slate-600 mt-1">النصاب الحالي: ${item.outgoingHours.toFixed(2)} س / ${item.incomingHours.toFixed(2)} س • بعد التبادل: ${item.outgoingAfterHours.toFixed(2)} س / ${item.incomingAfterHours.toFixed(2)} س • الفارق: ${item.resultingWorkloadGap.toFixed(2)} س</div>
+            <div class="text-[10px] text-slate-600 mt-1">النصاب الحالي: ${Number.isFinite(item.outgoingHours) ? item.outgoingHours.toFixed(2) : 'غير متاح'} س / ${Number.isFinite(item.incomingHours) ? item.incomingHours.toFixed(2) : 'غير متاح'} س • بعد التبادل: ${Number.isFinite(item.outgoingAfterHours) ? item.outgoingAfterHours.toFixed(2) : 'غير محسوب'} س / ${Number.isFinite(item.incomingAfterHours) ? item.incomingAfterHours.toFixed(2) : 'غير محسوب'} س • الفارق: ${Number.isFinite(item.resultingWorkloadGap) ? item.resultingWorkloadGap.toFixed(2) : 'غير محسوب'} س</div>
             <div class="text-[10px] ${item.ok ? 'text-emerald-700' : 'text-rose-700'} font-bold mt-1">${item.ok ? 'مناسب للتبادل — مرتب حسب أقل فارق نصاب بعد التبادل' : '⛔ ' + SecurityUtils.escapeHtml(item.issues.join(' • '))}</div>
           </div>
           <button type="button" data-confirm-duty-exchange="${SecurityUtils.escapeHtml(item.other.uid)}" data-exchange-role="${item.otherRole}" ${item.ok ? '' : 'disabled'} class="${item.ok ? 'bg-sky-700 hover:bg-sky-800 text-white' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} rounded-lg px-3 py-2 text-[11px] font-extrabold shrink-0">تبادل التكليفين</button>
