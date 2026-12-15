@@ -65,6 +65,16 @@ begin
     raise exception 'Expected exactly one state_saved event, found %', v_count;
   end if;
 
+  if not exists (
+    select 1
+      from exam_control.audit_events
+     where event_type = 'state_saved'
+       and revision = 1
+       and details ->> 'schema_version' = '7'
+  ) then
+    raise exception 'The state_saved audit event must record schema version 7 and the committed revision';
+  end if;
+
   -- Optimistic revision conflicts must not create audit records.
   v_result := public.exam_control_save_state(0, v_payload, 'test-admin');
   if v_result ->> 'conflict' <> 'true' then
