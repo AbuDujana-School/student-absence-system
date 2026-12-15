@@ -378,7 +378,12 @@ function renderDashboard() {
   const totalT = state.teachers.omani.length + state.teachers.expat.length;
   const { peak, peakDate } = computePeakConcurrent(committees);
   const dailyRequirement = computeDailyStaffRequirement(committees);
-  const assigned = (state.assignments || []).filter(c => c.inv1 && c.inv2).length;
+  const assigned = committees.filter(committee => {
+    const required = getRequiredMonitorCount(committee);
+    if (!committee.inv1) return false;
+    if (required === 1) return !committee.inv2;
+    return !!committee.inv2 && String(committee.inv1.id) !== String(committee.inv2.id);
+  }).length;
   const pct = committees.length ? Math.round((assigned / committees.length) * 100) : 0;
 
   setCommandKpiNumber('cmd-kpi-teachers', totalT);
@@ -408,11 +413,11 @@ function renderDashboard() {
   if (state.isDemoMode) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: '⚠️ النظام يعمل حالياً ببيانات تجريبية — أدخل أسماء المعلمين الفعليين قبل الطباعة الرسمية.' });
   if (state.distributionDirty) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: '🔄 تم تعديل البيانات؛ اضغط «توزيع المراقبة» لتحديث النتائج.' });
   const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>
-    Number(item.committeeCount || 0) * 2
+    Number(item.minimumTeachers ?? item.requiredSeats ?? 0)
   ));
   if (totalT < minimumDailyMonitorStaff) {
     const peakInfo = dailyRequirement.details.find(item =>
-      Number(item.committeeCount || 0) * 2 === minimumDailyMonitorStaff
+      Number(item.minimumTeachers ?? item.requiredSeats ?? 0) === minimumDailyMonitorStaff
     );
     alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي لتغطية مقاعد مراقبي اللجان يوم ${peakInfo?.date || dailyRequirement.peakDate}: المطلوب ${minimumDailyMonitorStaff} مراقباً.` });
   }
