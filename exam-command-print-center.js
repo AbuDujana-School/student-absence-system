@@ -415,8 +415,14 @@
       var saved = assignments.get(x.uid);
       var one = resolveSavedPerson(saved,'inv1',maps);
       var two = resolveSavedPerson(saved,'inv2',maps);
-      return Object.assign({},x,{inv1Name:one?one.name:'',inv2Name:two?two.name:'',
-        inv1Key:personKey(one),inv2Key:personKey(two)});
+      var requiredMonitors = typeof getRequiredMonitorCount === 'function'
+        ? Number(getRequiredMonitorCount(x)) : 2;
+      return Object.assign({},x,{
+        inv1Name:one?one.name:'',
+        inv2Name:requiredMonitors === 1 ? 'غير مطلوب' : (two?two.name:''),
+        requiredMonitorCount:requiredMonitors,
+        inv1Key:personKey(one),inv2Key:personKey(two)
+      });
     });
     var floorMonitors = [], floorGroups = new Map();
     var scheduledOnDate = activeRecords(date).filter(function (record) { return record.date === date; });
