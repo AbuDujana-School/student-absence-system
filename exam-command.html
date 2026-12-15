@@ -3421,6 +3421,11 @@
 
     // Atomic Single-Committee Auto-Assign (only commits if BOTH invigilators are found!)
     function buildGrade12RebalancePlan(grade12Committee, requiredSeats) {
+      const hasFloorDutyOnPaidDate = teacherId =>
+        (state.floorMonitorAssignments || []).some(item =>
+          String(item.teacherId || '') === String(teacherId) &&
+          String(item.date || '') === String(grade12Committee.date || '')
+        );
       const fullStatsById = new Map((state.teacherStats || []).map(item => [String(item.id), item]));
       const reservedTeacherIds = new Set([
         String(grade12Committee.inv1?.id || ''),
@@ -3498,7 +3503,8 @@
             ConstraintValidator.isExcused(teacher, grade12Committee.date) ||
             ConstraintValidator.isSubjectConflict(teacher, grade12Committee) ||
             ConstraintValidator.isGradingReleaseDay(teacher, grade12Committee.date, state.releaseMap) ||
-            ConstraintValidator.isFloorMonitorConflict(teacher, grade12Committee)) continue;
+            ConstraintValidator.isFloorMonitorConflict(teacher, grade12Committee) ||
+            hasFloorDutyOnPaidDate(teacher.id)) continue;
 
         const coreSlots = (coreStat.slots || [])
           .filter(slot => !isGrade12CommitteeRecord(slot))
@@ -3604,7 +3610,8 @@
               ConstraintValidator.isExcused(teacher, c.date) ||
               ConstraintValidator.isSubjectConflict(teacher, c) ||
               ConstraintValidator.isGradingReleaseDay(teacher, c.date, state.releaseMap) ||
-              ConstraintValidator.isFloorMonitorConflict(teacher, c)) {
+              ConstraintValidator.isFloorMonitorConflict(teacher, c) ||
+              hasFloorDutyOnPaidDate(teacher.id)) {
             restoreDutyEditSnapshot(snapshot);
             showToast('تغيرت أهلية أحد المرشحين قبل الحفظ؛ أُلغي التعديل بالكامل.', 'warning');
             return;
