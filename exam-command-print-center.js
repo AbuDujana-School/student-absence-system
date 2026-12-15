@@ -373,22 +373,7 @@
       if (!duties.has(key)) duties.set(key,{grade9:false,grade10:false,grade11:new Set(),standby:false,floorMonitor:false});
       duties.get(key).floorMonitor = true;
     });
-    // Add only the actual saved 9–11 reserve records; do not infer reserve
-    // status from floor-monitor assignments or from unused teachers.
-    dates.forEach(function (date) {
-      var reserveEntries = comprehensiveStandby(date,'core',records.filter(function (record) {
-        return record.date === date;
-      }));
-      reserveEntries.forEach(function (entry) {
-        var person = maps.byId.get(String(entry.id || '')) ||
-          maps.byName.get(String(entry.name || '').replace(/\\s+/g,' '));
-        if (!person) return;
-        ensureRosterPerson(person);
-        var key = personKey(person) + '|' + date;
-        if (!duties.has(key)) duties.set(key,{grade9:false,grade10:false,grade11:new Set(),standby:false,floorMonitor:false});
-        duties.get(key).standby = true;
-      });
-    });
+    // Reserve names are printed in the independent reserve summary below; never add them as duty cells.
     return { roster:maps.people, dates:dates, duties:duties, doublePeriodDates:doublePeriodDates };
   }
   function matrixHtml(dateFilter) {
