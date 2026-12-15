@@ -40,7 +40,11 @@ function validGradingReleaseDecisions(value: unknown): boolean {
   });
 }
 
-function validFloorMonitorAssignments(value: unknown, teachers: Record<string, unknown>): boolean {
+function validFloorMonitorAssignments(
+  value: unknown,
+  teachers: Record<string, unknown>,
+  examSchedule: unknown[],
+): boolean {
   if (value === undefined) return true;
   if (!Array.isArray(value) || value.length > 2000) return false;
   const rosterIds = new Set<string>();
@@ -52,11 +56,19 @@ function validFloorMonitorAssignments(value: unknown, teachers: Record<string, u
       }
     }
   }
+  const scheduledPeriods = new Set<string>();
+  for (const exam of examSchedule) {
+    if (!isPlainObject(exam) || !validCalendarDate(exam.date)) continue;
+    const periodValue = exam.periodId ?? exam.periodNumber ?? exam.period;
+    if (periodValue === undefined || periodValue === null || String(periodValue).trim() === "") continue;
+    scheduledPeriods.add(String(exam.date) + "|" + String(periodValue));
+  }
   const seen = new Set<string>();
   return value.every(item => {
     if (!isPlainObject(item) || !validCalendarDate(item.date) ||
         typeof item.periodId !== "string" || !item.periodId.trim() || item.periodId.length > 64 ||
         typeof item.teacherId !== "string" || !rosterIds.has(item.teacherId)) return false;
+    if (!scheduledPeriods.has(item.date + "|" + item.periodId)) return false;
     const key = item.date + "|" + item.periodId + "|" + item.teacherId;
     if (seen.has(key)) return false;
     seen.add(key);
@@ -115,6 +127,6 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
   if (Array.isArray(value.assignments) && value.assignments.length > 5000) return false;
   if (!validGradingReleaseDecisions(value.gradingReleaseDecisions)) return false;
   if (!validMonitorCountByStageDate(value.monitorCountByStageDate)) return false;
-  if (!validFloorMonitorAssignments(value.floorMonitorAssignments, teachers)) return false;
+  if (!validFloorMonitorAssignments(value.floorMonitorAssignments, teachers, value.examSchedule)) return false;
   return true;
 }
