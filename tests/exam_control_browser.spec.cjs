@@ -9817,6 +9817,8 @@ test("standby is recommendation-only until the administrator manually selects an
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-auto-run").click();
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
   await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
   await page.locator("#edm-proposal-approve").click();
   await expect(page.locator("#modal-confirm")).toBeVisible();
