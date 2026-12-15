@@ -1533,10 +1533,11 @@ test("general administrator runs isolated exam reset actions from the module sec
       "duty-day-one_c1": { inv1Id: "duty-swap-teacher-1", inv2Id: "duty-swap-teacher-2" },
       "duty-day-two_c1": { inv1Id: "duty-swap-teacher-3", inv2Id: "duty-swap-teacher-4" }
     },
-    floorMonitorAssignments: [
-      { date: "2026/12/20", periodId: "1", teacherId: "duty-swap-teacher-5" },
-      { date: "2026/12/21", periodId: "1", teacherId: "duty-swap-teacher-6" }
-    ],
+    floorMonitorAssignments: [],
+    standbyManualByPeriod: {
+      "2026/12/20|1": ["duty-swap-teacher-5"],
+      "2026/12/21|1": ["duty-swap-teacher-6"]
+    },
     distributionDirty: false,
     distributionVersion: 1,
     lastDistributedAt: "2026-12-10T06:00:00.000Z"
