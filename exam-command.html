@@ -1576,7 +1576,7 @@
           if (splitAt <= 0 || !Array.isArray(ids)) return;
           const date = key.slice(0, splitAt).replace(/-/g, '/');
           const periodId = key.slice(splitAt + 1);
-          if (!/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(date) || !periodId) return;
+          if (!/^\d{4}\/\d{2}\/\d{2}$/.test(date) || !periodId) return;
           ids.forEach(value => {
             const teacherId = String(value || '');
             const recordKey = [date, periodId, teacherId].join('|');
