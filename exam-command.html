@@ -3598,7 +3598,7 @@
         const teacher = fullStatsById.get(String(coreStat.id));
         if (!teacher || reservedTeacherIds.has(String(teacher.id))) continue;
         if (!teacherCanMonitorExamStage(teacher, 'grade12') ||
-            isTeacherAssignedToAnyGrade12(teacher.id) ||
+            isTeacherAssignedToGrade12OnDate(teacher.id, grade12Committee.date) ||
             isCoreTeacherUnavailableOnDate(teacher, grade12Committee.date) ||
             ConstraintValidator.isExcused(teacher, grade12Committee.date) ||
             ConstraintValidator.isSubjectConflict(teacher, grade12Committee) ||
@@ -3707,7 +3707,7 @@
           );
           if (!teacher ||
               !teacherCanMonitorExamStage(teacher, 'grade12') ||
-              isTeacherAssignedToAnyGrade12(teacher.id) ||
+              isTeacherAssignedToGrade12OnDate(teacher.id, c.date) ||
               isCoreTeacherUnavailableOnDate(teacher, c.date) ||
               ConstraintValidator.isExcused(teacher, c.date) ||
               ConstraintValidator.isSubjectConflict(teacher, c) ||
