@@ -751,6 +751,12 @@ assert.ok(officialPrintCenter.includes("var frame = document.createElement('ifra
   officialPrintCenter.includes("frame.contentWindow.print()") &&
   officialPrintCenter.includes("size:A4 "),
   'Official PDFs must print from an isolated A4 document so legacy control-room cards and print-area content cannot leak into the output');
+assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
+  officialPrintCenter.includes("'<title>'+esc(documentTitle)+'</title>'") &&
+  officialPrintCenter.includes("'كشف توزيع المراقبين والاحتياط'") &&
+  officialPrintCenter.includes("'كشف التوقيع على المراقبة'") &&
+  officialPrintCenter.includes("'كشف ساعات المراقبة للمراقبين'"),
+  'Each isolated PDF document must use its own report heading as its suggested filename');
 assert.ok(!/root\\.print\\(\\)/.test(officialPrintCenter),
   'The official print center must never print the full control-room document');
 assert.ok(officialPrintCenter.includes('function timetableModel('),
