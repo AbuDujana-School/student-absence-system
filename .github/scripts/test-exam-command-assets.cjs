@@ -814,17 +814,20 @@ assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
 assert.ok(officialPrintCenter.includes('var dayHeaders = model.dates.map(function (date)') &&
-  officialPrintCenter.includes('class="day-group" colspan="4"') &&
-  officialPrintCenter.includes('class="stage-subhead">9</th><th class="stage-subhead">10</th>') &&
-  officialPrintCenter.includes('grade11-duty') &&
-  officialPrintCenter.includes('floorMonitor') &&
-  officialPrintCenter.includes('مراقب الدور') &&
-  officialPrintCenter.includes('height:11mm') &&
+  officialPrintCenter.includes('class="om-matrix-table"') &&
+  officialPrintCenter.includes('class="om-teacher-head">اسم المعلم') &&
+  officialPrintCenter.includes('لجان 12: ') &&
+  officialPrintCenter.includes('om-duty-subject') &&
+  officialPrintCenter.includes('om-floor-monitor') &&
+  officialPrintCenter.includes('width:31mm') &&
+  officialPrintCenter.includes('font-size:7.5pt') &&
+  officialPrintCenter.includes('background:#fff2b3') &&
+  officialPrintCenter.includes('writing-mode:vertical-rl') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
-  'The distribution matrix must render separate daily columns for grades 9, 10, 11 and the independently assigned floor monitor on A4 landscape');
+  'The all-grade duty matrix must use live assignments, grade 12 committees, yellow duty cells and compact vertical floor-monitor labels on A4 landscape');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
-  officialPrintCenter.includes(".op-table tr,#'+ROOT_ID+' .om-table tr"),
-  'The committee timetable must repeat its header and keep rows intact across printed pages');
+  officialPrintCenter.includes(".om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}"),
+  'The committee timetable and teacher matrix must repeat headers and keep rows intact across printed pages');
 assert.ok(officialPrintCenter.includes('function isAuthenticatedViewer()') &&
   officialPrintCenter.includes('|| isAuthenticatedViewer()'),
   'Authenticated read-only viewers must be able to open the shared print center');
@@ -927,33 +930,39 @@ const demoTeachers = [
   { id:'print-t2', name:'معلم اختبار ثان', subject:'الرياضيات' },
   { id:'print-t3', name:'معلم اختبار ثالث' },
   { id:'print-t4', name:'معلم احتياط قديم' },
-  { id:'print-t5', name:'معلم مراقب دور فعلي' }
+  { id:'print-t5', name:'معلم مراقب دور فعلي' },
+  { id:'print-g12-t1', name:'مراقب ثاني عشر أول' },
+  { id:'print-g12-t2', name:'مراقب ثاني عشر ثانٍ' }
 ];
 const demoStages = [
   { id:'grade9', label:'تاسع', committeeNumbers:[1] },
   { id:'grade10', label:'عاشر', committeeNumbers:[7] },
-  { id:'grade11', label:'حادي عشر', committeeNumbers:[15,16,17] }
+  { id:'grade11', label:'حادي عشر', committeeNumbers:[15,16,17] },
+  { id:'grade12', label:'ثاني عشر', committeeNumbers:[3] }
 ];
 const demoExams = [
   { id:'print-g9',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأربعاء',subject:'الرياضيات',start:'08:00',end:'09:30',periodId:'1' },
   { id:'print-g10',stageId:'grade10',grade:'عاشر',date:printDate1,day:'الأحد',subject:'اللغة العربية',start:'10:00',end:'11:00',periodId:'1' },
   { id:'print-g11-p1',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات المتقدمة',start:'12:00',end:'13:00',periodId:'1' },
   { id:'print-g11-p2',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات الأساسية',start:'14:00',end:'15:30',periodId:'2' },
-  { id:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1' }
+  { id:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1' },
+  { id:'print-g12',stageId:'grade12',grade:'ثاني عشر',date:printDate1,day:'الأحد',subject:'الفيزياء',start:'08:00',end:'10:00',periodId:'1' }
 ];
 const demoCommittees = [
   { uid:'print-g9_c1',examId:'print-g9',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأحد',subject:'الرياضيات',start:'08:00',end:'09:30',periodId:'1',committeeNum:1 },
   { uid:'print-g10_c7',examId:'print-g10',stageId:'grade10',grade:'عاشر',date:printDate1,day:'الأحد',subject:'اللغة العربية',start:'10:00',end:'11:00',periodId:'1',committeeNum:7 },
   { uid:'print-g11-p1_c15',examId:'print-g11-p1',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات المتقدمة',start:'12:00',end:'13:00',periodId:'1',committeeNum:15 },
   { uid:'print-g11-p2_c16',examId:'print-g11-p2',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات الأساسية',start:'14:00',end:'15:30',periodId:'2',committeeNum:16 },
-  { uid:'print-g11-single_c17',examId:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1',committeeNum:17 }
+  { uid:'print-g11-single_c17',examId:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1',committeeNum:17 },
+  { uid:'print-g12_c3',examId:'print-g12',stageId:'grade12',grade:'ثاني عشر',date:printDate1,day:'الأحد',subject:'الفيزياء',start:'08:00',end:'10:00',periodId:'1',committeeNum:3 }
 ];
 const demoAssignments = [
   { uid:'print-g9_c1',inv1:demoTeachers[0],inv2:demoTeachers[1] },
   { uid:'print-g10_c7',inv1:demoTeachers[0],inv2:demoTeachers[2] },
   { uid:'print-g11-p1_c15',inv1:demoTeachers[1],inv2:demoTeachers[2] },
   { uid:'print-g11-p2_c16',inv1:demoTeachers[1],inv2:demoTeachers[2] },
-  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:null }
+  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:null },
+  { uid:'print-g12_c3',inv1:demoTeachers[5],inv2:demoTeachers[6] }
 ];
 const demoState = {
   examStages:demoStages,
@@ -1017,10 +1026,12 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
-assert.ok(dayMatrixHtml.includes('x1') && dayMatrixHtml.includes('x2') && dayMatrixHtml.includes('مراقب الدور') &&
-  (dayMatrixHtml.match(/class="day-group"/g) || []).length === 1 &&
-  !dayMatrixHtml.includes('<th class="day-first">'),
-  'The distribution form must print one column per selected day with period marks and reserve labels in the day cell');
+assert.ok(dayMatrixHtml.includes('الفيزياء') && dayMatrixHtml.includes('3/12') &&
+  dayMatrixHtml.includes('لجان 12: 3') && dayMatrixHtml.includes('مراقب الدور') &&
+  dayMatrixHtml.includes('background:#fff2b3') &&
+  (dayMatrixHtml.match(/class="day-head"/g) || []).length === 1 &&
+  !dayMatrixHtml.includes('احتياط'),
+  'The daily matrix must show the actual Grade 12 subject and committee, one selected day, yellow duty cells and only the floor-monitor label');
 assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
   'Weekday labels must be derived from the actual date rather than stale stored weekday text');
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
