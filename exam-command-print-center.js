@@ -1196,6 +1196,28 @@
       !document.body.classList.contains('exam-access-denied');
   }
 
+  function accessGate(kind) {
+    var authenticatedViewer = isAuthenticatedViewer();
+    if (typeof state === 'undefined' || !state ||
+        ((typeof examCloudAccess === 'undefined' || !examCloudAccess) && !authenticatedViewer)) {
+      return { ok:false, message:'لم تكتمل مصادقة الكنترول. افتح قسم الاختبارات بعد تسجيل الدخول.' };
+    }
+    if (document.body.classList.contains('exam-booting') || document.body.classList.contains('exam-access-denied')) {
+      return { ok:false, message:'لا يمكن الطباعة قبل اكتمال التحقق من صلاحية عرض الاختبارات.' };
+    }
+    if (typeof EXAM_CONTROL_IS_PREVIEW !== 'undefined' && EXAM_CONTROL_IS_PREVIEW) {
+      return { ok:false, message:'الطباعة الرسمية غير متاحة من المعاينة المعزولة.' };
+    }
+    if (state.isDemoMode === true) return { ok:false, message:'البيانات في الوضع التجريبي؛ أوقفنا المستندات الرسمية.' };
+    if (typeof examCloudRevision !== 'undefined' && Number(examCloudRevision) <= 0 &&
+        !(typeof examCloudPendingPayload !== 'undefined' && !!examCloudPendingPayload)) {
+      return { ok:false, message:'لا توجد نسخة بيانات كنترول محفوظة على الخادم أو نسخة محلية معلّقة للحفظ. لن نطبع الجدول الافتراضي كأنه بيانات رسمية.' };
+    }
+    // Readiness and synchronization never block official output. The sheets always
+    // reflect the live in-memory schedule, assignments and reserve records as loaded.
+    return { ok:true, message:'' };
+  }
+
   function handleViewerPrintClick(event) {
     if (event && event.__examPrintCenterHandled) return;
     if (event) event.__examPrintCenterHandled = true;
