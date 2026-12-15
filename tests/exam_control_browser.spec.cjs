@@ -1024,9 +1024,9 @@ test("general system administrator edits Grade 11 participation through the four
   await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(2);
   const saveCalls = calls.filter((call) => call.action === "save_state");
   const saveCall = saveCalls[1];
-  expect(saveCalls[0].payload.schemaVersion).toBe(6); // Safe one-time v5 -> v6 schedule migration.
+  expect(saveCalls[0].payload.schemaVersion).toBe(7); // Safe one-time legacy v5 -> current v7 schedule migration.
   expect(saveCall.expected_revision).toBe(5);
-  expect(saveCall.payload.schemaVersion).toBe(6);
+  expect(saveCall.payload.schemaVersion).toBe(7);
   expect(saveCall.payload.examSchedule).toHaveLength(29);
   expect(saveCall.payload.examSchedule.map((exam) => exam.id)).toContain("g11_13");
   expect(saveCall.payload.g11ClassSettings[firstGrade11ExamId]["15"].status).toBe("none");
@@ -6630,7 +6630,7 @@ test("automatic allocation stays preview-only until system administrator approva
   expect(approved.version).toBe(1);
 });
 
-test("monitor can be replaced by the standby teacher and the outgoing monitor becomes the reserved standby", async ({ page }) => {
+test("monitor replacement uses every live eligible teacher rather than the legacy standby list", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
@@ -6651,24 +6651,37 @@ test("monitor can be replaced by the standby teacher and the outgoing monitor be
   await page.locator("#stage-exams-grid [data-open-committee]").first().click();
   await expect(page.locator("#modal-committee")).toBeVisible();
   await expect(page.locator("#modal-comm-inv1-reason")).toContainText("مؤشرات التكليف");
-  await expect(page.locator("#modal-comm-inv1-reason")).toContainText("التخصص متوافق مع اللجنة");
-  await expect(page.locator("#modal-comm-inv2-reason")).toContainText("متوسط");
   await page.locator('#modal-committee [data-comm-pick="1"]').click();
   await expect(page.locator("#modal-swap")).toBeVisible();
-  const basicStandbyCandidate = page.locator("#modal-swap-list > div")
-    .filter({ hasText: "احتياط أساسي" })
-    .locator("[data-confirm-swap]:not([disabled])")
-    .first();
-  await expect(basicStandbyCandidate).toBeEnabled();
-  await basicStandbyCandidate.click();
 
-  await expect.poll(() => calls.some(call =>
-    call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) &&
-    call.payload.assignments.some(item => item.uid === "duty-day-one_c1" && item.inv1Id !== outgoingId) &&
-    Array.isArray(call.payload.standbyManualByPeriod?.["2026/12/20|1"]) &&
-    call.payload.standbyManualByPeriod["2026/12/20|1"].includes(outgoingId)
-  ), { timeout: 15000 }).toBe(true);
+  const candidateId = await page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const legacyPeriod = state.standbyByPeriod?.[getExamPeriodKey(committee)];
+    const legacyIds = new Set([
+      ...(legacyPeriod?.teachers || []).map(item => String(item.id)),
+      ...(legacyPeriod?.additionalTeachers || []).map(item => String(item.id))
+    ]);
+    return getMonitorReplacementCandidates(committee, 1)
+      .find(item => item.ok && !legacyIds.has(String(item.t.id)))?.t.id || null;
+  });
+  expect(candidateId, "the fixture must include at least one eligible teacher outside the legacy reserve list").toBeTruthy();
+  const candidateButton = page.locator(`#modal-swap-list [data-confirm-swap="${candidateId}"]`);
+  await expect(candidateButton).toBeEnabled();
+  await candidateButton.click();
+
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+      Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+    ).at(-1)?.payload;
+    const first = saved?.assignments.find(item => item.uid === "duty-day-one_c1");
+    return first?.inv1Id === candidateId;
+  }, { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ).at(-1).payload;
+  expect(saved.assignments.find(item => item.uid === "duty-day-one_c1").inv1Id).not.toBe(outgoingId);
+  expect(saved.standbyManualByPeriod?.["2026/12/20|1"] || []).toEqual([]);
 });
 
 test("two monitors can exchange their assignments across different days atomically", async ({ page }) => {
@@ -6832,13 +6845,16 @@ test("browser payload schema version matches the exam-control Edge Function cont
     "utf8"
   );
 
-  // The browser fixture intentionally exercises legacy v5 hydration;
-  // the page serializer upgrades it before every cloud save, and the server accepts v6 only.
+  // Legacy v5/v6 snapshots remain readable, while every new serialized cloud write uses v7.
   const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+  const cloudModule = fs.readFileSync(path.join(REPO_ROOT, "exam-command-cloud.js"), "utf8");
   expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(5);
-  expect(examPage).toMatch(/serialize\(\)\s*\{[\s\S]*?schemaVersion:\s*6/);
+  expect(examPage).toMatch(/serialize\(\)\s*\{[\s\S]*?schemaVersion:\s*7/);
+  expect(examPage).toMatch(/!\[5, 6, 7\]\.includes\(Number\(parsed\.schemaVersion\)\)/);
+  expect(cloudModule).toContain("[5, 6, 7].includes(parsed.payload?.schemaVersion)");
+  expect(cloudModule).toContain("Number(cloud.payload.schemaVersion) < 7");
   expect(edgeFunction).toContain('from "./payload-validation.ts"');
-  expect(payloadValidator).toMatch(/value\.schemaVersion\s*!==\s*6/);
+  expect(payloadValidator).toMatch(/value\.schemaVersion\s*!==\s*7/);
   expect(payloadValidator).toContain('rawStage.id !== "grade12"');
   expect(payloadValidator).toContain('stage.committeeNumbers.length === 0');
 });
@@ -6902,7 +6918,7 @@ test("revision conflict preserves a downloadable local recovery snapshot and nev
   await expect(page.locator("#btn-exam-download-local-recovery")).toBeVisible();
 
   const localRecovery = await page.evaluate(() => JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"));
-  expect(localRecovery?.payload?.schemaVersion).toBe(6);
+  expect(localRecovery?.payload?.schemaVersion).toBe(7);
   expect(localRecovery?.baseRevision).toBe(4);
 
   await page.waitForTimeout(1100);
@@ -7105,7 +7121,7 @@ test("failed cloud save is retained and retried with the same revision when the 
   const firstSave = calls.find(call => call.action === "save_state");
   expect(firstSave).toBeTruthy();
   expect(firstSave.expected_revision).toBe(4);
-  expect(firstSave.payload.schemaVersion).toBe(6);
+  expect(firstSave.payload.schemaVersion).toBe(7);
 
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
 
