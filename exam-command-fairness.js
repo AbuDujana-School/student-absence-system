@@ -30,7 +30,8 @@ function computeFairnessMetrics(stats, committees, validation) {
   // the schedule's indivisible hour unit and this retained roster size.
   const hourUnits = committees.map(c => Math.round((Number(c.hours) || 0) * 100)).filter(value => value > 0);
   const hourQuantumUnits = hourUnits.reduce((gcd, value) => gcdInteger(gcd, value), 0) || 50;
-  const totalMonitorHourUnits = hourUnits.reduce((sum, value) => sum + value, 0) * 2;
+  const totalMonitorHourUnits = committees.reduce((sum, committee) =>
+    sum + Math.round((Number(committee.hours) || 0) * 100) * getRequiredMonitorCount(committee), 0);
   const idealHoursSpread = totalMonitorHourUnits % (stats.length * hourQuantumUnits) === 0
     ? 0 : hourQuantumUnits / 100;
   const excessHoursSpread = Math.max(0, maxDiffH - idealHoursSpread);

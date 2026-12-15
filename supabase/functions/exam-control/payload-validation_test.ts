@@ -19,7 +19,7 @@ type ExamPayloadFixture = {
 
 function basePayload(): ExamPayloadFixture {
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     examSchedule: [],
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1] },
@@ -32,8 +32,44 @@ function basePayload(): ExamPayloadFixture {
   };
 }
 
-Deno.test("accepts the intentionally unconfigured Grade 12 stage", () => {
-  assert(validExamPayload(basePayload()), "A zero-section Grade 12 stage must be accepted before school configuration.");
+Deno.test("accepts schema v7 and the intentionally unconfigured Grade 12 stage", () => {
+  assert(validExamPayload(basePayload()), "A schema v7 zero-section Grade 12 stage must be accepted before school configuration.");
+});
+
+Deno.test("accepts valid per-stage and per-date monitor seat policies", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade10|2026/12/21": 2,
+    "grade11|2026/12/22": 1,
+  };
+  assert(validExamPayload(payload), "Only explicit one-or-two seat decisions for valid dates should be accepted.");
+});
+
+Deno.test("rejects invalid monitor seat counts and malformed dates", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.monitorCountByStageDate = { "grade9|2026/12/20": 3 };
+  assert(!validExamPayload(payload), "A committee may require one or two monitors only.");
+  payload.monitorCountByStageDate = { "grade9|2026/02/31": 1 };
+  assert(!validExamPayload(payload), "Seat policies must use real calendar dates.");
+  payload.monitorCountByStageDate = { "grade9|2026/12/20": "1" };
+  assert(!validExamPayload(payload), "Seat counts must be numeric values, not numeric strings.");
+});
+
+Deno.test("rejects malformed seat policy keys and oversized maps", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.monitorCountByStageDate = { "grade 9|2026/12/20": 1 };
+  assert(!validExamPayload(payload), "Stage identifiers must use the stable key format.");
+  payload.monitorCountByStageDate = Object.fromEntries(
+    Array.from({ length: 2501 }, (_, index) => ["grade9|2026/12/" + String(index + 1).padStart(2, "0"), 1])
+  );
+  assert(!validExamPayload(payload), "Seat policy maps must remain bounded.");
+});
+
+Deno.test("rejects v6 writes while the client retains the v6 read and migration path", () => {
+  const payload = basePayload();
+  payload.schemaVersion = 6;
+  assert(!validExamPayload(payload), "New cloud writes must use schema v7; v6 compatibility is read-only.");
 });
 
 Deno.test("rejects zero sections for every stage except Grade 12", () => {
@@ -123,4 +159,78 @@ Deno.test("rejects extra fields in explicit no-release decisions", () => {
     '["grade9","math-exam","الرياضيات","math"]': { status: "none", date: "2026/12/21" },
   };
   assert(!validExamPayload(payload), "A no-release choice must not carry a hidden date.");
+});
+
+
+Deno.test("accepts independent floor-monitor assignments for registered teachers and scheduled periods", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.teachers.omani = [{ id: "floor-teacher-1", name: "مراقب الدور" }];
+  payload.examSchedule = [{
+    id: "g9-floor-duty-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    subject: "الرياضيات",
+    date: "2026/12/20",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+  }];
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: "floor-teacher-1",
+  }];
+  assert(validExamPayload(payload), "A floor-monitor assignment must be stored separately when it references a teacher in the directory.");
+});
+
+Deno.test("rejects invalid floor-monitor teachers, dates, periods and duplicate assignments", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.teachers.expat = [{ id: "floor-teacher-1", name: "مراقب الدور" }];
+  payload.examSchedule = [{
+    id: "g9-floor-duty-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    subject: "الرياضيات",
+    date: "2026/12/20",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+  }];
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: "unknown-teacher",
+  }];
+  assert(!validExamPayload(payload), "A floor-monitor assignment cannot reference a teacher outside the directory.");
+
+  payload.floorMonitorAssignments = [{
+    date: "2026/02/31",
+    periodId: "1",
+    teacherId: "floor-teacher-1",
+  }];
+  assert(!validExamPayload(payload), "A floor-monitor assignment must use a real calendar date.");
+
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "2",
+    teacherId: "floor-teacher-1",
+  }];
+  assert(!validExamPayload(payload), "A floor-monitor assignment must reference a period present in the actual exam schedule.");
+
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: " ",
+    teacherId: "floor-teacher-1",
+  }];
+  assert(!validExamPayload(payload), "A floor-monitor assignment must identify a period.");
+
+  payload.floorMonitorAssignments = [
+    { date: "2026/12/20", periodId: "1", teacherId: "floor-teacher-1" },
+    { date: "2026/12/20", periodId: "1", teacherId: "floor-teacher-1" },
+  ];
+  assert(!validExamPayload(payload), "The same teacher must not be duplicated for the same floor-monitor period.");
 });

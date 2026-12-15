@@ -11,6 +11,16 @@ function validCalendarDate(value: unknown): value is string {
     parsed.getUTCDate() === day;
 }
 
+function validMonitorCountByStageDate(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isPlainObject(value) || Object.keys(value).length > 2500) return false;
+  return Object.entries(value).every(([key, count]) => {
+    if (!/^[-A-Za-z0-9_]{1,128}\|\d{4}\/\d{2}\/\d{2}$/.test(key) ||
+        (count !== 1 && count !== 2) || !validCalendarDate(key.split("|")[1])) return false;
+    return true;
+  });
+}
+
 function validGradingReleaseDecisions(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isPlainObject(value)) return false;
@@ -30,8 +40,44 @@ function validGradingReleaseDecisions(value: unknown): boolean {
   });
 }
 
+function validFloorMonitorAssignments(
+  value: unknown,
+  teachers: Record<string, unknown>,
+  examSchedule: unknown[],
+): boolean {
+  if (value === undefined) return true;
+  if (!Array.isArray(value) || value.length > 2000) return false;
+  const rosterIds = new Set<string>();
+  for (const list of [teachers.omani, teachers.expat]) {
+    if (!Array.isArray(list)) return false;
+    for (const teacher of list) {
+      if (isPlainObject(teacher) && typeof teacher.id === "string" && teacher.id.trim()) {
+        rosterIds.add(teacher.id);
+      }
+    }
+  }
+  const scheduledPeriods = new Set<string>();
+  for (const exam of examSchedule) {
+    if (!isPlainObject(exam) || !validCalendarDate(exam.date)) continue;
+    const periodValue = exam.periodId ?? exam.periodNumber ?? exam.period;
+    if (periodValue === undefined || periodValue === null || String(periodValue).trim() === "") continue;
+    scheduledPeriods.add(String(exam.date) + "|" + String(periodValue));
+  }
+  const seen = new Set<string>();
+  return value.every(item => {
+    if (!isPlainObject(item) || !validCalendarDate(item.date) ||
+        typeof item.periodId !== "string" || !item.periodId.trim() || item.periodId.length > 64 ||
+        typeof item.teacherId !== "string" || !rosterIds.has(item.teacherId)) return false;
+    if (!scheduledPeriods.has(item.date + "|" + item.periodId)) return false;
+    const key = item.date + "|" + item.periodId + "|" + item.teacherId;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function validExamPayload(value: unknown): value is Record<string, unknown> {
-  if (!isPlainObject(value) || value.schemaVersion !== 6) return false;
+  if (!isPlainObject(value) || value.schemaVersion !== 7) return false;
   if (!Array.isArray(value.examSchedule) || value.examSchedule.length > 1000) return false;
   if (!Array.isArray(value.examStages) || value.examStages.length < 1 || value.examStages.length > 100) return false;
 
@@ -80,5 +126,7 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
   if (value.assignments !== null && value.assignments !== undefined && !Array.isArray(value.assignments)) return false;
   if (Array.isArray(value.assignments) && value.assignments.length > 5000) return false;
   if (!validGradingReleaseDecisions(value.gradingReleaseDecisions)) return false;
+  if (!validMonitorCountByStageDate(value.monitorCountByStageDate)) return false;
+  if (!validFloorMonitorAssignments(value.floorMonitorAssignments, teachers, value.examSchedule)) return false;
   return true;
 }
