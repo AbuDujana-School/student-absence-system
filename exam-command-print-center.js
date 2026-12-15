@@ -576,8 +576,9 @@
 
   function hoursModel(scope, dateFilter) {
     var grade12Scope = scope === 'grade12';
+    var combinedScope = scope === 'combined';
     var records = activeRecords(dateFilter).filter(function (item) {
-      return grade12Scope ? item.stageId === 'grade12'
+      return combinedScope ? true : grade12Scope ? item.stageId === 'grade12'
         : ['grade9','grade10','grade11'].includes(item.stageId);
     });
     // Resolve every assignment against the complete directory so teacher IDs remain stable,
@@ -645,7 +646,7 @@
         return ['grade9','grade10','grade11'].includes(record.stageId);
       });
       var hasGrade12 = periodRecords.some(function (record) { return record.stageId === 'grade12'; });
-      var inScope = grade12Scope ? (hasGrade12 && !hasCore) : hasCore;
+      var inScope = combinedScope ? (hasCore || hasGrade12) : grade12Scope ? (hasGrade12 && !hasCore) : hasCore;
       if (!inScope) return;
       var person = maps.byId.get(String(assignment.teacherId || ''));
       if (!person) return;
@@ -674,14 +675,13 @@
         Number(a.order || 0)-Number(b.order || 0) ||
         a.name.localeCompare(b.name,'ar');
     });
-    return {scope:grade12Scope ? 'grade12' : 'core',roster:roster,dates:dates,duties:duties};
+    return {scope:combinedScope ? 'combined' : grade12Scope ? 'grade12' : 'core',roster:roster,dates:dates,duties:duties};
   }
 
   function hoursHtml(dateFilter) {
-    var core = hoursModel('core',dateFilter);
-    var grade12 = hoursModel('grade12',dateFilter);
+    var combined = hoursModel('combined',dateFilter);
     var teacherCount = teacherRoster(false).length;
-    if (!core.dates.length && !grade12.dates.length) return '';
+    if (!combined.dates.length) return '';
 
     function pageHtml(model,title) {
       if (!model.dates.length || !model.roster.length) return '';
@@ -724,6 +724,7 @@
             '</td><td class="oh-teacher"><strong class="oh-teacher-name">' + esc(teacher.name) +
             '</strong><small class="oh-specialty">' + esc(teacher.specialty || teacherSpecialty(teacher)) +
             '</small></td>' + cells +
+            '<td class="oh-days">' + actual.length + '</td>' +
             '<td class="oh-total">' + esc(total) + '</td></tr>';
         }).join('');
 
@@ -733,18 +734,14 @@
           title,termLabel(),
           'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())
         ) + '<table class="oh-table"><thead><tr><th class="oh-index-head">م</th><th class="oh-teacher-head">اسم المعلم</th>' +
-          headers + '<th class="oh-total-head">إجمالي الساعات</th></tr></thead><tbody>' +
+          headers + '<th class="oh-days-head">أيام المراقبة (تواريخ فريدة)</th><th class="oh-total-head">إجمالي الساعات</th></tr></thead><tbody>' +
           rows + '</tbody></table><div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
           '<div>رئيس لجنة الكنترول: ........................................</div>' +
           '<div>اعتماد مدير المدرسة: ........................................</div></div></section>';
       }).join('');
     }
 
-    var html = pageHtml(core,'كشف رصد ساعات المراقبة الفعلية للمعلمين');
-    if (grade12.dates.length && grade12.roster.length) {
-      html += pageHtml(grade12,'كشف رصد ساعات المراقبة الفعلية للمعلمين — الصف الثاني عشر (مستقل)');
-    }
-    return html;
+    return pageHtml(combined,'كشف رصد ساعات المراقبة الفعلية لجميع المراحل');
   }
 
   function summaryModel(dateFilter) {
