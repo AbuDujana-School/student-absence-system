@@ -262,33 +262,35 @@
   function renderSeatPolicies(date, list) {
     const target = byId('edm-seat-policy-list');
     if (!target) return;
-    const stages = new Map();
+    // Seat-count controls are intentionally exposed only for Grades 9 and 10.
+    // Grades 11 and 12 retain their existing two-monitor policy.
+    const configurableStages = new Map();
     (list || []).forEach(committee => {
       const stageId = String(committee.stageId || committee.grade || '');
-      if (!stages.has(stageId)) {
-        const stage = (state.examStages || []).find(item => String(item.id) === stageId);
-        stages.set(stageId, {
-          stageId,
-          label: String(stage?.label || committee.grade || stageId),
-          required: getRequiredMonitorCount(committee)
-        });
-      }
+      if (!['grade9', 'grade10'].includes(stageId) || configurableStages.has(stageId)) return;
+      const stage = (state.examStages || []).find(item => String(item.id) === stageId);
+      configurableStages.set(stageId, {
+        stageId,
+        label: String(stage?.label || committee.grade || stageId),
+        required: getRequiredMonitorCount(committee)
+      });
     });
-    if (!stages.size) {
-      target.innerHTML = '<p class="edm-policy-hint">لا توجد مراحل نشطة لهذا التاريخ.</p>';
+    if (!configurableStages.size) {
+      target.innerHTML = '<p class="edm-policy-hint">لا توجد اختبارات للتاسع أو العاشر في هذا التاريخ.</p>';
       return;
     }
     const disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || !!activeProposal() || saving;
-    target.innerHTML = [...stages.values()].map(item =>
+    target.innerHTML = [...configurableStages.values()].map(item =>
       '<label class="edm-seat-policy-row"><span><strong>' + esc(item.label) +
-      '</strong><small>عدد المقاعد المطلوبة لكل لجنة في هذا التاريخ</small></span>' +
-      '<select data-edm-seat-count="true" data-edm-stage-id="' + esc(item.stageId) +
+      '</strong><small>عدد المراقبين لكل لجنة في هذا اليوم</small></span>' +
+      '<select aria-label="عدد مراقبي ' + esc(item.label) + ' يوم ' + esc(date) +
+      '" data-edm-seat-count="true" data-edm-stage-id="' + esc(item.stageId) +
       '" data-edm-date="' + esc(date) + '"' + (disabled ? ' disabled' : '') + '>' +
       '<option value="1"' + (item.required === 1 ? ' selected' : '') + '>مراقب واحد</option>' +
       '<option value="2"' + (item.required === 2 ? ' selected' : '') + '>مراقبان</option>' +
       '</select></label>'
     ).join('') +
-    '<p class="edm-policy-hint">الإعداد الافتراضي مراقبان. أي تغيير يطبّق على لجان المرحلة في التاريخ المحدد فقط، ويُحفظ مع نسخة الكنترول.</p>';
+    '<p class="edm-policy-hint">يحدد مدير النظام عدد المراقبين لكل لجنة في التاسع والعاشر بشكل مستقل لكل تاريخ. لا يغيّر هذا الإعداد لجان الحادي عشر أو الثاني عشر.</p>';
   }
 
   function floorMonitorConflict(teacherId, date, periodId, targetGroup, dayRecords, allGroups) {
