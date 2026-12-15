@@ -26,6 +26,7 @@ on:
       - 'sw.js'
       - '.github/scripts/test-exam-committees-view.cjs'
       - '.github/scripts/test-exam-command-assets.cjs'
+      - '.github/scripts/test-sw-navigation.cjs'
       - '.github/workflows/exam-committees-regression.yml'
   push:
     branches: ['feature/exam-teacher-directory-redesign']
