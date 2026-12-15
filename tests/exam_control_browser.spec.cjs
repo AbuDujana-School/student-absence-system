@@ -4448,6 +4448,104 @@ test("standby selection prefers subject teachers while keeping them out of their
 });
 
 
+test("Grade 12 paid duties are excluded from Grades 9-11 fairness and workload reports", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const teacher = (id, name, nat, stageIds, grade12Only = false) => ({
+      id, name, nat, subject: "عام", directoryGroup: "general", stageIds,
+      grade12Only, excludedDates: [], standbyDates: [], standbyPeriods: []
+    });
+    const first = teacher("fair-core-1", "معلم أساسي أول", "عماني", ["grade9"]);
+    const second = teacher("fair-core-2", "معلم أساسي ثانٍ", "وافد", ["grade9"]);
+    const third = teacher("fair-core-3", "معلم أساسي ثالث", "عماني", ["grade9"]);
+    const paidOne = teacher("fair-paid-1", "معلم الثاني عشر المدفوع 1", "عماني", ["grade12"], true);
+    const paidTwo = teacher("fair-paid-2", "معلم الثاني عشر المدفوع 2", "وافد", ["grade12"], true);
+
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ];
+    state.examSchedule = [
+      { id: "fair-core-day-1", stageId: "grade9", grade: "تاسع", subject: "الرياضيات",
+        date: "2026/12/20", day: "الأحد", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, periodId: "1", hours: 2, subjKeys: ["الرياضيات"] },
+      { id: "fair-core-day-2", stageId: "grade9", grade: "تاسع", subject: "اللغة العربية",
+        date: "2026/12/21", day: "الاثنين", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, periodId: "1", hours: 2, subjKeys: ["اللغة العربية"] },
+      { id: "fair-paid-day", stageId: "grade12", grade: "ثاني عشر", subject: "اللغة الإنجليزية",
+        date: "2026/12/22", day: "الثلاثاء", start: "08:00", end: "18:00",
+        startMin: 480, endMin: 1080, periodId: "1", hours: 10, subjKeys: ["اللغة الإنجليزية"] }
+    ];
+    state.teachers = { omani: [first, third, paidOne], expat: [second, paidTwo] };
+    state.grade12DedicatedTeacherIds = ["fair-paid-1", "fair-paid-2"];
+    state.gradingReleasePolicy = { ...(state.gradingReleasePolicy || {}), allowGrade12TeachersInCore: false };
+    state.monitorCountByStageDate = {};
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.standbyManualByPeriod = {};
+    state.gradingReleaseDecisions = {};
+    state.assignments = [
+      {
+        uid: "fair-core-day-1_c1", examId: "fair-core-day-1", stageId: "grade9",
+        grade: "تاسع", day: "الأحد", date: "2026/12/20", periodId: "1",
+        subject: "الرياضيات", subjKeys: ["الرياضيات"], start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, committeeNum: 1, committeeLabel: "لجنة رقم 1",
+        inv1: { id: first.id, name: first.name, nat: first.nat, subject: first.subject },
+        inv2: { id: second.id, name: second.name, nat: second.nat, subject: second.subject }
+      },
+      {
+        uid: "fair-core-day-2_c1", examId: "fair-core-day-2", stageId: "grade9",
+        grade: "تاسع", day: "الاثنين", date: "2026/12/21", periodId: "1",
+        subject: "اللغة العربية", subjKeys: ["اللغة العربية"], start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, committeeNum: 1, committeeLabel: "لجنة رقم 1",
+        inv1: { id: first.id, name: first.name, nat: first.nat, subject: first.subject },
+        inv2: { id: third.id, name: third.name, nat: third.nat, subject: third.subject }
+      },
+      {
+        uid: "fair-paid-day_c22", examId: "fair-paid-day", stageId: "grade12",
+        grade: "ثاني عشر", day: "الثلاثاء", date: "2026/12/22", periodId: "1",
+        subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"], start: "08:00", end: "18:00",
+        startMin: 480, endMin: 1080, hours: 10, committeeNum: 22, committeeLabel: "لجنة رقم 22",
+        inv1: { id: paidOne.id, name: paidOne.name, nat: paidOne.nat, subject: paidOne.subject },
+        inv2: { id: paidTwo.id, name: paidTwo.name, nat: paidTwo.nat, subject: paidTwo.subject }
+      }
+    ];
+    state.distributionDirty = false;
+    state.auditLog = [];
+    recomputeDerivedState();
+    renderResults();
+
+    return {
+      allCommitteeCount: state.assignments.length,
+      coreCommitteeCount: getCoreDistributionCommittees(state.assignments).length,
+      coreTeacherNames: state.coreTeacherStats.map(item => item.name).sort(),
+      allTeacherHours: Object.fromEntries(state.teacherStats.map(item => [item.id, item.hours])),
+      coreTeacherHours: Object.fromEntries(state.coreTeacherStats.map(item => [item.id, item.hours])),
+      coreFairnessMetrics: state.coreFairnessMetrics,
+      displayedTotal: document.getElementById("stat-total-summary").textContent,
+      displayedNames: [
+        ...document.querySelectorAll("#results-top-hours, #results-bottom-hours, #results-top-days, #results-bottom-days")
+      ].map(node => node.textContent).join(" "),
+      tableText: document.getElementById("tbody-committees").textContent,
+      validation: state.coreLastValidation
+    };
+  });
+
+  expect(result.allCommitteeCount).toBe(3);
+  expect(result.coreCommitteeCount).toBe(2);
+  expect(result.coreTeacherNames).toEqual(["معلم أساسي أول", "معلم أساسي ثالث", "معلم أساسي ثانٍ"].sort());
+  expect(result.allTeacherHours["fair-paid-1"]).toBe(10);
+  expect(result.coreTeacherHours["fair-paid-1"]).toBeUndefined();
+  expect(result.coreFairnessMetrics.hoursVariance).toBeGreaterThanOrEqual(0);
+  expect(result.displayedTotal).toContain("2 لجنة");
+  expect(result.displayedTotal).toContain("4 ساعة");
+  expect(result.displayedNames).not.toContain("الثاني عشر المدفوع");
+  expect(result.tableText).not.toContain("ثاني عشر");
+  expect(result.validation.violations).toEqual([]);
+});
+
 test("Grade 12 paid monitoring is one committee per teacher across dates and keeps the shared roster available", async ({ page }) => {
   const teachers = [
     { id: "g12-once-1", name: "مراقب مدفوع أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
