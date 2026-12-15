@@ -3464,12 +3464,19 @@
       document.getElementById('modal-committee').classList.remove('hidden');
     }
 
-    // Shared helper: visible to both the plan builder and its final atomic recheck.
+    // Shared helper: only an assignment tied to a currently active period
+    // consumes the teacher's Grade 12 paid-day availability. Orphaned records
+    // remain saved for manager review and must not silently block a new duty.
     const hasFloorDutyOnPaidDate = (teacherId, date) => {
       const targetDate = normalizeExamDutyDate(date);
-      return !!targetDate && (state.floorMonitorAssignments || []).some(item =>
+      if (!targetDate) return false;
+      const activePeriodKeys = new Set(getExamPeriodGroups(getActiveCommittees()).map(group =>
+        normalizeExamDutyDate(group.date) + '|' + String(group.periodId || '')
+      ));
+      return (state.floorMonitorAssignments || []).some(item =>
         String(item.teacherId || '') === String(teacherId) &&
-        normalizeExamDutyDate(item.date) === targetDate
+        normalizeExamDutyDate(item.date) === targetDate &&
+        activePeriodKeys.has(targetDate + '|' + String(item.periodId || ''))
       );
     };
 

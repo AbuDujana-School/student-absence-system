@@ -563,9 +563,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v231['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v232['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v128['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v129['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1113,7 +1113,8 @@ assert.ok(summaryDayHtml.includes('الفترة الأولى') && summaryDayHtml
 assert.ok(html.includes('id="edm-floor-monitor-orphans-global"') &&
   distributionManager.includes('function renderGlobalFloorMonitorOrphans()') &&
   distributionManager.includes('activePeriodKeys.has(dateValue + \'|\' + String(item.periodId || \'\'))') &&
+  html.includes('activePeriodKeys.has(targetDate + \'|\' + String(item.periodId || \'\'))') &&
   css.includes('.edm-floor-monitor-orphans-head'),
-  'Obsolete floor-monitor records must remain globally visible and only active periods may block candidates');
+  'Obsolete floor-monitor records must remain globally visible and must not block active-period or Grade 12 eligibility');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');

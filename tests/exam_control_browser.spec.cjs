@@ -4820,6 +4820,13 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
       })),
       { uid: grade12Uid, inv1Id: null, inv2Id: null }
     ],
+    // This obsolete period was removed from the schedule. It must not block
+    // the Grade 12 rebalance plan for this same date.
+    floorMonitorAssignments: [{
+      date: "2026/12/30",
+      periodId: "99",
+      teacherId: "paid-top-omani"
+    }],
     gradingReleasePolicy: { allowGrade12TeachersInCore: false },
     distributionDirty: false,
     distributionVersion: 4,
