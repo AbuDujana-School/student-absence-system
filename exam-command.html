@@ -216,7 +216,7 @@
         </div>
         <button id="btn-close-excuse" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer">إغلاق</button>
       </div>
-      <p class="text-xs text-slate-600">اختر الأيام التي يُعفى فيها المعلم من المراقبة والاحتياط (سيتم تمييز التوزيع لإعادة الاحتساب تلقائياً):</p>
+      <p class="text-xs text-slate-600">اختر الأيام التي يُعفى فيها المعلم من المراقبة (سيتم تمييز التوزيع لإعادة الاحتساب تلقائياً):</p>
       <div id="modal-excuse-days" class="grid grid-cols-2 gap-2"></div>
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
         <button id="btn-clear-excuse" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">مسح الكل</button>
@@ -291,7 +291,7 @@
             <div id="modal-comm-inv1-reason" class="mt-1 max-w-[23rem] text-[10px] leading-5 text-emerald-800"></div>
           </div>
           <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
-            <button data-comm-pick="1" class="bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">🛡️ استبدال باحتياط الفترة</button>
+            <button data-comm-pick="1" class="bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">استبدال بمراقب مؤهل</button>
             <button data-day-exchange-pick="1" class="bg-sky-700 hover:bg-sky-800 text-white px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer">⇄ تبادل يوم آخر</button>
           </div>
         </div>
@@ -304,7 +304,7 @@
             <div id="modal-comm-inv2-reason" class="mt-1 max-w-[23rem] text-[10px] leading-5 text-sky-800"></div>
           </div>
           <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
-            <button data-comm-pick="2" class="bg-white hover:bg-sky-100 border border-sky-300 text-sky-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">🛡️ استبدال باحتياط الفترة</button>
+            <button data-comm-pick="2" class="bg-white hover:bg-sky-100 border border-sky-300 text-sky-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">استبدال بمراقب مؤهل</button>
             <button data-day-exchange-pick="2" class="bg-sky-700 hover:bg-sky-800 text-white px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer">⇄ تبادل يوم آخر</button>
           </div>
         </div>
@@ -317,13 +317,13 @@
     <div class="glass-light rounded-3xl max-w-lg w-full p-5 space-y-3">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
-          <h3 class="font-black text-slate-900 text-base">استبدال المراقب باحتياط الفترة</h3>
+          <h3 class="font-black text-slate-900 text-base">استبدال المراقب</h3>
           <p id="modal-swap-info" class="text-xs font-bold text-teal-700"></p>
         </div>
         <button id="btn-close-swap" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer">إغلاق</button>
       </div>
-      <p class="text-[11px] text-slate-600">يعرض النظام معلمي الاحتياط المخصصين لهذه الفترة فقط. عند الاستبدال يُنقل المراقب السابق إلى الاحتياط ويُحفظ التبديل، بعد التحقق من التخصص والتصحيح وعدم تكرار التكليف.</p>
-      <input id="modal-swap-search" type="text" placeholder="ابحث عن معلم الاحتياط..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-teal-600" />
+      <p class="text-[11px] text-slate-600">اختر معلماً بديلاً من دليل المدرسة. يتحقق النظام من التخصص والتصحيح والأعذار وتعارض التكليفات قبل الحفظ.</p>
+      <input id="modal-swap-search" type="text" placeholder="ابحث عن معلم بديل..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-teal-600" />
       <div id="modal-swap-list" class="max-h-72 overflow-y-auto custom-scroll divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white"></div>
     </div>
   </div>
@@ -337,7 +337,7 @@
         </div>
         <button id="btn-close-duty-exchange" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold">إغلاق</button>
       </div>
-      <p class="text-[11px] text-slate-600 leading-5">اختر تكليف معلم في يوم آخر لتبادل الموقعين بين المعلمين. سيعيد النظام فحص اليومين والتخصص وأيام التصحيح والاعتذارات والاحتياط قبل الحفظ.</p>
+      <p class="text-[11px] text-slate-600 leading-5">اختر تكليف معلم في يوم آخر لتبادل الموقعين بين المعلمين. سيعيد النظام فحص اليومين والتخصص وأيام التصحيح والاعتذارات وتعارض التكليفات قبل الحفظ.</p>
       <input id="modal-duty-exchange-search" type="search" placeholder="ابحث باسم المعلم أو المادة أو التاريخ..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white" />
       <div id="modal-duty-exchange-list" class="min-h-0 flex-1 max-h-[55vh] overflow-y-auto custom-scroll divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white"></div>
     </div>
@@ -494,7 +494,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <article class="glass-panel rounded-2xl border border-amber-300/35 p-5 space-y-3">
           <h3 class="font-black text-amber-100 text-sm">تصفير جدول الاختبارات</h3>
-          <p class="text-xs leading-6 text-slate-300">يفرغ جدول المراحل والاختبارات وتكليفات اللجان والأقفال والاحتياط المرتبط بها. تبقى قائمة المراقبين وتعريفات المراحل ودليل معلمي المدرسة كما هي.</p>
+          <p class="text-xs leading-6 text-slate-300">يفرغ جدول المراحل والاختبارات وتكليفات اللجان والأقفال المرتبطة بها. تبقى قائمة المراقبين وتعريفات المراحل ودليل معلمي المدرسة كما هي.</p>
           <button id="btn-exam-reset-schedule" type="button" class="w-full rounded-xl bg-amber-700 hover:bg-amber-800 px-4 py-3 text-xs font-black text-white">تصفير جدول الاختبارات لجميع الصفوف</button>
         </article>
         <article class="glass-panel rounded-2xl border border-rose-300/35 p-5 space-y-3">
@@ -985,13 +985,12 @@
 
         <section id="allocation-policy-overview" class="glass-light rounded-3xl p-4 sm:p-5 space-y-3 border border-slate-300/80 shadow-lg">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-            <div><h3 class="text-sm font-black text-slate-900">ميزان التوزيع والراحة</h3><p class="text-[11px] text-slate-600 mt-1">قراءة مباشرة لامتداد التكليف، اختلاط اللجان، واحتياط كل فترة بحسب عدد اللجان الفعلي.</p></div>
+            <div><h3 class="text-sm font-black text-slate-900">ميزان التوزيع والراحة</h3><p class="text-[11px] text-slate-600 mt-1">قراءة مباشرة لامتداد التكليف واختلاط اللجان وتوازن الأنصبة.</p></div>
             <span class="rounded-full bg-slate-900 text-white px-3 py-1 text-[10px] font-extrabold">قواعد التوزيع المعتمدة</span>
           </div>
-          <div class="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <article class="rounded-2xl p-3 bg-gradient-to-br from-sky-100 to-white border border-sky-300"><span class="block text-[10px] font-extrabold text-sky-900">داخل ميزان العدالة</span><strong id="policy-roster-count" class="block text-2xl font-black text-sky-950 mt-1">0</strong><span id="policy-minimum-staff" class="block text-[10px] text-sky-800 mt-1">جميع الأسماء في القائمة</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-teal-100 to-white border border-teal-300"><span class="block text-[10px] font-extrabold text-teal-900">اللجان المختلطة</span><strong id="policy-mixed-count" class="block text-2xl font-black text-teal-950 mt-1">0 / 0</strong><span class="block text-[10px] text-teal-800 mt-1">عماني + وافد متى أمكن</span></article>
-            <article class="rounded-2xl p-3 bg-gradient-to-br from-amber-100 to-white border border-amber-300"><span class="block text-[10px] font-extrabold text-amber-900">الاحتياط حسب الفترات</span><strong id="policy-standby-count" class="block text-2xl font-black text-amber-950 mt-1">0 / 0</strong><span class="block text-[10px] text-amber-800 mt-1">فترات اكتمل فيها عدد الاحتياط المطلوب حسب اللجان</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-sky-100 to-white border border-sky-300"><span class="block text-[10px] font-extrabold text-sky-900">امتداد التكليف للنهاية</span><strong id="policy-spread-count" class="block text-2xl font-black text-sky-950 mt-1">0 / 0</strong><span class="block text-[10px] text-sky-800 mt-1">معلمون لهم تكليف في آخر يومين</span></article>
           </div>
           <p id="policy-review-note" role="status" class="rounded-xl border border-slate-300 bg-slate-100 text-slate-800 px-3 py-2 text-xs font-bold">لم يُنفذ التوزيع بعد.</p>
@@ -1001,7 +1000,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div class="glass-light rounded-3xl p-4 space-y-3">
             <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-              <h3 class="font-black text-slate-900 text-sm">📅 الملخص اليومي والاحتياط الفعلي</h3>
+              <h3 class="font-black text-slate-900 text-sm">📅 الملخص اليومي ومراقبو الدور</h3>
               <span class="text-xs font-bold text-teal-700" id="stat-total-summary">0 لجنة • 0 س</span>
             </div>
             <div id="daily-summary-list" class="max-h-60 overflow-y-auto custom-scroll space-y-2 text-xs"></div>
@@ -1079,7 +1078,6 @@
                   <th class="p-2.5 border border-slate-200">التخصص</th>
                   <th class="p-2.5 border border-slate-200 text-center">الأيام</th>
                   <th class="p-2.5 border border-slate-200 text-center">الساعات</th>
-                  <th class="p-2.5 border border-slate-200 text-center">الاحتياط</th>
                   <th class="p-2.5 border border-slate-200">التكليفات التفصيلية</th>
                   <th class="p-2.5 border border-slate-200 text-center">واتساب</th>
                 </tr>
@@ -4657,12 +4655,11 @@
         assignments: scopedAssignments,
         cloudSynced: !examCloudPendingPayload && !examCloudSaving && !examCloudConflict && !examCloudLastError,
         validation,
-        standbyPeriods,
       };
     }
 
     function checkPrintAllowed() {
-      // No readiness, reserve, synchronization, validation or completeness
+      // No readiness, synchronization, validation or completeness
       // gate is allowed to block printing.
       return true;
     }
