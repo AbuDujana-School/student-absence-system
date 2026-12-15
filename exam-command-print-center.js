@@ -571,7 +571,7 @@
       // Never relabel standby teachers as floor monitors in an official signature sheet.
       var dutyList = '';
       return '<section class="os-page"><header class="official-header">' +
-        '<div class="header-right" dir="rtl">سلطنة عُمان<br>وزارة التعليم<br>مدرسة أبو دجانة الأنصاري <bdi dir="ltr">(9/12)</bdi></div>' +
+        '<div class="header-right" dir="rtl">سلطنة عمان<br>وزارة التعليم<br>مدرسة أبو دجانة الأنصاري <bdi dir="ltr">(9/12)</bdi></div>' +
         '<div class="header-center"><h1>' + esc(title) + '</h1><p>اليوم: ' +
         esc(model.day) + ' | التاريخ: ' + esc(displayDate(date)) + '</p></div>' +
         '<div class="header-left" dir="rtl">' + esc(termLabel()) + '</div></header>' +
