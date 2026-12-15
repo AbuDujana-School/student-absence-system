@@ -99,6 +99,7 @@ const AllocationEngine = {
           !ConstraintValidator.isExcused(teacher, committee.date) &&
           !ConstraintValidator.isSubjectConflict(teacher, committee) &&
           !ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap) &&
+          !isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date) &&
           !floorMonitorConflict(teacher, committee));
       }
       baseEligibilityByTeacher.set(teacher.id, byCommittee);
@@ -147,6 +148,7 @@ const AllocationEngine = {
         blockedByOwnSubject: allTeachers.filter(t => ConstraintValidator.isSubjectConflict(t, committee)).length,
         blockedByCorrectionRelease: allTeachers.filter(t => ConstraintValidator.isGradingReleaseDay(t, committee.date, releaseMap)).length,
         blockedByFloorMonitor: allTeachers.filter(t => floorMonitorConflict(t, committee)).length,
+        blockedByManualStandbyPin: allTeachers.filter(t => isTeacherPinnedAsStandbyOnDate(t.id, committee.date)).length,
         blockedByExcuse: allTeachers.filter(t => ConstraintValidator.isExcused(t, committee.date)).length,
       };
       return {
