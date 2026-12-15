@@ -773,7 +773,7 @@ assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-ca
   'The home page must load the updated access-controlled exam integration');
 assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
   'The Service Worker app shell must precache the updated home integration');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v223['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v224['"]/,
   'The Service Worker shell cache must advance for the home navigation update');
 
 
