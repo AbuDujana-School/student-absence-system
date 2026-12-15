@@ -1,5 +1,5 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v239';
+const CACHE_NAME = 'abudujana-app-v240';
 const APP_SHELL = [
   './',
   './index.html',

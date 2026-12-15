@@ -576,7 +576,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v239['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v240['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v133['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -782,10 +782,11 @@ assert.ok(officialPrintCenter.includes('مراقبو الدور حسب الفت�
   'Daily signature sheet must include only the saved independent floor-monitor assignments, not the legacy reserve pool');
 assert.ok(html.includes('const activePeriods = new Set();') &&
   (html.match(/const periodValue = getExamPeriodId\(exam\);/g) || []).length >= 2 &&
-  html.includes('isActivePeriod && seenActiveTeacherDays.has(teacherDay)') &&
-  html.includes('if (isActivePeriod) seenActiveTeacherDays.add(teacherDay);') &&
-  payloadValidation.includes('Number.isFinite(startMin) ? "start-" + startMin'),
-  'Backup restore and server payload validation must recognize the same explicit and start-derived active-period keys');
+  html.includes('isActiveRosterDuty && seenActiveTeacherDays.has(teacherDay)') &&
+  html.includes('if (isActiveRosterDuty) seenActiveTeacherDays.add(teacherDay);') &&
+  payloadValidation.includes('Number.isFinite(startMin) ? "start-" + startMin') &&
+  payloadValidation.includes('const isActiveRosterDuty = isActivePeriod && rosterIds.has(item.teacherId)'),
+  'Backup restore and server payload validation must preserve removed-period and removed-teacher records while enforcing active roster duty limits');
 assert.ok(html.includes('Preserve removed-period records for review.') &&
   html.includes('Legacy manual pins are migrated even when their old period is no') &&
   html.includes('const existingActiveFloorDays = new Set(state.floorMonitorAssignments') &&
@@ -815,7 +816,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v239['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v240['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1134,9 +1135,10 @@ assert.ok(summaryDayHtml.includes('الفترة الأولى') && summaryDayHtml
 
 assert.ok(html.includes('id="edm-floor-monitor-orphans-global"') &&
   distributionManager.includes('function renderGlobalFloorMonitorOrphans()') &&
-  distributionManager.includes('activePeriodKeys.has(dateValue + \'|\' + String(item.periodId || \'\'))') &&
+  distributionManager.includes("!rosterIds.has(String(item.teacherId || ''))") &&
+  distributionManager.includes('المعلم غير موجود في دليل المعلمين') &&
   html.includes('activePeriodKeys.has(targetDate + \'|\' + String(item.periodId || \'\'))') &&
   css.includes('.edm-floor-monitor-orphans-head'),
-  'Obsolete floor-monitor records must remain globally visible and must not block active-period or Grade 12 eligibility');
+  'Removed-period and removed-teacher floor-monitor records must remain globally visible and must not block eligibility');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');

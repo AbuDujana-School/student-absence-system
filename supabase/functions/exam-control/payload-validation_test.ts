@@ -198,6 +198,28 @@ Deno.test("accepts independent floor-monitor assignments for registered teachers
   assert(validExamPayload(payload), "A floor-monitor assignment must be stored separately when it references a teacher in the directory.");
 });
 
+Deno.test("preserves floor-monitor records whose teacher is no longer in the directory", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.teachers.omani = [{ id: "current-floor-teacher", name: "مراقب دور حالي" }];
+  payload.examSchedule = [{
+    id: "g9-floor-dangling-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    subject: "الرياضيات",
+    date: "2026/12/20",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+  }];
+  payload.floorMonitorAssignments = [
+    { date: "2026/12/20", periodId: "1", teacherId: "deleted-directory-teacher" },
+    { date: "2026/12/20", periodId: "1", teacherId: "current-floor-teacher" },
+  ];
+  assert(validExamPayload(payload), "A dangling teacher reference must be retained for review and must not block a current teacher's active floor duty.");
+});
+
 Deno.test("accepts floor-monitor assignments for automatically keyed periods derived from exam start time", () => {
   const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
   payload.teachers.omani = [{ id: "floor-auto-period-teacher", name: "مراقب فترة تلقائية" }];

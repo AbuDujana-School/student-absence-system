@@ -8054,7 +8054,8 @@ test("schema v7 backup preserves orphaned floor-monitor records beside one activ
     payload.assignments = null;
     payload.floorMonitorAssignments = [
       { date, periodId: "deleted-period-99", teacherId: teacher.id },
-      { date, periodId, teacherId: teacher.id }
+      { date, periodId, teacherId: teacher.id },
+      { date, periodId, teacherId: "deleted-directory-teacher" }
     ];
     return { payload, date, periodId };
   });
@@ -8084,6 +8085,18 @@ test("schema v7 backup preserves orphaned floor-monitor records beside one activ
     .toContainText("معلم سجل مراقب دور قديم");
   await expect(page.locator("#edm-floor-monitor-orphans-global"))
     .toContainText("deleted-period-99");
+  await expect(page.locator("#edm-floor-monitor-orphans-global"))
+    .toContainText("معلم غير موجود في الدليل");
+  const missingTeacherRecord = page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan")
+    .filter({ hasText: "المعلم غير موجود في دليل المعلمين" });
+  await expect(missingTeacherRecord).toBeVisible();
+  await missingTeacherRecord.locator("button").click();
+  await expect(page.locator("#toast-container"))
+    .toContainText("تمت إزالة تكليف مراقب الدور.", { timeout: 15000 });
+  const danglingRecordStillSaved = await page.evaluate(() =>
+    state.floorMonitorAssignments.some(item => item.teacherId === "deleted-directory-teacher")
+  );
+  expect(danglingRecordStillSaved).toBe(false);
 });
 
 test("legacy floor-monitor migration preserves the active same-day pin beside an orphaned pin", async ({ page }) => {
