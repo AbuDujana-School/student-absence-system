@@ -4266,7 +4266,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).not.toContain("if (maxT.nat !== replacedMinSeatNat) continue;");
   expect(code).not.toContain("if (earlyT.nat !== lateSeatNat || lateT.nat !== earlySeatNat) continue;");
   expect(code).not.toContain("// Nationality is only a final tie-break after workload and rest are equal.");
-  expect(code).toContain("if (c.startMin >= 600 && a.t.afternoonCount !== b.t.afternoonCount) return a.t.afternoonCount - b.t.afternoonCount;");
+  expect(code).toContain("if (aft && ta.afternoonCount !== tb.afternoonCount) return ta.afternoonCount - tb.afternoonCount;");
   expect(code).toContain("if (gapA !== gapB) return gapB - gapA;");
   expect(code).toContain("teacher.standbyPeriods.push(group.key)");
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
@@ -4449,8 +4449,8 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
     assignedIdsByDate.get(date).add(assignment.inv1Id);
     assignedIdsByDate.get(date).add(assignment.inv2Id);
   }
-  // Each period receives at least two standbys, then one additional standby per seven committees, capped at four.
-  // Separate periods remain independent and never share the same basic standby teachers.
+  // Each period displays its required reserve quota, but assignment remains manual.
+  // Suggested candidates are kept separate from selected reserve teachers.
   const expectedStandbyCountsByDate = [
     [3], [3, 2], [3, 2], [3], [3], [3, 2], [3, 2], [3], [2]
   ];
@@ -4467,18 +4467,29 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
     })
   );
   expect(actualStandbyByDate.map(periods => periods.map(period => period.required))).toEqual(expectedStandbyCountsByDate);
-  const teacherIdByName = new Map([...workload.entries()].map(([id, stat]) => [stat.name, id]));
-  for (let dateIndex = 0; dateIndex < actualStandbyByDate.length; dateIndex++) {
-    const usedOnDate = new Set();
-    for (const period of actualStandbyByDate[dateIndex]) {
-      expect(period.assigned).toBe(period.required);
-      for (const name of period.names) {
-        const id = teacherIdByName.get(name);
-        expect(id, "unknown standby teacher: " + name).toBeTruthy();
-        expect(assignedIdsByDate.get([...assignedIdsByDate.keys()].sort()[dateIndex])?.has(id) || false).toBe(false);
-        expect(usedOnDate.has(id)).toBe(false);
-        usedOnDate.add(id);
-      }
+  for (const periods of actualStandbyByDate) {
+    for (const period of periods) {
+      expect(period.assigned).toBe(0);
+      expect(period.names).toEqual([]);
+    }
+  }
+  const reserveRecommendations = await page.evaluate(() =>
+    Object.values(state.standbyPlan?.byPeriod || {}).map(period => ({
+      date: period.date,
+      selected: (period.teachers || []).map(item => String(item.id)),
+      suggested: (period.additionalTeachers || []).map(item => String(item.id))
+    }))
+  );
+  expect(reserveRecommendations.every(period => period.selected.length === 0)).toBe(true);
+  expect(reserveRecommendations.some(period => period.suggested.length > 0)).toBe(true);
+  const suggestedByDate = new Map();
+  for (const period of reserveRecommendations) {
+    if (!suggestedByDate.has(period.date)) suggestedByDate.set(period.date, new Set());
+    const used = suggestedByDate.get(period.date);
+    for (const id of period.suggested) {
+      expect(assignedIdsByDate.get(period.date)?.has(id) || false).toBe(false);
+      expect(used.has(id)).toBe(false);
+      used.add(id);
     }
   }
   await expect(page.locator("#policy-roster-count")).toHaveText("112");
