@@ -326,11 +326,54 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
           '<table class="w-full text-[10px] text-right"><thead><tr><th>اليوم والتاريخ</th><th>الفترة</th><th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead><tbody>' +
           floorRows + '</tbody></table>'
         : '<p class="mt-4 rounded border border-slate-300 bg-slate-50 p-2 text-[10px] font-bold text-slate-700">لا توجد تكليفات مستقلة لمراقبي الدور في فترات الصف الثاني عشر خلال الفترة المحددة.</p>';
-      const sharedNote = hasSharedFloorMonitor
-        ? '<p class="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-[10px] font-bold text-amber-900">توجد فترات مشتركة مع الصفوف 9–11؛ أُدرج مراقبو الدور لهذه الفترات في كشف الدور العام مرة واحدة ولم يُكرروا هنا.</p>'
+
+      const grade12ReserveRows = [];
+      let hasSharedGrade12ReservePeriod = false;
+      const reservePlan = state.standbyPlan || {};
+      const reserveByPeriod = reservePlan.byPeriod && typeof reservePlan.byPeriod === 'object'
+        ? reservePlan.byPeriod : (state.standbyByPeriod || {});
+      const assignedGrade12TeacherIds = new Set(rows.flatMap(record =>
+        [record.inv1?.id, record.inv2?.id].filter(Boolean).map(String)
+      ));
+      Object.keys(reserveByPeriod).sort().forEach(key => {
+        const period = reserveByPeriod[key];
+        if (!period || !Array.isArray(period.teachers)) return;
+        const date = normalizePrintDate(period.date || String(key).split('|')[0]);
+        if (dateSet.size && !dateSet.has(date)) return;
+        const stageIds = Array.isArray(period.stageIds) ? period.stageIds.map(value => {
+          const id = String(value || '').trim();
+          if (/ثاني عشر/.test(id)) return 'grade12';
+          if (/تاسع/.test(id)) return 'grade9';
+          if (/عاشر/.test(id)) return 'grade10';
+          if (/حادي عشر/.test(id)) return 'grade11';
+          return id;
+        }) : [];
+        if (!stageIds.includes('grade12')) return;
+        if (stageIds.some(id => ['grade9','grade10','grade11'].includes(id))) {
+          hasSharedGrade12ReservePeriod = true;
+          return;
+        }
+        const periodId = String(period.periodId || period.id || String(key).split('|')[1] || '');
+        period.teachers.forEach(teacher => {
+          const id = String(teacher?.id || '');
+          if (!teacher?.name || !id || assignedGrade12TeacherIds.has(id)) return;
+          grade12ReserveRows.push(
+            '<tr><td>' + SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date] || date) +
+            '</td><td>' + SecurityUtils.escapeHtml(String(period.label || (typeof getExamPeriodLabel === 'function' ? getExamPeriodLabel({ date, periodId }) : '') || ('الفترة ' + periodId))) +
+            '</td><td>' + SecurityUtils.escapeHtml(teacher.name) + '</td><td></td></tr>'
+          );
+        });
+      });
+      const grade12ReserveSection = grade12ReserveRows.length
+        ? '<h3 class="font-black text-xs mt-4 mb-1">احتياط الصف الثاني عشر حسب الفترة</h3>' +
+          '<table class="w-full text-[10px] text-right"><thead><tr><th>اليوم والتاريخ</th><th>الفترة</th><th>اسم معلم الاحتياط</th><th>التوقيع</th></tr></thead><tbody>' +
+          grade12ReserveRows.join('') + '</tbody></table>'
+        : '<p class="mt-4 rounded border border-slate-300 bg-slate-50 p-2 text-[10px] font-bold text-slate-700">لا توجد فترات احتياط مستقلة مسجلة للصف الثاني عشر خلال الفترة المحددة.</p>';
+      const sharedNote = hasSharedFloorMonitor || hasSharedGrade12ReservePeriod
+        ? '<p class="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-[10px] font-bold text-amber-900">توجد فترة احتياط مشتركة مع الصفوف 9–11؛ تُعرض الأسماء مرة واحدة في كشف الاحتياط العام ولا تُكرر هنا.</p>'
         : '';
       container.innerHTML = buildGradePrintSection('ثاني عشر', 'الصف الثاني عشر', rows, true) +
-        '<section class="mt-4">' + floorSection + sharedNote + '</section>';
+        '<section class="mt-4">' + floorSection + grade12ReserveSection + sharedNote + '</section>';
     }
   } else if (mode === 'general') {
     const sorted = committees.slice().sort((a, b) =>
