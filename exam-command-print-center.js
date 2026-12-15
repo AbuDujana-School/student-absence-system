@@ -519,7 +519,8 @@
           (val(x.committeeNum) ? 'لجنة رقم ' + esc(x.committeeNum) : '') +
           '</td><td class="sig-grade"><bdi dir="ltr">' + esc(classCode(x)) + '</bdi></td>' +
           '<td class="sig-subject">' + esc(x.subject) + '</td>' +
-          '<td class="sig-invigilators"><div class="split-row">' + esc(x.inv1Name) +
+          '<td class="sig-invigilators" aria-label="المراقب الأول: ' + esc(x.inv1Name) +
+          '؛ المراقب الثاني: ' + esc(x.inv2Name) + '"><div class="split-row">' + esc(x.inv1Name) +
           '</div><div class="split-row">' + esc(x.inv2Name) + '</div></td>' +
           '<td class="sig-signatures"><div class="split-row"></div><div class="split-row"></div></td></tr>';
       }).join('');
