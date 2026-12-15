@@ -132,7 +132,7 @@
     if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
     if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تخصص المعلم يتعارض مع مادة الاختبار.';
     if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, activeProposal()?.releaseMap || state.coreReleaseMap || {})) return 'هذا يوم تصحيح مادة المعلم.';
-    if ((floorDutyChecker || ConstraintValidator.createFloorMonitorConflictChecker(records()))(teacher, committee)) return 'لدى المعلم تكليف مراقب دور في اليوم نفسه؛ يُمنع تكرار أي تكليف مراقبة في التاريخ ذاته.';
+    if ((floorDutyChecker || ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees()))(teacher, committee)) return 'لدى المعلم تكليف مراقب دور في اليوم نفسه؛ يُمنع تكرار أي تكليف مراقبة في التاريخ ذاته.';
     return '';
   }
   function externalMonitorRecord(name, committee, slot, existingId) {
@@ -166,7 +166,7 @@
         '" data-edm-slot="' + slot + '">حذف</button></span>';
     }
     const directory = roster();
-    const floorDutyChecker = ConstraintValidator.createFloorMonitorConflictChecker(records());
+    const floorDutyChecker = ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
     const exclusions = slot === 'inv2'
       ? directory.map(item => ({ item, reason: candidateError(item, committee, slot, floorDutyChecker) })).filter(entry => entry.reason)
       : [];
