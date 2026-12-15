@@ -319,6 +319,13 @@ assert.ok(
   distributionManager.includes('pendingSeatOnlyViolations'),
   'Changing a one-monitor nationality policy must retain only a matching confirmed teacher or leave the seat explicitly pending reallocation without approving a mismatched assignment'
 );
+assert.ok(
+  distributionManager.includes('const isSeatVacancyViolation = message =>') &&
+  distributionManager.includes('/^نقص المراقب الأول في /.test(String(message))') &&
+  distributionManager.includes('!isSeatVacancyViolation(message)'),
+  'Removing a monitor must be allowed as an explicit vacancy and mark the distribution incomplete rather than being rolled back as a hard conflict'
+);
+
 
 assert.ok(
   html.includes('resultingWorkloadGap') &&
