@@ -36,6 +36,36 @@ Deno.test("accepts schema v7 and the intentionally unconfigured Grade 12 stage",
   assert(validExamPayload(basePayload()), "A schema v7 zero-section Grade 12 stage must be accepted before school configuration.");
 });
 
+Deno.test("accepts valid per-stage and per-date monitor seat policies", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade10|2026/12/21": 2,
+    "grade11|2026/12/22": 1,
+  };
+  assert(validExamPayload(payload), "Only explicit one-or-two seat decisions for valid dates should be accepted.");
+});
+
+Deno.test("rejects invalid monitor seat counts and malformed dates", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.monitorCountByStageDate = { "grade9|2026/12/20": 3 };
+  assert(!validExamPayload(payload), "A committee may require one or two monitors only.");
+  payload.monitorCountByStageDate = { "grade9|2026/02/31": 1 };
+  assert(!validExamPayload(payload), "Seat policies must use real calendar dates.");
+  payload.monitorCountByStageDate = { "grade9|2026/12/20": "1" };
+  assert(!validExamPayload(payload), "Seat counts must be numeric values, not numeric strings.");
+});
+
+Deno.test("rejects malformed seat policy keys and oversized maps", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.monitorCountByStageDate = { "grade 9|2026/12/20": 1 };
+  assert(!validExamPayload(payload), "Stage identifiers must use the stable key format.");
+  payload.monitorCountByStageDate = Object.fromEntries(
+    Array.from({ length: 2501 }, (_, index) => ["grade9|2026/12/" + String(index + 1).padStart(2, "0"), 1])
+  );
+  assert(!validExamPayload(payload), "Seat policy maps must remain bounded.");
+});
+
 Deno.test("rejects v6 writes while the client retains the v6 read and migration path", () => {
   const payload = basePayload();
   payload.schemaVersion = 6;
