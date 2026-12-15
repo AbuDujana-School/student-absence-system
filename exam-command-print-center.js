@@ -791,11 +791,15 @@
     var groups = new Map();
     records.forEach(function (record) {
       var period = periodNumber(record);
+      var schedulePeriodLabel = typeof getExamPeriodLabel === 'function'
+        ? val(getExamPeriodLabel(record)) : '';
+      var displayPeriod = schedulePeriodLabel || periodLabel(period) ||
+        ((record.start && record.end) ? 'الفترة ' + val(record.start) + '–' + val(record.end) : '');
       var subject = val(preciseSubject(record));
       var key = [record.date,record.stageId,period,record.start,record.end,subject].join('|');
       if (!groups.has(key)) groups.set(key,{
         date:record.date,day:dayName(record.date,record.day),stageId:record.stageId,
-        grade:gradeName(record.stageId,record),periodNumber:period,period:periodLabel(period),
+        grade:gradeName(record.stageId,record),periodNumber:period,period:displayPeriod,
         start:val(record.start),end:val(record.end),subject:subject,classes:[],committees:[]
       });
       var group = groups.get(key), code = printClassLabel(record), committee = val(record.committeeNum);
