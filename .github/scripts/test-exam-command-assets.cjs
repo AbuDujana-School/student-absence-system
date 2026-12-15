@@ -34,7 +34,7 @@ const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261215-floor-monitor-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
-const reportsScriptHref = './exam-command-reports.js?v=20261215-floor-monitor-1';
+const reportsScriptHref = './exam-command-reports.js?v=20261215-floor-monitor-2';
 const allocationScriptHref = './exam-command-allocation.js?v=20261215-floor-monitor-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
