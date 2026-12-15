@@ -837,7 +837,7 @@ assert.ok(officialPrintCenter.includes("esc(printClassLabel(x))") &&
   officialPrintCenter.includes("ordinal[Number(match[1])]"),
   'Printed Grade 11 class details must use the saved section list and readable Arabic section labels');
 const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
-const signatureMarkupEnd = officialPrintCenter.indexOf('function signatureModel(', signatureMarkupStart);
+const signatureMarkupEnd = officialPrintCenter.indexOf('function timeMinutes(', signatureMarkupStart);
 const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
 assert.ok(signatureMarkup.includes('رقم اللجنة') &&
   signatureMarkup.includes('أسماء المراقبين') &&
