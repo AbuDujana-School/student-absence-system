@@ -265,7 +265,7 @@ assert.ok(
   html.includes('btn-bulk-exclude-monitoring') &&
   html.includes('state.editingExcuseTeacherIds = selectedIds') &&
   html.includes('targets.forEach(teacher => { teacher.excludedDates = selectedDates.slice(); })') &&
-  managementView.includes('const actualDates=[...new Set((state.examSchedule||[]).map(item=>dayKey(item.date)).filter(Boolean))]'),
+  html.includes('const actualDates=[...new Set((state.examSchedule||[]).map(item=>dayKey(item.date)).filter(Boolean))]'),
   'Managers must be able to apply the same real-date monitoring exception to multiple selected teachers and see the saved date summary'
 );
 
