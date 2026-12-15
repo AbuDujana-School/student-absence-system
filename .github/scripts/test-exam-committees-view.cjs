@@ -351,8 +351,8 @@ assert.match(html, /async function applyDateOnlyScheduleChange\(/,
   'Date-only edits must use a dedicated transfer path without re-running the allocator');
 assert.match(html, /const savedByUid = new Map\(previousAssignments\.map\(item => \[item\.uid, item\]\)\)/,
   'Previously assigned monitors must be carried by stable committee UID when a date moves');
-assert.match(html, /const oldPeriodGroups = getExamPeriodGroups\\(previousCommittees\\)/, 'Date-only transfers must resolve the original exam period');
-assert.match(html, /migratedFloorAssignments[\\s\\S]*?state\\.floorMonitorAssignments = migratedFloorAssignments/, 'Manual floor-monitor assignments must move with a date-only schedule change');
+assert.ok(html.includes('const oldPeriodGroups = getExamPeriodGroups(previousCommittees)'), 'Date-only transfers must resolve the original exam period');
+assert.ok(html.includes('state.floorMonitorAssignments = migratedFloorAssignments'), 'Manual floor-monitor assignments must move with a date-only schedule change');
 assert.match(html, /isMonitorSeatPinned\(cLow, lowRole\)/,
   'Ordinary allocation must continue preserving the exact manually pinned monitor seat');
 assert.match(html, /isMonitorSeatPinned\(cHigh, highRole\)/,
