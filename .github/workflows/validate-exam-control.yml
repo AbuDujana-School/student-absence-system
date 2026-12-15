@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "exam-command.html"
+      - "exam-command-print-center.js"
       - "exam-command.css"
       - "exam-command-core.js"
       - "exam-command-cloud.js"
@@ -39,6 +40,7 @@ on:
       - "feature/exam-command-isolation-20261209"
     paths:
       - "exam-command.html"
+      - "exam-command-print-center.js"
       - "exam-command.css"
       - "exam-command-core.js"
       - "exam-command-cloud.js"
