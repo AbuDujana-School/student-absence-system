@@ -263,14 +263,14 @@
       return 'المعلم مفرغ لتصحيح مادته في هذا اليوم.';
     }
 
-    // If a replacement distribution is pending, old 9–11 seats will be rebuilt;
-    // otherwise the saved committee assignment is already binding for the date.
-    const coreConflict = state.distributionDirty !== true &&
-      (state.assignments || []).some(item =>
-        dayKey(item.date) === dateValue &&
-        item.stageId !== 'grade12' && item.grade !== 'ثاني عشر' &&
-        [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
-      );
+    // A dirty distribution is still the currently saved duty roster until a new
+    // distribution is approved and persisted. Never allow a manual floor duty to
+    // overlap an existing committee assignment merely because a rerun is pending.
+    const coreConflict = (state.assignments || []).some(item =>
+      dayKey(item.date) === dateValue &&
+      item.stageId !== 'grade12' && item.grade !== 'ثاني عشر' &&
+      [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
+    );
     if (coreConflict) {
       return 'ممنوع جمع مراقبة اللجنة ومراقب الدور للمعلم في اليوم نفسه، حتى لو اختلفت الفترة.';
     }
