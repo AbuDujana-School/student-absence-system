@@ -963,7 +963,8 @@ const demoState = {
   standbyPlan:{byPeriod:{
     [printDate1+'|1']:{
       date:printDate1,periodId:'1',stageIds:['grade9','grade11'],
-      teachers:[demoTeachers[3]]
+      teachers:[demoTeachers[3]],
+      stageAssignments:[{stageId:'grade9',teacher:demoTeachers[3]}]
     }
   }},
   floorMonitorAssignments:[{date:printDate1,periodId:'1',teacherId:'print-t5'}],
@@ -1034,6 +1035,15 @@ assert.equal(combinedDayHours.roster.find(teacher => teacher.id === 'print-t1')?
 assert.ok(printApi.hoursHtml([printDate1]).includes('أيام المراقبة (تواريخ فريدة)'),
   'The combined actual-hours report must expose the unique-date count beside the hours total');
 const comprehensiveDay = printApi.comprehensiveReportHtml([printDate1]);
+const comprehensiveCoreModel = printApi.signatureModel(printDate1, 'core');
+console.log('[comprehensive print diagnostic]', {
+  floorMonitors: comprehensiveCoreModel.floorMonitors,
+  hasHeader: comprehensiveDay.includes('الكشف الشامل للجان والمراقبين'),
+  hasFloorMonitor: comprehensiveDay.includes('معلم مراقب دور فعلي'),
+  hasStandby: comprehensiveDay.includes('معلم احتياط قديم'),
+  hasReserveTable: comprehensiveDay.includes('reserve-table'),
+  hasIndependentFloorLabel: comprehensiveDay.includes('مراقبو الدور — تكليف مستقل عن الاحتياط')
+});
 assert.ok(comprehensiveDay.includes('الكشف الشامل للجان والمراقبين') &&
   comprehensiveDay.includes('معلم مراقب دور فعلي') &&
   comprehensiveDay.includes('معلم احتياط قديم') &&
