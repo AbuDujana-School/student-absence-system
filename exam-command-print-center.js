@@ -355,9 +355,22 @@
       '<span>اعتماد مدير المدرسة: ........................................</span></footer></section>';
   }
 
+  function hasTwoExplicitGrade11Periods(date, records) {
+    var ids = new Set();
+    (records || activeRecords()).forEach(function (record) {
+      if (!record || record.date !== date || record.stageId !== 'grade11') return;
+      var number = periodNumber(record);
+      if (number === 1 || number === 2) ids.add(number);
+    });
+    return ids.has(1) && ids.has(2);
+  }
+
   function matrixModel(dateFilter) {
     var records = activeRecords(dateFilter).filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
     var maps = mapsForRoster(false), assignments = assignmentMap(), dates = uniqueDates(records);
+    var doublePeriodDates = new Set(dates.filter(function(date) {
+      return hasTwoExplicitGrade11Periods(date,records);
+    }));
     var duties = new Map();
     function ensureRosterPerson(person) {
       var key = personKey(person);
@@ -390,7 +403,11 @@
             periodId:val(committee.periodId || saved.periodId || saved.periodNumber || saved.period)
           });
           var resolvedPeriod = periodNumber(periodRecord);
-          if (resolvedPeriod === 1 || resolvedPeriod === 2) mark = String(resolvedPeriod);
+          if (doublePeriodDates.has(committee.date)) {
+            if (resolvedPeriod === 1 || resolvedPeriod === 2) mark = 'x' + String(resolvedPeriod);
+          } else {
+            mark = 'x';
+          }
         }
         add(person,committee,mark);
       });
@@ -407,7 +424,7 @@
         });
       });
     });
-    return { roster:maps.people, dates:dates, duties:duties };
+    return { roster:maps.people, dates:dates, duties:duties, doublePeriodDates:doublePeriodDates };
   }
   function matrixHtml(dateFilter) {
     var model = matrixModel(dateFilter);
@@ -434,8 +451,8 @@
           var cells = datePage.map(function (date) {
             var duty = model.duties.get(personKey(teacher)+'|'+date) ||
               {grade9:false,grade10:false,grade11:new Set(),standby:false};
-            var x11 = Array.from(duty.grade11).sort().map(function (period) {
-              return 'x' + esc(period);
+            var x11 = Array.from(duty.grade11).sort().map(function (mark) {
+              return esc(mark);
             }).join(', ');
             return '<td class="day-first">' + (duty.grade9?'x':'') + '</td><td>' +
               (duty.grade10?'x':'') + '</td><td>' + x11 + '</td><td>' +
@@ -455,8 +472,10 @@
           ' | صفحة المعلمين ' + (teacherPage.length ? (model.roster.indexOf(teacherPage[0])+1) + '–' +
           (model.roster.indexOf(teacherPage[teacherPage.length-1])+1) : '0') +
           ' | أيام هذه الصفحة: ' + datePage.length + ' | صفحة ' + pageNumber + ' من ' + totalPages +
-          '</div><div class="om-legend"><span>(x) مراقبة أساسية</span>' +
-          '<span>(x1) الحادي عشر - الفترة الأولى</span><span>(x2) الحادي عشر - الفترة الثانية</span><span>احتياط</span></div>' +
+          '</div><div class="om-legend"><span>(x) مراقبة أساسية / تكليف بفترة واحدة</span>' +
+          (datePage.some(function(date){return model.doublePeriodDates.has(date);})
+            ? '<span>(x1) الحادي عشر - الفترة الأولى</span><span>(x2) الحادي عشر - الفترة الثانية</span>' : '') +
+          '<span>احتياط</span></div>' +
           '<table class="om-table"><thead><tr><th class="teacher-index-head" rowspan="2">م</th><th class="teacher-head" rowspan="2">اسم المعلم</th>' +
           dayHeaders + '</tr><tr>' + subHeaders + '</tr></thead><tbody>' + rows +
           '</tbody></table><div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
