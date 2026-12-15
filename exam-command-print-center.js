@@ -340,7 +340,10 @@
           // Prefer the period stored on the active timetable record; otherwise
           // resolve it from the actual start/end times for that date.
           var sameDayRecords = records.filter(function (item) { return item.date === committee.date; });
-          var resolvedPeriod = periodNumber(committee, sameDayRecords);
+          var periodRecord = Object.assign({}, committee, {
+            periodId:val(committee.periodId || saved.periodId || saved.periodNumber || saved.period)
+          });
+          var resolvedPeriod = periodNumber(periodRecord, sameDayRecords);
           if (resolvedPeriod === 1 || resolvedPeriod === 2) mark = String(resolvedPeriod);
         }
         add(person,committee,mark);
