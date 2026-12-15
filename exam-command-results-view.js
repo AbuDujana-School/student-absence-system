@@ -4,9 +4,10 @@
 // Read-only rendering; state mutation, filters' event wiring, allocation and persistence remain in the main application.
 
 function renderResults() {
-  const committees = getCoreDistributionCommittees(state.assignments || []);
-  const stats = state.coreTeacherStats || [];
-  if (!state.assignments || !committees.length || !stats.length) {
+  // All stages feed one workload view. daysSet is a Set, so each teacher/date is counted once.
+  const committees = Array.isArray(state.assignments) ? state.assignments : [];
+  const stats = state.teacherStats || [];
+  if (!committees.length || !stats.length) {
     document.getElementById('results-empty').classList.remove('hidden');
     document.getElementById('results-content').classList.add('hidden');
     return;
@@ -14,16 +15,16 @@ function renderResults() {
   document.getElementById('results-empty').classList.add('hidden');
   document.getElementById('results-content').classList.remove('hidden');
 
-  const validation = state.coreLastValidation || state.lastValidation;
-  const standbyPlan = state.coreStandbyPlan || state.standbyPlan || {};
-  const totalHours = committees.reduce((s, c) => s + c.hours, 0);
+  const validation = state.lastValidation || { violations: [], requiresReview: [] };
+  const standbyPlan = state.standbyPlan || {};
+  const totalHours = stats.reduce((sum, teacher) => sum + (Number(teacher.hours) || 0), 0);
   const hoursArr = stats.map(t => t.hours), daysArr = stats.map(t => t.daysSet.size);
   const minH = Math.min(...hoursArr), maxH = Math.max(...hoursArr);
   const avgH = (hoursArr.reduce((a, b) => a + b, 0) / stats.length).toFixed(2);
   const minD = Math.min(...daysArr), maxD = Math.max(...daysArr);
   const avgD = (daysArr.reduce((a, b) => a + b, 0) / stats.length).toFixed(2);
 
-  const m = state.coreFairnessMetrics || state.fairnessMetrics;
+  const m = state.fairnessMetrics;
   document.getElementById('metric-hours-pct').textContent = `${m.hoursPct}%`;
   document.getElementById('stat-hours-range').textContent =
     `${minH} - ${maxH} س (متوسط ${avgH} س) • التباين التربيعي ${Number(m.hoursVariance || 0).toFixed(2)} ساعة²`;
@@ -33,7 +34,7 @@ function renderResults() {
   document.getElementById('metric-afternoon-pct').textContent = `${m.afternoonPct}%`;
   document.getElementById('metric-safety-pct').textContent = `${m.safetyPct}%`;
   document.getElementById('stat-safety-note').textContent = validation.violations.length === 0 ? '✅ 0 تعارض أو مخالفة' : `⚠️ ${validation.violations.length} مخالفة`;
-  document.getElementById('stat-total-summary').textContent = committees.length + ' لجنة • ' + totalHours + ' ساعة';
+  document.getElementById('stat-total-summary').textContent = committees.length + ' لجنة • ' + totalHours + ' ساعة مراقبة فعلية';
   document.getElementById('audit-count-badge').textContent = state.auditLog.length;
 
   const rosterCount = stats.length;
@@ -198,8 +199,8 @@ function renderFairnessChart(stats) {
 }
 
 function renderFilteredTables() {
-  const committees = getCoreDistributionCommittees(state.assignments || []);
-  const stats = state.coreTeacherStats || [];
+  const committees = Array.isArray(state.assignments) ? state.assignments : [];
+  const stats = state.teacherStats || [];
   if (!committees.length || !stats.length) return;
   const dateVal = document.getElementById('filter-date').value;
   const gradeVal = document.getElementById('filter-grade').value;
