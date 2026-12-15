@@ -1829,8 +1829,6 @@
             vacancies: validation.missingSecondSeats || [],
             hasVacancies: validation.hasVacancies === true,
             complete: validation.complete === true,
-            // Reserve shortages and a missing second seat are operationally
-            // repairable; they remain visible and never imply a complete plan.
             ok: releasePlan.ok === true && allocation.ok === true &&
               validation.ok === true,
           };
@@ -2045,7 +2043,7 @@
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
       }
-      const engineReport =      const engineReport = ExamDistributionEngine.DistributionReporter.build({
+      const engineReport = ExamDistributionEngine.DistributionReporter.build({
         analysis,
         releasePlan,
         allocation: bestResult,
@@ -2755,7 +2753,7 @@
       const describe = issue => typeof issue === 'string' ? issue :
         (issue?.message || issue?.reason || issue?.label || JSON.stringify(issue));
       const conflictMessages = [
-        ...violations.map(describe),
+        ...violations.map(describe)
       ].filter(Boolean);
       const status = document.getElementById('schedule-save-status');
       if (conflictMessages.length && status) {
