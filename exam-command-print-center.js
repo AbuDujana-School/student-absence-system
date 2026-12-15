@@ -168,6 +168,25 @@
     duplicateNames.forEach(function (x) { byName.set(x, null); });
     return { people:people, byId:byId, byName:byName };
   }
+  function teacherSpecialty(teacher) {
+    var source = teacher && (teacher.source || teacher) || {};
+    var candidates = [
+      source.specialty, source.specialization, source.speciality, source.subject,
+      source.subjectName, source.teachingSubject, source.mainSubject, source.major,
+      source.qualification && (source.qualification.specialty || source.qualification.subject),
+      source.academicInfo && (source.academicInfo.specialty || source.academicInfo.subject)
+    ];
+    for (var i = 0; i < candidates.length; i++) {
+      var value = candidates[i];
+      if (Array.isArray(value)) value = value.map(function (item) {
+        return typeof item === 'string' ? item : val(item && (item.name || item.label || item.title));
+      }).filter(Boolean).join('، ');
+      else if (value && typeof value === 'object') value = val(value.name || value.label || value.title || value.value);
+      value = val(value).replace(/\\s+/g,' ');
+      if (value && !/^(غير محدد|غير محدد \\(يراقب الكل\\))$/.test(value)) return value;
+    }
+    return 'التخصص غير مسجل';
+  }
   function personKey(person) {
     if (!person) return '';
     return val(person.id) ? 'id:' + val(person.id) : (val(person.name) ? 'name:' + val(person.name).replace(/\s+/g,' ') : '');
@@ -699,8 +718,26 @@
       });
     });
 
-    var roster = Array.from(rosterByKey.values()).sort(function (a,b) {
-      return Number(a.order || 0)-Number(b.order || 0) || a.name.localeCompare(b.name,'ar');
+    // Rank teachers by actual assigned supervision time, highest first.
+    // Standby-only entries are intentionally excluded from actual hours.
+    var roster = Array.from(rosterByKey.values()).map(function (teacher) {
+      var totalMinutes = 0, hasUnknownDuration = false, actualCount = 0;
+      dates.forEach(function (date) {
+        var duty = duties.get(personKey(teacher) + '|' + date);
+        if (!duty || !duty.entries.length) return;
+        actualCount++;
+        totalMinutes += duty.totalMinutes;
+        if (duty.hasUnknownDuration) hasUnknownDuration = true;
+      });
+      teacher.actualMinutes = totalMinutes;
+      teacher.hasUnknownActualDuration = hasUnknownDuration;
+      teacher.actualDutyCount = actualCount;
+      teacher.specialty = teacherSpecialty(teacher);
+      return teacher;
+    }).sort(function (a,b) {
+      return b.actualMinutes-a.actualMinutes ||
+        Number(a.order || 0)-Number(b.order || 0) ||
+        a.name.localeCompare(b.name,'ar');
     });
     return {scope:grade12Scope ? 'grade12' : 'core',roster:roster,dates:dates,duties:duties};
   }
@@ -749,8 +786,9 @@
             ? formatDuration(actual.reduce(function (sum,duty) { return sum + duty.totalMinutes; },0))
             : (unknown ? 'غير مكتمل' : '00:00');
           return '<tr><td class="oh-index">' + (model.roster.indexOf(teacher)+1) +
-            '</td><td class="oh-teacher">' + esc(teacher.name) + '</td>' + cells +
-            '<td class="oh-total">' + esc(total) + '</td></tr>';
+            '</td><td class="oh-teacher"><strong class="oh-teacher-name">' + esc(teacher.name) +
+            '</strong><small class="oh-specialty">' + esc(teacher.specialty || teacherSpecialty(teacher)) +
+            '</small></td>' + cells + '<td class="oh-total">' + esc(total) + '</td></tr>';
         }).join('');
 
         var range = model.dates.length
@@ -945,6 +983,7 @@
       '#'+ROOT_ID+' .oh-table th,#'+ROOT_ID+' .oh-table td{font-size:9pt;padding:.8mm .4mm;text-align:center;vertical-align:middle;border:.4pt solid #222;}#'+ROOT_ID+' .oh-table th{font-size:9.5pt;}',
       '#'+ROOT_ID+' .oh-table .oh-index-head,#'+ROOT_ID+' .oh-table .oh-index{width:8mm;font-weight:700;}',
       '#'+ROOT_ID+' .oh-table .oh-teacher-head,#'+ROOT_ID+' .oh-table .oh-teacher{width:44mm;text-align:right;font-size:9pt;overflow-wrap:anywhere;font-weight:700;}',
+      '#'+ROOT_ID+' .oh-teacher-name{display:block;font-size:9pt;line-height:1.2;}#'+ROOT_ID+' .oh-specialty{display:block;margin-top:.7mm;font-size:7.5pt;font-weight:500;line-height:1.15;color:#333;}',
       '#'+ROOT_ID+' .oh-table .oh-total-head,#'+ROOT_ID+' .oh-table .oh-total{width:18mm;font-weight:700;background:#f4f4f4!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-table .oh-day-head span,#'+ROOT_ID+' .oh-table .oh-day-head bdi{display:block;font-size:7.7pt;}',
       '#'+ROOT_ID+' .oh-table tbody tr{height:11mm;}','#'+ROOT_ID+' .oh-table thead th{background:#dce6ef!important;}','#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
