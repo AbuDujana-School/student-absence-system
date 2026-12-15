@@ -9712,6 +9712,11 @@ test("bulk monitoring exceptions affect only selected teachers and preserve thei
 
   const teacherRows = page.locator("#tbody-manage-teachers [data-sel-teacher]");
   await expect(teacherRows).toHaveCount(10);
+  const selectedIds = await teacherRows.evaluateAll(inputs => inputs.slice(0, 2).map(input => input.dataset.selTeacher));
+  await page.evaluate(id => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat].find(item => item.id === id);
+    teacher.excludedDates = ["2026/12/21"];
+  }, selectedIds[0]);
   await teacherRows.nth(0).check();
   await teacherRows.nth(1).check();
   await page.locator("#btn-bulk-exclude-monitoring").click();
@@ -9721,13 +9726,17 @@ test("bulk monitoring exceptions affect only selected teachers and preserve thei
 
   const result = await page.evaluate(() => {
     const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const selected = [...state.selectedTeacherIds];
     return {
-      selected: roster.slice(0, 2).map(teacher => teacher.excludedDates),
-      untouched: roster.slice(2).every(teacher => !(teacher.excludedDates || []).includes("2026/12/20")),
-      selectedIdsCleared: state.editingExcuseTeacherIds.length === 2
+      selected: selected.map(id => roster.find(teacher => teacher.id === id)?.excludedDates || []),
+      untouched: roster.filter(teacher => !state.selectedTeacherIds.has(teacher.id))
+        .every(teacher => !(teacher.excludedDates || []).includes("2026/12/20")),
+      selectedIdsCount: state.editingExcuseTeacherIds.length
     };
   });
-  expect(result.selected).toEqual([["2026/12/20"], ["2026/12/20"]]);
+  expect(result.selected).toHaveLength(2);
+  expect(result.selected.every(dates => dates.includes("2026/12/20"))).toBe(true);
+  expect(result.selected[0]).toContain("2026/12/21");
   expect(result.untouched).toBe(true);
-  expect(result.selectedIdsCleared).toBe(true);
+  expect(result.selectedIdsCount).toBe(2);
 });
