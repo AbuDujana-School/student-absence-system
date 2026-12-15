@@ -1409,8 +1409,29 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     recomputeDerivedState();
     const used = new Set(state.assignments.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean));
     const spare = roster.find(teacher => !used.has(String(teacher.id)));
+    const floorCommittee = committees.find(item =>
+      item.date === "2026/12/20" && String(item.periodId || "") === "1"
+    );
+    const floorGroup = getStandbyPeriodGroups(committees).find(group =>
+      group.date === "2026/12/20" && String(group.periodId || "") === "1"
+    );
+    const originalFloorAssignments = state.floorMonitorAssignments;
+    if (spare) {
+      state.floorMonitorAssignments = [{
+        date: "2026/12/20",
+        periodId: "1",
+        teacherId: String(spare.id)
+      }];
+    }
+    const floorConflict = spare && floorCommittee
+      ? ConstraintValidator.createFloorMonitorConflictChecker()(spare, floorCommittee)
+      : false;
+    state.floorMonitorAssignments = originalFloorAssignments;
     return {
       committees: state.assignments.length,
+      floorGroupStartMin: floorGroup ? floorGroup.startMin : null,
+      floorGroupEndMin: floorGroup ? floorGroup.endMin : null,
+      floorConflict,
       requiredSeats: state.assignments.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0),
       assignedSeats: state.assignments.reduce((sum, committee) =>
         sum + Number(!!committee.inv1) + Number(!!committee.inv2), 0),
@@ -1430,6 +1451,9 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     distributionVersion: 12
   });
   expect(seeded.spare?.id).toBeTruthy();
+  expect(seeded.floorGroupStartMin).toEqual(expect.any(Number));
+  expect(seeded.floorGroupEndMin).toBeGreaterThan(seeded.floorGroupStartMin);
+  expect(seeded.floorConflict).toBe(true);
 
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
