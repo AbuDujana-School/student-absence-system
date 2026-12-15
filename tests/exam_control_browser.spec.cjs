@@ -6129,15 +6129,18 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
       stageId: "grade9",
       date: "2026/12/21"
     }),
-    committee: state.assignments.find(item => item.uid === "duty-day-one_c1"),
-    validationOk: state.lastValidation?.ok === true,
-    serialized: StorageManager.serialize()
+    firstDaySecondMonitor: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv2?.id || null,
+    validationOk: state.lastValidation?.ok === true
   })), { timeout: 15000 }).toMatchObject({
     count: 1,
     otherDate: 2,
+    firstDaySecondMonitor: null,
     validationOk: true
   });
 
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload?.monitorCountByStageDate?.["grade9|2026/12/20"] === 1
+  ), { timeout: 15000 }).toBe(true);
   const saved = calls.filter(call => call.action === "save_state" && call.payload?.monitorCountByStageDate)
     .at(-1)?.payload;
   expect(saved?.schemaVersion).toBe(7);
