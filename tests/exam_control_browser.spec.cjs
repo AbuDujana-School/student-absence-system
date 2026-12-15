@@ -362,7 +362,7 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
-  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(5);
+  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(6);
   await expect(page.locator('[data-official-print-kind="hours"]').locator("xpath=../..")).toContainText("كشف رصد ساعات المراقبة الفعلية للمعلمين");
   await expect(page.locator('[data-official-print-kind="summary"]').locator("xpath=../..")).toContainText("ملخص جدول الاختبارات واللجان");
 });
@@ -2497,7 +2497,7 @@ test("legacy general reports are removed while all five official print outputs r
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
-  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(5);
+  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(6);
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary"]) {
     await expect(page.locator(`[data-official-print-kind="${kind}"]`)).toBeVisible();
   }
@@ -7635,7 +7635,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v121'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v122'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {

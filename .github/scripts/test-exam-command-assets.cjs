@@ -45,7 +45,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-hours-ranked-v29';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-comprehensive-9-12-v30';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -560,7 +560,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v224['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v225['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -773,7 +773,7 @@ assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-ca
   'The home page must load the updated access-controlled exam integration');
 assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
   'The Service Worker app shell must precache the updated home integration');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v224['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v225['"]/,
   'The Service Worker shell cache must advance for the home navigation update');
 
 
@@ -821,7 +821,7 @@ assert.ok(officialPrintCenter.includes('function printDatesFromControls()') &&
   officialPrintCenter.includes('من تاريخ إلى تاريخ') &&
   officialPrintCenter.includes('official-print-date-from') &&
   officialPrintCenter.includes('official-print-date-to'),
-  'All five official forms must share all-days, single-day and date-range controls');
+  'All official print forms must share all-days, single-day and date-range controls');
 assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
   officialPrintCenter.includes('size:A4 '),
@@ -832,8 +832,8 @@ assert.ok(officialPrintCenter.includes('function hasTwoExplicitGrade11Periods(da
   officialPrintCenter.includes("mark = 'x';"),
   'Grade 11 must show x1/x2 only for two explicitly configured periods and x for a single-period day');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
-  (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 2,
-  'Preview and direct printing must apply the daily signature approval gate to each selected date');
+  (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
+  'Preview and direct printing must apply the daily approval gate to signature and comprehensive reports');
 assert.ok(officialPrintCenter.includes('function durationMinutes(record)') &&
   officialPrintCenter.includes('function formatDuration(minutes)') &&
   officialPrintCenter.includes('formatDuration(actual.reduce'),
@@ -845,7 +845,7 @@ assert.ok(officialPrintCenter.includes("code = printClassLabel(x)") &&
   officialPrintCenter.includes("ordinal[Number(match[1])]"),
   'Printed Grade 11 class details must use the saved section list and readable Arabic section labels');
 const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
-const signatureMarkupEnd = officialPrintCenter.indexOf('function timeMinutes(', signatureMarkupStart);
+const signatureMarkupEnd = officialPrintCenter.indexOf('function comprehensiveReportHtml(', signatureMarkupStart);
 const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
 assert.ok(signatureMarkup.includes('رقم اللجنة') &&
   signatureMarkup.includes('أسماء المراقبين') &&
@@ -873,33 +873,39 @@ const demoTeachers = [
   { id:'print-t1', name:'معلم اختبار أول', subject:'اللغة العربية' },
   { id:'print-t2', name:'معلم اختبار ثان', subject:'الرياضيات' },
   { id:'print-t3', name:'معلم اختبار ثالث' },
-  { id:'print-t4', name:'معلم احتياط فعلي' }
+  { id:'print-t4', name:'معلم احتياط فعلي' },
+  { id:'print-g12-t1',name:'مراقب الصف الثاني عشر' },
+  { id:'print-g12-t2',name:'مراقب ثان للصف الثاني عشر' }
 ];
 const demoStages = [
   { id:'grade9', label:'تاسع', committeeNumbers:[1] },
   { id:'grade10', label:'عاشر', committeeNumbers:[7] },
-  { id:'grade11', label:'حادي عشر', committeeNumbers:[15,16,17] }
+  { id:'grade11', label:'حادي عشر', committeeNumbers:[15,16,17] },
+  { id:'grade12', label:'ثاني عشر', committeeNumbers:[3] }
 ];
 const demoExams = [
   { id:'print-g9',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأربعاء',subject:'الرياضيات',start:'08:00',end:'09:30',periodId:'1' },
   { id:'print-g10',stageId:'grade10',grade:'عاشر',date:printDate1,day:'الأحد',subject:'اللغة العربية',start:'10:00',end:'11:00',periodId:'1' },
   { id:'print-g11-p1',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات المتقدمة',start:'12:00',end:'13:00',periodId:'1' },
   { id:'print-g11-p2',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات الأساسية',start:'14:00',end:'15:30',periodId:'2' },
-  { id:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1' }
+  { id:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1' },
+  { id:'print-g12',stageId:'grade12',grade:'ثاني عشر',date:printDate1,day:'الأحد',subject:'الفيزياء',start:'08:00',end:'10:00',periodId:'1' }
 ];
 const demoCommittees = [
   { uid:'print-g9_c1',examId:'print-g9',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأحد',subject:'الرياضيات',start:'08:00',end:'09:30',periodId:'1',committeeNum:1 },
   { uid:'print-g10_c7',examId:'print-g10',stageId:'grade10',grade:'عاشر',date:printDate1,day:'الأحد',subject:'اللغة العربية',start:'10:00',end:'11:00',periodId:'1',committeeNum:7 },
   { uid:'print-g11-p1_c15',examId:'print-g11-p1',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات المتقدمة',start:'12:00',end:'13:00',periodId:'1',committeeNum:15 },
   { uid:'print-g11-p2_c16',examId:'print-g11-p2',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات الأساسية',start:'14:00',end:'15:30',periodId:'2',committeeNum:16 },
-  { uid:'print-g11-single_c17',examId:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1',committeeNum:17 }
+  { uid:'print-g11-single_c17',examId:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1',committeeNum:17 },
+  { uid:'print-g12_c3',examId:'print-g12',stageId:'grade12',grade:'ثاني عشر',date:printDate1,day:'الأحد',subject:'الفيزياء',start:'08:00',end:'10:00',periodId:'1',committeeNum:3 }
 ];
 const demoAssignments = [
   { uid:'print-g9_c1',inv1:demoTeachers[0],inv2:demoTeachers[1] },
   { uid:'print-g10_c7',inv1:demoTeachers[0],inv2:demoTeachers[2] },
   { uid:'print-g11-p1_c15',inv1:demoTeachers[1],inv2:demoTeachers[2] },
   { uid:'print-g11-p2_c16',inv1:demoTeachers[1],inv2:demoTeachers[2] },
-  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:demoTeachers[1] }
+  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:demoTeachers[1] },
+  { uid:'print-g12_c3',inv1:{id:'print-g12-t1',name:'مراقب الصف الثاني عشر'},inv2:{id:'print-g12-t2',name:'مراقب ثان للصف الثاني عشر'} }
 ];
 const demoState = {
   examStages:demoStages,
@@ -1001,5 +1007,31 @@ const summaryDayHtml = printApi.summaryHtml([printDate1]);
 assert.ok(summaryDayHtml.includes('الفترة الأولى') && summaryDayHtml.includes('الفترة الثانية') &&
   summaryDayHtml.includes('period-second'),
   'The summary must distinguish explicitly saved first and second periods');
+
+const combinedCommitteeReport = printApi.comprehensiveReportHtml([printDate1]);
+assert.ok(combinedCommitteeReport.includes('الكشف الشامل للجان والمراقبين') &&
+  combinedCommitteeReport.includes('الصفوف 9–11') &&
+  combinedCommitteeReport.includes('لجنة رقم 1') &&
+  combinedCommitteeReport.includes('معلم اختبار أول') &&
+  combinedCommitteeReport.includes('معلم اختبار ثان') &&
+  combinedCommitteeReport.includes('reserve-table'),
+  'The comprehensive report must preserve actual committee numbers, monitor names and reserve entries for 9–11');
+assert.equal((combinedCommitteeReport.match(/class="cr-row"/g) || []).length,5,
+  'The comprehensive report must render every active committee exactly once across the four grades for the selected day');
+for (const committeeNo of ['لجنة رقم 1','لجنة رقم 7','لجنة رقم 15','لجنة رقم 16','لجنة رقم 3']) {
+  assert.ok(combinedCommitteeReport.includes(committeeNo),
+    'The comprehensive report must preserve saved committee number: ' + committeeNo);
+}
+assert.ok(combinedCommitteeReport.includes('الفيزياء') &&
+  combinedCommitteeReport.includes('مراقب ثان للصف الثاني عشر') &&
+  combinedCommitteeReport.includes('أسماء المراقبين') &&
+  combinedCommitteeReport.includes('التوقيع') &&
+  combinedCommitteeReport.includes('صفحة 1 من'),
+  'The comprehensive report must include Grade 12 subject/monitor data, signature lines and page numbering');
+
+assert.ok(officialPrintCenter.includes('data-official-preview-kind="comprehensive"') &&
+  officialPrintCenter.includes('data-official-print-kind="comprehensive"') &&
+  officialPrintCenter.includes('الصف الثاني عشر — مسار مستقل'),
+  'The comprehensive report must be accessible for preview and printing and keep Grade 12 in its own section');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
