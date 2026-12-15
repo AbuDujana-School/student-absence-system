@@ -145,7 +145,7 @@
     try { return examClassCode(item.grade, item.committeeNum); }
     catch (_) { return String(item.grade || '') + '/' + String(item.committeeNum || ''); }
   }
-  function candidateError(teacher, committee, slot) {
+  function candidateError(teacher, committee, slot, floorDutyChecker) {
     if (!teacher?.id) return 'اختر معلماً صالحاً.';
     const other = slot === 'inv1' ? committee.inv2 : committee.inv1;
     if (other?.id === teacher.id) return 'لا يجوز إسناد المعلم نفسه للمقعدين في اللجنة.';
@@ -157,6 +157,7 @@
     if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
     if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تخصص المعلم يتعارض مع مادة الاختبار.';
     if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, activeProposal()?.releaseMap || state.coreReleaseMap || {})) return 'هذا يوم تصحيح مادة المعلم.';
+    if ((floorDutyChecker || ConstraintValidator.createFloorMonitorConflictChecker())(teacher, committee)) return 'لدى المعلم تكليف مراقب دور في فترة متداخلة زمنياً.';
     return '';
   }
   function externalMonitorRecord(name, committee, slot, existingId) {
@@ -190,10 +191,11 @@
         '" data-edm-slot="' + slot + '">حذف</button></span>';
     }
     const directory = roster();
+    const floorDutyChecker = ConstraintValidator.createFloorMonitorConflictChecker();
     const exclusions = slot === 'inv2'
-      ? directory.map(item => ({ item, reason: candidateError(item, committee, slot) })).filter(entry => entry.reason)
+      ? directory.map(item => ({ item, reason: candidateError(item, committee, slot, floorDutyChecker) })).filter(entry => entry.reason)
       : [];
-    const options = directory.filter(item => !candidateError(item, committee, slot))
+    const options = directory.filter(item => !candidateError(item, committee, slot, floorDutyChecker))
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
     if (current && !options.some(item => item.id === current.id)) {
       options.unshift({ ...current, __unavailable: true });
@@ -294,6 +296,14 @@
     const endMin = Number(targetGroup?.endMin);
     if (!Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) {
       return 'تعذر تحديد وقت الفترة من جدول الاختبارات.';
+    }
+    const floorTeacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
+      .find(item => String(item.id) === String(teacherId));
+    if (floorTeacher && ConstraintValidator.isExcused(floorTeacher, dayKey(date))) {
+      return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
+    }
+    if (floorTeacher && ConstraintValidator.isGradingReleaseDay(floorTeacher, dayKey(date), state.releaseMap || {})) {
+      return 'المعلم مفرغ لتصحيح مادته في هذا اليوم.';
     }
     const committeeConflict = (state.assignments || []).some(committee =>
       dayKey(committee.date) === dayKey(date) &&
