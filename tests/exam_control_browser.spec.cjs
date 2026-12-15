@@ -6156,8 +6156,8 @@ test("duplicate teacher IDs count once toward reserves without blocking a comple
       validationOk: state.lastValidation?.ok === true,
       standbyStrictlyComplete: state.standbyPlan?.ok === true,
       standbyAcceptable: state.standbyPlan?.acceptable === true,
-      selectedStandbyIds: (period.teachers || []).map(item => String(item.id)),
-      suggestedStandbyIds: (period.additionalTeachers || []).map(item => String(item.id)),
+      selectedStandbyIds: periods.flatMap(item => (item.teachers || []).map(teacher => String(teacher.id))),
+      suggestedStandbyIds: periods.flatMap(item => (item.additionalTeachers || []).map(teacher => String(teacher.id))),
       shortage: shortage ? {
         required: shortage.required, assigned: shortage.assigned,
         missing: shortage.missing, issues: shortage.issues || []
