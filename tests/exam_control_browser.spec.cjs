@@ -541,7 +541,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasTeachers).toBe(true);
   expect(result.matrixExcludesGrade12DedicatedTeacher).toBe(true);
   expect(result.coreStandby).toBe(true);
-  expect(result.grade12StandbyNames).toEqual(["معلم ثاني عشر حصري"]);
+  // The Grade 12-only teacher is already assigned to committee 31 on this date;\n  // do not duplicate an assigned invigilator in the standby table.\n  expect(result.grade12StandbyNames).toEqual([]);
   expect(result.matrixHasSecondPeriod).toBe(true);
   expect(result.hoursCoreTeacherOneTotal).toBe(3.5);
   expect(result.hoursCoreTeacherFourTotal).toBe(3.5);
