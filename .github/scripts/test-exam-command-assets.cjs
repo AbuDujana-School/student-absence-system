@@ -587,7 +587,7 @@ assert.match(officialPrintCenter, /data-official-grade12-print/,
 assert.match(html, /function executePrint\(mode, dailyDate = null\)[\s\S]*?renderPrintArea\(state\.assignments, state\.teacherStats, totalHours, mode, dailyDate\)/,
   'The independent Grade 12 report route must remain available without restoring legacy print cards');
 assert.match(reports, /mode === 'grade12'[\s\S]*?buildGradePrintSection\('ثاني عشر'/,
-  'The standalone Grade 12 print route must not be merged into the three-grade general matrix');
+  'The separate paid Grade 12 report remains available while the daily duty matrix now includes Grade 12');
 assert.ok(assetsMatch[1].includes(allocationScriptHref),
   'Service Worker must precache the exact versioned allocation script URL');
 assert.ok(assetsMatch[1].includes(fairnessScriptHref),
@@ -726,7 +726,7 @@ assert.ok(officialPrintCenter.includes("var frame = document.createElement('ifra
   'Official PDFs must print from an isolated A4 document so legacy control-room cards and print-area content cannot leak into the output');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
-  officialPrintCenter.includes("'كشف توزيع المراقبين والاحتياط'") &&
+  officialPrintCenter.includes("matrix: 'كشف توزيع المراقبين ومراقبي الدور'") &&
   officialPrintCenter.includes("'كشف التوقيع على المراقبة'") &&
   officialPrintCenter.includes("'كشف رصد ساعات المراقبة الفعلية للمعلمين'"),
   'Each isolated PDF document must use its own report heading as its suggested filename');
@@ -790,13 +790,15 @@ assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
 assert.ok(officialPrintCenter.includes('var dayHeaders = model.dates.map(function (date)') &&
-  officialPrintCenter.includes('class="day-group" colspan="4"') &&
-  officialPrintCenter.includes('class="stage-subhead">9</th><th class="stage-subhead">10</th>') &&
-  officialPrintCenter.includes('grade11-duty') &&
-  officialPrintCenter.includes('reserve-cell') &&
-  officialPrintCenter.includes('height:11mm') &&
+  officialPrintCenter.includes('class="om-matrix-table"') &&
+  officialPrintCenter.includes('class="om-teacher-head">اسم المعلم') &&
+  officialPrintCenter.includes('لجان 12: ') &&
+  officialPrintCenter.includes('om-duty-subject') &&
+  officialPrintCenter.includes('om-floor-monitor') &&
+  officialPrintCenter.includes('width:31mm') &&
+  officialPrintCenter.includes('font-size:7.5pt') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
-  'The distribution matrix must render four separate daily columns for grades 9, 10, 11 and standby on A4 landscape');
+  'The all-grade duty matrix must use live daily assignments, compact names, floor-monitor labels and A4 landscape styling');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".op-table tr,#'+ROOT_ID+' .om-table tr"),
   'The committee timetable must repeat its header and keep rows intact across printed pages');
@@ -829,10 +831,9 @@ assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   officialPrintCenter.includes('size:A4 '),
   'Only distribution and supervision-hours forms must print in A4 landscape');
 assert.ok(officialPrintCenter.includes('function hasTwoExplicitGrade11Periods(date, records)') &&
-  officialPrintCenter.includes("if (doublePeriodDates.has(committee.date))") &&
-  officialPrintCenter.includes("mark = 'x' + String(resolvedPeriod);") &&
-  officialPrintCenter.includes("mark = 'x';"),
-  'Grade 11 must show x1/x2 only for two explicitly configured periods and x for a single-period day');
+  officialPrintCenter.includes("doublePeriodDates.has(committee.date) && (period === 1 || period === 2) ? 'x' + period : 'x'") &&
+  officialPrintCenter.includes('duty.assignments.push({'),
+  'The matrix must preserve explicit Grade 11 period metadata while printing each actual committee assignment');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
   'Preview and direct printing must apply the daily approval gate to signature and comprehensive reports');
