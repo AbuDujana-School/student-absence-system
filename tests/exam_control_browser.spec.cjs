@@ -247,8 +247,7 @@ async function openExam(page, options = {}) {
         teachers: { omani: [], expat: [] },
         assignments: null,
         lockedCommittees: {},
-        standbyManualByPeriod: {},
-        distributionDirty: false,
+            distributionDirty: false,
         distributionVersion: 0,
         lastDistributedAt: null
       };
@@ -1534,10 +1533,10 @@ test("general administrator runs isolated exam reset actions from the module sec
       "duty-day-one_c1": { inv1Id: "duty-swap-teacher-1", inv2Id: "duty-swap-teacher-2" },
       "duty-day-two_c1": { inv1Id: "duty-swap-teacher-3", inv2Id: "duty-swap-teacher-4" }
     },
-    standbyManualByPeriod: {
-      "2026/12/20|1": ["duty-swap-teacher-5"],
-      "2026/12/21|1": ["duty-swap-teacher-6"]
-    },
+    floorMonitorAssignments: [
+      { date: "2026/12/20", periodId: "1", teacherId: "duty-swap-teacher-5" },
+      { date: "2026/12/21", periodId: "1", teacherId: "duty-swap-teacher-6" }
+    ],
     distributionDirty: false,
     distributionVersion: 1,
     lastDistributedAt: "2026-12-10T06:00:00.000Z"
@@ -1560,7 +1559,7 @@ test("general administrator runs isolated exam reset actions from the module sec
     teachers: state.teachers,
     assignments: state.assignments,
     lockedCommittees: state.lockedCommittees,
-    standbyManualByPeriod: state.standbyManualByPeriod,
+    floorMonitorAssignments: state.floorMonitorAssignments,
     examSchedule: state.examSchedule,
     examStages: state.examStages
   }));
@@ -1569,7 +1568,7 @@ test("general administrator runs isolated exam reset actions from the module sec
   expect(beforeObserverReset.assignments.length).toBe(2);
   expect(beforeObserverReset.assignments.every(item => item.inv1 && item.inv2)).toBe(true);
   expect(Object.keys(beforeObserverReset.lockedCommittees)).toHaveLength(2);
-  expect(Object.values(beforeObserverReset.standbyManualByPeriod).flat()).toHaveLength(2);
+  expect(beforeObserverReset.floorMonitorAssignments).toHaveLength(2);
 
   await page.locator("#btn-exam-reset-observers").click();
   await expect(page.locator("#exam-admin-pin-modal")).toBeVisible();
@@ -1584,7 +1583,8 @@ test("general administrator runs isolated exam reset actions from the module sec
   expect(savedCache.payload.teachers).toEqual({ omani: [], expat: [] });
   expect(savedCache.payload.assignments).toBe(null);
   expect(savedCache.payload.lockedCommittees).toEqual({});
-  expect(savedCache.payload.standbyManualByPeriod).toEqual({});
+  expect(savedCache.payload.floorMonitorAssignments).toEqual([]);
+  expect(savedCache.payload).not.toHaveProperty("standbyManualByPeriod");
   expect(savedCache.payload.examSchedule.map(exam => exam.id)).toEqual(["duty-day-one", "duty-day-two"]);
   expect(savedCache.payload.examStages.map(stage => stage.id)).toEqual(["grade9"]);
   await expect(page.locator("#exam-admin-pin-input")).toHaveValue("");
