@@ -4260,6 +4260,15 @@
 
     // Official print center: the legacy card-based actions are intentionally removed.
     // The shared official print-center module owns the five document controls and their date filters.
+    // Keep the independent Grade 12 print route: it is not part of the legacy card interface.
+    function executePrint(mode, dailyDate = null) {
+      const gateAction = mode === 'daily' ? 'daily' : mode;
+      if (!checkPrintAllowed(gateAction, dailyDate ? [dailyDate] : null)) return;
+      const totalHours = state.assignments.reduce((sum, committee) => sum + committee.hours, 0);
+      renderPrintArea(state.assignments, state.teacherStats, totalHours, mode, dailyDate);
+      window.print();
+    }
+
     function openPrintCenter() {
       const modal = document.getElementById('modal-print-center');
       if (modal) modal.classList.remove('hidden');
