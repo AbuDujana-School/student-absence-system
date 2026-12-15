@@ -1056,6 +1056,7 @@
     if (canManage() && !requireExamManageAccess()) return;
     // Opening the page is a read-only projection; no allocation or save occurs.
     recomputeDerivedState();
+    renderPreDistributionSettings();
     root().classList.remove('hidden');
     document.body.classList.add('edm-manager-open');
     showDates();
