@@ -1904,13 +1904,13 @@
       // The allocator fills any eligible reserve it can; a shortfall is reported
       // separately and never blocks a complete, valid set of committee seats.
       const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>
-        Number(item.committeeCount || 0) * 2
+        Number(item.minimumTeachers ?? item.requiredSeats ?? 0)
       ));
       const peakDateInfo = dailyRequirement.details.find(item =>
-        Number(item.committeeCount || 0) * 2 === minimumDailyMonitorStaff
+        Number(item.minimumTeachers ?? item.requiredSeats ?? 0) === minimumDailyMonitorStaff
       );
       if (totalCount < minimumDailyMonitorStaff) {
-        const requiredMonitorSeats = Number(peakDateInfo?.committeeCount || 0) * 2;
+        const requiredMonitorSeats = Number(peakDateInfo?.minimumTeachers ?? peakDateInfo?.requiredSeats ?? 0);
         const msg = 'إجمالي المعلمين (' + totalCount + ') لا يكفي لتغطية مقاعد مراقبي اللجان يوم ' +
           (peakDateInfo?.date || dailyRequirement.peakDate) + ': المطلوب ' + requiredMonitorSeats +
           ' مراقباً. نقص الاحتياط لا يمنع التوزيع، وسيظهر تنبيهاً منفصلاً إذا تعذر توفيره.';
