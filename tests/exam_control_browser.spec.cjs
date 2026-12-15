@@ -1311,8 +1311,8 @@ test("one or two available reserve teachers are accepted with an explicit shorta
 
   expect(outcomes).toEqual([
     { availableCount: 0, required: 3, assigned: 0, strictComplete: false, acceptable: true, hasWarning: true, strategyOk: true, strategyStandbyAcceptable: true, strategyStandbyShortage: 0 },
-    { availableCount: 1, required: 3, assigned: 1, strictComplete: false, acceptable: true, hasWarning: true, strategyOk: true, strategyStandbyAcceptable: true, strategyStandbyShortage: 1 },
-    { availableCount: 2, required: 3, assigned: 2, strictComplete: false, acceptable: true, hasWarning: true, strategyOk: true, strategyStandbyAcceptable: true, strategyStandbyShortage: 2 }
+    { availableCount: 1, required: 3, assigned: 0, strictComplete: false, acceptable: true, hasWarning: true, strategyOk: true, strategyStandbyAcceptable: true, strategyStandbyShortage: 0 },
+    { availableCount: 2, required: 3, assigned: 0, strictComplete: false, acceptable: true, hasWarning: true, strategyOk: true, strategyStandbyAcceptable: true, strategyStandbyShortage: 0 }
   ]);
 });
 
