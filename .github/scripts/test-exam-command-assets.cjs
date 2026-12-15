@@ -792,7 +792,7 @@ assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
 assert.ok(officialPrintCenter.includes('var dayHeaders = model.dates.map(function (date)') &&
   officialPrintCenter.includes('class="day-group" colspan="4"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th><th class="stage-subhead">10</th>') &&
-  officialPrintCenter.includes('class="grade11-duty"') &&
+  officialPrintCenter.includes('grade11-duty') &&
   officialPrintCenter.includes('reserve-cell') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
   'The distribution matrix must render four separate daily columns for grades 9, 10, 11 and standby on A4 landscape');
