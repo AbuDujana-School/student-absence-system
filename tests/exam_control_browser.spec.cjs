@@ -6605,18 +6605,6 @@ test("correction release is chosen independently for each subject and stage", as
       socialCannotInvigilateHistory: ConstraintValidator.isSubjectConflict(social11, { subjKeys: ["التاريخ"] })
     };
 
-    const standbyTeachers = Array.from({ length: 10 }, (_, i) => ({
-      id: "standby-" + i, name: "مراقب " + i, nat: i % 2 ? "وافد" : "عماني",
-      subject: "أخصائي", directoryGroup: "specialists", hours: i
-    }));
-    const standbyCommittee = committee("standby-test", "grade9", "2034/05/01", "اللغة العربية", ["اللغة العربية"]);
-    standbyCommittee.inv1 = { id: "standby-0", name: "مراقب 0", nat: "عماني", subject: "أخصائي" };
-    standbyCommittee.inv2 = { id: "standby-1", name: "مراقب 1", nat: "وافد", subject: "أخصائي" };
-    const standbyPlan = buildStandbyPlan([standbyCommittee], standbyTeachers, {});
-    const standbyRow = Object.values(standbyPlan.byPeriod)[0] || {};
-    const basicIds = (standbyRow.teachers || []).map(item => item.id);
-    const additionalIds = (standbyRow.additionalTeachers || []).map(item => item.id);
-
     const mixedCommittee = committee("mixed-pool", "grade9", "2034/05/02", "اللغة العربية", ["اللغة العربية"]);
     const mixedRoster = [
       { id: "mix-science", name: "معلم علوم", nat: "عماني", subject: "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)", directoryGroup: "science", stageIds: ["grade9"], excludedDates: [] },
@@ -6741,8 +6729,9 @@ test("correction release is chosen independently for each subject and stage", as
     })();
 
     return {
-      engineModules: ["ScheduleAnalyzer","SubjectCompatibility","GradingReleasePlanner","CommitteeAllocator","StandbyAllocator","FairnessOptimizer","ConflictValidator","DistributionReporter"]
+      engineModules: ["ScheduleAnalyzer","SubjectCompatibility","GradingReleasePlanner","CommitteeAllocator","FairnessOptimizer","ConflictValidator","DistributionReporter"]
         .every(name => typeof window.ExamDistributionEngine?.[name] === "object"),
+      noStandbyEngine: typeof window.ExamDistributionEngine?.StandbyAllocator === "undefined",
       noUnselectedManualRelease: !ConstraintValidator.isGradingReleaseDay(math11, "2032/05/10", noDecision.releaseMap),
       workingDayOffsets: getSchoolWorkingDayOffset("2032/05/05", "2032/05/06") === 0 &&
         getSchoolWorkingDayOffset("2032/05/05", "2032/05/10") === 2 &&
@@ -6804,18 +6793,11 @@ test("correction release is chosen independently for each subject and stage", as
         ownSubjectStillExcluded: !crossChemistryIds.includes("own-chemistry") &&
           !crossBiologyIds.includes("own-biology")
       },
-      standby: {
-        ok: standbyPlan.ok,
-        acceptable: standbyPlan.acceptable,
-        required: standbyRow.required,
-        basicCount: basicIds.length,
-        additionalCount: additionalIds.length,
-        noDuplicate: additionalIds.every(id => !basicIds.includes(id) && id !== "standby-0" && id !== "standby-1")
-      }
     };
   });
 
   expect(result.engineModules).toBe(true);
+  expect(result.noStandbyEngine).toBe(true);
   expect(result.noUnselectedManualRelease).toBe(true);
   expect(result.workingDayOffsets).toBe(true);
   expect(result.fixedBiologyDates).toBe(true);
@@ -6907,12 +6889,6 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.crossScienceCoverage.chemistryTeacherCanCoverBiology).toBe(true);
   expect(result.crossScienceCoverage.physicsTeacherCanCoverBiology).toBe(true);
   expect(result.crossScienceCoverage.ownSubjectStillExcluded).toBe(true);
-  expect(result.standby.ok).toBe(false);
-  expect(result.standby.acceptable).toBe(true);
-  expect(result.standby.required).toBe(2);
-  expect(result.standby.basicCount).toBe(0);
-  expect(result.standby.additionalCount).toBe(8);
-  expect(result.standby.noDuplicate).toBe(true);
 });
 
 test("automatic allocation stays preview-only until system administrator approval", async ({ page }) => {
