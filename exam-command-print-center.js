@@ -1078,25 +1078,41 @@
       var section = document.createElement('section');
       section.id = 'official-print-center-controls';
       section.className = 'rounded-2xl border border-slate-300 bg-white p-4 space-y-3';
-      section.innerHTML = '<div><h3 class="text-sm font-black text-slate-900">المستندات الرسمية للاختبارات النهائية</h3>'+
-        '<p class="mt-1 text-xs text-slate-600">تُستخرج مباشرة من إدارة جدول الاختبارات وسجل التوزيع والاحتياط المحفوظ.</p></div>'+
-        '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">'+
-        '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">أولاً: طباعة جداول الاختبار للجان</strong><small>اليوم والتاريخ والصف واللجان والمادة والوقت</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="timetable" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="timetable" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>'+
-        '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">ثانياً: كشف توزيع المراقبين والاحتياط</strong><small>مصفوفة الأيام والصفوف وعلامات x₁ وx₂</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="matrix" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="matrix" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>'+
-        '<div class="rounded-xl border border-slate-300 bg-slate-50 p-3"><strong class="block text-sm text-slate-900">ثالثاً: كشف التوقيع على المراقبة</strong>'+
-        '<label for="official-print-signature-date" class="block mt-2 text-xs font-bold text-slate-700">اليوم والتاريخ</label>'+
-        '<select id="official-print-signature-date" class="w-full mt-1 rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">اختر تاريخاً</option></select>'+
-        '<div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="signature" class="flex-1 rounded-lg border border-slate-400 p-2.5 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="signature" class="flex-1 rounded-xl bg-slate-800 p-2.5 text-sm font-bold text-white">طباعة</button></div></div>'+
-        '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">رابعاً: كشف ساعات المراقبة للمراقبين</strong><small>اللجان ومدد الاختبار الفعلية وإجمالي ساعات المعلم</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="hours" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="hours" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>'+
-        '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">خامساً: ملخص جدول الاختبارات واللجان حسب الصفوف والفترات</strong><small>المواد والشعب والفترات والتوقيت وأرقام اللجان</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="summary" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="summary" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div></div>';
+      section.innerHTML =
+        '<div><h3 class="text-sm font-black text-slate-900">المستندات الرسمية للاختبارات النهائية</h3>' +
+        '<p class="mt-1 text-xs text-slate-600">خمسة مستندات مستقلة، مرتبطة بجدول الاختبارات والتكليفات والاحتياط المحفوظة في الكنترول.</p></div>' +
+        '<div class="rounded-xl border border-slate-300 bg-slate-50 p-3 space-y-2">' +
+          '<strong class="block text-sm text-slate-900">نطاق التاريخ — يطبق على المستندات الخمسة</strong>' +
+          '<select id="official-print-date-mode" class="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">' +
+            '<option value="all">كل أيام الاختبارات والمراقبة</option>' +
+            '<option value="single">يوم واحد محدد</option>' +
+            '<option value="range">من تاريخ إلى تاريخ</option>' +
+          '</select>' +
+          '<div id="official-print-date-single-wrap" class="hidden"><label for="official-print-date-single" class="block text-xs font-bold text-slate-700">اليوم المحدد</label>' +
+            '<select id="official-print-date-single" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">اختر يوماً فعلياً</option></select></div>' +
+          '<div id="official-print-date-range-wrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+            '<label class="block text-xs font-bold text-slate-700">من تاريخ<select id="official-print-date-from" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">من تاريخ</option></select></label>' +
+            '<label class="block text-xs font-bold text-slate-700">إلى تاريخ<select id="official-print-date-to" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">إلى تاريخ</option></select></label>' +
+          '</div><p id="official-print-date-status" class="text-xs font-bold text-slate-700" aria-live="polite"></p>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">' +
+          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">1. جداول الاختبارات لجميع اللجان</strong><small>التاسع والعاشر والحادي عشر، المواد التفصيلية والشعب واللجان والأوقات.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="timetable" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="timetable" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
+          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">2. كشف توزيع المراقبين والاحتياط</strong><small>صفوف المعلمين الفعلية وأيام المراقبة ورموز x وx1 وx2 والاحتياط.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="matrix" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="matrix" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
+          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">3. كشف التوقيع على المراقبة</strong><small>يُنشأ كشف مستقل لكل يوم ضمن النطاق، بلا أوقات اختبار أو حضور أو ملاحظات.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="signature" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="signature" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
+          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">4. كشف ساعات المراقبة للمراقبين</strong><small>اللجان الفعلية ومددها بالدقائق ومجموع الوقت لكل معلم.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="hours" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="hours" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
+          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">5. ملخص جدول الاختبارات واللجان حسب الصفوف والفترات</strong><small>كل صف ومادته وفترته وتوقيته واللجان التي تختبر فعلياً.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="summary" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="summary" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
+        '</div>';
       host.insertBefore(section,host.children[1]||null);
+      section.addEventListener('change',function (event) {
+        if (event.target && event.target.matches('#official-print-date-mode')) updateDateFilterControls();
+        else if (event.target && event.target.matches('#official-print-date-single,#official-print-date-from,#official-print-date-to')) updateDateFilterControls();
+      });
       section.addEventListener('click',function (event) {
         var target=event.target.closest('[data-official-preview-kind],[data-official-print-kind]');
         if (!target) return;
         var kind=target.getAttribute('data-official-preview-kind')||target.getAttribute('data-official-print-kind');
-        var date=document.getElementById('official-print-signature-date')?.value||'';
-        if (target.hasAttribute('data-official-preview-kind')) previewOfficial(kind,date);
-        else printOfficial(kind,date);
+        if (target.hasAttribute('data-official-preview-kind')) previewOfficial(kind);
+        else printOfficial(kind);
       });
     }
     var viewerActions = document.querySelector('#exam-viewer-root .exam-viewer-header .flex.flex-wrap.items-center.gap-2');
