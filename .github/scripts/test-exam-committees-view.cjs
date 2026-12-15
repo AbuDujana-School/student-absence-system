@@ -256,8 +256,8 @@ assert.ok(html.includes("const allTeachers = [...state.teachers.omani, ...state.
 assert.ok(html.includes('function computeDailyStaffRequirement(committees)'), 'Staffing needs must be derived from all active committees and distinct stages in each period');
 assert.ok(
   html.includes('const actualExamDates = [...new Map((state.examSchedule || [])') &&
-  html.includes("t.excludedDates = [...new Set(Array.from(document.querySelectorAll('[data-exc-date]:checked'))") &&
-  html.includes("actualDates.has(date)"),
+  html.includes("const selectedDates = [...new Set(Array.from(document.querySelectorAll('[data-exc-date]:checked'))") &&
+  html.includes("filter(date => actualDates.has(date))"),
   'Teacher exceptions must be selected and saved only against actual scheduled exam dates, not a fabricated/static date list'
 );
 
