@@ -4,7 +4,9 @@
 // Read-only rendering; state mutation, filters' event wiring, allocation and persistence remain in the main application.
 
 function renderResults() {
-  if (!state.assignments || !state.teacherStats) {
+  const committees = getCoreDistributionCommittees(state.assignments || []);
+  const stats = state.coreTeacherStats || [];
+  if (!state.assignments || !committees.length || !stats.length) {
     document.getElementById('results-empty').classList.remove('hidden');
     document.getElementById('results-content').classList.add('hidden');
     return;
@@ -12,8 +14,8 @@ function renderResults() {
   document.getElementById('results-empty').classList.add('hidden');
   document.getElementById('results-content').classList.remove('hidden');
 
-  const committees = state.assignments;
-  const stats = state.teacherStats;
+  const validation = state.coreLastValidation || state.lastValidation;
+  const standbyPlan = state.coreStandbyPlan || state.standbyPlan || {};
   const totalHours = committees.reduce((s, c) => s + c.hours, 0);
   const hoursArr = stats.map(t => t.hours), daysArr = stats.map(t => t.daysSet.size);
   const minH = Math.min(...hoursArr), maxH = Math.max(...hoursArr);
@@ -21,7 +23,7 @@ function renderResults() {
   const minD = Math.min(...daysArr), maxD = Math.max(...daysArr);
   const avgD = (daysArr.reduce((a, b) => a + b, 0) / stats.length).toFixed(2);
 
-  const m = state.fairnessMetrics;
+  const m = state.coreFairnessMetrics || state.fairnessMetrics;
   document.getElementById('metric-hours-pct').textContent = `${m.hoursPct}%`;
   document.getElementById('stat-hours-range').textContent =
     `${minH} - ${maxH} س (متوسط ${avgH} س) • التباين التربيعي ${Number(m.hoursVariance || 0).toFixed(2)} ساعة²`;
@@ -30,13 +32,13 @@ function renderResults() {
     `${minD} - ${maxD} أيام (متوسط ${avgD}) • التباين التربيعي ${Number(m.daysVariance || 0).toFixed(2)} يوم²`;
   document.getElementById('metric-afternoon-pct').textContent = `${m.afternoonPct}%`;
   document.getElementById('metric-safety-pct').textContent = `${m.safetyPct}%`;
-  document.getElementById('stat-safety-note').textContent = state.lastValidation.violations.length === 0 ? '✅ 0 تعارض أو مخالفة' : `⚠️ ${state.lastValidation.violations.length} مخالفة`;
+  document.getElementById('stat-safety-note').textContent = validation.violations.length === 0 ? '✅ 0 تعارض أو مخالفة' : `⚠️ ${validation.violations.length} مخالفة`;
   document.getElementById('stat-total-summary').textContent = committees.length + ' لجنة • ' + totalHours + ' ساعة';
   document.getElementById('audit-count-badge').textContent = state.auditLog.length;
 
   const rosterCount = stats.length;
   const mixedCommittees = committees.filter(c => c.inv1 && c.inv2 && ['عماني', 'وافد'].includes(c.inv1.nat) && ['عماني', 'وافد'].includes(c.inv2.nat) && c.inv1.nat !== c.inv2.nat).length;
-  const standbyEntries = Object.values(state.standbyByPeriod || {});
+  const standbyEntries = Object.values(standbyPlan.byPeriod || {});
   const completeStandbyPeriods = standbyEntries.filter(period => Array.isArray(period.teachers) && period.teachers.length === period.required).length;
   const activeDatesForSpread = [...new Set(committees.map(c => c.date))].sort();
   const finalWindow = new Set(activeDatesForSpread.slice(-2));
@@ -49,14 +51,14 @@ function renderResults() {
   document.getElementById('policy-spread-count').textContent = lateSpreadTeachers + ' من ' + rosterCount;
   const dailyRequirement = computeDailyStaffRequirement(committees);
   document.getElementById('policy-minimum-staff').textContent = 'الحد الأدنى لليوم الأشد: ' + dailyRequirement.peak + ' معلم حسب مقاعد المراقبة المضبوطة (' + dailyRequirement.peakDate + ')';
-  const reviewCount = (state.lastValidation && state.lastValidation.requiresReview || []).length;
-  const standbyShortages = (state.standbyPlan?.shortages || []).length;
+  const reviewCount = (validation && validation.requiresReview || []).length;
+  const standbyShortages = (standbyPlan.shortages || []).length;
   const reviewNote = document.getElementById('policy-review-note');
   const notices = [];
   if (reviewCount) notices.push(reviewCount + ' ملاحظة تتطلب تأكيد بيانات الجنسية أو التخصص قبل الطباعة');
   if (unassignedCount) notices.push(unassignedCount + ' معلم لم يحصل على تكليف مراقبة بعد');
   if (standbyShortages) notices.push(standbyShortages + ' فترة لم يكتمل فيها الاحتياط المطلوب حسب عدد اللجان');
-  if (state.lastValidation && state.lastValidation.violations && state.lastValidation.violations.length) notices.push(state.lastValidation.violations.length + ' مخالفة تمنع الاعتماد');
+  if (validation && validation.violations && validation.violations.length) notices.push(validation.violations.length + ' مخالفة تمنع الاعتماد');
   reviewNote.textContent = notices.length ? notices.join(' • ') : 'مؤشرات التوزيع مكتملة وفق البيانات الحالية؛ راجع تفاصيل كل لجنة قبل الاعتماد.';
   reviewNote.className = notices.length ? 'rounded-xl border border-amber-400 bg-amber-50 text-amber-950 px-3 py-2 text-xs font-extrabold' : 'rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 px-3 py-2 text-xs font-extrabold';
 
@@ -131,13 +133,14 @@ function renderResults() {
 }
 
 function renderDailySummary(committees) {
+  const standbyPlan = state.coreStandbyPlan || state.standbyPlan || {};
   const uniqueDates = [...new Set(committees.map(c => c.date))].sort();
   const container = document.getElementById('daily-summary-list');
   container.innerHTML = uniqueDates.map(date => {
     const dayComms = committees.filter(c => c.date === date);
-    const periods = Object.values(state.standbyByPeriod || {}).filter(period => period.date === date);
-    const standby = state.standbyByDate[date] || [];
-    const required = Number(state.standbyRequirementByDate?.[date] || 0);
+    const periods = Object.values(standbyPlan.byPeriod || {}).filter(period => period.date === date);
+    const standby = (standbyPlan.byDate || {})[date] || [];
+    const required = Number(standbyPlan.requirementByDate?.[date] || 0);
     const deficit = periods.some(period => period.teachers.length < period.required);
     const requiredMonitorSeats = dayComms.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0);
     const periodHtml = periods.map(period => `
@@ -195,12 +198,14 @@ function renderFairnessChart(stats) {
 }
 
 function renderFilteredTables() {
-  if (!state.assignments || !state.teacherStats) return;
+  const committees = getCoreDistributionCommittees(state.assignments || []);
+  const stats = state.coreTeacherStats || [];
+  if (!committees.length || !stats.length) return;
   const dateVal = document.getElementById('filter-date').value;
   const gradeVal = document.getElementById('filter-grade').value;
   const searchVal = document.getElementById('filter-search').value.trim().toLowerCase();
 
-  const filteredC = state.assignments.filter(c => {
+  const filteredC = committees.filter(c => {
     if (dateVal !== 'all' && c.date !== dateVal) return false;
     if (gradeVal !== 'all' && c.grade !== gradeVal) return false;
     if (searchVal) {
@@ -222,21 +227,21 @@ function renderFilteredTables() {
           <span class="bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-semibold text-xs">${c.inv1 ? SecurityUtils.escapeHtml(c.inv1.name) : '—'}</span>
           <button data-swap-uid="${c.uid}" data-swap-role="1" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-bold cursor-pointer">تبديل</button>
         </div>
-        ${c.inv1 ? `<details class="mt-1 text-[10px] text-slate-600"><summary class="cursor-pointer font-bold text-emerald-800">مؤشرات تكليف المراقب</summary><p class="mt-1 leading-5">${SecurityUtils.escapeHtml(getMonitorSelectionReason((state.teacherStats || []).find(t => t.id === c.inv1.id), c))}</p></details>` : '' }
+        ${c.inv1 ? `<details class="mt-1 text-[10px] text-slate-600"><summary class="cursor-pointer font-bold text-emerald-800">مؤشرات تكليف المراقب</summary><p class="mt-1 leading-5">${SecurityUtils.escapeHtml(getMonitorSelectionReason(stats.find(t => t.id === c.inv1.id), c))}</p></details>` : '' }
       </td>
       <td class="p-2.5 border border-slate-200">
         <div class="flex items-center justify-between gap-1">
           <span class="bg-teal-50 text-teal-800 px-2 py-0.5 rounded font-semibold text-xs">${c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : '—'}</span>
           <button data-swap-uid="${c.uid}" data-swap-role="2" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded font-bold cursor-pointer">تبديل</button>
         </div>
-        ${c.inv2 ? `<details class="mt-1 text-[10px] text-slate-600"><summary class="cursor-pointer font-bold text-teal-800">مؤشرات تكليف المراقب</summary><p class="mt-1 leading-5">${SecurityUtils.escapeHtml(getMonitorSelectionReason((state.teacherStats || []).find(t => t.id === c.inv2.id), c))}</p></details>` : '' }
+        ${c.inv2 ? `<details class="mt-1 text-[10px] text-slate-600"><summary class="cursor-pointer font-bold text-teal-800">مؤشرات تكليف المراقب</summary><p class="mt-1 leading-5">${SecurityUtils.escapeHtml(getMonitorSelectionReason(stats.find(t => t.id === c.inv2.id), c))}</p></details>` : '' }
         <div class="hidden">
         </div>
       </td>
     </tr>
   `).join('');
 
-  const sortedTeachers = state.teacherStats.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).filter(t => {
+  const sortedTeachers = stats.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).filter(t => {
     if (!searchVal) return true;
     return `${t.name} ${t.subject || ''} ${t.slots.map(s => s.subject + ' ' + s.grade).join(' ')}`.toLowerCase().includes(searchVal);
   });
@@ -265,7 +270,7 @@ function renderFilteredTables() {
   }).join('');
 
   const allT = [...state.teachers.omani, ...state.teachers.expat];
-  document.getElementById('tbody-grading').innerHTML = (state.gradingReleaseSchedule || []).map(row => {
+  document.getElementById('tbody-grading').innerHTML = (state.coreGradingReleaseSchedule || []).map(row => {
     const count = Number.isFinite(Number(row.teacherCount)) ? Number(row.teacherCount) : 0;
     return `
       <tr class="hover:bg-slate-50">
