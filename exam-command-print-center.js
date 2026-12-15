@@ -582,10 +582,10 @@
 
   function comprehensiveStandby(date, scope, rows) {
     var plan = scope === 'core'
-      ? (state.coreStandbyPlan || {})
+      ? (state.coreStandbyPlan || state.standbyPlan || {})
       : (state.standbyPlan || {});
     var source = plan.byPeriod && typeof plan.byPeriod === 'object'
-      ? plan.byPeriod : (scope === 'core' ? {} : (state.standbyByPeriod || {}));
+      ? plan.byPeriod : (state.standbyByPeriod || {});
     var wanted = scope === 'core'
       ? ['grade9','grade10','grade11'] : ['grade12'];
     var assigned = new Set();
