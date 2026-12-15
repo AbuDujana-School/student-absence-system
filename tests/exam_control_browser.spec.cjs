@@ -1466,6 +1466,41 @@ test("manual monitor assignment remains savable and printable when reserve cover
   expect(manualState.reporter.standbyComplete).toBe(false);
   expect(manualState.reporter.standbyShortages).toHaveLength(1);
 
+  // The remaining eligible teacher must be a recommendation only until the
+  // administrator explicitly selects and saves the manual standby pin.
+  const standbyChoices = page.locator('#edm-standby-summary [data-edm-standby-teacher]');
+  await expect(standbyChoices).toHaveCount(1);
+  const selectedStandbyId = await standbyChoices.first().inputValue();
+  const standbySavesBefore = calls.filter(call => call.action === "save_state").length;
+  await standbyChoices.first().check();
+  await page.locator('#edm-standby-summary [data-edm-standby-save]').click();
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBe(standbySavesBefore + 1);
+  await expect(page.locator("#edm-save-status")).toContainText(
+    "تم حفظ اختيار الاحتياط اليدوي", { timeout: 15000 }
+  );
+  const manualStandbyState = await page.evaluate(() => {
+    const key = "2026/12/20|1";
+    const plan = state.standbyPlan?.byPeriod?.[key];
+    const pins = state.standbyManualByPeriod?.[key] || [];
+    const assigned = new Set(state.assignments.flatMap(item =>
+      [item.inv1?.id, item.inv2?.id].filter(Boolean).map(String)
+    ));
+    return {
+      pins: pins.map(String),
+      planTeacherIds: (plan?.teachers || []).map(item => String(item.id)),
+      suggestionCount: plan?.additionalTeachers?.length || 0,
+      pinnedTeacherIsNotCommitteeMonitor: pins.every(id => !assigned.has(String(id))),
+      shortageRemainsVisible: (state.standbyPlan?.shortages || []).some(item =>
+        item.date === "2026/12/20" && item.periodId === "1" && item.missing > 0)
+    };
+  });
+  expect(manualStandbyState.pins).toEqual([selectedStandbyId]);
+  expect(manualStandbyState.planTeacherIds).toEqual([selectedStandbyId]);
+  expect(manualStandbyState.suggestionCount).toBe(0);
+  expect(manualStandbyState.pinnedTeacherIsNotCommitteeMonitor).toBe(true);
+  expect(manualStandbyState.shortageRemainsVisible).toBe(true);
+
   await page.evaluate(() => { window.__examPrintCalls = 0; });
   await page.locator("#edm-close").click();
   await page.locator("#btn-print-menu").click();
