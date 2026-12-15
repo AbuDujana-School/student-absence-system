@@ -1262,6 +1262,7 @@
     if (!access.ok) { notify(access.message); return false; }
     if (kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) return false;
     if (kind === 'signature' && !canPrintSignatureDates(dates)) return false;
+    if (kind === 'comprehensive' && !canPrintSignatureDates(dates)) return false;
 
     var html = '';
     if (kind === 'timetable') html = timetableHtml(dates);
