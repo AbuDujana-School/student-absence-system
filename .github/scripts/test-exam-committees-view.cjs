@@ -278,6 +278,8 @@ assert.ok(
 );
 assert.ok(
   html.includes('id="edm-pre-distribution-settings"') &&
+  html.includes('data-pre-open-teacher-exceptions') &&
+  distributionManager.includes("document.querySelector('[data-tab=\"teachers\"]')?.click()") &&
   distributionManager.includes('function stageExamDates(stageId)') &&
   distributionManager.includes('function renderPreDistributionSettings()') &&
   distributionManager.includes('async function applyPreDistributionStage(stageId)') &&
