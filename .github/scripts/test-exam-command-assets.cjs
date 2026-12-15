@@ -853,7 +853,7 @@ assert.ok(officialPrintCenter.includes('function reservePages(model)') &&
   'Daily reserve teachers and approvals must be included only on the final signature page when reserves exist');
 
 
-assert.ok(officialPrintCenter.includes('var assignedKeys = new Set()') &&
+assert.ok(officialPrintCenter.includes('assignedKeys = new Set()') &&
   officialPrintCenter.includes('assignedKeys.has(key)') &&
   officialPrintCenter.includes('if (duty.grade9 || duty.grade10 || duty.grade11.size) duty.standby = false;'),
   'A teacher called into an actual committee must not also be reported as standby for that day');
