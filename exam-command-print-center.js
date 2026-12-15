@@ -421,8 +421,18 @@
         return '<tr><td class="teacher-index">' + (model.roster.indexOf(teacher)+1) +
           '</td><td class="teacher-name">' + esc(teacher.name) + '</td>' + cells + '</tr>';
       }).join('');
+      var reserveSummary = model.dates.map(function (date) {
+        var reserves = comprehensiveStandby(date,'core',activeRecords(date).filter(function (record) {
+          return record.date === date;
+        }));
+        return reserves.length
+          ? '<div class="om-reserve-section"><strong>الاحتياط — '+esc(dayName(date))+' '+esc(displayDate(date))+'</strong><span>'+
+            reserves.map(function (item) { return esc(item.name)+' ('+esc(item.task)+')'; }).join('، ') +
+            '</span></div>'
+          : '';
+      }).join('');
       output.push('<section class="om-page">' + officialHeaderHtml(
-        'كشف توزيع المراقبين ومراقبي الدور',
+        'كشف توزيع المراقبين والاحتياط ومراقبي الدور',
         termLabel(),
         'إدارة الكنترول والاختبارات<br>التاريخ: ' + esc(printDateToday())
       ) + '<div class="om-legend"><span>(x) مراقبة أساسية</span>' +
@@ -432,6 +442,7 @@
         '<table class="om-table"><thead><tr><th class="teacher-index-head" rowspan="2">م</th>' +
         '<th class="teacher-head" rowspan="2">اسم المعلم</th>' + dayHeaders +
         '</tr><tr>' + subHeaders + '</tr></thead><tbody>' + rows + '</tbody></table>' +
+        reserveSummary +
         '<div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
         '<div>رئيس لجنة الكنترول: ........................................</div>' +
         '<div>اعتماد مدير المدرسة: ........................................</div></div></section>');
@@ -1074,6 +1085,7 @@
       '#'+ROOT_ID+' .om-page{direction:rtl;width:100%;min-height:190mm;}',
       '#'+ROOT_ID+' .om-page-meta{text-align:center;font-size:8pt;font-weight:700;margin:1mm 0;}',
       '#'+ROOT_ID+' .om-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:5mm;font-size:8pt;margin:1.5mm 0 2mm;}',
+      '#'+ROOT_ID+' .om-reserve-section{display:flex;gap:3mm;align-items:flex-start;border:1px solid #222;padding:1.5mm 2mm;margin-top:1.5mm;font-size:7.8pt;break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .om-reserve-section strong{white-space:nowrap;font-weight:800;}#'+ROOT_ID+' .om-reserve-section span{font-weight:700;line-height:1.3;}',
       '#'+ROOT_ID+' .om-table{table-layout:fixed;width:100%;}',
       '#'+ROOT_ID+' .om-table th,#'+ROOT_ID+' .om-table td{padding:.75mm .3mm;text-align:center;font-size:8.2pt;height:11mm;line-height:1.08;overflow-wrap:anywhere;border:.45pt solid #222;}',
       '#'+ROOT_ID+' .om-table .teacher-index-head,#'+ROOT_ID+' .om-table .teacher-index{width:7mm;font-weight:700;}',
