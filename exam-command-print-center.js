@@ -747,7 +747,8 @@
       }
       var dutyKey = key + '|' + date;
       if (!duties.has(dutyKey)) duties.set(dutyKey,{
-        entries:[],seenUids:new Set(),totalMinutes:0,hasUnknownDuration:false,floorMonitor:false
+        entries:[],seenUids:new Set(),totalMinutes:0,coreMinutes:0,grade12Minutes:0,
+        hasUnknownDuration:false,hasUnknownCoreDuration:false,hasUnknownGrade12Duration:false,floorMonitor:false
       });
       return duties.get(dutyKey);
     }
@@ -765,10 +766,18 @@
         if (!duty || duty.seenUids.has(record.uid)) return;
         duty.seenUids.add(record.uid);
         var duration = durationMinutes(record);
-        if (duration === null) duty.hasUnknownDuration = true;
-        else duty.totalMinutes += duration;
+        var isPaidGrade12 = record.stageId === 'grade12';
+        if (duration === null) {
+          duty.hasUnknownDuration = true;
+          if (isPaidGrade12) duty.hasUnknownGrade12Duration = true;
+          else duty.hasUnknownCoreDuration = true;
+        } else {
+          duty.totalMinutes += duration;
+          if (isPaidGrade12) duty.grade12Minutes += duration;
+          else duty.coreMinutes += duration;
+        }
         duty.entries.push({
-          uid:record.uid,committeeNum:val(record.committeeNum),
+          uid:record.uid,committeeNum:val(record.committeeNum),stageId:record.stageId,
           classCode:gradeName(record.stageId,record),duration:duration
         });
       });
@@ -796,16 +805,27 @@
     // Rank teachers by actual assigned supervision time, highest first.
     // Independently saved floor-monitor duty remains visible but does not inflate committee hours.
     var roster = Array.from(rosterByKey.values()).map(function (teacher) {
-      var totalMinutes = 0, hasUnknownDuration = false, actualCount = 0;
+      var totalMinutes = 0, coreMinutes = 0, grade12Minutes = 0;
+      var hasUnknownDuration = false, hasUnknownCoreDuration = false, hasUnknownGrade12Duration = false;
+      var actualCount = 0;
       dates.forEach(function (date) {
         var duty = duties.get(personKey(teacher) + '|' + date);
         if (!duty || !duty.entries.length) return;
         actualCount++;
         totalMinutes += duty.totalMinutes;
+        coreMinutes += duty.coreMinutes || 0;
+        grade12Minutes += duty.grade12Minutes || 0;
         if (duty.hasUnknownDuration) hasUnknownDuration = true;
+        if (duty.hasUnknownCoreDuration) hasUnknownCoreDuration = true;
+        if (duty.hasUnknownGrade12Duration) hasUnknownGrade12Duration = true;
       });
       teacher.actualMinutes = totalMinutes;
+      teacher.coreMinutes = coreMinutes;
+      teacher.grade12Minutes = grade12Minutes;
+      teacher.equivalentMinutes = totalMinutes;
       teacher.hasUnknownActualDuration = hasUnknownDuration;
+      teacher.hasUnknownCoreDuration = hasUnknownCoreDuration;
+      teacher.hasUnknownGrade12Duration = hasUnknownGrade12Duration;
       teacher.actualDutyCount = actualCount;
       teacher.specialty = teacherSpecialty(teacher);
       return teacher;
@@ -855,16 +875,22 @@
             return model.duties.get(personKey(teacher) + '|' + date);
           }).filter(Boolean);
           var actual = duties.filter(function (duty) { return duty.entries.length > 0; });
-          var unknown = actual.some(function (duty) { return duty.hasUnknownDuration; });
-          var total = actual.length && !unknown
-            ? formatDuration(actual.reduce(function (sum,duty) { return sum + duty.totalMinutes; },0))
-            : (unknown ? 'غير مكتمل' : '00:00');
+          var unknownCore = actual.some(function (duty) { return duty.hasUnknownCoreDuration; });
+          var unknownGrade12 = actual.some(function (duty) { return duty.hasUnknownGrade12Duration; });
+          var unknown = unknownCore || unknownGrade12;
+          var coreMinutes = actual.reduce(function (sum,duty) { return sum + (duty.coreMinutes || 0); },0);
+          var grade12Minutes = actual.reduce(function (sum,duty) { return sum + (duty.grade12Minutes || 0); },0);
+          var coreTotal = unknownCore ? 'غير مكتمل' : formatDuration(coreMinutes);
+          var grade12Total = unknownGrade12 ? 'غير مكتمل' : formatDuration(grade12Minutes);
+          var equivalentTotal = unknown ? 'غير مكتمل' : formatDuration(coreMinutes + grade12Minutes);
           return '<tr><td class="oh-index">' + (model.roster.indexOf(teacher)+1) +
             '</td><td class="oh-teacher"><strong class="oh-teacher-name">' + esc(teacher.name) +
             '</strong><small class="oh-specialty">' + esc(teacher.specialty || teacherSpecialty(teacher)) +
             '</small></td>' + cells +
             '<td class="oh-days">' + actual.length + '</td>' +
-            '<td class="oh-total">' + esc(total) + '</td></tr>';
+            '<td class="oh-core-total">' + esc(coreTotal) + '</td>' +
+            '<td class="oh-grade12-total">' + esc(grade12Total) + '</td>' +
+            '<td class="oh-total">' + esc(equivalentTotal) + '</td></tr>';
         }).join('');
 
         var range = model.dates.length
@@ -873,7 +899,10 @@
           title,termLabel(),
           'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())
         ) + '<table class="oh-table"><thead><tr><th class="oh-index-head">م</th><th class="oh-teacher-head">اسم المعلم</th>' +
-          headers + '<th class="oh-days-head">أيام المراقبة (تواريخ فريدة)</th><th class="oh-total-head">إجمالي الساعات</th></tr></thead><tbody>' +
+          headers + '<th class="oh-days-head">أيام المراقبة (تواريخ فريدة)</th>' +
+          '<th class="oh-core-head">ساعات 9–11 الأساسية</th>' +
+          '<th class="oh-grade12-head">ساعات الثاني عشر المدفوعة</th>' +
+          '<th class="oh-total-head">المجموع المكافئ</th></tr></thead><tbody>' +
           rows + '</tbody></table><div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
           '<div>رئيس لجنة الكنترول: ........................................</div>' +
           '<div>اعتماد مدير المدرسة: ........................................</div></div></section>';
