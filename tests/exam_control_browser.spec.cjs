@@ -7975,12 +7975,18 @@ test("standby selection rotates toward teachers with lower accumulated monitorin
     "duty-day-two_c1"
   ]);
 
-  // Teachers 1 and 2 each carry two prior two-hour monitor duties. Standby
-  // rotation favors eligible teachers with the lower accumulated monitoring load.
-  const tuesday = page.locator("#daily-summary-list > div").filter({ hasText: "الثلاثاء" });
-  await expect(tuesday).toContainText(/معلم تبديل (?:5|6|7|8|9|10)/);
-  await expect(tuesday).not.toContainText(/معلم تبديل (?:1|2)(?:\\D|$)/);
-  await expect(tuesday).toContainText("الاحتياط (2 / 2)");
+  // Teachers 1 and 2 carry the highest accumulated monitor load. They must
+  // rank behind lower-load teachers in recommendations, not be auto-appointed.
+  const recommendations = await page.evaluate(() => {
+    const period = state.standbyPlan?.byPeriod?.["2026/12/22|1"];
+    return {
+      assigned: (period?.teachers || []).map(item => item.name),
+      suggested: (period?.additionalTeachers || []).map(item => item.name)
+    };
+  });
+  expect(recommendations.assigned).toEqual([]);
+  expect(recommendations.suggested[0]).toMatch(/معلم تبديل (?:5|6|7|8|9|10)/);
+  expect(recommendations.suggested[0]).not.toMatch(/معلم تبديل (?:1|2)(?:\\D|$)/);
 });
 
 test("failed cross-day monitor exchange restores both assignments, locks and standby state without a partial save", async ({ page }) => {
