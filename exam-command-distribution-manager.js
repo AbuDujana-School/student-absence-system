@@ -70,7 +70,43 @@
     node.dataset.tone = tone || 'neutral';
   }
 
+  function renderGlobalFloorMonitorOrphans() {
+    const target = byId('edm-floor-monitor-orphans-global');
+    if (!target) return;
+    const activePeriodKeys = new Set(getExamPeriodGroups(getActiveCommittees()).map(group =>
+      dayKey(group.date) + '|' + String(group.periodId || String(group.key || '').split('|').slice(1).join('|'))
+    ));
+    const assignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const orphans = assignments.filter(item =>
+      !activePeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
+    );
+    target.classList.toggle('hidden', !orphans.length);
+    if (!orphans.length) {
+      target.innerHTML = '';
+      return;
+    }
+    const floorRoster = [
+      ...(state.teachers?.omani || []),
+      ...(state.teachers?.expat || [])
+    ].filter(teacher => teacher && teacher.id);
+    const disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || !!activeProposal() || saving;
+    target.innerHTML = '<div class="edm-floor-monitor-orphans-head"><strong>مراجعة تكليفات مراقب الدور غير المرتبطة بجدول نشط</strong>' +
+      '<span>' + orphans.length + ' سجل محفوظ</span></div>' +
+      '<p class="edm-policy-hint">تظهر هنا جميع السجلات القديمة حتى لو حُذف تاريخ الاختبار بالكامل. هذه السجلات محفوظة ولا تمنع التوزيع، ولن يحذفها النظام تلقائياً. راجع كل سجل وأزله يدوياً عند التأكد من عدم الحاجة إليه.</p>' +
+      orphans.map(item => {
+        const teacher = floorRoster.find(record => String(record.id) === String(item.teacherId));
+        return '<div class="edm-floor-monitor-chip edm-floor-monitor-orphan"><span><strong>' +
+          esc(teacher?.name || 'معلم غير موجود في الدليل') + '</strong><small>التاريخ: ' +
+          esc(dateLabel(dayKey(item.date))) + ' — الفترة: ' + esc(item.periodId || 'غير محددة') +
+          ' — لا توجد فترة مطابقة في الجدول النشط</small></span>' +
+          '<button type="button" data-edm-floor-monitor-remove="' + esc(item.teacherId) +
+          '" data-date="' + esc(item.date) + '" data-period-id="' + esc(item.periodId || '') + '"' +
+          (disabled ? ' disabled' : '') + '>إزالة السجل القديم</button></div>';
+      }).join('');
+  }
+
   function renderDates() {
+    renderGlobalFloorMonitorOrphans();
     const source = records();
     const dates = [...new Set(source.map(item => dayKey(item.date)).filter(Boolean))].sort();
     const cards = byId('edm-date-list'), stats = byId('edm-period-summary');
@@ -302,30 +338,9 @@
       ...(state.teachers?.omani || []),
       ...(state.teachers?.expat || [])
     ].filter(teacher => teacher && teacher.id);
-    const activePeriodKeys = new Set(groups.map(group =>
-      dayKey(group.date || date) + '|' +
-      String(group.periodId || String(group.key || '').split('|').slice(1).join('|'))
-    ));
-    const orphanedAssignments = assignments.filter(item =>
-      dayKey(item.date) === dayKey(date) &&
-      !activePeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
-    );
     const disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || !!activeProposal() || saving;
-    const orphanedHtml = orphanedAssignments.length
-      ? '<section class="edm-floor-monitor-orphans"><strong>تكليفات محفوظة لفترات لم تعد نشطة</strong>' +
-        '<p class="edm-policy-hint">هذه سجلات قديمة محفوظة للمراجعة، ولا تمنع توزيع المراقبين ما دامت فترتها غير موجودة في الجدول الحالي. راجعها وأزل ما لم يعد مطلوباً يدوياً.</p>' +
-        orphanedAssignments.map(item => {
-          const teacher = floorRoster.find(record => String(record.id) === String(item.teacherId));
-          return '<div class="edm-floor-monitor-chip edm-floor-monitor-orphan"><span><strong>' +
-            esc(teacher?.name || 'معلم غير موجود في الدليل') + '</strong><small>الفترة المحفوظة: ' +
-            esc(item.periodId || 'غير محددة') + ' — غير مرتبطة بفترة اختبار نشطة</small></span>' +
-            '<button type="button" data-edm-floor-monitor-remove="' + esc(item.teacherId) +
-            '" data-date="' + esc(item.date) + '" data-period-id="' + esc(item.periodId || '') + '"' +
-            (disabled ? ' disabled' : '') + '>إزالة السجل القديم</button></div>';
-        }).join('') + '</section>'
-      : '';
-    if (!groups.length && !orphanedAssignments.length) {
-      target.innerHTML = '<p class="edm-policy-hint">لا توجد فترات اختبار نشطة أو تكليفات قديمة لهذا التاريخ.</p>';
+    if (!groups.length) {
+      target.innerHTML = '<p class="edm-policy-hint">لا توجد فترات اختبار نشطة لهذا التاريخ. راجع السجلات القديمة في قسم المراجعة أعلى الصفحة إن وجدت.</p>';
       return;
     }
     target.innerHTML = groups.map(group => {
@@ -372,10 +387,8 @@
         '" data-period-id="' + esc(periodId) + '"' + (disabled || !options ? ' disabled' : '') + '>' +
         '<option value="">' + (options ? 'اختر المعلم المتاح يدوياً' : 'لا يوجد معلم متاح لهذه الفترة') + '</option>' +
         options + '</select></label></article>';
-    }).join('') + orphanedHtml +
-      (groups.length
-        ? '<p class="edm-policy-hint">تعيين مراقب الدور اختياري ويعتمده المدير يدوياً فقط. يُستبعد معلمو مادة الاختبار من الفترة نفسها، وتُرتب بقية الأسماء تصاعدياً حسب ساعات المراقبة الفعلية المسجلة. لا يعيّن النظام أحداً تلقائياً ولا يحتسب مراقب الدور ضمن مقاعد اللجان. يُمنع جمعه مع أي تكليف مراقبة آخر للمعلم في التاريخ نفسه مهما اختلفت الفترة.</p>'
-        : '<p class="edm-policy-hint">لا توجد فترات اختبار نشطة لهذا التاريخ.</p>');
+    }).join('') +
+      '<p class="edm-policy-hint">تعيين مراقب الدور اختياري ويعتمده المدير يدوياً فقط. يُستبعد معلمو مادة الاختبار من الفترة نفسها، وتُرتب بقية الأسماء تصاعدياً حسب ساعات المراقبة الفعلية المسجلة. لا يعيّن النظام أحداً تلقائياً ولا يحتسب مراقب الدور ضمن مقاعد اللجان. يُمنع جمعه مع أي تكليف مراقبة آخر للمعلم في التاريخ نفسه مهما اختلفت الفترة.</p>';
   }
 
   async function saveFloorMonitorAssignment(date, periodId, teacherId, remove = false) {
@@ -456,6 +469,7 @@
       return saved;
     } finally {
       saving = false;
+      renderGlobalFloorMonitorOrphans();
       if (activeDate) renderDetails(activeDate);
     }
   }
@@ -1470,6 +1484,18 @@
       if (count) card.querySelector('[data-pre-nationality-wrap]')?.classList.toggle('hidden', count.value !== '1');
     });
     root()?.addEventListener('click', event => {
+      const globalOrphanRemove = event.target.closest('#edm-floor-monitor-orphans-global [data-edm-floor-monitor-remove]');
+      if (globalOrphanRemove) {
+        event.preventDefault();
+        if (globalOrphanRemove.disabled) return;
+        saveFloorMonitorAssignment(
+          dayKey(globalOrphanRemove.dataset.date),
+          String(globalOrphanRemove.dataset.periodId || ''),
+          String(globalOrphanRemove.dataset.edmFloorMonitorRemove || ''),
+          true
+        );
+        return;
+      }
       const exceptionLink = event.target.closest('[data-pre-open-teacher-exceptions]');
       if (exceptionLink) {
         event.preventDefault();
