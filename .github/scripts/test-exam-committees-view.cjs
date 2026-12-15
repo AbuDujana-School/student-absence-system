@@ -255,6 +255,19 @@ assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be
 assert.ok(html.includes("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];"), 'Every retained teacher must enter the workload fairness pool, including provisionally unclassified names');
 assert.ok(html.includes('function computeDailyStaffRequirement(committees)'), 'Staffing needs must be derived from all active committees and distinct stages in each period');
 assert.ok(!rules.includes('requiredStandby') && !rules.includes('buildStandbyPlan'), 'Daily staffing requirements must contain committee seats only, with no reserve quota or allocator');
+assert.ok(
+  distributionManager.includes("['grade9', 'grade10', 'grade11', 'grade12']") &&
+  distributionManager.includes('يحدد مدير النظام عدد المراقبين لكل لجنة في الصفوف 9–12'),
+  'Per-date monitor seat settings must be available for grades 9, 10, 11 and 12'
+);
+assert.ok(
+  html.includes('resultingWorkloadGap') &&
+  html.includes('outgoingAfterHours') &&
+  html.includes('incomingAfterHours') &&
+  html.includes('مرتب حسب أقل فارق نصاب بعد التبادل'),
+  'Duty-exchange recommendations must rank eligible swaps by the resulting actual workload gap'
+);
+
 const refinementStart = allocation.indexOf('Pass 5 (final 2-Opt-style / Pass 3B local refinement)');
 const refinementEnd = allocation.indexOf('// Final nationality repair', refinementStart);
 const refinementSource = allocation.slice(refinementStart, refinementEnd);
