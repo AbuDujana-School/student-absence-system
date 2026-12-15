@@ -239,36 +239,12 @@
     return card;
   }
 
-  function createHomePrintCenterButton() {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.id = 'examControlHomePrintCenter';
-    button.className = 'w-full min-h-[72px] rounded-2xl border-2 border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 px-5 py-4 text-right shadow-lg flex items-center justify-between gap-3 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition';
-    button.innerHTML = '<span class="flex items-center gap-3"><span class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-100 text-amber-900"><i class="fa-solid fa-print text-xl"></i></span><span><strong class="block text-base font-black text-slate-900 dark:text-white">مركز الطباعة</strong><small class="block mt-1 text-xs text-slate-600 dark:text-slate-300">جداول اللجان وكشوف المراقبة والتوقيع الرسمية</small></span></span><i class="fa-solid fa-arrow-left text-amber-800"></i>';
-    button.addEventListener('click', () => openExamControl('viewer', true));
-    return button;
-  }
-
-  function ensureHomePrintCenterButton(grid) {
-    if (!grid) return;
-    const existing = document.getElementById('examControlHomePrintCenter');
-    if (existing && existing.parentElement === grid) return;
-    existing?.remove();
-    const button = createHomePrintCenterButton();
-    const examCard = document.getElementById(HOME_CARD_ID);
-    if (examCard && examCard.parentElement === grid) examCard.insertAdjacentElement('afterend', button);
-    else grid.appendChild(button);
-  }
-
   function installHomeCard() {
     const dashboard = document.getElementById('dashboardSelectionView');
     if (!dashboard) return;
     const existingCards = [...document.querySelectorAll('[id="' + HOME_CARD_ID + '"]')];
     if (existingCards.length > 1) existingCards.slice(1).forEach(card => card.remove());
-    if (existingCards.length === 1 && dashboard.contains(existingCards[0])) {
-      ensureHomePrintCenterButton(existingCards[0].parentElement);
-      return;
-    }
+    if (existingCards.length === 1 && dashboard.contains(existingCards[0])) return;
     existingCards.forEach(card => card.remove());
     const grid = dashboard.querySelector('.grid.grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-3') || dashboard.querySelector('.grid');
     if (!grid) return;
@@ -280,7 +256,6 @@
     const substitutionCard = document.getElementById('substitutionDashboardCard');
     if (substitutionCard && substitutionCard.parentElement === grid) substitutionCard.insertAdjacentElement('afterend', card);
     else grid.appendChild(card);
-    ensureHomePrintCenterButton(grid);
   }
 
   function adminPanelIsOpen(id) {
@@ -392,7 +367,6 @@
         const dashboard = document.getElementById('dashboardSelectionView');
         if (dashboard && !dashboard.classList.contains('hidden')) {
           document.getElementById(HOME_CARD_ID)?.remove();
-          document.getElementById('examControlHomePrintCenter')?.remove();
         }
       }
     } catch (error) {
@@ -422,7 +396,6 @@
         homeAccessWasGranted = false;
         homeAccessNeedsRecheck = false;
         document.getElementById(HOME_CARD_ID)?.remove();
-        document.getElementById('examControlHomePrintCenter')?.remove();
       }
     } catch (error) {
       if (error.status === 423) {
@@ -434,7 +407,6 @@
         homeAccessNeedsRecheck = false;
       }
       document.getElementById(HOME_CARD_ID)?.remove();
-      document.getElementById('examControlHomePrintCenter')?.remove();
     }
   }
 
