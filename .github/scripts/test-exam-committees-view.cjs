@@ -9,6 +9,7 @@ const integration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const index = fs.readFileSync('index.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+const allocation = fs.readFileSync('exam-command-allocation.js', 'utf8');
 const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
 
 assert.match(html, /mode.{0,12}viewer.{0,100}exam-committees-viewer/, 'Viewer mode must be selected before the document renders');
@@ -254,8 +255,13 @@ assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be
 assert.ok(html.includes("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];"), 'Every retained teacher must enter the workload fairness pool, including provisionally unclassified names');
 assert.ok(html.includes('function computeDailyStaffRequirement(committees)'), 'Staffing needs must be derived from all active committees and distinct stages in each period');
 assert.ok(html.includes('requiredStandby: Math.min(4, Math.max(2, Math.ceil(group.committees.length / 7)))'), 'Every exam period must target at least two standby teachers when staffing allows');
-assert.ok(html.includes('const minimumStandbyToPreserve = Math.min(2, Number(currentCount) || 0);'), 'Fairness exchanges must preserve up to two available standby teachers');
-assert.ok(html.includes('const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>') && html.includes('Number(item.committeeCount || 0) * 2') && html.includes('Reserve targets are intentionally excluded from the hard roster check.'), 'The hard roster check must require two unique monitors per committee and must exclude the standby quota');
+const refinementStart = allocation.indexOf('Pass 5 (final 2-Opt-style / Pass 3B local refinement)');
+const refinementEnd = allocation.indexOf('// Final nationality repair', refinementStart);
+const refinementSource = allocation.slice(refinementStart, refinementEnd);
+assert.ok(refinementStart >= 0 && refinementEnd > refinementStart &&
+  !/standbyEligibleByPeriod|minimumStandbyToPreserve|standbyCountByPeriod/.test(refinementSource),
+  'Final fairness refinement must optimize core committee seats without making optional reserve coverage a required seat');
+assert.ok(html.includes('const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>') && html.includes('Number(item.minimumTeachers ?? item.requiredSeats ?? 0)') && html.includes('Reserve targets are intentionally excluded from the hard roster check.') && !html.includes('Number(item.committeeCount || 0) * 2'), 'The hard roster check must use the saved seat policy and exclude the independent standby quota');
 assert.ok(html.includes('Coverage pass: if the roster is smaller than the available monitor slots'), 'Every retained teacher must receive a first assignment when enough committee slots exist');
 assert.ok(html.includes('if (unassignedCount) notices.push(unassignedCount + \' معلم لم يحصل على تكليف مراقبة بعد\')') && html.includes('reviewNote.textContent = notices.length ? notices.join'), 'Unassigned retained teachers must remain visible as a review notice rather than being silently omitted');
 assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)") &&
