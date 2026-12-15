@@ -288,10 +288,42 @@ function isTeacherAssignedToGrade12OnDate(teacherId, date) {
   );
 }
 
-function isCoreTeacherUnavailableOnDate(teacher, date) {
+function examDutyTimeRange(record) {
+  if (!record || typeof record !== 'object') return null;
+  const parse = value => {
+    const match = /^(\\d{1,2}):(\\d{2})/.exec(String(value || '').trim());
+    return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+  };
+  const start = Number.isFinite(Number(record.startMin))
+    ? Number(record.startMin) : parse(record.start);
+  const end = Number.isFinite(Number(record.endMin))
+    ? Number(record.endMin) : parse(record.end);
+  return Number.isFinite(start) && Number.isFinite(end) && end > start
+    ? { start, end } : null;
+}
+
+function examDutyTimesOverlap(a, b) {
+  const left = examDutyTimeRange(a);
+  const right = examDutyTimeRange(b);
+  // Fail closed when either schedule has an unknown time range.
+  return !left || !right || left.start < right.end && right.start < left.end;
+}
+
+function isCoreTeacherUnavailableOnDate(teacher, date, targetCommittee = null) {
   if (!teacher) return true;
   if (state.gradingReleasePolicy?.allowGrade12TeachersInCore !== true && isGrade12OnlyTeacher(teacher)) return true;
-  return isTeacherAssignedToGrade12OnDate(teacher.id, date);
+  const grade12Assignments = (Array.isArray(state.assignments) ? state.assignments : []).filter(item =>
+    isGrade12CommitteeRecord(item) &&
+    String(item.date || '') === String(date || '') &&
+    (String(item.inv1?.id || '') === String(teacher.id) ||
+      String(item.inv2?.id || '') === String(teacher.id))
+  );
+  if (!grade12Assignments.length) return false;
+  // A shared-roster teacher may receive one core duty and one paid Grade 12
+  // duty on the same date only when their periods do not overlap. Release and
+  // standby planners omit targetCommittee and therefore keep the whole day clear.
+  if (!targetCommittee || isGrade12CommitteeRecord(targetCommittee)) return true;
+  return grade12Assignments.some(item => examDutyTimesOverlap(item, targetCommittee));
 }
 
 function computePeakConcurrent(committees) {
@@ -1554,7 +1586,7 @@ const ConstraintValidator = {
           if (!teacherServesReleaseStage(inv, c.stageId || c.grade)) {
             violations.push('المعلم ' + inv.name + ' غير مرتبط بالمرحلة ' + (c.grade || c.stageId) + '.');
           }
-          if (isCoreTeacherUnavailableOnDate(inv, c.date)) {
+          if (isCoreTeacherUnavailableOnDate(inv, c.date, c)) {
             violations.push('المعلم ' + inv.name + ' مخصص للثاني عشر أو مكلف فيه في اليوم نفسه.');
           }
         }
@@ -1577,8 +1609,13 @@ const ConstraintValidator = {
       });
     });
 
-    Object.values(byTeacherDate).forEach(list => {
-      if (list.length > 1) {
+    Object.entries(byTeacherDate).forEach(([teacherDate, list]) => {
+      if (list.length <= 1) return;
+      const grade12Duties = list.filter(isGrade12CommitteeRecord);
+      const coreDuties = list.filter(item => !isGrade12CommitteeRecord(item));
+      const oneCorePlusOnePaid = grade12Duties.length === 1 && coreDuties.length === 1 &&
+        !examDutyTimesOverlap(grade12Duties[0], coreDuties[0]);
+      if (!oneCorePlusOnePaid) {
         violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه: ${list[0].date}`);
       }
     });
