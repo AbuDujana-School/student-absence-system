@@ -1442,6 +1442,14 @@
       if (count) card.querySelector('[data-pre-nationality-wrap]')?.classList.toggle('hidden', count.value !== '1');
     });
     root()?.addEventListener('click', event => {
+      const exceptionLink = event.target.closest('[data-pre-open-teacher-exceptions]');
+      if (exceptionLink) {
+        event.preventDefault();
+        if (!requireExamManageAccess()) return;
+        closeManager();
+        document.querySelector('[data-tab="teachers"]')?.click();
+        return;
+      }
       const applyPolicy = event.target.closest('[data-pre-apply]');
       if (applyPolicy) {
         event.preventDefault();
