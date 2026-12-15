@@ -324,12 +324,6 @@
       }).join('');
       // Manual-only assignment: rank eligible choices for the manager's convenience.
       // The manager must explicitly select and save; no floor monitor is auto-assigned.
-      const periodSubjects = new Set((list || [])
-        .filter(record => dayKey(record.date) === dayKey(date) &&
-          Number(record.startMin) === Number(group.startMin) &&
-          Number(record.endMin) === Number(group.endMin))
-        .map(record => normalizeTeacherExamSubject(record.subject || ''))
-        .filter(Boolean));
       const candidates = floorRoster.filter(teacher =>
         !selectedIds.has(String(teacher.id)) &&
         !floorMonitorConflict(teacher.id, date, periodId, group, list || [], groups)
@@ -337,10 +331,12 @@
         const stats = (state.teacherStats || []).find(item => String(item.id) === String(teacher.id));
         const hours = Number(stats?.hours);
         return { teacher, hours: Number.isFinite(hours) ? hours : null };
-      }).sort((left, right) =>
-        (left.hours === null ? 1 : right.hours === null ? -1 : left.hours - right.hours) ||
-        String(left.teacher.name || '').localeCompare(String(right.teacher.name || ''), 'ar')
-      );
+      }).sort((left, right) => {
+        if (left.hours === null && right.hours !== null) return 1;
+        if (left.hours !== null && right.hours === null) return -1;
+        return (left.hours === null ? 0 : left.hours - right.hours) ||
+          String(left.teacher.name || '').localeCompare(String(right.teacher.name || ''), 'ar');
+      });
       const options = candidates.map(({ teacher, hours }) =>
         '<option value="' + esc(teacher.id) + '">' +
         esc((teacher.name || teacher.id) +
