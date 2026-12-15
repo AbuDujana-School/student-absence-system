@@ -1223,6 +1223,7 @@
       });
     }
     var host = modal && modal.querySelector('.glass-light');
+    // The host markup now contains only the shell; no legacy print cards or actions remain.
     if (host && !document.getElementById('official-print-center-controls')) {
       var section = document.createElement('section');
       section.id = 'official-print-center-controls';
@@ -1251,7 +1252,7 @@
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">4. كشف ساعات المراقبة للمراقبين</strong><small>اللجان الفعلية ومددها بالدقائق ومجموع الوقت لكل معلم.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="hours" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="hours" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">5. ملخص جدول الاختبارات واللجان حسب الصفوف والفترات</strong><small>كل صف ومادته وفترته وتوقيته واللجان التي تختبر فعلياً.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="summary" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="summary" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
         '</div>';
-      host.insertBefore(section,host.children[1]||null);
+      host.appendChild(section);
       section.addEventListener('change',function (event) {
         if (event.target && event.target.matches('#official-print-date-mode')) updateDateFilterControls();
         else if (event.target && event.target.matches('#official-print-date-single,#official-print-date-from,#official-print-date-to')) updateDateFilterControls();
