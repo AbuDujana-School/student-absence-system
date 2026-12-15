@@ -4806,8 +4806,8 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
     inv1Id: "paid-top-omani",
     inv2Id: "paid-second-expat"
   });
-  expect(coreTop.find(item => item.uid === "paid-top-core-6").inv1Id).toBe("paid-low-one");
-  expect(coreSecond.find(item => item.uid === "paid-second-core-5").inv1Id).toBe("paid-low-two");
+  expect(coreTop.find(item => item.uid.includes("paid-top-core-6")).inv1Id).toBe("paid-low-one");
+  expect(coreSecond.find(item => item.uid.includes("paid-second-core-5")).inv1Id).toBe("paid-low-two");
   expect(after.top).toEqual(before.top);
   expect(after.second).toEqual(before.second);
   expect(after.validation.violations).toEqual([]);
@@ -7362,6 +7362,12 @@ test("revision conflict preserves a downloadable local recovery snapshot and nev
   const calls = await openExam(page, { role: "admin", saveStatus: 409 });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const conflictResult = await page.evaluate(async () => {
+    const payload = StorageManager.serialize();
+    queueExamCloudSave(payload);
+    return await flushExamCloudSave();
+  });
+  expect(conflictResult.conflict).toBe(true);
   await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 10000 });
   await expect(page.locator("#btn-exam-download-local-recovery")).toBeVisible();
 
@@ -7564,6 +7570,12 @@ test("failed cloud save is retained and retried with the same revision when the 
   const calls = await openExam(page, { role: "admin", failFirstSave: true });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const firstResult = await page.evaluate(async () => {
+    const payload = StorageManager.serialize();
+    queueExamCloudSave(payload);
+    return await flushExamCloudSave();
+  });
+  expect(firstResult.ok).toBe(false);
   await expect(page.locator("#exam-cloud-status")).toContainText("تعذر الحفظ", { timeout: 10000 });
 
   const firstSave = calls.find(call => call.action === "save_state");
