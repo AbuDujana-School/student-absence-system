@@ -48,7 +48,7 @@ function renderResults() {
   document.getElementById('policy-standby-count').textContent = completeStandbyPeriods + ' من ' + standbyEntries.length;
   document.getElementById('policy-spread-count').textContent = lateSpreadTeachers + ' من ' + rosterCount;
   const dailyRequirement = computeDailyStaffRequirement(committees);
-  document.getElementById('policy-minimum-staff').textContent = 'الحد الأدنى لليوم الأشد: ' + dailyRequirement.peak + ' معلم حسب لجان الفترات والاحتياط المطلوب (' + dailyRequirement.peakDate + ')';
+  document.getElementById('policy-minimum-staff').textContent = 'الحد الأدنى لليوم الأشد: ' + dailyRequirement.peak + ' معلم حسب مقاعد المراقبة المضبوطة (' + dailyRequirement.peakDate + ')';
   const reviewCount = (state.lastValidation && state.lastValidation.requiresReview || []).length;
   const standbyShortages = (state.standbyPlan?.shortages || []).length;
   const reviewNote = document.getElementById('policy-review-note');
@@ -139,6 +139,7 @@ function renderDailySummary(committees) {
     const standby = state.standbyByDate[date] || [];
     const required = Number(state.standbyRequirementByDate?.[date] || 0);
     const deficit = periods.some(period => period.teachers.length < period.required);
+    const requiredMonitorSeats = dayComms.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0);
     const periodHtml = periods.map(period => `
       <div class="mt-1 rounded-lg border border-amber-100 bg-white/80 px-2 py-1.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -153,7 +154,7 @@ function renderDailySummary(committees) {
       <div class="border ${deficit ? 'border-amber-300 bg-amber-50/70' : 'border-slate-200 bg-slate-50'} rounded-xl p-2.5">
         <div class="flex items-center justify-between gap-2 mb-1">
           <span class="font-extrabold text-xs text-teal-800">${ExamConfig.EXAM_DATES_LABELS[date] || date}</span>
-          <span class="text-[11px] font-bold bg-white border border-slate-200 px-2 py-0.5 rounded-md">${dayComms.length} لجنة (${dayComms.length * 2} مراقب)</span>
+          <span class="text-[11px] font-bold bg-white border border-slate-200 px-2 py-0.5 rounded-md">${dayComms.length} لجنة (${requiredMonitorSeats} مقعد مراقبة)</span>
         </div>
         <div class="text-[11px] text-slate-700">
           <strong class="${deficit ? 'text-rose-700' : 'text-amber-700'}">الاحتياط (${standby.length} / ${required}):</strong>
