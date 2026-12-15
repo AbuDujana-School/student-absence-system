@@ -4185,7 +4185,7 @@ function buildExactCoveragePayload() {
   };
 }
 
-test.skip("WhatsApp roster lists each period with its standby names and second-period start time", async ({ page }) => {
+test("WhatsApp roster lists committee monitors and saved manual floor monitors by period", async ({ page }) => {
   await openExam(page, { role: "admin", payload: buildExactCoveragePayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const message = await page.evaluate(() => {
@@ -4196,22 +4196,25 @@ test.skip("WhatsApp roster lists each period with its standby names and second-p
       { uid:"wa-2", date, day:"الأحد", periodId:"2", periodLabel:"الفترة الثانية", start:"10:30", end:"12:30", startMin:630, committeeNum:1,
         stageId:"grade9", grade:"تاسع", inv1:{id:"m3",name:"مراقب الفترة الثانية"}, inv2:{id:"m4",name:"مراقب رابع"} }
     ];
-    const originalStandbyPlan = state.standbyPlan;
-    state.standbyPlan = { byPeriod: {
-      [date + "|1"]:{teachers:[{id:"s1",name:"المعلم المساند الأول"}]},
-      [date + "|2"]:{teachers:[{id:"s2",name:"المعلم المساند الثاني"}]}
-    }};
-    try { return buildMonitorWhatsAppMessage([date], rows); }
-    finally { state.standbyPlan = originalStandbyPlan; }
+    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const first = roster[0], second = roster.find(item => String(item.id) !== String(first?.id));
+    state.floorMonitorAssignments = first && second ? [
+      { date, periodId: "1", teacherId: String(first.id) },
+      { date, periodId: "2", teacherId: String(second.id) }
+    ] : [];
+    return {
+      message: buildMonitorWhatsAppMessage([date], rows),
+      floorNames: [first?.name, second?.name].filter(Boolean)
+    };
   });
-  expect(message).toContain("المراقبون ليوم غدا");
-  expect(message).toContain("تاريخ (20\\12\\2026)");
-  expect(message).toContain("الفترة الأولى");
-  expect(message).toContain("المعلم المساند الأول");
-  expect(message).toContain("الفترة الثانية");
-  expect(message).toContain("المعلم المساند الثاني");
-  expect(message).toContain("تبدأ الفترة الثانية الساعة 10:30");
-  expect(message).not.toContain("احتياط");
+  expect(message.message).toContain("المراقبون ليوم غدا");
+  expect(message.message).toContain("تاريخ (20\\12\\2026)");
+  expect(message.message).toContain("الفترة الأولى");
+  expect(message.message).toContain("الفترة الثانية");
+  expect(message.message).toContain("تبدأ الفترة الثانية الساعة 10:30");
+  expect(message.message).toContain("مراقبو الدور — تعيين يدوي");
+  for (const name of message.floorNames) expect(message.message).toContain(name);
+  expect(message.message).not.toContain("احتياط");
 });
 
 test.skip("standby quota is calculated per period from committee count, not active stages", async ({ page }) => {
