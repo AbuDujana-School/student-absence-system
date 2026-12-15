@@ -354,12 +354,14 @@ test("official print center is available in the administrator control panel", as
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
-  await expect(page.locator('[data-official-print-kind="timetable"]')).toContainText("طباعة جداول الاختبار للجان");
-  await expect(page.locator('[data-official-print-kind="matrix"]')).toContainText("كشف توزيع المراقبين والاحتياط");
-  await expect(page.locator('[data-official-print-kind="signature"]')).toContainText("طباعة كشف التوقيع");
+  await expect(page.locator('[data-official-print-kind="timetable"]')).toHaveText("طباعة");
+  await expect(page.locator('[data-official-print-kind="timetable"]').locator("xpath=../..")).toContainText("جداول الاختبارات لجميع اللجان");
+  await expect(page.locator('[data-official-print-kind="matrix"]').locator("xpath=../..")).toContainText("كشف توزيع المراقبين والاحتياط");
+  await expect(page.locator('[data-official-print-kind="signature"]')).toHaveText("طباعة");
+  await expect(page.locator('[data-official-print-kind="signature"]').locator("xpath=../..")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
-  await expect(page.locator('[data-official-print-kind="hours"]')).toContainText("كشف ساعات المراقبة للمراقبين");
-  await expect(page.locator('[data-official-print-kind="summary"]')).toContainText("ملخص جدول الاختبارات واللجان");
+  await expect(page.locator('[data-official-print-kind="hours"]').locator("xpath=../..")).toContainText("كشف ساعات المراقبة للمراقبين");
+  await expect(page.locator('[data-official-print-kind="summary"]').locator("xpath=../..")).toContainText("ملخص جدول الاختبارات واللجان");
 });
 
 test("read-only final-exams viewer opens the same print center without write access", async ({ page }) => {
@@ -416,7 +418,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       }
     },
     teachers: {
-      omani: [teacher("official-print-1", "معلم اختبار أول", "عماني"), teacher("official-print-2", "معلم اختبار ثانٍ", "عماني")],
+      omani: [teacher("official-print-1", "معلم اختبار أول", "عماني"), teacher("official-print-2", "معلم اختبار ثانٍ", "عماني"), teacher("official-print-5", "معلم احتياط", "عماني")],
       expat: [
         teacher("official-print-3", "معلم اختبار ثالث", "وافد"),
         teacher("official-print-4", "معلم اختبار رابع", "وافد"),
@@ -444,8 +446,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         "2036/01/07|1": {
           date: "2036/01/07", periodId: "1", label: "الفترة الأولى",
           stageIds: ["grade9", "grade11"],
-          teachers: [{ id: "official-print-1", name: "معلم اختبار أول" }],
-          stageAssignments: [{ stageId: "grade9", teacher: { id: "official-print-1", name: "معلم اختبار أول" } }]
+          teachers: [{ id: "official-print-5", name: "معلم احتياط" }],
+          stageAssignments: [{ stageId: "grade9", teacher: { id: "official-print-5", name: "معلم احتياط" } }]
         }
       }
     };
@@ -487,7 +489,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       subjects: timetableModel.map(row => row.subject),
       uniformMathSubjects,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
-      coreStandby: matrixModel.duties.get("id:official-print-1|2036/01/07")?.standby === true,
+      coreStandby: matrixModel.duties.get("id:official-print-5|2036/01/07")?.standby === true,
       grade12StandbyNames: grade12Signature.standby.map(item => item.name),
       timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
       timetableHasBasic: timetable.includes("الرياضيات الأساسية"),
@@ -498,16 +500,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureHasGrade12Separate: signature.includes("الصف الثاني عشر (مستقل)"),
       signatureHasSchool: signature.includes("مدرسة أبو دجانة الأنصاري للبنين (9-12)"),
       signatureHasApproval: signature.includes("مسؤول الكنترول") && signature.includes("رئيس لجنة الكنترول") && signature.includes("مدير المدرسة"),
-      matrixHasFirstPeriod: matrix.includes("x<sub>1</sub>"),
+      matrixHasFirstPeriod: matrix.includes("x1"),
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
       matrixExcludesGrade12DedicatedTeacher: !matrix.includes("معلم ثاني عشر حصري"),
-      matrixHasSecondPeriod: matrix.includes("x<sub>2</sub>"),
-      hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2036/01/07")?.totalHours,
-      hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2036/01/07")?.totalHours,
-      hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2036/01/07")?.totalHours,
+      matrixHasSecondPeriod: matrix.includes("x2"),
+      hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2036/01/07")?.totalMinutes,
+      hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2036/01/07")?.totalMinutes,
+      hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2036/01/07")?.totalMinutes,
       hoursRosterCount: hoursCore.roster.length,
       hoursRosterIncludesGrade12Teacher: hoursCore.roster.some(teacher => teacher.id === "official-print-12-only"),
-      hoursShowsActualDuration: hours.includes("1.5 ساعة") && hours.includes("2.0 ساعة"),
+      hoursShowsActualDuration: hours.includes("01:30") && hours.includes("02:00") && hours.includes("03:30"),
       hoursShowsGrade12Separate: hours.includes("الصف الثاني عشر (مستقل)"),
       hoursNoStandardReference: !hours.includes("مرجع الاحتساب القياسي"),
       summaryRowCount: summaryModel.length,
@@ -524,8 +526,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
   expect(result.uniformMathSubjects.every(subject => subject === "الرياضيات المتقدمة")).toBe(true);
   expect(result.uniformMathSubjects).not.toContain("الرياضيات الأساسية المتقدمة");
-  expect(result.classes).toContain("11/1");
-  expect(result.classes).toContain("11/2");
+  expect(result.classes).toContain("11 أول");
+  expect(result.classes).toContain("11 ثاني");
   expect(result.timetableHasAdvanced).toBe(true);
   expect(result.timetableHasBasic).toBe(true);
   expect(result.timetableOmitsGrade12).toBe(true);
@@ -539,12 +541,14 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasTeachers).toBe(true);
   expect(result.matrixExcludesGrade12DedicatedTeacher).toBe(true);
   expect(result.coreStandby).toBe(true);
-  expect(result.grade12StandbyNames).toEqual(["معلم ثاني عشر حصري"]);
+  // The Grade 12-only teacher is already assigned to committee 31 on this date.
+  // Do not duplicate an assigned invigilator in the standby table.
+  expect(result.grade12StandbyNames).toEqual([]);
   expect(result.matrixHasSecondPeriod).toBe(true);
-  expect(result.hoursCoreTeacherOneTotal).toBe(3.5);
-  expect(result.hoursCoreTeacherFourTotal).toBe(3.5);
-  expect(result.hoursGrade12DedicatedTotal).toBe(2);
-  expect(result.hoursRosterCount).toBe(5);
+  expect(result.hoursCoreTeacherOneTotal).toBe(210);
+  expect(result.hoursCoreTeacherFourTotal).toBe(210);
+  expect(result.hoursGrade12DedicatedTotal).toBe(120);
+  expect(result.hoursRosterCount).toBe(6);
   expect(result.hoursRosterIncludesGrade12Teacher).toBe(true);
   expect(result.hoursShowsActualDuration).toBe(true);
   expect(result.hoursShowsGrade12Separate).toBe(true);

@@ -1,5 +1,5 @@
 // 2026-12-14: allow reserve shortages, serialize rapid correction-release saves, and keep all report exports available.
-const CACHE_NAME = 'abudujana-app-v215';
+const CACHE_NAME = 'abudujana-app-v216';
 const APP_SHELL = [
   './',
   './index.html',
@@ -29,7 +29,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-viewer.js?v=20261214-stage-id-normalization-1',
   './exam-command-reports.js?v=20261214-period-whatsapp-3',
   './exam-command-general-reports.js?v=20261214-no-print-gates-8',
-  './exam-command-print-center.js?v=20261214-official-print-center-18',
+  './exam-command-print-center.js?v=20261215-official-print-center-20',
   './exam-command-allocation.js?v=20261214-cooperative-fairness-1',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
