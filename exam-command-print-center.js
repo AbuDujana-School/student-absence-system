@@ -858,31 +858,72 @@
     return true;
   }
 
-  function previewOfficial(kind,date) {
-    if (kind === 'signature' && !dateParts(date)) {
-      notify('اختر تاريخاً فعلياً من جدول الاختبارات.'); return false;
+  function printDatesFromControls() {
+    var available = uniqueDates(activeRecords());
+    var mode = document.getElementById('official-print-date-mode');
+    var selectedMode = mode ? mode.value : 'all';
+    if (selectedMode === 'single') {
+      var single = document.getElementById('official-print-date-single');
+      return single && available.includes(single.value) ? [single.value] : [];
     }
+    if (selectedMode === 'range') {
+      var from = document.getElementById('official-print-date-from');
+      var to = document.getElementById('official-print-date-to');
+      var start = from && from.value, end = to && to.value;
+      if (!start || !end || start > end) return [];
+      return available.filter(function (date) { return date >= start && date <= end; });
+    }
+    return available;
+  }
+  function printDateRangeLabel(dates) {
+    if (!dates || !dates.length) return '';
+    if (dates.length === 1) return dayName(dates[0]) + ' ' + displayDate(dates[0]);
+    return displayDate(dates[0]) + ' — ' + displayDate(dates[dates.length-1]);
+  }
+  function updateDateFilterControls() {
+    var mode = document.getElementById('official-print-date-mode');
+    var selected = mode ? mode.value : 'all';
+    var singleWrap = document.getElementById('official-print-date-single-wrap');
+    var rangeWrap = document.getElementById('official-print-date-range-wrap');
+    if (singleWrap) singleWrap.classList.toggle('hidden',selected !== 'single');
+    if (rangeWrap) rangeWrap.classList.toggle('hidden',selected !== 'range');
+    var dates = printDatesFromControls();
+    var status = document.getElementById('official-print-date-status');
+    if (status) status.textContent = dates.length
+      ? 'سيُطبّق هذا النطاق على المستندات الخمسة: ' + printDateRangeLabel(dates)
+      : 'اختر تاريخاً صحيحاً أو نطاقاً يحتوي أيام اختبارات مسجلة.';
+  }
+  function paperIsLandscape(kind) {
+    return kind === 'matrix' || kind === 'hours';
+  }
+  function pageMarginFor(kind) {
+    return kind === 'matrix' || kind === 'hours' ? '8mm' : '10mm';
+  }
+
+  function previewOfficial(kind) {
+    var dates = printDatesFromControls();
+    if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
     var access = accessGate(kind);
     if (!access.ok) { notify(access.message); return false; }
+    if (kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) return false;
+    if (kind === 'signature' && !checkPrintAllowed('daily-comprehensive',dates)) return false;
+
     var html = '';
-    if (kind === 'timetable') html = timetableHtml();
-    else if (kind === 'matrix') html = matrixHtml();
-    else if (kind === 'hours') html = hoursHtml();
-    else if (kind === 'summary') html = summaryHtml();
-    else if (kind === 'signature') {
-      if (!checkPrintAllowed('daily-comprehensive',[date])) return false;
-      html = signatureHtml(date);
-    }
+    if (kind === 'timetable') html = timetableHtml(dates);
+    else if (kind === 'matrix') html = matrixHtml(dates);
+    else if (kind === 'hours') html = hoursHtml(dates);
+    else if (kind === 'summary') html = summaryHtml(dates);
+    else if (kind === 'signature') html = signatureHtml(dates);
     if (!html) {
-      notify('لا توجد سجلات فعلية مناسبة لهذا المستند في التاريخ أو الجدول المحدد.');
+      notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.');
       return false;
     }
     var previous = document.getElementById('official-print-preview-dialog');
     if (previous) previous.remove();
-    var landscape = ['timetable','matrix','signature','hours','summary'].includes(kind);
+    var landscape = paperIsLandscape(kind);
     var pageWidth = landscape ? '297mm' : '210mm';
     var pageHeight = landscape ? '210mm' : '297mm';
-    var margin = kind === 'matrix' ? '3mm' : (landscape ? '4mm' : '8mm');
+    var margin = pageMarginFor(kind);
     var dialog = document.createElement('div');
     dialog.id = 'official-print-preview-dialog';
     dialog.setAttribute('role','dialog');
@@ -891,7 +932,8 @@
     dialog.style.cssText = 'position:fixed;inset:0;z-index:20000;background:rgba(15,23,42,.88);display:flex;flex-direction:column;padding:12px;gap:8px;';
     var toolbar = document.createElement('div');
     toolbar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#fff;font:700 14px Arial,sans-serif;';
-    toolbar.innerHTML = '<strong>معاينة بصرية قبل الطباعة — ' + esc(({timetable:'جداول الاختبار للجان',matrix:'كشف توزيع المراقبين والاحتياط',signature:'كشف التوقيع على المراقبة',hours:'كشف ساعات المراقبة للمراقبين',summary:'ملخص جدول الاختبارات واللجان'}[kind] || 'المستند')) + '</strong><span style="display:flex;gap:8px"><button type="button" data-preview-print style="border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;background:#fff;color:#111;font-weight:800">طباعة / حفظ PDF</button><button type="button" data-preview-close style="border:1px solid #94a3b8;border-radius:8px;padding:8px 14px;background:#334155;color:#fff;font-weight:800">إغلاق المعاينة</button></span>';
+    toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'كشف توزيع المراقبين والاحتياط',signature:'كشف التوقيع على المراقبة',hours:'كشف ساعات المراقبة للمراقبين',summary:'ملخص جدول الاختبارات واللجان'}[kind] || 'المستند')) +
+      ' | ' + esc(printDateRangeLabel(dates)) + '</strong><span style="display:flex;gap:8px"><button type="button" data-preview-print style="border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;background:#fff;color:#111;font-weight:800">طباعة / حفظ PDF</button><button type="button" data-preview-close style="border:1px solid #94a3b8;border-radius:8px;padding:8px 14px;background:#334155;color:#fff;font-weight:800">إغلاق المعاينة</button></span>';
     var frame = document.createElement('iframe');
     frame.title = 'معاينة المستند الرسمي قبل الطباعة';
     frame.style.cssText = 'width:100%;flex:1;min-height:0;border:0;border-radius:8px;background:#d1d5db;';
@@ -910,25 +952,22 @@
     return true;
   }
 
-  function printOfficial(kind,date) {
+  function printOfficial(kind) {
     if (printing) return false;
-    if (kind === 'signature' && !dateParts(date)) { notify('اختر تاريخاً فعلياً من جدول الاختبارات.'); return false; }
+    var dates = printDatesFromControls();
+    if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
     var access = accessGate(kind);
     if (!access.ok) { notify(access.message); return false; }
+    if (kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) return false;
+    if (kind === 'signature' && !checkPrintAllowed('daily-comprehensive',dates)) return false;
 
     var html = '';
-    if (kind === 'timetable') html = timetableHtml();
-    else if (kind === 'matrix') {
-      var coreRecords = activeRecords().filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
-      if (!checkMatrixGate(coreRecords)) return false;
-      html = matrixHtml();
-    } else if (kind === 'hours') html = hoursHtml();
-    else if (kind === 'summary') html = summaryHtml();
-    else if (kind === 'signature') {
-      if (!checkPrintAllowed('daily-comprehensive',[date])) return false;
-      html = signatureHtml(date);
-    }
-    if (!html) { notify('لا توجد سجلات فعلية مناسبة لهذا المستند في التاريخ أو الجدول المحدد.'); return false; }
+    if (kind === 'timetable') html = timetableHtml(dates);
+    else if (kind === 'matrix') html = matrixHtml(dates);
+    else if (kind === 'hours') html = hoursHtml(dates);
+    else if (kind === 'summary') html = summaryHtml(dates);
+    else if (kind === 'signature') html = signatureHtml(dates);
+    if (!html) { notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.'); return false; }
 
     var printModal = document.getElementById('modal-print-center');
     if (printModal) {
@@ -953,14 +992,31 @@
   }
 
   function refreshDateOptions() {
-    var select = document.getElementById('official-print-signature-date');
-    if (!select) return;
-    var records = activeRecords(), dates = uniqueDates(records), current = select.value;
-    select.innerHTML = '<option value="">اختر تاريخاً فعلياً من الجدول</option>' + dates.map(function (date) {
-      var item = records.find(function (x) { return x.date === date; });
-      return '<option value="'+esc(date)+'">'+esc(dayName(date,item&&item.day)+' '+displayDate(date))+'</option>';
-    }).join('');
-    if (dates.includes(current)) select.value = current;
+    var records = activeRecords(), dates = uniqueDates(records);
+    var fields = [
+      ['official-print-date-single','اختر يوم الاختبار'],
+      ['official-print-date-from','من تاريخ'],
+      ['official-print-date-to','إلى تاريخ']
+    ];
+    fields.forEach(function (pair) {
+      var select = document.getElementById(pair[0]);
+      if (!select) return;
+      var current = select.value;
+      select.innerHTML = '<option value="">'+pair[1]+'</option>' + dates.map(function (date) {
+        var item = records.find(function (x) { return x.date === date; });
+        return '<option value="'+esc(date)+'">'+esc(dayName(date,item&&item.day)+' '+displayDate(date))+'</option>';
+      }).join('');
+      if (dates.includes(current)) select.value = current;
+    });
+    var from = document.getElementById('official-print-date-from');
+    var to = document.getElementById('official-print-date-to');
+    if (dates.length) {
+      if (from && !from.value) from.value = dates[0];
+      if (to && !to.value) to.value = dates[dates.length-1];
+      var single = document.getElementById('official-print-date-single');
+      if (single && !single.value) single.value = dates[0];
+    }
+    updateDateFilterControls();
   }
   function handleViewerPrintClick(event) {
     if (event && event.__examPrintCenterHandled) return;
