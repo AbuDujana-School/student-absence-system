@@ -339,7 +339,7 @@
         '</tr></thead><tbody>' + body + '</tbody></table></section>';
     }).join('');
     return '<section class="op-page">' + officialHeaderHtml(
-      'جدول الاختبارات النهائية لجميع اللجان',
+      'جداول الاختبارات لجميع اللجان',
       termLabel(),
       'إدارة الكنترول والاختبارات<br>الصفوف: التاسع، العاشر، الحادي عشر'
     ) + blocks + '<footer class="op-footer"><span>مسؤول الكنترول: ........................................</span>' +
@@ -417,7 +417,7 @@
             var duty = model.duties.get(personKey(teacher)+'|'+date) ||
               {grade9:false,grade10:false,grade11:new Set(),standby:false};
             var x11 = Array.from(duty.grade11).sort().map(function (period) {
-              return 'x<sub>' + esc(period) + '</sub>';
+              return 'x' + esc(period);
             }).join(', ');
             return '<td class="day-first">' + (duty.grade9?'x':'') + '</td><td>' +
               (duty.grade10?'x':'') + '</td><td>' + x11 + '</td><td>' +
@@ -441,8 +441,9 @@
           '<span>(x1) الحادي عشر - الفترة الأولى</span><span>(x2) الحادي عشر - الفترة الثانية</span><span>احتياط</span></div>' +
           '<table class="om-table"><thead><tr><th class="teacher-index-head" rowspan="2">م</th><th class="teacher-head" rowspan="2">اسم المعلم</th>' +
           dayHeaders + '</tr><tr>' + subHeaders + '</tr></thead><tbody>' + rows +
-          '</tbody></table><footer class="om-footer"><span>' + esc(SCHOOL) +
-          '</span><span>المصدر: التكليفات والاحتياط المحفوظان في النظام</span></footer></section>');
+          '</tbody></table><div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
+          '<div>رئيس لجنة الكنترول: ........................................</div>' +
+          '<div>اعتماد مدير المدرسة: ........................................</div></div></section>');
       });
     });
     return output.join('');
@@ -710,8 +711,9 @@
           ' | الصفحة ' + (pageIndex+1) + ' من ' + pages.length +
           '</div><table class="oh-table"><thead><tr><th class="oh-index-head">م</th><th class="oh-teacher-head">اسم المعلم</th>' +
           headers + '<th class="oh-total-head">إجمالي الساعات</th></tr></thead><tbody>' +
-          rows + '</tbody></table><footer class="oh-footer"><span>' + esc(SCHOOL) +
-          '</span><span>المصدر: التكليفات الفعلية وأوقات الاختبارات المسجلة في النظام</span></footer></section>';
+          rows + '</tbody></table><div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
+          '<div>رئيس لجنة الكنترول: ........................................</div>' +
+          '<div>اعتماد مدير المدرسة: ........................................</div></div></section>';
       }).join('');
     }
 
