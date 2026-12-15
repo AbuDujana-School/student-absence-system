@@ -1904,6 +1904,11 @@
         })),
         locks: state.lockedCommittees || {},
         standbyPins: state.standbyManualByPeriod || {},
+        floorMonitorAssignments: (state.floorMonitorAssignments || []).map(item => ({
+          date: dayKey(item.date), periodId: String(item.periodId || ''), teacherId: String(item.teacherId || '')
+        })).sort((a, b) =>
+          a.date.localeCompare(b.date) || a.periodId.localeCompare(b.periodId) || a.teacherId.localeCompare(b.teacherId)
+        ),
         releasePolicy: state.gradingReleasePolicy || {},
         gradingReleaseDecisions: state.gradingReleaseDecisions || {},
         grade12DedicatedTeacherIds: (state.grade12DedicatedTeacherIds || []).map(String).sort(),
@@ -1919,6 +1924,74 @@
         hash = Math.imul(hash, 16777619);
       }
       return (hash >>> 0).toString(16) + ':' + raw.length;
+    }
+
+    function getFloorMonitorCoverageIssues(committees, releaseMap = null, options = {}) {
+      const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+      const byId = new Map(roster.map(teacher => [String(teacher.id), teacher]));
+      const requiredPeriods = new Map();
+      const issues = [];
+      (committees || []).filter(committee => !isGrade12CommitteeRecord(committee)).forEach(committee => {
+        const date = dayKey(committee.date);
+        const periodId = String(committee.periodId ?? committee.periodNumber ?? committee.period ?? '').trim();
+        if (!date || !periodId) {
+          issues.push('يوجد اختبار أساسي بلا تاريخ أو فترة صالحة؛ تعذر التحقق من مراقب الدور.');
+          return;
+        }
+        const key = date + '|' + periodId;
+        if (!requiredPeriods.has(key)) requiredPeriods.set(key, { date, periodId, committee });
+      });
+      const usedTeacherDates = new Set();
+      const floorAssignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+      requiredPeriods.forEach(period => {
+        const selected = floorAssignments.filter(item =>
+          dayKey(item.date) === period.date && String(item.periodId || '').trim() === period.periodId
+        );
+        const periodLabel = typeof getExamPeriodLabel === 'function'
+          ? (getExamPeriodLabel(period.committee) || ('الفترة ' + period.periodId))
+          : ('الفترة ' + period.periodId);
+        if (!selected.length) {
+          issues.push('لم يحدد مدير النظام مراقب الدور ليوم ' + period.date + ' — ' + periodLabel + '.');
+          return;
+        }
+        selected.forEach(item => {
+          const teacherId = String(item.teacherId || '');
+          const teacher = byId.get(teacherId);
+          if (!teacher) {
+            issues.push('مراقب الدور المحدد غير موجود في دليل المعلمين ليوم ' + period.date + '.');
+            return;
+          }
+          const teacherDateKey = teacherId + '|' + period.date;
+          if (usedTeacherDates.has(teacherDateKey)) {
+            issues.push('المعلم ' + teacher.name + ' لديه أكثر من تكليف مراقبة في اليوم ' + period.date + '.');
+          } else {
+            usedTeacherDates.add(teacherDateKey);
+          }
+          if (ConstraintValidator.isExcused(teacher, period.date)) {
+            issues.push('المعلم ' + teacher.name + ' لديه عذر أو استثناء في يوم مراقبة الدور ' + period.date + '.');
+          }
+          if (releaseMap && ConstraintValidator.isGradingReleaseDay(teacher, period.date, releaseMap)) {
+            issues.push('المعلم ' + teacher.name + ' مفرغ للتصحيح في يوم مراقبة الدور ' + period.date + '.');
+          }
+          const grade12Conflict = (state.assignments || []).some(item =>
+            dayKey(item.date) === period.date && isGrade12CommitteeRecord(item) &&
+            [item.inv1?.id, item.inv2?.id].some(id => String(id || '') === teacherId)
+          );
+          if (grade12Conflict) {
+            issues.push('المعلم ' + teacher.name + ' مكلف بمراقبة الصف الثاني عشر في يوم مراقبة الدور ' + period.date + '.');
+          }
+          if (options.checkProposedCommitteeConflicts === true) {
+            const committeeConflict = (options.proposedCommittees || []).some(item =>
+              dayKey(item.date) === period.date && !isGrade12CommitteeRecord(item) &&
+              [item.inv1?.id, item.inv2?.id].some(id => String(id || '') === teacherId)
+            );
+            if (committeeConflict) {
+              issues.push('المعلم ' + teacher.name + ' يجمع بين مراقبة لجنة ومراقبة الدور في اليوم ' + period.date + '.');
+            }
+          }
+        });
+      });
+      return [...new Set(issues)];
     }
 
     async function runDistribution(silent = false) {
@@ -1975,6 +2048,14 @@
         return { ok: false, reason: msg, releasePlan };
       }
       const releaseMap = releasePlan.releaseMap;
+      const floorMonitorIssues = getFloorMonitorCoverageIssues(committees, releaseMap);
+      if (floorMonitorIssues.length) {
+        const reason = 'لا يمكن إجراء التوزيع قبل تعيين مراقب دور صالح لكل فترة اختبار: ' +
+          floorMonitorIssues.slice(0, 4).join('؛ ');
+        if (!silent) showToast(reason, 'error');
+        state.pendingDistributionProposal = null;
+        return { ok: false, reason, floorMonitorIssues };
+      }
       const allocationResult = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap);
       if (!allocationResult.ok) {
         if (!silent) showToast(allocationResult.error, 'error');
@@ -2089,6 +2170,18 @@
         showToast(reason, 'error');
         return { ok: false, reason };
       }
+      const floorMonitorApprovalIssues = getFloorMonitorCoverageIssues(
+        proposal.committees,
+        freshReleasePlan.releaseMap,
+        { checkProposedCommitteeConflicts: true, proposedCommittees: proposal.committees }
+      );
+      if (floorMonitorApprovalIssues.length) {
+        const reason = 'توقف اعتماد التوزيع لأن مراقب الدور غير مكتمل أو يوجد تعارض: ' +
+          floorMonitorApprovalIssues.slice(0, 4).join('؛ ');
+        showToast(reason, 'error');
+        return { ok: false, reason, floorMonitorApprovalIssues };
+      }
+
       const expectedUids = new Set(currentCommittees.map(item => item.uid));
       const proposedUids = new Set((proposal.committees || []).map(item => item.uid));
       if (expectedUids.size !== proposedUids.size || [...expectedUids].some(uid => !proposedUids.has(uid))) {
