@@ -478,18 +478,11 @@
           return '<tr><td class="teacher-index">' + (model.roster.indexOf(teacher)+1) +
             '</td><td class="teacher-name">' + esc(teacher.name) + '</td>' + cells + '</tr>';
         }).join('');
-        var rangeLabel = datePage.length
-          ? displayDate(datePage[0]) + ' — ' + displayDate(datePage[datePage.length-1])
-          : 'لا توجد تواريخ مسجلة';
         output.push('<section class="om-page">' + officialHeaderHtml(
           'كشف توزيع المراقبين والاحتياط',
           termLabel(),
-          'إدارة الكنترول والاختبارات<br>الفترة: ' + esc(rangeLabel) + '<br>تاريخ الطباعة: ' + esc(printDateToday())
-        ) + '<div class="om-page-meta">عدد المعلمين: ' + model.roster.length +
-          ' | صفحة المعلمين ' + (teacherPage.length ? (model.roster.indexOf(teacherPage[0])+1) + '–' +
-          (model.roster.indexOf(teacherPage[teacherPage.length-1])+1) : '0') +
-          ' | أيام هذه الصفحة: ' + datePage.length + ' | صفحة ' + pageNumber + ' من ' + totalPages +
-          '</div><div class="om-legend"><span>(x) مراقبة أساسية / تكليف بفترة واحدة</span>' +
+          'إدارة الكنترول والاختبارات<br>التاريخ: ' + esc(printDateToday())
+        ) + '<div class="om-legend"><span>(x) مراقبة أساسية / تكليف بفترة واحدة</span>' +
           (datePage.some(function(date){return model.doublePeriodDates.has(date);})
             ? '<span>(x1) الحادي عشر - الفترة الأولى</span><span>(x2) الحادي عشر - الفترة الثانية</span>' : '') +
           '<span>احتياط</span></div>' +
@@ -569,9 +562,7 @@
         '<div class="header-left">' + esc(termLabel()) + '</div></header>' +
         '<table class="os-table"><thead><tr><th>رقم اللجنة</th><th>الصف</th><th>المادة</th>' +
         '<th>أسماء المراقبين</th><th>التوقيع</th></tr></thead><tbody>' + body +
-        '</tbody></table>' + reserve + approvals +
-        '<footer class="os-footer"><span>صفحة ' + (page+1) + ' من ' + pages.length +
-        '</span><span>' + esc(SCHOOL) + '</span></footer></section>';
+        '</tbody></table>' + reserve + approvals + '</section>';
     }).join('');
   }
   function reservePages(model) {
@@ -768,10 +759,7 @@
         return '<section class="oh-page">' + officialHeaderHtml(
           title,termLabel(),
           'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())
-        ) + '<div class="oh-page-meta">عدد المعلمين في سجل النظام: ' + teacherCount +
-          ' | الفترة: ' + esc(range) + ' | عدد الأيام: ' + model.dates.length +
-          ' | الصفحة ' + (pageIndex+1) + ' من ' + pages.length +
-          '</div><table class="oh-table"><thead><tr><th class="oh-index-head">م</th><th class="oh-teacher-head">اسم المعلم</th>' +
+        ) + '<table class="oh-table"><thead><tr><th class="oh-index-head">م</th><th class="oh-teacher-head">اسم المعلم</th>' +
           headers + '<th class="oh-total-head">إجمالي الساعات</th></tr></thead><tbody>' +
           rows + '</tbody></table><div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
           '<div>رئيس لجنة الكنترول: ........................................</div>' +
@@ -861,14 +849,11 @@
       }).join('');
       return '<tbody class="summary-day-group">' + rows + '</tbody>';
     }).join('');
-    var first = model[0], last = model[model.length-1];
-    var range = displayDate(first.date) + (first.date === last.date ? '' : ' — ' + displayDate(last.date));
     return '<section class="summary-page">' + officialHeaderHtml(
       'ملخص جدول الاختبارات واللجان حسب الصفوف والفترات',
       termLabel(),
       'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())
-    ) + '<p class="summary-range">الفترة الفعلية للاختبارات: ' + esc(range) + '</p>' +
-      '<table class="summary-table"><thead><tr><th>اليوم والتاريخ</th><th>الصف</th><th>الفترة</th>' +
+    ) + '<table class="summary-table"><thead><tr><th>اليوم والتاريخ</th><th>الصف</th><th>الفترة</th>' +
       '<th>المادة الاختبارية</th><th>اللجان المختبرة</th><th>الوقت (من - إلى)</th></tr></thead>' +
       body + '</table><footer class="op-footer"><span>مسؤول الكنترول: ........................................</span>' +
       '<span>رئيس لجنة الكنترول: ........................................</span>' +
