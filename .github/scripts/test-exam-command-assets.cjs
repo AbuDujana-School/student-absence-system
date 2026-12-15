@@ -31,13 +31,15 @@ const sw = fs.readFileSync('sw.js', 'utf8');
 
 // Parse every executable inline script in the exam page. This catches syntax
 // errors that otherwise prevent the entire Exam Control boot sequence.
-const inlineExamScripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-  .filter(match => !/\\bsrc\\s*=/.test(match[1]) &&
-    !/\\btype\\s*=\\s*["'](?:application\\/json|application\\/ld\\+json|text\\/template)/i.test(match[1]));
+const inlineExamScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+  .filter(match => !/\bsrc\s*=/.test(match[1]) &&
+    !/\btype\s*=\s*["'](?:application\/json|application\/ld\+json|text\/template)/i.test(match[1]));
 assert.ok(inlineExamScripts.length > 0, 'Exam Control must include an executable inline boot script');
 inlineExamScripts.forEach((match, index) => {
   new vm.Script(match[2], { filename: 'exam-command.html:inline-' + (index + 1) });
 });
+assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
+  'Exam Control must define the Grade 12 print route only once');
 
 const stylesheetHref = './exam-command.css?v=20261215-floor-monitor-3';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
@@ -573,7 +575,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v237['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v238['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v133['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -811,7 +813,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v237['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v238['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
