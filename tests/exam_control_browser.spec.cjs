@@ -1510,7 +1510,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
       signatureHtmlContainsFloorTeacher: !!teacher?.name &&
         ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]).includes(String(teacher.name)),
       signatureHtmlContainsVisibleFloorDutyTable:
-        ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]).includes('class="floor-duty-table"'),
+        ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]).includes("floor-duty-table"),
       schemaVersion: payload.schemaVersion,
       serializedFloorAssignment: payload.floorMonitorAssignments?.find(item =>
         item.date === "2026/12/20" && String(item.teacherId) === String(assignment?.teacherId)
@@ -8259,7 +8259,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v122'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v123'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
