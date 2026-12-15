@@ -308,8 +308,8 @@
       return '<section class="op-page"><header class="op-header"><div><h1>طباعة جداول الاختبار للجان</h1><strong>' +
         esc(SCHOOL) + '</strong><p>' + esc(termLabel()) + '</p></div><div class="op-meta"><span>أيام الاختبار الفعلية: ' +
         days.length + '</span><span>المواد/المجموعات: ' + model.length + '</span><span>صفحة ' + (page+1) +
-        ' من ' + pages.length + '</span></div></header><table class="op-table"><thead><tr><th>اليوم / التاريخ</th>' +
-        '<th>الصف</th><th>اللجان</th><th>الشعب</th><th>المادة</th><th>وقت الاختبار (من - إلى)</th></tr></thead>' +
+        ' من ' + pages.length + '</span></div></header><table class="op-table"><thead><tr><th>اليوم والتاريخ</th>' +
+        '<th>الصف / الشعب</th><th>اللجنة</th><th>المادة الاختبارية</th><th>وقت الاختبار (من - إلى)</th></tr></thead>' +
         '<tbody>' + body + '</tbody></table><footer class="op-footer"><span>المصدر: إدارة جدول الاختبارات في النظام</span>' +
         '<span>' + esc(SCHOOL) + '</span></footer></section>';
     }).join('');
