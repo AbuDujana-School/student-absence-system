@@ -746,6 +746,13 @@ assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterS
   'The official print center must load after the existing print approval gates');
 assert.ok(sw.includes(officialPrintCenterScriptHref),
   'The Service Worker must precache the official print center');
+assert.ok(officialPrintCenter.includes("var frame = document.createElement('iframe')") &&
+  officialPrintCenter.includes("frame.srcdoc = source") &&
+  officialPrintCenter.includes("frame.contentWindow.print()") &&
+  officialPrintCenter.includes("size:A4 "),
+  'Official PDFs must print from an isolated A4 document so legacy control-room cards and print-area content cannot leak into the output');
+assert.ok(!/root\\.print\\(\\)/.test(officialPrintCenter),
+  'The official print center must never print the full control-room document');
 assert.ok(officialPrintCenter.includes('function timetableModel('),
   'Committee timetable must be built from live committee records');
 assert.ok(officialPrintCenter.includes('function matrixModel('),
