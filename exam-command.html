@@ -4017,7 +4017,8 @@
 
 
     document.getElementById('modal-swap-list').addEventListener('click', async (e) => {
-      if (!requireExamManageAccess() || saving) return;
+      if (!requireExamManageAccess()) return;
+      if (dutyEditSaving) return;
       const btn = e.target.closest('[data-confirm-swap]');
       if (!btn || btn.disabled || !state.swapTarget) return;
       const newTId = btn.dataset.confirmSwap;
@@ -4053,7 +4054,7 @@
 
       logAudit('استبدال مراقب ببديل مؤهل',
         `${c.committeeLabel} (${c.subject}) يوم ${c.date}: ${previousMonitor.name} ← ${newTM.name}`);
-      saving = true;
+      dutyEditSaving = true;
       try {
         if (await persistDutyEditAtomically(snapshot)) {
           document.getElementById('modal-swap').classList.add('hidden');
@@ -4062,7 +4063,7 @@
           showToast(`تم استبدال ${previousMonitor.name} بـ ${newTM.name} بعد التحقق والحفظ المحلي والسحابي.`, 'success');
         }
       } finally {
-        saving = false;
+        dutyEditSaving = false;
       }
     });
 
@@ -4087,7 +4088,8 @@
     }
 
     async function commitDutyExchange(otherUid, otherRole) {
-      if (!requireExamManageAccess() || saving) return;
+      if (!requireExamManageAccess()) return;
+      if (dutyEditSaving) return;
       if (!state.dutyExchangeTarget) return;
       const { uid, role } = state.dutyExchangeTarget;
       const current = (state.assignments || []).find(c => c.uid === uid);
@@ -4130,7 +4132,7 @@
 
       logAudit('تبادل متبادل لتكليفَي مراقبة',
         `${current.day} ${current.date} — ${current.committeeLabel}: ${currentTeacher?.name || 'المراقب'} ⇄ ${otherTeacher?.name || 'المراقب'} ⇄ ${other.day} ${other.date} — ${other.committeeLabel}`);
-      saving = true;
+      dutyEditSaving = true;
       try {
         if (await persistDutyEditAtomically(snapshot)) {
           document.getElementById('modal-duty-exchange').classList.add('hidden');
@@ -4139,7 +4141,7 @@
           showToast('تم تبادل التكليفين بعد إعادة فحص الأهلية والتعارض والنصاب وتأكيد الحفظ المحلي والسحابي.', 'success');
         }
       } finally {
-        saving = false;
+        dutyEditSaving = false;
       }
     }
 
