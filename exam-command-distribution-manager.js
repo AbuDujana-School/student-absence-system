@@ -282,7 +282,7 @@
   function renderFloorMonitorAssignments(date, list) {
     const target = byId('edm-floor-monitor-list');
     if (!target) return;
-    const groups = getStandbyPeriodGroups(list || []);
+    const groups = getExamPeriodGroups(list || []);
     const assignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
     const floorRoster = [
       ...(state.teachers?.omani || []),
@@ -354,7 +354,7 @@
 
     if (!remove) {
       const dayRecords = orderedRecords(dayKey(date), records());
-      const groups = getStandbyPeriodGroups(dayRecords);
+      const groups = getExamPeriodGroups(dayRecords);
       const targetGroup = groups.find(group =>
         String(group.periodId || String(group.key || '').split('|').slice(1).join('|')) === String(periodId)
       );
