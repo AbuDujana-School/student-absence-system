@@ -263,6 +263,7 @@ assert.ok(
 
 assert.ok(
   html.includes('btn-bulk-exclude-monitoring') &&
+  html.includes('استثناء المعلم من المراقبة في أيام محددة') &&
   html.includes('state.editingExcuseTeacherIds = selectedIds') &&
   html.includes('targets.forEach(teacher => { teacher.excludedDates = selectedDates.slice(); })') &&
   html.includes('const actualDates=[...new Set((state.examSchedule||[]).map(item=>dayKey(item.date)).filter(Boolean))]'),
