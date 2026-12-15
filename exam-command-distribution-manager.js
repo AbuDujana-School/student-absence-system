@@ -67,12 +67,17 @@
     const requiredSeats = list.reduce((total, committee) => total + getRequiredMonitorCount(committee), 0);
     const assignedSeats = list.reduce((n, c) => n + Number(!!c.inv1) + Number(!!c.inv2), 0);
     const requiredStandby = periods.reduce((n, p) => n + Number(p.requiredStandby || Math.min(4, Math.ceil(p.committees.length / 7))), 0);
-    const assignedStandby = periods.reduce((n, p) => n + p.teachers.length, 0);
+    // Only the administrator's saved manual pins count as assigned standby.
+    // System-generated candidates are recommendations, never actual duties.
+    const manualStandbyCount = period => Array.isArray(state.standbyManualByPeriod?.[period.key])
+      ? new Set(state.standbyManualByPeriod[period.key].map(String)).size : 0;
+    const assignedStandby = periods.reduce((n, p) => n + manualStandbyCount(p), 0);
     const activePlan = activeStandbyPlan;
     const activeReleaseMap = proposal?.releaseMap || state.coreReleaseMap || {};
     const shortages = (activePlan.shortages || []).filter(item => dayKey(item.date) === date);
     const missingSeats = Math.max(0, requiredSeats - assignedSeats);
-    const missingStandby = periods.reduce((n, p) => n + Math.max(0, Number(p.requiredStandby || Math.min(4, Math.ceil(p.committees.length / 7))) - p.teachers.length), 0);
+    const missingStandby = periods.reduce((n, p) =>
+      n + Math.max(0, Number(p.requiredStandby || Math.min(4, Math.ceil(p.committees.length / 7))) - manualStandbyCount(p)), 0);
     const dayValidation = ConstraintValidator.validateSchedule(list, activeReleaseMap, { enforceCoreScope: true });
     const violations = Array.isArray(dayValidation?.violations) ? dayValidation.violations : [];
     const dirty = !proposal && state.distributionDirty === true;
@@ -252,17 +257,18 @@
     const editable = canManage() && examCloudAccess?.isGeneralAdmin === true &&
       !activeProposal() && !saving;
     panel.innerHTML = periods.map(period => {
-      const selected = Array.isArray(period.teachers) ? period.teachers : [];
-      const selectedIds = new Set(selected.map(item => String(item.id)));
+      const recommendations = Array.isArray(period.teachers) ? period.teachers : [];
       const candidates = new Map();
-      selected.forEach(item => candidates.set(String(item.id), item));
+      recommendations.forEach(item => candidates.set(String(item.id), item));
       (period.additionalTeachers || []).forEach(item => candidates.set(String(item.id), item));
       const manualIds = Array.isArray(state.standbyManualByPeriod?.[period.key])
-        ? state.standbyManualByPeriod[period.key].map(String) : [];
-      manualIds.forEach(id => {
-        if (candidates.has(id)) return;
+        ? [...new Set(state.standbyManualByPeriod[period.key].map(String))] : [];
+      const manualTeachers = manualIds.map(id => {
         const teacher = roster().find(item => String(item.id) === id);
-        candidates.set(id, { id, name: teacher?.name || id, unavailable: true });
+        if (!candidates.has(id)) candidates.set(id, {
+          id, name: teacher?.name || id, unavailable: true
+        });
+        return teacher || { id, name: id };
       });
       const candidateRows = [...candidates.values()].map(item => {
         const id = String(item.id || '');
@@ -272,13 +278,12 @@
           (item.unavailable ? '<small>اختيار سابق غير متاح — أزل التحديد</small>' :
             item.subject ? '<small>' + esc(item.subject) + '</small>' : '') + '</span></label>';
       }).join('');
-      const names = selected.map(item => esc(item.name)).join('، ');
-      const issue = (activeStandbyPlan.shortages || []).some(item =>
-        dayKey(item.date) === date && item.periodId === period.periodId);
+      const names = manualTeachers.map(item => esc(item.name)).join('، ');
+      const issue = manualIds.length < Number(period.requiredStandby || Math.min(4, Math.ceil(period.committees.length / 7)));
       const required = Number(period.requiredStandby || Math.min(4, Math.ceil(period.committees.length / 7)));
       return '<div class="edm-standby-period" data-edm-standby-period="' + esc(period.key) + '">' +
-        '<div><strong>' + esc(period.label) + '</strong><span>الاحتياط المعتمد: ' +
-        selected.length + '/' + required + (issue ? ' • يحتاج معالجة' : '') + '</span></div>' +
+        '<div><strong>' + esc(period.label) + '</strong><span>الاحتياط المعتمد يدوياً: ' +
+        manualIds.length + '/' + required + (issue ? ' • لم يكتمل اعتماد المدير' : '') + '</span></div>' +
         '<p>' + (names || 'لم يعتمد المدير أي معلم احتياط لهذه الفترة بعد') + '</p>' +
         '<details class="edm-additional-standby"' + (editable ? ' open' : '') + '><summary>ترشيحات النظام — اختر الاحتياط يدوياً (' +
         (period.additionalTeachers || []).length + ' مرشح متاح)</summary>' +
