@@ -740,9 +740,9 @@
       }).join('');
     }
 
-    var html = pageHtml(core,'كشف ساعات المراقبة للمراقبين');
+    var html = pageHtml(core,'كشف رصد ساعات المراقبة الفعلية للمعلمين');
     if (grade12.dates.length && grade12.roster.length) {
-      html += pageHtml(grade12,'كشف ساعات المراقبة للمراقبين — الصف الثاني عشر (مستقل)');
+      html += pageHtml(grade12,'كشف رصد ساعات المراقبة الفعلية للمعلمين — الصف الثاني عشر (مستقل)');
     }
     return html;
   }
