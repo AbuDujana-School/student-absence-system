@@ -397,7 +397,7 @@
       if (!key) return;
       ensureRosterPerson(person);
       var dutyKey = key + '|' + record.date;
-      if (!duties.has(dutyKey)) duties.set(dutyKey,{grade9:false,grade10:false,grade11:new Set(),standby:false});
+      if (!duties.has(dutyKey)) duties.set(dutyKey,{grade9:false,grade10:false,grade11:new Set(),floorMonitor:false});
       var duty = duties.get(dutyKey);
       if (record.stageId === 'grade9') duty.grade9 = true;
       if (record.stageId === 'grade10') duty.grade10 = true;
@@ -424,22 +424,15 @@
         add(person,committee,mark);
       });
     });
-    dates.forEach(function (date) {
-      standbyPeriods(date,'core').forEach(function (period) {
-        period.teachers.forEach(function (raw) {
-          var person = resolvePerson(raw,maps);
-          if (!person) return;
-          ensureRosterPerson(person);
-          var key = personKey(person) + '|' + date;
-          if (!duties.has(key)) duties.set(key,{grade9:false,grade10:false,grade11:new Set(),standby:false});
-          duties.get(key).standby = true;
-        });
-      });
-    });
-    duties.forEach(function (duty) {
-      // Once a reserve is called into an actual committee on the same day,
-      // the active committee assignment is the reportable duty, not standby.
-      if (duty.grade9 || duty.grade10 || duty.grade11.size) duty.standby = false;
+    (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function (assignment) {
+      var date = dateKey(assignment && assignment.date);
+      if (!dates.includes(date)) return;
+      var person = maps.byId.get(String(assignment.teacherId || ''));
+      if (!person) return;
+      ensureRosterPerson(person);
+      var key = personKey(person) + '|' + date;
+      if (!duties.has(key)) duties.set(key,{grade9:false,grade10:false,grade11:new Set(),floorMonitor:false});
+      duties.get(key).floorMonitor = true;
     });
     return { roster:maps.people, dates:dates, duties:duties, doublePeriodDates:doublePeriodDates };
   }
@@ -457,30 +450,30 @@
       }).join('');
       var subHeaders = model.dates.map(function () {
         return '<th class="stage-subhead">9</th><th class="stage-subhead">10</th>' +
-          '<th class="stage-subhead">11</th><th class="stage-subhead reserve-subhead">احتياط</th>';
+          '<th class="stage-subhead">11</th><th class="stage-subhead reserve-subhead">مراقب الدور</th>';
       }).join('');
       var rows = teacherPage.map(function (teacher) {
         var cells = model.dates.map(function (date) {
           var duty = model.duties.get(personKey(teacher)+'|'+date) ||
-            {grade9:false,grade10:false,grade11:new Set(),standby:false};
+            {grade9:false,grade10:false,grade11:new Set(),floorMonitor:false};
           var g11 = Array.from(duty.grade11).sort().join('، ');
           return '<td class="grade-duty">' + (duty.grade9 ? 'x' : '-') + '</td>' +
             '<td class="grade-duty">' + (duty.grade10 ? 'x' : '-') + '</td>' +
             '<td class="grade-duty grade11-duty">' + esc(g11 || '-') + '</td>' +
-            '<td class="' + (duty.standby ? 'reserve-cell' : 'reserve-empty') + '">' +
-              (duty.standby ? 'احتياط' : '-') + '</td>';
+            '<td class="' + (duty.floorMonitor ? 'reserve-cell' : 'reserve-empty') + '">' +
+              (duty.floorMonitor ? 'مراقب الدور' : '-') + '</td>';
         }).join('');
         return '<tr><td class="teacher-index">' + (model.roster.indexOf(teacher)+1) +
           '</td><td class="teacher-name">' + esc(teacher.name) + '</td>' + cells + '</tr>';
       }).join('');
       output.push('<section class="om-page">' + officialHeaderHtml(
-        'كشف توزيع المراقبين والاحتياط',
+        'كشف توزيع المراقبين ومراقبي الدور',
         termLabel(),
         'إدارة الكنترول والاختبارات<br>التاريخ: ' + esc(printDateToday())
       ) + '<div class="om-legend"><span>(x) مراقبة أساسية</span>' +
         (model.dates.some(function(date){return model.doublePeriodDates.has(date);})
           ? '<span>(x1) الحادي عشر - الفترة الأولى</span><span>(x2) الحادي عشر - الفترة الثانية</span>' : '') +
-        '<span>احتياط</span></div>' +
+        '<span>مراقب الدور (تكليف مستقل)</span></div>' +
         '<table class="om-table"><thead><tr><th class="teacher-index-head" rowspan="2">م</th>' +
         '<th class="teacher-head" rowspan="2">اسم المعلم</th>' + dayHeaders +
         '</tr><tr>' + subHeaders + '</tr></thead><tbody>' + rows + '</tbody></table>' +
@@ -504,6 +497,39 @@
       var two = resolveSavedPerson(saved,'inv2',maps);
       return Object.assign({},x,{inv1Name:one?one.name:'',inv2Name:two?two.name:'',
         inv1Key:personKey(one),inv2Key:personKey(two)});
+    });
+    var floorMonitors = [], floorGroups = new Map();
+    var scheduledOnDate = activeRecords(date).filter(function (record) { return record.date === date; });
+    (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
+      .filter(function (item) { return dateKey(item.date) === date; })
+      .forEach(function (item) {
+        var periodId = val(item.periodId);
+        var periodRecords = scheduledOnDate.filter(function (record) {
+          return val(record.periodId) === periodId;
+        });
+        var hasCore = periodRecords.some(function (record) {
+          return ['grade9','grade10','grade11'].includes(record.stageId);
+        });
+        var hasGrade12 = periodRecords.some(function (record) { return record.stageId === 'grade12'; });
+        var inScope = scope === 'grade12' ? (hasGrade12 && !hasCore) : hasCore;
+        if (!inScope) return;
+        var person = maps.byId.get(String(item.teacherId || ''));
+        if (!person) return;
+        if (!floorGroups.has(periodId)) {
+          var firstPeriodRecord = periodRecords[0];
+          var periodLabelValue = firstPeriodRecord && typeof getExamPeriodLabel === 'function'
+            ? val(getExamPeriodLabel(firstPeriodRecord)) : '';
+          floorGroups.set(periodId, { label: periodLabelValue || ('الفترة ' + periodId), names: [] });
+        }
+        var group = floorGroups.get(periodId);
+        if (!group.names.some(function (entry) { return entry.id === String(item.teacherId); })) {
+          group.names.push({ id: String(item.teacherId), name: person.name });
+        }
+      });
+    floorGroups.forEach(function (group, periodId) {
+      group.names.forEach(function (person) {
+        floorMonitors.push({ name: person.name, periodId: periodId, periodLabel: group.label });
+      });
     });
     var standby = [], indexByKey = new Map(), assignedKeys = new Set();
     rows.forEach(function (row) {
@@ -530,7 +556,7 @@
     var monitorNames = new Set();
     rows.forEach(function (x) { [x.inv1Key,x.inv2Key].forEach(function (key) { if (val(key)) monitorNames.add(val(key)); }); });
     var first = rows[0];
-    return {date:date,day:dayName(date,first&&first.day),rows:rows,standby:standby,monitorCount:monitorNames.size};
+    return {date:date,day:dayName(date,first&&first.day),rows:rows,standby:standby,floorMonitors:floorMonitors,monitorCount:monitorNames.size};
   }
   function signaturePages(date,scope,title) {
     var model = signatureModel(date,scope), pages = [];
@@ -548,9 +574,16 @@
           '<td class="sig-signatures"><div class="split-row"></div><div class="split-row"></div></td></tr>';
       }).join('');
       var lastPage = page === pages.length - 1;
-      // Floor/duty monitors have no verified independent source in the current data model.
-      // Never relabel standby teachers as floor monitors in an official signature sheet.
-      var dutyList = '';
+      var floorRows = model.floorMonitors.map(function (item, index) {
+        return '<tr><td class="reserve-index">' + (index + 1) + '</td><td class="reserve-name">' +
+          esc(item.name) + '</td><td class="reserve-signature"></td><td class="reserve-task">' +
+          esc(item.periodLabel) + '</td></tr>';
+      }).join('');
+      var dutyList = model.floorMonitors.length
+        ? '<div class="section-title">مراقبو الدور حسب الفترة</div>' +
+          '<table class="os-table reserve-table"><thead><tr><th>م</th><th>اسم مراقب الدور</th>' +
+          '<th>التوقيع</th><th>فترة التكليف</th></tr></thead><tbody>' + floorRows + '</tbody></table>'
+        : '';
       return '<section class="os-page"><header class="official-header">' +
         '<div class="header-right">وزارة التعليم<br>مدرسة أبو دجانة الأنصاري (تاسع إلى 12)</div>' +
         '<div class="header-center"><h1>' + esc(title) + '</h1><p>اليوم: ' +
@@ -1070,7 +1103,7 @@
   function officialDocumentTitle(kind) {
     return ({
       timetable: 'جداول الاختبارات لجميع اللجان',
-      matrix: 'كشف توزيع المراقبين والاحتياط',
+      matrix: 'كشف توزيع المراقبين ومراقبي الدور',
       signature: 'كشف التوقيع على المراقبة',
       hours: 'كشف ساعات المراقبة للمراقبين',
       summary: 'ملخص جدول الاختبارات واللجان'
@@ -1110,7 +1143,7 @@
     dialog.style.cssText = 'position:fixed;inset:0;z-index:20000;background:rgba(15,23,42,.88);display:flex;flex-direction:column;padding:12px;gap:8px;';
     var toolbar = document.createElement('div');
     toolbar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#fff;font:700 14px Arial,sans-serif;';
-    toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'كشف توزيع المراقبين والاحتياط',signature:'كشف التوقيع على المراقبة',hours:'كشف ساعات المراقبة للمراقبين',summary:'ملخص جدول الاختبارات واللجان'}[kind] || 'المستند')) +
+    toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'كشف توزيع المراقبين ومراقبي الدور',signature:'كشف التوقيع على المراقبة',hours:'كشف ساعات المراقبة للمراقبين',summary:'ملخص جدول الاختبارات واللجان'}[kind] || 'المستند')) +
       ' | ' + esc(printDateRangeLabel(dates)) + '</strong><span style="display:flex;gap:8px"><button type="button" data-preview-print style="border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;background:#fff;color:#111;font-weight:800">طباعة / حفظ PDF</button><button type="button" data-preview-close style="border:1px solid #94a3b8;border-radius:8px;padding:8px 14px;background:#334155;color:#fff;font-weight:800">إغلاق المعاينة</button></span>';
     var frame = document.createElement('iframe');
     frame.title = 'معاينة المستند الرسمي قبل الطباعة';
