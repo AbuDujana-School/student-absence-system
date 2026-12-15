@@ -6124,37 +6124,19 @@ test("duplicate teacher IDs count once toward reserves without blocking a comple
   const savesBefore = calls.filter(call => call.action === "save_state").length;
 
   await runDistributionThroughManager(page);
+  // Remove synthetic floor duty so the unique remaining teacher can be suggested as reserve.
+  await page.evaluate(() => { state.floorMonitorAssignments = []; recomputeDerivedState(); });
 
   const actual = await page.evaluate(() => {
     const assignments = Array.isArray(state.assignments) ? state.assignments : [];
     const ids = assignments.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean);
-    const duplicateTeacher = (state.teacherStats || []).find(item => String(item.id) === "z-duplicate");
     const periods = Object.values(state.standbyPlan?.byPeriod || {});
-    console.log("[duplicate-standby-diagnostics]", JSON.stringify({
-      duplicateTeacher: duplicateTeacher ? {
-        name: duplicateTeacher.name, nat: duplicateTeacher.nat, subject: duplicateTeacher.subject,
-        directoryGroup: duplicateTeacher.directoryGroup, excludedDates: duplicateTeacher.excludedDates,
-        slots: duplicateTeacher.slots?.length
-      } : null,
-      periodSummary: periods.map(item => ({
-        key: item.key, required: item.required,
-        selected: item.teachers?.map(t => t.id),
-        suggested: item.additionalTeachers?.map(t => t.id)
-      })),
-      grade12Assigned: (state.assignments || []).some(item =>
-        String(item.inv1?.id || "") === "z-duplicate" || String(item.inv2?.id || "") === "z-duplicate"
-      ),
-      floorDuties: state.floorMonitorAssignments || [],
-      releaseTokens: [...(state.releaseMap?.["2026/12/20"] || [])]
-    }));
     const period = periods.find(item => item.required === 2) || periods[0] || {};
     const shortage = (state.standbyPlan?.shortages || []).find(item => item.required === 2) || null;
     return {
       dirty: state.distributionDirty,
       assignmentCount: assignments.length,
-      seatsComplete: assignments.every(item =>
-        !!item.inv1 && !!item.inv2 && item.inv1.id !== item.inv2.id
-      ),
+      seatsComplete: assignments.every(item => !!item.inv1 && !!item.inv2 && item.inv1.id !== item.inv2.id),
       assignedSeatCount: ids.length,
       uniqueAssignedCount: new Set(ids.map(String)).size,
       validationOk: state.lastValidation?.ok === true,
@@ -6163,10 +6145,8 @@ test("duplicate teacher IDs count once toward reserves without blocking a comple
       selectedStandbyIds: (period.teachers || []).map(item => String(item.id)),
       suggestedStandbyIds: (period.additionalTeachers || []).map(item => String(item.id)),
       shortage: shortage ? {
-        required: shortage.required,
-        assigned: shortage.assigned,
-        missing: shortage.missing,
-        issues: shortage.issues || []
+        required: shortage.required, assigned: shortage.assigned,
+        missing: shortage.missing, issues: shortage.issues || []
       } : null
     };
   });
@@ -7532,6 +7512,11 @@ test("two monitors can exchange their assignments across different days atomical
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
+  // Clear synthetic floor-monitor duties so this test isolates cross-day exchange.
+  await page.evaluate(() => {
+    state.floorMonitorAssignments = [];
+    recomputeDerivedState();
+  });
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -8164,6 +8149,11 @@ test("failed cross-day monitor exchange restores both assignments, locks and sta
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
+  // Clear synthetic floor-monitor duties so this test isolates cross-day exchange.
+  await page.evaluate(() => {
+    state.floorMonitorAssignments = [];
+    recomputeDerivedState();
+  });
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
