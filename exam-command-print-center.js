@@ -556,7 +556,8 @@
       if (!dateParts(date)) return;
       scopes.forEach(function(scope) {
         var model = signatureModel(date,scope.key);
-        if (!model.rows.length) return;
+        var standby = comprehensiveStandby(date,scope.key,model.rows);
+        if (!model.rows.length && !model.floorMonitors.length && !standby.length) return;
         var pages = [];
         for (var i=0;i<model.rows.length;i+=8) pages.push(model.rows.slice(i,i+8));
         pages.forEach(function(pageRows,pageIndex) {
@@ -571,6 +572,13 @@
               '<td class="cr-time">'+time+'</td></tr>';
           }).join('');
           var lastPage = pageIndex === pages.length-1;
+          var floorDuty = lastPage && model.floorMonitors.length
+            ? '<div class="cr-section-title">مراقبو الدور — تكليف مستقل عن الاحتياط</div>' +
+              '<table class="cr-table"><thead><tr><th>اسم مراقب الدور</th><th>الفترة</th></tr></thead><tbody>' +
+              model.floorMonitors.map(function (item) {
+                return '<tr><td>'+esc(item.name)+'</td><td>'+esc(item.periodLabel)+'</td></tr>';
+              }).join('') + '</tbody></table>'
+            : '';
           var header = '<header class="cr-header"><div class="cr-header-right">سلطنة عُمان<br>وزارة التعليم<br>'+
             'المديرية العامة للتعليم بالسويق<br>مدرسة أبو دجانة الأنصاري للبنين (9–12)</div>'+
             '<div class="cr-header-center"><h1>الكشف الشامل للجان والمراقبين</h1><p>'+esc(termLabel())+'</p>'+
@@ -584,21 +592,21 @@
               '<span>رئيس لجنة الكنترول: __________________</span><span>اعتماد مدير المدرسة: __________________</span></div>' : '')+
             '<footer class="cr-footer">مدرسة أبو دجانة الأنصاري للبنين (9–12) | مستخرج من بيانات الكنترول المحفوظة</footer></section>');
         });
-        if (model.standby.length) {
-          for (var ri=0;ri<model.standby.length;ri+=12) {
-            var reserveRows = model.standby.slice(ri,ri+12);
-            var reserveHeader = '<header class="cr-header"><div class="cr-header-right">سلطنة عُمان<br>وزارة التعليم<br>'+
-              'المديرية العامة للتعليم بالسويق<br>مدرسة أبو دجانة الأنصاري للبنين (9–12)</div>'+
-              '<div class="cr-header-center"><h1>كشف توزيع معلمي الاحتياط</h1><p>'+esc(termLabel())+'</p>'+
-              '<p>'+esc(model.day)+' — '+esc(displayDate(date))+' — '+esc(scope.label)+'</p></div>'+
-              '<div class="cr-header-left">كشف رسمي<br>الاحتياط اليومي<br>الصفوف 9–12</div></header>';
-            output.push('<section class="cr-page">'+reserveHeader+
-              '<div class="cr-section-title">قائمة معلمي الاحتياط — '+scope.label+'</div>'+
-              reserveTableHtml(reserveRows)+
-              '<div class="cr-approvals"><span>مسؤول الكنترول: __________________</span>'+
-              '<span>رئيس لجنة الكنترول: __________________</span><span>اعتماد مدير المدرسة: __________________</span></div>'+
-              '<footer class="cr-footer">مدرسة أبو دجانة الأنصاري للبنين (9–12) | مستخرج من بيانات الكنترول المحفوظة</footer></section>');
-          }
+        if (standby.length) {
+          var reserveRows = standby.map(function (item,index) {
+            return '<tr><td>'+(index+1)+'</td><td>'+esc(item.name)+'</td><td></td><td>'+esc(item.task)+'</td></tr>';
+          }).join('');
+          var reserveHeader = '<header class="cr-header"><div class="cr-header-right">سلطنة عُمان<br>وزارة التعليم<br>' +
+            'المديرية العامة للتعليم بالسويق<br>مدرسة أبو دجانة الأنصاري للبنين (9–12)</div>' +
+            '<div class="cr-header-center"><h1>كشف توزيع معلمي الاحتياط</h1><p>'+esc(termLabel())+'</p>' +
+            '<p>'+esc(dayName(date))+' — '+esc(displayDate(date))+' — '+esc(scope.label)+'</p></div>' +
+            '<div class="cr-header-left">كشف رسمي<br>الاحتياط اليومي<br>الصفوف 9–12</div></header>';
+          output.push('<section class="cr-page">'+reserveHeader+
+            '<div class="cr-section-title">قائمة معلمي الاحتياط — '+scope.label+'</div>' +
+            '<table class="cr-table"><thead><tr><th>م</th><th>اسم معلم الاحتياط</th><th>التوقيع</th><th>التكليف البديل (إن وجد)</th></tr></thead><tbody>'+reserveRows+'</tbody></table>' +
+            '<div class="cr-approvals"><span>مسؤول الكنترول: __________________</span>' +
+            '<span>رئيس لجنة الكنترول: __________________</span><span>اعتماد مدير المدرسة: __________________</span></div>' +
+            '<footer class="cr-footer">مدرسة أبو دجانة الأنصاري للبنين (9–12) | مستخرج من بيانات الكنترول المحفوظة</footer></section>');
         }
       });
     });
