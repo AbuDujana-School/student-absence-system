@@ -495,6 +495,7 @@
       ? (academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year - 1) + ' / ' +
         ((academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year - 1) + 1)
       : '';
+    var semesterLabel = termLabel().split(' • العام الدراسي')[0];
     teacherPages.forEach(function (teacherPage,pageIndex) {
       var dayHeaders = model.dates.map(function (date) {
         var first = model.records.find(function (x) { return x.date === date; });
@@ -532,7 +533,7 @@
         '<div class="om-sheet-center"><h1>كشف توزيع المراقبين ومراقبي الدور - الاختبارات النهائية</h1>' +
         '<div class="om-sheet-meta">الفترة: ' + esc(periodRange) + ' | عدد المعلمين: ' + model.roster.length +
         ' | الصفوف: 9 - 10 - 11 - 12</div></div>' +
-        '<div class="om-sheet-left">الفصل الدراسي: ' + esc(termLabel()) +
+        '<div class="om-sheet-left">الفصل الدراسي: ' + esc(semesterLabel) +
         '<br>العام الدراسي: ' + esc(academicYear) + '</div></div>' +
         '<div class="om-sheet-legend"><span><i class="om-legend-box om-duty-key"></i>مراقبة (المادة والصف / اللجنة)</span>' +
         '<span><i class="om-legend-box om-monitor-key"></i>مراقب الدور</span>' +
@@ -1056,6 +1057,7 @@
       '#'+ROOT_ID+' .om-duty-key{background:#f0f0f0!important;}#'+ROOT_ID+' .om-monitor-key{background:#d4d4d4!important;}',
       '#'+ROOT_ID+' .om-matrix-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7.5pt;}',
       '#'+ROOT_ID+' .om-matrix-table th,#'+ROOT_ID+' .om-matrix-table td{box-sizing:border-box;border:.55pt solid #000;text-align:center;vertical-align:middle;padding:.55mm .45mm;overflow-wrap:anywhere;word-wrap:break-word;line-height:1.15;white-space:normal;}',
+      '#'+ROOT_ID+' .om-matrix-table thead{display:table-header-group;}#'+ROOT_ID+' .om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .om-page:last-child{page-break-after:auto;break-after:auto;}',
       '#'+ROOT_ID+' .om-matrix-table thead th{background:#e6e6e6!important;font-size:8.5pt;font-weight:700;padding:1mm .5mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-matrix-table .om-index-head,#'+ROOT_ID+' .om-matrix-table .om-index{width:6mm;font-weight:700;}',
       '#'+ROOT_ID+' .om-matrix-table .om-teacher-head,#'+ROOT_ID+' .om-matrix-table .om-teacher{width:31mm;text-align:right;padding-right:1.2mm;font-size:7.5pt;font-weight:700;}',
