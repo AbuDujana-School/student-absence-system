@@ -1416,6 +1416,7 @@
           (Array.isArray(parsed.floorMonitorAssignments) && parsed.floorMonitorAssignments.length <= 2000 &&
             (() => {
               const seen = new Set();
+              const seenTeacherDays = new Set();
               return parsed.floorMonitorAssignments.every(item => {
                 if (!item || typeof item !== 'object' || Array.isArray(item) ||
                     typeof item.date !== 'string' || !/^\d{4}\/\d{2}\/\d{2}$/.test(item.date) ||
@@ -1426,8 +1427,10 @@
                 if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 ||
                     parsedDate.getUTCDate() !== day) return false;
                 const key = item.date + '|' + item.periodId + '|' + item.teacherId;
-                if (seen.has(key)) return false;
+                const teacherDay = item.date + '|' + item.teacherId;
+                if (seen.has(key) || seenTeacherDays.has(teacherDay)) return false;
                 seen.add(key);
+                seenTeacherDays.add(teacherDay);
                 return true;
               });
             })());
