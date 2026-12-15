@@ -1906,11 +1906,11 @@
       const byId = new Map(roster.map(teacher => [String(teacher.id), teacher]));
       const activePeriods = new Map();
       const issues = [];
-      const coreCommittees = (committees || []).filter(committee => !isGrade12CommitteeRecord(committee));
+      const activeCommittees = Array.isArray(committees) ? committees : [];
 
       // Floor-monitor duty is optional and manager-selected. Validate only
       // assignments that actually exist; never demand a monitor for every period.
-      getExamPeriodGroups(coreCommittees).forEach(group => {
+      getExamPeriodGroups(activeCommittees).forEach(group => {
         const date = normalizeFloorMonitorDate(group.date);
         const periodId = String(group.periodId || '').trim();
         const startMin = Number(group.startMin), endMin = Number(group.endMin);
@@ -2019,7 +2019,7 @@
         return { ok: false, reason: msg, releasePlan };
       }
       const releaseMap = releasePlan.releaseMap;
-      const floorMonitorIssues = getFloorMonitorAssignmentIssues(committees, releaseMap);
+      const floorMonitorIssues = getFloorMonitorAssignmentIssues(allActiveCommittees, releaseMap);
       if (floorMonitorIssues.length) {
         const reason = 'لا يمكن إجراء التوزيع بسبب تكليفات مراقب الدور اليدوية غير الصالحة أو المتعارضة: ' +
           floorMonitorIssues.slice(0, 4).join('؛ ');
@@ -2125,7 +2125,7 @@
         return { ok: false, reason };
       }
       const floorMonitorApprovalIssues = getFloorMonitorAssignmentIssues(
-        proposal.committees,
+        allActiveCommittees,
         freshReleasePlan.releaseMap,
         { checkProposedCommitteeConflicts: true, proposedCommittees: proposal.committees }
       );
