@@ -8077,7 +8077,8 @@ test("schema v7 backup preserves orphaned floor-monitor records beside one activ
   expect(restored.roster).toContain("backup-floor-review-teacher");
   expect(restored.assignments).toEqual(expect.arrayContaining([
     { date: backup.date, periodId: "deleted-period-99", teacherId: "backup-floor-review-teacher" },
-    { date: backup.date, periodId: backup.periodId, teacherId: "backup-floor-review-teacher" }
+    { date: backup.date, periodId: backup.periodId, teacherId: "backup-floor-review-teacher" },
+    { date: backup.date, periodId: backup.periodId, teacherId: "deleted-directory-teacher" }
   ]));
 
   await page.evaluate(() => window.openExamDistributionManager());
@@ -8125,7 +8126,7 @@ test("legacy floor-monitor migration preserves the active same-day pin beside an
     // same date during migration.
     payload.standbyManualByPeriod = {
       [date + "|deleted-period-99"]: [teacher.id],
-      [date + "|" + periodId]: [teacher.id]
+      [date + "|" + periodId]: [teacher.id, "deleted-directory-teacher"]
     };
     return { payload, date, periodId };
   });
@@ -8143,11 +8144,14 @@ test("legacy floor-monitor migration preserves the active same-day pin beside an
   })));
   expect(restored).toEqual(expect.arrayContaining([
     { date: backup.date, periodId: "deleted-period-99", teacherId: "legacy-floor-migration-teacher" },
-    { date: backup.date, periodId: backup.periodId, teacherId: "legacy-floor-migration-teacher" }
+    { date: backup.date, periodId: backup.periodId, teacherId: "legacy-floor-migration-teacher" },
+    { date: backup.date, periodId: backup.periodId, teacherId: "deleted-directory-teacher" }
   ]));
   await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#edm-floor-monitor-orphans-global"))
     .toContainText("deleted-period-99");
+  await expect(page.locator("#edm-floor-monitor-orphans-global"))
+    .toContainText("معلم غير موجود في الدليل");
 });
 
 test("malformed nested backup collections are rejected before changing exam state", async ({ page }) => {

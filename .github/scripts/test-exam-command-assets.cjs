@@ -790,8 +790,9 @@ assert.ok(html.includes('const activePeriods = new Set();') &&
 assert.ok(html.includes('Preserve removed-period records for review.') &&
   html.includes('Legacy manual pins are migrated even when their old period is no') &&
   html.includes('const existingActiveFloorDays = new Set(state.floorMonitorAssignments') &&
-  html.includes('if (isActivePeriod && existingActiveFloorDays.has(teacherDayKey)) return;') &&
-  html.includes('if (isActivePeriod) existingActiveFloorDays.add(teacherDayKey);'),
+  html.includes('legacyDirectoryIds.has(String(item.teacherId))') &&
+  html.includes('const isActiveRosterDuty = activeFloorPeriods.has(date + \'|\' + periodId) && legacyDirectoryIds.has(teacherId)') &&
+  html.includes('if (isActiveRosterDuty) existingActiveFloorDays.add(teacherDayKey);'),
   'Backup restore and legacy migration must preserve orphaned records without allowing them to suppress an active legacy duty');
 assert.doesNotMatch(examControlIntegration, /createHomePrintCenterButton|ensureHomePrintCenterButton|examControlHomePrintCenter|openExamControl\(['"]viewer['"]\s*,\s*true\)/,
   'The main dashboard must not inject a standalone print-center shortcut');

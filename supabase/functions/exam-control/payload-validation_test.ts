@@ -263,7 +263,14 @@ Deno.test("rejects invalid floor-monitor teachers, dates, periods and duplicate 
     periodId: "1",
     teacherId: "unknown-teacher",
   }];
-  assert(!validExamPayload(payload), "A floor-monitor assignment cannot reference a teacher outside the directory.");
+  assert(validExamPayload(payload), "A structurally valid reference to a removed directory teacher must remain available for manager review.");
+
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: " ",
+  }];
+  assert(!validExamPayload(payload), "A floor-monitor assignment must contain a non-empty teacher reference.");
 
   payload.floorMonitorAssignments = [{
     date: "2026/02/31",
