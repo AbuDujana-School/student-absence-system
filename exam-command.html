@@ -3532,7 +3532,7 @@
               !hasFloorDutyOnPaidDate(replacementId, grade12Committee.date) &&
               !ConstraintValidator.isExcused(item.t, grade12Committee.date) &&
               !ConstraintValidator.isGradingReleaseDay(item.t, grade12Committee.date, state.releaseMap) &&
-              !ConstraintValidator.isFloorMonitorConflict(item.t, grade12Committee);
+              !ConstraintValidator.isFloorMonitorConflict(item.t, grade12Committee, getActiveCommittees());
           })
           .sort((a,b) =>
             (Number(a.t.hours) || 0) - (Number(b.t.hours) || 0) ||
@@ -3565,7 +3565,7 @@
             ConstraintValidator.isExcused(teacher, grade12Committee.date) ||
             ConstraintValidator.isSubjectConflict(teacher, grade12Committee) ||
             ConstraintValidator.isGradingReleaseDay(teacher, grade12Committee.date, state.releaseMap) ||
-            ConstraintValidator.isFloorMonitorConflict(teacher, grade12Committee) ||
+            ConstraintValidator.isFloorMonitorConflict(teacher, grade12Committee, getActiveCommittees()) ||
             hasFloorDutyOnPaidDate(teacher.id, grade12Committee.date)) continue;
 
         const coreSlots = (coreStat.slots || [])
@@ -3674,7 +3674,7 @@
               ConstraintValidator.isExcused(teacher, c.date) ||
               ConstraintValidator.isSubjectConflict(teacher, c) ||
               ConstraintValidator.isGradingReleaseDay(teacher, c.date, state.releaseMap) ||
-              ConstraintValidator.isFloorMonitorConflict(teacher, c) ||
+              ConstraintValidator.isFloorMonitorConflict(teacher, c, getActiveCommittees()) ||
               hasFloorDutyOnPaidDate(teacher.id, c.date)) {
             restoreDutyEditSnapshot(snapshot);
             showToast('تغيرت أهلية أحد المرشحين قبل الحفظ؛ أُلغي التعديل بالكامل.', 'warning');
@@ -3785,7 +3785,7 @@
           !ConstraintValidator.isExcused(teacher, c.date) &&
           !ConstraintValidator.isSubjectConflict(teacher, c) &&
           !ConstraintValidator.isGradingReleaseDay(teacher, c.date, state.releaseMap) &&
-          !ConstraintValidator.isFloorMonitorConflict(teacher, c) &&
+          !ConstraintValidator.isFloorMonitorConflict(teacher, c, getActiveCommittees()) &&
           !(teacher.slots || []).some(slot => String(slot.date) === String(c.date))
         );
         candidates.sort((a,b) => {
@@ -4347,7 +4347,7 @@
       if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) {
         issues.push('هذا يوم تفريغ تصحيح مادة المعلم.');
       }
-      if (ConstraintValidator.isFloorMonitorConflict(teacher, committee)) {
+      if (ConstraintValidator.isFloorMonitorConflict(teacher, committee, getActiveCommittees())) {
         issues.push('لدى المعلم تكليف مراقب دور في فترة متداخلة زمنياً.');
       }
       if ((teacher.slots || []).some(slot =>
