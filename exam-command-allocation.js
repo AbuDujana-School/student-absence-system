@@ -21,6 +21,9 @@ const AllocationEngine = {
   },
   *runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode) {
     const committees = baseCommittees.map(c => ({ ...c, inv1: null, inv2: null }));
+    // Refresh active period keys before evaluating eligibility so explicit manual
+    // standby pins are honored by initial allocation and every fairness pass.
+    refreshActiveStandbyPeriodKeys(committees);
     const teacherMap = {};
     allTeachers.forEach(t => {
       teacherMap[t.id] = { ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1, afternoonCount: 0, slots: [] };
