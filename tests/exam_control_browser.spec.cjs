@@ -1348,35 +1348,39 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   const suggestionGroups = await page.locator("#edm-floor-monitor-list optgroup").count();
   expect(suggestionGroups).toBe(0);
   expect(floorOptions.length).toBeGreaterThan(0);
-  const expectedFloorOrder = await page.evaluate(optionIds => {
+  const floorEligibility = await page.evaluate(optionIds => {
     const committees = getActiveCommittees();
     const group = getExamPeriodGroups(committees).find(item =>
       item.date === "2026/12/20" && String(item.periodId || "") === "1"
     );
-    const subjects = new Set(committees.filter(item =>
+    const subjects = committees.filter(item =>
       item.date === "2026/12/20" &&
       Number(item.startMin) === Number(group?.startMin) &&
       Number(item.endMin) === Number(group?.endMin)
-    ).map(item => normalizeTeacherExamSubject(item.subject || "")).filter(Boolean));
+    ).flatMap(item => Array.isArray(item.subjKeys) && item.subjKeys.length
+      ? item.subjKeys : [item.subject || ""]).map(normalizeTeacherExamSubject).filter(Boolean);
     const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
-    return optionIds.map(id => {
+    const entries = optionIds.map(id => {
       const teacher = roster.find(item => String(item.id) === String(id));
-      const subject = normalizeTeacherExamSubject(teacher?.subject || "");
       const stats = (state.teacherStats || []).find(item => String(item.id) === String(id));
       const hours = Number(stats?.hours);
       return {
         id: String(id),
-        subjectTeacher: !!subject && subjects.has(subject),
+        subjectConflict: ConstraintValidator.isSubjectConflict(teacher, { subjKeys: subjects }),
         hours: Number.isFinite(hours) ? hours : null,
         name: String(teacher?.name || "")
       };
-    }).sort((left, right) =>
-      Number(right.subjectTeacher) - Number(left.subjectTeacher) ||
-      (left.hours === null ? 1 : right.hours === null ? -1 : left.hours - right.hours) ||
-      left.name.localeCompare(right.name, "ar")
-    ).map(item => item.id);
+    });
+    return {
+      subjectConflicts: entries.filter(item => item.subjectConflict).map(item => item.id),
+      expectedOrder: entries.sort((left, right) =>
+        (left.hours === null ? 1 : right.hours === null ? -1 : left.hours - right.hours) ||
+        left.name.localeCompare(right.name, "ar")
+      ).map(item => item.id)
+    };
   }, floorOptions);
-  expect(floorOptions).toEqual(expectedFloorOrder);
+  expect(floorEligibility.subjectConflicts).toEqual([]);
+  expect(floorOptions).toEqual(floorEligibility.expectedOrder);
   expect(floorOptions).not.toEqual(expect.arrayContaining(coreAssignedIds));
 
   // Restore the saved roster state before testing the manual persistence path.
