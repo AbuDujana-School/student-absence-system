@@ -422,7 +422,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       expat: [
         teacher("official-print-3", "معلم اختبار ثالث", "وافد"),
         teacher("official-print-4", "معلم اختبار رابع", "وافد"),
-        { ...teacher("official-print-12-only", "معلم ثاني عشر حصري", "وافد"), grade12Only: true }
+        { ...teacher("official-print-12-only", "معلم ثاني عشر حصري", "وافد"), grade12Only: true },
+        { ...teacher("official-print-12-second", "معلم ثاني عشر مساعد", "وافد"), grade12Only: true }
       ]
     },
     assignments: [
@@ -430,7 +431,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       { uid: "official-g11-math_c15", inv1Id: "official-print-3", inv2Id: "official-print-4" },
       { uid: "official-g11-math_c16", inv1Id: "official-print-1", inv2Id: "official-print-2" },
       { uid: "official-g11-second_c15", inv1Id: "official-print-3", inv2Id: "official-print-4" },
-      { uid: "official-g12-paper_c31", inv1Id: "official-print-12-only", inv2Id: "official-print-4" }
+      { uid: "official-g12-paper_c31", inv1Id: "official-print-12-only", inv2Id: "official-print-12-second" }
     ],
     standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: false },
     standbyByPeriod: {},
@@ -519,6 +520,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2026/12/20")?.totalMinutes,
       hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2026/12/20")?.totalMinutes,
       hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2026/12/20")?.totalMinutes,
+      hoursGrade12RosterCount: hoursGrade12.roster.length,
       hoursRosterCount: hoursCore.roster.length,
       hoursRosterIncludesGrade12Teacher: hoursCore.roster.some(teacher => teacher.id === "official-print-12-only"),
       hoursShowsActualDuration: hours.includes("03:30") && hours.includes("02:00"),
@@ -591,7 +593,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursCoreTeacherOneTotal).toBe(210);
   expect(result.hoursCoreTeacherFourTotal).toBe(210);
   expect(result.hoursGrade12DedicatedTotal).toBe(120);
-  expect(result.hoursRosterCount).toBe(6);
+  expect(result.hoursRosterCount).toBe(7);
+  expect(result.hoursGrade12RosterCount).toBe(2);
   expect(result.hoursRosterIncludesGrade12Teacher).toBe(true);
   expect(result.hoursShowsActualDuration).toBe(true);
   expect(result.hoursShowsGrade12Separate).toBe(true);
