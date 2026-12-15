@@ -1228,9 +1228,6 @@
       selectedTeacherIds: new Set(),
       assignments: null,
       teacherStats: null,
-      standbyByDate: {},
-      standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: true },
-      standbyByPeriod: {},
       standbyRequirementByDate: {},
       standbyManualByPeriod: {},
       g11ClassSettings: {},
@@ -1632,13 +1629,12 @@
     lastDurableExamSnapshot = JSON.parse(JSON.stringify(StorageManager.serialize()));
 
     // =========================================================================
-    // MODULE 5: Derived State & Standby Manager
+    // MODULE 5: Derived State
     // =========================================================================
     let deferredReleaseOptimizationPending = false;
     function recomputeDerivedState(options = {}) {
       deferredReleaseOptimizationPending = options.skipReleaseOptimization === true;
       const committees = state.assignments || [];
-      refreshActiveStandbyPeriodKeys(committees.length ? committees : getActiveCommittees());
       const releasePlan = ConstraintValidator.buildReleaseMap(committees.length ? committees : getActiveCommittees());
       const releaseMap = releasePlan.releaseMap;
       state.releaseMap = releaseMap;
@@ -1649,7 +1645,7 @@
       const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
       const tMap = {};
       allTeachers.forEach(t => {
-        tMap[t.id] = { ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1, afternoonCount: 0, standbyDates: [], standbyPeriods: [], slots: [] };
+        tMap[t.id] = { ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1, afternoonCount: 0, slots: [] };
       });
 
       committees.forEach(c => {
@@ -1666,14 +1662,7 @@
       });
 
       const stats = Object.values(tMap);
-      const standbyPlan = buildStandbyPlan(committees, stats, releaseMap);
       state.teacherStats = stats;
-      state.standbyByPeriod = standbyPlan.byPeriod;
-      state.standbyByDate = standbyPlan.byDate;
-      state.standbyRequirementByDate = standbyPlan.requirementByDate;
-      state.additionalStandbyByPeriod = standbyPlan.additionalByPeriod || {};
-      state.additionalStandbyByDate = standbyPlan.additionalByDate || {};
-      state.standbyPlan = standbyPlan;
       state.lastValidation = ConstraintValidator.validateSchedule(committees, releaseMap);
       state.fairnessMetrics = computeFairnessMetrics(state.teacherStats, committees, state.lastValidation);
 
@@ -1712,7 +1701,7 @@
       coreRoster.forEach(teacher => {
         coreTeacherMap[teacher.id] = {
           ...teacher, hours: 0, daysSet: new Set(), maxDayIdx: -1,
-          afternoonCount: 0, standbyDates: [], standbyPeriods: [], slots: []
+          afternoonCount: 0, slots: []
         };
       });
       coreCommittees.forEach(committee => {
@@ -1740,45 +1729,12 @@
         state.coreLastValidation
       );
 
-      const fullManualStandby = state.standbyManualByPeriod || {};
-      const coreRosterIds = new Set(coreRoster.map(teacher => String(teacher.id)));
-      const corePeriodKeys = new Set(getStandbyPeriodGroups(coreCommittees).map(group => group.key));
-      const coreManualStandby = {};
-      Object.entries(fullManualStandby).forEach(([key, ids]) => {
-        if (!corePeriodKeys.has(key) || !Array.isArray(ids)) return;
-        coreManualStandby[key] = ids.filter(id => coreRosterIds.has(String(id)));
-      });
-      try {
-        state.standbyManualByPeriod = coreManualStandby;
-        refreshActiveStandbyPeriodKeys(coreCommittees);
-        state.coreStandbyPlan = buildStandbyPlan(coreCommittees, state.coreTeacherStats, state.coreReleaseMap);
-      } finally {
-        state.standbyManualByPeriod = fullManualStandby;
-        refreshActiveStandbyPeriodKeys(activeSource);
-      }
     }
+
+    // AllocationEngine is loaded    }
 
     // AllocationEngine is loaded from exam-command-allocation.js.
     // The automatic allocator creates a proposal only; it never persists it.
-    function buildCoreStandbyPlan(committees, teacherStats, releaseMap) {
-      const originalManual = state.standbyManualByPeriod || {};
-      const coreRosterIds = new Set((teacherStats || []).map(item => String(item.id)));
-      const corePeriodKeys = new Set(getStandbyPeriodGroups(committees || []).map(group => group.key));
-      const coreManual = {};
-      Object.entries(originalManual).forEach(([key, ids]) => {
-        if (!corePeriodKeys.has(key) || !Array.isArray(ids)) return;
-        coreManual[key] = ids.filter(id => coreRosterIds.has(String(id)));
-      });
-      try {
-        state.standbyManualByPeriod = coreManual;
-        refreshActiveStandbyPeriodKeys(committees || []);
-        return buildStandbyPlan(committees, teacherStats, releaseMap);
-      } finally {
-        state.standbyManualByPeriod = originalManual;
-        refreshActiveStandbyPeriodKeys(getActiveCommittees());
-      }
-    }
-
     // One public façade for the general, date-agnostic distribution engine.
     // It composes the existing allocation/fairness modules rather than replacing them.
     const ExamDistributionEngine = Object.freeze({
@@ -1833,10 +1789,6 @@
           return best ? { ...best, ok: true } : { ok: false, error: lastError };
         }
       }),
-      StandbyAllocator: Object.freeze({
-        plan: (committees, teacherStats, releaseMap) =>
-          buildCoreStandbyPlan(committees, teacherStats, releaseMap)
-      }),
       FairnessOptimizer: Object.freeze({
         // These are the existing, approved weights; keep them in one place for reporting.
         score(metrics) {
@@ -1851,7 +1803,7 @@
           ConstraintValidator.validateSchedule(committees, releaseMap, { enforceCoreScope: true })
       }),
       DistributionReporter: Object.freeze({
-        build({ analysis, releasePlan, allocation, validation, standbyPlan }) {
+        build({ analysis, releasePlan, allocation, validation }) {
           return {
             dates: analysis.dates,
             committeeCount: analysis.committees.length,
@@ -1867,12 +1819,10 @@
             vacancies: validation.missingSecondSeats || [],
             hasVacancies: validation.hasVacancies === true,
             complete: validation.complete === true,
-            standbyShortages: standbyPlan.shortages || [],
             // Reserve shortages and a missing second seat are operationally
             // repairable; they remain visible and never imply a complete plan.
             ok: releasePlan.ok === true && allocation.ok === true &&
               validation.ok === true,
-            standbyComplete: standbyPlan.ok === true
           };
         }
       })
@@ -1904,7 +1854,6 @@
           teachingStages:item.teachingStages,allowedStages:item.allowedStages,gradeIds:item.gradeIds,grades:item.grades
         })),
         locks: state.lockedCommittees || {},
-        standbyPins: state.standbyManualByPeriod || {},
         floorMonitorAssignments: (state.floorMonitorAssignments || []).map(item => ({
           date: String(item.date || '').slice(0, 10).replace(/-/g, '/'),
           periodId: String(item.periodId || ''),
@@ -2088,27 +2037,11 @@
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
       }
-      const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(bestResult.committees, bestResult.teacherStats, releaseMap);
-      if (!standbyPlan || !Array.isArray(standbyPlan.shortages)) {
-        const msg = 'تعذر حساب الاحتياط؛ لم يتأثر جدول اللجان ولم يتم إنشاء المقترح.';
-        if (!silent) showToast(msg, 'error');
-        return { ok: false, reason: msg };
-      }
-      if (!standbyPlan.ok && !silent) {
-        const shortage = standbyPlan.shortages[0];
-        showToast(shortage
-          ? 'تنبيه: نقص الاحتياط يوم ' + shortage.date + ' (' + shortage.label +
-            ')؛ المطلوب ' + shortage.required + ' والمتاح ' + shortage.assigned +
-            '. يمكنك متابعة توزيع اللجان واعتمادها، وسيبقى النقص ظاهراً للمدير.'
-          : 'تنبيه: يوجد نقص في الاحتياط. يمكنك متابعة اعتماد اللجان.', 'warning');
-      }
-
-      const engineReport = ExamDistributionEngine.DistributionReporter.build({
+      const engineReport =      const engineReport = ExamDistributionEngine.DistributionReporter.build({
         analysis,
         releasePlan,
         allocation: bestResult,
-        validation,
-        standbyPlan
+        validation
       });
       const expectedFairnessScore = ExamDistributionEngine.FairnessOptimizer.score(bestResult.metrics);
       if (Math.abs(expectedFairnessScore - bestResult.compositeScore) > 0.000001) {
@@ -2128,7 +2061,6 @@
         releaseMap,
         releasePlan,
         validation,
-        standbyPlan,
         teacherStats: bestResult.teacherStats,
         metrics: bestResult.metrics,
         compositeScore: bestResult.compositeScore,
@@ -2243,27 +2175,7 @@
         showToast(reason, 'error');
         return { ok: false, reason };
       }
-      const freshTeacherStats = (proposal.teacherStats || []).map(item => ({
-        ...item,
-        standbyPeriods: [],
-        standbyDates: []
-      }));
-      const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(proposal.committees, freshTeacherStats, freshReleasePlan.releaseMap);
-      if (!standbyPlan || !Array.isArray(standbyPlan.shortages)) {
-        const reason = 'تعذر التحقق من بيانات الاحتياط؛ لم يتم اعتماد المقترح.';
-        showToast(reason, 'error');
-        return { ok: false, reason };
-      }
-      if (!standbyPlan.ok) {
-        const shortage = standbyPlan.shortages[0];
-        showToast(shortage
-          ? 'سيُعتمد جدول اللجان مع تسجيل نقص الاحتياط يوم ' + shortage.date +
-            ' (' + shortage.label + ')؛ المطلوب ' + shortage.required +
-            ' والمتاح ' + shortage.assigned + '.'
-          : 'سيُعتمد جدول اللجان مع تسجيل نقص الاحتياط للمراجعة.', 'warning');
-      }
-
-      const previousApprovalState = {
+      const previousApprovalState =      const previousApprovalState = {
         assignments: Array.isArray(state.assignments) ? state.assignments.map(item => ({
           ...item,
           inv1: item.inv1 ? { ...item.inv1 } : null,
@@ -2309,7 +2221,7 @@
       state.pendingDistributionProposal = null;
       recomputeDerivedState();
       logAudit('اعتماد توزيع المراقبة الآلي', 'اعتمد مدير النظام العام ' +
-        state.assignments.length + ' لجنة بعد فحص التخصصات والتفريغ والاحتياط والعدالة.');
+        state.assignments.length + ' لجنة بعد فحص التخصصات والتفريغ والعدالة.');
       let localSaved = false;
       let localSaveError = null;
       try {
@@ -2859,12 +2771,10 @@
       renderDashboard();
 
       const violations = Array.isArray(state.lastValidation?.violations) ? state.lastValidation.violations : [];
-      const shortages = Array.isArray(state.standbyPlan?.shortages) ? state.standbyPlan.shortages : [];
       const describe = issue => typeof issue === 'string' ? issue :
         (issue?.message || issue?.reason || issue?.label || JSON.stringify(issue));
       const conflictMessages = [
         ...violations.map(describe),
-        ...shortages.map(item => 'نقص احتياط ' + (item.label || '') + ' يوم ' + (item.date || ''))
       ].filter(Boolean);
       const status = document.getElementById('schedule-save-status');
       if (conflictMessages.length && status) {
@@ -4621,7 +4531,6 @@
           state.isDemoMode = false;
           state.assignments = null;
           state.teacherStats = null;
-          state.standbyByDate = {};
           state.lockedCommittees = {};
           state.validationIssues = [];
           state.lastDistributionMeta = null;
@@ -4762,14 +4671,7 @@
         };
       });
       const validation = ConstraintValidator.validateSchedule(scopedAssignments, state.releaseMap || {});
-      const standbySource = state.standbyByPeriod || state.standbyPlan?.byPeriod || {};
-      const standbyPeriods = Object.values(standbySource).filter(period =>
-        !dateSet || dateSet.has(normalizePrintDate(period.date))
-      );
-      const standbyShortages = (state.standbyPlan?.shortages || []).filter(shortage =>
-        !dateSet || dateSet.has(normalizePrintDate(shortage.date))
-      );
-      return {
+      return {      return {
         action,
         dates: dates || null,
         expectedCommitteeUids: scopedCommittees.map(item => String(item.uid)),
@@ -4777,7 +4679,6 @@
         cloudSynced: !examCloudPendingPayload && !examCloudSaving && !examCloudConflict && !examCloudLastError,
         validation,
         standbyPeriods,
-        standbyShortages
       };
     }
 
