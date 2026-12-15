@@ -260,8 +260,8 @@ assert.ok(cloud.includes('const requestTimeout = setTimeout(() => controller.abo
 assert.ok(core.includes('...(Array.isArray(teacher.stageIds) ? { stageIds: teacher.stageIds.slice() } : {})'),
   'Teacher stage eligibility must survive the existing assignment snapshot serializer');
 assert.ok(allocation.includes('baseEligibilityByTeacher') &&
-  allocation.includes('!isCoreTeacherUnavailableOnDate(teacher, committee.date, committee)') &&
-  allocation.includes('teacherServesReleaseStage(teacher, committee.stageId || committee.grade)'),
+  allocation.includes('teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)') &&
+  allocation.includes('!isCoreTeacherUnavailableOnDate(teacher, committee.date, committee)'),
   'Cached allocation eligibility must preserve stage scope and core unavailability constraints');
 assert.ok(html.includes("if (!teacherServesReleaseStage(teacher, committee.stageId || committee.grade)) {") &&
   html.includes("issues.push('المعلم غير مرتبط بهذه المرحلة.')") &&
