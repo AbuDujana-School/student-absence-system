@@ -821,7 +821,7 @@ assert.ok(officialPrintCenter.includes('function printDatesFromControls()') &&
   officialPrintCenter.includes('من تاريخ إلى تاريخ') &&
   officialPrintCenter.includes('official-print-date-from') &&
   officialPrintCenter.includes('official-print-date-to'),
-  'All five official forms must share all-days, single-day and date-range controls');
+  'All official print forms must share all-days, single-day and date-range controls');
 assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
   officialPrintCenter.includes('size:A4 '),
@@ -833,7 +833,7 @@ assert.ok(officialPrintCenter.includes('function hasTwoExplicitGrade11Periods(da
   'Grade 11 must show x1/x2 only for two explicitly configured periods and x for a single-period day');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 2,
-  'Preview and direct printing must apply the daily signature approval gate to each selected date');
+  'Preview and direct printing must apply the daily approval gate to signature and comprehensive reports');
 assert.ok(officialPrintCenter.includes('function durationMinutes(record)') &&
   officialPrintCenter.includes('function formatDuration(minutes)') &&
   officialPrintCenter.includes('formatDuration(actual.reduce'),
