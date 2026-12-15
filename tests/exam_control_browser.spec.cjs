@@ -3788,6 +3788,77 @@ test("Arabic subject teachers are prioritized as standby when all three grades s
 });
 
 
+test("standby remains recommendation-only and includes Grade 12-only teachers unless they have an actual same-day Grade 12 duty", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const date = "2039/05/01";
+    const committee = {
+      uid: "shared-roster-standby-committee",
+      date,
+      stageId: "grade9",
+      grade: "تاسع",
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"],
+      committeeNum: 1
+    };
+    const teacher = (id, subject, extra = {}) => ({
+      id, name: id, nat: "عماني", subject,
+      directoryGroup: subject === "اللغة العربية" ? "arabic" : "specialists",
+      excludedDates: [], standbyDates: [], standbyPeriods: [],
+      hours: 0, daysSet: new Set(), slots: [], ...extra
+    });
+    const grade12Only = teacher("shared-grade12-only", "أخصائي", {
+      grade12Only: true,
+      stageIds: ["grade12"]
+    });
+    const arabic = teacher("shared-arabic", "اللغة العربية");
+    const general = teacher("shared-general", "أخصائي");
+    const originalAssignments = state.assignments;
+    const originalPins = state.standbyManualByPeriod;
+    try {
+      state.assignments = [];
+      state.standbyManualByPeriod = {};
+      const plan = buildStandbyPlan([committee], [grade12Only, arabic, general], {});
+      const row = plan.byPeriod[date + "|1"];
+      const assignedBeforeApproval = row.teachers.map(item => item.id);
+      const recommendations = row.additionalTeachers.map(item => item.id);
+
+      state.assignments = [{
+        uid: "actual-grade12-duty",
+        stageId: "grade12",
+        grade: "ثاني عشر",
+        date,
+        inv1: { id: "shared-grade12-only" },
+        inv2: null
+      }];
+      const blockedPlan = buildStandbyPlan([committee], [grade12Only, arabic, general], {});
+      return {
+        assignedBeforeApproval,
+        recommendations,
+        subjectTeacherFirst: recommendations[0],
+        grade12OnlyEligibleInitially: recommendations.includes("shared-grade12-only"),
+        grade12OnlyBlockedAfterActualDuty: !blockedPlan.byPeriod[date + "|1"].additionalTeachers
+          .some(item => item.id === "shared-grade12-only"),
+        noAutomaticAssignment: assignedBeforeApproval.length === 0
+      };
+    } finally {
+      state.assignments = originalAssignments;
+      state.standbyManualByPeriod = originalPins;
+    }
+  });
+  expect(result.noAutomaticAssignment).toBe(true);
+  expect(result.subjectTeacherFirst).toBe("shared-arabic");
+  expect(result.grade12OnlyEligibleInitially).toBe(true);
+  expect(result.grade12OnlyBlockedAfterActualDuty).toBe(true);
+});
+
 test("physics, chemistry and biology cross-cover each other but never environmental science or their own subject", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
