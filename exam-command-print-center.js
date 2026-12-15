@@ -1123,20 +1123,42 @@
       printModal.classList.add('hidden');
       printModal.style.removeProperty('display');
     }
-    renderRoot(html,kind); printing = true;
+
+    // Print in a dedicated document. Printing the parent control-room page allowed
+    // legacy #print-area content and live committee cards to leak into official PDFs.
+    var landscape = paperIsLandscape(kind);
+    var margin = pageMarginFor(kind);
+    var frame = document.createElement('iframe');
+    frame.title = 'مستند الاختبارات الرسمي للطباعة';
+    frame.setAttribute('aria-hidden','true');
+    frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;';
+    var pageRules = '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
+    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+pageRules+printCss()+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
     var cleaned = false;
     var cleanup = function () {
       if (cleaned) return;
-      cleaned = true; printing = false;
-      document.body.classList.remove('exam-official-print-mode');
-      document.getElementById(ROOT_ID)?.remove();
-      document.getElementById(STYLE_ID)?.remove();
-      root.removeEventListener('afterprint',cleanup);
+      cleaned = true;
+      printing = false;
+      frame.removeEventListener('load',onFrameLoad);
+      try { frame.contentWindow && frame.contentWindow.removeEventListener('afterprint',cleanup); } catch (_) {}
+      frame.remove();
     };
-    root.addEventListener('afterprint',cleanup);
-    try { root.print(); }
-    catch (error) { cleanup(); notify('تعذرت تهيئة الطباعة: '+val(error&&error.message),'error'); return false; }
-    root.setTimeout(function () { if (document.visibilityState === 'visible') cleanup(); },90000);
+    var onFrameLoad = function () {
+      if (cleaned) return;
+      try {
+        frame.contentWindow.addEventListener('afterprint',cleanup,{once:true});
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      } catch (error) {
+        cleanup();
+        notify('تعذرت تهيئة الطباعة: '+val(error&&error.message),'error');
+      }
+    };
+    printing = true;
+    frame.addEventListener('load',onFrameLoad,{once:true});
+    frame.srcdoc = source;
+    document.body.appendChild(frame);
+    root.setTimeout(function () { if (printing) cleanup(); },90000);
     return true;
   }
 
