@@ -305,18 +305,12 @@
       .find(item => String(item.id) === id);
     if (!teacher) return 'المعلم غير موجود في دليل المعلمين.';
     if (isCoreTeacherUnavailableOnDate(teacher, dateValue)) {
-      return 'المعلم مخصص للصف الثاني عشر أو مكلف فيه في اليوم نفسه.';
+      return 'المعلم مكلف فعلياً بمراقبة الصف الثاني عشر في اليوم نفسه.';
     }
     if (ConstraintValidator.isExcused(teacher, dateValue)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
     if (ConstraintValidator.isGradingReleaseDay(teacher, dateValue, state.releaseMap || {})) {
       return 'المعلم مفرغ لتصحيح مادته في هذا اليوم.';
     }
-    const grade12Conflict = (state.assignments || []).some(item =>
-      dayKey(item.date) === dateValue &&
-      (item.stageId === 'grade12' || item.grade === 'ثاني عشر') &&
-      [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
-    );
-    if (grade12Conflict) return 'المعلم مكلف بمراقبة الصف الثاني عشر في اليوم نفسه.';
 
     // If a replacement distribution is pending, old 9–11 seats will be rebuilt;
     // otherwise the saved committee assignment is already binding for the date.
