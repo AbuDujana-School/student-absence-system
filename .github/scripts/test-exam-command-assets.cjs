@@ -762,6 +762,10 @@ assert.ok(officialPrintCenter.includes('مسؤول الكنترول') && officia
 assert.ok(officialPrintCenter.includes('مراقبو الدور حسب الفترة') &&
   officialPrintCenter.includes('state.floorMonitorAssignments'),
   'Daily signature sheet must include only the saved independent floor-monitor assignments, not the legacy reserve pool');
+assert.ok(html.includes('const seenTeacherDays = new Set();') &&
+  html.includes('if (seen.has(key) || seenTeacherDays.has(teacherDay)) return false;') &&
+  html.includes('seenTeacherDays.add(teacherDay);'),
+  'Backup restore validation must reject assigning one floor monitor to multiple periods on the same date, matching the server payload validator');
 assert.doesNotMatch(examControlIntegration, /createHomePrintCenterButton|ensureHomePrintCenterButton|examControlHomePrintCenter|openExamControl\(['"]viewer['"]\s*,\s*true\)/,
   'The main dashboard must not inject a standalone print-center shortcut');
 assert.ok(examControlIntegration.includes("const HOME_CARD_ID = 'examControlDashboardCard'") &&
