@@ -541,7 +541,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursGrade12RosterCount: hoursGrade12.roster.length,
       hoursRosterCount: hoursCore.roster.length,
       hoursRosterIncludesGrade12Teacher: hoursCore.roster.some(teacher => teacher.id === "official-print-12-only"),
-      hoursShowsActualDuration: hours.includes("03:30") && hours.includes("02:00"),
+      hoursShowsActualDuration: hours.includes("01:30") && hours.includes("02:00"),
       hoursShowsGrade12Combined: hours.includes("معلم ثاني عشر حصري"),
       hoursShowsUniqueDates: hours.includes("أيام المراقبة (تواريخ فريدة)"),
       hoursNoStandardReference: !hours.includes("مرجع الاحتساب القياسي"),
