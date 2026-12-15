@@ -229,10 +229,10 @@ Deno.test("rejects invalid floor-monitor teachers, dates, periods and duplicate 
 
   payload.floorMonitorAssignments = [{
     date: "2026/12/20",
-    periodId: "2",
+    periodId: "99",
     teacherId: "floor-teacher-1",
   }];
-  assert(!validExamPayload(payload), "A floor-monitor assignment must reference a period present in the actual exam schedule.");
+  assert(validExamPayload(payload), "A structurally valid floor-monitor record for a deleted period must be preserved for manager review.");
 
   payload.examSchedule.push({
     id: "g10-floor-duty-exam",
@@ -247,10 +247,16 @@ Deno.test("rejects invalid floor-monitor teachers, dates, periods and duplicate 
     endMin: 720,
   });
   payload.floorMonitorAssignments = [
+    { date: "2026/12/20", periodId: "99", teacherId: "floor-teacher-1" },
+    { date: "2026/12/20", periodId: "2", teacherId: "floor-teacher-1" },
+  ];
+  assert(validExamPayload(payload), "An orphaned record must not block one active floor-monitor duty on the same date.");
+
+  payload.floorMonitorAssignments = [
     { date: "2026/12/20", periodId: "1", teacherId: "floor-teacher-1" },
     { date: "2026/12/20", periodId: "2", teacherId: "floor-teacher-1" },
   ];
-  assert(!validExamPayload(payload), "A teacher must not receive two floor-monitor duties on one day, even in different periods.");
+  assert(!validExamPayload(payload), "A teacher must not receive two active floor-monitor duties on one day, even in different periods.");
 
   payload.floorMonitorAssignments = [{
     date: "2026/12/20",
