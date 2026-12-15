@@ -197,25 +197,12 @@ jobs:
             fi
           done
           npx playwright install --with-deps chromium
-      - name: Start local server for the checked-out Exam Control build
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE" >/tmp/exam-control-local-server.log 2>&1 &
-          echo $! >/tmp/exam-control-local-server.pid
-          for attempt in $(seq 1 40); do
-            if curl -fsS http://127.0.0.1:4173/exam-command.html >/dev/null; then
-              echo "Local Exam Control build is serving on port 4173."
-              exit 0
-            fi
-            sleep 1
-          done
-          cat /tmp/exam-control-local-server.log
-          exit 1
       - name: Run mocked Exam Control role and persistence tests
+        # openExam intercepts this official origin and serves files from the checked-out branch.
+        # Keep the real hostname so the production-host guard does not classify tests as preview.
         env:
-          EXAM_CONTROL_TEST_ORIGIN: http://127.0.0.1:4173
-          EXAM_CONTROL_TEST_BASE: /
+          EXAM_CONTROL_TEST_ORIGIN: https://abudujana-school.github.io
+          EXAM_CONTROL_TEST_BASE: /student-absence-system/
         run: npx playwright test tests/exam_control_browser.spec.cjs --reporter=line --fully-parallel --workers=2
       - name: Upload Exam Control visual verification screenshots
         if: always()
