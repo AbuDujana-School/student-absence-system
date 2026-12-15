@@ -514,7 +514,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursNoStandardReference: !hours.includes("مرجع الاحتساب القياسي"),
       summaryRowCount: summaryModel.length,
       summaryHasExactMathTracks: summary.includes("الرياضيات المتقدمة") && summary.includes("الرياضيات الأساسية"),
-      summaryHasActualCommitteeCount: summary.includes("العدد: 1"),
+      summaryHasActualCommitteeCount: summary.includes("(1 لجنة)"),
       summaryHasDateRowspan: summary.includes('rowspan="4"'),
       summaryHasFirstPeriod: summary.includes("الفترة الأولى"),
       summaryHasSecondPeriod: summary.includes("الفترة الثانية"),
