@@ -1347,9 +1347,36 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(floorOptions).toContain(String(seeded.spare.id));
   const suggestionGroups = await page.locator("#edm-floor-monitor-list optgroup").count();
   expect(suggestionGroups).toBe(0);
-  const optionNames = await page.locator('#edm-floor-monitor-list select[data-edm-floor-monitor-add] option:not([value=""])').allTextContents();
-  expect(optionNames.length).toBeGreaterThan(0);
-  expect(optionNames).toEqual(optionNames.slice().sort((a, b) => a.localeCompare(b, "ar")));
+  expect(floorOptions.length).toBeGreaterThan(0);
+  const expectedFloorOrder = await page.evaluate(optionIds => {
+    const committees = getActiveCommittees();
+    const group = getExamPeriodGroups(committees).find(item =>
+      item.date === "2026/12/20" && String(item.periodId || "") === "1"
+    );
+    const subjects = new Set(committees.filter(item =>
+      item.date === "2026/12/20" &&
+      Number(item.startMin) === Number(group?.startMin) &&
+      Number(item.endMin) === Number(group?.endMin)
+    ).map(item => normalizeTeacherExamSubject(item.subject || "")).filter(Boolean));
+    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    return optionIds.map(id => {
+      const teacher = roster.find(item => String(item.id) === String(id));
+      const subject = normalizeTeacherExamSubject(teacher?.subject || "");
+      const stats = (state.teacherStats || []).find(item => String(item.id) === String(id));
+      const hours = Number(stats?.hours);
+      return {
+        id: String(id),
+        subjectTeacher: !!subject && subjects.has(subject),
+        hours: Number.isFinite(hours) ? hours : null,
+        name: String(teacher?.name || "")
+      };
+    }).sort((left, right) =>
+      Number(right.subjectTeacher) - Number(left.subjectTeacher) ||
+      (left.hours === null ? 1 : right.hours === null ? -1 : left.hours - right.hours) ||
+      left.name.localeCompare(right.name, "ar")
+    ).map(item => item.id);
+  }, floorOptions);
+  expect(floorOptions).toEqual(expectedFloorOrder);
   expect(floorOptions).not.toEqual(expect.arrayContaining(coreAssignedIds));
 
   // Restore the saved roster state before testing the manual persistence path.
