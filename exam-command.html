@@ -1892,41 +1892,36 @@
       return (hash >>> 0).toString(16) + ':' + raw.length;
     }
 
-    function getFloorMonitorCoverageIssues(committees, releaseMap = null, options = {}) {
+    function getFloorMonitorAssignmentIssues(committees, releaseMap = null, options = {}) {
       const normalizeFloorMonitorDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
       const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
       const byId = new Map(roster.map(teacher => [String(teacher.id), teacher]));
-      const requiredPeriods = new Map();
+      const activePeriods = new Map();
       const issues = [];
       const coreCommittees = (committees || []).filter(committee => !isGrade12CommitteeRecord(committee));
-      // Reuse the schedule's canonical period resolver. A valid period may be
-      // identified by start time when the legacy record has no explicit ID.
+
+      // Floor-monitor duty is optional and manager-selected. Validate only
+      // assignments that actually exist; never demand a monitor for every period.
       getExamPeriodGroups(coreCommittees).forEach(group => {
         const date = normalizeFloorMonitorDate(group.date);
         const periodId = String(group.periodId || '').trim();
         const startMin = Number(group.startMin), endMin = Number(group.endMin);
         if (!date || !periodId || !Number.isFinite(startMin) ||
-            !Number.isFinite(endMin) || endMin <= startMin) {
-          issues.push('يوجد اختبار أساسي بلا تاريخ أو فترة زمنية صالحة؛ تعذر التحقق من مراقب الدور.');
-          return;
-        }
-        requiredPeriods.set(date + '|' + periodId, {
-          date, periodId, committee: group.committees?.[0] || null
+            !Number.isFinite(endMin) || endMin <= startMin) return;
+        activePeriods.set(date + '|' + periodId, {
+          date, periodId
         });
       });
+
       const usedTeacherDates = new Set();
       const floorAssignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
-      requiredPeriods.forEach(period => {
+      activePeriods.forEach(period => {
         const selected = floorAssignments.filter(item =>
-          normalizeFloorMonitorDate(item.date) === period.date && String(item.periodId || '').trim() === period.periodId
+          normalizeFloorMonitorDate(item.date) === period.date &&
+          String(item.periodId || '').trim() === period.periodId
         );
-        const periodLabel = typeof getExamPeriodLabel === 'function'
-          ? (getExamPeriodLabel(period.committee) || ('الفترة ' + period.periodId))
-          : ('الفترة ' + period.periodId);
-        if (!selected.length) {
-          issues.push('لم يحدد مدير النظام مراقب الدور ليوم ' + period.date + ' — ' + periodLabel + '.');
-          return;
-        }
+        // An empty selection is valid: the administrator assigns a floor
+        // monitor only when needed.
         selected.forEach(item => {
           const teacherId = String(item.teacherId || '');
           const teacher = byId.get(teacherId);
@@ -1947,7 +1942,7 @@
             issues.push('المعلم ' + teacher.name + ' مفرغ للتصحيح في يوم مراقبة الدور ' + period.date + '.');
           }
           if (isCoreTeacherUnavailableOnDate(teacher, period.date)) {
-            issues.push('المعلم ' + teacher.name + ' مخصص للصف الثاني عشر أو مكلف فيه في يوم مراقبة الدور ' + period.date + '.');
+            issues.push('المعلم ' + teacher.name + ' مكلف بمراقبة الصف الثاني عشر في يوم مراقبة الدور ' + period.date + '.');
           }
           if (options.checkProposedCommitteeConflicts === true) {
             const committeeConflict = (options.proposedCommittees || []).some(item =>
@@ -2016,9 +2011,9 @@
         return { ok: false, reason: msg, releasePlan };
       }
       const releaseMap = releasePlan.releaseMap;
-      const floorMonitorIssues = getFloorMonitorCoverageIssues(committees, releaseMap);
+      const floorMonitorIssues = getFloorMonitorAssignmentIssues(committees, releaseMap);
       if (floorMonitorIssues.length) {
-        const reason = 'لا يمكن إجراء التوزيع قبل تعيين مراقب دور صالح لكل فترة اختبار: ' +
+        const reason = 'لا يمكن إجراء التوزيع بسبب تكليفات مراقب الدور اليدوية غير الصالحة أو المتعارضة: ' +
           floorMonitorIssues.slice(0, 4).join('؛ ');
         if (!silent) showToast(reason, 'error');
         state.pendingDistributionProposal = null;
@@ -2121,13 +2116,13 @@
         showToast(reason, 'error');
         return { ok: false, reason };
       }
-      const floorMonitorApprovalIssues = getFloorMonitorCoverageIssues(
+      const floorMonitorApprovalIssues = getFloorMonitorAssignmentIssues(
         proposal.committees,
         freshReleasePlan.releaseMap,
         { checkProposedCommitteeConflicts: true, proposedCommittees: proposal.committees }
       );
       if (floorMonitorApprovalIssues.length) {
-        const reason = 'توقف اعتماد التوزيع لأن مراقب الدور غير مكتمل أو يوجد تعارض: ' +
+        const reason = 'توقف اعتماد التوزيع بسبب تعارض في تكليف مراقب الدور اليدوي: ' +
           floorMonitorApprovalIssues.slice(0, 4).join('؛ ');
         showToast(reason, 'error');
         return { ok: false, reason, floorMonitorApprovalIssues };
