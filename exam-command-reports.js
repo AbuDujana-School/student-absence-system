@@ -327,53 +327,7 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
           floorRows + '</tbody></table>'
         : '<p class="mt-4 rounded border border-slate-300 bg-slate-50 p-2 text-[10px] font-bold text-slate-700">لا توجد تكليفات مستقلة لمراقبي الدور في فترات الصف الثاني عشر خلال الفترة المحددة.</p>';
 
-      const grade12ReserveRows = [];
-      let hasSharedGrade12ReservePeriod = false;
-      const reservePlan = state.standbyPlan || {};
-      const reserveByPeriod = reservePlan.byPeriod && typeof reservePlan.byPeriod === 'object'
-        ? reservePlan.byPeriod : (state.standbyByPeriod || {});
-      const assignedGrade12TeacherIds = new Set(rows.flatMap(record =>
-        [record.inv1?.id, record.inv2?.id].filter(Boolean).map(String)
-      ));
-      Object.keys(reserveByPeriod).sort().forEach(key => {
-        const period = reserveByPeriod[key];
-        if (!period || !Array.isArray(period.teachers)) return;
-        const date = normalizePrintDate(period.date || String(key).split('|')[0]);
-        if (dateSet.size && !dateSet.has(date)) return;
-        const stageIds = Array.isArray(period.stageIds) ? period.stageIds.map(value => {
-          const id = String(value || '').trim();
-          if (/ثاني عشر/.test(id)) return 'grade12';
-          if (/تاسع/.test(id)) return 'grade9';
-          if (/عاشر/.test(id)) return 'grade10';
-          if (/حادي عشر/.test(id)) return 'grade11';
-          return id;
-        }) : [];
-        if (!stageIds.includes('grade12')) return;
-        if (stageIds.some(id => ['grade9','grade10','grade11'].includes(id))) {
-          hasSharedGrade12ReservePeriod = true;
-          return;
-        }
-        const periodId = String(period.periodId || period.id || String(key).split('|')[1] || '');
-        period.teachers.forEach(teacher => {
-          const id = String(teacher?.id || '');
-          if (!teacher?.name || !id || assignedGrade12TeacherIds.has(id)) return;
-          grade12ReserveRows.push(
-            '<tr><td>' + SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date] || date) +
-            '</td><td>' + SecurityUtils.escapeHtml(String(period.label || (typeof getExamPeriodLabel === 'function' ? getExamPeriodLabel({ date, periodId }) : '') || ('الفترة ' + periodId))) +
-            '</td><td>' + SecurityUtils.escapeHtml(teacher.name) + '</td><td></td></tr>'
-          );
-        });
-      });
-      const grade12ReserveSection = grade12ReserveRows.length
-        ? '<h3 class="font-black text-xs mt-4 mb-1">احتياط الصف الثاني عشر حسب الفترة</h3>' +
-          '<table class="w-full text-[10px] text-right"><thead><tr><th>اليوم والتاريخ</th><th>الفترة</th><th>اسم معلم الاحتياط</th><th>التوقيع</th></tr></thead><tbody>' +
-          grade12ReserveRows.join('') + '</tbody></table>'
-        : '<p class="mt-4 rounded border border-slate-300 bg-slate-50 p-2 text-[10px] font-bold text-slate-700">لا توجد فترات احتياط مستقلة مسجلة للصف الثاني عشر خلال الفترة المحددة.</p>';
-      const sharedNote = hasSharedFloorMonitor || hasSharedGrade12ReservePeriod
-        ? '<p class="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-[10px] font-bold text-amber-900">توجد فترة احتياط مشتركة مع الصفوف 9–11؛ تُعرض الأسماء مرة واحدة في كشف الاحتياط العام ولا تُكرر هنا.</p>'
-        : '';
-      container.innerHTML = buildGradePrintSection('ثاني عشر', 'الصف الثاني عشر', rows, true) +
-        '<section class="mt-4">' + floorSection + grade12ReserveSection + sharedNote + '</section>';
+      container.innerHTML = buildGradePrintSection('ثاني عشر', 'الصف الثاني عشر', rows, true) + '<section class="mt-4">' + floorSection + '</section>';
     }
   } else if (mode === 'general') {
     const sorted = committees.slice().sort((a, b) =>
@@ -471,7 +425,6 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
               <th class="w-24 text-center">التخصص</th>
               <th class="w-12 text-center">الأيام</th>
               <th class="w-14 text-center">الساعات</th>
-              <th class="w-14 text-center">الاحتياط</th>
               <th>المواد واللجان والتواريخ</th>
             </tr>
           </thead>
@@ -479,7 +432,6 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
             ${sortedTeachers.map((t, idx) => {
               const sortedSlots = t.slots.slice().sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
               const details = sortedSlots.map(s => `${s.day} ${s.date} (${s.start}): ${SecurityUtils.escapeHtml(s.subject)} [${SecurityUtils.escapeHtml(s.committeeLabel)}] (${s.hours} س)`).join(' • ');
-              const sb = t.standbyDates.length ? ` | احتياط: ${t.standbyDates.join('، ')}` : '';
               return `
                 <tr>
                   <td class="text-center">${idx + 1}</td>
@@ -487,8 +439,7 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
                   <td class="text-center text-[10px]">${SecurityUtils.escapeHtml(t.subject || 'عام')}</td>
                   <td class="text-center font-bold">${t.daysSet.size}</td>
                   <td class="text-center font-bold">${t.hours} س</td>
-                  <td class="text-center font-bold">${t.standbyDates.length}</td>
-                  <td class="text-[10px]">${details}${sb}</td>
+                  <td class="text-[10px]">${details}</td>
                 </tr>
               `;
             }).join('')}
@@ -534,11 +485,9 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
 // =========================================================================
 
 
-// WhatsApp roster is grouped by actual exam period. Basic standby names are
-// appended without exposing their standby role, exactly as requested by the school.
+// WhatsApp roster lists committee monitors and manually assigned floor monitors.
 function buildMonitorWhatsAppMessage(dates, committees) {
   const lines = [];
-  const plan = state.pendingDistributionProposal?.standbyPlan || state.standbyPlan || state.coreStandbyPlan || {};
   const formatDate = value => {
     const parts = normalizePrintDate(value).split('/');
     return parts.length === 3 ? parts[2] + '\\' + parts[1] + '\\' + parts[0] : String(value || '');
@@ -559,11 +508,6 @@ function buildMonitorWhatsAppMessage(dates, committees) {
         const name = String(teacher?.name || '').trim();
         if (name && !seen.has(name)) { seen.add(name); names.push(name); }
       }));
-      const standby = plan.byPeriod?.[period.key]?.teachers || [];
-      standby.forEach(teacher => {
-        const name = String(teacher?.name || '').trim();
-        if (name && !seen.has(name)) { seen.add(name); names.push(name); }
-      });
       const periodNumber = period.periodId === '1' ? 1 :
         (period.periodId === '2' ? 2 :
           (periods.length === 1 && period.startMin >= 600 ? 2 : periodIndex + 1));
