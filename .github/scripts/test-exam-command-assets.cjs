@@ -595,8 +595,10 @@ for (const selector of ['.gc.is-yellow', '.gc.is-gray', '.gc-subj-small', '.cls-
 }
 assert.match(officialPrintCenter, /data-official-grade12-print/ ,
   'The paid Grade 12 monitoring report must remain a separate official print section');
-assert.match(html, /data-official-grade12-print[\s\S]*?executePrint\('grade12'\)/,
-  'The separate Grade 12 print action must retain its independent report route');
+assert.match(officialPrintCenter, /data-official-grade12-print/,
+  'The separate Grade 12 print action must remain in the official print center');
+assert.match(html, /function executePrint\(mode, dailyDate = null\)[\s\S]*?renderPrintArea\(state\.assignments, state\.teacherStats, totalHours, mode, dailyDate\)/,
+  'The independent Grade 12 report route must remain available without restoring legacy print cards');
 assert.match(reports, /mode === 'grade12'[\s\S]*?buildGradePrintSection\('ثاني عشر'/,
   'The standalone Grade 12 print route must not be merged into the three-grade general matrix');
 assert.match(generalReports, /grid-template-columns/);
