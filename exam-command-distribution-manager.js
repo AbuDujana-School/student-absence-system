@@ -600,6 +600,14 @@
         state.monitorNationalityByStageDate?.[getMonitorSeatPolicyKey(stage.id, date)] || ''
       ))];
       const nationalityValue = nationalities.length === 1 ? nationalities[0] : 'mixed';
+      const nationalityCounts = {
+        'عماني': (state.teachers?.omani || []).filter(teacher =>
+          teacher?.nat === 'عماني' && teacher.nationalityNeedsReview !== true
+        ).length,
+        'وافد': (state.teachers?.expat || []).filter(teacher =>
+          teacher?.nat === 'وافد' && teacher.nationalityNeedsReview !== true
+        ).length
+      };
       const days = dates.map(date => {
         const exam = (state.examSchedule || []).find(item =>
           String(item.stageId || '') === String(stage.id) && dayKey(item.date) === date
@@ -619,8 +627,11 @@
         '<label data-pre-nationality-wrap="' + esc(stage.id) + '"' + (countValue === '1' ? '' : ' class="hidden"') + '><span>جنسية المراقب الوحيد</span><select data-pre-nationality="true"' + (disabled ? ' disabled' : '') + '>' +
         '<option value=""' + (nationalityValue === '' ? ' selected' : '') + '>دون تقييد جنسية</option>' +
         '<option value="mixed"' + (nationalityValue === 'mixed' ? ' selected' : '') + ' disabled>إعدادات الأيام مختلفة</option>' +
-        '<option value="عماني"' + (nationalityValue === 'عماني' ? ' selected' : '') + '>عماني</option>' +
-        '<option value="وافد"' + (nationalityValue === 'وافد' ? ' selected' : '') + '>وافد</option></select></label>' +
+        '<option value="عماني"' + (nationalityValue === 'عماني' ? ' selected' : '') +
+          (nationalityCounts['عماني'] ? '' : ' disabled') + '>عماني (' + nationalityCounts['عماني'] + ')</option>' +
+        '<option value="وافد"' + (nationalityValue === 'وافد' ? ' selected' : '') +
+          (nationalityCounts['وافد'] ? '' : ' disabled') + '>وافد (' + nationalityCounts['وافد'] + ')</option></select>' +
+        '<small class="edm-policy-hint">الأعداد من دليل المعلمين المؤكد فقط؛ أهلية كل تاريخ تُراجع أيضاً حسب التكليفات والاستثناءات والمواد.</small></label>' +
         '<label><span>نطاق التطبيق</span><select data-pre-scope="true"' + (disabled ? ' disabled' : '') + '>' +
         '<option value="all">جميع الأيام</option><option value="some">بعض الأيام</option></select></label>' +
         '</div><div class="edm-pre-days hidden" data-pre-days="true">' + days + '</div>' +
