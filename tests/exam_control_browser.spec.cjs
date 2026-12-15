@@ -1299,6 +1299,19 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     const stalePeriodConflict = spare && floorCommittee
       ? ConstraintValidator.createFloorMonitorConflictChecker(committees)(spare, floorCommittee)
       : false;
+    const grade12Period = floorCommittee
+      ? { ...floorCommittee, stageId: "grade12", grade: "ثاني عشر", periodId: "12-only-period" }
+      : null;
+    if (spare) {
+      state.floorMonitorAssignments = [{
+        date: "2026/12/20",
+        periodId: "12-only-period",
+        teacherId: String(spare.id)
+      }];
+    }
+    const grade12PeriodConflict = spare && floorCommittee && grade12Period
+      ? ConstraintValidator.createFloorMonitorConflictChecker([...committees, grade12Period])(spare, floorCommittee)
+      : false;
     if (spare) {
       state.floorMonitorAssignments = [{
         date: "2026/12/20",
@@ -1306,7 +1319,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
         teacherId: String(spare.id)
       }];
     }
-    const floorChecker = ConstraintValidator.createFloorMonitorConflictChecker(committees);
+    const floorChecker = ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
     const floorConflict = spare && floorCommittee ? floorChecker(spare, floorCommittee) : false;
     const differentPeriodConflict = spare && floorCommittee
       ? floorChecker(spare, { ...floorCommittee, periodId: "2", periodNumber: "2", startMin: 660, endMin: 750 })
@@ -1318,6 +1331,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
       floorGroupEndMin: floorGroup ? floorGroup.endMin : null,
       floorConflict,
       stalePeriodConflict,
+      grade12PeriodConflict,
       differentPeriodConflict,
       requiredSeats: state.assignments.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0),
       assignedSeats: state.assignments.reduce((sum, committee) =>
@@ -1342,6 +1356,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(seeded.floorGroupEndMin).toBeGreaterThan(seeded.floorGroupStartMin);
   expect(seeded.floorConflict).toBe(true);
   expect(seeded.stalePeriodConflict).toBe(false);
+  expect(seeded.grade12PeriodConflict).toBe(true);
   expect(seeded.differentPeriodConflict).toBe(true);
 
   await page.locator("#btn-run-algo").click();
