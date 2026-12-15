@@ -292,8 +292,9 @@ assert.ok(html.includes("function buildGrade12RebalancePlan(grade12Committee, re
   'Paid Grade 12 must go to the highest core workloads only after backfilling core seats without increasing their hours or unique monitoring days');
 assert.ok(html.includes("if (!teacherServesReleaseStage(teacher, committee.stageId || committee.grade))") &&
   html.includes("if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date))") &&
+  html.includes("isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date)") &&
   html.includes("if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>"),
-  'Manual replacement eligibility must respect stage membership, the whole-day Grade 12 reservation and the one-paid-duty limit');
+  'Manual replacement eligibility must respect stage membership, whole-day Grade 12 reservation, fixed reserve pins and the one-paid-duty limit');
 assert.ok(html.includes("!hasSameDay(teacherMap[teacher.id], c)"), 'A teacher must never be assigned to two committees on the same day');
 assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه"), 'Independent validation must reject every same-day double assignment');
 assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
