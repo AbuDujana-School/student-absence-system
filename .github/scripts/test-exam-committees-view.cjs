@@ -9,6 +9,7 @@ const integration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const index = fs.readFileSync('index.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
 
 assert.match(html, /mode.{0,12}viewer.{0,100}exam-committees-viewer/, 'Viewer mode must be selected before the document renders');
 
@@ -140,12 +141,16 @@ assert.match(html, /linear-gradient\(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%\
   'The default day theme must use the specified blue-violet-green gradient background');
 assert.match(html, /id="modal-print-center"/, 'The dedicated print center must be present');
 assert.doesNotMatch(html, /id="print-dropdown-menu"/, 'Print options must no longer be hidden in a dropdown');
-for (const mode of ['today', 'tomorrow', 'range']) {
-  assert.ok(html.includes('data-print-date-mode="' + mode + '"'), 'Missing Print Center date mode ' + mode);
+for (const mode of ['all', 'single', 'range']) {
+  assert.ok(officialPrintCenter.includes('<option value="' + mode + '"'), 'Missing official Print Center date mode ' + mode);
 }
-for (const action of ['daily-comprehensive', 'monitors', 'whatsapp']) {
-  assert.ok(html.includes('data-print-action="' + action + '"'), 'Missing Print Center action ' + action);
+for (const kind of ['timetable', 'matrix', 'signature', 'hours', 'summary']) {
+  assert.ok(officialPrintCenter.includes('data-official-print-kind="' + kind + '"'), 'Missing official print document ' + kind);
 }
+assert.ok(officialPrintCenter.includes('data-official-grade12-print'),
+  'Grade 12 must remain a separate print output beside the five core documents');
+assert.doesNotMatch(html, /data-print-action=|data-print-date-mode=|data-print-mode=/,
+  'Legacy card-based print actions and date controls must not remain in the page');
 assert.match(html, /function buildComprehensiveDailyPrintSection\(/, 'Comprehensive daily monitor sheet must exist');
 assert.match(html, /function buildMonitorNamesPrintSection\(/, 'Monitor name-list sheet must exist');
 assert.match(html, /function buildDetailedMonitorsPrintSection\(/, 'Detailed today monitor sheet must exist');

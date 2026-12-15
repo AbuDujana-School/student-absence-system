@@ -554,10 +554,37 @@ function updatePrintCenterSummary(state, gateContext = {}) {
 }
 
 function getSelectedPrintDates() {
-  if (printDateMode === 'today') return [dateInputToKey(omanDateInputValue(0))];
-  if (printDateMode === 'tomorrow') return [dateInputToKey(omanDateInputValue(1))];
-  const from = document.getElementById('print-center-date-from').value;
-  const to = document.getElementById('print-center-date-to').value;
+  // The official print center owns the current date controls. Grade 12 remains
+  // on its independent renderer, but must consume the same selected dates.
+  const officialMode = document.getElementById('official-print-date-mode');
+  if (officialMode) {
+    const available = Array.from(new Set(
+      (typeof getActiveCommittees === 'function' ? getActiveCommittees() : [])
+        .map(item => normalizePrintDate(item && item.date))
+        .filter(Boolean)
+    )).sort();
+    if (officialMode.value === 'single') {
+      const single = document.getElementById('official-print-date-single');
+      return single && available.includes(single.value) ? [single.value] : [];
+    }
+    if (officialMode.value === 'range') {
+      const fromInput = document.getElementById('official-print-date-from');
+      const toInput = document.getElementById('official-print-date-to');
+      const from = fromInput && fromInput.value;
+      const to = toInput && toInput.value;
+      if (!from || !to || from > to) return [];
+      return available.filter(date => date >= from && date <= to);
+    }
+    return available;
+  }
+
+  // Backward-compatible fallback for the standalone legacy report entry points.
+  if (typeof printDateMode !== 'undefined' && printDateMode === 'today') return [dateInputToKey(omanDateInputValue(0))];
+  if (typeof printDateMode !== 'undefined' && printDateMode === 'tomorrow') return [dateInputToKey(omanDateInputValue(1))];
+  const fromInput = document.getElementById('print-center-date-from');
+  const toInput = document.getElementById('print-center-date-to');
+  const from = fromInput && fromInput.value;
+  const to = toInput && toInput.value;
   if (!from || !to || from > to) return [];
   const start = new Date(from + 'T12:00:00Z');
   const end = new Date(to + 'T12:00:00Z');

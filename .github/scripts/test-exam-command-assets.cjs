@@ -47,7 +47,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-official-print-center-21';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-official-print-center-22';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -131,8 +131,10 @@ assert.ok(reports.includes('function getSelectedPrintDates('),
   'Report module must retain selected print-date range parsing');
 assert.ok(!html.includes('function getSelectedPrintDates('),
   'Selected print-date parsing must not be duplicated in main HTML');
-assert.ok(html.includes('function executePrintForSelectedDates(') && html.includes('function shareMonitorListToWhatsApp('),
-  'Print execution and permission-gated WhatsApp sharing orchestration must remain in the main application');
+assert.ok(!html.includes('function executePrintForSelectedDates(') &&
+  !html.includes('function shareMonitorListToWhatsApp(') &&
+  officialPrintCenter.includes('function printOfficial('),
+  'Legacy print-center execution and WhatsApp routes must be absent; official print execution must remain in the dedicated module');
 assert.ok(html.indexOf(coreScriptHref) < html.indexOf(rulesScriptHref),
   'Core utility/config declarations must execute before the teacher-rules module');
 assert.equal((html.match(/<script[^>]+exam-command-rules\.js[^>]*>/g) || []).length, 1,
@@ -470,8 +472,8 @@ assert.match(reports, /function buildMonitorWhatsAppMessage\(/,
   'The report engine must retain the pure WhatsApp monitor-list formatter');
 assert.doesNotMatch(html, /function buildMonitorWhatsAppMessage\(/,
   'The WhatsApp message formatter must not be duplicated in the main HTML');
-assert.match(html, /function shareMonitorListToWhatsApp\(/,
-  'Permission-gated WhatsApp sharing must remain in the main application');
+assert.doesNotMatch(html, /function shareMonitorListToWhatsApp\(/,
+  'The legacy print-center WhatsApp action must be removed with the old card interface');
 assert.match(reports, /function renderPrintArea\(/,
   'The external report engine must retain the print renderer');
 assert.match(reports, /function renderPrintGateChecklist\(/,
@@ -486,8 +488,9 @@ assert.doesNotMatch(reports, /getPrintGateResults\(\)/,
   'No report presentation helper may call the print-gate calculator without an explicit state snapshot');
 assert.match(html, /function checkPrintAllowed\(\)\s*\{[\s\S]*?return true;/,
   'Print execution must not be blocked by readiness or completeness conditions');
-assert.match(html, /updatePrintCenterSummary\(state, getPrintGateContext\('preview', getSelectedPrintDates\(\)\)\)/,
-  'Every print-center update must receive the canonical state explicitly');
+assert.ok(officialPrintCenter.includes('function refreshDateOptions(') &&
+  officialPrintCenter.includes('function printDatesFromControls('),
+  'The official print center must own the real schedule-date filter instead of the removed legacy date controls');
 assert.doesNotMatch(html, /function renderPrintGateChecklist\(/,
   'Print gate presentation must not be duplicated in main HTML');
 assert.doesNotMatch(html, /function updatePrintCenterSummary\(/,
@@ -559,7 +562,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v216['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v217['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -590,10 +593,12 @@ assert.match(generalReports, /--committee-row-height/,
 for (const selector of ['.gc.is-yellow', '.gc.is-gray', '.gc-subj-small', '.cls-code', '.subj-pill', '.inv-name', '.sb-name', '.gmr-footer']) {
   assert.ok(generalReports.includes(selector), 'General report print styles must include ' + selector);
 }
-assert.match(html, /data-print-mode="grade12"/,
-  'The paid Grade 12 monitoring report must remain a separate Print Center section');
-assert.match(html, /action === 'grade12'[\s\S]*?stageId === 'grade12'/,
-  'Grade 12 Print Center readiness must scope its committees independently');
+assert.match(officialPrintCenter, /data-official-grade12-print/ ,
+  'The paid Grade 12 monitoring report must remain a separate official print section');
+assert.match(officialPrintCenter, /data-official-grade12-print/,
+  'The separate Grade 12 print action must remain in the official print center');
+assert.match(html, /function executePrint\(mode, dailyDate = null\)[\s\S]*?renderPrintArea\(state\.assignments, state\.teacherStats, totalHours, mode, dailyDate\)/,
+  'The independent Grade 12 report route must remain available without restoring legacy print cards');
 assert.match(reports, /mode === 'grade12'[\s\S]*?buildGradePrintSection\('ثاني عشر'/,
   'The standalone Grade 12 print route must not be merged into the three-grade general matrix');
 assert.match(generalReports, /grid-template-columns/);
@@ -770,6 +775,12 @@ assert.ok(examControlIntegration.includes("const HOME_CARD_ID = 'examControlDash
   'The gated final-exams entry must remain on the main dashboard');
 assert.ok(html.includes('id="btn-print-menu"') && html.includes('مركز الطباعة'),
   'The shared print center must remain available inside the final-exams and control page');
+assert.doesNotMatch(html, /data-print-action=|data-print-mode=|print-center-card|الكشف اليومي الشامل|بطاقات أبواب اللجان/,
+  'The legacy card-based print center and its old print actions must be removed from the shared modal');
+assert.ok(html.includes('function openPrintCenter()') &&
+  html.includes('window.ExamOfficialPrintCenter.refreshDateOptions()') &&
+  !html.includes('executePrintForSelectedDates'),
+  'The admin print-center entry must open the single official print interface without legacy routes');
 assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter.includes('URLSearchParams'),
   'The print center must remain available through its authorized in-page entry');
 assert.doesNotMatch(homeHtml, /examControlHomePrintCenter/,
@@ -778,7 +789,7 @@ assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-ca
   'The home page must load the updated access-controlled exam integration');
 assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
   'The Service Worker app shell must precache the updated home integration');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v216['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v217['"]/,
   'The Service Worker shell cache must advance for the home navigation update');
 
 
