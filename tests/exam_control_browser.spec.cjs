@@ -7031,6 +7031,7 @@ test("correction release is chosen independently for each subject and stage", as
       },
       standby: {
         ok: standbyPlan.ok,
+        acceptable: standbyPlan.acceptable,
         required: standbyRow.required,
         basicCount: basicIds.length,
         additionalCount: additionalIds.length,
@@ -7131,10 +7132,11 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.crossScienceCoverage.chemistryTeacherCanCoverBiology).toBe(true);
   expect(result.crossScienceCoverage.physicsTeacherCanCoverBiology).toBe(true);
   expect(result.crossScienceCoverage.ownSubjectStillExcluded).toBe(true);
-  expect(result.standby.ok).toBe(true);
+  expect(result.standby.ok).toBe(false);
+  expect(result.standby.acceptable).toBe(true);
   expect(result.standby.required).toBe(2);
-  expect(result.standby.basicCount).toBe(2);
-  expect(result.standby.additionalCount).toBe(6);
+  expect(result.standby.basicCount).toBe(0);
+  expect(result.standby.additionalCount).toBe(8);
   expect(result.standby.noDuplicate).toBe(true);
 });
 
