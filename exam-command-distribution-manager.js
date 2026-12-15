@@ -459,6 +459,9 @@
     }
     if (saving || activeProposal()) return false;
     const dateValue = dayKey(date);
+    // Rebuild eligibility from the latest committee, excuse, release and floor-duty
+    // state immediately before accepting the administrator's selections.
+    recomputeDerivedState();
     const dayRecords = getActiveCommittees().filter(item => dayKey(item.date) === dateValue);
     const group = getStandbyPeriodGroups(dayRecords).find(item => String(item.key) === String(periodKey));
     if (!group) {
