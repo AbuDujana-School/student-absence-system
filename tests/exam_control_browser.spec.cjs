@@ -354,7 +354,8 @@ test("official print center is available in the administrator control panel", as
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
-  await expect(page.locator('[data-official-print-kind="timetable"]')).toContainText("طباعة جداول الاختبار للجان");
+  await expect(page.locator('[data-official-print-kind="timetable"]')).toHaveText("طباعة");
+  await expect(page.locator('[data-official-print-kind="timetable"]').locator("xpath=../..")).toContainText("جداول الاختبارات لجميع اللجان");
   await expect(page.locator('[data-official-print-kind="matrix"]')).toContainText("كشف توزيع المراقبين والاحتياط");
   await expect(page.locator('[data-official-print-kind="signature"]')).toContainText("طباعة كشف التوقيع");
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
@@ -524,8 +525,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
   expect(result.uniformMathSubjects.every(subject => subject === "الرياضيات المتقدمة")).toBe(true);
   expect(result.uniformMathSubjects).not.toContain("الرياضيات الأساسية المتقدمة");
-  expect(result.classes).toContain("11/1");
-  expect(result.classes).toContain("11/2");
+  expect(result.classes).toContain("11 أول");
+  expect(result.classes).toContain("11 ثاني");
   expect(result.timetableHasAdvanced).toBe(true);
   expect(result.timetableHasBasic).toBe(true);
   expect(result.timetableOmitsGrade12).toBe(true);
