@@ -4095,13 +4095,23 @@
         if (!t) return;
         state.editingExcuseTeacherId = id;
         document.getElementById('modal-excuse-teacher-name').textContent = t.name;
-        const exc = t.excludedDates || [];
-        document.getElementById('modal-excuse-days').innerHTML = ExamConfig.EXAM_DATES_ORDER.map(d => `
-          <label class="flex items-center gap-2 border border-slate-200 rounded-xl p-2 text-xs font-bold cursor-pointer hover:bg-slate-50">
-            <input type="checkbox" data-exc-date="${d}" ${exc.includes(d) ? 'checked' : ''} class="accent-rose-600 w-4 h-4" />
-            <span>${ExamConfig.EXAM_DATES_LABELS[d]}</span>
-          </label>
-        `).join('');
+        const exc = Array.isArray(t.excludedDates) ? t.excludedDates : [];
+        const actualExamDates = [...new Map((state.examSchedule || [])
+          .filter(item => item && item.date)
+          .map(item => {
+            const date = dayKey(item.date);
+            return [date, { date, day: String(item.day || ''), label: (item.day ? item.day + ' • ' : '') + date }];
+          })
+          .filter(([date]) => /^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(date))).values()]
+          .sort((a, b) => a.date.localeCompare(b.date));
+        document.getElementById('modal-excuse-days').innerHTML = actualExamDates.length
+          ? actualExamDates.map(item => `
+            <label class="flex items-center gap-2 border border-slate-200 rounded-xl p-2 text-xs font-bold cursor-pointer hover:bg-slate-50">
+              <input type="checkbox" data-exc-date="${item.date}" ${exc.includes(item.date) ? 'checked' : ''} class="accent-rose-600 w-4 h-4" />
+              <span>${SecurityUtils.escapeHtml(item.label)}</span>
+            </label>
+          `).join('')
+          : '<p class="text-xs text-slate-500">لا توجد تواريخ اختبارات فعلية مسجلة؛ لا يمكن إنشاء استثناء بتاريخ غير موجود.</p>';
         document.getElementById('modal-excuse').classList.remove('hidden');
         return;
       }
@@ -4158,7 +4168,9 @@
       if (!requireExamManageAccess()) return;
       const t = [...state.teachers.omani, ...state.teachers.expat].find(x => x.id === state.editingExcuseTeacherId);
       if (t) {
-        t.excludedDates = Array.from(document.querySelectorAll('[data-exc-date]:checked')).map(cb => cb.dataset.excDate);
+        const actualDates = new Set((state.examSchedule || []).map(item => dayKey(item.date)).filter(Boolean));
+        t.excludedDates = [...new Set(Array.from(document.querySelectorAll('[data-exc-date]:checked'))
+          .map(cb => dayKey(cb.dataset.excDate)).filter(date => actualDates.has(date)))].sort();
         markDistributionDirty(`تحديث استثناءات ${t.name}`);
         renderTeachers();
         showToast(`تم حفظ أيام الاستثناء لـ ${t.name}`, 'success');
