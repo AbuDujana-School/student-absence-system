@@ -670,8 +670,14 @@
       (state.assignments || []).filter(item =>
         String(item.stageId || item.grade || '') === String(stageId) && dayKey(item.date) === date
       ).forEach(item => {
-        if (!item.inv1 && item.inv2) item.inv1 = { ...item.inv2 };
-        else if (item.inv2) released.push(item.inv2.name || item.inv2.id || 'مراقب غير معروف');
+        const existingMonitors = [item.inv1, item.inv2].filter(Boolean);
+        const retained = nationality
+          ? existingMonitors.find(monitor => monitor.externalManual !== true &&
+              monitor.nat === nationality && monitor.nationalityNeedsReview !== true) || null
+          : (item.inv1 || item.inv2 || null);
+        const removed = existingMonitors.filter(monitor => monitor !== retained);
+        removed.forEach(monitor => released.push(monitor.name || monitor.id || 'مراقب غير معروف'));
+        item.inv1 = retained ? { ...retained } : null;
         item.inv2 = null;
         const previousLock = state.lockedCommittees?.[item.uid] || {};
         const firstId = item.inv1?.externalManual === true ? null : (item.inv1?.id || previousLock.inv1Id || null);
@@ -689,13 +695,19 @@
       ' (' + changes.join('، ') + ')؛ العدد ' + count + ' مراقب لكل لجنة.' +
       (released.length ? ' المقاعد الثانية التي أُزيلت: ' + released.join('، ') : ''));
     recomputeDerivedState();
-    if (hasExistingDistribution && !state.lastValidation?.ok) {
+    const pendingSeatOnlyViolations = (state.lastValidation?.violations || []).length > 0 &&
+      (state.lastValidation.violations || []).every(issue =>
+        String(issue).includes('نقص المراقب الأول') ||
+        String(issue).includes('يجب أن يكون المراقب الوحيد')
+      );
+    if (hasExistingDistribution && !state.lastValidation?.ok && !pendingSeatOnlyViolations) {
       restoreDutyEditSnapshot(snapshot);
       renderManager();
-      showToast('رُفض الإعداد لأن التوزيع الناتج لا يجتاز التحقق؛ لم تُحفظ أي تغييرات.', 'error');
+      showToast('رُفض الإعداد لوجود تعارض آخر غير متعلق بالمقاعد التي تحتاج إعادة توزيع؛ لم تُحفظ أي تغييرات.', 'error');
       return false;
     }
-    const newlyRequiredSeatsAreMissing = hasExistingDistribution && state.lastValidation?.complete !== true;
+    const newlyRequiredSeatsAreMissing = hasExistingDistribution &&
+      (state.lastValidation?.complete !== true || pendingSeatOnlyViolations);
     state.distributionDirty = wasDirty || newlyRequiredSeatsAreMissing;
     state.dirtyReason = wasDirty ? previousDirtyReason :
       newlyRequiredSeatsAreMissing ? 'تغيرت إعدادات مقاعد المراقبة وتحتاج المقاعد المطلوبة إلى استكمال التوزيع.' : '';
