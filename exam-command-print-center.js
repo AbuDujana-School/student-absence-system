@@ -182,8 +182,8 @@
         return typeof item === 'string' ? item : val(item && (item.name || item.label || item.title));
       }).filter(Boolean).join('، ');
       else if (value && typeof value === 'object') value = val(value.name || value.label || value.title || value.value);
-      value = val(value).replace(/\\s+/g,' ');
-      if (value && !/^(غير محدد|غير محدد \\(يراقب الكل\\))$/.test(value)) return value;
+      value = val(value).replace(/\s+/g,' ');
+      if (value && !/^(غير محدد|غير محدد \(يراقب الكل\))$/.test(value)) return value;
     }
     return 'التخصص غير مسجل';
   }
@@ -1111,7 +1111,7 @@
       timetable: 'جداول الاختبارات لجميع اللجان',
       matrix: 'كشف توزيع المراقبين والاحتياط',
       signature: 'كشف التوقيع على المراقبة',
-      hours: 'كشف ساعات المراقبة للمراقبين',
+      hours: 'كشف رصد ساعات المراقبة الفعلية للمعلمين',
       summary: 'ملخص جدول الاختبارات واللجان'
     })[kind] || 'مستند الاختبارات';
   }
@@ -1149,7 +1149,7 @@
     dialog.style.cssText = 'position:fixed;inset:0;z-index:20000;background:rgba(15,23,42,.88);display:flex;flex-direction:column;padding:12px;gap:8px;';
     var toolbar = document.createElement('div');
     toolbar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#fff;font:700 14px Arial,sans-serif;';
-    toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'كشف توزيع المراقبين والاحتياط',signature:'كشف التوقيع على المراقبة',hours:'كشف ساعات المراقبة للمراقبين',summary:'ملخص جدول الاختبارات واللجان'}[kind] || 'المستند')) +
+    toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'كشف توزيع المراقبين والاحتياط',signature:'كشف التوقيع على المراقبة',hours:'كشف رصد ساعات المراقبة الفعلية للمعلمين',summary:'ملخص جدول الاختبارات واللجان'}[kind] || 'المستند')) +
       ' | ' + esc(printDateRangeLabel(dates)) + '</strong><span style="display:flex;gap:8px"><button type="button" data-preview-print style="border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;background:#fff;color:#111;font-weight:800">طباعة / حفظ PDF</button><button type="button" data-preview-close style="border:1px solid #94a3b8;border-radius:8px;padding:8px 14px;background:#334155;color:#fff;font-weight:800">إغلاق المعاينة</button></span>';
     var frame = document.createElement('iframe');
     frame.title = 'معاينة المستند الرسمي قبل الطباعة';
@@ -1340,7 +1340,7 @@
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">1. جداول الاختبارات لجميع اللجان</strong><small>التاسع والعاشر والحادي عشر، المواد التفصيلية والشعب واللجان والأوقات.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="timetable" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="timetable" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">2. كشف توزيع المراقبين والاحتياط</strong><small>صفوف المعلمين الفعلية وأيام المراقبة ورموز x وx1 وx2 والاحتياط.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="matrix" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="matrix" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">3. كشف التوقيع على المراقبة</strong><small>يُنشأ كشف مستقل لكل يوم ضمن النطاق، بلا أوقات اختبار أو حضور أو ملاحظات.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="signature" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="signature" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
-          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">4. كشف ساعات المراقبة للمراقبين</strong><small>اللجان الفعلية ومددها بالدقائق ومجموع الوقت لكل معلم.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="hours" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="hours" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
+          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">4. كشف رصد ساعات المراقبة الفعلية للمعلمين</strong><small>اللجان الفعلية ومددها بالدقائق ومجموع الوقت لكل معلم.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="hours" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="hours" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">5. ملخص جدول الاختبارات واللجان حسب الصفوف والفترات</strong><small>كل صف ومادته وفترته وتوقيته واللجان التي تختبر فعلياً.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="summary" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="summary" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
         '</div>' +
         '<section class="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">' +
