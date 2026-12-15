@@ -2220,7 +2220,7 @@
         showToast(reason, 'error');
         return { ok: false, reason };
       }
-      const previousApprovalState =      const previousApprovalState = {
+      const previousApprovalState = {
         assignments: Array.isArray(state.assignments) ? state.assignments.map(item => ({
           ...item,
           inv1: item.inv1 ? { ...item.inv1 } : null,
