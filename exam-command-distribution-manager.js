@@ -128,7 +128,7 @@
     if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
     if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تخصص المعلم يتعارض مع مادة الاختبار.';
     if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, activeProposal()?.releaseMap || state.coreReleaseMap || {})) return 'هذا يوم تصحيح مادة المعلم.';
-    if ((floorDutyChecker || ConstraintValidator.createFloorMonitorConflictChecker())(teacher, committee)) return 'لدى المعلم تكليف مراقب دور في فترة متداخلة زمنياً.';
+    if ((floorDutyChecker || ConstraintValidator.createFloorMonitorConflictChecker())(teacher, committee)) return 'لدى المعلم تكليف مراقب دور في اليوم نفسه؛ يُمنع تكرار أي تكليف مراقبة في التاريخ ذاته.';
     return '';
   }
   function externalMonitorRecord(name, committee, slot, existingId) {
