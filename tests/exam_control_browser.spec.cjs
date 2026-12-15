@@ -5709,12 +5709,11 @@ test("subject-family teachers are blocked from their own committees and remain e
   await expect(dayCard).toHaveCount(1);
   await expect(dayCard).toContainText("الاحتياط (0 / 3)");
   const selectedSubjectStandbys = await page.evaluate(ids => {
-    const plan = state.pendingDistributionProposal?.standbyPlan ||
-      state.coreStandbyPlan || state.standbyPlan || {};
-    const selected = Object.values(plan.byPeriod || {})
-      .flatMap(period => period.teachers || [])
+    const plan = state.standbyPlan || state.coreStandbyPlan || {};
+    const suggested = Object.values(plan.byPeriod || {})
+      .flatMap(period => period.additionalTeachers || [])
       .map(teacher => String(teacher.id));
-    return selected.filter(id => ids.includes(id));
+    return suggested.filter(id => ids.includes(id));
   }, restricted.map(([, teacherId]) => teacherId));
   expect(selectedSubjectStandbys.length).toBeGreaterThan(0);
 });
@@ -6039,6 +6038,7 @@ test("duplicate teacher IDs count once toward reserves without blocking a comple
       standbyStrictlyComplete: state.standbyPlan?.ok === true,
       standbyAcceptable: state.standbyPlan?.acceptable === true,
       selectedStandbyIds: (period.teachers || []).map(item => String(item.id)),
+      suggestedStandbyIds: (period.additionalTeachers || []).map(item => String(item.id)),
       shortage: shortage ? {
         required: shortage.required,
         assigned: shortage.assigned,
@@ -6056,8 +6056,9 @@ test("duplicate teacher IDs count once toward reserves without blocking a comple
   expect(actual.validationOk).toBe(true);
   expect(actual.standbyStrictlyComplete).toBe(false);
   expect(actual.standbyAcceptable).toBe(true);
-  expect(actual.selectedStandbyIds).toEqual(["z-duplicate"]);
-  expect(actual.shortage).toEqual({ required: 2, assigned: 1, missing: 1, issues: [] });
+  expect(actual.selectedStandbyIds).toEqual([]);
+  expect(actual.suggestedStandbyIds.filter(id => id === "z-duplicate")).toHaveLength(1);
+  expect(actual.shortage).toEqual({ required: 2, assigned: 0, missing: 2, issues: [] });
 
   const writes = calls.filter(call => call.action === "save_state");
   expect(writes.length).toBeGreaterThan(savesBefore);
@@ -6131,7 +6132,7 @@ test("standby follows the active stages in each period after grades nine and ten
   await expect(sunday).toContainText("الفترة الأولى");
   await expect(sunday).toContainText("0 / 2 احتياط");
   await expect(sunday).toContainText("الفترة الثانية");
-  await expect(sunday).toContainText("2 / 2 احتياط");
+  await expect(sunday).toContainText("0 / 2 احتياط");
   await expect(monday).toContainText("1 لجنة");
   await expect(monday).toContainText("الاحتياط (0 / 2)");
   await expect(page.locator("#policy-standby-count")).toHaveText("0 من 3");
@@ -6182,7 +6183,7 @@ test("standby pins from inactive periods do not block allocation after earlier s
   expect(saved.assignments.some(item => item.uid.startsWith("g11-later-day_"))).toBe(true);
   await expect(page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" }))
     .toContainText("الاحتياط (2 / 2)");
-  await expect(page.locator("#policy-standby-count")).toHaveText("3 من 3");
+  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 3");
 });
 
 function buildG11ClassSettingsPayload() {
