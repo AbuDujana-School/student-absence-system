@@ -832,8 +832,7 @@
         return '<tr>' + (index === 0
           ? '<td class="summary-date" rowspan="' + groups.length + '"><strong>' + esc(item.day) +
             '</strong><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></td>' : '') +
-          '<td class="summary-grade">' + esc(item.grade) +
-            (classes ? '<small>' + esc(classes) + '</small>' : '') + '</td>' +
+          '<td class="summary-grade">' + esc(item.grade) + '</td>' +
           '<td class="summary-period"><span class="' + periodClass + '">' + esc(periodText) +
             '</span></td><td class="summary-subject">' + subject + '</td>' +
           '<td class="summary-committees">' + esc(committees) +
