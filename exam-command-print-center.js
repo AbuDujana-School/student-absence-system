@@ -835,7 +835,7 @@
           var cells = model.dates.map(function (date) {
             var duty = model.duties.get(personKey(teacher) + '|' + date);
             if (!duty) return '<td>-</td>';
-            if (!duty.entries.length) return '<td>' + (duty.floorMonitor ? '<strong class="oh-reserve">مراقب الدور</strong>' : '') + '</td>';
+            if (!duty.entries.length) return '<td>' + (duty.floorMonitor ? '<strong class="oh-floor-monitor">مراقب الدور</strong>' : '') + '</td>';
             var labels = duty.entries.map(function (entry) {
               var label = (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
                 (entry.classCode ? ' (' + esc(entry.classCode) + ')' : '');
@@ -846,7 +846,7 @@
             var durationLabel = duty.hasUnknownDuration
               ? 'المدة غير مكتملة' : formatDuration(duty.totalMinutes);
             return '<td><div class="oh-duty"><strong>' + labels + '</strong><small>' +
-              esc(durationLabel) + '</small>' + (duty.floorMonitor ? '<small class="oh-reserve">مراقب الدور (تكليف مستقل)</small>' : '') + '</div></td>';
+              esc(durationLabel) + '</small>' + (duty.floorMonitor ? '<small class="oh-floor-monitor">مراقب الدور (تكليف مستقل)</small>' : '') + '</div></td>';
           }).join('');
 
           var duties = model.dates.map(function (date) {
@@ -1000,7 +1000,7 @@
       '#'+ROOT_ID+' .os-page .duty-section{margin-top:5mm;break-inside:avoid;page-break-inside:avoid;font-size:11pt;}',
       '#'+ROOT_ID+' .os-page .duty-heading{font-weight:700;font-size:11.5pt;text-decoration:underline;margin-bottom:2mm;text-align:right;}',
       '#'+ROOT_ID+' .os-page .duty-list{margin:0;padding-right:5mm;line-height:1.65;font-weight:700;}',
-      '#'+ROOT_ID+' .os-page .reserve-table,#'+ROOT_ID+' .os-page .os-approvals,#'+ROOT_ID+' .os-page .section-title{display:none!important;}',
+      '#'+ROOT_ID+' .os-page .os-approvals,#'+ROOT_ID+' .os-page .section-title{display:none!important;',
       '#'+ROOT_ID+' .os-page .floor-duty-title{display:block!important;font-size:11pt;font-weight:700;margin:2.5mm 0 1mm;background:#ececec!important;border:1px solid #000;padding:1.2mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table{display:table!important;width:100%;margin-top:2mm;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table thead{display:table-header-group!important;}',
@@ -1064,9 +1064,6 @@
       '#'+ROOT_ID+' .sig-invigilators .split-row:first-child,#'+ROOT_ID+' .sig-signatures .split-row:first-child{border-bottom:1px solid #000;}',
       '#'+ROOT_ID+' .sig-invigilators .split-row:last-child,#'+ROOT_ID+' .sig-signatures .split-row:last-child{border-bottom:0;}',
       '#'+ROOT_ID+' .section-title{font-size:12pt;font-weight:700;margin:2.5mm 0 1mm;background:#ececec!important;border:1px solid #000;padding:1.2mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .reserve-table th,#'+ROOT_ID+' .reserve-table td{padding:1.6mm;height:7.4mm;}',
-      '#'+ROOT_ID+' .reserve-table .floor-index{width:13mm;}#'+ROOT_ID+' .reserve-table .floor-name{text-align:right;padding-right:2mm;font-weight:700;}',
-      '#'+ROOT_ID+' .reserve-table .floor-signature{width:53mm;}#'+ROOT_ID+' .reserve-table .floor-task{width:48mm;}',
       '#'+ROOT_ID+' .os-approvals{border:1.5px solid #000;padding:2.65mm 4mm;margin-top:3.7mm;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm;text-align:center;font-size:11.5pt;font-weight:700;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .os-approvals div{display:flex;flex-direction:column;gap:1mm;min-width:0;}',
       '#'+ROOT_ID+' .os-approvals .approval-line{margin-top:7.4mm;white-space:nowrap;font-size:11.5pt;}',
@@ -1085,7 +1082,7 @@
       '#'+ROOT_ID+' .oh-table .oh-day-head span,#'+ROOT_ID+' .oh-table .oh-day-head bdi{display:block;font-size:7.7pt;}',
       '#'+ROOT_ID+' .oh-table tbody tr{height:11mm;}','#'+ROOT_ID+' .oh-table thead th{background:#dce6ef!important;}','#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-duty{display:block;line-height:1.12;margin:.3mm 0;}#'+ROOT_ID+' .oh-duty strong{display:block;font-size:9pt;border-bottom:.5pt dashed #555;padding-bottom:.4mm;}#'+ROOT_ID+' .oh-duty small{display:block;font-size:8.5pt;padding-top:.5mm;}',
-      '#'+ROOT_ID+' .oh-reserve{font-weight:700;color:#334155;}#'+ROOT_ID+' .oh-footer{display:flex;justify-content:space-between;border-top:.5pt solid #555;margin-top:1.5mm;padding-top:1mm;font-size:7.2pt;}',
+      '#'+ROOT_ID+' .oh-floor-monitor{font-weight:700;color:#334155;}#'+ROOT_ID+' .oh-footer{display:flex;justify-content:space-between;border-top:.5pt solid #555;margin-top:1.5mm;padding-top:1mm;font-size:7.2pt;}',
       '#'+ROOT_ID+' .cr-page{direction:rtl;width:100%;break-after:page;page-break-after:always;}',
       '#'+ROOT_ID+' .cr-page,#'+ROOT_ID+' .cr-page *{font-family:"Traditional Arabic","Noto Naskh Arabic","Times New Roman",serif!important;}',
       '#'+ROOT_ID+' .cr-page:last-child{break-after:auto;page-break-after:auto;}',
@@ -1406,7 +1403,7 @@
       return { ok:false, message:'لا توجد نسخة بيانات كنترول محفوظة على الخادم أو نسخة محلية معلّقة للحفظ. لن نطبع الجدول الافتراضي كأنه بيانات رسمية.' };
     }
     // Readiness and synchronization never block official output. The sheets always
-    // reflect the live in-memory schedule, assignments and reserve records as loaded.
+    // reflect the live in-memory schedule, committee assignments and manual floor-monitor duties as loaded.
     return { ok:true, message:'' };
   }
 
