@@ -47,7 +47,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-official-print-center-20';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-official-print-center-21';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
