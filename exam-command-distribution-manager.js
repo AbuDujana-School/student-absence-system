@@ -297,39 +297,61 @@
     if (!Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) {
       return 'تعذر تحديد وقت الفترة من جدول الاختبارات.';
     }
-    const floorTeacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
-      .find(item => String(item.id) === String(teacherId));
-    if (floorTeacher && ConstraintValidator.isExcused(floorTeacher, dayKey(date))) {
-      return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
-    }
-    if (floorTeacher && ConstraintValidator.isGradingReleaseDay(floorTeacher, dayKey(date), state.releaseMap || {})) {
+    const dateValue = dayKey(date);
+    const id = String(teacherId || '');
+    const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
+      .find(item => String(item.id) === id);
+    if (!teacher) return 'المعلم غير موجود في دليل المعلمين.';
+    if (ConstraintValidator.isExcused(teacher, dateValue)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
+    if (ConstraintValidator.isGradingReleaseDay(teacher, dateValue, state.releaseMap || {})) {
       return 'المعلم مفرغ لتصحيح مادته في هذا اليوم.';
     }
-    const committeeConflict = (state.assignments || []).some(committee =>
-      dayKey(committee.date) === dayKey(date) &&
-      Number.isFinite(Number(committee.startMin)) &&
-      Number.isFinite(Number(committee.endMin)) &&
-      Number(committee.startMin) < endMin &&
-      startMin < Number(committee.endMin) &&
-      [committee.inv1?.id, committee.inv2?.id].some(id => String(id || '') === String(teacherId))
+    const grade12Conflict = (state.assignments || []).some(item =>
+      dayKey(item.date) === dateValue &&
+      (item.stageId === 'grade12' || item.grade === 'ثاني عشر') &&
+      [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
     );
-    if (committeeConflict) return 'المعلم مكلف بمراقبة لجنة خلال الفترة نفسها.';
+    if (grade12Conflict) return 'المعلم مكلف بمراقبة الصف الثاني عشر في اليوم نفسه.';
 
-    const floorConflict = (state.floorMonitorAssignments || []).some(item => {
-      if (dayKey(item.date) !== dayKey(date) ||
-          String(item.teacherId) !== String(teacherId) ||
-          String(item.periodId) === String(periodId)) return false;
-      const otherGroup = (allGroups || []).find(group =>
-        String(group.periodId || String(group.key || '').split('|').slice(1).join('|')) === String(item.periodId)
+    // If a replacement distribution is pending, old 9–11 seats will be rebuilt;
+    // otherwise the saved committee assignment is already binding for the date.
+    const coreConflict = state.distributionDirty !== true &&
+      (state.assignments || []).some(item =>
+        dayKey(item.date) === dateValue &&
+        item.stageId !== 'grade12' && item.grade !== 'ثاني عشر' &&
+        [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
       );
-      if (!otherGroup) return false;
-      const otherStart = Number(otherGroup.startMin);
-      const otherEnd = Number(otherGroup.endMin);
-      return Number.isFinite(otherStart) && Number.isFinite(otherEnd) &&
-        otherEnd > otherStart && otherStart < endMin && startMin < otherEnd;
-    });
-    if (floorConflict) return 'المعلم مكلف بمراقبة الدور في فترة أخرى متداخلة زمنياً.';
+    if (coreConflict) {
+      return 'ممنوع جمع مراقبة اللجنة ومراقب الدور للمعلم في اليوم نفسه، حتى لو اختلفت الفترة.';
+    }
+    const anotherFloorDuty = (state.floorMonitorAssignments || []).some(item =>
+      dayKey(item.date) === dateValue &&
+      String(item.teacherId || '') === id &&
+      String(item.periodId || '') !== String(periodId || '')
+    );
+    if (anotherFloorDuty) return 'المعلم مكلف بمراقبة دور أخرى في اليوم نفسه؛ لكل معلم تكليف مراقبة واحد في اليوم.';
     return '';
+  }
+
+  function floorMonitorCandidateLoad(teacher) {
+    const id = String(teacher?.id || '');
+    const committeeDuties = (state.assignments || []).filter(item =>
+      [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
+    );
+    const floorDuties = (state.floorMonitorAssignments || []).filter(item =>
+      String(item.teacherId || '') === id
+    );
+    const dutyDays = new Set([
+      ...committeeDuties.map(item => dayKey(item.date)).filter(Boolean),
+      ...floorDuties.map(item => dayKey(item.date)).filter(Boolean)
+    ]);
+    const hours = committeeDuties.reduce((sum, item) => {
+      const start = Number(item.startMin), end = Number(item.endMin);
+      const duration = Number.isFinite(start) && Number.isFinite(end) && end > start
+        ? (end - start) / 60 : Number(item.hours || 0);
+      return sum + (Number.isFinite(duration) && duration > 0 ? duration : 0);
+    }, 0);
+    return { floorDuties: floorDuties.length, dutyDays: dutyDays.size, hours };
   }
 
   function renderFloorMonitorAssignments(date, list) {
@@ -337,12 +359,8 @@
     if (!target) return;
     const groups = getStandbyPeriodGroups(list || []);
     const assignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
-    const roster = [
-      ...(state.teachers?.omani || []),
-      ...(state.teachers?.expat || [])
-    ].filter(teacher => teacher && teacher.id)
-      .slice()
-      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
+    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+      .filter(teacher => teacher && teacher.id);
     if (!groups.length) {
       target.innerHTML = '<p class="edm-policy-hint">لا توجد فترات اختبار نشطة لهذا التاريخ.</p>';
       return;
@@ -356,31 +374,47 @@
       const selectedIds = new Set(selected.map(item => String(item.teacherId)));
       const selectedHtml = selected.map(item => {
         const teacher = roster.find(record => String(record.id) === String(item.teacherId));
-        const name = teacher?.name || 'معلم غير موجود في الدليل';
         const conflict = floorMonitorConflict(item.teacherId, date, periodId, group, list || [], groups);
-        return '<div class="edm-floor-monitor-chip"><span><strong>' + esc(name) +
+        return '<div class="edm-floor-monitor-chip"><span><strong>' + esc(teacher?.name || 'معلم غير موجود في الدليل') +
           '</strong>' + (conflict ? '<small class="edm-floor-monitor-warning">' + esc(conflict) + '</small>' : '') +
           '</span><button type="button" data-edm-floor-monitor-remove="' + esc(item.teacherId) +
           '" data-date="' + esc(date) + '" data-period-id="' + esc(periodId) + '"' +
           (disabled ? ' disabled' : '') + '>إزالة</button></div>';
       }).join('');
-      const options = roster.filter(teacher =>
+      const candidates = roster.filter(teacher =>
         !selectedIds.has(String(teacher.id)) &&
         !floorMonitorConflict(teacher.id, date, periodId, group, list || [], groups)
-      ).map(teacher =>
-        '<option value="' + esc(teacher.id) + '">' + esc(teacher.name || teacher.id) + '</option>'
+      ).map(teacher => ({ teacher, load: floorMonitorCandidateLoad(teacher) }))
+        .sort((left, right) =>
+          left.load.floorDuties - right.load.floorDuties ||
+          left.load.dutyDays - right.load.dutyDays ||
+          left.load.hours - right.load.hours ||
+          String(left.teacher.name || '').localeCompare(String(right.teacher.name || ''), 'ar')
+        );
+      const loadText = item => 'مراقبو دور ' + item.load.floorDuties +
+        '، أيام مراقبة ' + item.load.dutyDays + '، ساعات لجان ' + item.load.hours.toFixed(1);
+      const recommended = candidates.slice(0, Math.min(3, candidates.length));
+      const otherCandidates = candidates.slice(recommended.length);
+      const optionsFor = (items, isRecommended) => items.map((item, index) =>
+        '<option value="' + esc(item.teacher.id) + '">' +
+        (isRecommended ? '★ مرشح ' + (index + 1) + ' — ' : '') +
+        esc(item.teacher.name || item.teacher.id) + ' (' + esc(loadText(item)) + ')</option>'
       ).join('');
+      const options = (recommended.length
+        ? '<optgroup label="ترشيحات النظام — الأقل تكليفاً">' + optionsFor(recommended, true) + '</optgroup>' : '') +
+        (otherCandidates.length
+        ? '<optgroup label="بقية المعلمين المتاحين">' + optionsFor(otherCandidates, false) + '</optgroup>' : '');
       return '<article class="edm-floor-monitor-period">' +
         '<div class="edm-floor-monitor-period-head"><strong>' + esc(group.label || 'الفترة') +
         '</strong><span>' + selected.length + ' مراقب دور</span></div>' +
         (selectedHtml || '<p class="edm-policy-hint">لم يُكلّف مراقب دور لهذه الفترة.</p>') +
-        '<label class="edm-floor-monitor-add"><span>إضافة من دليل المعلمين</span>' +
+        '<label class="edm-floor-monitor-add"><span>اختيار مراقب الدور — المرشحون أولاً حسب الأقل تكليفاً</span>' +
         '<select data-edm-floor-monitor-add="true" data-date="' + esc(date) +
         '" data-period-id="' + esc(periodId) + '"' + (disabled || !options ? ' disabled' : '') + '>' +
-        '<option value="">' + (options ? 'اختر المعلم المتاح' : 'لا يوجد معلم متاح لهذه الفترة') + '</option>' +
+        '<option value="">' + (options ? 'اختر المرشح أو أي معلم متاح' : 'لا يوجد معلم متاح لهذه الفترة') + '</option>' +
         options + '</select></label></article>';
     }).join('') +
-      '<p class="edm-policy-hint">تكليف مراقب الدور مستقل عن مقاعد اللجان ولا يُضاف إلى نصابها؛ ويُمنع عند تزامن الفترة مع مراقبة لجنة أو تكليف دور آخر للمعلم.</p>';
+      '<p class="edm-policy-hint">مراقب الدور تكليف مستقل عن مقاعد اللجان وعن قائمة الاحتياط البديل. يُمنع جمعه مع أي تكليف مراقبة آخر للمعلم في التاريخ نفسه مهما اختلفت الفترة. ترتّب الترشيحات حسب الأقل تكليفاً بمراقبة الدور، ثم أيام المراقبة، ثم ساعات اللجان.</p>';
   }
 
   async function saveFloorMonitorAssignment(date, periodId, teacherId, remove = false) {
