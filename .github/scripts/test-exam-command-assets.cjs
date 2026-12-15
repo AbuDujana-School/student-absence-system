@@ -872,9 +872,12 @@ assert.ok(signatureMarkup.includes('رقم اللجنة') &&
   !signatureMarkup.includes('الشريط التنبيهي'),
   'The daily signature form must omit test times, arrival times, notes and alert strips');
 assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
-  officialPrintCenter.includes("'<div class=\"section-title\">مراقبو الدور حسب الفترة</div>'") &&
-  officialPrintCenter.includes('اسم مراقب الدور'),
-  'The daily signature sheet must list only the saved floor-monitor names and their assigned period');
+  officialPrintCenter.includes('class="floor-duty-title"') &&
+  officialPrintCenter.includes('class="os-table floor-duty-table"') &&
+  officialPrintCenter.includes("(lastPage ? dutyList : '')") &&
+  officialPrintCenter.includes(".floor-duty-title{display:block!important") &&
+  officialPrintCenter.includes(".floor-duty-table{display:table!important"),
+  'The daily signature sheet must print the saved floor-monitor names and periods visibly, only once on the final page');
 
 
 assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = new Map()') &&
