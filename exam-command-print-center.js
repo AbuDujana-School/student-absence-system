@@ -24,6 +24,24 @@
     return subtitle || (dates.length ? 'الفترة الفعلية: ' + displayDate(dates[0]) +
       (dates.length > 1 ? ' — ' + displayDate(dates[dates.length-1]) : '') : '');
   }
+  function printDateToday() {
+    return new Date().toLocaleDateString('ar-OM',{timeZone:'Asia/Muscat'});
+  }
+  function officialHeaderHtml(title,subtitle,leftHtml) {
+    return '<header class="official-header"><div class="header-right">سلطنة عُمان<br>وزارة التربية والتعليم<br>' +
+      esc(SCHOOL) + '</div><div class="header-center"><h1>' + esc(title) +
+      '</h1><p>' + esc(subtitle || termLabel()) + '</p></div><div class="header-left">' +
+      (leftHtml || 'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())) +
+      '</div></header>';
+  }
+  function committeeRangeLabel(numbers) {
+    var sorted = (numbers || []).map(Number).filter(Number.isFinite).sort(function(a,b){return a-b;});
+    if (!sorted.length) return 'لا توجد لجان مسجلة';
+    var contiguous = sorted.every(function(value,index){return index===0 || value===sorted[index-1]+1;});
+    return contiguous ? 'لجنة ' + sorted[0] + ' إلى ' + sorted[sorted.length-1]
+      : sorted.map(function(value){return 'لجنة ' + value;}).join('، ');
+  }
+
   var ROOT_ID = 'official-exam-print-root';
   var STYLE_ID = 'official-exam-print-runtime-style';
   var initialized = false;
@@ -293,29 +311,40 @@
     });
   }
   function timetableHtml(dateFilter) {
-    var model = timetableModel(dateFilter), days = uniqueDates(model), pages = [];
+    var model = timetableModel(dateFilter);
     if (!model.length) return '';
-    for (var i=0;i<model.length;i+=24) pages.push(model.slice(i,i+24));
-    return pages.map(function (rows,page) {
-      var body = rows.map(function (x) {
-        var classes = x.classes.join('، ');
-        var committees = x.committees.map(function (n) { return 'لجنة رقم ' + esc(n); }).join('، ');
-        var subject = esc(x.subject);
-        if (x.stageId === 'grade11' && x.classes.length) subject += ' (' + esc(classes) + ')';
-        return '<tr><td class="op-date">' + esc(x.day) + '<bdi dir="ltr">' + esc(displayDate(x.date)) + '</bdi></td>' +
-          '<td class="op-grade">' + esc(x.grade) + (classes ? '<small>' + esc(classes) + '</small>' : '') +
-          '</td><td>' + committees + '</td><td class="op-subject">' + subject + (x.room ? '<small>' + esc(x.room) + '</small>' : '') +
-          '</td><td class="op-time"><bdi dir="ltr">' + esc(x.start) + '</bdi>' +
-          ((x.start || x.end) ? ' - ' : '') + '<bdi dir="ltr">' + esc(x.end) + '</bdi></td></tr>';
+    var stageOrder = ['grade9','grade10','grade11'];
+    var stageTitles = {grade9:'الصف التاسع',grade10:'الصف العاشر',grade11:'الصف الحادي عشر'};
+    var blocks = stageOrder.map(function(stageId) {
+      var rows = model.filter(function(item){return item.stageId===stageId;});
+      if (!rows.length) return '';
+      var allCommittees = Array.from(new Set([].concat.apply([],rows.map(function(item){return item.committees;}))));
+      var body = rows.map(function(item) {
+        var classes = item.classes.join('، ');
+        var subject = esc(item.subject);
+        if (item.stageId === 'grade11' && classes) subject += ' (' + esc(classes) + ')';
+        var committees = item.committees.map(function(number){return 'لجنة ' + esc(number);}).join('، ');
+        var time = item.start && item.end
+          ? '<bdi dir="ltr">' + esc(item.start) + ' - ' + esc(item.end) + '</bdi>'
+          : 'غير مسجل';
+        return '<tr><td class="op-day">' + esc(item.day) + '</td><td class="op-date"><bdi dir="ltr">' +
+          esc(displayDate(item.date)) + '</bdi></td><td class="op-subject">' + subject +
+          '</td><td class="op-committees">' + committees + '</td><td class="op-time">' + time + '</td></tr>';
       }).join('');
-      return '<section class="op-page"><header class="op-header"><div><h1>طباعة جداول الاختبار للجان</h1><strong>' +
-        esc(SCHOOL) + '</strong><p>' + esc(termLabel()) + '</p></div><div class="op-meta"><span>أيام الاختبار الفعلية: ' +
-        days.length + '</span><span>المواد/المجموعات: ' + model.length + '</span><span>صفحة ' + (page+1) +
-        ' من ' + pages.length + '</span></div></header><table class="op-table"><thead><tr><th>اليوم والتاريخ</th>' +
-        '<th>الصف / الشعب</th><th>اللجنة</th><th>المادة الاختبارية</th><th>وقت الاختبار (من - إلى)</th></tr></thead>' +
-        '<tbody>' + body + '</tbody></table><footer class="op-footer"><span>المصدر: إدارة جدول الاختبارات في النظام</span>' +
-        '<span>' + esc(SCHOOL) + '</span></footer></section>';
+      return '<section class="grade-block"><div class="grade-banner"><span>' +
+        esc(stageTitles[stageId]) + '</span><span>اللجان المشمولة: ' +
+        esc(committeeRangeLabel(allCommittees)) + '</span></div><table class="op-table"><thead><tr>' +
+        '<th class="op-day">اليوم</th><th class="op-date">التاريخ</th><th>المادة الاختبارية (وتفصيل الشعب)</th>' +
+        '<th class="op-committees">اللجان المختبرة</th><th class="op-time">وقت الاختبار</th>' +
+        '</tr></thead><tbody>' + body + '</tbody></table></section>';
     }).join('');
+    return '<section class="op-page">' + officialHeaderHtml(
+      'جدول الاختبارات النهائية لجميع اللجان',
+      termLabel(),
+      'إدارة الكنترول والاختبارات<br>الصفوف: التاسع، العاشر، الحادي عشر'
+    ) + blocks + '<footer class="op-footer"><span>مسؤول الكنترول: ........................................</span>' +
+      '<span>رئيس لجنة الكنترول: ........................................</span>' +
+      '<span>اعتماد مدير المدرسة: ........................................</span></footer></section>';
   }
 
   function matrixModel(dateFilter) {
@@ -732,43 +761,47 @@
     var model = summaryModel(dateFilter);
     if (!model.length) return '';
     var byDate = new Map();
-    model.forEach(function (item) {
+    model.forEach(function(item) {
       if (!byDate.has(item.date)) byDate.set(item.date,[]);
       byDate.get(item.date).push(item);
     });
-    var body = Array.from(byDate.entries()).map(function (entry) {
+    var body = Array.from(byDate.entries()).map(function(entry) {
       var date = entry[0], groups = entry[1];
-      var rows = groups.map(function (item,index) {
+      var rows = groups.map(function(item,index) {
         var classes = item.classes.join('، ');
         var subject = esc(item.subject);
         if (item.stageId === 'grade11' && classes) subject += ' (' + esc(classes) + ')';
-        var committeeNames = item.committees.map(function (number) {
-          return 'لجنة رقم ' + esc(number);
-        }).join('، ');
-        var committeeInfo = committeeNames;
-        if (item.committeeCount) committeeInfo += (committeeInfo ? ' — ' : '') + 'العدد: ' + item.committeeCount;
-        var timing = (item.start || item.end)
-          ? '<bdi dir="ltr">' + esc(item.start) + '</bdi> — <bdi dir="ltr">' + esc(item.end) + '</bdi>' : '';
+        var periodText = item.period || 'الفترة غير محددة في الجدول';
+        var periodClass = item.periodNumber === 2 ? 'period-badge period-second' : 'period-badge';
+        var committees = committeeRangeLabel(item.committees);
+        var time = item.start && item.end
+          ? '<bdi dir="ltr">' + esc(item.start) + ' - ' + esc(item.end) + '</bdi>'
+          : 'غير مسجل';
         return '<tr>' + (index === 0
-          ? '<td class="summary-date" rowspan="' + groups.length + '"><strong>' +
-            esc(item.day) + '</strong><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></td>' : '') +
-          '<td class="summary-grade">' + esc(item.grade) + (classes ? '<small>' + esc(classes) + '</small>' : '') +
-          '</td><td class="summary-period">' + esc(item.period) + (timing ? '<small>' + timing + '</small>' : '') +
-          '</td><td class="summary-subject">' + subject + '</td><td class="summary-committees">' +
-          committeeInfo + '</td></tr>';
+          ? '<td class="summary-date" rowspan="' + groups.length + '"><strong>' + esc(item.day) +
+            '</strong><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></td>' : '') +
+          '<td class="summary-grade">' + esc(item.grade) +
+            (classes ? '<small>' + esc(classes) + '</small>' : '') + '</td>' +
+          '<td class="summary-period"><span class="' + periodClass + '">' + esc(periodText) +
+            '</span></td><td class="summary-subject">' + subject + '</td>' +
+          '<td class="summary-committees">' + esc(committees) +
+            '<small>(' + item.committeeCount + ' لجنة)</small></td>' +
+          '<td class="summary-time">' + time + '</td></tr>';
       }).join('');
       return '<tbody class="summary-day-group">' + rows + '</tbody>';
     }).join('');
-
     var first = model[0], last = model[model.length-1];
     var range = displayDate(first.date) + (first.date === last.date ? '' : ' — ' + displayDate(last.date));
-    return '<section class="summary-page"><table class="summary-table"><thead><tr><th colspan="5" class="summary-title">' +
-      '<h1>ملخص جدول الاختبارات واللجان حسب الصفوف والفترات</h1><strong>' + esc(SCHOOL) +
-      '</strong><p>' + esc(termLabel()) + '</p><small>الفترة الفعلية للاختبارات: ' + esc(range) +
-      '</small></th></tr><tr><th>اليوم والتاريخ</th><th>الصف / الشعب</th><th>الفترة والتوقيت</th>' +
-      '<th>المادة الاختبارية</th><th>اللجان المختبرة</th></tr></thead>' + body +
-      '</table><footer class="os-footer"><span>المصدر: الجدول المعتمد وتوزيع اللجان الفعلي في النظام</span>' +
-      '<span>' + esc(SCHOOL) + '</span></footer></section>';
+    return '<section class="summary-page">' + officialHeaderHtml(
+      'ملخص جدول الاختبارات واللجان حسب الصفوف والفترات',
+      termLabel(),
+      'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())
+    ) + '<p class="summary-range">الفترة الفعلية للاختبارات: ' + esc(range) + '</p>' +
+      '<table class="summary-table"><thead><tr><th>اليوم والتاريخ</th><th>الصف</th><th>الفترة</th>' +
+      '<th>المادة الاختبارية</th><th>اللجان المختبرة</th><th>الوقت (من - إلى)</th></tr></thead>' +
+      body + '</table><footer class="op-footer"><span>مسؤول الكنترول: ........................................</span>' +
+      '<span>رئيس لجنة الكنترول: ........................................</span>' +
+      '<span>اعتماد مدير المدرسة: ........................................</span></footer></section>';
   }
 
   function printCss() {
