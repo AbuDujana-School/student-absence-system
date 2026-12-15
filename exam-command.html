@@ -4279,6 +4279,13 @@
         printCenterModal.style.removeProperty('display');
       }
     });
+    printCenterModal?.addEventListener('click', event => {
+      const grade12Button = event.target.closest('[data-official-grade12-print]');
+      if (!grade12Button) return;
+      printCenterModal.classList.add('hidden');
+      printCenterModal.style.removeProperty('display');
+      executePrint('grade12');
+    });
 
     // Timeline shortcuts retain their existing one-day print behavior.
     document.getElementById('cmd-timeline').addEventListener('click', (e) => {
