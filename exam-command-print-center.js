@@ -363,9 +363,18 @@
     var records = activeRecords(dateFilter).filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
     var maps = mapsForRoster(false), assignments = assignmentMap(), dates = uniqueDates(records);
     var duties = new Map();
+    function ensureRosterPerson(person) {
+      var key = personKey(person);
+      if (!key || maps.people.some(function(item){return personKey(item) === key;})) return;
+      maps.people.push({
+        id:val(person.id),name:val(person.name),key:key,
+        source:person.source || person,order:maps.people.length
+      });
+    }
     function add(person, record, mark) {
       var key = personKey(person);
       if (!key) return;
+      ensureRosterPerson(person);
       var dutyKey = key + '|' + record.date;
       if (!duties.has(dutyKey)) duties.set(dutyKey,{grade9:false,grade10:false,grade11:new Set(),standby:false});
       var duty = duties.get(dutyKey);
@@ -395,6 +404,7 @@
         period.teachers.forEach(function (raw) {
           var person = resolvePerson(raw,maps);
           if (!person) return;
+          ensureRosterPerson(person);
           var key = personKey(person) + '|' + date;
           if (!duties.has(key)) duties.set(key,{grade9:false,grade10:false,grade11:new Set(),standby:false});
           duties.get(key).standby = true;
