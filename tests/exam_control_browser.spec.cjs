@@ -3914,6 +3914,11 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("!assignedIds.has(String(t.id))");
   expect(code).toContain("group.stageIds.find(id => teacherServesReleaseStage(t,id))");
   expect(allocation).not.toContain("standby");
+  expect(code).not.toContain("standbyPlan");
+  expect(code).not.toContain("buildStandbyPlan");
+  expect(code).not.toContain("getFloorMonitorCoverageIssues");
+  expect(code).toContain("function getFloorMonitorAssignmentIssues");
+  expect(code).toContain("Floor-monitor duty is optional and manager-selected.");
   expect(code).toContain("periodSubjects.includes(normalizedSubject)");
   expect(code).toContain("const oppositeCandidates = candidatePool.filter(t => t.nat !== c.inv1.nat);");
   expect(code).toContain("oppositeCandidates.map(t => t.name).join('، ')");
