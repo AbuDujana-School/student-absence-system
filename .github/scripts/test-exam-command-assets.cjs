@@ -850,7 +850,9 @@ assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex'
   'Viewer mode must override its body-child display lockdown and reset the override on close/print');
 assert.ok(html.includes('function buildGrade12RebalancePlan(grade12Committee, requiredSeats)') &&
   html.includes('Number(b.hours) || 0') &&
-  html.includes('isTeacherAssignedToAnyGrade12(teacher.id)') &&
+  html.includes('isTeacherAssignedToGrade12OnDate(teacher.id, grade12Committee.date)') &&
+  html.includes('isTeacherAssignedToGrade12OnDate(teacher.id, c.date)') &&
+  !html.includes('isTeacherAssignedToAnyGrade12(teacher.id)') &&
   html.includes('transferredHours + 0.001 < requiredHours') &&
   html.includes('Number(after.daysSet?.size || 0) > before.days') &&
   html.includes('Number(after.hours || 0) > before.hours + 0.001') &&
