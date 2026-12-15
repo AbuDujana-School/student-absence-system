@@ -459,70 +459,65 @@
   function signaturePages(date,scope,title) {
     var model = signatureModel(date,scope), pages = [];
     for (var i=0;i<model.rows.length;i+=10) pages.push(model.rows.slice(i,i+10));
-    if (!pages.length) pages.push([]);
+    if (!pages.length) return '';
     return pages.map(function (pageRows,page) {
-      var previous = '';
       var body = pageRows.map(function (x) {
-        var divider = '';
-        if (x.stageId !== previous) {
-          divider = '<tr class="grade-divider"><td colspan="5">لجان الصف ' + esc(gradeName(x.stageId,x)) + '</td></tr>';
-          previous = x.stageId;
-        }
-        return divider + '<tr><td class="class-code"><bdi dir="ltr">' + esc(classCode(x)) + '</bdi></td>' +
-          '<td class="subject">' + esc(x.subject) + '</td><td class="committee">' +
-          (val(x.committeeNum) ? 'لجنة رقم ' + esc(x.committeeNum) : '') + '</td>' +
-          '<td class="monitor-pair"><div>المراقب الأول: ' + esc(x.inv1Name) + '</div>' +
-          '<div>المراقب الثاني: ' + esc(x.inv2Name) + '</div></td>' +
-          '<td class="signature-cell"><div></div><div></div></td></tr>';
+        return '<tr><td class="sig-committee">' +
+          (val(x.committeeNum) ? 'لجنة رقم ' + esc(x.committeeNum) : '') +
+          '</td><td class="sig-grade"><bdi dir="ltr">' + esc(classCode(x)) + '</bdi></td>' +
+          '<td class="sig-subject">' + esc(x.subject) + '</td>' +
+          '<td class="sig-invigilators"><div class="split-row">' + esc(x.inv1Name) +
+          '</div><div class="split-row">' + esc(x.inv2Name) + '</div></td>' +
+          '<td class="sig-signatures"><div class="split-row"></div><div class="split-row"></div></td></tr>';
       }).join('');
-      return '<section class="os-page"><header class="os-header"><div><h1>' + esc(title) + '</h1><strong>' +
-        esc(SCHOOL) + '</strong><p>' + esc(termLabel()) + '</p></div><div class="os-date"><strong>' + esc(model.day) +
-        '</strong><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></div></header><div class="os-stats">' +
-        '<span>عدد اللجان: ' + model.rows.length + '</span><span>عدد المراقبين: ' + model.monitorCount +
-        '</span><span>عدد الاحتياط: ' + model.standby.length + '</span></div><table class="os-table"><thead><tr>' +
-        '<th>الصف</th><th>المادة</th><th>اللجنة</th><th>المراقبان</th><th>التوقيع</th>' +
-        '</tr></thead><tbody>' + body + '</tbody></table><footer class="os-footer"><span>صفحة ' + (page+1) +
-        ' من ' + pages.length + '</span><span>' + esc(SCHOOL) + '</span></footer></section>';
+      var lastPage = page === pages.length - 1;
+      var reserve = lastPage ? reserveTableHtml(model.standby) : '';
+      var approvals = lastPage ? approvalHtml() : '';
+      return '<section class="os-page"><header class="os-header">' +
+        '<div class="os-header-right">سلطنة عُمان<br>وزارة التربية والتعليم<br>' + esc(SCHOOL) + '</div>' +
+        '<div class="os-header-center"><h1>' + esc(title) + '</h1><p>اليوم: ' +
+        esc(model.day) + ' | التاريخ: ' + esc(displayDate(date)) + '</p></div>' +
+        '<div class="os-header-left">' + esc(termLabel()) + '</div></header>' +
+        '<table class="os-table"><thead><tr><th>رقم اللجنة</th><th>الصف</th><th>المادة</th>' +
+        '<th>أسماء المراقبين</th><th>التوقيع</th></tr></thead><tbody>' + body +
+        '</tbody></table>' + reserve + approvals +
+        '<footer class="os-footer"><span>صفحة ' + (page+1) + ' من ' + pages.length +
+        '</span><span>' + esc(SCHOOL) + '</span></footer></section>';
     }).join('');
   }
-  function reservePages(date,scope,title) {
-    var model = signatureModel(date,scope), pages = [];
-    if (!model.standby.length) return '';
-    for (var i=0;i<model.standby.length;i+=14) pages.push(model.standby.slice(i,i+14));
-    if (!pages.length) pages.push([]);
-    return pages.map(function (chunk,page) {
-      var rows = chunk.map(function (x) {
-        return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.task) + '</td><td class="reserve-signature"></td></tr>';
-      }).join('');
-      // Keep a truly empty body when the system has no reserve teacher for this date.
-      return '<section class="os-page os-reserve-page"><header class="os-header"><div><h1>' +
-        esc(title) + '</h1><strong>' + esc(SCHOOL) + '</strong><p>' + esc(termLabel()) +
-        '</p></div><div class="os-date"><strong>' + esc(model.day) + '</strong><bdi dir="ltr">' +
-        esc(displayDate(date)) + '</bdi></div></header><h2>معلمي الاحتياط</h2><table class="os-table reserve-table">' +
-        '<thead><tr><th>اسم المعلم</th><th>اللجنة / التكليف إن وُجد</th><th>التوقيع</th></tr></thead><tbody>' +
-        rows + '</tbody></table><footer class="os-footer"><span>صفحة الاحتياط ' + (page+1) + ' من ' +
-        pages.length + '</span><span>' + esc(SCHOOL) + '</span></footer></section>';
+  function reserveTableHtml(standby) {
+    if (!standby || !standby.length) return '';
+    var rows = standby.map(function (item,index) {
+      return '<tr><td class="reserve-index">' + (index+1) + '</td><td class="reserve-name">' +
+        esc(item.name) + '</td><td class="reserve-signature"></td><td class="reserve-task">' +
+        esc(item.task) + '</td></tr>';
     }).join('');
+    return '<div class="section-title">قائمة معلمي الاحتياط لهذا اليوم</div>' +
+      '<table class="os-table reserve-table"><thead><tr><th>م</th><th>اسم معلم الاحتياط</th>' +
+      '<th>التوقيع</th><th>التكليف البديل (إن وجد)</th></tr></thead><tbody>' + rows +
+      '</tbody></table>';
   }
-  function signatureHtml(date) {
-    var core = signatureModel(date,'core'), grade12 = signatureModel(date,'grade12');
-    if (!core.rows.length && !grade12.rows.length) return '';
-    var html = '';
-    if (core.rows.length) html += signaturePages(date,'core','كشف التوقيع على المراقبة');
-    if (core.rows.length) html += reservePages(date,'core','كشف التوقيع على المراقبة');
-    if (grade12.rows.length) {
-      html += signaturePages(date,'grade12','كشف التوقيع على المراقبة — الصف الثاني عشر (مستقل)');
-      html += reservePages(date,'grade12','كشف التوقيع على المراقبة — الصف الثاني عشر (مستقل)');
-    }
-    // The reference form places approvals at the bottom of the signature sheet,
-    // not on an extra standalone page. Append them to the final signature/reserve page.
-    var approvalBlock = '<section class="os-approvals"><div><strong>مسؤول الكنترول</strong>' +
-      '<span>التوقيع: __________________</span><span>التاريخ: ____ / ____ / ______</span></div>' +
-      '<div><strong>رئيس لجنة الكنترول</strong><span>التوقيع: __________________</span></div>' +
-      '<div><strong>مدير المدرسة</strong><span>التوقيع: __________________</span></div></section>';
-    var lastClose = html.lastIndexOf('</section>');
-    if (lastClose >= 0) html = html.slice(0,lastClose) + approvalBlock + html.slice(lastClose);
-    return html;
+  function approvalHtml() {
+    return '<div class="os-approvals"><div><strong>توقيع مسؤول الكنترول</strong>' +
+      '<span class="approval-line">........................................</span></div>' +
+      '<div><strong>رئيس لجنة الكنترول</strong><span class="approval-line">........................................</span></div>' +
+      '<div><strong>اعتماد مدير المدرسة</strong><span class="approval-line">........................................</span></div></div>';
+  }
+  function signatureHtml(dateFilter) {
+    var dates = Array.isArray(dateFilter) ? dateFilter.slice() :
+      (dateFilter ? [dateKey(dateFilter)] : []);
+    if (!dates.length) dates = uniqueDates(activeRecords());
+    var output = [];
+    dates.forEach(function (date) {
+      if (!dateParts(date)) return;
+      var core = signatureModel(date,'core');
+      var grade12 = signatureModel(date,'grade12');
+      if (core.rows.length) output.push(signaturePages(date,'core','كشف التوقيع على المراقبة'));
+      if (grade12.rows.length) output.push(signaturePages(
+        date,'grade12','كشف التوقيع على المراقبة — الصف الثاني عشر (مستقل)'
+      ));
+    });
+    return output.join('');
   }
 
   function timeMinutes(value) {
