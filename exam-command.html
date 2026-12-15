@@ -3584,8 +3584,8 @@
       if (!c) return;
       const requiredSeats = getRequiredMonitorCount(c);
       const isGrade12Duty = isGrade12CommitteeRecord(c);
-      const hasConfirmedNationality = teacher => ['عماني', 'وافد'].includes(teacher?.nat) &&
-        teacher.nationalityNeedsReview !== true;
+      const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) &&
+        t.nationalityNeedsReview !== true;
 
       if (isGrade12Duty) {
         const plans = buildGrade12RebalancePlan(c, requiredSeats);
