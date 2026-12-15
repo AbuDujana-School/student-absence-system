@@ -289,6 +289,39 @@
     '<p class="edm-policy-hint">الإعداد الافتراضي مراقبان. أي تغيير يطبّق على لجان المرحلة في التاريخ المحدد فقط، ويُحفظ مع نسخة الكنترول.</p>';
   }
 
+  function floorMonitorConflict(teacherId, date, periodId, targetGroup, dayRecords, allGroups) {
+    const startMin = Number(targetGroup?.startMin);
+    const endMin = Number(targetGroup?.endMin);
+    if (!Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) {
+      return 'تعذر تحديد وقت الفترة من جدول الاختبارات.';
+    }
+    const committeeConflict = (state.assignments || []).some(committee =>
+      dayKey(committee.date) === dayKey(date) &&
+      Number.isFinite(Number(committee.startMin)) &&
+      Number.isFinite(Number(committee.endMin)) &&
+      Number(committee.startMin) < endMin &&
+      startMin < Number(committee.endMin) &&
+      [committee.inv1?.id, committee.inv2?.id].some(id => String(id || '') === String(teacherId))
+    );
+    if (committeeConflict) return 'المعلم مكلف بمراقبة لجنة خلال الفترة نفسها.';
+
+    const floorConflict = (state.floorMonitorAssignments || []).some(item => {
+      if (dayKey(item.date) !== dayKey(date) ||
+          String(item.teacherId) !== String(teacherId) ||
+          String(item.periodId) === String(periodId)) return false;
+      const otherGroup = (allGroups || []).find(group =>
+        String(group.periodId || String(group.key || '').split('|').slice(1).join('|')) === String(item.periodId)
+      );
+      if (!otherGroup) return false;
+      const otherStart = Number(otherGroup.startMin);
+      const otherEnd = Number(otherGroup.endMin);
+      return Number.isFinite(otherStart) && Number.isFinite(otherEnd) &&
+        otherEnd > otherStart && otherStart < endMin && startMin < otherEnd;
+    });
+    if (floorConflict) return 'المعلم مكلف بمراقبة الدور في فترة أخرى متداخلة زمنياً.';
+    return '';
+  }
+
   function renderFloorMonitorAssignments(date, list) {
     const target = byId('edm-floor-monitor-list');
     if (!target) return;
@@ -314,19 +347,17 @@
       const selectedHtml = selected.map(item => {
         const teacher = roster.find(record => String(record.id) === String(item.teacherId));
         const name = teacher?.name || 'معلم غير موجود في الدليل';
-        const concurrent = (state.assignments || []).some(committee =>
-          String(committee.date) === String(date) &&
-          Number(committee.startMin) < Number(group.endMin) &&
-          Number(group.startMin) < Number(committee.endMin) &&
-          [committee.inv1?.id, committee.inv2?.id].some(id => String(id || '') === String(item.teacherId))
-        );
+        const conflict = floorMonitorConflict(item.teacherId, date, periodId, group, list || [], groups);
         return '<div class="edm-floor-monitor-chip"><span><strong>' + esc(name) +
-          '</strong>' + (concurrent ? '<small class="edm-floor-monitor-warning">يوجد تكليف لجنة متزامن؛ راجع التداخل يدوياً</small>' : '') +
+          '</strong>' + (conflict ? '<small class="edm-floor-monitor-warning">' + esc(conflict) + '</small>' : '') +
           '</span><button type="button" data-edm-floor-monitor-remove="' + esc(item.teacherId) +
           '" data-date="' + esc(date) + '" data-period-id="' + esc(periodId) + '"' +
           (disabled ? ' disabled' : '') + '>إزالة</button></div>';
       }).join('');
-      const options = roster.filter(teacher => !selectedIds.has(String(teacher.id))).map(teacher =>
+      const options = roster.filter(teacher =>
+        !selectedIds.has(String(teacher.id)) &&
+        !floorMonitorConflict(teacher.id, date, periodId, group, list || [], groups)
+      ).map(teacher =>
         '<option value="' + esc(teacher.id) + '">' + esc(teacher.name || teacher.id) + '</option>'
       ).join('');
       return '<article class="edm-floor-monitor-period">' +
@@ -335,11 +366,11 @@
         (selectedHtml || '<p class="edm-policy-hint">لم يُكلّف مراقب دور لهذه الفترة.</p>') +
         '<label class="edm-floor-monitor-add"><span>إضافة من دليل المعلمين</span>' +
         '<select data-edm-floor-monitor-add="true" data-date="' + esc(date) +
-        '" data-period-id="' + esc(periodId) + '"' + (disabled ? ' disabled' : '') + '>' +
-        '<option value="">اختر المعلم</option>' + options + '</select></label>' +
-        '</article>';
+        '" data-period-id="' + esc(periodId) + '"' + (disabled || !options ? ' disabled' : '') + '>' +
+        '<option value="">' + (options ? 'اختر المعلم المتاح' : 'لا يوجد معلم متاح لهذه الفترة') + '</option>' +
+        options + '</select></label></article>';
     }).join('') +
-      '<p class="edm-policy-hint">تكليف مراقب الدور مستقل عن مقاعد اللجان؛ لا يحجز المعلم من التوزيع الأساسي ولا يُضاف إلى نصاب المراقبة. يظهر تنبيه فقط عند تزامن تكليفه مع لجنة في الفترة نفسها.</p>';
+      '<p class="edm-policy-hint">تكليف مراقب الدور مستقل عن مقاعد اللجان ولا يُضاف إلى نصابها؛ ويُمنع عند تزامن الفترة مع مراقبة لجنة أو تكليف دور آخر للمعلم.</p>';
   }
 
   async function saveFloorMonitorAssignment(date, periodId, teacherId, remove = false) {
@@ -352,6 +383,26 @@
       setStatus('اختر معلماً موجوداً في دليل المعلمين.', 'bad');
       renderDetails(activeDate);
       return false;
+    }
+
+    if (!remove) {
+      const dayRecords = orderedRecords(dayKey(date), records());
+      const groups = getStandbyPeriodGroups(dayRecords);
+      const targetGroup = groups.find(group =>
+        String(group.periodId || String(group.key || '').split('|').slice(1).join('|')) === String(periodId)
+      );
+      if (!targetGroup) {
+        setStatus('لا يمكن تكليف مراقب الدور بفترة غير موجودة في جدول الاختبارات.', 'bad');
+        renderDetails(activeDate);
+        return false;
+      }
+      const conflict = floorMonitorConflict(teacherId, date, periodId, targetGroup, dayRecords, groups);
+      if (conflict) {
+        setStatus(conflict + ' اختر معلماً آخر متاحاً.', 'bad');
+        showToast(conflict, 'error');
+        renderDetails(activeDate);
+        return false;
+      }
     }
     if (remove && !existing.some(item =>
       item.date === date && item.periodId === periodId && String(item.teacherId) === String(teacherId)
