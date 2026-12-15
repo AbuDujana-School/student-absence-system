@@ -310,8 +310,7 @@ async function openExam(page, options = {}) {
         examSchedule: [],
         assignments: null,
         lockedCommittees: {},
-        standbyManualByPeriod: {},
-        distributionDirty: false,
+              distributionDirty: false,
         distributionVersion: 0,
         lastDistributedAt: null
       };
@@ -1497,7 +1496,6 @@ test("an empty exam schedule is a valid reset state and remains editable", async
     g11Selection: {},
     g11CommitteeSubjects: {},
     g11ClassSettings: {},
-    standbyManualByPeriod: {},
     teachers: { omani: [], expat: [] },
     enableGradingRelease: true,
     isDemoMode: false,
