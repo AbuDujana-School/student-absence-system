@@ -836,9 +836,15 @@ assert.ok(officialPrintCenter.includes('document.body.appendChild(modal)'),
 assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex','important')") &&
   officialPrintCenter.includes("modal.style.removeProperty('display')"),
   'Viewer mode must override its body-child display lockdown and reset the override on close/print');
-assert.ok(html.includes('alreadyUsedInGrade12') &&
-  html.includes('coreDutyCount') && html.includes('countB - countA'),
-  'Grade 12 auto assignment must enforce one paid duty and prioritize actual core committee count');
+assert.ok(html.includes('function buildGrade12RebalancePlan(grade12Committee, requiredSeats)') &&
+  html.includes('Number(b.hours) || 0') &&
+  html.includes('isTeacherAssignedToAnyGrade12(teacher.id)') &&
+  html.includes('transferredHours + 0.001 < requiredHours') &&
+  html.includes('Number(after.daysSet?.size || 0) > before.days') &&
+  html.includes('Number(after.hours || 0) > before.hours + 0.001') &&
+  html.includes('hasFloorDutyOnPaidDate(teacher.id)') &&
+  html.includes('isTeacherPinnedAsStandbyOnDate(teacher.id, grade12Committee.date)'),
+  'Grade 12 auto assignment must rebalance the highest core workloads without increasing hours or unique days, preserving the one-paid-duty and manual reserve protections');
 assert.ok(officialPrintCenter.includes('var dutyList = model.floorMonitors.length') &&
   officialPrintCenter.includes("var floorRows = model.floorMonitors.map"),
   'The daily signature sheet must add a floor-monitor table only when saved floor-monitor assignments exist');
