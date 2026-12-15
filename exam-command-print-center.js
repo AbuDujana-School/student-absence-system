@@ -725,8 +725,11 @@
             if (!duty) return '<td>-</td>';
             if (!duty.entries.length) return '<td>' + (duty.standby ? '<strong class="oh-reserve">احتياط</strong>' : '') + '</td>';
             var labels = duty.entries.map(function (entry) {
-              return (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
+              var label = (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
                 (entry.classCode ? ' (' + esc(entry.classCode) + ')' : '');
+              var entryDuration = entry.duration === null
+                ? 'المدة غير مكتملة' : formatDuration(entry.duration);
+              return label + (entryDuration ? ' — ' + esc(entryDuration) : '');
             }).filter(Boolean).join(' + ');
             var durationLabel = duty.hasUnknownDuration
               ? 'المدة غير مكتملة' : formatDuration(duty.totalMinutes);
