@@ -103,7 +103,7 @@ async function navigate(path) {
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
 
-  const cssUrl = scope + 'exam-command.css?v=20261215-header-tablet-wrap-2';
+  const cssUrl = scope + 'exam-command.css?v=20261215-floor-monitor-1';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
   const rulesUrl = scope + './exam-command-rules.js?v=20261215-grade12-single-duty-1';
@@ -119,7 +119,7 @@ async function navigate(path) {
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261215-grade12-single-duty-1';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261214-responsive-boot-1';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261215-floor-monitor-1';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
   const runtimeCache = await caches.open(runtimeCacheNameMatch[1]);
