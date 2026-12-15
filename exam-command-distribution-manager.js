@@ -262,6 +262,16 @@
     if (ConstraintValidator.isGradingReleaseDay(teacher, dateValue, activeProposal()?.releaseMap || state.coreReleaseMap || state.releaseMap || {})) {
       return 'المعلم مفرغ لتصحيح مادته في هذا اليوم.';
     }
+    const periodSubjects = (dayRecords || [])
+      .filter(record => dayKey(record.date) === dateValue &&
+        Number(record.startMin) === startMin && Number(record.endMin) === endMin)
+      .flatMap(record => Array.isArray(record.subjKeys) && record.subjKeys.length
+        ? record.subjKeys
+        : [record.subject || ''])
+      .map(normalizeTeacherExamSubject).filter(Boolean);
+    if (periodSubjects.length && ConstraintValidator.isSubjectConflict(teacher, { subjKeys: periodSubjects })) {
+      return 'لا يجوز تكليف معلم المادة بمراقبة اختبار مادته في الفترة نفسها.';
+    }
 
     // A dirty distribution is still the currently saved duty roster until a new
     // distribution is approved and persisted. Never allow a manual floor duty to
@@ -324,19 +334,16 @@
         !selectedIds.has(String(teacher.id)) &&
         !floorMonitorConflict(teacher.id, date, periodId, group, list || [], groups)
       ).map(teacher => {
-        const subject = normalizeTeacherExamSubject(teacher.subject || '');
-        const subjectTeacher = !!subject && periodSubjects.has(subject);
         const stats = (state.teacherStats || []).find(item => String(item.id) === String(teacher.id));
         const hours = Number(stats?.hours);
-        return { teacher, subject, subjectTeacher, hours: Number.isFinite(hours) ? hours : null };
+        return { teacher, hours: Number.isFinite(hours) ? hours : null };
       }).sort((left, right) =>
-        Number(right.subjectTeacher) - Number(left.subjectTeacher) ||
         (left.hours === null ? 1 : right.hours === null ? -1 : left.hours - right.hours) ||
         String(left.teacher.name || '').localeCompare(String(right.teacher.name || ''), 'ar')
       );
-      const options = candidates.map(({ teacher, subjectTeacher, hours }) =>
+      const options = candidates.map(({ teacher, hours }) =>
         '<option value="' + esc(teacher.id) + '">' +
-        esc((subjectTeacher ? 'معلم المادة: ' : '') + (teacher.name || teacher.id) +
+        esc((teacher.name || teacher.id) +
           (hours === null ? '' : ' — نصاب ' + hours + ' ساعة')) + '</option>'
       ).join('');
       return '<article class="edm-floor-monitor-period">' +
@@ -349,7 +356,7 @@
         '<option value="">' + (options ? 'اختر المعلم المتاح يدوياً' : 'لا يوجد معلم متاح لهذه الفترة') + '</option>' +
         options + '</select></label></article>';
     }).join('') +
-      '<p class="edm-policy-hint">تعيين مراقب الدور اختياري ويعتمده المدير يدوياً فقط. تظهر معلمو مادة الاختبار المتاحون أولاً، ثم بقية المعلمين تصاعدياً حسب ساعات المراقبة الفعلية المسجلة. لا يعيّن النظام أحداً تلقائياً ولا يحتسب مراقب الدور ضمن مقاعد اللجان. يُمنع جمعه مع أي تكليف مراقبة آخر للمعلم في التاريخ نفسه مهما اختلفت الفترة.</p>';
+      '<p class="edm-policy-hint">تعيين مراقب الدور اختياري ويعتمده المدير يدوياً فقط. يُستبعد معلمو مادة الاختبار من الفترة نفسها، وتُرتب بقية الأسماء تصاعدياً حسب ساعات المراقبة الفعلية المسجلة. لا يعيّن النظام أحداً تلقائياً ولا يحتسب مراقب الدور ضمن مقاعد اللجان. يُمنع جمعه مع أي تكليف مراقبة آخر للمعلم في التاريخ نفسه مهما اختلفت الفترة.</p>';
   }
 
   async function saveFloorMonitorAssignment(date, periodId, teacherId, remove = false) {
