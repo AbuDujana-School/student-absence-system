@@ -760,9 +760,9 @@ async function seedFloorMonitorsForTest(page) {
     });
     const core = getCoreDistributionCommittees(getActiveCommittees());
     const periods = new Map();
-    (core || []).forEach(item => {
-      const date = String(item.date || '').replace(/-/g, '/');
-      const periodId = String(item.periodId ?? item.periodNumber ?? item.period ?? '').trim();
+    getStandbyPeriodGroups(core || []).forEach(group => {
+      const date = String(group.date || '').replace(/-/g, '/');
+      const periodId = String(group.periodId || '').trim();
       if (date && periodId) periods.set(date + '|' + periodId, { date, periodId });
     });
     const floors = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments.slice() : [];
