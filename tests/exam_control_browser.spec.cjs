@@ -1477,7 +1477,7 @@ test("manual monitor assignment remains savable and printable when reserve cover
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
     .toBe(standbySavesBefore + 1);
   await expect(page.locator("#edm-save-status")).toContainText(
-    "تم حفظ اختيار الاحتياط اليدوي", { timeout: 15000 }
+    "تم حفظ اختيار الاحتياط يدوياً", { timeout: 15000 }
   );
   const manualStandbyState = await page.evaluate(() => {
     const key = "2026/12/20|1";
