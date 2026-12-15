@@ -132,7 +132,8 @@ function buildDailyCommitteeRows(rows, includeGradeDividers = false) {
       previousGrade = committee.grade;
     }
     const firstName = committee.inv1 && committee.inv1.name ? SecurityUtils.escapeHtml(committee.inv1.name) : '—';
-    const secondName = committee.inv2 && committee.inv2.name ? SecurityUtils.escapeHtml(committee.inv2.name) : 'غير مستكمل';
+    const secondName = getRequiredMonitorCount(committee) === 1 ? 'غير مطلوب' :
+      (committee.inv2 && committee.inv2.name ? SecurityUtils.escapeHtml(committee.inv2.name) : 'غير مستكمل');
     output.push(
       '<tr class="daily-committee-row">' +
         '<td class="text-center align-middle"><bdi dir="ltr" class="daily-class-code">' + SecurityUtils.escapeHtml(dailyPrintClassCode(committee)) + '</bdi></td>' +
@@ -141,7 +142,7 @@ function buildDailyCommitteeRows(rows, includeGradeDividers = false) {
         '<td class="text-center align-middle font-black">لجنة رقم ' + SecurityUtils.escapeHtml(String(committee.committeeNum)) + '</td>' +
         '<td class="daily-observers-cell">' +
           '<div class="daily-observer-first">' + firstName + '</div>' +
-          '<div class="daily-observer-second">' + secondName + '</div>' +
+          (getRequiredMonitorCount(committee) === 1 ? '' : '<div class="daily-observer-second">' + secondName + '</div>') +
         '</td>' +
         '<td class="daily-signature-cell"><div></div><div></div></td>' +
       '</tr>'
@@ -156,32 +157,49 @@ function buildComprehensiveDailyPrintSection(dateStr, committees, isFirst) {
   if (rows.length === 0) return '';
   const dayLabel = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
   const monitorCount = getAssignedMonitorNames(dateKey, rows).length;
-  const standbyPeriods = Object.values(state.standbyByPeriod || {}).filter(period => period.date === dateKey);
-  const standbyCount = standbyPeriods.reduce((total, period) => total + (period.teachers || []).length, 0);
-  const standbyHtml = standbyPeriods.length
+  const floorGroups = new Map();
+  (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
+    .filter(item => normalizePrintDate(item.date) === dateKey)
+    .forEach(item => {
+      const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
+        .find(record => String(record.id) === String(item.teacherId));
+      if (!teacher) return;
+      const periodId = String(item.periodId || '');
+      const periodRecord = rows.find(record => String(record.periodId || '') === periodId);
+      const periodLabel = periodRecord && typeof getExamPeriodLabel === 'function'
+        ? String(getExamPeriodLabel(periodRecord) || '')
+        : '';
+      if (!floorGroups.has(periodId)) floorGroups.set(periodId, {
+        label: periodLabel || ('الفترة ' + periodId), teachers: []
+      });
+      const group = floorGroups.get(periodId);
+      if (!group.teachers.some(record => String(record.id) === String(teacher.id))) {
+        group.teachers.push(teacher);
+      }
+    });
+  const floorMonitorCount = [...floorGroups.values()].reduce((sum, group) => sum + group.teachers.length, 0);
+  const floorMonitorHtml = floorGroups.size
     ? '<section class="mt-4">' +
-        '<h3 class="font-black text-xs mb-2">معلمو الاحتياط حسب فترة الاختبار — (' + SecurityUtils.escapeHtml(dayLabel) + ')</h3>' +
-        standbyPeriods.map(period =>
-          '<div class="mb-3"><h4 class="font-extrabold text-[11px] mb-1">' + SecurityUtils.escapeHtml(period.label) + ' — المطلوب ' + period.required + ' احتياط</h4>' +
+        '<h3 class="font-black text-xs mb-2">مراقبو الدور حسب الفترة — (' + SecurityUtils.escapeHtml(dayLabel) + ')</h3>' +
+        [...floorGroups.values()].map(group =>
+          '<div class="mb-3"><h4 class="font-extrabold text-[11px] mb-1">' + SecurityUtils.escapeHtml(group.label) + '</h4>' +
           '<table class="w-full text-[11px] text-right mb-2">' +
-            '<thead><tr><th class="w-12 text-center">م</th><th>اسم معلم الاحتياط</th><th class="w-40 text-center">التوقيع</th></tr></thead>' +
-            '<tbody>' + period.teachers.map((teacher, index) =>
+            '<thead><tr><th class="w-12 text-center">م</th><th>اسم مراقب الدور</th><th class="w-40 text-center">التوقيع</th></tr></thead>' +
+            '<tbody>' + group.teachers.map((teacher, index) =>
               '<tr><td class="text-center font-bold">' + (index + 1) + '</td><td class="font-bold">' + SecurityUtils.escapeHtml(teacher.name || '—') + '</td><td style="height:28px"></td></tr>'
-            ).join('') + '</tbody>' +
-          '</table></div>'
-        ).join('') +
-      '</section>'
+            ).join('') + '</tbody></table></div>'
+        ).join('') + '</section>'
     : '';
   return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
     buildOfficialHeaderHtml('الكشف اليومي الشامل للمراقبة — ' + dayLabel,
-      'جميع الصفوف واللجان • ' + rows.length + ' لجنة • ' + monitorCount + ' مراقب • ' + standbyCount + ' احتياط',
+      'جميع الصفوف واللجان • ' + rows.length + ' لجنة • ' + monitorCount + ' مراقب لجنة • ' + floorMonitorCount + ' مراقب دور',
       { hideMeta: true }) +
     '<table class="daily-print-table w-full text-right mb-4">' +
       '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%"></colgroup>' +
       '<thead><tr><th class="text-center">الصف</th><th class="text-center">المادة والتوقيت</th><th class="text-center">اللجنة</th><th class="text-center">المراقبان</th><th class="text-center">التوقيع</th></tr></thead>' +
       '<tbody>' + buildDailyCommitteeRows(rows, true) + '</tbody>' +
     '</table>' +
-    standbyHtml +
+    floorMonitorHtml +
     '<div class="flex justify-between text-[11px] font-bold mt-4 pt-2 px-4"><div>رئيس لجنة الامتحانات: ______________________</div><div>يعتمد / مدير المدرسة: ______________________</div></div>' +
   '</div>';
 }
@@ -224,7 +242,8 @@ function buildDetailedMonitorsPrintSection(dateStr, committees, isFirst) {
           '<td class="text-center"><bdi dir="ltr" class="daily-class-code">' + SecurityUtils.escapeHtml(dailyPrintClassCode(c)) + '</bdi></td>' +
           '<td class="daily-subject-cell">' + SecurityUtils.escapeHtml(c.subject) + '<bdi dir="ltr" class="daily-exam-time">' + SecurityUtils.escapeHtml(c.start) + ' – ' + SecurityUtils.escapeHtml(c.end) + '</bdi></td>' +
           '<td class="text-center font-black">لجنة رقم ' + SecurityUtils.escapeHtml(String(c.committeeNum)) + '</td>' +
-          '<td class="daily-observers-cell"><div class="daily-observer-first">' + (c.inv1?.name ? SecurityUtils.escapeHtml(c.inv1.name) : '—') + '</div><div class="daily-observer-second">' + (c.inv2?.name ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل') + '</div></td>' +
+          '<td class="daily-observers-cell"><div class="daily-observer-first">' + (c.inv1?.name ? SecurityUtils.escapeHtml(c.inv1.name) : '—') + '</div>' +
+          (getRequiredMonitorCount(c) === 1 ? '' : '<div class="daily-observer-second">' + (c.inv2?.name ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل') + '</div>') + '</td>' +
         '</tr>'
       ).join('') + '</tbody></table>' +
   '</div>';
