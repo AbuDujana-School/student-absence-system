@@ -749,6 +749,9 @@ assert.ok(officialPrintCenter.includes('function signatureModel('),
   'Daily signature report must use selected-date saved assignments');
 assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
   'Daily signature report must retain the existing print approval gate');
+assert.ok(officialPrintCenter.includes(".header-right{width:30%;font-size:9.5pt;line-height:1.3;white-space:nowrap;}") &&
+  officialPrintCenter.includes(".header-left{width:23%;}"),
+  'Official school and administration header blocks must remain on clean, readable lines without breaking the school grade label');
 assert.ok(officialPrintCenter.includes('Times New Roman'),
   'Formal print documents must use Times New Roman');
 assert.ok(officialPrintCenter.includes('الصف الثاني عشر (مستقل)'),
