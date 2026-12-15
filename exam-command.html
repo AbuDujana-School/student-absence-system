@@ -3996,7 +3996,7 @@
       if (!teacherServesReleaseStage(teacher, committee.stageId || committee.grade)) {
         issues.push('المعلم غير مرتبط بهذه المرحلة.');
       }
-      if (isCoreTeacherUnavailableOnDate(teacher, committee.date)) {
+      if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date)) {
         issues.push('المعلم مخصص للصف الثاني عشر أو مكلف فيه في اليوم نفسه.');
       }
       if (ConstraintValidator.isSubjectConflict(teacher, committee)) issues.push('تعارض تخصص مع مادة الاختبار.');
