@@ -340,12 +340,19 @@ function getStandbyPeriodGroups(committees) {
         periodId: getExamPeriodId(c),
         label: getExamPeriodLabel(c),
         startMin: Number(c.startMin) || 0,
+        endMin: Number(c.endMin) || 0,
         committees: [],
         stageIds: new Set(),
         stageLabels: new Map()
       });
     }
     const group = groups.get(key);
+    const rowStartMin = Number(c.startMin);
+    const rowEndMin = Number(c.endMin);
+    if (Number.isFinite(rowStartMin) && (group.startMin === 0 || rowStartMin < group.startMin)) {
+      group.startMin = rowStartMin;
+    }
+    if (Number.isFinite(rowEndMin) && rowEndMin > group.endMin) group.endMin = rowEndMin;
     group.committees.push(c);
     const stage = (state.examStages || []).find(item => item.id === c.stageId || item.label === c.grade);
     const stageId = String(stage?.id || c.stageId || c.grade || 'unknown');
@@ -401,6 +408,7 @@ function computeDailyStaffRequirement(committees) {
 
 function buildStandbyPlan(committees, teacherStats, releaseMap) {
   const groups = getStandbyPeriodGroups(committees || []);
+  const floorMonitorConflict = ConstraintValidator.createFloorMonitorConflictChecker();
   const teacherById = new Map((teacherStats || []).filter(t => t && t.id).map(t => [String(t.id), t]));
   const assignedByDate = new Map();
   (committees || []).forEach(c => {
@@ -430,7 +438,8 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
       group.stageIds.some(stageId => teacherServesReleaseStage(t, stageId)) &&
       !ConstraintValidator.isExcused(t, group.date) &&
       !isCoreTeacherUnavailableOnDate(t, group.date) &&
-      !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap)
+      !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
+      !floorMonitorConflict(t, group)
     );
     const pinnedIds = [...new Set((state.standbyManualByPeriod?.[group.key] || []).map(String))];
     return { group, eligible, eligibleById: new Map(eligible.map(t => [String(t.id),t])), pinnedIds, chosen: [], issues: [] };
@@ -939,6 +948,72 @@ const ConstraintValidator = {
   isExcused(teacherObj, date) {
     return Array.isArray(teacherObj.excludedDates) && teacherObj.excludedDates.includes(date);
   },
+  createFloorMonitorConflictChecker(scheduleRecords) {
+    const records = Array.isArray(scheduleRecords)
+      ? scheduleRecords
+      : (typeof getActiveCommittees === 'function' ? getActiveCommittees() : []);
+    const periodRanges = new Map();
+    const dateKey = value => String(value || '').slice(0, 10).replace(/-/g, '/');
+    const periodId = record => String(
+      record?.periodId ?? record?.periodNumber ?? record?.period ?? ''
+    ).trim();
+    const rangeFor = record => {
+      const start = record?.startMin != null
+        ? Number(record.startMin)
+        : (typeof scheduleTimeMinutes === 'function' ? scheduleTimeMinutes(record?.start) : NaN);
+      const end = record?.endMin != null
+        ? Number(record.endMin)
+        : (typeof scheduleTimeMinutes === 'function' ? scheduleTimeMinutes(record?.end) : NaN);
+      return Number.isFinite(start) && Number.isFinite(end) && end > start
+        ? { start, end }
+        : null;
+    };
+    records.forEach(record => {
+      const date = dateKey(record?.date);
+      const id = periodId(record);
+      const range = rangeFor(record);
+      if (!date || !id || !range) return;
+      const key = date + '|' + id;
+      if (!periodRanges.has(key)) periodRanges.set(key, []);
+      const ranges = periodRanges.get(key);
+      if (!ranges.some(item => item.start === range.start && item.end === range.end)) ranges.push(range);
+    });
+
+    const floorDutiesByTeacherDate = new Map();
+    (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(item => {
+      const id = String(item?.teacherId || '');
+      const date = dateKey(item?.date);
+      const period = String(item?.periodId || '').trim();
+      if (!id || !date || !period) return;
+      const key = id + '|' + date;
+      if (!floorDutiesByTeacherDate.has(key)) floorDutiesByTeacherDate.set(key, []);
+      floorDutiesByTeacherDate.get(key).push({
+        periodId: period,
+        ranges: periodRanges.get(date + '|' + period) || []
+      });
+    });
+
+    return function (teacherObj, committee) {
+      const id = String(teacherObj?.id || '');
+      const date = dateKey(committee?.date);
+      if (!id || !date) return false;
+      const duties = floorDutiesByTeacherDate.get(id + '|' + date);
+      if (!duties?.length) return false;
+      const candidatePeriod = periodId(committee);
+      const candidateRange = rangeFor(committee);
+      return duties.some(duty => {
+        if (candidatePeriod && duty.periodId === candidatePeriod) return true;
+        // Fail closed when persisted floor duty timing cannot be reconstructed.
+        if (!candidateRange || !duty.ranges.length) return true;
+        return duty.ranges.some(range =>
+          candidateRange.start < range.end && range.start < candidateRange.end
+        );
+      });
+    };
+  },
+  isFloorMonitorConflict(teacherObj, committee) {
+    return this.createFloorMonitorConflictChecker()(teacherObj, committee);
+  },
   isGradingReleaseDay(teacherObj, date, releaseMap) {
     const groupId = getTeacherGradingReleaseGroupId(teacherObj);
     const dayTokens = releaseMap && releaseMap[date];
@@ -1412,6 +1487,7 @@ const ConstraintValidator = {
     const byTeacherDate = {};
     const missingSecondSeats = [];
     const externalMonitorIds = new Set();
+    const floorMonitorConflict = this.createFloorMonitorConflictChecker();
     const directoryTeacherIds = new Set([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
       .map(teacher => String(teacher?.id || '')).filter(Boolean));
 
@@ -1452,6 +1528,7 @@ const ConstraintValidator = {
           !isCoreTeacherUnavailableOnDate(t, c.date) &&
           !this.isExcused(t, c.date) && !this.isSubjectConflict(t, c) &&
           !this.isGradingReleaseDay(t, c.date, releaseMap) &&
+          !floorMonitorConflict(t, c) &&
           !committees.some(other => other.uid !== c.uid && other.date === c.date &&
             (other.inv1?.id === t.id || other.inv2?.id === t.id))
         );
@@ -1493,6 +1570,7 @@ const ConstraintValidator = {
         if (this.isSubjectConflict(inv, c)) violations.push(`تعارض تخصص (${inv.name}) في ${c.committeeLabel}`);
         if (this.isExcused(inv, c.date)) violations.push(`تعارض استثناء (${inv.name}) يوم ${c.date}`);
         if (this.isGradingReleaseDay(inv, c.date, releaseMap)) violations.push(`ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته: ${c.date}`);
+        if (floorMonitorConflict(inv, c)) violations.push(`تعارض زمني بين تكليف مراقب الدور ومراقبة اللجنة للمعلم ${inv.name} يوم ${c.date}`);
         const key = `${inv.id}|${c.date}`;
         if (!byTeacherDate[key]) byTeacherDate[key] = [];
         byTeacherDate[key].push(c);
