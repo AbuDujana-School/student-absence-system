@@ -4272,7 +4272,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
   expect(code).toContain("const assignedIds = assignedByDate.get(group.date) || new Set();");
   expect(code).toContain("!assignedIds.has(String(t.id))");
-  expect(code).toContain("group.stageIds.some(stageId => teacherServesReleaseStage(t, stageId))");
+  expect(code).toContain("group.stageIds.find(id => teacherServesReleaseStage(t,id))");
   expect(code).toContain("periodSubjects.includes(normalizedSubject)");
   expect(code).toContain("return teachesExamA - teachesExamB || standbyRank(a,b);");
   expect(code).toContain("const oppositeCandidates = candidatePool.filter(t => t.nat !== c.inv1.nat);");
@@ -5100,9 +5100,13 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
       teacherId: plan.teacher.id,
       coreHours: plan.coreHours,
       coreDays: plan.coreDays,
+      coreSlotCount: plan.teacher.slots.length,
       transferHours: plan.transfers.reduce((sum, item) => sum + item.replacedHours, 0),
       transferUids: plan.transfers.map(item => item.committee.uid),
-      transferDates: [...new Set(plan.transfers.map(item => item.committee.date))]
+      transferDates: [...new Set(plan.transfers.map(item => item.committee.date))],
+      transferSeats: plan.transfers.map(item => ({
+        uid: item.committee.uid, role: item.role, replacementId: item.replacement.id
+      }))
     }))
   }));
   expect(before.top.hours).toBe(12);
@@ -5130,7 +5134,8 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
   const coreTop = saved.assignments.filter(item => item.uid.startsWith("paid-top-core-"));
   const coreSecond = saved.assignments.filter(item => item.uid.startsWith("paid-second-core-"));
   const selectedTeacherIds = before.eligiblePlan.map(item => item.teacherId);
-  const after = await page.evaluate(ids => ({
+  const expectedTransferSeats = before.eligiblePlan.flatMap(item => item.transferSeats);
+  const after = await page.evaluate(({ ids, transfers }) => ({
     selected: ids.map(id => {
       const teacher = state.coreTeacherStats.find(item => item.id === id);
       return { id, hours: teacher?.hours, days: teacher?.daysSet.size };
@@ -5138,10 +5143,13 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
     validation: state.lastValidation,
     sameDateDutyIds: state.assignments.filter(item => item.date === "2026/12/30")
       .flatMap(item => [item.inv1?.id, item.inv2?.id].filter(Boolean)),
-    transferredSeats: ids.map(id => state.assignments.filter(item =>
-      !isGrade12CommitteeRecord(item) && (item.inv1?.id === id || item.inv2?.id === id)
-    ).length)
-  }), selectedTeacherIds);
+    remainingCoreSeats: ids.map(id => state.coreTeacherStats.find(item => item.id === id)?.slots.length || 0),
+    transferredSeats: transfers.map(transfer => {
+      const committee = state.assignments.find(item => item.uid === transfer.uid);
+      const actualId = transfer.role === 1 ? committee?.inv1?.id : committee?.inv2?.id;
+      return { uid: transfer.uid, actualId, replacementId: transfer.replacementId };
+    })
+  }), { ids: selectedTeacherIds, transfers: expectedTransferSeats });
   expect(saved.assignments.find(item => item.uid === grade12Uid)).toMatchObject({
     inv1Id: before.eligiblePlan[0].teacherId,
     inv2Id: before.eligiblePlan[1].teacherId
@@ -5154,7 +5162,12 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
   })));
   expect(after.validation.violations).toEqual([]);
   expect(after.sameDateDutyIds.filter(id => selectedTeacherIds.includes(id))).toHaveLength(2);
-  expect(after.transferredSeats).toEqual([0, 0]);
+  expect(after.remainingCoreSeats).toEqual(before.eligiblePlan.map(item =>
+    item.coreSlotCount - item.transferUids.length
+  ));
+  expect(after.transferredSeats).toEqual(expectedTransferSeats.map(item => ({
+    uid: item.uid, actualId: item.replacementId, replacementId: item.replacementId
+  })));
 });
 
 function buildInsufficientMonitorRosterPayload() {
