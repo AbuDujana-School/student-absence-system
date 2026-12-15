@@ -1189,6 +1189,13 @@
     }
     updateDateFilterControls();
   }
+  function isAuthenticatedViewer() {
+    return typeof EXAM_COMMITTEES_VIEWER_MODE !== 'undefined' &&
+      EXAM_COMMITTEES_VIEWER_MODE === true && typeof state !== 'undefined' && !!state &&
+      !document.body.classList.contains('exam-booting') &&
+      !document.body.classList.contains('exam-access-denied');
+  }
+
   function handleViewerPrintClick(event) {
     if (event && event.__examPrintCenterHandled) return;
     if (event) event.__examPrintCenterHandled = true;
