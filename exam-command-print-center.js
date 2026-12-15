@@ -510,13 +510,15 @@
       html += signaturePages(date,'grade12','كشف التوقيع على المراقبة — الصف الثاني عشر (مستقل)');
       html += reservePages(date,'grade12','كشف التوقيع على المراقبة — الصف الثاني عشر (مستقل)');
     }
-    return html + '<section class="os-page os-approvals-page"><header class="os-header"><div><h1>اعتماد التدقيق والمراجعة</h1><strong>' +
-      esc(SCHOOL) + '</strong><p>' + esc(termLabel()) + '</p></div><div class="os-date"><bdi dir="ltr">' +
-      esc(displayDate(date)) + '</bdi></div></header><section class="os-approvals"><div><strong>مسؤول الكنترول</strong>' +
-      '<span>التوقيع: __________________________</span></div><div><strong>رئيس لجنة الكنترول</strong>' +
-      '<span>التوقيع: __________________________</span></div><div><strong>مدير المدرسة</strong>' +
-      '<span>التوقيع: __________________________</span></div></section><footer class="os-footer">' +
-      esc(SCHOOL) + '</footer></section>';
+    // The reference form places approvals at the bottom of the signature sheet,
+    // not on an extra standalone page. Append them to the final signature/reserve page.
+    var approvalBlock = '<section class="os-approvals"><div><strong>مسؤول الكنترول</strong>' +
+      '<span>التوقيع: __________________</span><span>التاريخ: ____ / ____ / ______</span></div>' +
+      '<div><strong>رئيس لجنة الكنترول</strong><span>التوقيع: __________________</span></div>' +
+      '<div><strong>مدير المدرسة</strong><span>التوقيع: __________________</span></div></section>';
+    var lastClose = html.lastIndexOf('</section>');
+    if (lastClose >= 0) html = html.slice(0,lastClose) + approvalBlock + html.slice(lastClose);
+    return html;
   }
 
   function timeMinutes(value) {
@@ -799,7 +801,9 @@
       '#'+ROOT_ID+' .os-table .signature-cell{padding:0!important;}#'+ROOT_ID+' .os-table .signature-cell div{height:7.5mm;border-bottom:.4pt dashed #333;}#'+ROOT_ID+' .os-table .signature-cell div:last-child{border-bottom:0;}',
       '#'+ROOT_ID+' .grade-divider td{background:#e7e7e7!important;font-weight:700;text-align:right;border-top:1pt solid #000;}',
       '#'+ROOT_ID+' .os-reserve-page h2{text-align:right;font-size:13pt;margin:4mm 0 2mm;border-bottom:1pt solid #000;padding-bottom:1.5mm;}#'+ROOT_ID+' .reserve-table td{height:12mm;}',
-      '#'+ROOT_ID+' .os-approvals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4mm;margin-top:12mm;}',
+      '#'+ROOT_ID+' .os-approvals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm;margin-top:4mm;padding-top:2mm;border-top:.8pt solid #222;break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .os-approvals div{border-top:0!important;padding-top:0!important;display:flex;flex-direction:column;gap:2mm;min-height:0;font-size:8.5pt;text-align:center;}',
+      '#'+ROOT_ID+' .os-approvals span{white-space:nowrap;font-size:7.8pt;}',
       '#'+ROOT_ID+' .os-approvals div{border-top:1pt solid #000;padding-top:2mm;display:flex;flex-direction:column;gap:12mm;min-height:24mm;font-size:9pt;text-align:center;}',
       '#'+ROOT_ID+' .os-approvals span{white-space:nowrap;font-size:8.5pt;}',
       '#'+ROOT_ID+' .oh-page{direction:rtl;width:100%;}',
