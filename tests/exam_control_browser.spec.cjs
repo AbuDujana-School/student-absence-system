@@ -9673,3 +9673,35 @@ test.skip("standby is recommendation-only until the administrator manually selec
   );
   expect(assignedAfterSave).toContain(String(teacherId));
 });
+
+test("pre-distribution controls apply one-monitor nationality only to selected real exam dates", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+
+  const card = page.locator('#edm-pre-distribution-settings [data-pre-stage="grade9"]');
+  await expect(card).toBeVisible();
+  await expect(card.locator('[data-pre-count]')).toHaveValue("2");
+  await card.locator('[data-pre-scope]').selectOption("some");
+  await card.locator('[data-pre-date="2026/12/20"]').check();
+  await card.locator('[data-pre-count]').selectOption("1");
+  await card.locator('[data-pre-nationality]').selectOption("عماني");
+  await card.locator('[data-pre-apply="grade9"]').click();
+
+  await expect.poll(() => page.evaluate(() => ({
+    selectedCount: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/20" }),
+    untouchedCount: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/21" }),
+    nationality: getRequiredMonitorNationality({ stageId: "grade9", date: "2026/12/20" })
+  })), { timeout: 15000 }).toEqual({
+    selectedCount: 1,
+    untouchedCount: 2,
+    nationality: "عماني"
+  });
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.monitorCountByStageDate?.["grade9|2026/12/20"] === 1 &&
+    call.payload?.monitorNationalityByStageDate?.["grade9|2026/12/20"] === "عماني"
+  ), { timeout: 15000 }).toBe(true);
+});
