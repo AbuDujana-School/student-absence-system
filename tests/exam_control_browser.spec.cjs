@@ -9222,10 +9222,6 @@ test("current school snapshot (65 anonymized teachers, current release decisions
       seats:(p.committees||[]).reduce((n,c)=>n+Number(!!c.inv1)+Number(!!c.inv2),0),
       validation:p.validation,metrics:p.metrics,compositeScore:p.compositeScore,
       optimizationDiagnostics:p.optimizationDiagnostics,
-      standbyShortages:p.standbyPlan?.shortages||[],
-      standbyPeriods:Object.values(p.standbyPlan?.byPeriod||{}).map(x=>({
-        date:x.date,label:x.label,required:x.required,assigned:x.teachers?.length||0,teachers:x.teachers||[]
-      })),
       releaseSummary:{unresolved:p.releasePlan?.unresolved||[],rows:(p.releasePlan?.scheduleRows||[]).map(x=>({
         stage:x.stageLabel,subject:x.subjectLabel,group:x.groupLabel,
         examDate:x.examDate,releaseDate:x.releaseDate,status:x.status,teacherCount:x.teacherCount
@@ -9250,7 +9246,6 @@ test("current school snapshot (65 anonymized teachers, current release decisions
         if (ConstraintValidator.isExcused(t, c.date)) reasons.push("excused");
         if (ConstraintValidator.isSubjectConflict(t, c)) reasons.push("own-subject");
         if (ConstraintValidator.isGradingReleaseDay(t, c.date, releasePlan.releaseMap)) reasons.push("grading-release");
-        if (isTeacherPinnedAsStandbyOnDate(t.id, c.date)) reasons.push("pinned-standby");
         return {name:t.name,subject:t.subject,nat:t.nat,group:t.directoryGroup,reasons};
       });
       const counts = {};
