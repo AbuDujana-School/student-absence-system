@@ -1896,6 +1896,8 @@
           teachingStages:item.teachingStages,allowedStages:item.allowedStages,gradeIds:item.gradeIds,grades:item.grades
         })),
         locks: state.lockedCommittees || {},
+        monitorCountByStageDate: state.monitorCountByStageDate || {},
+        monitorNationalityByStageDate: state.monitorNationalityByStageDate || {},
         floorMonitorAssignments: (state.floorMonitorAssignments || []).map(item => ({
           date: String(item.date || '').slice(0, 10).replace(/-/g, '/'),
           periodId: String(item.periodId || ''),
@@ -4287,6 +4289,10 @@
       if (partner && String(teacher.id) === String(partner.id)) issues.push('لا يجوز تكرار المراقب نفسه في اللجنة.');
       if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
         issues.push('بيانات المعلم غير موجودة في دليل المدرسة.');
+      }
+      const requiredNationality = getRequiredMonitorNationality(committee);
+      if (requiredNationality && (teacher.nat !== requiredNationality || teacher.nationalityNeedsReview === true)) {
+        issues.push('إعداد هذه اللجنة يتطلب مراقباً واحداً من فئة ' + requiredNationality + '.');
       }
       if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date)) {
         issues.push('المعلم مخصص للصف الثاني عشر أو مكلف فيه في اليوم نفسه.');
