@@ -4409,6 +4409,13 @@ body.theme-light header.exam-command-header.no-print #btn-run-algo span {
 }
 #exam-distribution-manager .edm-additional-standby summary{cursor:pointer;font-weight:900;color:#475569}
 #exam-distribution-manager .edm-additional-standby p{margin:6px 0 0;color:#475569;line-height:1.8;overflow-wrap:anywhere}
+#exam-distribution-manager .edm-standby-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px;margin-top:9px}
+#exam-distribution-manager .edm-standby-choice{display:flex;align-items:center;gap:8px;min-height:40px;padding:7px 9px;border:1px solid #d7e2ec;border-radius:9px;background:#fff;color:#243447;cursor:pointer}
+#exam-distribution-manager .edm-standby-choice input{width:16px;height:16px;flex:0 0 auto;accent-color:#047857}
+#exam-distribution-manager .edm-standby-choice span{display:grid;gap:2px;min-width:0;font-weight:800}
+#exam-distribution-manager .edm-standby-choice small{color:#64748b;font-size:9px;font-weight:600}
+#exam-distribution-manager [data-edm-standby-save]{margin-top:10px;min-height:36px;padding:7px 13px;border:1px solid #047857;border-radius:9px;background:#047857;color:#fff;font-weight:900;cursor:pointer}
+#exam-distribution-manager [data-edm-standby-save]:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:640px){
   #exam-distribution-manager .edm-policy-box{align-items:stretch;flex-direction:column}
   #exam-distribution-manager .edm-policy-box label{justify-content:space-between;flex-wrap:wrap}
@@ -4443,6 +4450,8 @@ body:not(.theme-light) #exam-distribution-manager .edm-additional-standby{
 }
 body:not(.theme-light) #exam-distribution-manager .edm-additional-standby summary,
 body:not(.theme-light) #exam-distribution-manager .edm-additional-standby p{color:#e2e8f0}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-choice{background:#13283d;border-color:#45617a;color:#f1f5f9}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-choice small{color:#bdcbd9}
 
 
 #exam-distribution-manager .edm-grade12-policy{display:block}
