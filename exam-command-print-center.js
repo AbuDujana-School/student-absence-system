@@ -317,14 +317,8 @@
 
   function matrixModel() {
     var records = activeRecords().filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
-    var maps = mapsForRoster(true), assignments = assignmentMap(), dates = uniqueDates(records);
-    var startsByDate = new Map(), duties = new Map();
-    records.filter(function (x) { return x.stageId === 'grade11'; }).forEach(function (x) {
-      if (!startsByDate.has(x.date)) startsByDate.set(x.date, []);
-      var start = Number(x.startMin);
-      if (Number.isFinite(start) && !startsByDate.get(x.date).includes(start)) startsByDate.get(x.date).push(start);
-    });
-    startsByDate.forEach(function (list) { list.sort(function (a,b) { return a-b; }); });
+    var maps = mapsForRoster(false), assignments = assignmentMap(), dates = uniqueDates(records);
+    var duties = new Map();
     function add(person, record, mark) {
       var key = personKey(person);
       if (!key) return;
@@ -343,13 +337,11 @@
         if (!person) return;
         var mark = '';
         if (committee.stageId === 'grade11') {
-          var period = val(committee.periodId || saved.periodId || saved.periodNumber);
-          if (period === '1' || period === '2') mark = period;
-          else {
-            var starts = startsByDate.get(committee.date) || [];
-            var pos = starts.indexOf(Number(committee.startMin));
-            if (pos === 0 || pos === 1) mark = String(pos+1);
-          }
+          // Prefer the period stored on the active timetable record; otherwise
+          // resolve it from the actual start/end times for that date.
+          var sameDayRecords = records.filter(function (item) { return item.date === committee.date; });
+          var resolvedPeriod = periodNumber(committee, sameDayRecords);
+          if (resolvedPeriod === 1 || resolvedPeriod === 2) mark = String(resolvedPeriod);
         }
         add(person,committee,mark);
       });
@@ -538,8 +530,9 @@
   function periodNumber(record, dateRecords) {
     var raw = val(record && record.periodId);
     if (raw === '1' || raw === '2') return Number(raw);
-    if (/الفترة\s*(الأولى|الاولى)/.test(raw)) return 1;
-    if (/الفترة\s*الثانية/.test(raw)) return 2;
+    var compact = raw.toLowerCase().replace(/[\s_-]+/g,'');
+    if (/^(?:p|period|فترة)1$/.test(compact) || /الفترة\s*(الأولى|الاولى)/.test(raw)) return 1;
+    if (/^(?:p|period|فترة)2$/.test(compact) || /الفترة\s*الثانية/.test(raw)) return 2;
     var start = timeMinutes(record && record.start);
     if (start === null && Number.isFinite(Number(record && record.startMin))) start = Number(record.startMin);
     if (start === null) return 0;
