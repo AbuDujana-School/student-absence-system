@@ -47,7 +47,7 @@
   }
 
   function standbyPeriods(date, dayRecords, planOverride = null) {
-    const plan = planOverride || activeProposal()?.standbyPlan || state.coreStandbyPlan || {};
+    const plan = planOverride || activeProposal()?.standbyPlan || state.standbyPlan || state.coreStandbyPlan || {};
     return getStandbyPeriodGroups(dayRecords).map(group => {
       const saved = plan.byPeriod?.[group.key];
       return {
