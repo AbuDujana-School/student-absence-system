@@ -124,6 +124,10 @@
       (item.inv1?.id === teacher.id || item.inv2?.id === teacher.id));
     if (occupied) return 'المعلم مكلف بالفعل في ' + (occupied.committeeLabel || 'لجنة أخرى') + ' في اليوم نفسه.';
     if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) return 'بيانات المعلم غير موجودة في دليل المدرسة.';
+    const requiredNationality = getRequiredMonitorNationality(committee);
+    if (requiredNationality && (teacher.nat !== requiredNationality || teacher.nationalityNeedsReview === true)) {
+      return 'إعداد هذه اللجنة يتطلب مراقباً واحداً من فئة ' + requiredNationality + '.';
+    }
     if (isCoreTeacherUnavailableOnDate(teacher, committee.date, committee)) return 'المعلم مخصص للثاني عشر أو مكلف في لجنة للثاني عشر في اليوم نفسه.';
     if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
     if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تخصص المعلم يتعارض مع مادة الاختبار.';
