@@ -59,9 +59,9 @@ assert.match(html, /<span class="exam-viewer-class-code">\s*'\s*\+\s*classMarkup
   'Committee class codes must render the shared grade-first LTR markup');
 assert.match(html, /function examClassCodeMarkup\(grade, committeeNum\)[\s\S]*?exam-class-grade[\s\S]*?exam-class-separator[\s\S]*?exam-class-section/,
   'Class code markup must isolate grade, separator and section to protect RTL ordering');
-assert.match(html, /--exam-g9:#0D9488;--exam-g9-soft:#14B8A6;/, 'Grade 9 must use the requested teal identity');
-assert.match(html, /--exam-g10:#2563EB;--exam-g10-soft:#3B82F6;/, 'Grade 10 must use the requested blue identity');
-assert.match(html, /--exam-g11:#7C3AED;--exam-g11-soft:#8B5CF6;/, 'Grade 11 must use the requested violet identity');
+assert.match(css, /--exam-g9:#1D4ED8;--exam-g9-soft:#60A5FA;/, 'Grade 9 must use the requested sapphire identity');
+assert.match(css, /--exam-g10:#047857;--exam-g10-soft:#34D399;/, 'Grade 10 must use the requested emerald identity');
+assert.match(css, /--exam-g11:#B45309;--exam-g11-soft:#FBBF24;/, 'Grade 11 must use the requested amber/bronze identity');
 
 const viewerCardStart = html.indexOf('function renderExamViewerCommitteeCard(item, gradeTone)');
 const viewerCardEnd = html.indexOf('function renderExamViewer()', viewerCardStart);
@@ -105,11 +105,11 @@ assert.doesNotMatch(html, /fonts\.googleapis\.com/,
 assert.match(html, /exam-viewer-card \{[\s\S]*?backdrop-filter: none !important/, 'Committee cards must use opaque surfaces without glass blur');
 assert.match(html, /body:not\(\.theme-light\) #tab-teachers \.bg-sky-100\.text-sky-800\{background:#0c4a6e!important;color:#e0f2fe!important\}[\s\S]*?\.bg-emerald-100\.text-emerald-800\{background:#065f46!important;color:#ecfdf5!important\}[\s\S]*?\.bg-amber-100\.text-amber-800\{background:#92400e!important;color:#fffbeb!important\}[\s\S]*?\.bg-slate-100\.text-slate-700\{background:#334155!important;color:#f1f5f9!important\}[\s\S]*?\.bg-rose-100\.text-rose-800\{background:#9f1239!important;color:#fff1f2!important\}/, 'Teacher directory status chips must retain readable dark-theme foreground/background contrast');
 assert.match(html, /\.exam-viewer-card\[data-grade-tone="grade9"\][\s\S]*?--stage-color:var\(--exam-g9\);--stage-color-soft:var\(--exam-g9-soft\)/,
-  'Grade 9 committee cards must bind to the teal grade tokens');
+  'Grade 9 committee cards must bind to the sapphire grade tokens');
 assert.match(html, /\.exam-viewer-card\[data-grade-tone="grade10"\][\s\S]*?--stage-color:var\(--exam-g10\);--stage-color-soft:var\(--exam-g10-soft\)/,
-  'Grade 10 committee cards must bind to the blue grade tokens');
+  'Grade 10 committee cards must bind to the emerald grade tokens');
 assert.match(html, /\.exam-viewer-card\[data-grade-tone="grade11"\][\s\S]*?--stage-color:var\(--exam-g11\);--stage-color-soft:var\(--exam-g11-soft\)/,
-  'Grade 11 committee cards must bind to the violet grade tokens');
+  'Grade 11 committee cards must bind to the bronze grade tokens');
 assert.match(html, /\.exam-viewer-card\[data-grade-tone\] \.exam-viewer-card-accent\{background:linear-gradient\(180deg,var\(--stage-color\),var\(--stage-color-soft\)\)/,
   'Committee card accent bars must follow the selected grade tokens');
 assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #FFFFFF !important/, 'Light-mode committee cards must use the specified white surface');
@@ -507,11 +507,11 @@ assert.match(html, /const showTodayTimers = !examViewerSearchQuery\.trim\(\)/,
 
 
 assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade9"\] h3\{color:#0D9488/,
-  'Grade 9 home-card titles must use the teal brand tone in the light theme');
+  'Grade 9 home-card titles must use the sapphire brand tone in the light theme');
 assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade10"\] h3\{color:#2563EB/,
-  'Grade 10 home-card titles must use the blue brand tone in the light theme');
-assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade11"\] h3\{color:#7C3AED/,
-  'Grade 11 home-card titles must use the violet brand tone in the light theme');
+  'Grade 10 home-card titles must use the emerald brand tone in the light theme');
+assert.match(css, /body\.theme-light #tab-home \.stage-card\[data-stage="grade11"\] h3,[\s\S]*?color:#92400E/,
+  'Grade 11 home-card titles must use the bronze brand tone in the light theme');
 assert.match(html, /#tab-home \.stage-card\[data-stage="grade12"\]/,
   'Grade 12 must have a dedicated visual tone on the home card');
 
@@ -521,11 +521,11 @@ assert.match(html, /body\.theme-light:not\(\.exam-committees-viewer\)\{[\s\S]*?l
 assert.match(html, /html\.exam-committees-viewer body\.theme-light\{[\s\S]*?linear-gradient\(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%\)!important/,
   'The committee viewer light theme must use the same requested canvas gradient');
 assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade9"\][\s\S]*?linear-gradient\(145deg,#134E4A/,
-  'Grade 9 dark home card must use teal rather than the legacy blue palette');
+  'Grade 9 dark home card must use the sapphire brand palette');
 assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade10"\][\s\S]*?linear-gradient\(145deg,#1E3A8A/,
-  'Grade 10 dark home card must use the blue brand palette');
-assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade11"\][\s\S]*?linear-gradient\(145deg,#4C1D95/,
-  'Grade 11 dark home card must use the violet brand palette');
+  'Grade 10 dark home card must use the emerald brand palette');
+assert.match(css, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage="grade11"\],[\s\S]*?linear-gradient\(145deg,#78350F/,
+  'Grade 11 dark home card must use the bronze brand palette');
 
 assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDistributionProposal\(\);[\s\S]*?finally\s*\{[\s\S]*?saving = false;[\s\S]*?renderManager\(\);/,
   'Distribution approval must always release its busy state when validation or cloud persistence throws');
