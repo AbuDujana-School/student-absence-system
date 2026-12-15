@@ -309,21 +309,12 @@ function examDutyTimesOverlap(a, b) {
   return !left || !right || left.start < right.end && right.start < left.end;
 }
 
-function isCoreTeacherUnavailableOnDate(teacher, date, targetCommittee = null) {
+function isCoreTeacherUnavailableOnDate(teacher, date) {
   if (!teacher) return true;
   if (state.gradingReleasePolicy?.allowGrade12TeachersInCore !== true && isGrade12OnlyTeacher(teacher)) return true;
-  const grade12Assignments = (Array.isArray(state.assignments) ? state.assignments : []).filter(item =>
-    isGrade12CommitteeRecord(item) &&
-    String(item.date || '') === String(date || '') &&
-    (String(item.inv1?.id || '') === String(teacher.id) ||
-      String(item.inv2?.id || '') === String(teacher.id))
-  );
-  if (!grade12Assignments.length) return false;
-  // A shared-roster teacher may receive one core duty and one paid Grade 12
-  // duty on the same date only when their periods do not overlap. Release and
-  // standby planners omit targetCommittee and therefore keep the whole day clear.
-  if (!targetCommittee || isGrade12CommitteeRecord(targetCommittee)) return true;
-  return grade12Assignments.some(item => examDutyTimesOverlap(item, targetCommittee));
+  // A paid Grade 12 duty reserves the teacher's entire date. No second
+  // committee duty is permitted, even in another period.
+  return isTeacherAssignedToGrade12OnDate(teacher.id, date);
 }
 
 function computePeakConcurrent(committees) {
@@ -1609,13 +1600,8 @@ const ConstraintValidator = {
       });
     });
 
-    Object.entries(byTeacherDate).forEach(([teacherDate, list]) => {
-      if (list.length <= 1) return;
-      const grade12Duties = list.filter(isGrade12CommitteeRecord);
-      const coreDuties = list.filter(item => !isGrade12CommitteeRecord(item));
-      const oneCorePlusOnePaid = grade12Duties.length === 1 && coreDuties.length === 1 &&
-        !examDutyTimesOverlap(grade12Duties[0], coreDuties[0]);
-      if (!oneCorePlusOnePaid) {
+    Object.values(byTeacherDate).forEach(list => {
+      if (list.length > 1) {
         violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه: ${list[0].date}`);
       }
     });
