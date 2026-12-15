@@ -40,6 +40,30 @@ function validGradingReleaseDecisions(value: unknown): boolean {
   });
 }
 
+function validFloorMonitorAssignments(value: unknown, teachers: Record<string, unknown>): boolean {
+  if (value === undefined) return true;
+  if (!Array.isArray(value) || value.length > 2000) return false;
+  const rosterIds = new Set<string>();
+  for (const list of [teachers.omani, teachers.expat]) {
+    if (!Array.isArray(list)) return false;
+    for (const teacher of list) {
+      if (isPlainObject(teacher) && typeof teacher.id === "string" && teacher.id.trim()) {
+        rosterIds.add(teacher.id);
+      }
+    }
+  }
+  const seen = new Set<string>();
+  return value.every(item => {
+    if (!isPlainObject(item) || !validCalendarDate(item.date) ||
+        typeof item.periodId !== "string" || !item.periodId.trim() || item.periodId.length > 64 ||
+        typeof item.teacherId !== "string" || !rosterIds.has(item.teacherId)) return false;
+    const key = item.date + "|" + item.periodId + "|" + item.teacherId;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function validExamPayload(value: unknown): value is Record<string, unknown> {
   if (!isPlainObject(value) || value.schemaVersion !== 7) return false;
   if (!Array.isArray(value.examSchedule) || value.examSchedule.length > 1000) return false;
@@ -91,5 +115,6 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
   if (Array.isArray(value.assignments) && value.assignments.length > 5000) return false;
   if (!validGradingReleaseDecisions(value.gradingReleaseDecisions)) return false;
   if (!validMonitorCountByStageDate(value.monitorCountByStageDate)) return false;
+  if (!validFloorMonitorAssignments(value.floorMonitorAssignments, teachers)) return false;
   return true;
 }
