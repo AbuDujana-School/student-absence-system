@@ -1070,6 +1070,16 @@
     });
   }
 
+  function officialDocumentTitle(kind) {
+    return ({
+      timetable: 'جداول الاختبارات لجميع اللجان',
+      matrix: 'كشف توزيع المراقبين والاحتياط',
+      signature: 'كشف التوقيع على المراقبة',
+      hours: 'كشف ساعات المراقبة للمراقبين',
+      summary: 'ملخص جدول الاختبارات واللجان'
+    })[kind] || 'مستند الاختبارات';
+  }
+
   function previewOfficial(kind) {
     var dates = printDatesFromControls();
     if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
@@ -1094,6 +1104,7 @@
     var pageWidth = landscape ? '297mm' : '210mm';
     var pageHeight = landscape ? '210mm' : '297mm';
     var margin = pageMarginFor(kind);
+    var documentTitle = officialDocumentTitle(kind);
     var dialog = document.createElement('div');
     dialog.id = 'official-print-preview-dialog';
     dialog.setAttribute('role','dialog');
@@ -1109,7 +1120,7 @@
     frame.style.cssText = 'width:100%;flex:1;min-height:0;border:0;border-radius:8px;background:#d1d5db;';
     var pageRules = '@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
     var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#d1d5db!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;padding:9mm!important;margin:10px auto!important;background:#fff!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;overflow:visible!important;}}';
-    frame.srcdoc = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" dir="rtl">'+html+'</main></body></html>';
+    frame.srcdoc = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" dir="rtl">'+html+'</main></body></html>';
     toolbar.querySelector('[data-preview-close]').addEventListener('click',function(){dialog.remove();});
     toolbar.querySelector('[data-preview-print]').addEventListener('click',function(){
       try { frame.contentWindow.focus(); frame.contentWindow.print(); }
@@ -1149,12 +1160,13 @@
     // legacy #print-area content and live committee cards to leak into official PDFs.
     var landscape = paperIsLandscape(kind);
     var margin = pageMarginFor(kind);
+    var documentTitle = officialDocumentTitle(kind);
     var frame = document.createElement('iframe');
     frame.title = 'مستند الاختبارات الرسمي للطباعة';
     frame.setAttribute('aria-hidden','true');
     frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;';
     var pageRules = '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
-    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+pageRules+printCss()+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
+    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
     var cleaned = false;
     var cleanup = function () {
       if (cleaned) return;
