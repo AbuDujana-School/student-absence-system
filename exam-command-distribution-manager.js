@@ -618,6 +618,9 @@
       return false;
     }
     const snapshot = captureDutyEditSnapshot();
+    const wasDistributionDirty = state.distributionDirty === true;
+    const previousDirtyReason = String(state.dirtyReason || '');
+    const previousDistributedAt = state.lastDistributedAt || null;
     const key = getMonitorSeatPolicyKey(stageId, date);
     const beforeCount = Number(state.monitorCountByStageDate?.[key]) === 1 ? 1 : 2;
     if (beforeCount === Number(count)) {
@@ -645,15 +648,23 @@
     }
 
     state.pendingDistributionProposal = null;
-    state.distributionDirty = false;
-    state.dirtyReason = '';
+    state.distributionDirty = wasDistributionDirty;
+    state.dirtyReason = previousDirtyReason;
     state.lastOptimizationDiagnostics = null;
     state.distributionVersion = Number(state.distributionVersion || 0) + 1;
-    state.lastDistributedAt = SecurityUtils.nowStamp();
+    // A policy change is not a new distribution. Preserve the real timestamp.
+    state.lastDistributedAt = previousDistributedAt;
     logAudit('تغيير عدد مقاعد المراقبة',
       'المرحلة ' + stageId + ' يوم ' + date + ': ' + beforeCount + ' ← ' + count +
       ' مراقب لكل لجنة. ' + (released.length ? 'المقاعد الثانية التي أُزيلت: ' + released.join('، ') : ''));
     recomputeDerivedState();
+    const newlyRequiredSeatsAreMissing = state.lastValidation?.complete !== true;
+    state.distributionDirty = wasDistributionDirty || newlyRequiredSeatsAreMissing;
+    state.dirtyReason = wasDistributionDirty
+      ? previousDirtyReason
+      : newlyRequiredSeatsAreMissing
+        ? 'تغير عدد المراقبين وأصبحت هناك مقاعد جديدة تحتاج إلى استكمال التوزيع.'
+        : '';
     if (!state.lastValidation?.ok) {
       restoreDutyEditSnapshot(snapshot);
       renderAll();
@@ -669,9 +680,12 @@
       if (saved) {
         renderDates();
         renderDetails(activeDate);
-        setStatus('تم حفظ إعداد المقاعد والتكليفات سحابياً.', 'good');
+        setStatus(state.distributionDirty
+          ? 'تم حفظ الإعداد، لكن التوزيع يحتاج إلى استكمال المقاعد الجديدة.'
+          : 'تم حفظ إعداد المقاعد والتكليفات سحابياً.', state.distributionDirty ? 'warn' : 'good');
         showToast('تم اعتماد ' + (count === 1 ? 'مراقب واحد' : 'مراقبين') +
-          ' للمرحلة ' + stageId + ' يوم ' + date + ' وحفظ الإعداد.', 'success');
+          ' للمرحلة ' + stageId + ' يوم ' + date + ' وحفظ الإعداد.' +
+          (state.distributionDirty ? ' أعد التوزيع لاستكمال المقاعد المطلوبة.' : ''), state.distributionDirty ? 'warning' : 'success');
       }
       return saved;
     } finally {
