@@ -766,6 +766,10 @@ assert.ok(html.includes('const seenTeacherDays = new Set();') &&
   html.includes('if (seen.has(key) || seenTeacherDays.has(teacherDay)) return false;') &&
   html.includes('seenTeacherDays.add(teacherDay);'),
   'Backup restore validation must reject assigning one floor monitor to multiple periods on the same date, matching the server payload validator');
+assert.ok(html.includes('const scheduledPeriods = new Set();') &&
+  html.includes("scheduledPeriods.add(exam.date + '|' + String(periodValue));") &&
+  html.includes("!scheduledPeriods.has(item.date + '|' + item.periodId)"),
+  'Backup restore validation must reject floor-monitor assignments that reference periods absent from the saved exam schedule');
 assert.doesNotMatch(examControlIntegration, /createHomePrintCenterButton|ensureHomePrintCenterButton|examControlHomePrintCenter|openExamControl\(['"]viewer['"]\s*,\s*true\)/,
   'The main dashboard must not inject a standalone print-center shortcut');
 assert.ok(examControlIntegration.includes("const HOME_CARD_ID = 'examControlDashboardCard'") &&
