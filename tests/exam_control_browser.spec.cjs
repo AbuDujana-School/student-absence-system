@@ -4701,6 +4701,7 @@ test("Grade 12 paid duties are excluded from Grades 9-11 fairness and workload r
       allCommitteeCount: state.assignments.length,
       coreCommitteeCount: getCoreDistributionCommittees(state.assignments).length,
       coreTeacherNames: state.coreTeacherStats.map(item => item.name).sort(),
+      coreRosterIds: state.coreTeacherStats.map(item => item.id).sort(),
       allTeacherHours: Object.fromEntries(state.teacherStats.map(item => [item.id, item.hours])),
       coreTeacherHours: Object.fromEntries(state.coreTeacherStats.map(item => [item.id, item.hours])),
       coreFairnessMetrics: state.coreFairnessMetrics,
@@ -4715,9 +4716,12 @@ test("Grade 12 paid duties are excluded from Grades 9-11 fairness and workload r
 
   expect(result.allCommitteeCount).toBe(3);
   expect(result.coreCommitteeCount).toBe(2);
-  expect(result.coreTeacherNames).toEqual(["معلم أساسي أول", "معلم أساسي ثالث", "معلم أساسي ثانٍ"].sort());
+  expect(result.coreTeacherNames).toEqual([
+    "معلم أساسي أول", "معلم أساسي ثالث", "معلم أساسي ثانٍ",
+    "معلم الثاني عشر المدفوع 1", "معلم الثاني عشر المدفوع 2"
+  ].sort());
   expect(result.allTeacherHours["fair-paid-1"]).toBe(10);
-  expect(result.coreTeacherHours["fair-paid-1"]).toBeUndefined();
+  expect(result.coreTeacherHours["fair-paid-1"]).toBe(0);
   expect(result.coreFairnessMetrics.hoursVariance).toBeGreaterThanOrEqual(0);
   expect(result.displayedTotal).toContain("3 لجنة");
   expect(result.displayedTotal).toContain("28 ساعة مراقبة فعلية");
@@ -6512,7 +6516,7 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
   expect(saved?.assignments?.find(item => item.uid === "duty-day-two_c1")?.inv2Id).toBeTruthy();
 });
 
-test("Grade 12 committees and dedicated teachers stay separate unless sharing is explicitly enabled", async ({ page }) => {
+test("all Grade 9–12 teachers share invigilation while correction-release scope stays stage-specific", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
@@ -6549,6 +6553,7 @@ test("Grade 12 committees and dedicated teachers stay separate unless sharing is
       manualDedicated, stageDedicated, assignedGrade12, ordinary
     ]);
     const defaultAllowedStage = teacherServesReleaseStage(stageDedicated, "grade9");
+    const monitoringStageAllowed = teacherCanMonitorExamStage(stageDedicated, "grade9");
 
     state.gradingReleasePolicy.allowGrade12TeachersInCore = true;
     const sharedRoster = getCoreDistributionTeacherRoster([
@@ -6562,6 +6567,7 @@ test("Grade 12 committees and dedicated teachers stay separate unless sharing is
       coreCommitteeIds: filteredCommittees.map(item => item.uid),
       defaultRosterIds: defaultRoster.map(item => item.id),
       defaultAllowedStage,
+      monitoringStageAllowed,
       sharedRosterIds: sharedRoster.map(item => item.id),
       sharedAllowedStage,
       assignedSameDayUnavailable,
@@ -6571,8 +6577,11 @@ test("Grade 12 committees and dedicated teachers stay separate unless sharing is
   });
 
   expect(result.coreCommitteeIds).toEqual(["core-9"]);
-  expect(result.defaultRosterIds).toEqual(["ordinary-9-11"]);
+  expect(result.defaultRosterIds).toEqual(expect.arrayContaining([
+    "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
+  ]));
   expect(result.defaultAllowedStage).toBe(false);
+  expect(result.monitoringStageAllowed).toBe(true);
   expect(result.sharedRosterIds).toEqual(expect.arrayContaining([
     "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
   ]));
@@ -7104,8 +7113,8 @@ test("Grade 12 monitor replacement accepts eligible Grade 12 staff but preserves
       available: candidates.find(item => item.t.id === available.id)?.issues || null,
       alreadyPaid: candidates.find(item => item.t.id === alreadyPaid.id)?.issues || null,
       eligibleIds: candidates.filter(item => item.ok).map(item => item.t.id),
-      fullCoreScopeStillBlocked: !teacherServesReleaseStage(available, "grade9") ||
-        isCoreTeacherUnavailableOnDate(available, "2026/12/20")
+      coreMonitoringAllowed: teacherCanMonitorExamStage(available, "grade9") &&
+        !isCoreTeacherUnavailableOnDate(available, "2026/12/20")
     };
   });
 
@@ -7113,7 +7122,7 @@ test("Grade 12 monitor replacement accepts eligible Grade 12 staff but preserves
   expect(result.alreadyPaid).toContain("استنفد المعلم تكليف الصف الثاني عشر الوحيد.");
   expect(result.eligibleIds).toContain("g12-available");
   expect(result.eligibleIds).not.toContain("g12-already-paid");
-  expect(result.fullCoreScopeStillBlocked).toBe(true);
+  expect(result.coreMonitoringAllowed).toBe(true);
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
@@ -9306,7 +9315,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
     return targets.map(c => {
       const teachers = roster.map(t => {
         const reasons = [];
-        if (!teacherServesReleaseStage(t, c.stageId || c.grade)) reasons.push("stage");
+        if (!teacherCanMonitorExamStage(t, c.stageId || c.grade)) reasons.push("not-in-school-directory");
         if (isCoreTeacherUnavailableOnDate(t, c.date)) reasons.push("grade12-or-unavailable");
         if (ConstraintValidator.isExcused(t, c.date)) reasons.push("excused");
         if (ConstraintValidator.isSubjectConflict(t, c)) reasons.push("own-subject");
