@@ -441,7 +441,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       }
     },
     teachers: {
-      omani: [teacher("official-print-1", "معلم اختبار أول", "عماني"), teacher("official-print-2", "معلم اختبار ثانٍ", "عماني"), teacher("official-print-5", "معلم احتياط", "عماني"), teacher("official-print-6", "معلم مراقب دور فعلي", "عماني")],
+      omani: [teacher("official-print-1", "معلم اختبار أول", "عماني"), teacher("official-print-2", "معلم اختبار ثانٍ", "عماني"), teacher("official-print-5", "معلم مراقبة إضافي", "عماني"), teacher("official-print-6", "معلم مراقب دور فعلي", "عماني")],
       expat: [
         teacher("official-print-3", "معلم اختبار ثالث", "وافد"),
         teacher("official-print-4", "معلم اختبار رابع", "وافد"),
@@ -464,8 +464,6 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       { uid: "official-g11-second_c15", inv1Id: "official-print-4", inv2Id: null },
       { uid: "official-g12-paper_c31", inv1Id: "official-print-12-only", inv2Id: "official-print-12-second" }
     ],
-    standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: false },
-    standbyByPeriod: {},
     grade12DedicatedTeacherIds: ["official-print-12-only"],
     distributionDirty: true,
     isDemoMode: false
@@ -473,32 +471,6 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
-    state.coreStandbyPlan = {
-      byPeriod: {
-        "2026/12/20|1": {
-          date: "2026/12/20", periodId: "1", label: "الفترة الأولى",
-          stageIds: ["grade9", "grade11"],
-          teachers: [{ id: "official-print-5", name: "معلم احتياط" }],
-          stageAssignments: [{ stageId: "grade9", teacher: { id: "official-print-5", name: "معلم احتياط" } }]
-        }
-      }
-    };
-    state.standbyPlan = {
-      byPeriod: {
-        "2026/12/20|1": {
-          date: "2026/12/20", periodId: "1", label: "الفترة الأولى",
-          stageIds: ["grade9", "grade11", "grade12"],
-          teachers: [
-            { id: "official-print-1", name: "معلم اختبار أول" },
-            { id: "official-print-12-only", name: "معلم ثاني عشر حصري" }
-          ],
-          stageAssignments: [
-            { stageId: "grade9", teacher: { id: "official-print-1", name: "معلم اختبار أول" } },
-            { stageId: "grade12", teacher: { id: "official-print-12-only", name: "معلم ثاني عشر حصري" } }
-          ]
-        }
-      }
-    };
     const timetableModel = ExamOfficialPrintCenter.timetableModel();
     const timetable = ExamOfficialPrintCenter.timetableHtml();
     const matrixModel = ExamOfficialPrintCenter.matrixModel();
@@ -534,7 +506,6 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       subjects: timetableModel.map(row => row.subject),
       uniformMathSubjects,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
-      coreStandby: matrixModel.duties.get("id:official-print-5|2026/12/20")?.standby === true,
       matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true,
       matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-monitor">مراقب الدور</span>'),
       matrixHasYellowDuty: printDocuments.matrix.includes("#fff2b3"),
@@ -542,7 +513,6 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري"),
       matrixHasGrade12Subject: matrix.includes("اللغة الإنجليزية"),
       matrixGradeOrder: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.map(item => item.stageId),
-      grade12StandbyNames: grade12Signature.standby.map(item => item.name),
       timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
       timetableHasBasic: timetable.includes("الرياضيات الأساسية"),
       timetableOmitsGrade12: !timetable.includes("اللغة الإنجليزية"),
@@ -576,10 +546,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       comprehensiveShowsCore: printDocuments.comprehensive.includes("الصفوف 9–11"),
       comprehensiveShowsGrade12: printDocuments.comprehensive.includes("الصف الثاني عشر — مسار مستقل") &&
         printDocuments.comprehensive.includes("معلم ثاني عشر حصري"),
-      comprehensiveShowsReserve: printDocuments.comprehensive.includes("معلم احتياط") &&
-        printDocuments.comprehensive.includes("reserve-table"),
       comprehensiveShowsFloorMonitor: printDocuments.comprehensive.includes("معلم مراقب دور فعلي") &&
-        printDocuments.comprehensive.includes("مراقبو الدور — تكليف مستقل عن الاحتياط"),
+        printDocuments.comprehensive.includes("مراقبو الدور — تعيين يدوي"),
       comprehensivePageNumbering: printDocuments.comprehensive.includes("صفحة 1 من"),
       hoursNoStandardReference: !hours.includes("مرجع الاحتساب القياسي"),
       summaryRowCount: summaryModel.length,
@@ -642,7 +610,6 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasTeachers).toBe(true);
   expect(result.matrixIncludesGrade12DedicatedTeacher).toBe(true);
   expect(result.matrixHasGrade12Subject).toBe(true);
-  expect(result.coreStandby).toBe(false);
   expect(result.matrixHasFloorMonitor).toBe(true);
   expect(result.matrixHasFloorMonitorCell).toBe(true);
   expect(result.matrixHasYellowDuty).toBe(true);
@@ -650,7 +617,6 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixGradeOrder[0]).toBe("grade9");
   expect(result.matrixGradeOrder.slice(1).every(stage => stage === "grade11")).toBe(true);
   // Reserve-plan teachers remain separate from the independent floor-monitor cell.
-  expect(result.grade12StandbyNames).toEqual([]);
   expect(result.matrixHasSecondPeriod).toBe(true);
   expect(result.hoursCoreTeacherOneTotal).toBe(90);
   expect(result.hoursCoreTeacherFourTotal).toBe(90);
@@ -673,7 +639,6 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursNoStandardReference).toBe(true);
   expect(result.comprehensiveShowsCore).toBe(true);
   expect(result.comprehensiveShowsGrade12).toBe(true);
-  expect(result.comprehensiveShowsReserve).toBe(true);
   expect(result.comprehensiveShowsFloorMonitor).toBe(true);
   expect(result.comprehensivePageNumbering).toBe(true);
   expect(result.summaryRowCount).toBe(4);
@@ -1246,7 +1211,7 @@ test("all exam reports remain printable without readiness gates", async ({ page 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const result = await page.evaluate(() => ({
-    gates: getPrintGateResults({ assignments: [], standbyPlan: { ok: false }, distributionDirty: true }),
+    gates: getPrintGateResults({ assignments: [], distributionDirty: true }),
     allowed: checkPrintAllowed("daily-comprehensive", ["2026/12/20"]),
     hasGateChecklist: !!document.querySelector("#print-gate-checklist"),
     hasGateList: !!document.querySelector("#print-gate-list")
@@ -1323,7 +1288,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     const floorCommittee = committees.find(item =>
       item.date === "2026/12/20" && String(item.periodId || "") === "1"
     );
-    const floorGroup = getStandbyPeriodGroups(committees).find(group =>
+    const floorGroup = getExamPeriodGroups(committees).find(group =>
       group.date === "2026/12/20" && String(group.periodId || "") === "1"
     );
     const originalFloorAssignments = state.floorMonitorAssignments;
@@ -1379,11 +1344,11 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     .locator('option:not([value=""])').evaluateAll(options => options.map(option => option.value));
   const coreAssignedIds = seeded.assignmentSignature.flatMap(item => item.slice(1).filter(Boolean));
   expect(floorOptions).toContain(String(seeded.spare.id));
-  const suggestionLabel = await page.locator("#edm-floor-monitor-list optgroup").first().getAttribute("label");
-  expect(suggestionLabel).toContain("ترشيحات النظام");
-  expect(suggestionLabel).toContain("الأقل تكليفاً");
-  const suggestionTexts = await page.locator("#edm-floor-monitor-list optgroup option").allTextContents();
-  expect(suggestionTexts.length).toBeGreaterThan(0);
+  const suggestionGroups = await page.locator("#edm-floor-monitor-list optgroup").count();
+  expect(suggestionGroups).toBe(0);
+  const optionNames = await page.locator('#edm-floor-monitor-list select[data-edm-floor-monitor-add] option:not([value=""])').allTextContents();
+  expect(optionNames.length).toBeGreaterThan(0);
+  expect(optionNames).toEqual(optionNames.slice().sort((a, b) => a.localeCompare(b, "ar")));
   expect(floorOptions).not.toEqual(expect.arrayContaining(coreAssignedIds));
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
