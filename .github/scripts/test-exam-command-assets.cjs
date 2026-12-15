@@ -558,7 +558,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v214['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v215['\"]/,
   'Service Worker shell cache must advance when versioned Exam Control assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -771,7 +771,7 @@ assert.ok(homeHtml.includes('exam-control-integration.js?v=20261214-home-print-c
   'The home page must load the versioned access-controlled print-center integration');
 assert.ok(sw.includes("'./exam-control-integration.js?v=20261214-home-print-center-2'"),
   'The Service Worker app shell must precache the current home integration');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v214['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v215['"]/,
   'The Service Worker shell cache must advance for the home and print-center assets');
 
 
