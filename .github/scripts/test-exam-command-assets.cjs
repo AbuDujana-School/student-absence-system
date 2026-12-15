@@ -864,8 +864,14 @@ assert.ok(officialPrintCenter.includes('function reservePages(model)') &&
   'Daily reserve teachers and approvals must be included only on the final signature page when reserves exist');
 
 
-assert.ok(officialPrintCenter.includes('if (duty.assignments.length) duty.standby = false;'),
-  'A teacher called into an actual committee must not also be reported as standby for that day');
+assert.ok(officialPrintCenter.includes('state.floorMonitorAssignments') &&
+  officialPrintCenter.includes('duty.floorMonitor = true') &&
+  !officialPrintCenter.includes('standbyPeriods(date,scope).forEach'),
+  'The daily matrix must read floor monitors only from their independent saved assignment records, never reserve pools');
+assert.ok(officialPrintCenter.includes('background:#fff2b3') &&
+  officialPrintCenter.includes('writing-mode:vertical-rl') &&
+  officialPrintCenter.includes('gradeOrder = {grade9:9,grade10:10,grade11:11,grade12:12}'),
+  'The matrix must highlight real duty cells, compactly display floor monitors and order assignments 9–12');
 
 
 const printDate1 = '2026/12/20';
