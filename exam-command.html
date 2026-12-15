@@ -1571,6 +1571,9 @@
         const existingFloorKeys = new Set(state.floorMonitorAssignments.map(item =>
           [String(item.date || '').replace(/-/g, '/'), String(item.periodId || ''), String(item.teacherId || '')].join('|')
         ));
+        const existingFloorDays = new Set(state.floorMonitorAssignments.map(item =>
+          [String(item.date || '').replace(/-/g, '/'), String(item.teacherId || '')].join('|')
+        ));
         Object.entries(legacyPins).forEach(([key, ids]) => {
           const splitAt = key.lastIndexOf('|');
           if (splitAt <= 0 || !Array.isArray(ids)) return;
@@ -1580,9 +1583,12 @@
           ids.forEach(value => {
             const teacherId = String(value || '');
             const recordKey = [date, periodId, teacherId].join('|');
-            if (!legacyDirectoryIds.has(teacherId) || existingFloorKeys.has(recordKey)) return;
+            const teacherDayKey = [date, teacherId].join('|');
+            if (!legacyDirectoryIds.has(teacherId) || existingFloorKeys.has(recordKey) ||
+                existingFloorDays.has(teacherDayKey)) return;
             state.floorMonitorAssignments.push({ date, periodId, teacherId });
             existingFloorKeys.add(recordKey);
+            existingFloorDays.add(teacherDayKey);
           });
         });
         state.gradingReleasePolicy = {
