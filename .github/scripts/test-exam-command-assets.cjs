@@ -129,6 +129,8 @@ assert.ok(reports.includes('function getSelectedPrintDates('),
   'Report module must retain selected print-date range parsing');
 assert.ok(!html.includes('function getSelectedPrintDates('),
   'Selected print-date parsing must not be duplicated in main HTML');
+assert.match(officialPrintCenter, /function printOfficial\(kind\)[\s\S]*?else if \(kind === 'comprehensive'\) html = comprehensiveReportHtml\(dates\)/,
+  'The comprehensive grades 9–12 report must be routed through the official print action, not preview only');
 assert.ok(!html.includes('function executePrintForSelectedDates(') &&
   !html.includes('function shareMonitorListToWhatsApp(') &&
   officialPrintCenter.includes('function printOfficial('),
