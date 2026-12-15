@@ -964,10 +964,21 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
-assert.ok(dayMatrixHtml.includes('الفيزياء') && dayMatrixHtml.includes('مراقب الدور') &&
-  (dayMatrixHtml.match(/class="day-head"/g) || []).length === 1 &&
-  dayMatrixHtml.includes('لجان 12: 3') && !dayMatrixHtml.includes('احتياط'),
-  'The distribution matrix must show live subject/committee assignments, Grade 12 committees, and floor monitors in one column per day');
+console.log('DUTY_MATRIX_DIAGNOSTIC', JSON.stringify({
+  grade12Subject:dayMatrixHtml.includes('الفيزياء'),
+  floorMonitor:dayMatrixHtml.includes('مراقب الدور'),
+  dayHeaderCount:(dayMatrixHtml.match(/class="day-head"/g) || []).length,
+  grade12Committees:dayMatrixHtml.includes('لجان 12: 3'),
+  containsLegacyReserve:dayMatrixHtml.includes('احتياط')
+}));
+assert.ok(dayMatrixHtml.includes('الفيزياء'),
+  'The distribution matrix must include the saved Grade 12 subject and committee duty');
+assert.ok(dayMatrixHtml.includes('مراقب الدور'),
+  'The distribution matrix must show floor-monitor assignments using the new label');
+assert.equal((dayMatrixHtml.match(/class="day-head"/g) || []).length, 1,
+  'The distribution matrix must print one day column for the selected date');
+assert.ok(dayMatrixHtml.includes('لجان 12: 3') && !dayMatrixHtml.includes('احتياط'),
+  'The distribution matrix must list Grade 12 committees and omit the legacy reserve label');
 assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
   'Weekday labels must be derived from the actual date rather than stale stored weekday text');
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
