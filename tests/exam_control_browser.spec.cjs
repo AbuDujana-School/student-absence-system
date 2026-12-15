@@ -3822,7 +3822,11 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
   expect(code).toContain("function computePeakDailyCommitteeCount(committees)");
   expect(code).toContain("const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>");
-  expect(code).toContain("Number(item.committeeCount || 0) * 2");
+  expect(code).toContain("Number(item.minimumTeachers ?? item.requiredSeats ?? 0)");
+  expect(code).not.toContain("Number(item.committeeCount || 0) * 2");
+  expect(html).toContain("monitorCountByStageDate: state.monitorCountByStageDate");
+  expect(allocation).not.toContain("isTeacherPinnedAsStandbyOnDate");
+  expect(allocation).toContain("getRequiredMonitorCount(c) === 2");
   expect(code).toContain("Coverage pass: if the roster is smaller than the available monitor slots");
   expect(code).toContain("معلم لم يحصل على تكليف مراقبة بعد");
   expect(code).toContain("if (totalCount < minimumDailyMonitorStaff)");
@@ -6100,6 +6104,47 @@ function buildDutySwapFixture() {
     assignments: null
   };
 }
+
+test("one-monitor policy is applied by stage and date and persisted in schema v7", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await runDistributionThroughManager(page);
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+  const seatPolicy = page.locator('#edm-seat-policy-list select[data-edm-seat-count][data-edm-stage-id="grade9"]');
+  await expect(seatPolicy).toHaveValue("2");
+  await seatPolicy.selectOption("1");
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await expect(page.locator("#modal-confirm-msg")).toContainText("ستُزال 1 تكليفات");
+  await page.locator("#btn-confirm-ok").click();
+
+  await expect.poll(() => page.evaluate(() => ({
+    count: getRequiredMonitorCount({
+      stageId: "grade9",
+      date: "2026/12/20"
+    }),
+    otherDate: getRequiredMonitorCount({
+      stageId: "grade9",
+      date: "2026/12/21"
+    }),
+    committee: state.assignments.find(item => item.uid === "duty-day-one_c1"),
+    validationOk: state.lastValidation?.ok === true,
+    serialized: StorageManager.serialize()
+  })), { timeout: 15000 }).toMatchObject({
+    count: 1,
+    otherDate: 2,
+    validationOk: true
+  });
+
+  const saved = calls.filter(call => call.action === "save_state" && call.payload?.monitorCountByStageDate)
+    .at(-1)?.payload;
+  expect(saved?.schemaVersion).toBe(7);
+  expect(saved?.monitorCountByStageDate?.["grade9|2026/12/20"]).toBe(1);
+  expect(saved?.assignments?.find(item => item.uid === "duty-day-one_c1")?.inv2Id).toBeNull();
+  expect(saved?.assignments?.find(item => item.uid === "duty-day-two_c1")?.inv2Id).toBeTruthy();
+});
 
 test("Grade 12 committees and dedicated teachers stay separate unless sharing is explicitly enabled", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
