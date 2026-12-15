@@ -435,6 +435,11 @@
         });
       });
     });
+    duties.forEach(function (duty) {
+      // Once a reserve is called into an actual committee on the same day,
+      // the active committee assignment is the reportable duty, not standby.
+      if (duty.grade9 || duty.grade10 || duty.grade11.size) duty.standby = false;
+    });
     return { roster:maps.people, dates:dates, duties:duties, doublePeriodDates:doublePeriodDates };
   }
   function matrixHtml(dateFilter) {
@@ -512,12 +517,15 @@
       return Object.assign({},x,{inv1Name:one?one.name:'',inv2Name:two?two.name:'',
         inv1Key:personKey(one),inv2Key:personKey(two)});
     });
-    var standby = [], indexByKey = new Map();
+    var standby = [], indexByKey = new Map(), assignedKeys = new Set();
+    rows.forEach(function (row) {
+      [row.inv1Key,row.inv2Key].forEach(function (key) { if (val(key)) assignedKeys.add(val(key)); });
+    });
     uniqueDates(rows).forEach(function (d) {
       standbyPeriods(d,scope).forEach(function (period) {
         period.teachers.forEach(function (raw) {
           var person = resolvePerson(raw,maps), key = personKey(person);
-          if (!person || !key) return;
+          if (!person || !key || assignedKeys.has(key)) return;
           var task = val(period.source && (period.source.committeeLabel || period.source.committee ||
             period.source.assignment || period.source.task));
           if (!indexByKey.has(key)) {
