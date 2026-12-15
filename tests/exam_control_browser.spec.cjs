@@ -7919,7 +7919,7 @@ test("manual standby pin is honored and prevents same-day monitor allocation", a
   expect([firstDayAssignment.inv1Id, firstDayAssignment.inv2Id]).not.toContain("duty-swap-teacher-10");
   await expect(page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" }))
     .toContainText("معلم تبديل 10");
-  await expect(page.locator("#policy-standby-count")).toHaveText("2 من 2");
+  await expect(page.locator("#policy-standby-count")).toHaveText("1 من 2");
 });
 
 function buildStandbyHighestWorkloadPayload() {
@@ -8817,12 +8817,16 @@ test("subject teachers may be standby for their own exam period but cannot monit
     return {
       firstPeriodBasic: plan.byPeriod["2034/05/01|1"]?.teachers?.map(item => item.id) || [],
       secondPeriodBasic: plan.byPeriod["2034/05/01|2"]?.teachers?.map(item => item.id) || [],
+      firstPeriodSuggestions: plan.byPeriod["2034/05/01|1"]?.additionalTeachers?.map(item => item.id) || [],
+      secondPeriodSuggestions: plan.byPeriod["2034/05/01|2"]?.additionalTeachers?.map(item => item.id) || [],
       mathConflictsWithOwnSubject: ConstraintValidator.isSubjectConflict(byId.get("day-scope-math"), committees[0]),
       mathCanMonitorDifferentSubject: !ConstraintValidator.isSubjectConflict(byId.get("day-scope-math"), committees[1])
     };
   });
   expect(result.firstPeriodBasic).not.toContain("day-scope-math");
   expect(result.secondPeriodBasic).not.toContain("day-scope-math");
+  expect(result.firstPeriodSuggestions).toContain("day-scope-math");
+  expect(result.secondPeriodSuggestions).not.toContain("day-scope-math");
   expect(result.mathConflictsWithOwnSubject).toBe(true);
   expect(result.mathCanMonitorDifferentSubject).toBe(true);
   expect(calls.some(call => call.action === "save_state")).toBe(false);
