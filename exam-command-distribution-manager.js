@@ -302,6 +302,9 @@
     const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
       .find(item => String(item.id) === id);
     if (!teacher) return 'المعلم غير موجود في دليل المعلمين.';
+    if (isCoreTeacherUnavailableOnDate(teacher, dateValue)) {
+      return 'المعلم مخصص للصف الثاني عشر أو مكلف فيه في اليوم نفسه.';
+    }
     if (ConstraintValidator.isExcused(teacher, dateValue)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
     if (ConstraintValidator.isGradingReleaseDay(teacher, dateValue, state.releaseMap || {})) {
       return 'المعلم مفرغ لتصحيح مادته في هذا اليوم.';
@@ -359,8 +362,10 @@
     if (!target) return;
     const groups = getStandbyPeriodGroups(list || []);
     const assignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
-    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
-      .filter(teacher => teacher && teacher.id);
+    const floorRoster = getCoreDistributionTeacherRoster([
+      ...(state.teachers?.omani || []),
+      ...(state.teachers?.expat || [])
+    ]).filter(teacher => teacher && teacher.id);
     if (!groups.length) {
       target.innerHTML = '<p class="edm-policy-hint">لا توجد فترات اختبار نشطة لهذا التاريخ.</p>';
       return;
@@ -373,7 +378,7 @@
       );
       const selectedIds = new Set(selected.map(item => String(item.teacherId)));
       const selectedHtml = selected.map(item => {
-        const teacher = roster.find(record => String(record.id) === String(item.teacherId));
+        const teacher = floorRoster.find(record => String(record.id) === String(item.teacherId));
         const conflict = floorMonitorConflict(item.teacherId, date, periodId, group, list || [], groups);
         return '<div class="edm-floor-monitor-chip"><span><strong>' + esc(teacher?.name || 'معلم غير موجود في الدليل') +
           '</strong>' + (conflict ? '<small class="edm-floor-monitor-warning">' + esc(conflict) + '</small>' : '') +
@@ -381,7 +386,7 @@
           '" data-date="' + esc(date) + '" data-period-id="' + esc(periodId) + '"' +
           (disabled ? ' disabled' : '') + '>إزالة</button></div>';
       }).join('');
-      const candidates = roster.filter(teacher =>
+      const candidates = floorRoster.filter(teacher =>
         !selectedIds.has(String(teacher.id)) &&
         !floorMonitorConflict(teacher.id, date, periodId, group, list || [], groups)
       ).map(teacher => ({ teacher, load: floorMonitorCandidateLoad(teacher) }))
