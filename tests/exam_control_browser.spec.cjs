@@ -4664,7 +4664,7 @@ test("physics chemistry and biology cross-cover each other but never Environment
   });
 });
 
-test("one or two missing monitors may be drawn from manual reserve while two remain", async ({ page }) => {
+test("manual reserve pins are never drawn automatically into committee seats", async ({ page }) => {
   await openExam(page, { role: "admin", payload: buildExactCoveragePayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -4680,13 +4680,13 @@ test("one or two missing monitors may be drawn from manual reserve while two rem
       nationalityNeedsReview: false, hours: 0, daysSet: new Set(), slots: []
     });
     const roster = [
-      teacher("ordinary-monitor", "عماني"),
+      teacher("ordinary-monitor-a", "عماني"),
+      teacher("ordinary-monitor-b", "وافد"),
       teacher("reserve-a", "وافد"),
-      teacher("reserve-b", "عماني"),
-      teacher("reserve-c", "وافد")
+      teacher("reserve-b", "عماني")
     ];
     const originalPins = state.standbyManualByPeriod;
-    state.standbyManualByPeriod = { [date + "|1"]: ["reserve-a", "reserve-b", "reserve-c"] };
+    state.standbyManualByPeriod = { [date + "|1"]: ["reserve-a", "reserve-b"] };
     try {
       const result = AllocationEngine.runStrategy([committee], roster, {}, "date_asc");
       const remaining = result.standbyPlan?.byPeriod?.[date + "|1"]?.teachers || [];
@@ -4701,8 +4701,8 @@ test("one or two missing monitors may be drawn from manual reserve while two rem
     }
   });
   expect(result.ok).toBe(true);
-  expect(result.assigned.filter(id => id && id.startsWith("reserve-"))).toHaveLength(1);
-  expect(result.remainingReserve).toHaveLength(2);
+  expect(result.assigned.every(id => id && !id.startsWith("reserve-"))).toBe(true);
+  expect(result.remainingReserve.sort()).toEqual(["reserve-a", "reserve-b"]);
   expect(result.shortages).toEqual([]);
 });
 
@@ -8058,7 +8058,7 @@ test("manual standby pin is honored and prevents same-day monitor allocation", a
   expect([firstDayAssignment.inv1Id, firstDayAssignment.inv2Id]).not.toContain("duty-swap-teacher-10");
   await expect(page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" }))
     .toContainText("معلم تبديل 10");
-  await expect(page.locator("#policy-standby-count")).toHaveText("1 من 2");
+  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 2");
 });
 
 function buildStandbyHighestWorkloadPayload() {
