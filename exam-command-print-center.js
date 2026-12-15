@@ -531,32 +531,11 @@
         floorMonitors.push({ name: person.name, periodId: periodId, periodLabel: group.label });
       });
     });
-    var standby = [], indexByKey = new Map(), assignedKeys = new Set();
-    rows.forEach(function (row) {
-      [row.inv1Key,row.inv2Key].forEach(function (key) { if (val(key)) assignedKeys.add(val(key)); });
-    });
-    uniqueDates(rows).forEach(function (d) {
-      standbyPeriods(d,scope).forEach(function (period) {
-        period.teachers.forEach(function (raw) {
-          var person = resolvePerson(raw,maps), key = personKey(person);
-          if (!person || !key || assignedKeys.has(key)) return;
-          var task = val(period.source && (period.source.committeeLabel || period.source.committee ||
-            period.source.assignment || period.source.task));
-          if (!indexByKey.has(key)) {
-            indexByKey.set(key,standby.length);
-            standby.push({name:person.name,task:task});
-          } else if (task) {
-            var existing = standby[indexByKey.get(key)];
-            var tasks = existing.task ? existing.task.split('، ') : [];
-            if (!tasks.includes(task)) existing.task = (existing.task ? existing.task + '، ' : '') + task;
-          }
-        });
-      });
-    });
+
     var monitorNames = new Set();
     rows.forEach(function (x) { [x.inv1Key,x.inv2Key].forEach(function (key) { if (val(key)) monitorNames.add(val(key)); }); });
     var first = rows[0];
-    return {date:date,day:dayName(date,first&&first.day),rows:rows,standby:standby,floorMonitors:floorMonitors,monitorCount:monitorNames.size};
+    return {date:date,day:dayName(date,first&&first.day),rows:rows,floorMonitors:floorMonitors,monitorCount:monitorNames.size};
   }
   function signaturePages(date,scope,title) {
     var model = signatureModel(date,scope), pages = [];
@@ -593,22 +572,6 @@
         '<th>أسماء المراقبين</th><th>التوقيع</th></tr></thead><tbody>' + body +
         '</tbody></table>' + dutyList + '</section>';
     }).join('');
-  }
-  function reservePages(model) {
-    if (!model.standby.length) return '';
-    return reserveTableHtml(model.standby);
-  }
-  function reserveTableHtml(standby) {
-    if (!Array.isArray(standby) || !standby.length) return '';
-    var rows = standby.map(function (item,index) {
-      return '<tr><td class="reserve-index">' + (index+1) + '</td><td class="reserve-name">' +
-        esc(item.name) + '</td><td class="reserve-signature"></td><td class="reserve-task">' +
-        esc(item.task) + '</td></tr>';
-    }).join('');
-    return '<div class="section-title">قائمة معلمي الاحتياط لهذا اليوم</div>' +
-      '<table class="os-table reserve-table"><thead><tr><th>م</th><th>اسم معلم الاحتياط</th>' +
-      '<th>التوقيع</th><th>التكليف البديل (إن وجد)</th></tr></thead><tbody>' + rows +
-      '</tbody></table>';
   }
   function approvalHtml() {
     return '<div class="os-approvals"><div><strong>توقيع مسؤول الكنترول</strong>' +
@@ -694,7 +657,7 @@
       }
       var dutyKey = key + '|' + date;
       if (!duties.has(dutyKey)) duties.set(dutyKey,{
-        entries:[],seenUids:new Set(),totalMinutes:0,hasUnknownDuration:false,standby:false
+        entries:[],seenUids:new Set(),totalMinutes:0,hasUnknownDuration:false,floorMonitor:false
       });
       return duties.get(dutyKey);
     }
@@ -721,15 +684,23 @@
       });
     });
 
-    dates.forEach(function (date) {
-      standbyPeriods(date,grade12Scope ? 'grade12' : 'core').forEach(function (period) {
-        period.teachers.forEach(function (raw) {
-          var person = resolvePerson(raw,maps);
-          if (!person) return;
-          var duty = ensureDuty(person,date);
-          if (duty && !duty.entries.length) duty.standby = true;
-        });
+    (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function (assignment) {
+      var date = dateKey(assignment && assignment.date);
+      if (!dates.includes(date)) return;
+      var periodId = val(assignment.periodId);
+      var periodRecords = activeRecords(date).filter(function (record) {
+        return record.date === date && val(record.periodId) === periodId;
       });
+      var hasCore = periodRecords.some(function (record) {
+        return ['grade9','grade10','grade11'].includes(record.stageId);
+      });
+      var hasGrade12 = periodRecords.some(function (record) { return record.stageId === 'grade12'; });
+      var inScope = grade12Scope ? (hasGrade12 && !hasCore) : hasCore;
+      if (!inScope) return;
+      var person = maps.byId.get(String(assignment.teacherId || ''));
+      if (!person) return;
+      var duty = ensureDuty(person,date);
+      if (duty) duty.floorMonitor = true;
     });
 
     var roster = Array.from(rosterByKey.values()).sort(function (a,b) {
@@ -759,7 +730,7 @@
           var cells = model.dates.map(function (date) {
             var duty = model.duties.get(personKey(teacher) + '|' + date);
             if (!duty) return '<td>-</td>';
-            if (!duty.entries.length) return '<td>' + (duty.standby ? '<strong class="oh-reserve">احتياط</strong>' : '') + '</td>';
+            if (!duty.entries.length) return '<td>' + (duty.floorMonitor ? '<strong class="oh-reserve">مراقب الدور</strong>' : '') + '</td>';
             var labels = duty.entries.map(function (entry) {
               var label = (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
                 (entry.classCode ? ' (' + esc(entry.classCode) + ')' : '');
@@ -770,7 +741,7 @@
             var durationLabel = duty.hasUnknownDuration
               ? 'المدة غير مكتملة' : formatDuration(duty.totalMinutes);
             return '<td><div class="oh-duty"><strong>' + labels + '</strong><small>' +
-              esc(durationLabel) + '</small></div></td>';
+              esc(durationLabel) + '</small>' + (duty.floorMonitor ? '<small class="oh-reserve">مراقب الدور (تكليف مستقل)</small>' : '') + '</div></td>';
           }).join('');
 
           var duties = model.dates.map(function (date) {
@@ -982,7 +953,7 @@
       '#'+ROOT_ID+' .oh-table .oh-day-head span,#'+ROOT_ID+' .oh-table .oh-day-head bdi{display:block;font-size:7.7pt;}',
       '#'+ROOT_ID+' .oh-table tbody tr{height:11mm;}','#'+ROOT_ID+' .oh-table thead th{background:#dce6ef!important;}','#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-duty{display:block;line-height:1.12;margin:.3mm 0;}#'+ROOT_ID+' .oh-duty strong{display:block;font-size:9pt;border-bottom:.5pt dashed #555;padding-bottom:.4mm;}#'+ROOT_ID+' .oh-duty small{display:block;font-size:8.5pt;padding-top:.5mm;}',
-      '#'+ROOT_ID+' .oh-reserve{font-weight:700;}#'+ROOT_ID+' .oh-footer{display:flex;justify-content:space-between;border-top:.5pt solid #555;margin-top:1.5mm;padding-top:1mm;font-size:7.2pt;}',
+      '#'+ROOT_ID+' .oh-reserve{font-weight:700;color:#334155;}#'+ROOT_ID+' .oh-footer{display:flex;justify-content:space-between;border-top:.5pt solid #555;margin-top:1.5mm;padding-top:1mm;font-size:7.2pt;}',
       '#'+ROOT_ID+' .summary-page{direction:rtl;width:100%;}',
       '#'+ROOT_ID+' .summary-range{text-align:center;font-size:9pt;font-weight:700;margin:1mm 0 2mm;}',
       '#'+ROOT_ID+' .summary-table{table-layout:fixed;width:100%;}',
