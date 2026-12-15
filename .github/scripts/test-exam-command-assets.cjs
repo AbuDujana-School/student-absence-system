@@ -38,8 +38,8 @@ const reportsScriptHref = './exam-command-reports.js?v=20261214-period-whatsapp-
 const allocationScriptHref = './exam-command-allocation.js?v=20261214-cooperative-fairness-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
-const dashboardScriptHref = './exam-command-dashboard.js?v=20261214-standby-warning-2';
-const resultsViewScriptHref = './exam-command-results-view.js?v=20261214-fair-standby-1';
+const dashboardScriptHref = './exam-command-dashboard.js?v=20261215-floor-monitor-1';
+const resultsViewScriptHref = './exam-command-results-view.js?v=20261215-floor-monitor-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261214-science-directory-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12-single-duty-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
@@ -307,8 +307,8 @@ assert.ok(approvalSource.includes('localSaved = StorageManager.save();') &&
 assert.ok(approvalSource.includes('const lockViolations = [];') &&
   approvalSource.includes('لم يحافظ المقترح على المراقب') &&
   approvalSource.includes('const missingRosterTeachers = [];') &&
-  approvalSource.includes('const freshTeacherStats = (proposal.teacherStats || []).map'),
-  'Final distribution approval must preserve manual locks, validate teacher roster membership, and rebuild clean standby statistics');
+  approvalSource.includes('getFloorMonitorCoverageIssues(') && !approvalSource.includes('StandbyAllocator'),
+  'Final distribution approval must preserve manual locks, validate teacher roster membership, and recheck only explicit floor-monitor assignments');
 assert.ok(html.includes('let state = {') && html.includes('const StorageManager = {'),
   'Canonical app state and local persistence serializer must remain in the main application');
 assert.ok(html.includes('bootExamCloud();'),
@@ -617,8 +617,10 @@ assert.match(html, /async function applyDateOnlyScheduleChange\(/,
   'A date-only schedule edit must use its dedicated no-reallocation transfer path');
 assert.match(html, /const savedByUid = new Map\(previousAssignments\.map\(item => \[item\.uid, item\]\)\)/,
   'The date-only transfer must retain monitor assignments by stable committee UID');
-assert.match(html, /const oldPeriodGroups = getStandbyPeriodGroups\(previousCommittees\)/,
-  'Date-only transfers must re-key manually assigned standby teachers using actual period groups');
+assert.match(html, /const oldPeriodGroups = getExamPeriodGroups\(previousCommittees\)/,
+  'Date-only transfers must resolve the actual old exam period group');
+assert.match(html, /migratedFloorAssignments[\s\S]*?state\.floorMonitorAssignments = migratedFloorAssignments/,
+  'Date-only transfers must preserve manually assigned floor monitors with the moved period');
 assert.doesNotMatch(html, /temporalFrozenDates|isExamScheduleDateTemporallyFrozen|isExamCommitteeTemporallyFrozen|examEmergency/,
   'The schedule editor must not retain emergency date-freeze behavior');
 assert.doesNotMatch(distributionManager, /temporalFrozenDates|isExamScheduleDateTemporallyFrozen|summary\.frozen/,
@@ -649,8 +651,8 @@ const refinementSource = allocation.slice(refinementStart, refinementEnd);
 assert.ok(refinementStart >= 0 && refinementEnd > refinementStart &&
   !/standbyEligibleByPeriod|minimumStandbyToPreserve|standbyCountByPeriod/.test(refinementSource),
   'Final fairness refinement must optimize core committee seats without making optional reserve coverage a required seat');
-assert.match(rules, /acceptable: shortages\.every\(item => !\(item\.issues \|\| \[\]\)\.length\)/,
-  'A numeric reserve shortage, including zero available, must remain non-blocking while manual reserve conflicts stay invalid');
+assert.doesNotMatch(rules, /buildStandbyPlan|StandbyAllocator|requiredStandby|standbyShortages/,
+  'The exam rules must not generate reserve plans, quotas or shortage metrics');
 assert.match(html, /const minimumDailyMonitorStaff = Math\.max\(0,[\s\S]*?Number\(item\.minimumTeachers \?\? item\.requiredSeats \?\? 0\)/);
 assert.doesNotMatch(html, /const minimumDailyStaff = dailyRequirement\.peak/,
   'The automatic distribution precheck must not include the optional reserve target in monitor-seat capacity');
@@ -798,12 +800,11 @@ assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v228['"]/,
 
 
 assert.ok(officialPrintCenter.includes('function comprehensiveReportHtml(dateFilter)') &&
-  officialPrintCenter.includes('function comprehensiveStandby(date, scope, rows)') &&
-  officialPrintCenter.includes("standby:comprehensiveStandby(date,scope,rows)") &&
-  officialPrintCenter.includes('مراقبو الدور — تكليف مستقل عن الاحتياط') &&
-  officialPrintCenter.includes('class="cr-table reserve-table"') &&
-  officialPrintCenter.includes('صفحة '),
-  'The comprehensive report must use an independent committee/Grade 12 section, separate true reserve data from floor-monitor duties, and paginate the output');
+  officialPrintCenter.includes('model.floorMonitors.length') &&
+  officialPrintCenter.includes('مراقبو الدور — تعيين يدوي') &&
+  officialPrintCenter.includes('صفحة ') &&
+  !officialPrintCenter.includes('comprehensiveStandby') && !officialPrintCenter.includes('reserve-table'),
+  'The comprehensive report must show saved floor monitors only, separately by scope, and paginate the output');
 assert.match(officialPrintCenter, /function printOfficial\(kind\)[\s\S]*?else if \(kind === 'comprehensive'\) html = comprehensiveReportHtml\(dates\)/,
   'The comprehensive grades 9–12 report must route through the actual print action, not preview only');
 assert.ok(officialPrintCenter.includes("else if (kind === 'comprehensive') html = comprehensiveReportHtml(dates);") &&
@@ -915,7 +916,7 @@ const signatureFloorPageStart = officialPrintCenter.indexOf('function signatureP
 const signatureFloorPageEnd = officialPrintCenter.indexOf('function approvalHtml(', signatureFloorPageStart);
 const signatureFloorPageSource = officialPrintCenter.slice(signatureFloorPageStart, signatureFloorPageEnd);
 const signatureHtmlStart = officialPrintCenter.indexOf('function signatureHtml(');
-const signatureHtmlEnd = officialPrintCenter.indexOf('function comprehensiveStandby(', signatureHtmlStart);
+const signatureHtmlEnd = officialPrintCenter.indexOf('function comprehensiveReportHtml(', signatureHtmlStart);
 const signatureHtmlSource = officialPrintCenter.slice(signatureHtmlStart, signatureHtmlEnd);
 assert.ok(signatureFloorPageSource.includes('if (!pages.length && model.floorMonitors.length) pages.push([]);') &&
   signatureHtmlSource.includes('core.rows.length || core.floorMonitors.length'),
@@ -931,8 +932,9 @@ assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map'
 
 assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = new Map()') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
-  officialPrintCenter.includes('model.floorMonitors.length'),
-  'Floor-monitor duty must come from its own saved records and must never be inferred from standby data or committee assignments');
+  officialPrintCenter.includes('model.floorMonitors.length') &&
+  !officialPrintCenter.includes('standby'),
+  'Floor-monitor duty must come only from its own saved records; no reserve pool may feed print reports');
 
 
 const printDate1 = '2026/12/20';
@@ -981,19 +983,7 @@ const demoState = {
   examSchedule:demoExams,
   assignments:demoAssignments,
   teachers:{omani:demoTeachers,expat:[]},
-  standbyPlan:{byPeriod:{
-    [printDate1+'|1']:{
-      date:printDate1,periodId:'1',stageIds:['grade9','grade11'],
-      teachers:[demoTeachers[3]],
-      stageAssignments:[{stageId:'grade9',teacher:demoTeachers[3]}]
-    }
-  }},
   floorMonitorAssignments:[{date:printDate1,periodId:'1',teacherId:'print-t5'}],
-  coreStandbyPlan:null,
-  standbyByPeriod:{},
-  // Only an administrator-saved reserve selection is printable; the generated
-  // standbyPlan above intentionally remains recommendation-only.
-  standbyManualByPeriod:{ [printDate1+'|1']:['print-t4'] }
 };
 const printDocument = {
   getElementById(){return null;},
@@ -1073,16 +1063,15 @@ console.log('[comprehensive print diagnostic]', {
   floorMonitors: comprehensiveCoreModel.floorMonitors,
   hasHeader: comprehensiveDay.includes('الكشف الشامل للجان والمراقبين'),
   hasFloorMonitor: comprehensiveDay.includes('معلم مراقب دور فعلي'),
-  hasStandby: comprehensiveDay.includes('معلم احتياط قديم'),
   hasReserveTable: comprehensiveDay.includes('reserve-table'),
-  hasIndependentFloorLabel: comprehensiveDay.includes('مراقبو الدور — تكليف مستقل عن الاحتياط')
+  hasManualFloorLabel: comprehensiveDay.includes('مراقبو الدور — تعيين يدوي')
 });
 assert.ok(comprehensiveDay.includes('الكشف الشامل للجان والمراقبين') &&
   comprehensiveDay.includes('معلم مراقب دور فعلي') &&
-  comprehensiveDay.includes('معلم احتياط قديم') &&
-  comprehensiveDay.includes('reserve-table') &&
-  comprehensiveDay.includes('مراقبو الدور — تكليف مستقل عن الاحتياط'),
-  'The comprehensive report must show actual floor monitors and the independent standby plan in distinct tables');
+  comprehensiveDay.includes('مراقبو الدور — تعيين يدوي') &&
+  !comprehensiveDay.includes('معلم احتياط قديم') &&
+  !comprehensiveDay.includes('reserve-table'),
+  'The comprehensive report must show only the manually saved floor-monitor assignments, without a reserve table');
 const rankedHoursHtml = printApi.hoursHtml([printDate1]);
 assert.ok(rankedHoursHtml.includes('04:00'),
   'The hours report must print the exact 04:00 total for the teacher with three saved duties');
