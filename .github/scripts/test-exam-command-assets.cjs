@@ -876,7 +876,7 @@ const demoStages = [
   { id:'grade11', label:'حادي عشر', committeeNumbers:[15,16,17] }
 ];
 const demoExams = [
-  { id:'print-g9',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأحد',subject:'الرياضيات',start:'08:00',end:'09:30',periodId:'1' },
+  { id:'print-g9',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأربعاء',subject:'الرياضيات',start:'08:00',end:'09:30',periodId:'1' },
   { id:'print-g10',stageId:'grade10',grade:'عاشر',date:printDate1,day:'الأحد',subject:'اللغة العربية',start:'10:00',end:'11:00',periodId:'1' },
   { id:'print-g11-p1',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات المتقدمة',start:'12:00',end:'13:00',periodId:'1' },
   { id:'print-g11-p2',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات الأساسية',start:'14:00',end:'15:30',periodId:'2' },
@@ -956,6 +956,8 @@ assert.ok(dayMatrixHtml.includes('x1') && dayMatrixHtml.includes('x2') && dayMat
   (dayMatrixHtml.match(/class="day-group"/g) || []).length === 1 &&
   !dayMatrixHtml.includes('<th class="day-first">'),
   'The distribution form must print one column per selected day with period marks and reserve labels in the day cell');
+assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
+  'Weekday labels must be derived from the actual date rather than stale stored weekday text');
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
 assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
   'The actual duty model must sum both committee durations in minutes');
