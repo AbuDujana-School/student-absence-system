@@ -1927,15 +1927,21 @@
       const byId = new Map(roster.map(teacher => [String(teacher.id), teacher]));
       const requiredPeriods = new Map();
       const issues = [];
-      (committees || []).filter(committee => !isGrade12CommitteeRecord(committee)).forEach(committee => {
-        const date = normalizeFloorMonitorDate(committee.date);
-        const periodId = String(committee.periodId ?? committee.periodNumber ?? committee.period ?? '').trim();
-        if (!date || !periodId) {
-          issues.push('يوجد اختبار أساسي بلا تاريخ أو فترة صالحة؛ تعذر التحقق من مراقب الدور.');
+      const coreCommittees = (committees || []).filter(committee => !isGrade12CommitteeRecord(committee));
+      // Reuse the schedule's canonical period resolver. A valid period may be
+      // identified by start time when the legacy record has no explicit ID.
+      getStandbyPeriodGroups(coreCommittees).forEach(group => {
+        const date = normalizeFloorMonitorDate(group.date);
+        const periodId = String(group.periodId || '').trim();
+        const startMin = Number(group.startMin), endMin = Number(group.endMin);
+        if (!date || !periodId || !Number.isFinite(startMin) ||
+            !Number.isFinite(endMin) || endMin <= startMin) {
+          issues.push('يوجد اختبار أساسي بلا تاريخ أو فترة زمنية صالحة؛ تعذر التحقق من مراقب الدور.');
           return;
         }
-        const key = date + '|' + periodId;
-        if (!requiredPeriods.has(key)) requiredPeriods.set(key, { date, periodId, committee });
+        requiredPeriods.set(date + '|' + periodId, {
+          date, periodId, committee: group.committees?.[0] || null
+        });
       });
       const usedTeacherDates = new Set();
       const floorAssignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
