@@ -4284,7 +4284,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه");
   expect(code).toContain("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته");
   expect(code).toContain("if (!validation.ok) return { ok: false, error:");
-  expect(code).toContain("state.lastValidation.requiresReview");
+  expect(code).toContain("validation.requiresReview");
   expect(code).toContain("String(inv.subject).includes('غير محدد')");
   expect(css).toContain("body:not(.theme-light) #allocation-policy-overview");
   expect(css).toContain(".cmd-live-day strong");
