@@ -46,48 +46,21 @@
     );
   }
 
-  function standbyPeriods(date, dayRecords, planOverride = null) {
-    const plan = planOverride || activeProposal()?.standbyPlan || state.standbyPlan || state.coreStandbyPlan || {};
-    return getStandbyPeriodGroups(dayRecords).map(group => {
-      const saved = plan.byPeriod?.[group.key];
-      return {
-        ...group,
-        teachers: Array.isArray(saved?.teachers) ? saved.teachers : [],
-        additionalTeachers: Array.isArray(saved?.additionalTeachers) ? saved.additionalTeachers : []
-      };
-    });
-  }
-
   function daySummary(date, all) {
     const list = orderedRecords(date, all || records());
-    const fullDayRecords = getActiveCommittees().filter(item => dayKey(item.date) === dayKey(date));
-    const proposal = activeProposal();
-    const activeStandbyPlan = proposal?.standbyPlan || state.standbyPlan || state.coreStandbyPlan || {};
-    const periods = standbyPeriods(date, fullDayRecords.length ? fullDayRecords : list, activeStandbyPlan);
     const requiredSeats = list.reduce((total, committee) => total + getRequiredMonitorCount(committee), 0);
-    const assignedSeats = list.reduce((n, c) => n + Number(!!c.inv1) + Number(!!c.inv2), 0);
-    const requiredStandby = periods.reduce((n, p) => n + Number(p.requiredStandby || Math.min(4, Math.ceil(p.committees.length / 7))), 0);
-    // Only the administrator's saved manual pins count as assigned standby.
-    // System-generated candidates are recommendations, never actual duties.
-    const manualStandbyCount = period => Array.isArray(state.standbyManualByPeriod?.[period.key])
-      ? new Set(state.standbyManualByPeriod[period.key].map(String)).size : 0;
-    const assignedStandby = periods.reduce((n, p) => n + manualStandbyCount(p), 0);
-    const activePlan = activeStandbyPlan;
-    const activeReleaseMap = proposal?.releaseMap || state.coreReleaseMap || {};
-    const shortages = (activePlan.shortages || []).filter(item => dayKey(item.date) === date);
+    const assignedSeats = list.reduce((n, committee) => n + Number(!!committee.inv1) + Number(!!committee.inv2), 0);
     const missingSeats = Math.max(0, requiredSeats - assignedSeats);
-    const missingStandby = periods.reduce((n, p) =>
-      n + Math.max(0, Number(p.requiredStandby || Math.min(4, Math.ceil(p.committees.length / 7))) - manualStandbyCount(p)), 0);
-    const dayValidation = ConstraintValidator.validateSchedule(list, activeReleaseMap, { enforceCoreScope: true });
+    const dayValidation = ConstraintValidator.validateSchedule(
+      list, activeProposal()?.releaseMap || state.coreReleaseMap || {}, { enforceCoreScope: true }
+    );
     const violations = Array.isArray(dayValidation?.violations) ? dayValidation.violations : [];
-    const dirty = !proposal && state.distributionDirty === true;
-    const releasePlanOk = proposal ? proposal.releasePlan?.ok === true : state.coreGradingReleasePlanOk !== false;
-    // Missing reserve seats are a visible warning, not a committee-plan blocker.
+    const dirty = !activeProposal() && state.distributionDirty === true;
+    const releasePlanOk = activeProposal()
+      ? activeProposal().releasePlan?.ok === true
+      : state.coreGradingReleasePlanOk !== false;
     const complete = !dirty && releasePlanOk && !missingSeats && violations.length === 0;
-    return {
-      date, list, periods, day: list[0]?.day || '', requiredSeats, assignedSeats, missingSeats,
-      requiredStandby, assignedStandby, missingStandby, shortages, violations, dirty, releasePlanOk, complete
-    };
+    return { date, list, day: list[0]?.day || '', requiredSeats, assignedSeats, missingSeats, violations, dirty, releasePlanOk, complete };
   }
 
   function setStatus(message, tone) {
@@ -100,8 +73,7 @@
   function renderDates() {
     const source = records();
     const dates = [...new Set(source.map(item => dayKey(item.date)).filter(Boolean))].sort();
-    const cards = byId('edm-date-list');
-    const stats = byId('edm-period-summary');
+    const cards = byId('edm-date-list'), stats = byId('edm-period-summary');
     if (!cards || !stats) return;
     if (!dates.length) {
       stats.innerHTML = '<div class="edm-kpi"><strong>0</strong><span>أيام الاختبارات</span></div>';
@@ -113,26 +85,22 @@
     const committees = days.reduce((n, item) => n + item.list.length, 0);
     const required = days.reduce((n, item) => n + item.requiredSeats, 0);
     const filled = days.reduce((n, item) => n + item.assignedSeats, 0);
-    const standby = days.reduce((n, item) => n + item.requiredStandby, 0);
     stats.innerHTML =
       '<div class="edm-kpi"><strong>' + days.length + '</strong><span>أيام الاختبارات</span></div>' +
       '<div class="edm-kpi"><strong>' + complete + '</strong><span>أيام مكتملة</span></div>' +
       '<div class="edm-kpi"><strong>' + (days.length - complete) + '</strong><span>أيام غير مكتملة</span></div>' +
       '<div class="edm-kpi"><strong>' + committees + '</strong><span>إجمالي اللجان</span></div>' +
-      '<div class="edm-kpi"><strong>' + filled + '/' + required + '</strong><span>مقاعد المراقبة</span></div>' +
-      '<div class="edm-kpi"><strong>' + standby + '</strong><span>مقاعد الاحتياط المطلوبة</span></div>';
+      '<div class="edm-kpi"><strong>' + filled + '/' + required + '</strong><span>مقاعد المراقبة</span></div>';
     cards.innerHTML = days.map(item => {
       const label = (item.day ? item.day + ' • ' : '') + dateLabel(item.date);
-      const hasStandbyWarning = item.missingStandby > 0 || item.shortages.length > 0;
-      const text = item.dirty ? 'بحاجة إلى إعادة اعتماد' : !item.complete ? 'غير مكتمل'
-        : hasStandbyWarning ? 'مكتمل • نقص احتياط' : 'مكتمل';
-      const badge = item.complete && !hasStandbyWarning ? 'edm-pill-good' : 'edm-pill-warn';
+      const text = item.dirty ? 'بحاجة إلى إعادة اعتماد' : !item.complete ? 'غير مكتمل' : 'مكتمل';
+      const badge = item.complete ? 'edm-pill-good' : 'edm-pill-warn';
       const progress = item.requiredSeats ? Math.round(item.assignedSeats / item.requiredSeats * 100) : 0;
       return '<button type="button" class="edm-date-card" data-edm-date="' + esc(item.date) + '">' +
         '<span class="edm-date-card-top"><strong>' + esc(label) + '</strong><span class="edm-pill ' + badge + '">' + text + '</span></span>' +
         '<span class="edm-date-card-metrics"><b>' + item.list.length + '</b> لجنة <i>•</i> <b>' + item.assignedSeats + '/' + item.requiredSeats + '</b> مقعد مراقبة</span>' +
         '<span class="edm-date-card-progress"><span style="width:' + progress + '%"></span></span>' +
-        '<span class="edm-date-card-bottom"><span>شاغر: ' + item.missingSeats + '</span><span>احتياط: ' + item.assignedStandby + '/' + item.requiredStandby + (hasStandbyWarning ? ' • تنبيه' : '') + '</span></span></button>';
+        '<span class="edm-date-card-bottom"><span>شاغر: ' + item.missingSeats + '</span><span>مراقبو الدور: يدوي</span></span></button>';
     }).join('');
   }
 
@@ -143,10 +111,6 @@
   function monitorDays(id, stats) {
     const days = stats.get(id)?.daysSet;
     return days instanceof Set ? days.size : 0;
-  }
-  function standbyDays(id, stats) {
-    const dates = stats.get(id)?.standbyDates;
-    return Array.isArray(dates) ? new Set(dates.map(dayKey)).size : 0;
   }
   function committeeCode(item) {
     try { return examClassCode(item.grade, item.committeeNum); }
@@ -240,62 +204,6 @@
     return '<span class="edm-pill edm-pill-warn">' +
       (required === 2 && committee.inv1 && !committee.inv2 ? 'يحتاج المراقب الثاني' : filled + '/' + required + ' مقعد') +
       '</span>';
-  }
-
-  function renderStandby(date, list) {
-    const panel = byId('edm-standby-summary');
-    if (!panel) return;
-    // Standby is a whole-school pool: include Grade 12 periods alongside
-    // Grades 9–11 even though the committee editor itself remains core-only.
-    const allDayRecords = getActiveCommittees().filter(item => dayKey(item.date) === dayKey(date));
-    const activeStandbyPlan = activeProposal()?.standbyPlan || state.standbyPlan || state.coreStandbyPlan || {};
-    const periods = standbyPeriods(date, allDayRecords.length ? allDayRecords : list, activeStandbyPlan);
-    if (!periods.length) {
-      panel.innerHTML = '<p class="edm-muted">لا توجد فترات احتياط لهذا التاريخ.</p>';
-      return;
-    }
-    const editable = canManage() && examCloudAccess?.isGeneralAdmin === true &&
-      !activeProposal() && !saving;
-    panel.innerHTML = periods.map(period => {
-      const recommendations = Array.isArray(period.teachers) ? period.teachers : [];
-      const candidates = new Map();
-      recommendations.forEach(item => candidates.set(String(item.id), item));
-      (period.additionalTeachers || []).forEach(item => candidates.set(String(item.id), item));
-      const manualIds = Array.isArray(state.standbyManualByPeriod?.[period.key])
-        ? [...new Set(state.standbyManualByPeriod[period.key].map(String))] : [];
-      const manualTeachers = manualIds.map(id => {
-        const teacher = roster().find(item => String(item.id) === id);
-        if (!candidates.has(id)) candidates.set(id, {
-          id, name: teacher?.name || id, unavailable: true
-        });
-        return teacher || { id, name: id };
-      });
-      const candidateRows = [...candidates.values()].map(item => {
-        const id = String(item.id || '');
-        return '<label class="edm-standby-choice"><input type="checkbox" data-edm-standby-teacher="true" value="' +
-          esc(id) + '"' + (manualIds.includes(id) ? ' checked' : '') +
-          (editable ? '' : ' disabled') + '><span>' + esc(item.name || id) +
-          (item.unavailable ? '<small>اختيار سابق غير متاح — أزل التحديد</small>' :
-            item.subject ? '<small>' + esc(item.subject) + '</small>' : '') + '</span></label>';
-      }).join('');
-      const names = manualTeachers.map(item => esc(item.name)).join('، ');
-      const issue = manualIds.length < Number(period.requiredStandby || Math.min(4, Math.ceil(period.committees.length / 7)));
-      const required = Number(period.requiredStandby || Math.min(4, Math.ceil(period.committees.length / 7)));
-      return '<div class="edm-standby-period" data-edm-standby-period="' + esc(period.key) + '">' +
-        '<div><strong>' + esc(period.label) + '</strong><span>الاحتياط المعتمد يدوياً: ' +
-        manualIds.length + '/' + required + (issue ? ' • لم يكتمل اعتماد المدير' : '') + '</span></div>' +
-        '<p>' + (names || 'لم يعتمد المدير أي معلم احتياط لهذه الفترة بعد') + '</p>' +
-        '<details class="edm-additional-standby"' + (editable ? ' open' : '') + '><summary>ترشيحات النظام — اختر الاحتياط يدوياً (' +
-        (period.additionalTeachers || []).length + ' مرشح متاح)</summary>' +
-        '<div class="edm-standby-choices">' +
-        (candidateRows || '<p class="edm-muted">لا يوجد معلم متاح لهذه الفترة حالياً.</p>') +
-        '</div>' +
-        '<button type="button" data-edm-standby-save="true" data-edm-standby-key="' +
-        esc(period.key) + '" data-edm-date="' + esc(date) + '"' +
-        (editable ? '' : ' disabled') + '>حفظ اختيار الاحتياط</button></details>' +
-        '<p class="edm-policy-hint">لا يُعيّن النظام الاحتياط تلقائياً. الاعتماد والحفظ بيد مدير النظام فقط، ولا يدخل المرشح في مقاعد مراقبي اللجان.</p>' +
-        '</div>';
-    }).join('');
   }
 
   function renderSeatPolicies(date, list) {
@@ -423,81 +331,6 @@
         options + '</select></label></article>';
     }).join('') +
       '<p class="edm-policy-hint">مراقب الدور تكليف يدوي مستقل عن مقاعد اللجان، ولا يوزعه النظام آلياً. يُمنع جمعه مع أي تكليف مراقبة آخر للمعلم في التاريخ نفسه مهما اختلفت الفترة.</p>';
-  }
-
-  async function saveStandbyManualAssignment(date, periodKey, selectedIds) {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
-      setStatus('اعتماد الاحتياط اليدوي متاح لمدير النظام العام فقط.', 'bad');
-      return false;
-    }
-    if (saving || activeProposal()) return false;
-    const dateValue = dayKey(date);
-    // Rebuild eligibility from the latest committee, excuse, release and floor-duty
-    // state immediately before accepting the administrator's selections.
-    recomputeDerivedState();
-    const dayRecords = getActiveCommittees().filter(item => dayKey(item.date) === dateValue);
-    const group = getStandbyPeriodGroups(dayRecords).find(item => String(item.key) === String(periodKey));
-    if (!group) {
-      setStatus('تعذر العثور على فترة الاحتياط في الجدول الحالي. حدّث اليوم ثم أعد المحاولة.', 'bad');
-      renderDetails(activeDate);
-      return false;
-    }
-    const ids = [...new Set((selectedIds || []).map(String).filter(Boolean))];
-    if (ids.length > Number(group.requiredStandby || 0)) {
-      setStatus('عدد المعلمين المختارين يتجاوز الاحتياط المطلوب لهذه الفترة.', 'bad');
-      renderDetails(activeDate);
-      return false;
-    }
-    const plan = state.standbyPlan || state.coreStandbyPlan || {};
-    const savedPeriod = plan.byPeriod?.[group.key] || {};
-    const allowed = new Set([
-      ...(savedPeriod.teachers || []).map(item => String(item.id)),
-      ...(savedPeriod.additionalTeachers || []).map(item => String(item.id))
-    ]);
-    const rosterById = new Map(roster().map(item => [String(item.id), item]));
-    const otherPeriodPins = new Set(Object.entries(state.standbyManualByPeriod || {})
-      .filter(([key]) => key !== group.key && key.startsWith(dateValue + '|'))
-      .flatMap(([, values]) => Array.isArray(values) ? values.map(String) : []));
-    for (const id of ids) {
-      if (!allowed.has(id) || !rosterById.has(id)) {
-        setStatus('أحد المختارين ليس ضمن المرشحين المؤهلين لهذه الفترة. أعد تحديث الترشيحات.', 'bad');
-        renderDetails(activeDate);
-        return false;
-      }
-      if (otherPeriodPins.has(id)) {
-        setStatus('لا يمكن اعتماد المعلم احتياطاً في فترتين من اليوم نفسه.', 'bad');
-        renderDetails(activeDate);
-        return false;
-      }
-    }
-    const previous = Array.isArray(state.standbyManualByPeriod?.[group.key])
-      ? state.standbyManualByPeriod[group.key].map(String) : [];
-    if (JSON.stringify(previous) === JSON.stringify(ids)) return true;
-
-    const snapshot = captureDutyEditSnapshot();
-    state.standbyManualByPeriod = { ...(state.standbyManualByPeriod || {}), [group.key]: ids };
-    const names = ids.map(id => rosterById.get(id)?.name || id);
-    logAudit('اعتماد احتياط يدوي', 'اعتماد ' + (names.join('، ') || 'إزالة جميع اختيارات') +
-      ' احتياطاً للفترة ' + group.label + ' يوم ' + dateValue + '.');
-    recomputeDerivedState();
-    saving = true;
-    renderDetails(activeDate);
-    setStatus('جارٍ حفظ اختيار الاحتياط يدوياً...', 'busy');
-    try {
-      const saved = await persistDutyEditAtomically(snapshot);
-      if (saved) {
-        renderDates();
-        renderDetails(activeDate);
-        setStatus('تم حفظ اختيار الاحتياط اليدوي سحابياً.', 'good');
-        showToast('تم اعتماد اختيار الاحتياط يدوياً وحفظه.', 'success');
-      } else {
-        renderDetails(activeDate);
-      }
-      return saved;
-    } finally {
-      saving = false;
-      if (activeDate) renderDetails(activeDate);
-    }
   }
 
   async function saveFloorMonitorAssignment(date, periodId, teacherId, remove = false) {
@@ -677,7 +510,6 @@
     if (subtitle) subtitle.textContent =
       (summary.day ? summary.day + ' • ' : '') + summary.list.length + ' لجنة • ' +
       summary.assignedSeats + '/' + summary.requiredSeats + ' مقعد مراقبة معبأ • ' + summary.missingSeats + ' مقعد شاغر';
-    renderStandby(date, list);
     renderSeatPolicies(date, list);
     renderFloorMonitorAssignments(date, list);
     if (!body) return;
@@ -692,11 +524,9 @@
         '</bdi></strong><small>' + esc(item.committeeLabel || '') + '</small>' + lockLabel + '</td>' +
         '<td><strong>' + esc(item.subject || '') + '</strong><small>' + esc(item.start || '') + ' – ' + esc(item.end || '') + '</small></td>' +
         '<td>' + first + '</td><td class="edm-number">' + (item.inv1 ? monitorDays(item.inv1.id, stats) : '—') +
-        '</td><td class="edm-number">' + (item.inv1 ? standbyDays(item.inv1.id, stats) : '—') + '</td>' +
         '<td>' + second + '</td><td class="edm-number">' + (item.inv2 ? monitorDays(item.inv2.id, stats) : '—') +
-        '</td><td class="edm-number">' + (item.inv2 ? standbyDays(item.inv2.id, stats) : '—') +
         '</td><td>' + pill(item, summary) + '</td></tr>';
-    }).join('') || '<tr><td colspan="9" class="edm-empty">لا توجد لجان مسجلة لهذا التاريخ.</td></tr>';
+    }).join('') || '<tr><td colspan="7" class="edm-empty">لا توجد لجان مسجلة لهذا التاريخ.</td></tr>';
   }
 
   function showDate(date) {
@@ -1259,25 +1089,15 @@
       recomputeDerivedState();
       renderAll();
       renderManager();
-      const shortage = state.coreStandbyPlan?.shortages?.[0];
-      const remainingVacancies = state.lastValidation?.missingSecondSeats || [];
+        const remainingVacancies = state.lastValidation?.missingSecondSeats || [];
       if (!state.distributionDirty && remainingVacancies.length) {
         const warning = 'حُفظ التعديل اليدوي دون إعادة توزيع بقية اللجان. بقي ' +
           remainingVacancies.length + ' لجنة تحتاج استكمال المراقب الثاني؛ الطباعة متاحة مع إظهار المقعد غير المستكمل.';
         setStatus(warning, 'warn');
         showToast(warning, 'warning');
-      } else if (!state.distributionDirty && shortage) {
-        const warning = 'تم اعتماد التوزيع اليدوي وحفظه سحابياً بعد اكتمال اللجان؛ بقي نقص احتياط ' +
-          shortage.label + ' يوم ' + dateLabel(shortage.date) +
-          '. النقص لا يلغي الاعتماد ولا يمنع استكمال مقاعد اللجان أو الطباعة.';
-        setStatus(warning, 'warn');
-        showToast('اعتمد التوزيع اليدوي وحُفظ سحابياً. تنبيه: نقص الاحتياط ظاهر للمراجعة ويمكن استكماله يدوياً.', 'warning');
       } else if (!state.distributionDirty) {
         setStatus('تم اعتماد التوزيع اليدوي وحفظه سحابياً بعد اكتمال اللجان.', 'good');
         showToast('تم اعتماد التوزيع اليدوي وحفظه سحابياً. لم تُشغّل خوارزمية التوزيع الآلي.', 'success');
-      } else if (shortage) {
-        setStatus('تم حفظ التعديل يدوياً؛ بقي نقص احتياط ' + shortage.label + ' يوم ' + dateLabel(shortage.date) + '. لا يمنع ذلك استكمال مقاعد اللجان.', 'warn');
-        showToast('حُفظ تعيين المراقب. نقص الاحتياط ظاهر للمراجعة ولا يمنع استكمال اللجان.', 'warning');
       } else {
         setStatus('تم حفظ التعديل يدوياً. أكمل مقعدي جميع اللجان لاعتماد الخطة.', 'good');
         showToast('تم حفظ تعديل المراقبة بنجاح.', 'success');
@@ -1323,7 +1143,7 @@
       showToast(reason, 'error');
       return;
     }
-    setStatus('اكتمل المقترح. راجع توزيع اللجان والاحتياط والتفريغ ثم اضغط اعتماد المقترح.', 'good');
+    setStatus('اكتمل المقترح. راجع توزيع اللجان والتفريغ ثم اضغط اعتماد المقترح.', 'good');
     showToast('تم إنشاء المعاينة فقط؛ لم تُحفظ أي تكليفات.', 'success');
   }
 
@@ -1338,7 +1158,7 @@
     openConfirmModal(
       'اعتماد توزيع الاختبارات وحفظه',
       'سيتم حفظ ' + proposal.committees.length +
-      ' لجنة مع مراقبيها والاحتياط الأساسي والإضافي بعد فحص التخصصات والتفريغ والعدالة. هل تؤكد الاعتماد؟',
+      ' لجنة مع مراقبيها بعد فحص التخصصات والتفريغ والعدالة. هل تؤكد الاعتماد؟',
       async () => {
         saving = true;
         renderManager();
@@ -1408,19 +1228,6 @@
     byId('edm-back-dates')?.addEventListener('click', showDates);
     byId('edm-auto-run')?.addEventListener('click', runAutoAllocation);
     root()?.addEventListener('click', event => {
-      const standbySave = event.target.closest('[data-edm-standby-save]');
-      if (standbySave) {
-        event.preventDefault();
-        const period = standbySave.closest('[data-edm-standby-period]');
-        const selectedIds = [...(period?.querySelectorAll('[data-edm-standby-teacher]:checked') || [])]
-          .map(input => String(input.value || ''));
-        saveStandbyManualAssignment(
-          dayKey(standbySave.dataset.edmDate),
-          String(standbySave.dataset.edmStandbyKey || ''),
-          selectedIds
-        );
-        return;
-      }
       const externalAction = event.target.closest('[data-edm-external-add], [data-edm-external-edit], [data-edm-external-remove]');
       if (externalAction) {
         event.preventDefault();
