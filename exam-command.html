@@ -3509,7 +3509,7 @@
             ConstraintValidator.isGradingReleaseDay(teacher, grade12Committee.date, state.releaseMap) ||
             ConstraintValidator.isFloorMonitorConflict(teacher, grade12Committee) ||
             isTeacherPinnedAsStandbyOnDate(teacher.id, grade12Committee.date) ||
-            hasFloorDutyOnPaidDate(teacher.id, c.date)) continue;
+            hasFloorDutyOnPaidDate(teacher.id, grade12Committee.date)) continue;
 
         const coreSlots = (coreStat.slots || [])
           .filter(slot => !isGrade12CommitteeRecord(slot))
