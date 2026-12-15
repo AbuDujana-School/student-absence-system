@@ -3164,9 +3164,9 @@ body.theme-light button#btn-back-school#btn-back-school {
    Presentation-only overrides; existing behavior and print rules retained.
    ============================================================ */
 :root{
-  --exam-g9:#0D9488;--exam-g9-soft:#14B8A6;
-  --exam-g10:#2563EB;--exam-g10-soft:#3B82F6;
-  --exam-g11:#7C3AED;--exam-g11-soft:#8B5CF6;
+  --exam-g9:#1D4ED8;--exam-g9-soft:#60A5FA;
+  --exam-g10:#047857;--exam-g10-soft:#34D399;
+  --exam-g11:#B45309;--exam-g11-soft:#FBBF24;
   --exam-g12:#1D4ED8;--exam-g12-soft:#60A5FA;
   --exam-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Arabic",Tahoma,Arial,sans-serif;
 }
