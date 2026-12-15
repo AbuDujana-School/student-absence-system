@@ -300,8 +300,8 @@
         var subject = esc(x.subject);
         if (x.stageId === 'grade11' && x.classes.length) subject += ' (' + esc(classes) + ')';
         return '<tr><td class="op-date">' + esc(x.day) + '<bdi dir="ltr">' + esc(displayDate(x.date)) + '</bdi></td>' +
-          '<td>' + esc(x.grade) + '</td><td>' + committees + '</td><td class="op-classes">' + esc(classes) +
-          '</td><td class="op-subject">' + subject + (x.room ? '<small>' + esc(x.room) + '</small>' : '') +
+          '<td class="op-grade">' + esc(x.grade) + (classes ? '<small>' + esc(classes) + '</small>' : '') +
+          '</td><td>' + committees + '</td><td class="op-subject">' + subject + (x.room ? '<small>' + esc(x.room) + '</small>' : '') +
           '</td><td class="op-time"><bdi dir="ltr">' + esc(x.start) + '</bdi>' +
           ((x.start || x.end) ? ' - ' : '') + '<bdi dir="ltr">' + esc(x.end) + '</bdi></td></tr>';
       }).join('');
@@ -778,7 +778,7 @@
       '#'+ROOT_ID+' .op-header p,#'+ROOT_ID+' .om-header p,#'+ROOT_ID+' .os-header p{text-align:center;font-size:8.5pt;margin-top:1mm;}',
       '#'+ROOT_ID+' .op-meta,#'+ROOT_ID+' .om-meta,#'+ROOT_ID+' .os-date{display:flex;flex-direction:column;text-align:left;font-size:8pt;gap:1mm;}',
       '#'+ROOT_ID+' .op-table td{height:9mm;}#'+ROOT_ID+' .op-date{text-align:center;}#'+ROOT_ID+' .op-date bdi{display:block;}',
-      '#'+ROOT_ID+' .op-classes{text-align:center;direction:ltr;unicode-bidi:isolate;}#'+ROOT_ID+' .op-subject{font-weight:700;}',
+      '#'+ROOT_ID+' .op-grade{text-align:center;font-weight:700;}#'+ROOT_ID+' .op-grade small{display:block;font-size:7.5pt;font-weight:400;direction:ltr;unicode-bidi:isolate;}#'+ROOT_ID+' .op-subject{font-weight:700;}',
       '#'+ROOT_ID+' .op-time{text-align:center;white-space:nowrap;}#'+ROOT_ID+' .op-footer,#'+ROOT_ID+' .om-footer,#'+ROOT_ID+' .os-footer{display:flex;justify-content:space-between;border-top:.5pt solid #555;margin-top:2mm;padding-top:1.5mm;font-size:7.5pt;}',
       '#'+ROOT_ID+' .om-legend{display:flex;justify-content:center;gap:7mm;font-size:8pt;margin:1.5mm 0 2mm;}',
       '#'+ROOT_ID+' .om-table{table-layout:fixed;width:100%;}#'+ROOT_ID+' .om-table th,#'+ROOT_ID+' .om-table td{padding:.45mm .18mm;text-align:center;font-size:8pt;height:6.2mm;line-height:1.05;overflow-wrap:anywhere;border:.35pt solid #222;}',
@@ -828,7 +828,7 @@
     document.body.appendChild(node); document.body.classList.add('exam-official-print-mode');
     var style = document.getElementById(STYLE_ID);
     if (!style) { style = document.createElement('style'); style.id = STYLE_ID; document.head.appendChild(style); }
-    var landscape = ['matrix','hours','summary'].includes(kind);
+    var landscape = ['timetable','matrix','signature','hours','summary'].includes(kind);
     var pageMargin = kind === 'matrix' ? '3mm' : (landscape ? '4mm' : '8mm');
     style.textContent = '@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+
       pageMargin+';}}'+printCss();
@@ -862,7 +862,7 @@
     }
     var previous = document.getElementById('official-print-preview-dialog');
     if (previous) previous.remove();
-    var landscape = ['matrix','hours','summary'].includes(kind);
+    var landscape = ['timetable','matrix','signature','hours','summary'].includes(kind);
     var pageWidth = landscape ? '297mm' : '210mm';
     var pageHeight = landscape ? '210mm' : '297mm';
     var margin = kind === 'matrix' ? '3mm' : (landscape ? '4mm' : '8mm');
