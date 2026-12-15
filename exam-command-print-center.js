@@ -845,7 +845,7 @@
       if (!dates.includes(date)) return;
       var periodId = val(assignment.periodId);
       var periodRecords = activeRecords(date).filter(function (record) {
-        return record.date === date && val(record.periodId) === periodId;
+        return record.date === date && getExamPeriodId(record) === periodId;
       });
       var hasCore = periodRecords.some(function (record) {
         return ['grade9','grade10','grade11'].includes(record.stageId);
