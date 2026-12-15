@@ -62,6 +62,14 @@ assert.match(html, /function examClassCodeMarkup\(grade, committeeNum\)[\s\S]*?e
 assert.match(html, /--exam-g9:#1D4ED8;--exam-g9-soft:#60A5FA;/, 'Grade 9 must use the requested sapphire identity');
 assert.match(html, /--exam-g10:#047857;--exam-g10-soft:#34D399;/, 'Grade 10 must use the requested emerald identity');
 assert.match(html, /--exam-g11:#B45309;--exam-g11-soft:#FBBF24;/, 'Grade 11 must use the requested amber/bronze identity');
+assert.match(html, /--exam-g12:#0B192C;--exam-g12-soft:#FBBF24;/, 'Grade 12 must use the requested navy and gold identity');
+assert.match(html, /\/\* Final palette enforcement: remove legacy purple grade-11 overrides in every exam surface\. \*\//,
+  'The final grade palette override must be present after all legacy CSS rules');
+assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade11"\]\{[^}]*linear-gradient\(145deg,#78350F 0%,#251B12 100%\)!important/,
+  'The final dark Grade 11 home card must be bronze, not violet');
+assert.match(html, /html\.exam-committees-viewer body:not\(\.theme-light\) #exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade11"\]\{background:linear-gradient\(145deg,#3F2A17,#211B13\)!important;border-color:#D97706!important\}/,
+  'The final dark Grade 11 viewer cards must be bronze, not violet');
+
 
 const viewerCardStart = html.indexOf('function renderExamViewerCommitteeCard(item, gradeTone)');
 const viewerCardEnd = html.indexOf('function renderExamViewer()', viewerCardStart);
