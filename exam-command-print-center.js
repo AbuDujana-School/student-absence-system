@@ -349,7 +349,7 @@
 
   function matrixModel(dateFilter) {
     var records = activeRecords(dateFilter).filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
-    var maps = mapsForRoster(true), assignments = assignmentMap(), dates = uniqueDates(records);
+    var maps = mapsForRoster(false), assignments = assignmentMap(), dates = uniqueDates(records);
     var duties = new Map();
     function add(person, record, mark) {
       var key = personKey(person);
@@ -503,11 +503,11 @@
       var lastPage = page === pages.length - 1;
       var reserve = lastPage ? reserveTableHtml(model.standby) : '';
       var approvals = lastPage ? approvalHtml() : '';
-      return '<section class="os-page"><header class="os-header">' +
-        '<div class="os-header-right">سلطنة عُمان<br>وزارة التربية والتعليم<br>' + esc(SCHOOL) + '</div>' +
-        '<div class="os-header-center"><h1>' + esc(title) + '</h1><p>اليوم: ' +
+      return '<section class="os-page"><header class="official-header">' +
+        '<div class="header-right">سلطنة عُمان<br>وزارة التربية والتعليم<br>' + esc(SCHOOL) + '</div>' +
+        '<div class="header-center"><h1>' + esc(title) + '</h1><p>اليوم: ' +
         esc(model.day) + ' | التاريخ: ' + esc(displayDate(date)) + '</p></div>' +
-        '<div class="os-header-left">' + esc(termLabel()) + '</div></header>' +
+        '<div class="header-left">' + esc(termLabel()) + '</div></header>' +
         '<table class="os-table"><thead><tr><th>رقم اللجنة</th><th>الصف</th><th>المادة</th>' +
         '<th>أسماء المراقبين</th><th>التوقيع</th></tr></thead><tbody>' + body +
         '</tbody></table>' + reserve + approvals +
@@ -907,8 +907,29 @@
   function cloudIsSynced() {
     return !examCloudPendingPayload && !examCloudSaving && !examCloudConflict && !examCloudLastError;
   }
-  function checkMatrixGate() {
-    // Printing is intentionally unconditional, including incomplete reserve coverage.
+  function checkMatrixGate(records) {
+    var assignments = assignmentMap(), unresolved = [];
+    (Array.isArray(records) ? records : activeRecords()).forEach(function (record) {
+      if (!record || record.stageId !== 'grade11') return;
+      var saved = assignments.get(record.uid);
+      if (!saved) return;
+      var hasAssignedTeacher = ['inv1','inv2'].some(function (slot) {
+        return !!(saved[slot] || saved[slot + 'Id'] || saved[slot + 'Name']);
+      });
+      if (!hasAssignedTeacher) return;
+      var periodRecord = Object.assign({},record,{
+        periodId:val(record.periodId || saved.periodId || saved.periodNumber || saved.period)
+      });
+      var number = periodNumber(periodRecord);
+      if (number !== 1 && number !== 2) {
+        unresolved.push((record.date || '') + ' — لجنة ' + val(record.committeeNum));
+      }
+    });
+    if (unresolved.length) {
+      notify('تعذر طباعة كشف التوزيع بدقة: توجد تكليفات للصف الحادي عشر دون رمز فترة أولى/ثانية محفوظ. أكمل الفترة في إدارة جدول الاختبارات. أمثلة: ' +
+        unresolved.slice(0,5).join('؛ '));
+      return false;
+    }
     return true;
   }
 
