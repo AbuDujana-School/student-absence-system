@@ -20,6 +20,35 @@ const AllocationEngine = {
     return step.value;
   },
   *runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode) {
+    // A teacher ID is the identity key throughout allocation, reporting and
+    // reserve eligibility. Collapse duplicate directory rows before computing
+    // capacity or fairness so a repeated ID cannot inflate the roster denominator.
+    const rosterById = new Map();
+    (Array.isArray(allTeachers) ? allTeachers : []).forEach(teacher => {
+      const id = String(teacher?.id || '').trim();
+      if (!id) return;
+      const current = rosterById.get(id);
+      if (!current) {
+        rosterById.set(id, { ...teacher, id });
+        return;
+      }
+      current.excludedDates = [...new Set([
+        ...(Array.isArray(current.excludedDates) ? current.excludedDates : []),
+        ...(Array.isArray(teacher.excludedDates) ? teacher.excludedDates : [])
+      ])];
+      if (current.nat && teacher.nat && current.nat !== teacher.nat) {
+        current.nat = 'غير محدد';
+        current.nationalityNeedsReview = true;
+      }
+      if (String(current.subject || '') !== String(teacher.subject || '') ||
+          String(current.directoryGroup || '') !== String(teacher.directoryGroup || '')) {
+        current.subject = 'غير محدد (يلزم تحديد التخصص)';
+        current.directoryGroup = 'unclassified';
+        current.classificationNeedsReview = true;
+      }
+      current.duplicateDirectoryId = true;
+    });
+    allTeachers = [...rosterById.values()];
     const committees = baseCommittees.map(c => ({ ...c, inv1: null, inv2: null }));
     // Refresh active period keys before evaluating eligibility so explicit manual
     // standby pins are honored by initial allocation and every fairness pass.
