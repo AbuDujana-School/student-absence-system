@@ -469,9 +469,12 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
     String(a.id).localeCompare(String(b.id));
   const periodStates = groups.map(group => {
     const assignedIds = assignedByDate.get(group.date) || new Set();
+    // Monitoring is a whole-school pool across Grades 9–12. Stage metadata
+    // is used for grading-release planning only; it must never exclude a teacher
+    // from standby merely because their directory record is associated with
+    // Grade 12 (or another stage).
     const eligible = [...teacherById.values()].filter(t =>
       !assignedIds.has(String(t.id)) &&
-      group.stageIds.some(stageId => teacherServesReleaseStage(t, stageId)) &&
       !ConstraintValidator.isExcused(t, group.date) &&
       !isCoreTeacherUnavailableOnDate(t, group.date) &&
       !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
