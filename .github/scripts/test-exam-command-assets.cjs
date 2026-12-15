@@ -29,7 +29,7 @@ const examControlIntegration = fs.readFileSync('exam-control-integration.js', 'u
 const homeHtml = fs.readFileSync('index.html', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 
-const stylesheetHref = './exam-command.css?v=20261214-timeline-committee-count-1';
+const stylesheetHref = './exam-command.css?v=20261215-header-tablet-wrap-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261215-grade12-single-duty-1';
