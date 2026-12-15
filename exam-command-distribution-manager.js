@@ -259,7 +259,7 @@
       return 'المعلم مكلف فعلياً بمراقبة الصف الثاني عشر في اليوم نفسه.';
     }
     if (ConstraintValidator.isExcused(teacher, dateValue)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
-    if (ConstraintValidator.isGradingReleaseDay(teacher, dateValue, state.releaseMap || {})) {
+    if (ConstraintValidator.isGradingReleaseDay(teacher, dateValue, activeProposal()?.releaseMap || state.coreReleaseMap || state.releaseMap || {})) {
       return 'المعلم مفرغ لتصحيح مادته في هذا اليوم.';
     }
 
