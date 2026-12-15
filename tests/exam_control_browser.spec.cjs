@@ -1248,7 +1248,7 @@ test("automatic distribution is blocked until every active period has an assigne
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
-test.skip("floor monitor assignments persist separately, preserve core seats, and appear in official print models", async ({ page }) => {
+test("floor monitor assignments persist separately, preserve core seats, and appear in official print models", async ({ page }) => {
   const payload = buildDutySwapFixture();
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -2829,7 +2829,7 @@ test("schedule manager shows all four exam grades and saves a new exam without d
 });
 
 
-test.skip("core default factories preserve Grade 11 setup and sample teacher records without mutating state", async ({ page }) => {
+test("core default factories preserve Grade 11 setup and sample teacher records without mutating state", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -6966,7 +6966,7 @@ test("automatic allocation stays preview-only until system administrator approva
   expect(approved.version).toBe(1);
 });
 
-test.skip("Grade 12 monitor replacement accepts eligible Grade 12 staff but preserves the one-duty limit", async ({ page }) => {
+test("Grade 12 monitor replacement accepts eligible Grade 12 staff but preserves the one-duty limit", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
@@ -7365,7 +7365,7 @@ test("browser payload schema version matches the exam-control Edge Function cont
   expect(payloadValidator).toContain('stage.committeeNumbers.length === 0');
 });
 
-test.skip("revision conflict recovery preserves the newest local edit made while the cloud save is in flight", async ({ page }) => {
+test("revision conflict recovery preserves the newest local edit made while the cloud save is in flight", async ({ page }) => {
   // Use a complete, valid v6 fixture so boot tests the in-flight save path,
   // not the intentional incomplete-payload rejection guard.
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
@@ -7416,7 +7416,7 @@ test.skip("revision conflict recovery preserves the newest local edit made while
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
 });
 
-test.skip("revision conflict preserves a downloadable local recovery snapshot and never retries over cloud", async ({ page }) => {
+test("revision conflict preserves a downloadable local recovery snapshot and never retries over cloud", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", saveStatus: 409 });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -7907,7 +7907,7 @@ test("failed backup import leaves the current teacher directory unchanged", asyn
   expect(teachersAfterFailedImport).toEqual({ omani: [], expat: [] });
 });
 
-test.skip("legacy v5 backup import preserves current assignments and distribution timestamp", async ({ page }) => {
+test("legacy v5 backup import preserves current assignments and distribution timestamp", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
@@ -7996,7 +7996,7 @@ test("malformed nested backup collections are rejected before changing exam stat
 });
 
 
-test.skip("Exam Control date utilities preserve Oman-local dates and strict time parsing", async ({ page }) => {
+test("Exam Control date utilities preserve Oman-local dates and strict time parsing", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const values = await page.evaluate(() => {
@@ -8111,7 +8111,7 @@ test("Grade 12 committees appear in the daily timeline on 29 December by stable 
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeModal);
 });
 
-test.skip("committees viewer hosts the daily timeline, displays only scheduled dates and preserves all exam data", async ({ page }) => {
+test("committees viewer hosts the daily timeline, displays only scheduled dates and preserves all exam data", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-12T06:00:00.000Z") }); // 10:00 in Muscat
   await page.addInitScript(() => {
     HTMLInputElement.prototype.showPicker = function () {
