@@ -581,7 +581,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureHasNoExamTimes).toBe(true);
   expect(result.signatureHasGrade12Separate).toBe(true);
   expect(result.signatureHasSchool).toBe(true);
-  expect(result.signatureHasApproval).toBe(false);
+  expect(result.signatureHasApproval).toBe(true);
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixHasTeachers).toBe(true);
   expect(result.matrixExcludesGrade12DedicatedTeacher).toBe(true);
