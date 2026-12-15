@@ -359,7 +359,7 @@ function getExamPeriodLabel(record) {
   return start && end ? 'الفترة ' + start + '–' + end : (start ? 'الفترة ' + start : 'الفترة');
 }
 
-function getStandbyPeriodGroups(committees) {
+function getExamPeriodGroups(committees) {
   const groups = new Map();
   (committees || []).forEach(c => {
     const key = getExamPeriodKey(c);
