@@ -391,16 +391,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [31], sortOrder: 12, tone: "grade12" }
     ],
     examSchedule: [
-      { id: "official-g9-paper", stageId: "grade9", grade: "تاسع", day: "الاثنين", date: "2036/01/07",
+      { id: "official-g9-paper", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
         start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5, periodId: "1",
         subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
-      { id: "official-g11-math", stageId: "grade11", grade: "حادي عشر", day: "الاثنين", date: "2036/01/07",
+      { id: "official-g11-math", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2026/12/20",
         start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
         subject: "الرياضيات", trackOptions: ["الرياضيات المتقدمة"], subjKeys: ["الرياضيات"] },
-      { id: "official-g11-second", stageId: "grade11", grade: "حادي عشر", day: "الاثنين", date: "2036/01/07",
+      { id: "official-g11-second", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2026/12/20",
         start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
         subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"] },
-      { id: "official-g12-paper", stageId: "grade12", grade: "ثاني عشر", day: "الاثنين", date: "2036/01/07",
+      { id: "official-g12-paper", stageId: "grade12", grade: "ثاني عشر", day: "الأحد", date: "2026/12/20",
         start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
         subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] }
     ],
@@ -443,8 +443,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   const result = await page.evaluate(() => {
     state.coreStandbyPlan = {
       byPeriod: {
-        "2036/01/07|1": {
-          date: "2036/01/07", periodId: "1", label: "الفترة الأولى",
+        "2026/12/20|1": {
+          date: "2026/12/20", periodId: "1", label: "الفترة الأولى",
           stageIds: ["grade9", "grade11"],
           teachers: [{ id: "official-print-5", name: "معلم احتياط" }],
           stageAssignments: [{ stageId: "grade9", teacher: { id: "official-print-5", name: "معلم احتياط" } }]
@@ -453,8 +453,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     };
     state.standbyPlan = {
       byPeriod: {
-        "2036/01/07|1": {
-          date: "2036/01/07", periodId: "1", label: "الفترة الأولى",
+        "2026/12/20|1": {
+          date: "2026/12/20", periodId: "1", label: "الفترة الأولى",
           stageIds: ["grade9", "grade11", "grade12"],
           teachers: [
             { id: "official-print-1", name: "معلم اختبار أول" },
@@ -471,8 +471,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const timetable = ExamOfficialPrintCenter.timetableHtml();
     const matrixModel = ExamOfficialPrintCenter.matrixModel();
     const matrix = ExamOfficialPrintCenter.matrixHtml();
-    const grade12Signature = ExamOfficialPrintCenter.signatureModel("2036/01/07", "grade12");
-    const signature = ExamOfficialPrintCenter.signatureHtml("2036/01/07");
+    const grade12Signature = ExamOfficialPrintCenter.signatureModel("2026/12/20", "grade12");
+    const signature = ExamOfficialPrintCenter.signatureHtml("2026/12/20");
     const hoursCore = ExamOfficialPrintCenter.hoursModel("core");
     const hoursGrade12 = ExamOfficialPrintCenter.hoursModel("grade12");
     const hours = ExamOfficialPrintCenter.hoursHtml();
@@ -501,7 +501,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       subjects: timetableModel.map(row => row.subject),
       uniformMathSubjects,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
-      coreStandby: matrixModel.duties.get("id:official-print-5|2036/01/07")?.standby === true,
+      coreStandby: matrixModel.duties.get("id:official-print-5|2026/12/20")?.standby === true,
       grade12StandbyNames: grade12Signature.standby.map(item => item.name),
       timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
       timetableHasBasic: timetable.includes("الرياضيات الأساسية"),
@@ -516,9 +516,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
       matrixExcludesGrade12DedicatedTeacher: !matrix.includes("معلم ثاني عشر حصري"),
       matrixHasSecondPeriod: matrix.includes("x2"),
-      hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2036/01/07")?.totalMinutes,
-      hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2036/01/07")?.totalMinutes,
-      hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2036/01/07")?.totalMinutes,
+      hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2026/12/20")?.totalMinutes,
+      hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2026/12/20")?.totalMinutes,
+      hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2026/12/20")?.totalMinutes,
       hoursRosterCount: hoursCore.roster.length,
       hoursRosterIncludesGrade12Teacher: hoursCore.roster.some(teacher => teacher.id === "official-print-12-only"),
       hoursShowsActualDuration: hours.includes("03:30") && hours.includes("02:00"),
