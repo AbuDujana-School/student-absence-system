@@ -64,14 +64,19 @@ function validFloorMonitorAssignments(
     scheduledPeriods.add(String(exam.date) + "|" + String(periodValue));
   }
   const seen = new Set<string>();
+  const seenTeacherDays = new Set<string>();
   return value.every(item => {
     if (!isPlainObject(item) || !validCalendarDate(item.date) ||
         typeof item.periodId !== "string" || !item.periodId.trim() || item.periodId.length > 64 ||
         typeof item.teacherId !== "string" || !rosterIds.has(item.teacherId)) return false;
     if (!scheduledPeriods.has(item.date + "|" + item.periodId)) return false;
     const key = item.date + "|" + item.periodId + "|" + item.teacherId;
-    if (seen.has(key)) return false;
+    const teacherDay = item.date + "|" + item.teacherId;
+    // A teacher may have only one monitoring duty per calendar day, even when
+    // the schedule contains multiple periods. Enforce this at the server boundary.
+    if (seen.has(key) || seenTeacherDays.has(teacherDay)) return false;
     seen.add(key);
+    seenTeacherDays.add(teacherDay);
     return true;
   });
 }
