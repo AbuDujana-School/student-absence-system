@@ -363,6 +363,23 @@
         add(person,committee,mark);
       });
     });
+    // Only the explicitly persisted 9–11 standby plan may populate the
+    // matrix reserve marker. The combined/legacy reserve pool is not a duty cell.
+    if (state.coreStandbyPlan && state.coreStandbyPlan.byPeriod) {
+      dates.forEach(function (date) {
+        comprehensiveStandby(date,'core',records.filter(function (record) {
+          return record.date === date;
+        })).forEach(function (entry) {
+          var person = maps.byId.get(String(entry.id || '')) ||
+            maps.byName.get(String(entry.name || '').replace(/\\s+/g,' '));
+          if (!person) return;
+          ensureRosterPerson(person);
+          var key = personKey(person) + '|' + date;
+          if (!duties.has(key)) duties.set(key,{grade9:false,grade10:false,grade11:new Set(),standby:false,floorMonitor:false});
+          duties.get(key).standby = true;
+        });
+      });
+    }
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function (assignment) {
       var date = dateKey(assignment && assignment.date);
       if (!dates.includes(date)) return;
@@ -565,10 +582,10 @@
 
   function comprehensiveStandby(date, scope, rows) {
     var plan = scope === 'core'
-      ? (state.coreStandbyPlan || state.standbyPlan || {})
+      ? (state.coreStandbyPlan || {})
       : (state.standbyPlan || {});
     var source = plan.byPeriod && typeof plan.byPeriod === 'object'
-      ? plan.byPeriod : (state.standbyByPeriod || {});
+      ? plan.byPeriod : (scope === 'core' ? {} : (state.standbyByPeriod || {}));
     var wanted = scope === 'core'
       ? ['grade9','grade10','grade11'] : ['grade12'];
     var assigned = new Set();
