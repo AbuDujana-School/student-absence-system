@@ -2007,8 +2007,9 @@
         return { ok: false, reason: 'no_core_committees' };
       }
 
-      // Grade 12 remains a separate paid assignment track. Its dedicated staff
-      // are excluded unless the General Admin explicitly enables shared resources.
+      // Grade 12 remains a separate paid accounting track, not a separate teacher pool.
+      // Every registered school teacher can supervise Grades 9–12; an actual duty on
+      // the same date prevents any second monitoring assignment.
       const teacherDirectory = [...state.teachers.omani, ...state.teachers.expat];
       const allTeachers = getCoreDistributionTeacherRoster(teacherDirectory);
       const totalCount = allTeachers.length;
@@ -3511,11 +3512,13 @@
     }
 
     // Shared helper: visible to both the plan builder and its final atomic recheck.
-    const hasFloorDutyOnPaidDate = (teacherId, date) =>
-      (state.floorMonitorAssignments || []).some(item =>
+    const hasFloorDutyOnPaidDate = (teacherId, date) => {
+      const targetDate = normalizeExamDutyDate(date);
+      return !!targetDate && (state.floorMonitorAssignments || []).some(item =>
         String(item.teacherId || '') === String(teacherId) &&
-        String(item.date || '') === String(date || '')
+        normalizeExamDutyDate(item.date) === targetDate
       );
+    };
 
     // Atomic Single-Committee Auto-Assign.
     function buildGrade12RebalancePlan(grade12Committee, requiredSeats) {
@@ -3555,7 +3558,7 @@
             if (reservedTeacherIds.has(replacementId) || replacementId === String(teacher.id)) return false;
             // A replacement must remain free on the paid Grade 12 date too.
             const alreadyWorkingOnPaidDate = (state.assignments || []).some(other =>
-              String(other.date || '') === String(grade12Committee.date || '') &&
+              normalizeExamDutyDate(other.date) === normalizeExamDutyDate(grade12Committee.date) &&
               (String(other.inv1?.id || '') === replacementId ||
                 String(other.inv2?.id || '') === replacementId)
             );
@@ -3605,13 +3608,13 @@
           .filter(slot => !isGrade12CommitteeRecord(slot))
           .slice();
         const samePaidDateSlots = coreSlots.filter(slot =>
-          String(slot.date || '') === String(grade12Committee.date || '')
+          normalizeExamDutyDate(slot.date) === normalizeExamDutyDate(grade12Committee.date)
         );
         // If the teacher currently has a core duty on the Grade 12 date, that
         // exact seat must be backfilled first. They cannot keep it and monitor 12.
         if (samePaidDateSlots.length > 1) continue;
         const otherSlots = coreSlots
-          .filter(slot => String(slot.date || '') !== String(grade12Committee.date || ''))
+          .filter(slot => normalizeExamDutyDate(slot.date) !== normalizeExamDutyDate(grade12Committee.date))
           .sort((a,b) =>
             Math.abs((Number(a.hours) || 0) - requiredHours) -
               Math.abs((Number(b.hours) || 0) - requiredHours) ||
@@ -3735,7 +3738,7 @@
               partner
             );
             const replacementOnPaidDate = (state.assignments || []).some(item =>
-              String(item.date || '') === String(c.date || '') &&
+              normalizeExamDutyDate(item.date) === normalizeExamDutyDate(c.date) &&
               (String(item.inv1?.id || '') === String(transfer.replacement.id) ||
                 String(item.inv2?.id || '') === String(transfer.replacement.id))
             );
