@@ -298,7 +298,13 @@
     if (ConstraintValidator.isGradingReleaseDay(teacher, dateValue, activeProposal()?.releaseMap || state.coreReleaseMap || state.releaseMap || {})) {
       return 'المعلم مفرغ لتصحيح مادته في هذا اليوم.';
     }
-    const periodSubjects = (dayRecords || [])
+    const activeDayRecords = getActiveCommittees().filter(record =>
+      dayKey(record.date) === dateValue &&
+      getExamPeriodId(record) === String(periodId || '') &&
+      Number(record.startMin) === startMin &&
+      Number(record.endMin) === endMin
+    );
+    const periodSubjects = (activeDayRecords.length ? activeDayRecords : (dayRecords || []))
       .filter(record => dayKey(record.date) === dateValue &&
         Number(record.startMin) === startMin && Number(record.endMin) === endMin)
       .flatMap(record => Array.isArray(record.subjKeys) && record.subjKeys.length
@@ -320,9 +326,13 @@
     if (coreConflict) {
       return 'ممنوع جمع مراقبة اللجنة ومراقب الدور للمعلم في اليوم نفسه، حتى لو اختلفت الفترة.';
     }
+    const activePeriodKeys = new Set(getExamPeriodGroups(
+      getActiveCommittees().filter(record => dayKey(record.date) === dateValue)
+    ).map(group => dateValue + '|' + String(group.periodId || '')));
     const anotherFloorDuty = (state.floorMonitorAssignments || []).some(item =>
       dayKey(item.date) === dateValue &&
       String(item.teacherId || '') === id &&
+      activePeriodKeys.has(dateValue + '|' + String(item.periodId || '')) &&
       String(item.periodId || '') !== String(periodId || '')
     );
     if (anotherFloorDuty) return 'المعلم مكلف بمراقبة دور أخرى في اليوم نفسه؛ لكل معلم تكليف مراقبة واحد في اليوم.';

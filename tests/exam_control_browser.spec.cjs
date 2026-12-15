@@ -1365,22 +1365,38 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   await expect(page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")).toBeVisible();
 
   await page.evaluate(teacherId => {
-    state.floorMonitorAssignments = [{
-      date: "2026/12/20",
-      periodId: "99",
-      teacherId: String(teacherId)
-    }];
+    state.floorMonitorAssignments = [
+      {
+        date: "2026/12/20",
+        periodId: "99",
+        teacherId: String(teacherId)
+      },
+      {
+        // The entire date is absent from the active schedule; this record must
+        // still be reachable from the manager-wide review panel.
+        date: "2026/12/25",
+        periodId: "7",
+        teacherId: String(teacherId)
+      }
+    ];
     state.distributionDirty = true;
     refreshExamDistributionManager();
   }, seeded.spare.id);
-  await expect(page.locator("#edm-floor-monitor-list .edm-floor-monitor-orphans"))
-    .toContainText("تكليفات محفوظة لفترات لم تعد نشطة");
+  await expect(page.locator("#edm-floor-monitor-orphans-global"))
+    .toContainText("مراجعة تكليفات مراقب الدور غير المرتبطة بجدول نشط");
+  await expect(page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan").first())
+    .toContainText("التاريخ: 20/12");
+  await expect(page.locator("#edm-floor-monitor-orphans-global"))
+    .toContainText("التاريخ: 25/12");
+  await expect(page.locator('#edm-date-list [data-edm-date="2026/12/25"]')).toHaveCount(0);
   const floorOptions = await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
     .locator('option:not([value=""])').evaluateAll(options => options.map(option => option.value));
   const coreAssignedIds = seeded.assignmentSignature.flatMap(item => item.slice(1).filter(Boolean));
   expect(floorOptions).toContain(String(seeded.spare.id));
-  await expect(page.locator("#edm-floor-monitor-list .edm-floor-monitor-orphan"))
-    .toContainText("الفترة المحفوظة: 99");
+  await expect(page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan").first())
+    .toContainText("الفترة: 99");
+  await expect(page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan button").first())
+    .toBeEnabled();
   const suggestionGroups = await page.locator("#edm-floor-monitor-list optgroup").count();
   expect(suggestionGroups).toBe(0);
   expect(floorOptions.length).toBeGreaterThan(0);
