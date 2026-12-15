@@ -43,8 +43,10 @@
           if (!otherTeacher || otherTeacher.id === currentTeacher.id) return;
           const incoming = state.teacherStats.find(t => t.id === otherTeacher.id);
           const outgoing = state.teacherStats.find(t => t.id === currentTeacher.id);
-          const incomingIssue = getDutyExchangeEligibilityError(incoming, current, other.uid);
-          const outgoingIssue = getDutyExchangeEligibilityError(outgoing, other, current.uid);
+          const currentPartner = Number(role) === 1 ? current.inv2 : current.inv1;
+          const otherPartner = Number(otherRole) === 1 ? other.inv2 : other.inv1;
+          const incomingIssue = getDutyExchangeEligibilityError(incoming, current, other.uid, currentPartner);
+          const outgoingIssue = getDutyExchangeEligibilityError(outgoing, other, current.uid, otherPartner);
           const issues = [incomingIssue, outgoingIssue].filter(Boolean);
           const searchable = [otherTeacher.name, other.subject, other.grade, other.date, other.day, other.committeeLabel].join(' ').toLocaleLowerCase('ar');
           if (q && !searchable.includes(q)) return;
