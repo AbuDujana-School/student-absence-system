@@ -21,6 +21,16 @@ function validMonitorCountByStageDate(value: unknown): boolean {
   });
 }
 
+function validMonitorNationalityByStageDate(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isPlainObject(value) || Object.keys(value).length > 2500) return false;
+  return Object.entries(value).every(([key, nationality]) =>
+    /^[-A-Za-z0-9_]{1,128}\|\d{4}\/\d{2}\/\d{2}$/.test(key) &&
+    (nationality === "عماني" || nationality === "وافد") &&
+    validCalendarDate(key.split("|")[1])
+  );
+}
+
 function validGradingReleaseDecisions(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isPlainObject(value)) return false;
@@ -132,6 +142,7 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
   if (Array.isArray(value.assignments) && value.assignments.length > 5000) return false;
   if (!validGradingReleaseDecisions(value.gradingReleaseDecisions)) return false;
   if (!validMonitorCountByStageDate(value.monitorCountByStageDate)) return false;
+  if (!validMonitorNationalityByStageDate(value.monitorNationalityByStageDate)) return false;
   if (!validFloorMonitorAssignments(value.floorMonitorAssignments, teachers, value.examSchedule)) return false;
   return true;
 }
