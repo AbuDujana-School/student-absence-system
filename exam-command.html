@@ -1905,7 +1905,9 @@
         locks: state.lockedCommittees || {},
         standbyPins: state.standbyManualByPeriod || {},
         floorMonitorAssignments: (state.floorMonitorAssignments || []).map(item => ({
-          date: dayKey(item.date), periodId: String(item.periodId || ''), teacherId: String(item.teacherId || '')
+          date: String(item.date || '').slice(0, 10).replace(/-/g, '/'),
+          periodId: String(item.periodId || ''),
+          teacherId: String(item.teacherId || '')
         })).sort((a, b) =>
           a.date.localeCompare(b.date) || a.periodId.localeCompare(b.periodId) || a.teacherId.localeCompare(b.teacherId)
         ),
@@ -1927,12 +1929,13 @@
     }
 
     function getFloorMonitorCoverageIssues(committees, releaseMap = null, options = {}) {
+      const normalizeFloorMonitorDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
       const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
       const byId = new Map(roster.map(teacher => [String(teacher.id), teacher]));
       const requiredPeriods = new Map();
       const issues = [];
       (committees || []).filter(committee => !isGrade12CommitteeRecord(committee)).forEach(committee => {
-        const date = dayKey(committee.date);
+        const date = normalizeFloorMonitorDate(committee.date);
         const periodId = String(committee.periodId ?? committee.periodNumber ?? committee.period ?? '').trim();
         if (!date || !periodId) {
           issues.push('يوجد اختبار أساسي بلا تاريخ أو فترة صالحة؛ تعذر التحقق من مراقب الدور.');
@@ -1945,7 +1948,7 @@
       const floorAssignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
       requiredPeriods.forEach(period => {
         const selected = floorAssignments.filter(item =>
-          dayKey(item.date) === period.date && String(item.periodId || '').trim() === period.periodId
+          normalizeFloorMonitorDate(item.date) === period.date && String(item.periodId || '').trim() === period.periodId
         );
         const periodLabel = typeof getExamPeriodLabel === 'function'
           ? (getExamPeriodLabel(period.committee) || ('الفترة ' + period.periodId))
@@ -1974,7 +1977,7 @@
             issues.push('المعلم ' + teacher.name + ' مفرغ للتصحيح في يوم مراقبة الدور ' + period.date + '.');
           }
           const grade12Conflict = (state.assignments || []).some(item =>
-            dayKey(item.date) === period.date && isGrade12CommitteeRecord(item) &&
+            normalizeFloorMonitorDate(item.date) === period.date && isGrade12CommitteeRecord(item) &&
             [item.inv1?.id, item.inv2?.id].some(id => String(id || '') === teacherId)
           );
           if (grade12Conflict) {
@@ -1982,7 +1985,7 @@
           }
           if (options.checkProposedCommitteeConflicts === true) {
             const committeeConflict = (options.proposedCommittees || []).some(item =>
-              dayKey(item.date) === period.date && !isGrade12CommitteeRecord(item) &&
+              normalizeFloorMonitorDate(item.date) === period.date && !isGrade12CommitteeRecord(item) &&
               [item.inv1?.id, item.inv2?.id].some(id => String(id || '') === teacherId)
             );
             if (committeeConflict) {
