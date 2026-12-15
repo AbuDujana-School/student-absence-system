@@ -7095,7 +7095,7 @@ test("failed cloud replacement restores the old assignments and confirms a cloud
       uid: item.uid, inv1Id: item.inv1?.id || null, inv2Id: item.inv2?.id || null
     })),
     locks: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
-    pins: JSON.parse(JSON.stringify(state.standbyManualByPeriod || {})),
+    floorAssignments: JSON.parse(JSON.stringify(state.floorMonitorAssignments || [])),
     audit: JSON.parse(JSON.stringify(state.auditLog || []))
   }));
   const savesBefore = calls.filter(call => call.action === "save_state").length;
@@ -7141,7 +7141,7 @@ test("failed cloud replacement restores the old assignments and confirms a cloud
   }));
   expect(after.assignments).toEqual(before.assignments);
   expect(after.locks).toEqual(before.locks);
-  expect(after.pins).toEqual(before.pins);
+  expect(after.floorAssignments).toEqual(before.floorAssignments);
   expect(after.audit).toEqual(before.audit);
 
   const rollbackSave = calls.filter(call => call.action === "save_state").at(-1);
