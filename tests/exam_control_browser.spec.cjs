@@ -9705,3 +9705,66 @@ test("a missing second monitor is saved as a repairable vacancy and an external 
     )
   ), { timeout: 15000 }).toBe(true);
 });
+
+
+test("standby is recommendation-only until the administrator manually selects and saves teachers", async ({ page }) => {
+  const teachers = Array.from({ length: 6 }, (_, index) => ({
+    id: "manual-standby-" + index,
+    name: "مرشح احتياط " + (index + 1),
+    nat: index % 2 ? "وافد" : "عماني",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: [],
+    hours: 0,
+    daysSet: new Set(),
+    standbyDates: [],
+    standbyPeriods: []
+  }));
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    teachers: { omani: teachers.filter((_, index) => index % 2 === 0), expat: teachers.filter((_, index) => index % 2 === 1) },
+    standbyManualByPeriod: {},
+    assignments: null,
+    distributionDirty: false
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-date-list [data-edm-date]").first().click();
+
+  const period = page.locator("#edm-standby-summary .edm-standby-period").first();
+  await expect(period).toBeVisible();
+  const initial = await page.evaluate(() => {
+    const first = Object.values(state.coreStandbyPlan?.byPeriod || {})[0];
+    return {
+      assigned: first?.teachers?.length || 0,
+      suggestions: first?.additionalTeachers?.length || 0
+    };
+  });
+  expect(initial.assigned).toBe(0);
+  expect(initial.suggestions).toBeGreaterThan(0);
+
+  const choice = period.locator('[data-edm-standby-teacher]').first();
+  await expect(choice).toBeEnabled();
+  const teacherId = await choice.getAttribute("value");
+  await choice.check();
+  await period.locator('[data-edm-standby-save]').click();
+
+  await expect.poll(() => page.evaluate(id =>
+    Object.values(state.standbyManualByPeriod || {}).some(ids =>
+      Array.isArray(ids) && ids.map(String).includes(String(id))
+    ), teacherId
+  )).toBe(true);
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.standbyManualByPeriod &&
+    Object.values(call.payload.standbyManualByPeriod).some(ids =>
+      Array.isArray(ids) && ids.map(String).includes(String(teacherId))
+    )
+  )).toBe(true);
+  const assignedAfterSave = await page.evaluate(() =>
+    Object.values(state.coreStandbyPlan?.byPeriod || {}).flatMap(item => item.teachers || []).map(item => String(item.id))
+  );
+  expect(assignedAfterSave).toContain(String(teacherId));
+});
