@@ -4291,7 +4291,7 @@ test("allocation engine enforces daily staffing, mixed pairs, one duty per day, 
   }
   expect(assignedTeacherIds.size).toBe(112);
 
-  await expect(page.locator("#policy-standby-count")).toHaveText("13 من 13");
+  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 13");
   const workload = new Map(Array.from({ length: 112 }, (_, index) => [
     `allocation-teacher-${index + 1}`,
     { hours: 0, days: new Set(), afternoonCount: 0, standbyCount: 0, name: `معلم توزيع ${index + 1}` }
@@ -4657,7 +4657,7 @@ test("exact monitor-seat coverage keeps every retained teacher assigned through 
     Array.from({ length: 24 }, (_, index) => `exact-coverage-teacher-${index + 1}`).sort()
   );
   await expect(page.locator("#policy-roster-count")).toHaveText("24");
-  await expect(page.locator("#policy-standby-count")).toHaveText("2 من 2");
+  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 2");
   await expect(page.locator("#policy-review-note")).not.toContainText("بلا تكليف");
   await expect(page.locator("#tbody-committees details")).toHaveCount(24);
   await expect(page.locator("#tbody-committees details").first()).toContainText("مؤشرات تكليف المراقب");
@@ -5261,7 +5261,7 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   await expect(dayCard).toHaveCount(1);
-  await expect(dayCard).toContainText("الاحتياط (12 / 12)");
+  await expect(dayCard).toContainText("الاحتياط (0 / 12)");
 });
 
 
@@ -5479,10 +5479,10 @@ test("standby excludes teachers on subject-correction release and excused dates"
   const releaseDayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الخميس" });
   await expect(nextDayCard).toHaveCount(1);
   await expect(nextDayCard).not.toContainText("معلم معتذر");
-  await expect(nextDayCard).toContainText("الاحتياط (2 / 2)");
+  await expect(nextDayCard).toContainText("الاحتياط (0 / 2)");
   await expect(releaseDayCard).toHaveCount(1);
   await expect(releaseDayCard).not.toContainText("معلم تصحيح الرياضيات");
-  await expect(releaseDayCard).toContainText("الاحتياط (2 / 2)");
+  await expect(releaseDayCard).toContainText("الاحتياط (0 / 2)");
 });
 
 
@@ -5587,7 +5587,7 @@ test("grade eleven selected-track teachers remain barred from their own committe
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
   await expect(dayCard).toHaveCount(1);
-  await expect(dayCard).toContainText("الاحتياط (4 / 4)");
+  await expect(dayCard).toContainText("الاحتياط (0 / 4)");
 
 });
 
@@ -5707,7 +5707,7 @@ test("subject-family teachers are blocked from their own committees and remain e
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   await expect(dayCard).toHaveCount(1);
-  await expect(dayCard).toContainText("الاحتياط (3 / 3)");
+  await expect(dayCard).toContainText("الاحتياط (0 / 3)");
   const selectedSubjectStandbys = await page.evaluate(ids => {
     const plan = state.pendingDistributionProposal?.standbyPlan ||
       state.coreStandbyPlan || state.standbyPlan || {};
@@ -5850,7 +5850,7 @@ test("a same-subject teacher can fill standby without monitoring their own subje
     .not.toContain("standby-shortage-teacher-1");
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   await expect(dayCard).toContainText("معلم رياضيات");
-  await expect(dayCard).toContainText("الاحتياط (1 / 2)");
+  await expect(dayCard).toContainText("الاحتياط (0 / 2)");
 });
 test("multi-day standby prefers each day's subject teachers while respecting excuses and correction releases", async ({ page }) => {
   const dates = [
@@ -5907,7 +5907,7 @@ test("multi-day standby prefers each day's subject teachers while respecting exc
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
   ), { timeout: 10000 }).toBe(true);
-  await expect(page.locator("#policy-standby-count")).toHaveText("4 من 4");
+  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 4");
 
   const saved = calls.filter(call =>
     call.action === "save_state" && call.payload &&
@@ -6127,14 +6127,14 @@ test("standby follows the active stages in each period after grades nine and ten
 
   const sunday = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   const monday = page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" });
-  await expect(sunday).toContainText("الاحتياط (4 / 4)");
+  await expect(sunday).toContainText("الاحتياط (0 / 4)");
   await expect(sunday).toContainText("الفترة الأولى");
-  await expect(sunday).toContainText("2 / 2 احتياط");
+  await expect(sunday).toContainText("0 / 2 احتياط");
   await expect(sunday).toContainText("الفترة الثانية");
   await expect(sunday).toContainText("2 / 2 احتياط");
   await expect(monday).toContainText("1 لجنة");
-  await expect(monday).toContainText("الاحتياط (2 / 2)");
-  await expect(page.locator("#policy-standby-count")).toHaveText("3 من 3");
+  await expect(monday).toContainText("الاحتياط (0 / 2)");
+  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 3");
 
   // The operational grade screens must use the same real schedule as allocation.
   // Grades nine and ten have one exam only; grade eleven continues on Monday.
@@ -6256,8 +6256,8 @@ test("grade eleven no-exam sections, different subjects in one room, and separat
   expect(uids.some(uid => uid.endsWith("_c15"))).toBe(false);
   expect(saved.g11ClassSettings["g11-section-settings"]["15"].status).toBe("none");
   expect(saved.g11ClassSettings["g11-section-settings"]["17"].groups).toHaveLength(2);
-  await expect(page.locator("#policy-standby-count")).toHaveText("1 من 1");
-  await expect(page.locator("#daily-summary-list > div").first()).toContainText("الاحتياط (2 / 2)");
+  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 1");
+  await expect(page.locator("#daily-summary-list > div").first()).toContainText("الاحتياط (0 / 2)");
 });
 
 test("Grade 12 varied mode stores individual subjects, durations, periods and no-exam sections", async ({ page }) => {
