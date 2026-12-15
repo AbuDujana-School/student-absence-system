@@ -899,8 +899,8 @@ assert.ok(officialPrintCenter.includes('assignedKeys = new Set()') &&
 const printDate1 = '2026/12/20';
 const printDate2 = '2026/12/21';
 const demoTeachers = [
-  { id:'print-t1', name:'معلم اختبار أول' },
-  { id:'print-t2', name:'معلم اختبار ثان' },
+  { id:'print-t1', name:'معلم اختبار أول', subject:'اللغة العربية' },
+  { id:'print-t2', name:'معلم اختبار ثان', subject:'الرياضيات' },
   { id:'print-t3', name:'معلم اختبار ثالث' },
   { id:'print-t4', name:'معلم احتياط فعلي' }
 ];
@@ -995,8 +995,15 @@ assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('ال�
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
 assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
   'The actual duty model must sum both committee durations in minutes');
-assert.ok(printApi.hoursHtml([printDate1]).includes('04:00'),
+assert.ok(oneDayHours.roster[0].id === 'print-t2' &&
+  oneDayHours.roster[0].actualMinutes >= oneDayHours.roster[1].actualMinutes,
+  'The actual-hours roster must be ordered from the highest total to the lowest');
+const rankedHoursHtml = printApi.hoursHtml([printDate1]);
+assert.ok(rankedHoursHtml.includes('04:00'),
   'The hours report must print the exact 04:00 total for the teacher with three saved duties');
+assert.ok(rankedHoursHtml.includes('اللغة العربية') && rankedHoursHtml.includes('الرياضيات') &&
+  rankedHoursHtml.includes('oh-specialty'),
+  'The hours report must show each teacher specialty from the live teacher directory');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
 const signatureChecks = {
   noFloorLabel: !daySignatureHtml.includes('مراقبو الدور'),
