@@ -402,10 +402,10 @@ function renderDashboard() {
   renderCommandPriorityQueue(committees);
 
   if (state.assignments && !state.distributionDirty) {
-    const coreFairness = state.coreFairnessMetrics || state.fairnessMetrics;
-    const avgFair = Math.round((coreFairness.hoursPct + coreFairness.daysPct + coreFairness.afternoonPct) / 3);
+    const combinedFairness = state.fairnessMetrics;
+    const avgFair = Math.round((combinedFairness.hoursPct + combinedFairness.daysPct + combinedFairness.afternoonPct) / 3);
     setCommandKpiNumber('cmd-kpi-fairness', avgFair, '%');
-    setCommandKpiNumber('cmd-kpi-safety', coreFairness.safetyPct, '%');
+    setCommandKpiNumber('cmd-kpi-safety', combinedFairness.safetyPct, '%');
     document.getElementById('cmd-kpi-version').textContent = `إصدار #${state.distributionVersion}`;
   } else {
     document.getElementById('cmd-kpi-fairness').textContent = '—';
