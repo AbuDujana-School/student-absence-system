@@ -478,6 +478,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hours = ExamOfficialPrintCenter.hoursHtml();
     const summaryModel = ExamOfficialPrintCenter.summaryModel();
     const summary = ExamOfficialPrintCenter.summaryHtml();
+    console.log("[official-print-summary-audit]", JSON.stringify(summaryModel.map(row => ({ date: row.date, stageId: row.stageId, subject: row.subject, committeeCount: row.committeeCount, committees: row.committees }))));
     const grade11Exam = state.examSchedule.find(item => item.id === "official-g11-math");
     state.g11ClassSettings["official-g11-math"]._mode = "all";
     state.g11ClassSettings["official-g11-math"]["15"].subject = "الرياضيات المتقدمة";
