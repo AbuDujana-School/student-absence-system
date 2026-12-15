@@ -604,11 +604,9 @@
   }
 
   function comprehensiveStandby(date, scope, rows) {
-    var plan = scope === 'core'
-      ? (state.coreStandbyPlan || state.standbyPlan || {})
-      : (state.standbyPlan || {});
-    var source = plan.byPeriod && typeof plan.byPeriod === 'object'
-      ? plan.byPeriod : (state.standbyByPeriod || {});
+    // Only administrator-approved manual reserve selections are assignments.
+    // The generated standby plan remains a recommendation list and must never
+    // appear in official printouts as if the system had assigned those teachers.
     var wanted = scope === 'core'
       ? ['grade9','grade10','grade11'] : ['grade12'];
     var assigned = new Set();
@@ -617,50 +615,35 @@
         if (val(key)) assigned.add(val(key));
       });
     });
+    var manual = state.standbyManualByPeriod && typeof state.standbyManualByPeriod === 'object'
+      ? state.standbyManualByPeriod : {};
     var result = [];
-    Object.keys(source).sort().forEach(function (key) {
-      var period = source[key];
-      if (!period || !Array.isArray(period.teachers)) return;
-      if (dateKey(period.date || String(key).split('|')[0]) !== date) return;
-      var periodId = val(period.periodId || period.id || String(key).split('|')[1]);
-      var stageIds = Array.isArray(period.stageIds) ? period.stageIds.map(function (item) {
-        var id = val(item);
-        if (/تاسع/.test(id)) return 'grade9';
-        if (/عاشر/.test(id)) return 'grade10';
-        if (/حادي عشر/.test(id)) return 'grade11';
-        if (/ثاني عشر/.test(id)) return 'grade12';
-        return id;
-      }).filter(Boolean) : [];
-      if (!stageIds.length) {
-        stageIds = Array.from(new Set(activeRecords(date).filter(function (record) {
-          return record.date === date && (!periodId || val(record.periodId) === periodId);
-        }).map(function (record) { return record.stageId; })));
-      }
+    Object.keys(manual).sort().forEach(function (key) {
+      var ids = Array.isArray(manual[key]) ? manual[key].map(val).filter(Boolean) : [];
+      if (!ids.length) return;
+      var parts = key.split('|');
+      var periodDate = dateKey(parts[0]);
+      var periodId = val(parts.slice(1).join('|'));
+      if (periodDate !== date) return;
+      var periodRecords = activeRecords().filter(function (record) {
+        return dateKey(record.date) === date &&
+          val(record.periodId || record.periodNumber || record.period) === periodId;
+      });
+      var stageIds = Array.from(new Set(periodRecords.map(function (record) {
+        return val(record.stageId);
+      }).filter(Boolean)));
       if (!stageIds.some(function (id) { return wanted.includes(id); })) return;
-      var teachers = period.teachers.slice();
-      if (Array.isArray(period.stageAssignments) && period.stageAssignments.length) {
-        teachers = period.stageAssignments.filter(function (item) {
-          var id = val(item && item.stageId);
-          if (/تاسع/.test(id)) id = 'grade9';
-          else if (/عاشر/.test(id)) id = 'grade10';
-          else if (/حادي عشر/.test(id)) id = 'grade11';
-          else if (/ثاني عشر/.test(id)) id = 'grade12';
-          return wanted.includes(id);
-        }).map(function (item) { return item.teacher; }).filter(Boolean);
-      } else if (stageIds.some(function (id) { return !wanted.includes(id); })) {
-        // A mixed-stage reserve pool without explicit per-stage attribution is ambiguous.
-        return;
-      }
-      teachers.forEach(function (teacher) {
-        var id = val(teacher && teacher.id);
-        var name = val(teacher && teacher.name);
-        var personKeyValue = id ? 'id:' + id : (name ? 'name:' + name.replace(/\s+/g,' ') : '');
-        if (!name || !personKeyValue || assigned.has(personKeyValue)) return;
+      ids.forEach(function (id) {
+        var person = mapsForRoster(false).byId.get(id);
+        if (!person) return;
+        var name = val(person.name);
+        var personKeyValue = 'id:' + id;
+        if (!name || assigned.has(personKeyValue)) return;
         assigned.add(personKeyValue);
         result.push({
           id:id,
           name:name,
-          task:val(period.committeeLabel || period.task || period.label || ('الفترة ' + (periodId || '')))
+          task:'احتياط يدوي — ' + (periodId ? 'الفترة ' + periodId : 'الفترة')
         });
       });
     });
