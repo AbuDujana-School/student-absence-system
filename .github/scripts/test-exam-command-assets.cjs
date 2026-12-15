@@ -131,8 +131,10 @@ assert.ok(reports.includes('function getSelectedPrintDates('),
   'Report module must retain selected print-date range parsing');
 assert.ok(!html.includes('function getSelectedPrintDates('),
   'Selected print-date parsing must not be duplicated in main HTML');
-assert.ok(html.includes('function executePrintForSelectedDates(') && html.includes('function shareMonitorListToWhatsApp('),
-  'Print execution and permission-gated WhatsApp sharing orchestration must remain in the main application');
+assert.ok(!html.includes('function executePrintForSelectedDates(') &&
+  !html.includes('function shareMonitorListToWhatsApp(') &&
+  officialPrintCenter.includes('function printOfficial('),
+  'Legacy print-center execution and WhatsApp routes must be absent; official print execution must remain in the dedicated module');
 assert.ok(html.indexOf(coreScriptHref) < html.indexOf(rulesScriptHref),
   'Core utility/config declarations must execute before the teacher-rules module');
 assert.equal((html.match(/<script[^>]+exam-command-rules\.js[^>]*>/g) || []).length, 1,
