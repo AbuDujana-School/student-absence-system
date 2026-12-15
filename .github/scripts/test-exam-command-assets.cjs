@@ -801,8 +801,8 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v229['"]/,
-  'The Service Worker shell cache must advance for the home navigation update');
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v235['"]/,
+  'The Service Worker shell cache must match the current versioned asset release');
 
 
 assert.ok(officialPrintCenter.includes('function comprehensiveReportHtml(dateFilter)') &&
