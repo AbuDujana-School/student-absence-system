@@ -6,7 +6,8 @@ const vm = require('node:vm');
 
 const teachers = Array.from({ length: 72 }, (_, index) => ({
   id: 't' + (index + 1),
-  name: 'معلم اختبار ' + (index + 1)
+  name: 'معلم اختبار ' + (index + 1),
+  grade12Only: index === 71
 }));
 const schedule = [
   { uid:'g9', examId:'e9', stageId:'grade9', grade:'تاسع', committeeNum:1, date:'2026/12/20', subject:'اللغة العربية', start:'08:00', end:'10:00', periodId:'1' },
@@ -50,7 +51,7 @@ context.window = context;
 context.window.document = document;
 vm.createContext(context);
 vm.runInContext(
-  'let state = ' + JSON.stringify(state) + '; function getActiveCommittees(){ return state.examSchedule; }',
+  'let state = ' + JSON.stringify(state) + '; function getActiveCommittees(){ return state.examSchedule; } function getCoreDistributionTeacherRoster(people){ return people.filter(teacher => teacher.grade12Only !== true); }',
   context
 );
 vm.runInContext(fs.readFileSync('exam-command-print-center.js','utf8'), context);
@@ -59,8 +60,10 @@ const reports = context.ExamOfficialPrintCenter;
 assert.ok(reports, 'The shared official print center must expose its report models');
 
 const matrix = reports.matrixModel();
-assert.equal(matrix.roster.length, 72,
-  'The distribution matrix must include the complete live teacher directory, not a filtered subset');
+assert.equal(matrix.roster.length, 71,
+  'The core distribution matrix must include all core teachers while preserving the Grade 12-only exclusion');
+assert.ok(!matrix.roster.some(teacher => teacher.id === 't72'),
+  'Grade 12-only teachers must remain outside the 9–11 distribution matrix');
 const teacherOneDuty = matrix.duties.get('id:t1|2026/12/20');
 assert.ok(teacherOneDuty, 'A teacher assigned in two eleventh-grade periods must have a daily matrix record');
 assert.deepEqual(Array.from(teacherOneDuty.grade11).sort(), ['1','2'],
