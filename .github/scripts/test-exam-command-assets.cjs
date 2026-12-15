@@ -47,7 +47,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-signature-daily-v25';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-signature-daily-v26';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -562,7 +562,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v219['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v220['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -802,7 +802,7 @@ assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-ca
   'The home page must load the updated access-controlled exam integration');
 assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
   'The Service Worker app shell must precache the updated home integration');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v219['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v220['"]/,
   'The Service Worker shell cache must advance for the home navigation update');
 
 
@@ -998,7 +998,7 @@ assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
 assert.ok(printApi.hoursHtml([printDate1]).includes('04:00'),
   'The hours report must print the exact 04:00 total for the teacher with three saved duties');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
-assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
+assert.ok(!daySignatureHtml.includes('مراقبو الدور') &&
   daySignatureHtml.includes('وزارة التعليم') &&
   daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري (تاسع إلى 12)') &&
   daySignatureHtml.includes('11/1') &&
@@ -1009,7 +1009,7 @@ assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
   !daySignatureHtml.includes('معلم اختبار ثان</td>') &&
   !daySignatureHtml.includes('08:00') &&
   !daySignatureHtml.includes('وقت الحضور'),
-  'The daily signature sheet must use the requested school header and numeric class code, show the actual dated duty list, and omit legacy reserve/approval/time fields');
+  'The daily signature sheet must use the requested school header and numeric class code, never mislabel standby teachers as floor monitors, and omit legacy reserve/approval/time fields');
 const filteredTimetable = printApi.timetableModel([printDate2]);
 assert.equal(filteredTimetable.length,1,
   'A selected single date must exclude all other examination dates');
