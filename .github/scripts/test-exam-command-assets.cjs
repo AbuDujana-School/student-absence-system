@@ -790,9 +790,12 @@ assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
 assert.ok(officialPrintCenter.includes('var dayHeaders = model.dates.map(function (date)') &&
-  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
-  officialPrintCenter.includes("var value = marks.length ? marks.join('، ') : (duty.standby ? 'احتياط' : '-');"),
-  'The distribution matrix must render one dynamic column for every selected exam date on an A4 landscape page');
+  officialPrintCenter.includes('class="day-group" colspan="4"') &&
+  officialPrintCenter.includes('class="stage-subhead">9</th><th class="stage-subhead">10</th>') &&
+  officialPrintCenter.includes('class="grade11-duty"') &&
+  officialPrintCenter.includes('class="reserve-cell"') &&
+  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
+  'The distribution matrix must render four separate daily columns for grades 9, 10, 11 and standby on A4 landscape');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".op-table tr,#'+ROOT_ID+' .om-table tr"),
   'The committee timetable must repeat its header and keep rows intact across printed pages');
