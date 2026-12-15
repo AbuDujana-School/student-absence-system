@@ -661,8 +661,12 @@ assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\
   'Only the manually selected monitor seat must remain pinned during allocation');
 assert.doesNotMatch(allocation, /isTemporallyFrozen|temporalFrozenDates|frozenIds/,
   'The allocator must not freeze any committee solely because of its exam date');
-assert.match(allocation, /const minimumStandbyToPreserve = Math\.min\(2, Number\(currentCount\) \|\| 0\)/,
-  'Pass 3B must preserve one reserve only when at least one is actually available');
+const refinementStart = allocation.indexOf('Pass 5 (final 2-Opt-style / Pass 3B local refinement)');
+const refinementEnd = allocation.indexOf('// Final nationality repair', refinementStart);
+const refinementSource = allocation.slice(refinementStart, refinementEnd);
+assert.ok(refinementStart >= 0 && refinementEnd > refinementStart &&
+  !/standbyEligibleByPeriod|minimumStandbyToPreserve|standbyCountByPeriod/.test(refinementSource),
+  'Final fairness refinement must optimize core committee seats without making optional reserve coverage a required seat');
 assert.match(rules, /acceptable: shortages\.every\(item => !\(item\.issues \|\| \[\]\)\.length\)/,
   'A numeric reserve shortage, including zero available, must remain non-blocking while manual reserve conflicts stay invalid');
 assert.match(html, /const minimumDailyMonitorStaff = Math\.max\(0,[\s\S]*?Number\(item\.committeeCount \|\| 0\) \* 2/);
@@ -763,8 +767,10 @@ assert.ok(!/root\\.print\\(\\)/.test(officialPrintCenter),
   'The official print center must never print the full control-room document');
 assert.ok(officialPrintCenter.includes('function timetableModel('),
   'Committee timetable must be built from live committee records');
-assert.ok(officialPrintCenter.includes('function matrixModel('),
-  'Monitor matrix must use saved assignments and reserve records');
+assert.ok(officialPrintCenter.includes('function matrixModel(') &&
+  officialPrintCenter.includes('state.floorMonitorAssignments') &&
+  officialPrintCenter.includes('floorMonitor:true'),
+  'Monitor matrix must use saved core assignments and the independent persisted floor-monitor records');
 assert.ok(officialPrintCenter.includes('function signatureModel('),
   'Daily signature report must use selected-date saved assignments');
 assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
@@ -781,8 +787,9 @@ assert.ok(officialPrintCenter.includes('المراقب الأول:') && official
 assert.ok(officialPrintCenter.includes('مسؤول الكنترول') && officialPrintCenter.includes('رئيس لجنة الكنترول') &&
   officialPrintCenter.includes('مدير المدرسة'),
   'Daily signature sheet must include all three approval signatories');
-assert.ok(officialPrintCenter.includes('معلمي الاحتياط'),
-  'Daily signature sheet must include a separate reserve section');
+assert.ok(officialPrintCenter.includes('مراقبو الدور حسب الفترة') &&
+  officialPrintCenter.includes('state.floorMonitorAssignments'),
+  'Daily signature sheet must include only the saved independent floor-monitor assignments, not the legacy reserve pool');
 assert.doesNotMatch(examControlIntegration, /createHomePrintCenterButton|ensureHomePrintCenterButton|examControlHomePrintCenter|openExamControl\(['"]viewer['"]\s*,\s*true\)/,
   'The main dashboard must not inject a standalone print-center shortcut');
 assert.ok(examControlIntegration.includes("const HOME_CARD_ID = 'examControlDashboardCard'") &&
@@ -822,10 +829,11 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = model.dates.map(functio
   officialPrintCenter.includes('class="day-group" colspan="4"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th><th class="stage-subhead">10</th>') &&
   officialPrintCenter.includes('grade11-duty') &&
-  officialPrintCenter.includes('reserve-cell') &&
+  officialPrintCenter.includes('floorMonitor') &&
+  officialPrintCenter.includes('مراقب الدور') &&
   officialPrintCenter.includes('height:11mm') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
-  'The distribution matrix must render four separate daily columns for grades 9, 10, 11 and standby on A4 landscape');
+  'The distribution matrix must render separate daily columns for grades 9, 10, 11 and the independently assigned floor monitor on A4 landscape');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".op-table tr,#'+ROOT_ID+' .om-table tr"),
   'The committee timetable must repeat its header and keep rows intact across printed pages');
@@ -840,8 +848,9 @@ assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex'
 assert.ok(html.includes('alreadyUsedInGrade12') &&
   html.includes('coreDutyCount') && html.includes('countB - countA'),
   'Grade 12 auto assignment must enforce one paid duty and prioritize actual core committee count');
-assert.ok(officialPrintCenter.includes("if (!model.standby.length) return '';"),
-  'The daily signature sheet must not add an empty reserve page when no standby teachers exist');
+assert.ok(officialPrintCenter.includes('var dutyList = model.floorMonitors.length') &&
+  officialPrintCenter.includes("var floorRows = model.floorMonitors.map"),
+  'The daily signature sheet must add a floor-monitor table only when saved floor-monitor assignments exist');
 assert.doesNotMatch(officialPrintCenter, /مرجع الاحتساب القياسي/,
   'The official hours sheet must not display internal calculation-reference wording');
 
@@ -886,16 +895,16 @@ assert.ok(signatureMarkup.includes('رقم اللجنة') &&
   !signatureMarkup.includes('ملاحظات') &&
   !signatureMarkup.includes('الشريط التنبيهي'),
   'The daily signature form must omit test times, arrival times, notes and alert strips');
-assert.ok(officialPrintCenter.includes('function reservePages(model)') &&
-  officialPrintCenter.includes("if (!model.standby.length) return '';") &&
-  officialPrintCenter.includes('approvalHtml()'),
-  'Daily reserve teachers and approvals must be included only on the final signature page when reserves exist');
+assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
+  officialPrintCenter.includes("'<div class=\"section-title\">مراقبو الدور حسب الفترة</div>'") &&
+  officialPrintCenter.includes("'<th>اسم مراقب الدور</th>'"),
+  'The daily signature sheet must list only the saved floor-monitor names and their assigned period');
 
 
-assert.ok(officialPrintCenter.includes('assignedKeys = new Set()') &&
-  officialPrintCenter.includes('assignedKeys.has(key)') &&
-  officialPrintCenter.includes('if (duty.grade9 || duty.grade10 || duty.grade11.size) duty.standby = false;'),
-  'A teacher called into an actual committee must not also be reported as standby for that day');
+assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = new Map()') &&
+  officialPrintCenter.includes('state.floorMonitorAssignments') &&
+  officialPrintCenter.includes('model.floorMonitors.length'),
+  'Floor-monitor duty must come from its own saved records and must never be inferred from standby data or committee assignments');
 
 
 const printDate1 = '2026/12/20';
@@ -904,7 +913,8 @@ const demoTeachers = [
   { id:'print-t1', name:'معلم اختبار أول' },
   { id:'print-t2', name:'معلم اختبار ثان' },
   { id:'print-t3', name:'معلم اختبار ثالث' },
-  { id:'print-t4', name:'معلم احتياط فعلي' }
+  { id:'print-t4', name:'معلم احتياط قديم' },
+  { id:'print-t5', name:'معلم مراقب دور فعلي' }
 ];
 const demoStages = [
   { id:'grade9', label:'تاسع', committeeNumbers:[1] },
@@ -940,9 +950,10 @@ const demoState = {
   standbyPlan:{byPeriod:{
     [printDate1+'|1']:{
       date:printDate1,periodId:'1',stageIds:['grade9','grade11'],
-      teachers:[demoTeachers[1],demoTeachers[3]]
+      teachers:[demoTeachers[3]]
     }
   }},
+  floorMonitorAssignments:[{date:printDate1,periodId:'1',teacherId:'print-t5'}],
   coreStandbyPlan:null,
   standbyByPeriod:{}
 };
@@ -980,15 +991,16 @@ const t4DayOne = twoPeriodMatrix.duties.get('id:print-t4|'+printDate1);
 assert.ok(twoPeriodMatrix.doublePeriodDates.has(printDate1) &&
   t2DayOne.grade11.has('x1') && t2DayOne.grade11.has('x2'),
   'A day explicitly configured with both Grade 11 periods must show x1 and x2');
-assert.ok(!t2DayOne.standby && t4DayOne && t4DayOne.standby,
-  'An actually assigned monitor must not also be shown as reserve, while a reserve-only teacher remains reserve');
+const t5DayOne = twoPeriodMatrix.duties.get('id:print-t5|'+printDate1);
+assert.ok(!t4DayOne && t5DayOne && t5DayOne.floorMonitor,
+  'The matrix must ignore the legacy standby pool and show only the separately saved floor-monitor assignment');
 const singlePeriodMatrix = printApi.matrixModel([printDate2]);
 const t1DayTwo = singlePeriodMatrix.duties.get('id:print-t1|'+printDate2);
 assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
-assert.ok(dayMatrixHtml.includes('x1') && dayMatrixHtml.includes('x2') && dayMatrixHtml.includes('احتياط') &&
+assert.ok(dayMatrixHtml.includes('x1') && dayMatrixHtml.includes('x2') && dayMatrixHtml.includes('مراقب الدور') &&
   (dayMatrixHtml.match(/class="day-group"/g) || []).length === 1 &&
   !dayMatrixHtml.includes('<th class="day-first">'),
   'The distribution form must print one column per selected day with period marks and reserve labels in the day cell');
@@ -1000,7 +1012,9 @@ assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
 assert.ok(printApi.hoursHtml([printDate1]).includes('04:00'),
   'The hours report must print the exact 04:00 total for the teacher with three saved duties');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
-assert.ok(!daySignatureHtml.includes('مراقبو الدور') &&
+assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
+  daySignatureHtml.includes('معلم مراقب دور فعلي') &&
+  !daySignatureHtml.includes('معلم احتياط قديم') &&
   daySignatureHtml.includes('وزارة التعليم') &&
   daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري (تاسع إلى 12)') &&
   daySignatureHtml.includes('11/1') &&
@@ -1011,7 +1025,7 @@ assert.ok(!daySignatureHtml.includes('مراقبو الدور') &&
   !daySignatureHtml.includes('معلم اختبار ثان</td>') &&
   !daySignatureHtml.includes('08:00') &&
   !daySignatureHtml.includes('وقت الحضور'),
-  'The daily signature sheet must use the requested school header and numeric class code, never mislabel standby teachers as floor monitors, and omit legacy reserve/approval/time fields');
+  'The daily signature sheet must use the requested school header and numeric class code, show only the explicitly saved floor monitor, and omit legacy reserve/approval/time fields');
 const filteredTimetable = printApi.timetableModel([printDate2]);
 assert.equal(filteredTimetable.length,1,
   'A selected single date must exclude all other examination dates');
