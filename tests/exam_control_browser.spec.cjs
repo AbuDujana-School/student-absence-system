@@ -356,7 +356,7 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await expect(page.locator('[data-official-print-kind="timetable"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="timetable"]').locator("xpath=../..")).toContainText("جداول الاختبارات لجميع اللجان");
-  await expect(page.locator('[data-official-print-kind="matrix"]').locator("xpath=../..")).toContainText("كشف توزيع المراقبين والاحتياط");
+  await expect(page.locator('[data-official-print-kind="matrix"]').locator("xpath=../..")).toContainText("كشف توزيع المراقبين ومراقبي الدور");
   await expect(page.locator('[data-official-print-kind="signature"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="signature"]').locator("xpath=../..")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
@@ -516,10 +516,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureHasGrade12Separate: signature.includes("الصف الثاني عشر (مستقل)"),
       signatureHasSchool: signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(9/12)"),
       signatureHasApproval: !signature.includes("مسؤول الكنترول") && !signature.includes("رئيس لجنة الكنترول") && !signature.includes("مدير المدرسة"),
-      matrixHasFirstPeriod: matrix.includes("x1"),
+      matrixHasFirstPeriod: matrix.includes("الرياضيات المتقدمة"),
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
-      matrixExcludesGrade12DedicatedTeacher: !matrix.includes("معلم ثاني عشر حصري"),
-      matrixHasSecondPeriod: matrix.includes("x2"),
+      matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري"),
+      matrixHasSecondPeriod: matrix.includes("المهارات الحياتية"),
       hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2026/12/20")?.totalMinutes,
       hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2026/12/20")?.totalMinutes,
       hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2026/12/20")?.totalMinutes,
@@ -587,7 +587,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureHasApproval).toBe(true);
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixHasTeachers).toBe(true);
-  expect(result.matrixExcludesGrade12DedicatedTeacher).toBe(true);
+  expect(result.matrixIncludesGrade12DedicatedTeacher).toBe(true);
   expect(result.coreStandby).toBe(true);
   // The Grade 12-only teacher is already assigned to committee 31 on this date.
   // Do not duplicate an assigned invigilator in the standby table.
@@ -7635,7 +7635,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v122'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v123'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
