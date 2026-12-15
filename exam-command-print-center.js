@@ -336,7 +336,7 @@
       if (!key) return;
       ensureRosterPerson(person);
       var dutyKey = key + '|' + record.date;
-      if (!duties.has(dutyKey)) duties.set(dutyKey,{grade9:false,grade10:false,grade11:new Set(),floorMonitor:false});
+      if (!duties.has(dutyKey)) duties.set(dutyKey,{grade9:false,grade10:false,grade11:new Set(),standby:false,floorMonitor:false});
       var duty = duties.get(dutyKey);
       if (record.stageId === 'grade9') duty.grade9 = true;
       if (record.stageId === 'grade10') duty.grade10 = true;
@@ -370,8 +370,24 @@
       if (!person) return;
       ensureRosterPerson(person);
       var key = personKey(person) + '|' + date;
-      if (!duties.has(key)) duties.set(key,{grade9:false,grade10:false,grade11:new Set(),floorMonitor:false});
+      if (!duties.has(key)) duties.set(key,{grade9:false,grade10:false,grade11:new Set(),standby:false,floorMonitor:false});
       duties.get(key).floorMonitor = true;
+    });
+    // Add only the actual saved 9–11 reserve records; do not infer reserve
+    // status from floor-monitor assignments or from unused teachers.
+    dates.forEach(function (date) {
+      var reserveEntries = comprehensiveStandby(date,'core',records.filter(function (record) {
+        return record.date === date;
+      }));
+      reserveEntries.forEach(function (entry) {
+        var person = maps.byId.get(String(entry.id || '')) ||
+          maps.byName.get(String(entry.name || '').replace(/\\s+/g,' '));
+        if (!person) return;
+        ensureRosterPerson(person);
+        var key = personKey(person) + '|' + date;
+        if (!duties.has(key)) duties.set(key,{grade9:false,grade10:false,grade11:new Set(),standby:false,floorMonitor:false});
+        duties.get(key).standby = true;
+      });
     });
     return { roster:maps.people, dates:dates, duties:duties, doublePeriodDates:doublePeriodDates };
   }
@@ -606,6 +622,7 @@
         if (!name || !personKeyValue || assigned.has(personKeyValue)) return;
         assigned.add(personKeyValue);
         result.push({
+          id:id,
           name:name,
           task:val(period.committeeLabel || period.task || period.label || ('الفترة ' + (periodId || '')))
         });
