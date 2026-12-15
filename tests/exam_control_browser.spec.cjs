@@ -10,8 +10,10 @@ const STUDENT_AFFAIRS_API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functi
 const REPO_ROOT = path.join(__dirname, "..");
 
 const EMPTY_EXAM_PAYLOAD = {
-  // Deliberately legacy v5 fixture: boot upgrades writes to schema v7 while preserving legacy reads.
-  schemaVersion: 5,
+  // Current-schema baseline. Legacy versions are supplied explicitly by migration tests.
+  schemaVersion: 7,
+  monitorCountByStageDate: {},
+  floorMonitorAssignments: [],
   g11Selection: { g11_1: [15], g11_3: [16] },
   g11CommitteeSubjects: {
     g11_1: { 15: "الرياضيات الأساسية" },
@@ -26,6 +28,11 @@ const EMPTY_EXAM_PAYLOAD = {
   lockedCommittees: {},
   auditLog: [],
   assignments: null
+};
+
+const LEGACY_V5_EXAM_PAYLOAD = {
+  ...EMPTY_EXAM_PAYLOAD,
+  schemaVersion: 5
 };
 
 function jsonResponse(route, status, body) {
@@ -387,7 +394,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   const teacher = (id, name, nat) => ({ id, name, nat, subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] });
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
       { id: "grade11", label: "حادي عشر", sections: 2, committeeNumbers: [15, 16], sortOrder: 11, tone: "grade11" },
@@ -618,7 +625,7 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
     baseRevision: 4,
     savedAt: "2026-12-13T07:00:00.000Z",
     payload: {
-      schemaVersion: 6,
+      schemaVersion: 7,
       examSchedule: [],
       examStages: [],
       teachers: { omani: [], expat: [] },
@@ -999,7 +1006,7 @@ test("memory-only session falls back to the exact child window when BroadcastCha
 });
 
 test("general system administrator edits Grade 11 participation through the four-grade schedule manager", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin" });
+  const calls = await openExam(page, { role: "admin", payload: LEGACY_V5_EXAM_PAYLOAD });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#nav-exam-schedule")).toBeVisible();
@@ -1164,7 +1171,7 @@ test("manual monitor assignment remains savable and printable when reserve cover
   }));
   const payload = {
     ...structuredClone(EMPTY_EXAM_PAYLOAD),
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 4, committeeNumbers: [1, 2, 3, 4], sortOrder: 9, tone: "grade9" },
       { id: "grade10", label: "عاشر", sections: 4, committeeNumbers: [5, 6, 7, 8], sortOrder: 10, tone: "grade10" }
@@ -1547,7 +1554,7 @@ test("a frozen final-exam module rejects direct links before loading exam data",
 
 test("an empty exam schedule is a valid reset state and remains editable", async ({ page }) => {
   const payload = {
-    schemaVersion: 6,
+    schemaVersion: 7,
     examSchedule: [],
     examStages: [
       { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1,2,3,4,5,6] },
@@ -1657,7 +1664,7 @@ test("general administrator runs isolated exam reset actions from the module sec
 test("incorrect administrator password prevents observer reset and does not call the exam reset endpoint", async ({ page }) => {
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examSchedule: [],
     examStages: [
       { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1,2,3,4,5,6] },
@@ -1688,7 +1695,7 @@ test("incorrect administrator password prevents observer reset and does not call
 test("delegated exam managers cannot access general-administrator reset actions", async ({ page }) => {
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examSchedule: [],
     examStages: [
       { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1,2,3,4,5,6] },
@@ -2275,7 +2282,7 @@ test("exam viewer countdown follows the official stage date and time and sounds 
   });
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 1, tone: "grade9" },
       { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [2], sortOrder: 2, tone: "grade10" },
@@ -4134,7 +4141,7 @@ function buildExactCoveragePayload() {
   ];
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examSchedule,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1, 2, 3, 4, 5, 6], sortOrder: 9, tone: "grade9" }
@@ -4385,7 +4392,7 @@ function buildStandbySubjectEligibilityPayload() {
   }));
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 6, committeeNumbers: [1, 2, 3, 4, 5, 6], sortOrder: 9, tone: "grade9" }
     ],
@@ -4452,7 +4459,7 @@ test("Grade 12 paid monitoring is one committee per teacher across dates and kee
   const secondUid = "grade12-once-second_c22";
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12, tone: "grade12" }
     ],
@@ -4541,7 +4548,7 @@ test("Grade 12 auto assignment prioritizes the highest actual core duty count be
   const uid = "grade12-paid-priority_c22";
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12, tone: "grade12" }
     ],
@@ -4636,7 +4643,7 @@ function buildInsufficientMonitorRosterPayload() {
   }));
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examSchedule: [
       {
         id: "shortage-exam-day", stageId: "grade9", grade: "تاسع", day: "الأحد",
@@ -4750,7 +4757,7 @@ function buildSubjectFamilyEligibilityPayload() {
   });
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examSchedule,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
@@ -4851,7 +4858,7 @@ function buildLockedCommitteePayload(invalidLock = false, duplicateAcrossLocks =
   }));
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examSchedule: [
       {
         id: "locked-exam-one", stageId: "grade9", grade: "تاسع", day: "الأحد",
@@ -4932,7 +4939,7 @@ function buildLockedSubjectConflictPayload() {
   }));
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examSchedule: [
       {
         id: "locked-math-exam", stageId: "grade9", grade: "تاسع", day: "الأحد",
@@ -5009,7 +5016,7 @@ function buildStandbyReleaseAndExcusePayload() {
   }));
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examSchedule,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
@@ -5101,7 +5108,7 @@ function buildGradeElevenTrackStandbyPayload() {
   }));
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade11", label: "حادي عشر", sections: 7, committeeNumbers: [15, 16, 17, 18, 19, 20, 21], sortOrder: 11, tone: "grade11" }
     ],
@@ -5224,7 +5231,7 @@ function buildEverySubjectKeyEligibilityPayload() {
   }));
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examSchedule,
     examStages: stages,
     g11Selection: {},
@@ -5388,7 +5395,7 @@ test("a same-subject teacher can fill standby without monitoring their own subje
   }));
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
     ],
@@ -5449,7 +5456,7 @@ test("multi-day standby prefers each day's subject teachers while respecting exc
   ];
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [{ id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }],
     examSchedule: dates.map((exam, index) => ({
       id: `standby-multi-day-${index + 1}`,
@@ -5563,7 +5570,7 @@ test("duplicate teacher IDs count once toward reserves without blocking a comple
   }
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 4, committeeNumbers: [1, 2, 3, 4], sortOrder: 9, tone: "grade9" },
       { id: "grade10", label: "عاشر", sections: 4, committeeNumbers: [7, 8, 9, 10], sortOrder: 10, tone: "grade10" }
@@ -5653,7 +5660,7 @@ function buildStagePeriodAndEarlyFinishPayload() {
   }));
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
       { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [7], sortOrder: 10, tone: "grade10" },
@@ -5771,7 +5778,7 @@ function buildG11ClassSettingsPayload() {
   }));
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade11", label: "حادي عشر", sections: 4, committeeNumbers: [15, 16, 17, 18], sortOrder: 11, tone: "grade11" }
     ],
@@ -5896,7 +5903,7 @@ function buildDateOnlyMovePayload() {
   }));
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 2, committeeNumbers: [1, 2], sortOrder: 9, tone: "grade9" }
     ],
@@ -6103,7 +6110,7 @@ function buildDutySwapFixture() {
   }));
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
     ],
@@ -6872,7 +6879,7 @@ function buildIncompleteG11GroupPayload() {
   }));
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade11", label: "حادي عشر", sections: 3, committeeNumbers: [15, 16, 17], sortOrder: 11, tone: "grade11" }
     ],
@@ -6985,7 +6992,8 @@ test("browser payload schema version matches the exam-control Edge Function cont
   // Legacy v5/v6 snapshots remain readable, while every new serialized cloud write uses v7.
   const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   const cloudModule = fs.readFileSync(path.join(REPO_ROOT, "exam-command-cloud.js"), "utf8");
-  expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(5);
+  expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(7);
+  expect(LEGACY_V5_EXAM_PAYLOAD.schemaVersion).toBe(5);
   expect(examPage).toMatch(/serialize\(\)\s*\{[\s\S]*?schemaVersion:\s*7/);
   expect(examPage).toMatch(/!\[5, 6, 7\]\.includes\(Number\(parsed\.schemaVersion\)\)/);
   expect(cloudModule).toContain("[5, 6, 7].includes(parsed.payload?.schemaVersion)");
@@ -8211,7 +8219,7 @@ test("subject teachers may be standby for their own exam period but cannot monit
   };
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 2, committeeNumbers: [1, 2], sortOrder: 9, tone: "grade9" }
     ],
@@ -8282,7 +8290,7 @@ test("additional standby suggestions never reuse people selected for another per
   }));
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 2, committeeNumbers: [1, 2], sortOrder: 9, tone: "grade9" }
     ],
@@ -8357,7 +8365,7 @@ test("legacy inclusive release dates are shown as manual corrections without aut
   const key = JSON.stringify(["grade9", "legacy-social-exam", "الدراسات الاجتماعية", "social"]);
   const payload = {
     ...structuredClone(EMPTY_EXAM_PAYLOAD),
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
     ],
@@ -8399,7 +8407,7 @@ test("legacy inclusive release dates are shown as manual corrections without aut
 test("manual correction release dates and no-release decisions are acknowledged by cloud persistence", async ({ page }) => {
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     g11Selection: {},
     g11CommitteeSubjects: {},
     g11ClassSettings: {},
@@ -8460,7 +8468,7 @@ test("manual correction release dates and no-release decisions are acknowledged 
 test("rapid correction-release decisions stay cached and serialize cloud revisions", async ({ page }) => {
   const payload = {
     ...structuredClone(EMPTY_EXAM_PAYLOAD),
-    schemaVersion: 6,
+    schemaVersion: 7,
     g11Selection: {},
     g11CommitteeSubjects: {},
     g11ClassSettings: {},
@@ -8553,7 +8561,7 @@ test("rapid correction-release decisions stay cached and serialize cloud revisio
 test("manual correction release rolls back when the local recovery cache cannot be written", async ({ page }) => {
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     g11Selection: {},
     g11CommitteeSubjects: {},
     g11ClassSettings: {},
@@ -9041,7 +9049,7 @@ function buildSynthetic75ExamAuditPayload(options = {}) {
 
   return {
     ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 6,
+    schemaVersion: 7,
     examStages: stages,
     examSchedule: exams,
     g11Selection,
