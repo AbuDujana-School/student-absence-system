@@ -872,6 +872,7 @@
       '#'+ROOT_ID+' .header-center{text-align:center;flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;background:#dce6ef!important;border:1px solid #8b9bab;padding:1.2mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .header-center p{font-size:11pt;margin:0;font-weight:700;}#'+ROOT_ID+' .op-page .header-center p{font-size:11.5pt;}',
       '#'+ROOT_ID+' .header-left{text-align:left;}',
+      '#'+ROOT_ID+' .header-right{width:30%;font-size:9.5pt;line-height:1.3;white-space:nowrap;}#'+ROOT_ID+' .header-left{width:23%;}',
       '#'+ROOT_ID+' table{width:100%;border-collapse:collapse;table-layout:fixed;}',
       '#'+ROOT_ID+' th,#'+ROOT_ID+' td{border:1px solid #000;padding:1.2mm 1mm;text-align:center;vertical-align:middle;overflow-wrap:anywhere;}',
       '#'+ROOT_ID+' th{background:#dce6ef!important;font-weight:700;font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
