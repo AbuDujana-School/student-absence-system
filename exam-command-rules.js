@@ -394,32 +394,7 @@ function getStandbyPeriodGroups(committees) {
     ...group,
     stageIds: [...group.stageIds].sort(),
     stageLabels: Object.fromEntries(group.stageLabels),
-    requiredStandby: Math.min(4, Math.max(2, Math.ceil(group.committees.length / 7)))
   })).sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.periodId.localeCompare(b.periodId));
-}
-
-// Rebuilt once with the current schedule; hot allocation loops only read this Set.
-let activeStandbyPeriodKeysForAllocation = new Set();
-
-function refreshActiveStandbyPeriodKeys(committees) {
-  activeStandbyPeriodKeysForAllocation = new Set(
-    getStandbyPeriodGroups(committees || []).map(group => group.key)
-  );
-}
-
-function isTeacherPinnedAsStandbyOnDate(teacherId, date) {
-  const prefix = String(date || '') + '|';
-  const id = String(teacherId);
-  return Object.entries(state.standbyManualByPeriod || {}).some(([key, ids]) =>
-    key.startsWith(prefix) && activeStandbyPeriodKeysForAllocation.has(key) &&
-    Array.isArray(ids) && ids.some(value => String(value) === id)
-  );
-}
-
-// Core allocation and its fairness refinements must respect only explicit manual
-// reserve pins for currently active periods, not the generated reserve pool.
-function isManuallyPinnedReserveForAllocation(teacherId, date) {
-  return isTeacherPinnedAsStandbyOnDate(teacherId, date);
 }
 
 function computeDailyStaffRequirement(committees) {
@@ -440,190 +415,6 @@ function computeDailyStaffRequirement(committees) {
   return details.reduce((best, row) => row.minimumTeachers > best.peak
     ? { peak: row.minimumTeachers, peakDate: row.date, details }
     : best, { peak: 0, peakDate: '', details });
-}
-
-function buildStandbyPlan(committees, teacherStats, releaseMap) {
-  const groups = getStandbyPeriodGroups(committees || []);
-  const floorMonitorConflict = ConstraintValidator.createFloorMonitorConflictChecker();
-  const teacherById = new Map((teacherStats || []).filter(t => t && t.id).map(t => [String(t.id), t]));
-  const assignedByDate = new Map();
-  (committees || []).forEach(c => {
-    if (!assignedByDate.has(c.date)) assignedByDate.set(c.date, new Set());
-    [c.inv1?.id, c.inv2?.id].filter(Boolean).forEach(id => assignedByDate.get(c.date).add(String(id)));
-  });
-  const byPeriod = {}, byDate = {}, requirementByDate = {}, shortages = [];
-  const subjectKeys = group => [...new Set(group.committees.flatMap(c =>
-    (Array.isArray(c.subjKeys) && c.subjKeys.length ? c.subjKeys : [c.subject || ''])
-      .map(normalizeTeacherExamSubject).filter(Boolean)))];
-  const subjectGroups = group => new Set(group.committees.flatMap(c =>
-    ConstraintValidator.getGradingGroupsForExam({
-      subject: c.subject,
-      subjKeys: Array.isArray(c.subjKeys) && c.subjKeys.length ? c.subjKeys : [c.subject || '']
-    }).map(item => item.groupId)
-  ));
-  const standbyRank = (a,b) =>
-    (Number(a.standbyDates?.length || 0) - Number(b.standbyDates?.length || 0)) ||
-    (Number(a.standbyPeriods?.length || 0) - Number(b.standbyPeriods?.length || 0)) ||
-    (Number(a.hours) || 0) - (Number(b.hours) || 0) ||
-    ((a.daysSet?.size || 0) - (b.daysSet?.size || 0)) ||
-    String(a.id).localeCompare(String(b.id));
-  const periodStates = groups.map(group => {
-    const assignedIds = assignedByDate.get(group.date) || new Set();
-    // Monitoring is a whole-school pool across Grades 9–12. Stage metadata
-    // is used for grading-release planning only; it must never exclude a teacher
-    // from standby merely because their directory record is associated with
-    // Grade 12 (or another stage).
-    const eligible = [...teacherById.values()].filter(t =>
-      !assignedIds.has(String(t.id)) &&
-      !ConstraintValidator.isExcused(t, group.date) &&
-      !isCoreTeacherUnavailableOnDate(t, group.date) &&
-      !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
-      !floorMonitorConflict(t, group)
-    );
-    const savedPins = state.standbyManualByPeriod?.[group.key];
-    const pinnedIds = [...new Set((Array.isArray(savedPins) ? savedPins : []).map(String).filter(Boolean))];
-    return { group, eligible, eligibleById: new Map(eligible.map(t => [String(t.id),t])), pinnedIds, chosen: [], issues: [] };
-  });
-  const statesByDate = new Map();
-  periodStates.forEach(item => {
-    if (!statesByDate.has(item.group.date)) statesByDate.set(item.group.date, []);
-    statesByDate.get(item.group.date).push(item);
-  });
-  const usedStandbyByDate = new Map();
-  statesByDate.forEach((dailyStates, date) => {
-    const usedStandby = new Set();
-    const pinnedOwnerByTeacher = new Map();
-    dailyStates.forEach(item => item.pinnedIds.forEach(id => {
-      if (!pinnedOwnerByTeacher.has(id)) pinnedOwnerByTeacher.set(id, item.group.key);
-    }));
-    dailyStates.sort((a,b) => {
-      const aSlots = Math.max(0, a.group.requiredStandby - a.pinnedIds.length);
-      const bSlots = Math.max(0, b.group.requiredStandby - b.pinnedIds.length);
-      const aSlack = a.eligible.length - a.pinnedIds.length - aSlots;
-      const bSlack = b.eligible.length - b.pinnedIds.length - bSlots;
-      return aSlack - bSlack || a.group.startMin - b.group.startMin ||
-        a.group.periodId.localeCompare(b.group.periodId);
-    });
-    dailyStates.forEach(periodState => {
-      const { group, eligible, eligibleById, pinnedIds, chosen, issues } = periodState;
-      const required = group.requiredStandby;
-      const assignedIds = assignedByDate.get(group.date) || new Set();
-      const remainingPinnedIds = pinnedIds.filter(id => !assignedIds.has(id));
-      if (remainingPinnedIds.length > required) issues.push('عدد الاحتياط المثبت يدويًا المتبقي يتجاوز المطلوب لهذه الفترة');
-      const assign = (teacher, pinned = false) => {
-        chosen.push(teacher);
-        usedStandby.add(String(teacher.id));
-        if (!Array.isArray(teacher.standbyPeriods)) teacher.standbyPeriods = [];
-        if (!teacher.standbyPeriods.includes(group.key)) teacher.standbyPeriods.push(group.key);
-        if (!Array.isArray(teacher.standbyDates)) teacher.standbyDates = [];
-        if (!teacher.standbyDates.includes(group.date)) teacher.standbyDates.push(group.date);
-      };
-      remainingPinnedIds.forEach(id => {
-        const teacher = eligibleById.get(id);
-        if (!teacher) {
-          // A manually reserved teacher may be drawn into a missing monitor seat
-          // by the allocator; do not report that deliberate draw as a broken pin.
-          if (assignedIds.has(id)) return;
-          issues.push('معلم الاحتياط المثبت غير متاح أو لديه تعارض: ' + (teacherById.get(id)?.name || id));
-          return;
-        }
-        if (usedStandby.has(id) || chosen.some(item => String(item.id) === id)) {
-          issues.push('المعلم مثبت احتياطًا في فترة أخرى من اليوم نفسه: ' + teacher.name);
-          return;
-        }
-        assign(teacher, true);
-      });
-      const periodSubjects = subjectKeys(group);
-      const periodSubjectGroups = subjectGroups(group);
-      const teachesExam = teacher => {
-        const normalizedSubject = normalizeTeacherExamSubject(teacher.subject);
-        const teacherGroupId = getTeacherGradingReleaseGroupId(teacher);
-        const directoryGroup = String(teacher.directoryGroup || '').trim();
-        const isBroadScienceTeacher =
-          ['science','science-unclassified'].includes(directoryGroup) ||
-          ['العلوم','العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)'].includes(normalizedSubject);
-        const periodHasScienceSubject = [...periodSubjectGroups].some(groupId =>
-          String(groupId).startsWith('science-')
-        );
-        return periodSubjects.includes(normalizedSubject) ||
-          periodSubjectGroups.has(teacherGroupId) ||
-          (isBroadScienceTeacher && periodHasScienceSubject);
-      };
-      // Recommendations are advisory only. The system must never appoint a
-      // standby teacher automatically; only IDs explicitly pinned by the
-      // general administrator are included in the assigned teachers list.
-      const candidates = eligible.filter(t =>
-        !usedStandby.has(String(t.id)) &&
-        !chosen.some(item => String(item.id) === String(t.id)) &&
-        (!pinnedOwnerByTeacher.has(String(t.id)) || pinnedOwnerByTeacher.get(String(t.id)) === group.key)
-      ).sort((a,b) => {
-        const teachesExamA = teachesExam(a) ? 0 : 1;
-        const teachesExamB = teachesExam(b) ? 0 : 1;
-        return teachesExamA - teachesExamB || standbyRank(a,b);
-      });
-      periodState.suggestedTeachers = candidates;
-      const entry = {
-        key: group.key, date: group.date, periodId: group.periodId, label: group.label, startMin: group.startMin,
-        required, stageIds: group.stageIds.slice(), committeeCount: group.committees.length,
-        teachers: chosen.map(t => ({ id:t.id, name:t.name, nat:t.nat, subject:t.subject })),
-        stageAssignments: chosen.map(t => {
-          const stageId = group.stageIds.find(id => teacherServesReleaseStage(t,id)) || group.stageIds[0] || '';
-          return { stageId, stageLabel: group.stageLabels[stageId] || stageId,
-            teacher: { id:t.id, name:t.name, nat:t.nat, subject:t.subject } };
-        })
-      };
-      byPeriod[group.key] = entry;
-      byDate[group.date] = byDate[group.date] || [];
-      byDate[group.date].push(...entry.teachers);
-      requirementByDate[group.date] = (requirementByDate[group.date] || 0) + required;
-      if (issues.length || chosen.length < required) shortages.push({
-        date:group.date, periodId:group.periodId, label:group.label,
-        required, assigned:chosen.length, missing:Math.max(0,required-chosen.length), issues
-      });
-    });
-    usedStandbyByDate.set(date, new Set(usedStandby));
-  });
-  const additionalByPeriod = {}, additionalByDate = {};
-  statesByDate.forEach((dailyStates,date) => {
-    const bounds = row => ({
-      start: Math.min(...row.group.committees.map(c => Number(c.startMin)||0)),
-      end: Math.max(...row.group.committees.map(c => Number(c.endMin)||0))
-    });
-    const overlaps = (left,right) => {
-      const a=bounds(left), b=bounds(right);
-      if (!a.start || !a.end || !b.start || !b.end) return true;
-      return a.start < b.end && b.start < a.end;
-    };
-    const dateAdditional = new Map();
-    const additionalUsed = new Set(usedStandbyByDate.get(date) || []);
-    dailyStates.forEach(item => {
-      const own = new Set(item.chosen.map(t=>String(t.id)));
-      const overlapping = new Set(dailyStates.filter(other=>other!==item&&overlaps(other,item))
-        .flatMap(other=>other.chosen.map(t=>String(t.id))));
-      const extras = (item.suggestedTeachers || []).filter(t =>
-        !own.has(String(t.id)) &&
-        !overlapping.has(String(t.id)) &&
-        !additionalUsed.has(String(t.id))
-      ).map(t=>({id:t.id,name:t.name,nat:t.nat,subject:t.subject}));
-      extras.forEach(t => additionalUsed.add(String(t.id)));
-      byPeriod[item.group.key].additionalTeachers = extras;
-      additionalByPeriod[item.group.key] = extras;
-      extras.forEach(t=>{
-        const id=String(t.id);
-        if(!dateAdditional.has(id)) dateAdditional.set(id,{...t,availablePeriods:[]});
-        dateAdditional.get(id).availablePeriods.push({key:item.group.key,periodId:item.group.periodId,label:item.group.label});
-      });
-    });
-    additionalByDate[date]=[...dateAdditional.values()];
-  });
-  return {
-    byPeriod, byDate, requirementByDate, shortages, additionalByPeriod, additionalByDate,
-    // Keep strict completeness separate from operational acceptability. A numeric
-    // reserve shortage (including zero available) is a warning, not a committee
-    // allocation blocker; invalid or conflicting manual reserve pins remain blocking.
-    ok: shortages.length === 0,
-    acceptable: shortages.every(item => !(item.issues || []).length)
-  };
 }
 
 function computePeakDailyCommitteeCount(committees) {
@@ -1224,11 +1015,7 @@ const ConstraintValidator = {
     });
 
 
-    // Recommend correction-release dates against the real 9–11 committee and
-    // standby demand. This is advisory only: releaseMap above still reflects
-    // the General Admin's saved decisions and is never silently overwritten.
-    const hasManualStandbyPins = Object.values(state.standbyManualByPeriod || {})
-      .some(ids => Array.isArray(ids) && ids.length > 0);
+    // Recommend correction-release dates against the real 9–11 committee demand only.
     const hasManualCommitteeLocks = Object.keys(state.lockedCommittees || {}).length > 0;
     // Release dates are an explicit General Admin decision. The engine may
     // validate dates and expose the earliest permissible date as a blank/default
@@ -1291,8 +1078,6 @@ const ConstraintValidator = {
           daysSet: new Set(),
           maxDayIdx: -1,
           afternoonCount: 0,
-          standbyDates: [],
-          standbyPeriods: [],
           slots: []
         }]));
         let missingMonitors = 0;
@@ -1377,18 +1162,11 @@ const ConstraintValidator = {
           });
         }
 
-        const standby = buildStandbyPlan(workingCommittees, [...statById.values()], map);
-        const standbyMissing = (standby.shortages || []).reduce((sum, item) =>
-          sum + Math.max(0, Number(item.missing) || 0), 0);
-        const standbyIssues = (standby.shortages || []).reduce((sum, item) =>
-          sum + (Array.isArray(item.issues) ? item.issues.length : 0), 0);
         return {
-          score: missingMonitors * 1000000 + standbyMissing * 10000 + standbyIssues * 1000,
+          score: missingMonitors * 1000000,
           correctionLoadBalance,
           maximumCorrectionLoad,
-          missingMonitors,
-          standbyMissing,
-          standbyIssues
+          missingMonitors
         };
       };
 
@@ -1440,7 +1218,7 @@ const ConstraintValidator = {
             ' أيام عمل لتأمين التغطية؛ التاريخ المقترح ' + date + '، ويعتمده مدير النظام يدوياً.';
         if (current.score > 0) {
           row.recommendationWarning = 'بقي نقص تقديري بعد اختبار أفضل المواعيد: ' +
-            current.missingMonitors + ' مقعد مراقبة و' + current.standbyMissing + ' احتياط.';
+            current.missingMonitors + ' مقعد مراقبة.';
         }
       });
     } else {
