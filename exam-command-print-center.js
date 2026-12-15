@@ -79,13 +79,16 @@
     var prefix = ({ grade9:'9', grade10:'10', grade11:'11', grade12:'12' })[id];
     return prefix && index >= 0 ? prefix + '/' + (index + 1) : '';
   }
-  function activeRecords() {
+  function activeRecords(dateFilter) {
     if (typeof state === 'undefined' || !state || !Array.isArray(state.examSchedule) ||
         typeof getActiveCommittees !== 'function') return [];
+    var allowedDates = Array.isArray(dateFilter) && dateFilter.length
+      ? new Set(dateFilter.map(dateKey).filter(Boolean)) : null;
     var records = getActiveCommittees();
     if (!Array.isArray(records)) return [];
     return records.filter(function (x) {
-      return x && dateParts(x.date) && stageId(x) && val(x.uid);
+      return x && dateParts(x.date) && stageId(x) && val(x.uid) &&
+        (!allowedDates || allowedDates.has(dateKey(x.date)));
     }).map(function (x) {
       return Object.assign({}, x, {
         uid:val(x.uid), date:dateKey(x.date), stageId:stageId(x),
@@ -264,8 +267,8 @@
     return subject;
   }
 
-  function timetableModel() {
-    var records = activeRecords().filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
+  function timetableModel(dateFilter) {
+    var records = activeRecords(dateFilter).filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
     var groups = new Map();
     records.forEach(function (x) {
       var subject = preciseSubject(x);
@@ -289,8 +292,8 @@
         a.start.localeCompare(b.start) || a.subject.localeCompare(b.subject,'ar');
     });
   }
-  function timetableHtml() {
-    var model = timetableModel(), days = uniqueDates(model), pages = [];
+  function timetableHtml(dateFilter) {
+    var model = timetableModel(dateFilter), days = uniqueDates(model), pages = [];
     if (!model.length) return '';
     for (var i=0;i<model.length;i+=24) pages.push(model.slice(i,i+24));
     return pages.map(function (rows,page) {
@@ -315,8 +318,8 @@
     }).join('');
   }
 
-  function matrixModel() {
-    var records = activeRecords().filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
+  function matrixModel(dateFilter) {
+    var records = activeRecords(dateFilter).filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
     var maps = mapsForRoster(true), assignments = assignmentMap(), dates = uniqueDates(records);
     var duties = new Map();
     function add(person, record, mark) {
@@ -359,8 +362,8 @@
     });
     return { roster:maps.people, dates:dates, duties:duties };
   }
-  function matrixHtml() {
-    var model = matrixModel();
+  function matrixHtml(dateFilter) {
+    var model = matrixModel(dateFilter);
     var teacherPages = [], dayPages = [];
     for (var ti=0;ti<model.roster.length;ti+=10) teacherPages.push(model.roster.slice(ti,ti+10));
     if (model.dates.length) dayPages.push(model.dates);
@@ -373,7 +376,7 @@
       dayPages.forEach(function (datePage) {
         pageNumber++;
         var dayHeaders = datePage.map(function (date) {
-          var first = activeRecords().find(function (x) { return x.date === date; });
+          var first = activeRecords(dateFilter).find(function (x) { return x.date === date; });
           return '<th colspan="4" class="day-group"><span>' + esc(dayName(date,first && first.day)) +
             '</span><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></th>';
         }).join('');
@@ -543,9 +546,9 @@
     return number > 2 ? 'الفترة رقم ' + number : '';
   }
 
-  function hoursModel(scope) {
+  function hoursModel(scope, dateFilter) {
     var grade12Scope = scope === 'grade12';
-    var records = activeRecords().filter(function (item) {
+    var records = activeRecords(dateFilter).filter(function (item) {
       return grade12Scope ? item.stageId === 'grade12'
         : ['grade9','grade10','grade11'].includes(item.stageId);
     });
@@ -620,9 +623,9 @@
     return {scope:grade12Scope ? 'grade12' : 'core',roster:roster,dates:dates,duties:duties};
   }
 
-  function hoursHtml() {
-    var core = hoursModel('core');
-    var grade12 = hoursModel('grade12');
+  function hoursHtml(dateFilter) {
+    var core = hoursModel('core',dateFilter);
+    var grade12 = hoursModel('grade12',dateFilter);
     var teacherCount = teacherRoster(false).length;
     if (!core.dates.length && !grade12.dates.length) return '';
 
@@ -685,8 +688,8 @@
     return html;
   }
 
-  function summaryModel() {
-    var records = activeRecords().filter(function (item) {
+  function summaryModel(dateFilter) {
+    var records = activeRecords(dateFilter).filter(function (item) {
       return ['grade9','grade10','grade11'].includes(item.stageId);
     });
     var byDate = new Map();
@@ -723,8 +726,8 @@
     });
   }
 
-  function summaryHtml() {
-    var model = summaryModel();
+  function summaryHtml(dateFilter) {
+    var model = summaryModel(dateFilter);
     if (!model.length) return '';
     var byDate = new Map();
     model.forEach(function (item) {
