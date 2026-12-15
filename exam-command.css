@@ -4163,7 +4163,27 @@ body.theme-light .exam-command-header .exam-command-tabs #nav-teacher-count {
   }
   .exam-command-header .exam-command-header-main > div:last-child {
     flex:1 1 100%;
+    min-width:0;
+    width:100%;
     justify-content:flex-start;
+    gap:6px;
+  }
+}
+@media (min-width:641px) and (max-width:850px) {
+  .exam-command-header .exam-header-sync {
+    flex:1 1 100%;
+    min-width:0;
+    order:10;
+    justify-content:space-between;
+  }
+  .exam-command-header .exam-header-action,
+  .exam-command-header #btn-run-algo,
+  .exam-command-header #btn-back-school,
+  .exam-command-header #btn-exam-refresh {
+    min-width:0;
+  }
+  .exam-command-header .exam-command-header-main > div:last-child > * {
+    max-width:100%;
   }
 }
 @media(max-width:560px) {
