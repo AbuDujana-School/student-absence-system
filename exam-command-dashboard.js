@@ -273,6 +273,7 @@ function renderCommandPriorityQueue(committees) {
     const inv1 = assignment?.inv1 || null;
     const inv2 = assignment?.inv2 || null;
     const assignedCount = Number(!!inv1) + Number(!!inv2);
+    const requiredCount = getRequiredMonitorCount(committee);
     const duplicateObserver = !!(inv1 && inv2 && inv1.id === inv2.id);
     const label = String(committee.committeeLabel || ('لجنة ' + committee.committeeNum));
     const hasViolation = violations.some(message => String(message || '').includes(label));
@@ -289,9 +290,11 @@ function renderCommandPriorityQueue(committees) {
       stateKey = 'blocked';
       stateLabel = duplicateObserver ? 'تكرار مراقب في اللجنة' : 'مخالفة تمنع الاعتماد';
       priority = 1;
-    } else if (assignedCount < 2) {
+    } else if (assignedCount < requiredCount) {
       stateKey = 'missing';
-      stateLabel = assignedCount === 0 ? 'مقعدا المراقبة شاغران' : 'مقعد مراقبة شاغر';
+      stateLabel = assignedCount === 0
+        ? (requiredCount === 1 ? 'مقعد المراقبة شاغر' : 'مقعدا المراقبة شاغران')
+        : 'مقعد مراقبة شاغر';
       priority = 2;
     } else if (needsReview) {
       stateKey = 'review';
@@ -308,6 +311,7 @@ function renderCommandPriorityQueue(committees) {
       committee,
       assignment,
       assignedCount,
+      requiredCount,
       duplicateObserver,
       stateKey,
       stateLabel,
@@ -337,7 +341,7 @@ function renderCommandPriorityQueue(committees) {
   root.innerHTML = visibleRows.map(row => {
     const committee = row.committee;
     const actionLabel = row.assignment ? 'فتح تفاصيل اللجنة' : 'فتح المرحلة';
-    const seatText = row.assignedCount + ' من 2 مراقبين';
+    const seatText = row.assignedCount + ' من ' + row.requiredCount + ' مراقبين';
     const subject = String(committee.subject || 'المادة غير محددة');
     const stageLabel = String(committee.grade || committee.stageId || 'مرحلة غير محددة');
     const dateLabel = commandTimelineDateLabel(committee.date);
