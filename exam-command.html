@@ -3435,7 +3435,13 @@
             item.uid !== c.uid && isGrade12CommitteeRecord(item) &&
             (String(item.inv1?.id || '') === String(t.id) || String(item.inv2?.id || '') === String(t.id))
           );
-          return !alreadyUsedInGrade12 && !otherSlots.some(s => s.date === c.date);
+          if (alreadyUsedInGrade12) return false;
+          if (!isGrade12Committee) return !otherSlots.some(s => s.date === c.date);
+          // Paid Grade 12 should reward an already-busy core teacher on the
+          // same date when the periods are distinct, not create a second day
+          // or overlap two invigilation periods.
+          return !otherSlots.some(s => String(s.date) === String(c.date) &&
+            (isGrade12CommitteeRecord(s) || examDutyTimesOverlap(s, c)));
         };
         const stageEligible = t => isGrade12Committee
           ? teacherServesReleaseStage(t, 'grade12')
@@ -3466,18 +3472,29 @@
         cand.sort((a, b) => {
           const grade12Duty = isGrade12CommitteeRecord(c);
           if (grade12Duty) {
-            // Paid Grade 12 priority is based on the number of actual 9–11
-            // committee duties, not teaching load or monitoring-hour duration.
-            // Hours are a secondary tie-breaker only.
-            const coreDutyCount = teacher => (teacher.slots || [])
-              .filter(slot => !isGrade12CommitteeRecord(slot)).length;
-            const countA = coreDutyCount(a), countB = coreDutyCount(b);
+            const coreSlots = teacher => (teacher.slots || [])
+              .filter(slot => !isGrade12CommitteeRecord(slot));
+            const coreDates = teacher => new Set(coreSlots(teacher).map(slot => String(slot.date || '')).filter(Boolean));
+            const coreHours = teacher => Math.max(0,
+              (Number(teacher.hours) || 0) - grade12Hours(teacher));
+            const hasSafeCoreDutyToday = teacher => coreSlots(teacher).some(slot =>
+              String(slot.date || '') === String(c.date || '') &&
+              !examDutyTimesOverlap(slot, c)
+            );
+            // Two-tier compensation policy:
+            // 1) Prefer a teacher already supervising a different period today,
+            //    so Grade 12 does not add another monitoring day.
+            // 2) Within that tier, reward the greatest unpaid core workload
+            //    (actual 9–11 hours, then unique core days, then committee count).
+            // Paid Grade 12 hours never feed back into the core workload score.
+            const sameDayA = hasSafeCoreDutyToday(a), sameDayB = hasSafeCoreDutyToday(b);
+            if (sameDayA !== sameDayB) return sameDayA ? -1 : 1;
+            const hoursA = coreHours(a), hoursB = coreHours(b);
+            if (hoursA !== hoursB) return hoursB - hoursA;
+            const daysA = coreDates(a).size, daysB = coreDates(b).size;
+            if (daysA !== daysB) return daysB - daysA;
+            const countA = coreSlots(a).length, countB = coreSlots(b).length;
             if (countA !== countB) return countB - countA;
-            const coreHoursA = Math.max(0, (Number(a.hours) || 0) - grade12Hours(a));
-            const coreHoursB = Math.max(0, (Number(b.hours) || 0) - grade12Hours(b));
-            if (coreHoursA !== coreHoursB) return coreHoursB - coreHoursA;
-            const paidHoursA = grade12Hours(a), paidHoursB = grade12Hours(b);
-            if (paidHoursA !== paidHoursB) return paidHoursA - paidHoursB;
           }
           // A confirmed mixed-nationality pair is a tie-breaker; it must never
           // displace a teacher with a higher actual 9–11 committee count in Grade 12.
