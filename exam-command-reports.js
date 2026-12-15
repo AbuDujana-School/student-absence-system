@@ -71,7 +71,7 @@ function buildGradePrintSection(gradeName, gradeLabel, committees, isFirst) {
               ${examSpans[idx] > 0 ? `<td rowspan="${examSpans[idx]}" class="text-center font-bold align-middle">${c.start} - ${c.end}</td>` : ''}
               <td class="split-cell font-semibold">
                 <div class="split-top">${c.inv1 ? SecurityUtils.escapeHtml(c.inv1.name) : '—'}</div>
-                <div class="split-bottom">${c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل'}</div>
+                <div class="split-bottom">${getRequiredMonitorCount(c) === 1 ? 'غير مطلوب' : (c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل')}</div>
               </td>
               <td class="split-cell">
                 <div class="split-top"></div>
@@ -283,41 +283,54 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
     if (!rows.length) {
       container.innerHTML = '<div class="p-8 text-center font-bold">لا توجد لجان للصف الثاني عشر في الفترة المحددة.</div>';
     } else {
-      const grade12OnlyStandby = Object.values(state.standbyPlan?.byPeriod || state.standbyByPeriod || {})
-        .filter(period => {
-          const periodDate = normalizePrintDate(period.date);
-          if (!dateSet.has(periodDate)) return false;
-          const stageLabels = Array.isArray(period.stageIds) ? period.stageIds.map(String) : [];
-          return stageLabels.includes('ثاني عشر') &&
-            !stageLabels.some(label => ['تاسع', 'عاشر', 'حادي عشر'].includes(label));
-        })
-        .sort((a, b) => normalizePrintDate(a.date).localeCompare(normalizePrintDate(b.date)) ||
-          (Number(a.startMin) || 0) - (Number(b.startMin) || 0))
-        .map(period =>
-          '<tr><td class="font-bold">' + SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[normalizePrintDate(period.date)] || period.date) +
-          '</td><td>' + SecurityUtils.escapeHtml(period.label || 'الفترة') +
-          '</td><td class="text-center font-bold">' + (Array.isArray(period.teachers) ? period.teachers.length : 0) +
-          ' / ' + Number(period.required || 0) + '</td><td>' +
-          (Array.isArray(period.teachers) ? period.teachers : []).map(teacher =>
-            SecurityUtils.escapeHtml(teacher && teacher.name || '—')).join(' • ') + '</td></tr>'
-        ).join('');
-      const sharedStandby = Object.values(state.standbyPlan?.byPeriod || state.standbyByPeriod || {})
-        .some(period => {
-          const periodDate = normalizePrintDate(period.date);
-          const stageLabels = Array.isArray(period.stageIds) ? period.stageIds.map(String) : [];
-          return dateSet.has(periodDate) && stageLabels.includes('ثاني عشر') &&
-            stageLabels.some(label => ['تاسع', 'عاشر', 'حادي عشر'].includes(label));
+      const floorGroups = new Map();
+      let hasSharedFloorMonitor = false;
+      (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
+        .filter(item => dateSet.has(normalizePrintDate(item.date)))
+        .forEach(item => {
+          const date = normalizePrintDate(item.date);
+          const periodId = String(item.periodId || '');
+          const periodRows = committees.filter(record =>
+            normalizePrintDate(record.date) === date && String(record.periodId || '') === periodId
+          );
+          const hasGrade12 = periodRows.some(record => record.stageId === 'grade12' || record.grade === 'ثاني عشر');
+          const hasCore = periodRows.some(record => ['grade9','grade10','grade11'].includes(record.stageId));
+          if (!hasGrade12) return;
+          if (hasCore) {
+            hasSharedFloorMonitor = true;
+            return;
+          }
+          const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
+            .find(record => String(record.id) === String(item.teacherId));
+          if (!teacher) return;
+          const firstRecord = periodRows[0];
+          const periodLabel = firstRecord && typeof getExamPeriodLabel === 'function'
+            ? String(getExamPeriodLabel(firstRecord) || '')
+            : '';
+          const key = date + '|' + periodId;
+          if (!floorGroups.has(key)) floorGroups.set(key, {
+            date, periodLabel: periodLabel || ('الفترة ' + periodId), teachers: []
+          });
+          const group = floorGroups.get(key);
+          if (!group.teachers.some(record => String(record.id) === String(teacher.id))) group.teachers.push(teacher);
         });
-      const standbySection = grade12OnlyStandby.length
-        ? '<h3 class="font-black text-xs mt-4 mb-1">احتياط الصف الثاني عشر حسب الفترة</h3>' +
-          '<table class="w-full text-[10px] text-right"><thead><tr><th>اليوم والتاريخ</th><th>الفترة</th><th>العدد / المطلوب</th><th>معلمو الاحتياط</th></tr></thead><tbody>' +
-          grade12OnlyStandby + '</tbody></table>'
-        : '<p class="mt-4 rounded border border-slate-300 bg-slate-50 p-2 text-[10px] font-bold text-slate-700">لا توجد فترات احتياط مستقلة مسجلة للصف الثاني عشر خلال الفترة المحددة.</p>';
-      const sharedNote = sharedStandby
-        ? '<p class="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-[10px] font-bold text-amber-900">توجد فترة احتياط مشتركة بين الصف الثاني عشر وصفوف أخرى؛ لم تُنسب أسماؤها إلى مراقبة الثاني عشر المدفوعة لعدم وجود ربط مستقل لكل صف في بيانات الفترة.</p>'
+      const floorRows = [...floorGroups.values()].sort((a,b) =>
+        a.date.localeCompare(b.date) || a.periodLabel.localeCompare(b.periodLabel, 'ar')
+      ).map(group => group.teachers.map(teacher =>
+        '<tr><td class="font-bold">' + SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[group.date] || group.date) +
+        '</td><td>' + SecurityUtils.escapeHtml(group.periodLabel) +
+        '</td><td>' + SecurityUtils.escapeHtml(teacher.name || '—') + '</td><td></td></tr>'
+      ).join('')).join('');
+      const floorSection = floorRows
+        ? '<h3 class="font-black text-xs mt-4 mb-1">مراقبو الدور للصف الثاني عشر حسب الفترة</h3>' +
+          '<table class="w-full text-[10px] text-right"><thead><tr><th>اليوم والتاريخ</th><th>الفترة</th><th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead><tbody>' +
+          floorRows + '</tbody></table>'
+        : '<p class="mt-4 rounded border border-slate-300 bg-slate-50 p-2 text-[10px] font-bold text-slate-700">لا توجد تكليفات مستقلة لمراقبي الدور في فترات الصف الثاني عشر خلال الفترة المحددة.</p>';
+      const sharedNote = hasSharedFloorMonitor
+        ? '<p class="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-[10px] font-bold text-amber-900">توجد فترات مشتركة مع الصفوف 9–11؛ أُدرج مراقبو الدور لهذه الفترات في كشف الدور العام مرة واحدة ولم يُكرروا هنا.</p>'
         : '';
       container.innerHTML = buildGradePrintSection('ثاني عشر', 'الصف الثاني عشر', rows, true) +
-        '<section class="mt-4">' + standbySection + sharedNote + '</section>';
+        '<section class="mt-4">' + floorSection + sharedNote + '</section>';
     }
   } else if (mode === 'general') {
     const sorted = committees.slice().sort((a, b) =>
@@ -328,11 +341,37 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
     const daySpans = computeGroupSpans(sorted, r => r.date);
     const examSpans = computeGroupSpans(sorted, r => `${r.date}|${r.grade}|${r.startMin}|${r.subject}`);
 
-    const standbyHtml = Object.values(state.standbyByPeriod || {}).sort((a,b) =>
-      a.date.localeCompare(b.date) || a.startMin - b.startMin || a.periodId.localeCompare(b.periodId)
-    ).map(period =>
-      `<tr><td class="font-bold">${ExamConfig.EXAM_DATES_LABELS[period.date] || period.date}</td><td>${SecurityUtils.escapeHtml(period.label)}</td><td class="text-center font-bold">${period.teachers.length} / ${period.required}</td><td>${period.teachers.map(x => SecurityUtils.escapeHtml(x.name)).join(' • ')}</td></tr>`
-    ).join('');
+    const floorGroups = new Map();
+    (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
+      .filter(item => sorted.some(record =>
+        normalizePrintDate(record.date) === normalizePrintDate(item.date) &&
+        String(record.periodId || '') === String(item.periodId || '')
+      ))
+      .forEach(item => {
+        const date = normalizePrintDate(item.date);
+        const periodId = String(item.periodId || '');
+        const matching = sorted.filter(record =>
+          normalizePrintDate(record.date) === date && String(record.periodId || '') === periodId
+        );
+        const first = matching[0];
+        const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
+          .find(record => String(record.id) === String(item.teacherId));
+        if (!teacher) return;
+        const periodLabel = first && typeof getExamPeriodLabel === 'function'
+          ? String(getExamPeriodLabel(first) || '')
+          : '';
+        const key = date + '|' + periodId;
+        if (!floorGroups.has(key)) floorGroups.set(key, {
+          date, label: periodLabel || ('الفترة ' + periodId), teachers: []
+        });
+        const group = floorGroups.get(key);
+        if (!group.teachers.some(record => String(record.id) === String(teacher.id))) group.teachers.push(teacher);
+      });
+    const floorMonitorHtml = [...floorGroups.values()].sort((a,b) =>
+      a.date.localeCompare(b.date) || a.label.localeCompare(b.label, 'ar')
+    ).map(group => group.teachers.map(teacher =>
+      `<tr><td class="font-bold">${SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[group.date] || group.date)}</td><td>${SecurityUtils.escapeHtml(group.label)}</td><td>${SecurityUtils.escapeHtml(teacher.name || '—')}</td><td></td></tr>`
+    ).join('')).join('');
     container.innerHTML = `
       <div>
         ${buildOfficialHeaderHtml('الكشف العام لجميع لجان اختبارات المدرسة', `جميع المراحل (${stageDefinitions.map(stage => stage.label).join(' • ')}) | عدد اللجان: ${sorted.length}`)}
@@ -358,7 +397,7 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
                 ${examSpans[idx] > 0 ? `<td rowspan="${examSpans[idx]}" class="text-center font-bold align-middle">${c.start} - ${c.end}</td>` : ''}
                 <td class="split-cell font-semibold">
                   <div class="split-top">${c.inv1 ? SecurityUtils.escapeHtml(c.inv1.name) : '—'}</div>
-                  <div class="split-bottom">${c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل'}</div>
+                  <div class="split-bottom">${getRequiredMonitorCount(c) === 1 ? 'غير مطلوب' : (c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل')}</div>
                 </td>
                 <td class="split-cell">
                   <div class="split-top"></div>
@@ -368,10 +407,10 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
             `).join('')}
           </tbody>
         </table>
-        <h3 class="font-black text-xs mb-1 mt-4">كشف معلمي الاحتياط حسب الفترة في اليوم:</h3>
+        <h3 class="font-black text-xs mb-1 mt-4">مراقبو الدور حسب الفترة:</h3>
         <table class="w-full text-[11px] text-right mb-4">
-          <thead><tr><th class="w-32">اليوم والتاريخ</th><th class="w-28">الفترة</th><th class="w-20 text-center">العدد / المطلوب</th><th>المعلمون المكلفون بالاحتياط</th></tr></thead>
-          <tbody>${standbyHtml}</tbody>
+          <thead><tr><th class="w-32">اليوم والتاريخ</th><th class="w-28">الفترة</th><th>اسم مراقب الدور</th><th class="w-32">التوقيع</th></tr></thead>
+          <tbody>${floorMonitorHtml || '<tr><td colspan="4">لا توجد تكليفات مراقبي دور محفوظة.</td></tr>'}</tbody>
         </table>
       </div>
     `;
