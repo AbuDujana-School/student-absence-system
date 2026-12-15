@@ -286,6 +286,14 @@ assert.ok(
 );
 
 assert.ok(
+  distributionManager.includes('const periodSubjects = new Set((list || [])') &&
+  distributionManager.includes('Number(right.subjectTeacher) - Number(left.subjectTeacher)') &&
+  distributionManager.includes('left.hours - right.hours') &&
+  distributionManager.includes('لا يعيّن النظام أحداً تلقائياً'),
+  'Manual floor-monitor options must rank available subject teachers first and then lower actual workloads without auto-assigning anyone'
+);
+
+assert.ok(
   html.includes('monitorNationalityByStageDate') &&
   html.includes('validMonitorNationalityByStageDate') &&
   html.includes('function getRequiredMonitorNationality(committee)') &&
