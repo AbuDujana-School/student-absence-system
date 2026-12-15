@@ -811,6 +811,11 @@ assert.ok(officialPrintCenter.includes('.op-table thead') &&
 assert.ok(officialPrintCenter.includes('function isAuthenticatedViewer()') &&
   officialPrintCenter.includes('|| isAuthenticatedViewer()'),
   'Authenticated read-only viewers must be able to open the shared print center');
+assert.ok(officialPrintCenter.includes('function accessGate(kind)') &&
+  officialPrintCenter.includes('state.isDemoMode === true') &&
+  officialPrintCenter.includes('EXAM_CONTROL_IS_PREVIEW') &&
+  officialPrintCenter.includes('examCloudPendingPayload'),
+  'Every official print action must pass the authenticated, non-demo, non-preview print authorization gate');
 assert.ok(officialPrintCenter.includes('document.body.appendChild(modal)'),
   'The shared print center modal must be lifted outside the hidden admin shell for viewer access');
 assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex','important')") &&
