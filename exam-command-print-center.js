@@ -761,9 +761,9 @@
     var rosterByKey = new Map();
 
     if (!grade12Scope) {
-      // The requested hours report starts from the complete teacher directory.
-      // Grade-12 supervision remains in its own separately headed section.
-      teacherRoster(false).forEach(function (teacher) {
+      // Core-only comparisons use the same eligible roster as grades 9–11.
+      // The combined official report includes the full school directory.
+      teacherRoster(combinedScope ? false : true).forEach(function (teacher) {
         rosterByKey.set(personKey(teacher), teacher);
       });
     }
