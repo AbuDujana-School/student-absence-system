@@ -806,4 +806,50 @@ assert.ok(officialPrintCenter.includes("if (!model.standby.length) return '';"),
 assert.doesNotMatch(officialPrintCenter, /مرجع الاحتساب القياسي/,
   'The official hours sheet must not display internal calculation-reference wording');
 
+
+assert.ok(officialPrintCenter.includes('function printDatesFromControls()') &&
+  officialPrintCenter.includes('كل أيام الاختبارات والمراقبة') &&
+  officialPrintCenter.includes('يوم واحد محدد') &&
+  officialPrintCenter.includes('من تاريخ إلى تاريخ') &&
+  officialPrintCenter.includes('official-print-date-from') &&
+  officialPrintCenter.includes('official-print-date-to'),
+  'All five official forms must share all-days, single-day and date-range controls');
+assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
+  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
+  officialPrintCenter.includes('size:A4 '),
+  'Only distribution and supervision-hours forms must print in A4 landscape');
+assert.ok(officialPrintCenter.includes('function hasTwoExplicitGrade11Periods(date, records)') &&
+  officialPrintCenter.includes("if (doublePeriodDates.has(committee.date))") &&
+  officialPrintCenter.includes("mark = 'x' + String(resolvedPeriod);") &&
+  officialPrintCenter.includes("mark = 'x';"),
+  'Grade 11 must show x1/x2 only for two explicitly configured periods and x for a single-period day');
+assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
+  (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 2,
+  'Preview and direct printing must apply the daily signature approval gate to each selected date');
+assert.ok(officialPrintCenter.includes('function durationMinutes(record)') &&
+  officialPrintCenter.includes('function formatDuration(minutes)') &&
+  officialPrintCenter.includes('formatDuration(actual.reduce'),
+  'Supervision hours must be summed in exact minutes and formatted as HH:MM');
+assert.ok(officialPrintCenter.includes("var schedulePeriodLabel = typeof getExamPeriodLabel === 'function'") &&
+  officialPrintCenter.includes("'الفترة غير محددة في الجدول'"),
+  'Auto-timed summary rows must use the schedule period label instead of guessing first or second period');
+assert.ok(officialPrintCenter.includes("esc(printClassLabel(x))") &&
+  officialPrintCenter.includes("ordinal[Number(match[1])]"),
+  'Printed Grade 11 class details must use the saved section list and readable Arabic section labels');
+const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
+const signatureMarkupEnd = officialPrintCenter.indexOf('function signatureModel(', signatureMarkupStart);
+const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
+assert.ok(signatureMarkup.includes('رقم اللجنة') &&
+  signatureMarkup.includes('أسماء المراقبين') &&
+  signatureMarkup.includes('التوقيع') &&
+  !signatureMarkup.includes('وقت الاختبار') &&
+  !signatureMarkup.includes('وقت الحضور') &&
+  !signatureMarkup.includes('ملاحظات') &&
+  !signatureMarkup.includes('الشريط التنبيهي'),
+  'The daily signature form must omit test times, arrival times, notes and alert strips');
+assert.ok(officialPrintCenter.includes('function reservePages(model)') &&
+  officialPrintCenter.includes("if (!model.standby.length) return '';") &&
+  officialPrintCenter.includes('approvalHtml()'),
+  'Daily reserve teachers and approvals must be included only on the final signature page when reserves exist');
+
 console.log('Exam Control external asset and offline stylesheet tests passed.');
