@@ -45,7 +45,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-hours-ranked-v29';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-comprehensive-9-12-v30';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -1002,4 +1002,16 @@ assert.ok(summaryDayHtml.includes('الفترة الأولى') && summaryDayHtml
   summaryDayHtml.includes('period-second'),
   'The summary must distinguish explicitly saved first and second periods');
 
-console.log('Exam Control external asset and offline stylesheet tests passed.');
+const combinedCommitteeReport = printApi.comprehensiveReportHtml([printDate1]);
+assert.ok(combinedCommitteeReport.includes('الكشف الشامل للجان والمراقبين') &&
+  combinedCommitteeReport.includes('الصفوف 9–11') &&
+  combinedCommitteeReport.includes('لجنة رقم 1') &&
+  combinedCommitteeReport.includes('معلم اختبار أول') &&
+  combinedCommitteeReport.includes('معلم اختبار ثان') &&
+  combinedCommitteeReport.includes('reserve-table'),
+  'The comprehensive report must preserve actual committee numbers, monitor names and reserve entries for 9–11');
+assert.ok(officialPrintCenter.includes('data-official-preview-kind="comprehensive"') &&
+  officialPrintCenter.includes('data-official-print-kind="comprehensive"') &&
+  officialPrintCenter.includes('الصف الثاني عشر — مسار مستقل'),
+  'The comprehensive report must be accessible for preview and printing and keep Grade 12 in its own section');
+\nconsole.log('Exam Control external asset and offline stylesheet tests passed.');
