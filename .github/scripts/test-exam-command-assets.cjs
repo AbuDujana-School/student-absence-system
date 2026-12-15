@@ -869,8 +869,8 @@ assert.ok(officialPrintCenter.includes('function hasTwoExplicitGrade11Periods(da
   officialPrintCenter.includes("mark = 'x';"),
   'Grade 11 must show x1/x2 only for two explicitly configured periods and x for a single-period day');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
-  (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 2,
-  'Preview and direct printing must apply the daily signature approval gate to each selected date');
+  (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
+  'Preview and direct printing must apply the daily signature approval gate to signature and comprehensive reports for every selected date');
 assert.ok(officialPrintCenter.includes('function durationMinutes(record)') &&
   officialPrintCenter.includes('function formatDuration(minutes)') &&
   officialPrintCenter.includes('formatDuration(actual.reduce'),
