@@ -5,6 +5,7 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const vm = require('node:vm');
 
 const html = fs.readFileSync('exam-command.html', 'utf8');
 const css = fs.readFileSync('exam-command.css', 'utf8');
@@ -857,5 +858,119 @@ assert.ok(officialPrintCenter.includes('assignedKeys = new Set()') &&
   officialPrintCenter.includes('assignedKeys.has(key)') &&
   officialPrintCenter.includes('if (duty.grade9 || duty.grade10 || duty.grade11.size) duty.standby = false;'),
   'A teacher called into an actual committee must not also be reported as standby for that day');
+
+
+const printDate1 = '2026/12/20';
+const printDate2 = '2026/12/21';
+const demoTeachers = [
+  { id:'print-t1', name:'معلم اختبار أول' },
+  { id:'print-t2', name:'معلم اختبار ثان' },
+  { id:'print-t3', name:'معلم اختبار ثالث' },
+  { id:'print-t4', name:'معلم احتياط فعلي' }
+];
+const demoStages = [
+  { id:'grade9', label:'تاسع', committeeNumbers:[1] },
+  { id:'grade10', label:'عاشر', committeeNumbers:[7] },
+  { id:'grade11', label:'حادي عشر', committeeNumbers:[15,16,17] }
+];
+const demoExams = [
+  { id:'print-g9',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأحد',subject:'الرياضيات',start:'08:00',end:'09:30',periodId:'1' },
+  { id:'print-g10',stageId:'grade10',grade:'عاشر',date:printDate1,day:'الأحد',subject:'اللغة العربية',start:'10:00',end:'11:00',periodId:'1' },
+  { id:'print-g11-p1',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات المتقدمة',start:'12:00',end:'13:00',periodId:'1' },
+  { id:'print-g11-p2',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات الأساسية',start:'14:00',end:'15:30',periodId:'2' },
+  { id:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1' }
+];
+const demoCommittees = [
+  { uid:'print-g9_c1',examId:'print-g9',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأحد',subject:'الرياضيات',start:'08:00',end:'09:30',periodId:'1',committeeNum:1 },
+  { uid:'print-g10_c7',examId:'print-g10',stageId:'grade10',grade:'عاشر',date:printDate1,day:'الأحد',subject:'اللغة العربية',start:'10:00',end:'11:00',periodId:'1',committeeNum:7 },
+  { uid:'print-g11-p1_c15',examId:'print-g11-p1',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات المتقدمة',start:'12:00',end:'13:00',periodId:'1',committeeNum:15 },
+  { uid:'print-g11-p2_c16',examId:'print-g11-p2',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات الأساسية',start:'14:00',end:'15:30',periodId:'2',committeeNum:16 },
+  { uid:'print-g11-single_c17',examId:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1',committeeNum:17 }
+];
+const demoAssignments = [
+  { uid:'print-g9_c1',inv1:demoTeachers[0],inv2:demoTeachers[1] },
+  { uid:'print-g10_c7',inv1:demoTeachers[0],inv2:demoTeachers[2] },
+  { uid:'print-g11-p1_c15',inv1:demoTeachers[1],inv2:demoTeachers[2] },
+  { uid:'print-g11-p2_c16',inv1:demoTeachers[1],inv2:demoTeachers[2] },
+  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:demoTeachers[1] }
+];
+const demoState = {
+  examStages:demoStages,
+  examSchedule:demoExams,
+  assignments:demoAssignments,
+  teachers:{omani:demoTeachers,expat:[]},
+  standbyPlan:{byPeriod:{
+    [printDate1+'|1']:{
+      date:printDate1,periodId:'1',stageIds:['grade9','grade11'],
+      teachers:[demoTeachers[1],demoTeachers[3]]
+    }
+  }},
+  coreStandbyPlan:null,
+  standbyByPeriod:{}
+};
+const printDocument = {
+  getElementById(){return null;},
+  body:{innerText:'الفصل الدراسي الأول — الدور الأول'}
+};
+const printWindow = {document:null,console};
+const printSandbox = {
+  window:printWindow,document:printDocument,state:demoState,
+  examCloudRevision:3,examCloudPendingPayload:null,
+  getActiveCommittees(){return demoCommittees;},
+  getCoreDistributionTeacherRoster(people){return people;},
+  getStageClassSetting(exam,committeeNum){
+    return {status:'single',subject:exam.subject,start:exam.start,end:exam.end,periodId:exam.periodId};
+  },
+  getExamPeriodLabel(record){
+    if(record.periodId==='1') return 'الفترة الأولى';
+    if(record.periodId==='2') return 'الفترة الثانية';
+    return 'الفترة '+record.start+'–'+record.end;
+  },
+  examClassCode(grade,committeeNum){
+    if(grade==='حادي عشر') return '11/'+String(Number(committeeNum)-14);
+    if(grade==='عاشر') return '10/1';
+    if(grade==='تاسع') return '9/1';
+    return String(grade);
+  }
+};
+vm.runInNewContext(officialPrintCenter,{...printSandbox},{filename:'exam-command-print-center.test.js'});
+const printApi = printWindow.ExamOfficialPrintCenter;
+assert.ok(printApi,'The official print center must expose its read-only report models for regression checks');
+const twoPeriodMatrix = printApi.matrixModel([printDate1]);
+const t2DayOne = twoPeriodMatrix.duties.get('id:print-t2|'+printDate1);
+const t4DayOne = twoPeriodMatrix.duties.get('id:print-t4|'+printDate1);
+assert.ok(twoPeriodMatrix.doublePeriodDates.has(printDate1) &&
+  t2DayOne.grade11.has('x1') && t2DayOne.grade11.has('x2'),
+  'A day explicitly configured with both Grade 11 periods must show x1 and x2');
+assert.ok(!t2DayOne.standby && t4DayOne && t4DayOne.standby,
+  'An actually assigned monitor must not also be shown as reserve, while a reserve-only teacher remains reserve');
+const singlePeriodMatrix = printApi.matrixModel([printDate2]);
+const t1DayTwo = singlePeriodMatrix.duties.get('id:print-t1|'+printDate2);
+assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
+  t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
+  'A Grade 11 day with only one configured period must show x without a period number');
+const dayMatrixHtml = printApi.matrixHtml([printDate1]);
+assert.ok(dayMatrixHtml.includes('x1') && dayMatrixHtml.includes('x2') && dayMatrixHtml.includes('احتياط'),
+  'The distribution form must print period marks and reserve labels from the selected day data');
+const oneDayHours = printApi.hoursModel('core',[printDate1]);
+assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
+  'The actual duty model must sum both committee durations in minutes');
+assert.ok(printApi.hoursHtml([printDate1]).includes('04:00'),
+  'The hours report must print the exact 04:00 total for the teacher with three saved duties');
+const daySignatureHtml = printApi.signatureHtml([printDate1]);
+assert.ok(daySignatureHtml.includes('معلم احتياط فعلي') &&
+  !daySignatureHtml.includes('معلم اختبار ثان</td>') &&
+  !daySignatureHtml.includes('08:00') &&
+  !daySignatureHtml.includes('وقت الحضور'),
+  'The daily signature sheet must show only genuine reserve teachers and omit all test/arrival times');
+const filteredTimetable = printApi.timetableModel([printDate2]);
+assert.equal(filteredTimetable.length,1,
+  'A selected single date must exclude all other examination dates');
+assert.ok(printApi.timetableHtml([printDate2]).includes('الفنون التشكيلية (11 أول)'),
+  'The timetable must show the exact elective subject with its actual Grade 11 class');
+const summaryDayHtml = printApi.summaryHtml([printDate1]);
+assert.ok(summaryDayHtml.includes('الفترة الأولى') && summaryDayHtml.includes('الفترة الثانية') &&
+  summaryDayHtml.includes('period-second'),
+  'The summary must distinguish explicitly saved first and second periods');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
