@@ -132,7 +132,7 @@
     if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
     if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تخصص المعلم يتعارض مع مادة الاختبار.';
     if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, activeProposal()?.releaseMap || state.coreReleaseMap || {})) return 'هذا يوم تصحيح مادة المعلم.';
-    if ((floorDutyChecker || ConstraintValidator.createFloorMonitorConflictChecker())(teacher, committee)) return 'لدى المعلم تكليف مراقب دور في اليوم نفسه؛ يُمنع تكرار أي تكليف مراقبة في التاريخ ذاته.';
+    if ((floorDutyChecker || ConstraintValidator.createFloorMonitorConflictChecker(records()))(teacher, committee)) return 'لدى المعلم تكليف مراقب دور في اليوم نفسه؛ يُمنع تكرار أي تكليف مراقبة في التاريخ ذاته.';
     return '';
   }
   function externalMonitorRecord(name, committee, slot, existingId) {
@@ -166,7 +166,7 @@
         '" data-edm-slot="' + slot + '">حذف</button></span>';
     }
     const directory = roster();
-    const floorDutyChecker = ConstraintValidator.createFloorMonitorConflictChecker();
+    const floorDutyChecker = ConstraintValidator.createFloorMonitorConflictChecker(records());
     const exclusions = slot === 'inv2'
       ? directory.map(item => ({ item, reason: candidateError(item, committee, slot, floorDutyChecker) })).filter(entry => entry.reason)
       : [];
@@ -302,11 +302,32 @@
       ...(state.teachers?.omani || []),
       ...(state.teachers?.expat || [])
     ].filter(teacher => teacher && teacher.id);
-    if (!groups.length) {
-      target.innerHTML = '<p class="edm-policy-hint">لا توجد فترات اختبار نشطة لهذا التاريخ.</p>';
+    const activePeriodKeys = new Set(groups.map(group =>
+      dayKey(group.date || date) + '|' +
+      String(group.periodId || String(group.key || '').split('|').slice(1).join('|'))
+    ));
+    const orphanedAssignments = assignments.filter(item =>
+      dayKey(item.date) === dayKey(date) &&
+      !activePeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
+    );
+    const disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || !!activeProposal() || saving;
+    const orphanedHtml = orphanedAssignments.length
+      ? '<section class="edm-floor-monitor-orphans"><strong>تكليفات محفوظة لفترات لم تعد نشطة</strong>' +
+        '<p class="edm-policy-hint">هذه سجلات قديمة محفوظة للمراجعة، ولا تمنع توزيع المراقبين ما دامت فترتها غير موجودة في الجدول الحالي. راجعها وأزل ما لم يعد مطلوباً يدوياً.</p>' +
+        orphanedAssignments.map(item => {
+          const teacher = floorRoster.find(record => String(record.id) === String(item.teacherId));
+          return '<div class="edm-floor-monitor-chip edm-floor-monitor-orphan"><span><strong>' +
+            esc(teacher?.name || 'معلم غير موجود في الدليل') + '</strong><small>الفترة المحفوظة: ' +
+            esc(item.periodId || 'غير محددة') + ' — غير مرتبطة بفترة اختبار نشطة</small></span>' +
+            '<button type="button" data-edm-floor-monitor-remove="' + esc(item.teacherId) +
+            '" data-date="' + esc(item.date) + '" data-period-id="' + esc(item.periodId || '') + '"' +
+            (disabled ? ' disabled' : '') + '>إزالة السجل القديم</button></div>';
+        }).join('') + '</section>'
+      : '';
+    if (!groups.length && !orphanedAssignments.length) {
+      target.innerHTML = '<p class="edm-policy-hint">لا توجد فترات اختبار نشطة أو تكليفات قديمة لهذا التاريخ.</p>';
       return;
     }
-    const disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || !!activeProposal() || saving;
     target.innerHTML = groups.map(group => {
       const periodId = String(group.periodId || String(group.key || '').split('|').slice(1).join('|'));
       const selected = assignments.filter(item =>
@@ -351,8 +372,10 @@
         '" data-period-id="' + esc(periodId) + '"' + (disabled || !options ? ' disabled' : '') + '>' +
         '<option value="">' + (options ? 'اختر المعلم المتاح يدوياً' : 'لا يوجد معلم متاح لهذه الفترة') + '</option>' +
         options + '</select></label></article>';
-    }).join('') +
-      '<p class="edm-policy-hint">تعيين مراقب الدور اختياري ويعتمده المدير يدوياً فقط. يُستبعد معلمو مادة الاختبار من الفترة نفسها، وتُرتب بقية الأسماء تصاعدياً حسب ساعات المراقبة الفعلية المسجلة. لا يعيّن النظام أحداً تلقائياً ولا يحتسب مراقب الدور ضمن مقاعد اللجان. يُمنع جمعه مع أي تكليف مراقبة آخر للمعلم في التاريخ نفسه مهما اختلفت الفترة.</p>';
+    }).join('') + orphanedHtml +
+      (groups.length
+        ? '<p class="edm-policy-hint">تعيين مراقب الدور اختياري ويعتمده المدير يدوياً فقط. يُستبعد معلمو مادة الاختبار من الفترة نفسها، وتُرتب بقية الأسماء تصاعدياً حسب ساعات المراقبة الفعلية المسجلة. لا يعيّن النظام أحداً تلقائياً ولا يحتسب مراقب الدور ضمن مقاعد اللجان. يُمنع جمعه مع أي تكليف مراقبة آخر للمعلم في التاريخ نفسه مهما اختلفت الفترة.</p>'
+        : '<p class="edm-policy-hint">لا توجد فترات اختبار نشطة لهذا التاريخ.</p>');
   }
 
   async function saveFloorMonitorAssignment(date, periodId, teacherId, remove = false) {
@@ -394,7 +417,8 @@
       }
     }
     if (remove && !existing.some(item =>
-      dayKey(item.date) === dayKey(date) && item.periodId === periodId && String(item.teacherId) === String(teacherId)
+      dayKey(item.date) === dayKey(date) && String(item.periodId || '') === String(periodId || '') &&
+      String(item.teacherId) === String(teacherId)
     )) return false;
     if (!remove && existing.some(item =>
       dayKey(item.date) === dayKey(date) && item.periodId === periodId && String(item.teacherId) === String(teacherId)
@@ -406,7 +430,8 @@
     const snapshot = captureDutyEditSnapshot();
     if (remove) {
       state.floorMonitorAssignments = existing.filter(item =>
-        !(dayKey(item.date) === dayKey(date) && item.periodId === periodId && String(item.teacherId) === String(teacherId))
+        !(dayKey(item.date) === dayKey(date) && String(item.periodId || '') === String(periodId || '') &&
+          String(item.teacherId) === String(teacherId))
       );
     } else {
       state.floorMonitorAssignments = [...existing, { date, periodId, teacherId: String(teacher.id) }];
