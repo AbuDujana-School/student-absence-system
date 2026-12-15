@@ -1395,8 +1395,18 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(floorOptions).toContain(String(seeded.spare.id));
   await expect(page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan").first())
     .toContainText("الفترة: 99");
-  await expect(page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan button").first())
-    .toBeEnabled();
+  const obsoleteRemoveButton = page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan button").first();
+  await expect(obsoleteRemoveButton).toBeEnabled();
+  const orphanSaveCount = calls.filter(call => call.action === "save_state").length;
+  await obsoleteRemoveButton.click();
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBe(orphanSaveCount + 1);
+  await expect(page.locator("#edm-floor-monitor-orphans-global")).not.toContainText("التاريخ: 20/12");
+  await expect(page.locator("#edm-floor-monitor-orphans-global")).toContainText("التاريخ: 25/12");
+  const orphanAfterRemoval = await page.evaluate(() => (state.floorMonitorAssignments || []).map(item => ({
+    date: item.date, periodId: item.periodId
+  })));
+  expect(orphanAfterRemoval).toEqual([{ date: "2026/12/25", periodId: "7" }]);
   const suggestionGroups = await page.locator("#edm-floor-monitor-list optgroup").count();
   expect(suggestionGroups).toBe(0);
   expect(floorOptions.length).toBeGreaterThan(0);
@@ -8072,6 +8082,57 @@ test("schema v7 backup preserves orphaned floor-monitor records beside one activ
   await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#edm-floor-monitor-orphans-global"))
     .toContainText("معلم سجل مراقب دور قديم");
+  await expect(page.locator("#edm-floor-monitor-orphans-global"))
+    .toContainText("deleted-period-99");
+});
+
+test("legacy floor-monitor migration preserves the active same-day pin beside an orphaned pin", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const backup = await page.evaluate(() => {
+    const payload = StorageManager.serialize();
+    const exam = (payload.examSchedule || []).find(item => item && item.date &&
+      (item.periodId || item.periodNumber || item.period));
+    if (!exam) throw new Error("The fixture needs at least one active scheduled period.");
+    const date = String(exam.date).slice(0, 10).replace(/-/g, "/");
+    const periodId = String(exam.periodId || exam.periodNumber || exam.period);
+    const teacher = {
+      id: "legacy-floor-migration-teacher",
+      name: "معلم ترحيل مراقب الدور",
+      nat: "عماني",
+      subject: "أخصائي",
+      excludedDates: []
+    };
+    payload.teachers = { omani: [teacher], expat: [] };
+    payload.assignments = null;
+    payload.floorMonitorAssignments = [];
+    // Preserve the old manual-pin format used by pre-v7 backups. The removed
+    // period is listed first so it cannot suppress the active period on the
+    // same date during migration.
+    payload.standbyManualByPeriod = {
+      [date + "|deleted-period-99"]: [teacher.id],
+      [date + "|" + periodId]: [teacher.id]
+    };
+    return { payload, date, periodId };
+  });
+
+  await page.locator("#input-import-json").setInputFiles({
+    name: "legacy-floor-monitor-migration-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(backup.payload))
+  });
+  await expect(page.locator("#toast-container"))
+    .toContainText("تم استيراد النسخة الاحتياطية الكاملة بنجاح!", { timeout: 15000 });
+
+  const restored = await page.evaluate(() => state.floorMonitorAssignments.map(item => ({
+    date: item.date, periodId: item.periodId, teacherId: item.teacherId
+  })));
+  expect(restored).toEqual(expect.arrayContaining([
+    { date: backup.date, periodId: "deleted-period-99", teacherId: "legacy-floor-migration-teacher" },
+    { date: backup.date, periodId: backup.periodId, teacherId: "legacy-floor-migration-teacher" }
+  ]));
+  await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#edm-floor-monitor-orphans-global"))
     .toContainText("deleted-period-99");
 });
