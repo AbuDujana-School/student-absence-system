@@ -153,7 +153,7 @@
       (item.inv1?.id === teacher.id || item.inv2?.id === teacher.id));
     if (occupied) return 'المعلم مكلف بالفعل في ' + (occupied.committeeLabel || 'لجنة أخرى') + ' في اليوم نفسه.';
     if (!teacherServesReleaseStage(teacher, committee.stageId || committee.grade)) return 'المعلم غير مرتبط بالمرحلة المطلوبة.';
-    if (isCoreTeacherUnavailableOnDate(teacher, committee.date)) return 'المعلم مخصص للثاني عشر أو مكلف في لجنة للثاني عشر في اليوم نفسه.';
+    if (isCoreTeacherUnavailableOnDate(teacher, committee.date, committee)) return 'المعلم مخصص للثاني عشر أو مكلف في لجنة للثاني عشر في اليوم نفسه.';
     if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
     if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تخصص المعلم يتعارض مع مادة الاختبار.';
     if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, activeProposal()?.releaseMap || state.coreReleaseMap || {})) return 'هذا يوم تصحيح مادة المعلم.';
