@@ -309,7 +309,7 @@ const AllocationEngine = {
 
       let improved = false;
       for (const cMax of maxT.slots) {
-        if (!cMax.inv1 || !cMax.inv2) continue;
+        if (!cMax.inv1) continue;
         const isInv1Max = cMax.inv1.id === maxT.id;
         const maxRole = isInv1Max ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cMax, maxRole)) continue;
@@ -331,7 +331,7 @@ const AllocationEngine = {
         }
 
         for (const cMin of minT.slots) {
-          if (!cMin.inv1 || !cMin.inv2) continue;
+          if (!cMin.inv1) continue;
           const isInv1Min = cMin.inv1.id === minT.id;
           const minRole = isInv1Min ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cMin, minRole)) continue;
@@ -375,7 +375,7 @@ const AllocationEngine = {
       if (lateT.maxDayIdx - earlyT.maxDayIdx <= 1) break;
       let swapped = false;
       for (const cLate of lateT.slots) {
-        if (!cLate.inv1 || !cLate.inv2) continue;
+        if (!cLate.inv1) continue;
         const lateIsInv1 = cLate.inv1.id === lateT.id;
         const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cLate, lateRole)) continue;
@@ -383,7 +383,7 @@ const AllocationEngine = {
         if (!isBaseEligibleForCommittee(earlyT, cLate)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2?.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
-          if (!cEarly.inv1 || !cEarly.inv2) continue;
+          if (!cEarly.inv1) continue;
           const earlyIsInv1 = cEarly.inv1.id === earlyT.id;
           const earlyRole = earlyIsInv1 ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
@@ -477,11 +477,11 @@ const AllocationEngine = {
           const highT = list[j];
           if (highT.hours < lowT.hours + 0.01) continue;
           for (const cLow of lowT.slots) {
-            if (!cLow.inv1 || !cLow.inv2) continue;
+            if (!cLow.inv1) continue;
             const lowRole = cLow.inv1?.id === lowT.id ? 'inv1' : (cLow.inv2?.id === lowT.id ? 'inv2' : null);
             if (!lowRole || isMonitorSeatPinned(cLow, lowRole)) continue;
             for (const cHigh of highT.slots) {
-              if (!cHigh.inv1 || !cHigh.inv2) continue;
+              if (!cHigh.inv1) continue;
               exchangeEvaluations++;
               if (cLow.uid === cHigh.uid) continue;
               const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
