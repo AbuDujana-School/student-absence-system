@@ -800,7 +800,7 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = model.dates.map(functio
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
   'The all-grade duty matrix must use live daily assignments, compact names, floor-monitor labels and A4 landscape styling');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
-  officialPrintCenter.includes(".op-table tr,#'+ROOT_ID+' .om-table tr"),
+  officialPrintCenter.includes(".om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}"),
   'The committee timetable must repeat its header and keep rows intact across printed pages');
 assert.ok(officialPrintCenter.includes('function isAuthenticatedViewer()') &&
   officialPrintCenter.includes('|| isAuthenticatedViewer()'),
