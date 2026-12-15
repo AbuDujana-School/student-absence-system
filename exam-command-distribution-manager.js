@@ -553,6 +553,142 @@
     }
   }
 
+  function stageExamDates(stageId) {
+    return [...new Set((state.examSchedule || [])
+      .filter(exam => String(exam.stageId || '') === String(stageId))
+      .map(exam => dayKey(exam.date)).filter(Boolean))].sort();
+  }
+
+  function renderPreDistributionSettings() {
+    const target = byId('edm-pre-distribution-settings');
+    if (!target) return;
+    const stages = (state.examStages || []).filter(stage =>
+      ['grade9', 'grade10', 'grade11', 'grade12'].includes(String(stage.id))
+    );
+    const disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || saving || !!activeProposal();
+    target.innerHTML = stages.map(stage => {
+      const dates = stageExamDates(stage.id);
+      if (!dates.length) {
+        return '<article class="edm-pre-stage" data-pre-stage="' + esc(stage.id) + '">' +
+          '<strong>' + esc(stage.label || stage.id) + '</strong>' +
+          '<p class="edm-policy-hint">لا توجد تواريخ اختبار فعلية مسجلة لهذا الصف في الجدول الحالي.</p></article>';
+      }
+      const counts = [...new Set(dates.map(date =>
+        Number(state.monitorCountByStageDate?.[getMonitorSeatPolicyKey(stage.id, date)]) === 1 ? 1 : 2
+      ))];
+      const countValue = counts.length === 1 ? String(counts[0]) : 'mixed';
+      const days = dates.map(date => {
+        const exam = (state.examSchedule || []).find(item =>
+          String(item.stageId || '') === String(stage.id) && dayKey(item.date) === date
+        );
+        const day = exam?.day ? String(exam.day) + ' • ' : '';
+        return '<label class="edm-pre-day"><input type="checkbox" data-pre-date="' + esc(date) + '"' +
+          (disabled ? ' disabled' : '') + '><span>' + esc(day + dateLabel(date)) + '</span></label>';
+      }).join('');
+      return '<article class="edm-pre-stage" data-pre-stage="' + esc(stage.id) + '">' +
+        '<div class="edm-pre-stage-head"><strong>' + esc(stage.label || stage.id) + '</strong>' +
+        '<small>' + dates.length + ' أيام اختبار فعلية</small></div>' +
+        '<div class="edm-pre-controls">' +
+        '<label><span>عدد المراقبين</span><select data-pre-count="true"' + (disabled ? ' disabled' : '') + '>' +
+        '<option value="mixed"' + (countValue === 'mixed' ? ' selected' : '') + ' disabled>إعدادات الأيام مختلفة</option>' +
+        '<option value="2"' + (countValue === '2' ? ' selected' : '') + '>مراقبان</option>' +
+        '<option value="1"' + (countValue === '1' ? ' selected' : '') + '>مراقب واحد</option></select></label>' +
+        '<label><span>نطاق التطبيق</span><select data-pre-scope="true"' + (disabled ? ' disabled' : '') + '>' +
+        '<option value="all">جميع الأيام</option><option value="some">بعض الأيام</option></select></label>' +
+        '</div><div class="edm-pre-days hidden" data-pre-days="true">' + days + '</div>' +
+        '<button type="button" data-pre-apply="' + esc(stage.id) + '"' + (disabled ? ' disabled' : '') +
+        '>تطبيق إعداد هذا الصف</button></article>';
+    }).join('') || '<p class="edm-policy-hint">لا توجد مراحل دراسية معرّفة.</p>';
+  }
+
+  async function applyPreDistributionStage(stageId) {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
+      showToast('إعدادات ما قبل التوزيع متاحة لمدير النظام العام قبل اعتماد المقترح.', 'warning');
+      return false;
+    }
+    const card = root()?.querySelector('[data-pre-stage="' + String(stageId).replace(/[^A-Za-z0-9_-]/g, '') + '"]');
+    if (!card) return false;
+    const count = Number(card.querySelector('[data-pre-count]')?.value);
+    const scope = String(card.querySelector('[data-pre-scope]')?.value || 'all');
+    if (![1, 2].includes(count) || !['all', 'some'].includes(scope)) {
+      showToast('حدد عدد المراقبين ونطاق التطبيق أولاً.', 'warning');
+      return false;
+    }
+    const allDates = stageExamDates(stageId);
+    const selectedDates = scope === 'all' ? allDates :
+      [...card.querySelectorAll('[data-pre-date]:checked')].map(input => dayKey(input.dataset.preDate));
+    const dates = [...new Set(selectedDates)].filter(date => allDates.includes(date));
+    if (!dates.length) {
+      showToast('لم تحدد أي يوم اختبار لهذا الصف.', 'warning');
+      return false;
+    }
+
+    const changes = dates.filter(date =>
+      (Number(state.monitorCountByStageDate?.[getMonitorSeatPolicyKey(stageId, date)]) === 1 ? 1 : 2) !== count
+    );
+    if (!changes.length) {
+      showToast('الإعداد المحدد مطابق بالفعل للإعدادات المحفوظة.', 'info');
+      return true;
+    }
+
+    const snapshot = captureDutyEditSnapshot();
+    const wasDirty = state.distributionDirty === true;
+    const previousDirtyReason = String(state.dirtyReason || '');
+    const previousDistributedAt = state.lastDistributedAt || null;
+    const released = [];
+    state.monitorCountByStageDate = { ...(state.monitorCountByStageDate || {}) };
+    changes.forEach(date => {
+      state.monitorCountByStageDate[getMonitorSeatPolicyKey(stageId, date)] = count;
+      if (count !== 1) return;
+      (state.assignments || []).filter(item =>
+        String(item.stageId || item.grade || '') === String(stageId) && dayKey(item.date) === date
+      ).forEach(item => {
+        if (!item.inv1 && item.inv2) item.inv1 = { ...item.inv2 };
+        else if (item.inv2) released.push(item.inv2.name || item.inv2.id || 'مراقب غير معروف');
+        item.inv2 = null;
+        const previousLock = state.lockedCommittees?.[item.uid] || {};
+        const firstId = item.inv1?.externalManual === true ? null : (item.inv1?.id || previousLock.inv1Id || null);
+        if (firstId) state.lockedCommittees[item.uid] = { inv1Id: firstId, inv2Id: null };
+        else delete state.lockedCommittees[item.uid];
+      });
+    });
+
+    state.pendingDistributionProposal = null;
+    state.lastOptimizationDiagnostics = null;
+    state.distributionVersion = Number(state.distributionVersion || 0) + 1;
+    state.lastDistributedAt = previousDistributedAt;
+    logAudit('إعداد مقاعد ما قبل التوزيع',
+      'المرحلة ' + stageId + '؛ ' + (scope === 'all' ? 'جميع الأيام' : 'الأيام المحددة') +
+      ' (' + changes.join('، ') + ')؛ العدد ' + count + ' مراقب لكل لجنة.' +
+      (released.length ? ' المقاعد الثانية التي أُزيلت: ' + released.join('، ') : ''));
+    recomputeDerivedState();
+    if (!state.lastValidation?.ok) {
+      restoreDutyEditSnapshot(snapshot);
+      renderManager();
+      showToast('رُفض الإعداد لأن التوزيع الناتج لا يجتاز التحقق؛ لم تُحفظ أي تغييرات.', 'error');
+      return false;
+    }
+    const newlyRequiredSeatsAreMissing = state.lastValidation?.complete !== true;
+    state.distributionDirty = wasDirty || newlyRequiredSeatsAreMissing;
+    state.dirtyReason = wasDirty ? previousDirtyReason :
+      newlyRequiredSeatsAreMissing ? 'تغيرت إعدادات مقاعد المراقبة وتحتاج المقاعد المطلوبة إلى استكمال التوزيع.' : '';
+    saving = true;
+    renderManager();
+    setStatus('جارٍ حفظ إعدادات ما قبل التوزيع...', 'busy');
+    try {
+      const saved = await persistDutyEditAtomically(snapshot);
+      if (saved) {
+        setStatus('تم حفظ إعدادات الصف وتواريخها سحابياً.', 'good');
+        showToast('تم تطبيق إعداد ' + (count === 1 ? 'مراقب واحد' : 'مراقبين') +
+          ' على ' + changes.length + ' تاريخ/تواريخ فعلية للصف ' + stageId + '.', 'success');
+      }
+      return saved;
+    } finally {
+      saving = false;
+      renderManager();
+    }
+  }
+
   function updateReleaseSaveAllButton() {
     const button = byId('edm-release-save-all');
     const status = byId('edm-release-save-all-status');
@@ -907,6 +1043,7 @@
     if (!root()) return;
     renderProposalNotice();
     renderPolicySettings();
+    renderPreDistributionSettings();
     renderGradingReleaseControls();
     renderDates();
     if (activeDate) renderDetails(activeDate);
@@ -1227,7 +1364,19 @@
     byId('edm-close')?.addEventListener('click', closeManager);
     byId('edm-back-dates')?.addEventListener('click', showDates);
     byId('edm-auto-run')?.addEventListener('click', runAutoAllocation);
+    root()?.addEventListener('change', event => {
+      const scope = event.target.closest('select[data-pre-scope]');
+      if (!scope) return;
+      const card = scope.closest('[data-pre-stage]');
+      card?.querySelector('[data-pre-days]')?.classList.toggle('hidden', scope.value !== 'some');
+    });
     root()?.addEventListener('click', event => {
+      const applyPolicy = event.target.closest('[data-pre-apply]');
+      if (applyPolicy) {
+        event.preventDefault();
+        applyPreDistributionStage(applyPolicy.dataset.preApply);
+        return;
+      }
       const externalAction = event.target.closest('[data-edm-external-add], [data-edm-external-edit], [data-edm-external-remove]');
       if (externalAction) {
         event.preventDefault();
