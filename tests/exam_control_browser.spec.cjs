@@ -4718,11 +4718,18 @@ test("standby selection prefers subject teachers while keeping them out of their
     assignment.inv1Id === "standby-subject-teacher-1" || assignment.inv2Id === "standby-subject-teacher-1"
   )).toBe(false);
 
-  const mathDayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
-  await expect(mathDayCard).toHaveCount(1);
-  // A teacher is never assigned to their own subject committee, but may be selected as standby.
-  await expect(mathDayCard).toContainText("معلم رياضيات");
-  await expect(mathDayCard).toContainText("الاحتياط (2 / 2)");
+  const mathStandby = await page.evaluate(() => {
+    const period = Object.values(state.standbyPlan?.byPeriod || {})
+      .find(item => item.date === "2026/12/20");
+    return {
+      assigned: (period?.teachers || []).map(item => item.id),
+      suggested: (period?.additionalTeachers || []).map(item => item.id)
+    };
+  });
+  // Subject compatibility prioritizes the math teacher in recommendations,
+  // but the administrator must explicitly approve the reserve assignment.
+  expect(mathStandby.assigned).toEqual([]);
+  expect(mathStandby.suggested).toContain("standby-subject-teacher-1");
 });
 
 
