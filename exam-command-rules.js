@@ -128,6 +128,15 @@ function getScheduleConfigurationIssues(options = {}) {
   return issues;
 }
 
+function getMonitorSeatPolicyKey(stageId, date) {
+  return String(stageId || '') + '|' + String(date || '');
+}
+
+function getRequiredMonitorCount(committee) {
+  const key = getMonitorSeatPolicyKey(committee?.stageId || committee?.grade, committee?.date);
+  return Number(state.monitorCountByStageDate?.[key]) === 1 ? 1 : 2;
+}
+
 function getActiveCommittees() {
   const list = [];
   const stages = Array.isArray(state.examStages) ? state.examStages : ExamConfig.getDefaultStages();
@@ -140,6 +149,7 @@ function getActiveCommittees() {
         numbers.forEach(num => {
           const cls = stage.label + ' ' + (numbers.indexOf(num) + 1);
           list.push({ ...ex, stageId: ex.stageId || stage.id, subject: ex.subject, subjKeys: ex.subjKeys || [ex.subject],
+            requiredMonitorCount: getRequiredMonitorCount({ stageId: stage.id, date: ex.date }),
             uid: `${ex.id}_c${num}`, examId: ex.id,
             committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
         });
@@ -161,6 +171,7 @@ function getActiveCommittees() {
         const common = {
           ...ex,
           stageId: ex.stageId || stage.id,
+          requiredMonitorCount: getRequiredMonitorCount({ stageId: stage.id, date: ex.date }),
           start,
           end,
           startMin: Number.isFinite(startMin) ? startMin : ex.startMin,
@@ -369,18 +380,19 @@ function isTeacherPinnedAsStandbyOnDate(teacherId, date) {
 }
 
 function computeDailyStaffRequirement(committees) {
-  const groups = getStandbyPeriodGroups(committees || []);
   const byDate = new Map();
-  groups.forEach(group => {
-    if (!byDate.has(group.date)) byDate.set(group.date, { date: group.date, committeeCount: 0, requiredStandby: 0, periods: [] });
-    const row = byDate.get(group.date);
-    row.committeeCount += group.committees.length;
-    row.requiredStandby += group.requiredStandby;
-    row.periods.push({ key: group.key, label: group.label, required: group.requiredStandby, committeeCount: group.committees.length, stageIds: group.stageIds.slice() });
+  (committees || []).forEach(committee => {
+    const date = String(committee.date || '');
+    if (!byDate.has(date)) byDate.set(date, {
+      date, committeeCount: 0, requiredSeats: 0, requiredStandby: 0, periods: []
+    });
+    const row = byDate.get(date);
+    row.committeeCount++;
+    row.requiredSeats += getRequiredMonitorCount(committee);
   });
   const details = [...byDate.values()].map(row => ({
     ...row,
-    minimumTeachers: row.committeeCount * 2 + row.requiredStandby
+    minimumTeachers: row.requiredSeats
   })).sort((a,b) => a.date.localeCompare(b.date));
   return details.reduce((best, row) => row.minimumTeachers > best.peak
     ? { peak: row.minimumTeachers, peakDate: row.date, details }
@@ -1235,8 +1247,13 @@ const ConstraintValidator = {
           );
 
           // Maximum bipartite matching: one person can occupy only one seat
-          // on a date; each committee contributes exactly two seats.
-          const seatCount = dayCommittees.length * 2;
+          // on a date; each committee contributes the configured one or two seats.
+          const seats = dayCommittees.flatMap((committee, committeeIndex) =>
+            Array.from({ length: getRequiredMonitorCount(committee) }, (_, roleIndex) => ({
+              committeeIndex, role: roleIndex + 1
+            }))
+          );
+          const seatCount = seats.length;
           const seatOwner = Array(seatCount).fill(-1);
           const teacherSeat = Array(roster.length).fill(-1);
           const eligibleIdSets = eligibleByCommittee.map(list =>
@@ -1251,7 +1268,7 @@ const ConstraintValidator = {
           );
           const augment = (teacherIndex, seenSeats) => {
             for (let seat = 0; seat < seatCount; seat++) {
-              const committeeIndex = Math.floor(seat / 2);
+              const committeeIndex = seats[seat].committeeIndex;
               if (!eligibleMatrix[teacherIndex][committeeIndex] || seenSeats.has(seat)) continue;
               seenSeats.add(seat);
               const currentOwner = seatOwner[seat];
@@ -1274,12 +1291,12 @@ const ConstraintValidator = {
 
           seatOwner.forEach((teacherIndex, seat) => {
             if (teacherIndex < 0) return;
-            const committeeIndex = Math.floor(seat / 2);
+            const committeeIndex = seats[seat].committeeIndex;
             const committee = dayCommittees[committeeIndex];
             const originalIndex = workingCommittees.findIndex(item => item.uid === committee.uid);
             const teacher = roster[teacherIndex];
             const assignment = { id: teacher.id, name: teacher.name, nat: teacher.nat, subject: teacher.subject };
-            if (seat % 2 === 0) workingCommittees[originalIndex].inv1 = assignment;
+            if (seats[seat].role === 1) workingCommittees[originalIndex].inv1 = assignment;
             else workingCommittees[originalIndex].inv2 = assignment;
 
             const stats = statById.get(String(teacher.id));
@@ -1400,13 +1417,16 @@ const ConstraintValidator = {
       .map(teacher => String(teacher?.id || '')).filter(Boolean));
 
     committees.forEach(c => {
+      const requiredMonitorCount = getRequiredMonitorCount(c);
       if (!c.inv1) {
         violations.push(`نقص المراقب الأول في ${c.committeeLabel} (${c.subject})`);
         return;
       }
-      if (!c.inv2) {
+      if (requiredMonitorCount === 2 && !c.inv2) {
         missingSecondSeats.push({ uid: c.uid, committeeLabel: c.committeeLabel, subject: c.subject, date: c.date });
-        warnings.push(`اللجنة تحتاج استكمال المراقب الثاني: ${c.committeeLabel} (${c.subject}) يوم ${c.date}`);
+        warnings.push(`اللجنة تحتاج المراقب الثاني حسب إعداد ${c.date}: ${c.committeeLabel} (${c.subject})`);
+      } else if (requiredMonitorCount === 1 && c.inv2) {
+        violations.push(`يوجد مراقب ثانٍ غير مطلوب وفق إعداد المقعد الواحد: ${c.committeeLabel} يوم ${c.date}`);
       }
       [c.inv1, c.inv2].filter(inv => inv?.externalManual === true).forEach(inv => {
         const validExternal = typeof inv.id === 'string' &&
@@ -1422,7 +1442,7 @@ const ConstraintValidator = {
       const inv1HasKnownNationality = ['عماني', 'وافد'].includes(c.inv1.nat) && c.inv1.nationalityNeedsReview !== true;
       const inv2HasKnownNationality = !!c.inv2 && ['عماني', 'وافد'].includes(c.inv2.nat) && c.inv2.nationalityNeedsReview !== true;
       const isMixedNationality = inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat !== c.inv2.nat;
-      if (c.inv2 && inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat === c.inv2.nat) {
+      if (requiredMonitorCount === 2 && c.inv2 && inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat === c.inv2.nat) {
         const roster = [...state.teachers.omani, ...state.teachers.expat];
         const eligibleCandidates = roster.filter(t =>
           t.id !== c.inv1.id && t.id !== c.inv2.id &&
@@ -1449,7 +1469,7 @@ const ConstraintValidator = {
         } else {
           warnings.push(`اللجنة غير مختلطة لعدم توفر مراقب مؤهل من الفئة المقابلة أو لكونها مقفلة: ${c.committeeLabel}`);
         }
-      } else if (c.inv2 && !isMixedNationality) {
+      } else if (requiredMonitorCount === 2 && c.inv2 && !isMixedNationality) {
         // Unconfirmed nationality is not treated as a different category and
         // must not block a teacher from receiving a fair monitoring assignment.
         warnings.push(`تحتاج جنسية أحد مراقبي اللجنة إلى تأكيد قبل اعتماد اختلاطها: ${c.committeeLabel}`);
