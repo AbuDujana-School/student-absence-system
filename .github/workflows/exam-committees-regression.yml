@@ -111,6 +111,5 @@ jobs:
           NODE
       - name: Run Exam Control asset-boundary tests
         run: node .github/scripts/test-exam-command-assets.cjs
-      - name: Run general PDF report model tests
       - name: Run exam committees regression tests
         run: node .github/scripts/test-exam-committees-view.cjs
