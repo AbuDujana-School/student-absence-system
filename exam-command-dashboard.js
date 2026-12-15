@@ -398,9 +398,10 @@ function renderDashboard() {
   renderCommandPriorityQueue(committees);
 
   if (state.assignments && !state.distributionDirty) {
-    const avgFair = Math.round((state.fairnessMetrics.hoursPct + state.fairnessMetrics.daysPct + state.fairnessMetrics.afternoonPct) / 3);
+    const coreFairness = state.coreFairnessMetrics || state.fairnessMetrics;
+    const avgFair = Math.round((coreFairness.hoursPct + coreFairness.daysPct + coreFairness.afternoonPct) / 3);
     setCommandKpiNumber('cmd-kpi-fairness', avgFair, '%');
-    setCommandKpiNumber('cmd-kpi-safety', state.fairnessMetrics.safetyPct, '%');
+    setCommandKpiNumber('cmd-kpi-safety', coreFairness.safetyPct, '%');
     document.getElementById('cmd-kpi-version').textContent = `إصدار #${state.distributionVersion}`;
   } else {
     document.getElementById('cmd-kpi-fairness').textContent = '—';
