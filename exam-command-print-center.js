@@ -535,7 +535,6 @@
     return {
       date:date,day:dayName(date,first&&first.day),rows:rows,
       floorMonitors:floorMonitors,
-      standby:comprehensiveStandby(date,scope,rows),
       monitorCount:monitorNames.size
     };
   }
@@ -603,53 +602,6 @@
     return output.join('');
   }
 
-  function comprehensiveStandby(date, scope, rows) {
-    // Only administrator-approved manual reserve selections are assignments.
-    // The generated standby plan remains a recommendation list and must never
-    // appear in official printouts as if the system had assigned those teachers.
-    var wanted = scope === 'core'
-      ? ['grade9','grade10','grade11'] : ['grade12'];
-    var assigned = new Set();
-    (rows || []).forEach(function (record) {
-      [record.inv1Key,record.inv2Key].forEach(function (key) {
-        if (val(key)) assigned.add(val(key));
-      });
-    });
-    var manual = state.standbyManualByPeriod && typeof state.standbyManualByPeriod === 'object'
-      ? state.standbyManualByPeriod : {};
-    var result = [];
-    Object.keys(manual).sort().forEach(function (key) {
-      var ids = Array.isArray(manual[key]) ? manual[key].map(val).filter(Boolean) : [];
-      if (!ids.length) return;
-      var parts = key.split('|');
-      var periodDate = dateKey(parts[0]);
-      var periodId = val(parts.slice(1).join('|'));
-      if (periodDate !== date) return;
-      var periodRecords = activeRecords().filter(function (record) {
-        return dateKey(record.date) === date &&
-          val(record.periodId || record.periodNumber || record.period) === periodId;
-      });
-      var stageIds = Array.from(new Set(periodRecords.map(function (record) {
-        return val(record.stageId);
-      }).filter(Boolean)));
-      if (!stageIds.some(function (id) { return wanted.includes(id); })) return;
-      ids.forEach(function (id) {
-        var person = mapsForRoster(false).byId.get(id);
-        if (!person) return;
-        var name = val(person.name);
-        var personKeyValue = 'id:' + id;
-        if (!name || assigned.has(personKeyValue)) return;
-        assigned.add(personKeyValue);
-        result.push({
-          id:id,
-          name:name,
-          task:'احتياط يدوي — ' + (periodId ? 'الفترة ' + periodId : 'الفترة')
-        });
-      });
-    });
-    return result;
-  }
-
   function comprehensiveReportHtml(dateFilter) {
     var dates = Array.isArray(dateFilter) ? dateFilter.slice() :
       (dateFilter ? [dateKey(dateFilter)] : []);
@@ -660,8 +612,7 @@
       if (!dateParts(date)) return;
       scopes.forEach(function(scope) {
         var model = signatureModel(date,scope.key);
-        var standby = comprehensiveStandby(date,scope.key,model.rows);
-        if (!model.rows.length && !model.floorMonitors.length && !standby.length) return;
+        if (!model.rows.length && !model.floorMonitors.length) return;
         var pages = [];
         for (var i=0;i<model.rows.length;i+=8) pages.push(model.rows.slice(i,i+8));
         pages.forEach(function(pageRows,pageIndex) {
@@ -677,7 +628,7 @@
           }).join('');
           var lastPage = pageIndex === pages.length-1;
           var floorDuty = lastPage && model.floorMonitors.length
-            ? '<div class="cr-section-title">مراقبو الدور — تكليف مستقل عن الاحتياط</div>' +
+            ? '<div class="cr-section-title">مراقبو الدور — تعيين يدوي</div>' +
               '<table class="cr-table"><thead><tr><th>اسم مراقب الدور</th><th>الفترة</th></tr></thead><tbody>' +
               model.floorMonitors.map(function (item) {
                 return '<tr><td>'+esc(item.name)+'</td><td>'+esc(item.periodLabel)+'</td></tr>';
@@ -697,22 +648,7 @@
               '<span>رئيس لجنة الكنترول: __________________</span><span>اعتماد مدير المدرسة: __________________</span></div>' : '')+
             '<footer class="cr-footer">مدرسة أبو دجانة الأنصاري للبنين (9–12) | مستخرج من بيانات الكنترول المحفوظة</footer></section>');
         });
-        if (standby.length) {
-          var reserveRows = standby.map(function (item,index) {
-            return '<tr><td>'+(index+1)+'</td><td>'+esc(item.name)+'</td><td></td><td>'+esc(item.task)+'</td></tr>';
-          }).join('');
-          var reserveHeader = '<header class="cr-header"><div class="cr-header-right">سلطنة عُمان<br>وزارة التعليم<br>' +
-            'المديرية العامة للتعليم بالسويق<br>مدرسة أبو دجانة الأنصاري للبنين (9–12)</div>' +
-            '<div class="cr-header-center"><h1>كشف توزيع معلمي الاحتياط</h1><p>'+esc(termLabel())+'</p>' +
-            '<p>'+esc(dayName(date))+' — '+esc(displayDate(date))+' — '+esc(scope.label)+'</p></div>' +
-            '<div class="cr-header-left">كشف رسمي<br>الاحتياط اليومي<br>الصفوف 9–12</div></header>';
-          output.push('<section class="cr-page">'+reserveHeader+
-            '<div class="cr-section-title">قائمة معلمي الاحتياط — '+scope.label+'</div>' +
-            '<table class="cr-table reserve-table"><thead><tr><th>م</th><th>اسم معلم الاحتياط</th><th>التوقيع</th><th>التكليف البديل (إن وجد)</th></tr></thead><tbody>'+reserveRows+'</tbody></table>' +
-            '<div class="cr-approvals"><span>مسؤول الكنترول: __________________</span>' +
-            '<span>رئيس لجنة الكنترول: __________________</span><span>اعتماد مدير المدرسة: __________________</span></div>' +
-            '<footer class="cr-footer">مدرسة أبو دجانة الأنصاري للبنين (9–12) | مستخرج من بيانات الكنترول المحفوظة</footer></section>');
-        }
+
       });
     });
     var totalPages = output.length;
