@@ -1566,7 +1566,7 @@
           : [];
         // Migrate legacy manual period pins to the sole floor-monitor assignment record.
         const legacyDirectoryIds = new Set([...importedTeachers.omani, ...importedTeachers.expat].map(item => String(item.id)));
-        const legacyPins = parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' &&
+        const legacyFloorMonitorPins = parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' &&
           !Array.isArray(parsed.standbyManualByPeriod) ? parsed.standbyManualByPeriod : {};
         const legacyScheduledPeriods = new Set((Array.isArray(parsed.examSchedule) ? parsed.examSchedule : [])
           .filter(exam => exam && typeof exam === 'object' && typeof exam.date === 'string')
@@ -1581,7 +1581,7 @@
         const existingFloorDays = new Set(state.floorMonitorAssignments.map(item =>
           [String(item.date || '').replace(/-/g, '/'), String(item.teacherId || '')].join('|')
         ));
-        Object.entries(legacyPins).forEach(([key, ids]) => {
+        Object.entries(legacyFloorMonitorPins).forEach(([key, ids]) => {
           const splitAt = key.lastIndexOf('|');
           if (splitAt <= 0 || !Array.isArray(ids)) return;
           const date = key.slice(0, splitAt).replace(/-/g, '/');
