@@ -3912,13 +3912,13 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).not.toContain("// Nationality is only a final tie-break after workload and rest are equal.");
   expect(code).toContain("if (aft && ta.afternoonCount !== tb.afternoonCount) return ta.afternoonCount - tb.afternoonCount;");
   expect(code).toContain("if (gapA !== gapB) return gapB - gapA;");
-  expect(code).toContain("teacher.standbyPeriods.push(group.key)");
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
   expect(code).toContain("const assignedIds = assignedByDate.get(group.date) || new Set();");
   expect(code).toContain("!assignedIds.has(String(t.id))");
   expect(code).toContain("group.stageIds.find(id => teacherServesReleaseStage(t,id))");
+  expect(allocation).not.toContain("standby");
+  expect(allocation).not.toContain("reserve");
   expect(code).toContain("periodSubjects.includes(normalizedSubject)");
-  expect(code).toContain("return teachesExamA - teachesExamB || standbyRank(a,b);");
   expect(code).toContain("const oppositeCandidates = candidatePool.filter(t => t.nat !== c.inv1.nat);");
   expect(code).toContain("oppositeCandidates.map(t => t.name).join('، ')");
   expect(code).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
@@ -4027,7 +4027,7 @@ test.skip("allocation engine enforces daily staffing, mixed pairs, one duty per 
   }
   expect(assignedTeacherIds.size).toBe(112);
 
-  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 13");
+  await expect(page.locator("#policy-standby-count")).toHaveCount(0);
   const workload = new Map(Array.from({ length: 112 }, (_, index) => [
     `allocation-teacher-${index + 1}`,
     { hours: 0, days: new Set(), afternoonCount: 0, standbyCount: 0, name: `معلم توزيع ${index + 1}` }
@@ -4404,7 +4404,7 @@ test("exact monitor-seat coverage keeps every retained teacher assigned through 
     Array.from({ length: 24 }, (_, index) => `exact-coverage-teacher-${index + 1}`).sort()
   );
   await expect(page.locator("#policy-roster-count")).toHaveText("24");
-  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 2");
+  await expect(page.locator("#policy-standby-count")).toHaveCount(0);
   await expect(page.locator("#policy-review-note")).not.toContainText("بلا تكليف");
   await expect(page.locator("#tbody-committees details")).toHaveCount(24);
   await expect(page.locator("#tbody-committees details").first()).toContainText("مؤشرات تكليف المراقب");
@@ -5675,7 +5675,7 @@ test.skip("multi-day standby prefers each day's subject teachers while respectin
     call.action === "save_state" && call.payload &&
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 4
   ), { timeout: 10000 }).toBe(true);
-  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 4");
+  await expect(page.locator("#policy-standby-count")).toHaveCount(0);
 
   const saved = calls.filter(call =>
     call.action === "save_state" && call.payload &&
@@ -5905,7 +5905,7 @@ test.skip("standby follows the active stages in each period after grades nine an
   await expect(sunday).toContainText("0 / 2 احتياط");
   await expect(monday).toContainText("1 لجنة");
   await expect(monday).toContainText("الاحتياط (0 / 2)");
-  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 3");
+  await expect(page.locator("#policy-standby-count")).toHaveCount(0);
 
   // The operational grade screens must use the same real schedule as allocation.
   // Grades nine and ten have one exam only; grade eleven continues on Monday.
@@ -5953,7 +5953,7 @@ test.skip("standby pins from inactive periods do not block allocation after earl
   expect(saved.assignments.some(item => item.uid.startsWith("g11-later-day_"))).toBe(true);
   await expect(page.locator("#daily-summary-list > div").filter({ hasText: "الاثنين" }))
     .toContainText("الاحتياط (0 / 2)");
-  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 3");
+  await expect(page.locator("#policy-standby-count")).toHaveCount(0);
 });
 
 function buildG11ClassSettingsPayload() {
@@ -6027,8 +6027,8 @@ test("grade eleven no-exam sections, different subjects in one room, and separat
   expect(uids.some(uid => uid.endsWith("_c15"))).toBe(false);
   expect(saved.g11ClassSettings["g11-section-settings"]["15"].status).toBe("none");
   expect(saved.g11ClassSettings["g11-section-settings"]["17"].groups).toHaveLength(2);
-  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 1");
-  await expect(page.locator("#daily-summary-list > div").first()).toContainText("الاحتياط (0 / 2)");
+  await expect(page.locator("#policy-standby-count")).toHaveCount(0);
+  await expect(page.locator("#daily-summary-list > div").first()).not.toContainText("احتياط");
 });
 
 test("Grade 12 varied mode stores individual subjects, durations, periods and no-exam sections", async ({ page }) => {
@@ -7697,7 +7697,7 @@ test.skip("manual standby pin is honored and prevents same-day monitor allocatio
   expect([firstDayAssignment.inv1Id, firstDayAssignment.inv2Id]).not.toContain("duty-swap-teacher-10");
   await expect(page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" }))
     .toContainText("معلم تبديل 10");
-  await expect(page.locator("#policy-standby-count")).toHaveText("0 من 2");
+  await expect(page.locator("#policy-standby-count")).toHaveCount(0);
 });
 
 function buildStandbyHighestWorkloadPayload() {
