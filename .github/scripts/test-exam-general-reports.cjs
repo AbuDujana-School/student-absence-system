@@ -57,7 +57,7 @@ const state = {
 const schedule = [
   { uid: 'g9-a', stageId: 'grade9', grade: 'تاسع', committeeNum: 1, date: '2026/12/20', periodId: '1', subject: 'اللغة العربية', subjKeys: ['اللغة العربية'], startMin: 480, endMin: 600 },
   { uid: 'g10-a', stageId: 'grade10', grade: 'عاشر', committeeNum: 7, date: '2026/12/20', periodId: '1', subject: 'الرياضيات', subjKeys: ['الرياضيات'], startMin: 480, endMin: 600 },
-  { uid: 'g11-a', stageId: 'grade11', grade: 'حادي عشر', grade: 'حادي عشر', committeeNum: 15, date: '2026/12/20', periodId: '1', subject: 'علمي: الفيزياء؛ أدبي: التاريخ', subjKeys: ['الفيزياء', 'التاريخ'], startMin: 480, endMin: 600 },
+  { uid: 'g11-a', stageId: 'grade11', grade: 'حادي عشر', committeeNum: 15, date: '2026/12/20', periodId: '1', subject: 'علمي: الفيزياء؛ أدبي: التاريخ', subjKeys: ['الفيزياء', 'التاريخ'], startMin: 480, endMin: 600 },
   { uid: 'g12-a', stageId: 'grade12', grade: 'ثاني عشر', committeeNum: 22, date: '2026/12/20', periodId: '1', subject: 'اللغة الإنجليزية', subjKeys: ['اللغة الإنجليزية'], startMin: 480, endMin: 600 },
   { uid: 'g12-b', stageId: 'grade12', grade: 'ثاني عشر', committeeNum: 22, date: '2026/12/20', periodId: '2', subject: 'اللغة العربية', subjKeys: ['اللغة العربية'], startMin: 660, endMin: 780 }
 ];
