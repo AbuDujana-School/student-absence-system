@@ -134,7 +134,7 @@ function renderResults() {
 }
 
 function renderDailySummary(committees) {
-  const standbyPlan = state.coreStandbyPlan || state.standbyPlan || {};
+  const standbyPlan = state.standbyPlan || {};
   const uniqueDates = [...new Set(committees.map(c => c.date))].sort();
   const container = document.getElementById('daily-summary-list');
   container.innerHTML = uniqueDates.map(date => {
