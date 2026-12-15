@@ -137,6 +137,13 @@ function getRequiredMonitorCount(committee) {
   return Number(state.monitorCountByStageDate?.[key]) === 1 ? 1 : 2;
 }
 
+function getRequiredMonitorNationality(committee) {
+  if (getRequiredMonitorCount(committee) !== 1) return '';
+  const key = getMonitorSeatPolicyKey(committee?.stageId || committee?.grade, committee?.date);
+  const nationality = state.monitorNationalityByStageDate?.[key];
+  return nationality === 'عماني' || nationality === 'وافد' ? nationality : '';
+}
+
 function getActiveCommittees() {
   const list = [];
   const stages = Array.isArray(state.examStages) ? state.examStages : ExamConfig.getDefaultStages();
@@ -1264,9 +1271,14 @@ const ConstraintValidator = {
 
     committees.forEach(c => {
       const requiredMonitorCount = getRequiredMonitorCount(c);
+      const requiredNationality = getRequiredMonitorNationality(c);
       if (!c.inv1) {
         violations.push(`نقص المراقب الأول في ${c.committeeLabel} (${c.subject})`);
         return;
+      }
+      if (requiredNationality &&
+          (c.inv1.externalManual === true || c.inv1.nat !== requiredNationality || c.inv1.nationalityNeedsReview === true)) {
+        violations.push('يجب أن يكون المراقب الوحيد ' + requiredNationality + ' وفق إعداد المرحلة والتاريخ: ' + c.committeeLabel + ' يوم ' + c.date);
       }
       if (requiredMonitorCount === 2 && !c.inv2) {
         missingSecondSeats.push({ uid: c.uid, committeeLabel: c.committeeLabel, subject: c.subject, date: c.date });
