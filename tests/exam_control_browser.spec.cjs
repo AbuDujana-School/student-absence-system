@@ -9705,3 +9705,29 @@ test("pre-distribution controls apply one-monitor nationality only to selected r
     call.payload?.monitorNationalityByStageDate?.["grade9|2026/12/20"] === "عماني"
   ), { timeout: 15000 }).toBe(true);
 });
+
+test("bulk monitoring exceptions affect only selected teachers and preserve their prior excluded dates", async ({ page }) => {
+  await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const teacherRows = page.locator("#tbody-manage-teachers [data-sel-teacher]");
+  await expect(teacherRows).toHaveCount(10);
+  await teacherRows.nth(0).check();
+  await teacherRows.nth(1).check();
+  await page.locator("#btn-bulk-exclude-monitoring").click();
+  await expect(page.locator("#modal-excuse")).toBeVisible();
+  await page.locator('[data-exc-date="2026/12/20"]').check();
+  await page.locator("#btn-save-excuse").click();
+
+  const result = await page.evaluate(() => {
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    return {
+      selected: roster.slice(0, 2).map(teacher => teacher.excludedDates),
+      untouched: roster.slice(2).every(teacher => !(teacher.excludedDates || []).includes("2026/12/20")),
+      selectedIdsCleared: state.editingExcuseTeacherIds.length === 2
+    };
+  });
+  expect(result.selected).toEqual([["2026/12/20"], ["2026/12/20"]]);
+  expect(result.untouched).toBe(true);
+  expect(result.selectedIdsCleared).toBe(true);
+});
