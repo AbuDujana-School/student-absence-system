@@ -3577,7 +3577,8 @@
     }
 
     async function autoAssignSingleCommittee(uid) {
-      if (!requireExamManageAccess() || dutyEditSaving) return;
+      if (!requireExamManageAccess()) return;
+      if (dutyEditSaving) return;
       if (!state.assignments || !state.teacherStats) return;
       const c = state.assignments.find(x => x.uid === uid);
       if (!c) return;
