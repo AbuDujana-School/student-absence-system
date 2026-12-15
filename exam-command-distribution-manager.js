@@ -312,8 +312,8 @@
           '" data-date="' + esc(date) + '" data-period-id="' + esc(periodId) + '"' +
           (disabled ? ' disabled' : '') + '>إزالة</button></div>';
       }).join('');
-      // Manual-only assignment: show the eligible school directory alphabetically.
-      // Do not rank, recommend, preselect, or allocate floor monitors automatically.
+      // Manual-only assignment: rank eligible choices for the manager's convenience.
+      // The manager must explicitly select and save; no floor monitor is auto-assigned.
       const periodSubjects = new Set((list || [])
         .filter(record => dayKey(record.date) === dayKey(date) &&
           Number(record.startMin) === Number(group.startMin) &&
