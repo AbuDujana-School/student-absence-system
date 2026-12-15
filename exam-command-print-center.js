@@ -319,11 +319,6 @@
     var records = activeRecords().filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
     var maps = mapsForRoster(true), assignments = assignmentMap(), dates = uniqueDates(records);
     var duties = new Map();
-    var recordsByDate = new Map();
-    records.forEach(function (record) {
-      if (!recordsByDate.has(record.date)) recordsByDate.set(record.date, []);
-      recordsByDate.get(record.date).push(record);
-    });
     function add(person, record, mark) {
       var key = personKey(person);
       if (!key) return;
@@ -535,9 +530,9 @@
   function periodNumber(record) {
     // Never infer a period from clock time: the schedule's explicit period field is authoritative.
     var raw = val(record && record.periodId);
-    if (/^(?:1|p1|period[-_ ]?1|first)$/i.test(raw) || /الفترة\\s*(الأولى|الاولى)/.test(raw)) return 1;
-    if (/^(?:2|p2|period[-_ ]?2|second)$/i.test(raw) || /الفترة\\s*الثانية/.test(raw)) return 2;
-    var match = raw.match(/(?:فترة|period)[\\s_-]*(\\d+)/i);
+    if (/^(?:1|p1|period[-_ ]?1|first)$/i.test(raw) || /الفترة\s*(الأولى|الاولى)/.test(raw)) return 1;
+    if (/^(?:2|p2|period[-_ ]?2|second)$/i.test(raw) || /الفترة\s*الثانية/.test(raw)) return 2;
+    var match = raw.match(/(?:فترة|period)[\s_-]*(\d+)/i);
     return match ? Number(match[1]) : 0;
   }
   function periodLabel(number) {
