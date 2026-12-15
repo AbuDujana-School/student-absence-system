@@ -20,6 +20,7 @@ on:
       - 'exam-command-general-reports.js'
       - 'exam-command-print-center.js'
       - '.github/scripts/test-exam-general-reports.cjs'
+      - '.github/scripts/test-exam-official-print-center.cjs'
       - 'exam-command-allocation.js'
       - 'exam-command-ui-helpers.js'
       - 'exam-command-fairness.js'
@@ -48,6 +49,7 @@ on:
       - 'exam-command-general-reports.js'
       - 'exam-command-print-center.js'
       - '.github/scripts/test-exam-general-reports.cjs'
+      - '.github/scripts/test-exam-official-print-center.cjs'
       - 'exam-command-allocation.js'
       - 'exam-command-ui-helpers.js'
       - 'exam-command-fairness.js'
@@ -88,6 +90,7 @@ jobs:
           node --check exam-command-general-reports.js
           node --check exam-command-print-center.js
           node --check .github/scripts/test-exam-general-reports.cjs
+          node --check .github/scripts/test-exam-official-print-center.cjs
           node --check exam-command-allocation.js
           node --check exam-command-ui-helpers.js
           node --check exam-command-fairness.js
@@ -118,5 +121,7 @@ jobs:
         run: node .github/scripts/test-exam-command-assets.cjs
       - name: Run general PDF report model tests
         run: node .github/scripts/test-exam-general-reports.cjs
+      - name: Run official five-report print-center tests
+        run: node .github/scripts/test-exam-official-print-center.cjs
       - name: Run exam committees regression tests
         run: node .github/scripts/test-exam-committees-view.cjs
