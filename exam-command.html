@@ -4196,7 +4196,7 @@
     let dutyEditSaving = false;
 
     // Replacement candidates are drawn from the live teacher directory and
-    // revalidated at commit time; the legacy reserve snapshot is not authoritative.
+    // revalidated against current eligibility and conflicts at commit time.
     function openSwapModal(uid, role) {
       const c = (state.assignments || []).find(x => x.uid === uid);
       if (!c || ![1,2].includes(Number(role))) return;
