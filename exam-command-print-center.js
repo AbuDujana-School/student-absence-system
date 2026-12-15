@@ -640,16 +640,21 @@
             return '<tr class="cr-row"><td class="cr-number">لجنة رقم '+esc(record.committeeNum)+'</td>'+
               '<td class="cr-grade"><bdi dir="ltr">'+esc(classCode(record))+'</bdi></td>'+
               '<td class="cr-subject">'+esc(preciseSubject(record) || 'المادة غير محددة')+'</td>'+
-              '<td class="cr-time">'+time+'</td><td class="cr-monitor">'+esc(val(record.inv1Name) || 'غير مسند')+
-              '</td><td class="cr-monitor">'+esc(val(record.inv2Name) || 'غير مسند')+'</td></tr>';
+              '<td class="cr-monitors"><div class="cr-split">'+esc(val(record.inv1Name) || 'غير مسند')+'</div>'+
+              '<div class="cr-split">'+esc(val(record.inv2Name) || 'غير مسند')+'</div></td>'+
+              '<td class="cr-signatures"><div class="cr-split"></div><div class="cr-split"></div></td>'+
+              '<td class="cr-time">'+time+'</td></tr>';
           }).join('');
           var lastPage = pageIndex === pages.length-1;
-          output.push('<section class="cr-page">'+officialHeaderHtml('الكشف الشامل للجان والمراقبين',
-            'اليوم: '+model.day+' | التاريخ: '+displayDate(date)+' | '+scope.label,
-            'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: '+esc(printDateToday()))+
+          var header = '<header class="cr-header"><div class="cr-header-right">سلطنة عُمان<br>وزارة التعليم<br>'+
+            'المديرية العامة للتعليم بالسويق<br>مدرسة أبو دجانة الأنصاري للبنين (9–12)</div>'+
+            '<div class="cr-header-center"><h1>الكشف الشامل للجان والمراقبين</h1><p>'+esc(termLabel())+'</p>'+
+            '<p>'+esc(model.day)+' — '+esc(displayDate(date))+' — '+esc(scope.label)+'</p></div>'+
+            '<div class="cr-header-left">كشف رسمي<br>مراقبة الاختبارات<br>الصفوف 9–12</div></header>';
+          output.push('<section class="cr-page">'+header+
             '<div class="cr-section-title">'+scope.label+'</div><table class="cr-table"><thead><tr>'+
-            '<th>رقم اللجنة</th><th>الصف / الشعبة</th><th>المادة الاختبارية</th><th>وقت الاختبار</th>'+
-            '<th>المراقب الأول</th><th>المراقب الثاني</th></tr></thead><tbody>'+body+'</tbody></table>'+
+            '<th>رقم اللجنة</th><th>الصف / الشعبة</th><th>المادة الاختبارية</th>'+
+            '<th>أسماء المراقبين</th><th>التوقيع</th><th>وقت الاختبار</th></tr></thead><tbody>'+body+'</tbody></table>'+
             (lastPage ? reserveTableHtml(model.standby)+'<div class="cr-approvals"><span>مسؤول الكنترول: __________________</span>'+
               '<span>رئيس لجنة الكنترول: __________________</span><span>اعتماد مدير المدرسة: __________________</span></div>' : '')+
             '<footer class="cr-footer">مدرسة أبو دجانة الأنصاري للبنين (9–12) | مستخرج من بيانات الكنترول المحفوظة</footer></section>');
@@ -1031,17 +1036,23 @@
       '#'+ROOT_ID+' .oh-reserve{font-weight:700;}#'+ROOT_ID+' .oh-footer{display:flex;justify-content:space-between;border-top:.5pt solid #555;margin-top:1.5mm;padding-top:1mm;font-size:7.2pt;}',
       '#'+ROOT_ID+' .cr-page{direction:rtl;width:100%;break-after:page;page-break-after:always;}',
       '#'+ROOT_ID+' .cr-page:last-child{break-after:auto;page-break-after:auto;}',
-      '#'+ROOT_ID+' .cr-section-title{margin:2mm 0 1.5mm;padding:1.5mm 2mm;border:1px solid #111;background:#e8edf2!important;font-size:11pt;font-weight:700;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .cr-header{display:flex;justify-content:space-between;align-items:stretch;gap:2mm;margin-bottom:2.5mm;direction:rtl;}',
+      '#'+ROOT_ID+' .cr-header-right,#'+ROOT_ID+' .cr-header-left{width:27%;font-size:8.2pt;font-weight:700;line-height:1.45;white-space:normal;}',
+      '#'+ROOT_ID+' .cr-header-center{flex:1;text-align:center;border:1px solid #8b9bab;background:#dce6ef!important;padding:1.5mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .cr-header-center h1{font-size:13pt;font-weight:800;margin:0 0 1mm;}#'+ROOT_ID+' .cr-header-center p{font-size:8.2pt;font-weight:700;margin:.5mm 0;}',
+      '#'+ROOT_ID+' .cr-header-left{text-align:left;}',
+      '#'+ROOT_ID+' .cr-section-title{margin:2mm 0 1.5mm;padding:1.5mm 2mm;border:1px solid #111;background:#e8edf2!important;font-size:10pt;font-weight:700;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .cr-table{width:100%;table-layout:fixed;border-collapse:collapse;}',
-      '#'+ROOT_ID+' .cr-table th,#'+ROOT_ID+' .cr-table td{border:1px solid #111;padding:1.5mm .8mm;text-align:center;vertical-align:middle;overflow-wrap:anywhere;}',
-      '#'+ROOT_ID+' .cr-table th{background:#dce6ef!important;font-size:9pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .cr-table td{font-size:8.5pt;line-height:1.25;}',
-      '#'+ROOT_ID+' .cr-table th:nth-child(1){width:15mm;}#'+ROOT_ID+' .cr-table th:nth-child(2){width:18mm;}#'+ROOT_ID+' .cr-table th:nth-child(3){width:37mm;}#'+ROOT_ID+' .cr-table th:nth-child(4){width:23mm;}#'+ROOT_ID+' .cr-table th:nth-child(5),#'+ROOT_ID+' .cr-table th:nth-child(6){width:43mm;}',
+      '#'+ROOT_ID+' .cr-table th,#'+ROOT_ID+' .cr-table td{border:1px solid #111;padding:1mm .7mm;text-align:center;vertical-align:middle;overflow-wrap:anywhere;}',
+      '#'+ROOT_ID+' .cr-table th{background:#dce6ef!important;font-size:8.3pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .cr-table td{font-size:8pt;line-height:1.2;}',
+      '#'+ROOT_ID+' .cr-table th:nth-child(1){width:14mm;}#'+ROOT_ID+' .cr-table th:nth-child(2){width:17mm;}#'+ROOT_ID+' .cr-table th:nth-child(3){width:34mm;}#'+ROOT_ID+' .cr-table th:nth-child(4){width:49mm;}#'+ROOT_ID+' .cr-table th:nth-child(5){width:49mm;}#'+ROOT_ID+' .cr-table th:nth-child(6){width:23mm;}',
       '#'+ROOT_ID+' .cr-table .cr-number,#'+ROOT_ID+' .cr-table .cr-grade{font-weight:700;}',
       '#'+ROOT_ID+' .cr-table .cr-subject{text-align:right;font-weight:700;padding-right:1.5mm;}',
-      '#'+ROOT_ID+' .cr-table .cr-row{height:12mm;break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .cr-table .cr-row{height:16mm;break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .cr-split{height:7mm;line-height:7mm;padding:0 1.5mm;overflow-wrap:anywhere;}#'+ROOT_ID+' .cr-split:first-child{border-bottom:1px solid #111;}',
       '#'+ROOT_ID+' .cr-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .cr-approvals{display:flex;justify-content:space-between;gap:2mm;margin-top:4mm;padding:3mm 1mm;border:1px solid #111;font-size:8.5pt;font-weight:700;break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .cr-approvals{display:flex;justify-content:space-between;gap:2mm;margin-top:4mm;padding:3mm 1mm;border:1px solid #111;font-size:8pt;font-weight:700;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .cr-footer{margin-top:2mm;padding-top:1mm;border-top:.5pt solid #555;text-align:center;font-size:7pt;}',
       '#'+ROOT_ID+' .summary-page{direction:rtl;width:100%;}',
       '#'+ROOT_ID+' .summary-range{text-align:center;font-size:9pt;font-weight:700;margin:1mm 0 2mm;}',
