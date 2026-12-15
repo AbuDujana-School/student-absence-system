@@ -1106,7 +1106,7 @@
     var access = accessGate(kind);
     if (!access.ok) { notify(access.message); return false; }
     if (kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) return false;
-    if (kind === 'signature' && !checkPrintAllowed('daily-comprehensive',dates)) return false;
+    if (kind === 'signature' && !canPrintSignatureDates(dates)) return false;
 
     var html = '';
     if (kind === 'timetable') html = timetableHtml(dates);
