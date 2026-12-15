@@ -270,15 +270,18 @@ function getGrade12DedicatedTeacherIds(assignments = state.assignments) {
     .map(String))];
 }
 
+function teacherCanMonitorExamStage(teacherObj, stageId) {
+  // All teachers already registered in the school directory are shared across
+  // invigilation stages. Teaching-stage metadata remains relevant to grading
+  // release only; it must not isolate monitoring staff.
+  return !!teacherObj && !!String(teacherObj.id || teacherObj.name || '').trim();
+}
+
 function getCoreDistributionTeacherRoster(teachers) {
-  const source = Array.isArray(teachers) ? teachers : [];
-  if (state.gradingReleasePolicy?.allowGrade12TeachersInCore === true) return source.slice();
-  // A normal Grade 12 assignment does not make a shared-roster teacher
-  // permanently unavailable to Grades 9–11; only an explicit admin protection does.
-  const protectedIds = new Set((state.grade12DedicatedTeacherIds || []).map(String));
-  return source.filter(teacher =>
-    !protectedIds.has(String(teacher.id)) && !isGrade12OnlyTeacher(teacher)
-  );
+  // The whole school teacher directory is the single monitoring pool for 9–12.
+  // Legacy protection flags stay serialized for compatibility but no longer
+  // exclude a registered teacher from exam supervision.
+  return Array.isArray(teachers) ? teachers.slice() : [];
 }
 
 function isTeacherAssignedToGrade12OnDate(teacherId, date) {
@@ -311,9 +314,8 @@ function examDutyTimesOverlap(a, b) {
 
 function isCoreTeacherUnavailableOnDate(teacher, date) {
   if (!teacher) return true;
-  if (state.gradingReleasePolicy?.allowGrade12TeachersInCore !== true && isGrade12OnlyTeacher(teacher)) return true;
-  // A paid Grade 12 duty reserves the teacher's entire date. No second
-  // committee duty is permitted, even in another period.
+  // Stage labels do not create separate teacher pools. Only a real Grade 12
+  // assignment on this date blocks another monitoring duty.
   return isTeacherAssignedToGrade12OnDate(teacher.id, date);
 }
 
@@ -1292,7 +1294,7 @@ const ConstraintValidator = {
           const dayCommittees = workingCommittees.filter(item => String(item.date || '') === date);
           const eligibleByCommittee = dayCommittees.map(committee =>
             roster.filter(teacher =>
-              teacherServesReleaseStage(teacher, committee.stageId || committee.grade) &&
+              teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade) &&
               !isCoreTeacherUnavailableOnDate(teacher, date) &&
               !ConstraintValidator.isExcused(teacher, date) &&
               !ConstraintValidator.isSubjectConflict(teacher, committee) &&
@@ -1504,7 +1506,7 @@ const ConstraintValidator = {
           ['عماني', 'وافد'].includes(t.nat) &&
           t.nationalityNeedsReview !== true && t.classificationNeedsReview !== true &&
           t.subject && !String(t.subject).includes('يلزم تحديد التخصص') &&
-          teacherServesReleaseStage(t, c.stageId || c.grade) &&
+          teacherCanMonitorExamStage(t, c.stageId || c.grade) &&
           !isCoreTeacherUnavailableOnDate(t, c.date) &&
           !this.isExcused(t, c.date) && !this.isSubjectConflict(t, c) &&
           !this.isGradingReleaseDay(t, c.date, releaseMap) &&
@@ -1531,8 +1533,8 @@ const ConstraintValidator = {
       }
       [c.inv1, c.inv2].filter(Boolean).filter(inv => inv.externalManual !== true).forEach(inv => {
         if (options.enforceCoreScope === true) {
-          if (!teacherServesReleaseStage(inv, c.stageId || c.grade)) {
-            violations.push('المعلم ' + inv.name + ' غير مرتبط بالمرحلة ' + (c.grade || c.stageId) + '.');
+          if (!teacherCanMonitorExamStage(inv, c.stageId || c.grade)) {
+            violations.push('بيانات أحد المراقبين غير موجودة في دليل المدرسة.');
           }
           if (isCoreTeacherUnavailableOnDate(inv, c.date, c)) {
             violations.push('المعلم ' + inv.name + ' مخصص للثاني عشر أو مكلف فيه في اليوم نفسه.');
