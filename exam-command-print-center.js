@@ -890,7 +890,7 @@
       '#'+ROOT_ID+' .om-page-meta{text-align:center;font-size:8pt;font-weight:700;margin:1mm 0;}',
       '#'+ROOT_ID+' .om-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:5mm;font-size:8pt;margin:1.5mm 0 2mm;}',
       '#'+ROOT_ID+' .om-table{table-layout:fixed;width:100%;}',
-      '#'+ROOT_ID+' .om-table th,#'+ROOT_ID+' .om-table td{padding:.65mm .25mm;text-align:center;font-size:8pt;height:10mm;line-height:1.05;overflow-wrap:anywhere;border:.45pt solid #222;}',
+      '#'+ROOT_ID+' .om-table th,#'+ROOT_ID+' .om-table td{padding:.75mm .3mm;text-align:center;font-size:8.2pt;height:11mm;line-height:1.08;overflow-wrap:anywhere;border:.45pt solid #222;}',
       '#'+ROOT_ID+' .om-table .teacher-index-head,#'+ROOT_ID+' .om-table .teacher-index{width:7mm;font-weight:700;}',
       '#'+ROOT_ID+' .om-table .teacher-head,#'+ROOT_ID+' .om-table .teacher-name{width:39mm;text-align:right;padding-right:1.5mm;font-size:9pt;white-space:normal;overflow-wrap:anywhere;font-weight:700;}',
       '#'+ROOT_ID+' .om-table thead th{background:#dce6ef!important;font-size:8pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;border:.7pt solid #111;}',
