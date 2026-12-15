@@ -504,7 +504,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
       matrixExcludesGrade12DedicatedTeacher: !matrix.includes("معلم ثاني عشر حصري"),
       matrixHasSecondPeriod: matrix.includes("x2"),
-      hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2036/01/07")?.totalHours,
+      hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2036/01/07")?.totalMinutes,
       hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2036/01/07")?.totalHours,
       hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2036/01/07")?.totalHours,
       hoursRosterCount: hoursCore.roster.length,
@@ -541,11 +541,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasTeachers).toBe(true);
   expect(result.matrixExcludesGrade12DedicatedTeacher).toBe(true);
   expect(result.coreStandby).toBe(true);
-  // The Grade 12-only teacher is already assigned to committee 31 on this date;\n  // do not duplicate an assigned invigilator in the standby table.\n  expect(result.grade12StandbyNames).toEqual([]);
+  // The Grade 12-only teacher is already assigned to committee 31 on this date.
+  // Do not duplicate an assigned invigilator in the standby table.
+  expect(result.grade12StandbyNames).toEqual([]);
   expect(result.matrixHasSecondPeriod).toBe(true);
-  expect(result.hoursCoreTeacherOneTotal).toBe(3.5);
-  expect(result.hoursCoreTeacherFourTotal).toBe(3.5);
-  expect(result.hoursGrade12DedicatedTotal).toBe(2);
+  expect(result.hoursCoreTeacherOneTotal).toBe(210);
+  expect(result.hoursCoreTeacherFourTotal).toBe(210);
+  expect(result.hoursGrade12DedicatedTotal).toBe(120);
   expect(result.hoursRosterCount).toBe(5);
   expect(result.hoursRosterIncludesGrade12Teacher).toBe(true);
   expect(result.hoursShowsActualDuration).toBe(true);
