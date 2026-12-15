@@ -515,6 +515,18 @@ function buildMonitorWhatsAppMessage(dates, committees) {
       lines.push('', '*الفترة ' + periodLabel + '*');
       if (!names.length) lines.push('لا توجد أسماء مكلفين.');
       else names.forEach((name,index) => lines.push((index + 1) + '. ' + name));
+      const floorRoster = [
+        ...(state.teachers?.omani || []),
+        ...(state.teachers?.expat || [])
+      ];
+      const floorNames = (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
+        .filter(item => normalizePrintDate(item.date) === date && String(item.periodId || '') === String(period.periodId || ''))
+        .map(item => floorRoster.find(teacher => String(teacher.id) === String(item.teacherId))?.name)
+        .map(name => String(name || '').trim()).filter(Boolean);
+      if (floorNames.length) {
+        lines.push('', '*مراقبو الدور — تعيين يدوي*');
+        floorNames.forEach((name,index) => lines.push((index + 1) + '. ' + name));
+      }
       if (periodNumber === 2) {
         const firstCommittee = periodRows[0];
         const start = firstCommittee?.start || '';
