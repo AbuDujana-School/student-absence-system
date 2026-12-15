@@ -294,6 +294,12 @@ assert.ok(
 );
 
 assert.ok(
+  officialPrintCenter.includes('font-size:6.2pt') &&
+  officialPrintCenter.includes('om-floor-monitor'),
+  'Printed floor-monitor labels must be visually smaller than primary duty text'
+);
+
+assert.ok(
   html.includes('monitorNationalityByStageDate') &&
   html.includes('validMonitorNationalityByStageDate') &&
   html.includes('function getRequiredMonitorNationality(committee)') &&
