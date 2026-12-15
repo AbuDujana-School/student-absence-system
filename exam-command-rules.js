@@ -796,7 +796,9 @@ const ConstraintValidator = {
     const normalizeDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
     const activeRecords = Array.isArray(scheduleRecords)
       ? scheduleRecords
-      : (Array.isArray(state.assignments) ? state.assignments : []);
+      : (typeof getActiveCommittees === 'function'
+          ? getActiveCommittees()
+          : (Array.isArray(state.assignments) ? state.assignments : []));
     const activePeriodKeys = new Set(activeRecords
       .filter(record => record && typeof record === 'object')
       .map(record => normalizeDate(record.date) + '|' + getExamPeriodId(record))
@@ -1279,7 +1281,7 @@ const ConstraintValidator = {
     const byTeacherDate = {};
     const missingSecondSeats = [];
     const externalMonitorIds = new Set();
-    const floorMonitorConflict = this.createFloorMonitorConflictChecker(committees);
+    const floorMonitorConflict = this.createFloorMonitorConflictChecker(getActiveCommittees());
     const directoryTeacherIds = new Set([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
       .map(teacher => String(teacher?.id || '')).filter(Boolean));
 
