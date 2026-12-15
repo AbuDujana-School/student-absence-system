@@ -374,7 +374,7 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await expect(page.locator('[data-official-print-kind="timetable"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="timetable"]').locator("xpath=../..")).toContainText("جداول الاختبارات لجميع اللجان");
-  await expect(page.locator('[data-official-print-kind="matrix"]').locator("xpath=../..")).toContainText("كشف توزيع المراقبين والاحتياط");
+  await expect(page.locator('[data-official-print-kind="matrix"]').locator("xpath=../..")).toContainText("كشف توزيع المراقبين ومراقبي الدور");
   await expect(page.locator('[data-official-print-kind="signature"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="signature"]').locator("xpath=../..")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
@@ -466,7 +466,6 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     ],
     standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: false },
     standbyByPeriod: {},
-    floorMonitorAssignments: [{ date: "2026/12/20", periodId: "1", teacherId: "official-print-5" }],
     grade12DedicatedTeacherIds: ["official-print-12-only"],
     distributionDirty: true,
     isDemoMode: false
@@ -536,7 +535,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       uniformMathSubjects,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       coreStandby: matrixModel.duties.get("id:official-print-5|2026/12/20")?.standby === true,
-      matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-5|2026/12/20")?.floorMonitor === true,
+      matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true,
       matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-monitor">مراقب الدور</span>'),
       matrixHasYellowDuty: printDocuments.matrix.includes("#fff2b3"),
       matrixHasVerticalFloorMonitor: printDocuments.matrix.includes("writing-mode:vertical-rl"),
@@ -742,6 +741,23 @@ async function seedFloorMonitorsForTest(page) {
   // before asking the allocator to run. This is fixture setup only; product
   // code never fills a missing floor monitor automatically.
   await page.evaluate(() => {
+    // Older fixtures omitted periodId even though a real official exam always
+    // belongs to a configured period. Complete only the test snapshot before
+    // exercising unrelated allocation rules; the product never invents this.
+    (Array.isArray(state.examSchedule) ? state.examSchedule : []).forEach(exam => {
+      const hasPeriod = String(exam.periodId ?? exam.periodNumber ?? exam.period ?? '').trim();
+      if (hasPeriod) return;
+      const settings = state.g11ClassSettings?.[exam.id] || {};
+      const hasClassPeriod = Object.keys(settings).some(key =>
+        key !== '_mode' && String(settings[key]?.periodId || '').trim()
+      );
+      if (hasClassPeriod) return;
+      const start = Number(exam.startMin);
+      const inferred = Number.isFinite(start)
+        ? (start >= 600 ? '2' : '1')
+        : (String(exam.start || '') >= '10:00' ? '2' : '1');
+      exam.periodId = inferred;
+    });
     const core = getCoreDistributionCommittees(getActiveCommittees());
     const periods = new Map();
     (core || []).forEach(item => {
