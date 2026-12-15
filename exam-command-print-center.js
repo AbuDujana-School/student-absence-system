@@ -345,7 +345,7 @@
           var periodRecord = Object.assign({}, committee, {
             periodId:val(committee.periodId || saved.periodId || saved.periodNumber || saved.period)
           });
-          var resolvedPeriod = periodNumber(periodRecord,recordsByDate.get(committee.date) || []);
+          var resolvedPeriod = periodNumber(periodRecord);
           if (resolvedPeriod === 1 || resolvedPeriod === 2) mark = String(resolvedPeriod);
         }
         add(person,committee,mark);
@@ -367,7 +367,7 @@
   function matrixHtml() {
     var model = matrixModel();
     var teacherPages = [], dayPages = [];
-    for (var ti=0;ti<model.roster.length;ti+=26) teacherPages.push(model.roster.slice(ti,ti+26));
+    for (var ti=0;ti<model.roster.length;ti+=10) teacherPages.push(model.roster.slice(ti,ti+10));
     if (model.dates.length) dayPages.push(model.dates);
     if (!teacherPages.length) teacherPages.push([]);
     if (!dayPages.length) dayPages.push([]);
@@ -532,19 +532,13 @@
     var start = timeMinutes(record && record.start), end = timeMinutes(record && record.end);
     return start !== null && end !== null && end > start ? (end - start) / 60 : null;
   }
-  function periodNumber(record, dateRecords) {
+  function periodNumber(record) {
+    // Never infer a period from clock time: the schedule's explicit period field is authoritative.
     var raw = val(record && record.periodId);
-    if (/^(?:1|p1|period[-_ ]?1|first)$/i.test(raw) || /الفترة\s*(الأولى|الاولى)/.test(raw)) return 1;
-    if (/^(?:2|p2|period[-_ ]?2|second)$/i.test(raw) || /الفترة\s*الثانية/.test(raw)) return 2;
-    var start = timeMinutes(record && record.start);
-    if (start === null && Number.isFinite(Number(record && record.startMin))) start = Number(record.startMin);
-    if (start === null) return 0;
-    var starts = Array.from(new Set((dateRecords || []).map(function (item) {
-      var value = timeMinutes(item.start);
-      return value === null && Number.isFinite(Number(item.startMin)) ? Number(item.startMin) : value;
-    }).filter(function (value) { return value !== null; }))).sort(function (a,b) { return a-b; });
-    var index = starts.indexOf(start);
-    return index >= 0 ? index + 1 : 0;
+    if (/^(?:1|p1|period[-_ ]?1|first)$/i.test(raw) || /الفترة\\s*(الأولى|الاولى)/.test(raw)) return 1;
+    if (/^(?:2|p2|period[-_ ]?2|second)$/i.test(raw) || /الفترة\\s*الثانية/.test(raw)) return 2;
+    var match = raw.match(/(?:فترة|period)[\\s_-]*(\\d+)/i);
+    return match ? Number(match[1]) : 0;
   }
   function periodLabel(number) {
     if (number === 1) return 'الفترة الأولى';
@@ -567,9 +561,9 @@
     var rosterByKey = new Map();
 
     if (!grade12Scope) {
-      // Core hours must use the same eligible 9–11 roster as the core distribution.
-      // Grade-12-only teachers remain in the separate Grade 12 report.
-      teacherRoster(true).forEach(function (teacher) {
+      // The requested hours report starts from the complete teacher directory.
+      // Grade-12 supervision remains in its own separately headed section.
+      teacherRoster(false).forEach(function (teacher) {
         rosterByKey.set(personKey(teacher), teacher);
       });
     }
@@ -706,7 +700,7 @@
 
     var groups = new Map();
     records.forEach(function (record) {
-      var period = periodNumber(record,byDate.get(record.date) || []);
+      var period = periodNumber(record);
       var subject = val(preciseSubject(record));
       var key = [record.date,record.stageId,period,record.start,record.end,subject].join('|');
       if (!groups.has(key)) groups.set(key,{
