@@ -5120,14 +5120,14 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
   const selectedTeacherIds = before.eligiblePlan.map(item => item.teacherId);
   const after = await page.evaluate(ids => ({
     selected: ids.map(id => {
-      const teacher = state.teacherStats.find(item => item.id === id);
+      const teacher = state.coreTeacherStats.find(item => item.id === id);
       return { id, hours: teacher?.hours, days: teacher?.daysSet.size };
     }),
     validation: state.lastValidation,
     sameDateDutyIds: state.assignments.filter(item => item.date === "2026/12/30")
       .flatMap(item => [item.inv1?.id, item.inv2?.id].filter(Boolean)),
     transferredSeats: ids.map(id => state.assignments.filter(item =>
-      item.uid.startsWith("paid-") && (item.inv1?.id === id || item.inv2?.id === id)
+      !isGrade12CommitteeRecord(item) && (item.inv1?.id === id || item.inv2?.id === id)
     ).length)
   }), selectedTeacherIds);
   expect(saved.assignments.find(item => item.uid === grade12Uid)).toMatchObject({
