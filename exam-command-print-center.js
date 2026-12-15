@@ -485,6 +485,9 @@
   function signaturePages(date,scope,title) {
     var model = signatureModel(date,scope), pages = [];
     for (var i=0;i<model.rows.length;i+=10) pages.push(model.rows.slice(i,i+10));
+    // A separately assigned floor monitor still needs an official signature sheet
+    // even when this scope has no committee rows in the selected date range.
+    if (!pages.length && model.floorMonitors.length) pages.push([]);
     if (!pages.length) return '';
     return pages.map(function (pageRows,page) {
       var body = pageRows.map(function (x) {
@@ -533,7 +536,9 @@
       if (!dateParts(date)) return;
       var core = signatureModel(date,'core');
       var grade12 = signatureModel(date,'grade12');
-      if (core.rows.length) output.push(signaturePages(date,'core','كشف التوقيع على المراقبة'));
+      if (core.rows.length || core.floorMonitors.length) {
+        output.push(signaturePages(date,'core','كشف التوقيع على المراقبة'));
+      }
       if (grade12.rows.length) output.push(signaturePages(
         date,'grade12','كشف التوقيع على المراقبة — الصف الثاني عشر (مستقل)'
       ));
