@@ -436,11 +436,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         { ...teacher("official-print-12-second", "معلم ثاني عشر مساعد", "وافد"), grade12Only: true }
       ]
     },
+    monitorCountByStageDate: {
+      "grade9|2026/12/20": 1,
+      "grade11|2026/12/20": 1,
+      "grade12|2026/12/20": 2
+    },
     assignments: [
-      { uid: "official-g9-paper_c1", inv1Id: "official-print-1", inv2Id: "official-print-2" },
-      { uid: "official-g11-math_c15", inv1Id: "official-print-3", inv2Id: "official-print-4" },
-      { uid: "official-g11-math_c16", inv1Id: "official-print-1", inv2Id: "official-print-2" },
-      { uid: "official-g11-second_c15", inv1Id: "official-print-3", inv2Id: "official-print-4" },
+      { uid: "official-g9-paper_c1", inv1Id: "official-print-1", inv2Id: null },
+      { uid: "official-g11-math_c15", inv1Id: "official-print-3", inv2Id: null },
+      { uid: "official-g11-math_c16", inv1Id: "official-print-2", inv2Id: null },
+      { uid: "official-g11-second_c15", inv1Id: "official-print-4", inv2Id: null },
       { uid: "official-g12-paper_c31", inv1Id: "official-print-12-only", inv2Id: "official-print-12-second" }
     ],
     standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: false },
@@ -486,6 +491,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const signature = ExamOfficialPrintCenter.signatureHtml("2026/12/20");
     const hoursCore = ExamOfficialPrintCenter.hoursModel("core");
     const hoursGrade12 = ExamOfficialPrintCenter.hoursModel("grade12");
+    const hoursCombined = ExamOfficialPrintCenter.hoursModel("combined");
     const hours = ExamOfficialPrintCenter.hoursHtml();
     const summaryModel = ExamOfficialPrintCenter.summaryModel();
     const summary = ExamOfficialPrintCenter.summaryHtml();
@@ -529,12 +535,15 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixHasSecondPeriod: matrix.includes("x2"),
       hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2026/12/20")?.totalMinutes,
       hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2026/12/20")?.totalMinutes,
+      hoursCombinedTeacherOneDays: hoursCombined.roster.find(teacher => teacher.id === "official-print-1")?.actualDutyCount,
+      hoursCombinedGrade12Days: hoursCombined.roster.find(teacher => teacher.id === "official-print-12-only")?.actualDutyCount,
       hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2026/12/20")?.totalMinutes,
       hoursGrade12RosterCount: hoursGrade12.roster.length,
       hoursRosterCount: hoursCore.roster.length,
       hoursRosterIncludesGrade12Teacher: hoursCore.roster.some(teacher => teacher.id === "official-print-12-only"),
       hoursShowsActualDuration: hours.includes("03:30") && hours.includes("02:00"),
-      hoursShowsGrade12Separate: hours.includes("الصف الثاني عشر (مستقل)"),
+      hoursShowsGrade12Combined: hours.includes("معلم ثاني عشر حصري"),
+      hoursShowsUniqueDates: hours.includes("أيام المراقبة (تواريخ فريدة)"),
       hoursNoStandardReference: !hours.includes("مرجع الاحتساب القياسي"),
       summaryRowCount: summaryModel.length,
       summaryHasExactMathTracks: summary.includes("الرياضيات المتقدمة") && summary.includes("الرياضيات الأساسية"),
@@ -600,14 +609,17 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   // Do not duplicate an assigned invigilator in the standby table.
   expect(result.grade12StandbyNames).toEqual([]);
   expect(result.matrixHasSecondPeriod).toBe(true);
-  expect(result.hoursCoreTeacherOneTotal).toBe(210);
-  expect(result.hoursCoreTeacherFourTotal).toBe(210);
+  expect(result.hoursCoreTeacherOneTotal).toBe(90);
+  expect(result.hoursCoreTeacherFourTotal).toBe(90);
+  expect(result.hoursCombinedTeacherOneDays).toBe(1);
+  expect(result.hoursCombinedGrade12Days).toBe(1);
   expect(result.hoursGrade12DedicatedTotal).toBe(120);
   expect(result.hoursRosterCount).toBe(7);
   expect(result.hoursGrade12RosterCount).toBe(2);
   expect(result.hoursRosterIncludesGrade12Teacher).toBe(true);
   expect(result.hoursShowsActualDuration).toBe(true);
-  expect(result.hoursShowsGrade12Separate).toBe(true);
+  expect(result.hoursShowsGrade12Combined).toBe(true);
+  expect(result.hoursShowsUniqueDates).toBe(true);
   expect(result.hoursNoStandardReference).toBe(true);
   expect(result.summaryRowCount).toBe(4);
   expect(result.summaryHasExactMathTracks).toBe(true);
