@@ -297,6 +297,13 @@ assert.ok(
 );
 
 assert.ok(
+  distributionManager.includes('const existingMonitors = [item.inv1, item.inv2].filter(Boolean)') &&
+  distributionManager.includes('existingMonitors.find(monitor => monitor.externalManual !== true') &&
+  distributionManager.includes('pendingSeatOnlyViolations'),
+  'Changing a one-monitor nationality policy must retain only a matching confirmed teacher or leave the seat explicitly pending reallocation without approving a mismatched assignment'
+);
+
+assert.ok(
   html.includes('resultingWorkloadGap') &&
   html.includes('outgoingAfterHours') &&
   html.includes('incomingAfterHours') &&
