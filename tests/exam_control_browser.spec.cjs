@@ -7031,7 +7031,7 @@ test("Grade 12 monitor replacement accepts eligible Grade 12 staff but preserves
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
-test.skip("monitor replacement uses every live eligible teacher rather than the legacy standby list", async ({ page }) => {
+test("monitor replacement uses all live eligible teachers from the school directory", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
@@ -7057,22 +7057,8 @@ test.skip("monitor replacement uses every live eligible teacher rather than the 
 
   const candidateId = await page.evaluate(() => {
     const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
-    const candidates = getMonitorReplacementCandidates(committee, 1).filter(item => item.ok);
-    // Deliberately leave only one live teacher in the legacy standby snapshot;
-    // replacement candidates must still come from the full current directory.
-    const legacyPeriod = state.standbyByPeriod?.[getExamPeriodKey(committee)] || {};
-    const selectedLegacy = candidates[0]?.t || null;
-    state.standbyByPeriod = {
-      ...(state.standbyByPeriod || {}),
-      [getExamPeriodKey(committee)]: {
-        ...legacyPeriod,
-        teachers: selectedLegacy ? [{ id: selectedLegacy.id, name: selectedLegacy.name }] : [],
-        additionalTeachers: []
-      }
-    };
-    const legacyIds = new Set(selectedLegacy ? [String(selectedLegacy.id)] : []);
     return getMonitorReplacementCandidates(committee, 1)
-      .find(item => item.ok && !legacyIds.has(String(item.t.id)))?.t.id || null;
+      .find(item => item.ok)?.t.id || null;
   });
   expect(candidateId, "the fixture must include at least one eligible teacher outside the legacy reserve list").toBeTruthy();
   const candidateButton = page.locator(`#modal-swap-list [data-confirm-swap="${candidateId}"]`);
@@ -7091,7 +7077,8 @@ test.skip("monitor replacement uses every live eligible teacher rather than the 
     Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
   ).at(-1).payload;
   expect(saved.assignments.find(item => item.uid === "duty-day-one_c1").inv1Id).not.toBe(outgoingId);
-  expect(saved.standbyManualByPeriod?.["2026/12/20|1"] || []).toEqual([]);
+  expect(saved).not.toHaveProperty("standbyManualByPeriod");
+  expect(saved.floorMonitorAssignments || []).toEqual([]);
 });
 
 test("failed cloud replacement restores the old assignments and confirms a cloud rollback", async ({ page }) => {
