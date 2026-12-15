@@ -9740,3 +9740,35 @@ test("bulk monitoring exceptions affect only selected teachers and preserve thei
   expect(result.untouched).toBe(true);
   expect(result.selectedIdsCount).toBe(2);
 });
+
+test("manual monitor removal persists an explicit committee vacancy without overwriting other committee duties", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await runDistributionThroughManager(page);
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+  const firstMonitor = page.locator(
+    '[data-edm-row="duty-day-one_c1"] select[data-edm-edit="true"][data-edm-slot="inv1"]'
+  );
+  await expect(firstMonitor).toBeVisible();
+  await firstMonitor.selectOption("");
+
+  await expect.poll(() => page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    return committee?.inv1 == null;
+  }), { timeout: 15000 }).toBe(true);
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.assignments?.some(item =>
+      item.uid === "duty-day-one_c1" && item.inv1Id == null
+    )
+  ), { timeout: 20000 }).toBe(true);
+
+  const saved = calls.filter(call => call.action === "save_state" && call.payload?.assignments)
+    .at(-1)?.payload;
+  expect(saved?.assignments?.find(item => item.uid === "duty-day-one_c1")?.inv1Id ?? null).toBeNull();
+  expect(saved?.assignments?.find(item => item.uid === "duty-day-two_c1")?.inv1Id).toBeTruthy();
+});
