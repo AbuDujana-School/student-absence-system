@@ -342,7 +342,7 @@
       var dutyKey = key + '|' + date;
       if (!duties.has(dutyKey)) duties.set(dutyKey, {
         assignments:[],seenUids:new Set(),grade9:false,grade10:false,
-        grade11:new Set(),grade12:false,standby:false,floorMonitor:false
+        grade11:new Set(),grade12:false,floorMonitor:false
       });
       return duties.get(dutyKey);
     }
@@ -379,7 +379,7 @@
       });
     });
     // Floor monitors come only from the independent saved floor-monitor
-    // assignment records. Reserve/standby pools are deliberately excluded.
+    // assignment records only; no automatic pool is consulted.
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function (assignment) {
       var date = dateKey(assignment && assignment.date);
       if (!dates.includes(date)) return;
@@ -437,7 +437,7 @@
       var rows = teacherPage.map(function (teacher) {
         var cells = model.dates.map(function (date) {
           var duty = model.duties.get(personKey(teacher)+'|'+date) ||
-            {assignments:[],standby:false};
+            {assignments:[]};
           var assignmentHtml = (duty.assignments || []).map(function(item) {
             return '<span class="om-duty-entry">' +
               (item.subject ? '<span class="om-duty-subject">' + esc(item.subject) + '</span>' : '') +
@@ -558,8 +558,8 @@
       }).join('');
       var lastPage = page === pages.length - 1;
       var floorRows = model.floorMonitors.map(function (item, index) {
-        return '<tr><td class="reserve-index">' + (index + 1) + '</td><td class="reserve-name">' +
-          esc(item.name) + '</td><td class="reserve-signature"></td><td class="reserve-task">' +
+        return '<tr><td class="floor-index">' + (index + 1) + '</td><td class="floor-name">' +
+          esc(item.name) + '</td><td class="floor-signature"></td><td class="floor-task">' +
           esc(item.periodLabel) + '</td></tr>';
       }).join('');
       var dutyList = model.floorMonitors.length
@@ -1065,8 +1065,8 @@
       '#'+ROOT_ID+' .sig-invigilators .split-row:last-child,#'+ROOT_ID+' .sig-signatures .split-row:last-child{border-bottom:0;}',
       '#'+ROOT_ID+' .section-title{font-size:12pt;font-weight:700;margin:2.5mm 0 1mm;background:#ececec!important;border:1px solid #000;padding:1.2mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .reserve-table th,#'+ROOT_ID+' .reserve-table td{padding:1.6mm;height:7.4mm;}',
-      '#'+ROOT_ID+' .reserve-table .reserve-index{width:13mm;}#'+ROOT_ID+' .reserve-table .reserve-name{text-align:right;padding-right:2mm;font-weight:700;}',
-      '#'+ROOT_ID+' .reserve-table .reserve-signature{width:53mm;}#'+ROOT_ID+' .reserve-table .reserve-task{width:48mm;}',
+      '#'+ROOT_ID+' .reserve-table .floor-index{width:13mm;}#'+ROOT_ID+' .reserve-table .floor-name{text-align:right;padding-right:2mm;font-weight:700;}',
+      '#'+ROOT_ID+' .reserve-table .floor-signature{width:53mm;}#'+ROOT_ID+' .reserve-table .floor-task{width:48mm;}',
       '#'+ROOT_ID+' .os-approvals{border:1.5px solid #000;padding:2.65mm 4mm;margin-top:3.7mm;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm;text-align:center;font-size:11.5pt;font-weight:700;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .os-approvals div{display:flex;flex-direction:column;gap:1mm;min-width:0;}',
       '#'+ROOT_ID+' .os-approvals .approval-line{margin-top:7.4mm;white-space:nowrap;font-size:11.5pt;}',
