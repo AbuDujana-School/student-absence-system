@@ -205,9 +205,9 @@ assert.match(html, /id="tab-security"/, 'Independent Exam Control security tools
 assert.match(html, /id="btn-exam-reset-schedule"/, 'Schedule reset must be available in the isolated Exam Control module');
 assert.match(html, /id="btn-exam-reset-observers"/, 'Observer reset must be available in the isolated Exam Control module');
 assert.match(html, /examCloudAccess\?\.isGeneralAdmin === true/, 'Only the general system administrator may open module security tools');
-assert.match(index, /exam-control-integration\.js\?v=20261214-home-print-center-2/);
+assert.match(index, /exam-control-integration\.js\?v=20261215-home-exam-card-only-1/);
 assert.match(serviceWorker, /const CACHE_NAME = ['"]abudujana-app-v[0-9]+['"]/);
-assert.match(serviceWorker, /exam-control-integration\.js\?v=20261214-home-print-center-2/);
+assert.match(serviceWorker, /exam-control-integration\.js\?v=20261215-home-exam-card-only-1/);
 
 const start = html.indexOf('<div id="exam-viewer-root"');
 const end = html.indexOf('<!-- Modal: Generic Confirmation Guard', start);
