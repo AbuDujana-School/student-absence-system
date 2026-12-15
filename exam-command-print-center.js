@@ -417,7 +417,7 @@
     var model = matrixModel(dateFilter);
     var teacherPages = [], dayPages = [];
     for (var ti=0;ti<model.roster.length;ti+=10) teacherPages.push(model.roster.slice(ti,ti+10));
-    for (var di=0;di<model.dates.length;di+=5) dayPages.push(model.dates.slice(di,di+5));
+    if (model.dates.length) dayPages.push(model.dates);
     if (!teacherPages.length) teacherPages.push([]);
     if (!dayPages.length) dayPages.push([]);
     var totalPages = teacherPages.length * dayPages.length;
@@ -540,12 +540,12 @@
     }).join('');
   }
   function reserveTableHtml(standby) {
-    standby = Array.isArray(standby) ? standby : [];
-    var rows = standby.length ? standby.map(function (item,index) {
+    if (!Array.isArray(standby) || !standby.length) return '';
+    var rows = standby.map(function (item,index) {
       return '<tr><td class="reserve-index">' + (index+1) + '</td><td class="reserve-name">' +
         esc(item.name) + '</td><td class="reserve-signature"></td><td class="reserve-task">' +
         esc(item.task) + '</td></tr>';
-    }).join('') : '<tr><td colspan="4">لا يوجد معلمو احتياط مسجلون لهذا اليوم</td></tr>';
+    }).join('');
     return '<div class="section-title">قائمة معلمي الاحتياط لهذا اليوم</div>' +
       '<table class="os-table reserve-table"><thead><tr><th>م</th><th>اسم معلم الاحتياط</th>' +
       '<th>التوقيع</th><th>التكليف البديل (إن وجد)</th></tr></thead><tbody>' + rows +
