@@ -271,6 +271,17 @@ assert.ok(
 );
 
 assert.ok(
+  html.includes('monitorNationalityByStageDate') &&
+  html.includes('validMonitorNationalityByStageDate') &&
+  rules.includes('function getRequiredMonitorNationality(committee)') &&
+  rules.includes('يجب أن يكون المراقب الوحيد') &&
+  allocation.includes('const requiredNationality = getRequiredMonitorNationality(committee)') &&
+  distributionManager.includes('data-pre-nationality') &&
+  distributionManager.includes("nationality === 'عماني' || nationality === 'وافد'"),
+  'A selected Omani/expatriate one-monitor policy must persist, filter allocation candidates and be validated before approval'
+);
+
+assert.ok(
   html.includes('resultingWorkloadGap') &&
   html.includes('outgoingAfterHours') &&
   html.includes('incomingAfterHours') &&
