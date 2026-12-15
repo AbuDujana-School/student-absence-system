@@ -1288,7 +1288,6 @@
           g11Selection: state.g11Selection,
           g11CommitteeSubjects: state.g11CommitteeSubjects,
           g11ClassSettings: state.g11ClassSettings,
-          standbyManualByPeriod: state.standbyManualByPeriod,
           teachers: state.teachers,
           teacherDirectorySubjectOverrides: state.teacherDirectorySubjectOverrides,
           enableGradingRelease: state.enableGradingRelease,
@@ -1556,9 +1555,6 @@
         if (parsed.g11ClassSettings && typeof parsed.g11ClassSettings === 'object' && !Array.isArray(parsed.g11ClassSettings)) {
           state.g11ClassSettings = normalizeG11ClassSettings(parsed.g11ClassSettings);
         }
-        if (parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' && !Array.isArray(parsed.standbyManualByPeriod)) {
-          state.standbyManualByPeriod = parsed.standbyManualByPeriod;
-        }
         state.enableGradingRelease = true; // Subject conflicts remain mandatory; correction release is administrator-selected.
         state.gradingReleaseDecisions = parsed.gradingReleaseDecisions &&
           typeof parsed.gradingReleaseDecisions === 'object' && !Array.isArray(parsed.gradingReleaseDecisions)
@@ -1575,6 +1571,27 @@
         state.floorMonitorAssignments = Array.isArray(parsed.floorMonitorAssignments)
           ? parsed.floorMonitorAssignments.map(item => ({ date: item.date, periodId: item.periodId, teacherId: item.teacherId }))
           : [];
+        // Migrate legacy manual period pins to the sole floor-monitor assignment record.
+        const directoryIds = new Set([...importedTeachers.omani, ...importedTeachers.expat].map(item => String(item.id)));
+        const legacyPins = parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' &&
+          !Array.isArray(parsed.standbyManualByPeriod) ? parsed.standbyManualByPeriod : {};
+        const existingFloorKeys = new Set(state.floorMonitorAssignments.map(item =>
+          [String(item.date || '').replace(/-/g, '/'), String(item.periodId || ''), String(item.teacherId || '')].join('|')
+        ));
+        Object.entries(legacyPins).forEach(([key, ids]) => {
+          const splitAt = key.lastIndexOf('|');
+          if (splitAt <= 0 || !Array.isArray(ids)) return;
+          const date = key.slice(0, splitAt).replace(/-/g, '/');
+          const periodId = key.slice(splitAt + 1);
+          if (!/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(date) || !periodId) return;
+          ids.forEach(value => {
+            const teacherId = String(value || '');
+            const recordKey = [date, periodId, teacherId].join('|');
+            if (!directoryIds.has(teacherId) || existingFloorKeys.has(recordKey)) return;
+            state.floorMonitorAssignments.push({ date, periodId, teacherId });
+            existingFloorKeys.add(recordKey);
+          });
+        });
         state.gradingReleasePolicy = {
           allowGrade12TeachersInCore: parsed.gradingReleasePolicy?.allowGrade12TeachersInCore === true
         };
@@ -2729,34 +2746,7 @@
         });
       }
 
-      // Move manually selected standby teachers with their actual period group.
-      // Only a complete old group that maps to exactly one new group is re-keyed.
-      const oldPeriodGroups = getExamPeriodGroups(previousCommittees);
-      const newPeriodGroups = getExamPeriodGroups(nextCommittees);
-      const nextGroupByCommitteeUid = new Map();
-      newPeriodGroups.forEach(group => group.committees.forEach(committee => {
-        nextGroupByCommitteeUid.set(committee.uid, group);
-      }));
-      state.standbyManualByPeriod = { ...(state.standbyManualByPeriod || {}) };
-      Object.entries({ ...state.standbyManualByPeriod }).forEach(([oldKey, teacherIds]) => {
-        const oldGroup = oldPeriodGroups.find(group => group.key === oldKey);
-        if (!oldGroup || !oldGroup.committees.length) return;
-        const targetGroups = new Set(oldGroup.committees.map(committee =>
-          nextGroupByCommitteeUid.get(committee.uid)?.key || ''
-        ).filter(Boolean));
-        if (targetGroups.size !== 1 || oldGroup.committees.some(committee =>
-          !nextGroupByCommitteeUid.has(committee.uid)
-        )) return;
-        const targetKey = [...targetGroups][0];
-        if (targetKey === oldKey) return;
-        const existing = Array.isArray(state.standbyManualByPeriod[targetKey])
-          ? state.standbyManualByPeriod[targetKey] : [];
-        const moved = Array.isArray(teacherIds) ? teacherIds : [];
-        state.standbyManualByPeriod[targetKey] = [...new Set([...existing, ...moved].map(String))];
-        delete state.standbyManualByPeriod[oldKey];
-      });
-
-      recomputeDerivedState();
+      recomputeDerivedState();      recomputeDerivedState();
       state.distributionDirty = previousDirty;
       state.lockedCommittees = previousLocks;
       logAudit('تغيير تاريخ اختبار', 'تم نقل موعد الاختبار مع إبقاء معرفات اللجان ومراقبيها وإعدادات الشعب والاحتياط دون إعادة توزيع آلي.');
@@ -3483,7 +3473,6 @@
             return !alreadyWorkingOnPaidDate &&
               !isTeacherAssignedToAnyGrade12(replacementId) &&
               !isTeacherAssignedToGrade12OnDate(replacementId, grade12Committee.date) &&
-              !isTeacherPinnedAsStandbyOnDate(replacementId, grade12Committee.date) &&
               !hasFloorDutyOnPaidDate(replacementId, grade12Committee.date) &&
               !ConstraintValidator.isExcused(item.t, grade12Committee.date) &&
               !ConstraintValidator.isGradingReleaseDay(item.t, grade12Committee.date, state.releaseMap) &&
@@ -3521,7 +3510,6 @@
             ConstraintValidator.isSubjectConflict(teacher, grade12Committee) ||
             ConstraintValidator.isGradingReleaseDay(teacher, grade12Committee.date, state.releaseMap) ||
             ConstraintValidator.isFloorMonitorConflict(teacher, grade12Committee) ||
-            isTeacherPinnedAsStandbyOnDate(teacher.id, grade12Committee.date) ||
             hasFloorDutyOnPaidDate(teacher.id, grade12Committee.date)) continue;
 
         const coreSlots = (coreStat.slots || [])
@@ -4210,15 +4198,10 @@
       }));
     }
 
-    function cloneStandbyPins() {
-      return Object.fromEntries(Object.entries(state.standbyManualByPeriod || {}).map(([key, ids]) => [key, Array.isArray(ids) ? ids.slice() : []]));
-    }
-
     function captureDutyEditSnapshot() {
       return {
         assignments: cloneAssignmentSnapshot(),
         lockedCommittees: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
-        standbyManualByPeriod: cloneStandbyPins(),
         monitorCountByStageDate: JSON.parse(JSON.stringify(state.monitorCountByStageDate || {})),
         floorMonitorAssignments: JSON.parse(JSON.stringify(state.floorMonitorAssignments || [])),
         auditLog: JSON.parse(JSON.stringify(state.auditLog || [])),
@@ -4234,7 +4217,6 @@
     function restoreDutyEditSnapshot(snapshot) {
       state.assignments = snapshot.assignments;
       state.lockedCommittees = snapshot.lockedCommittees;
-      state.standbyManualByPeriod = snapshot.standbyManualByPeriod;
       state.monitorCountByStageDate = snapshot.monitorCountByStageDate;
       state.floorMonitorAssignments = snapshot.floorMonitorAssignments;
       state.auditLog = snapshot.auditLog;
@@ -4261,9 +4243,6 @@
       if (ConstraintValidator.isExcused(teacher, committee.date)) issues.push('المعلم معتذر في هذا اليوم.');
       if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) {
         issues.push('هذا يوم تفريغ تصحيح مادة المعلم.');
-      }
-      if (isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date)) {
-        issues.push('المعلم مثبت احتياطاً في هذا اليوم ولا يجوز سحبه من التثبيت.');
       }
       if (ConstraintValidator.isFloorMonitorConflict(teacher, committee)) {
         issues.push('لدى المعلم تكليف مراقب دور في فترة متداخلة زمنياً.');
