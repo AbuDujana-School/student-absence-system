@@ -314,15 +314,30 @@
       }).join('');
       // Manual-only assignment: show the eligible school directory alphabetically.
       // Do not rank, recommend, preselect, or allocate floor monitors automatically.
+      const periodSubjects = new Set((list || [])
+        .filter(record => dayKey(record.date) === dayKey(date) &&
+          Number(record.startMin) === Number(group.startMin) &&
+          Number(record.endMin) === Number(group.endMin))
+        .map(record => normalizeTeacherExamSubject(record.subject || ''))
+        .filter(Boolean));
       const candidates = floorRoster.filter(teacher =>
         !selectedIds.has(String(teacher.id)) &&
         !floorMonitorConflict(teacher.id, date, periodId, group, list || [], groups)
-      ).sort((left, right) =>
-        String(left.name || '').localeCompare(String(right.name || ''), 'ar')
+      ).map(teacher => {
+        const subject = normalizeTeacherExamSubject(teacher.subject || '');
+        const subjectTeacher = !!subject && periodSubjects.has(subject);
+        const stats = (state.teacherStats || []).find(item => String(item.id) === String(teacher.id));
+        const hours = Number(stats?.hours);
+        return { teacher, subject, subjectTeacher, hours: Number.isFinite(hours) ? hours : null };
+      }).sort((left, right) =>
+        Number(right.subjectTeacher) - Number(left.subjectTeacher) ||
+        (left.hours === null ? 1 : right.hours === null ? -1 : left.hours - right.hours) ||
+        String(left.teacher.name || '').localeCompare(String(right.teacher.name || ''), 'ar')
       );
-      const options = candidates.map(teacher =>
+      const options = candidates.map(({ teacher, subjectTeacher, hours }) =>
         '<option value="' + esc(teacher.id) + '">' +
-        esc(teacher.name || teacher.id) + '</option>'
+        esc((subjectTeacher ? 'معلم المادة: ' : '') + (teacher.name || teacher.id) +
+          (hours === null ? '' : ' — نصاب ' + hours + ' ساعة')) + '</option>'
       ).join('');
       return '<article class="edm-floor-monitor-period">' +
         '<div class="edm-floor-monitor-period-head"><strong>' + esc(group.label || 'الفترة') +
