@@ -623,44 +623,11 @@
     renderDates();
   }
   function renderPolicySettings() {
-    const share = byId('edm-policy-share-grade12');
-    const select = byId('edm-grade12-teacher-select');
-    const add = byId('edm-grade12-teacher-add');
-    const list = byId('edm-grade12-dedicated-list');
-    const autoList = byId('edm-grade12-auto-list');
-    const canEdit = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
-    if (share) {
-      share.checked = state.gradingReleasePolicy?.allowGrade12TeachersInCore === true;
-      share.disabled = !canEdit;
-    }
-    const directory = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
-      .slice().sort((a,b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
-    const manualIds = new Set((state.grade12DedicatedTeacherIds || []).map(String));
-    const automaticIds = new Set(getGrade12DedicatedTeacherIds().map(String));
-    if (select) {
-      const options = directory.filter(item => !manualIds.has(String(item.id)) && !automaticIds.has(String(item.id)));
-      select.innerHTML = '<option value="">اختر معلماً لحمايته من توزيع 9–11</option>' +
-        options.map(item => '<option value="' + esc(item.id) + '">' +
-          esc(item.name || 'اسم غير متاح') + ' — ' + esc(item.subject || 'التخصص غير محدد') + '</option>').join('');
-      select.disabled = !canEdit || !options.length;
-    }
-    if (add) add.disabled = !canEdit || !select?.value;
-    if (list) {
-      const entries = [...manualIds].map(id => directory.find(item => String(item.id) === id) || {id,name:id});
-      list.innerHTML = entries.length
-        ? '<div class="edm-g12-protected-list">' + entries.map(item =>
-            '<span>' + esc(item.name || item.id) +
-            '<button type="button" data-edm-g12-remove="' + esc(item.id) + '"' + (canEdit ? '' : ' disabled') +
-            ' aria-label="إزالة الحماية عن ' + esc(item.name || item.id) + '">إزالة</button></span>'
-          ).join('') + '</div>'
-        : '<p class="edm-policy-hint">لا توجد أسماء يدوية في القائمة المحمية.</p>';
-    }
-    if (autoList) {
-      const entries = [...automaticIds].map(id => directory.find(item => String(item.id) === id) || {id,name:id});
-      autoList.innerHTML = entries.length
-        ? '<p class="edm-policy-hint"><strong>محمون تلقائياً لأن لديهم تكليفاً في لجان الثاني عشر:</strong> ' +
-          entries.map(item => esc(item.name || item.id)).join('، ') + '</p>'
-        : '<p class="edm-policy-hint">ستُكتشف أسماء مراقبي الثاني عشر من التكليفات الحالية تلقائياً.</p>';
+    const note = byId('edm-shared-roster-note');
+    const directory = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    if (note) {
+      note.textContent = 'دليل المدرسة الموحد يضم ' + directory.length +
+        ' معلماً مسجلاً. جميع الأسماء الموجودة مشتركة في المراقبة للصفوف 9–12؛ لا تُستحدث أسماء، ولا تُطبّق قوائم العزل القديمة على أهلية المراقبة.';
     }
   }
 
@@ -1348,21 +1315,6 @@
     byId('edm-close')?.addEventListener('click', closeManager);
     byId('edm-back-dates')?.addEventListener('click', showDates);
     byId('edm-auto-run')?.addEventListener('click', runAutoAllocation);
-    byId('edm-policy-share-grade12')?.addEventListener('change', event =>
-      updateReleasePolicy({ allowGrade12TeachersInCore: event.target.checked }, 'تعديل مشاركة موارد الصف الثاني عشر في توزيع 9–11'));
-    byId('edm-grade12-teacher-select')?.addEventListener('change', event => {
-      const button = byId('edm-grade12-teacher-add');
-      if (button) button.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || saving || !event.target.value;
-    });
-    byId('edm-grade12-teacher-add')?.addEventListener('click', () => {
-      const id = String(byId('edm-grade12-teacher-select')?.value || '');
-      if (!id || !requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) return;
-      state.grade12DedicatedTeacherIds = [...new Set([...(state.grade12DedicatedTeacherIds || []).map(String), id])];
-      recomputeDerivedState();
-      markDistributionDirty('إضافة معلم إلى قائمة موارد الصف الثاني عشر المحمية من توزيع 9–11');
-      renderManager();
-      setStatus('أُضيف المعلم إلى القائمة المحمية من توزيع 9–11.', 'good');
-    });
     root()?.addEventListener('click', event => {
       const externalAction = event.target.closest('[data-edm-external-add], [data-edm-external-edit], [data-edm-external-remove]');
       if (externalAction) {
@@ -1412,18 +1364,6 @@
         event.preventDefault();
         discardProposal();
         return;
-      }
-      const removeGrade12 = event.target.closest('[data-edm-g12-remove]');
-      if (removeGrade12) {
-        event.preventDefault();
-        if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) return;
-        const id = String(removeGrade12.dataset.edmG12Remove || '');
-        state.grade12DedicatedTeacherIds = (state.grade12DedicatedTeacherIds || [])
-          .filter(value => String(value) !== id);
-        recomputeDerivedState();
-        markDistributionDirty('إزالة معلم من قائمة موارد الصف الثاني عشر المحمية من توزيع 9–11');
-        renderManager();
-        setStatus('أزيلت الحماية اليدوية؛ تبقى حماية أي معلم مكلف فعلياً في لجنة للثاني عشر.', 'warn');
       }
     });
     byId('edm-floor-monitor-list')?.addEventListener('change', event => {
