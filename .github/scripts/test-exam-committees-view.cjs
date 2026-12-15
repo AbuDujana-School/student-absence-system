@@ -263,9 +263,9 @@ assert.ok(
 
 assert.ok(
   html.includes('btn-bulk-exclude-monitoring') &&
-  html.includes('استثناء المعلم من المراقبة في أيام محددة') &&
+  html.includes('استثناء المعلم من المراقبة في أيام محددة') && html.includes('تُضاف الأيام المختارة إلى استثناءات المعلمين المحددين') &&
   html.includes('state.editingExcuseTeacherIds = selectedIds') &&
-  html.includes('targets.forEach(teacher => { teacher.excludedDates = selectedDates.slice(); })') &&
+  html.includes('targets.forEach(teacher => {') && html.includes('state.editingExcuseBulk') && html.includes('teacher.excludedDates = state.editingExcuseBulk') &&
   html.includes('const actualDates=[...new Set((state.examSchedule||[]).map(item=>dayKey(item.date)).filter(Boolean))]'),
   'Managers must be able to apply the same real-date monitoring exception to multiple selected teachers and see the saved date summary'
 );
