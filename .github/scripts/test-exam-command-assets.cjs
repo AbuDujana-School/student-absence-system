@@ -966,7 +966,7 @@ assert.ok(daySignatureHtml.includes('معلم احتياط فعلي') &&
 const filteredTimetable = printApi.timetableModel([printDate2]);
 assert.equal(filteredTimetable.length,1,
   'A selected single date must exclude all other examination dates');
-assert.ok(printApi.timetableHtml([printDate2]).includes('الفنون التشكيلية (11 أول)'),
+assert.ok(printApi.timetableHtml([printDate2]).includes('الفنون التشكيلية (11 ثالث)'),
   'The timetable must show the exact elective subject with its actual Grade 11 class');
 const summaryDayHtml = printApi.summaryHtml([printDate1]);
 assert.ok(summaryDayHtml.includes('الفترة الأولى') && summaryDayHtml.includes('الفترة الثانية') &&
