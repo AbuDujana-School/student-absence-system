@@ -1,5 +1,5 @@
 // 2026-12-14: allow reserve shortages, serialize rapid correction-release saves, and keep all report exports available.
-const CACHE_NAME = 'abudujana-app-v214';
+const CACHE_NAME = 'abudujana-app-v215';
 const APP_SHELL = [
   './',
   './index.html',
@@ -10,7 +10,7 @@ const APP_SHELL = [
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261129-independent-admin-1',
   './admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2',
-  './exam-control-integration.js?v=20261214-home-print-center-2',
+  './exam-control-integration.js?v=20261215-home-exam-card-only-1',
   './exam-command.html',
   './icons/icon-192.png',
   './icons/icon-512.png',
