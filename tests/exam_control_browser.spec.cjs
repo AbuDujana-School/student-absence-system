@@ -466,6 +466,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     ],
     standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: false },
     standbyByPeriod: {},
+    floorMonitorAssignments: [{ date: "2026/12/20", periodId: "1", teacherId: "official-print-5" }],
     grade12DedicatedTeacherIds: ["official-print-12-only"],
     distributionDirty: true,
     isDemoMode: false
@@ -535,6 +536,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       uniformMathSubjects,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       coreStandby: matrixModel.duties.get("id:official-print-5|2026/12/20")?.standby === true,
+      matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-5|2026/12/20")?.floorMonitor === true,
+      matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-monitor">مراقب الدور</span>'),
+      matrixHasYellowDuty: matrix.includes("background:#fff2b3"),
+      matrixHasVerticalFloorMonitor: matrix.includes("writing-mode:vertical-rl"),
+      matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري"),
+      matrixHasGrade12Subject: matrix.includes("اللغة الإنجليزية"),
+      matrixGradeOrder: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.map(item => item.stageId),
       grade12StandbyNames: grade12Signature.standby.map(item => item.name),
       timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
       timetableHasBasic: timetable.includes("الرياضيات الأساسية"),
@@ -545,10 +553,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureHasGrade12Separate: signature.includes("الصف الثاني عشر (مستقل)"),
       signatureHasSchool: signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(9/12)"),
       signatureHasApproval: !signature.includes("مسؤول الكنترول") && !signature.includes("رئيس لجنة الكنترول") && !signature.includes("مدير المدرسة"),
-      matrixHasFirstPeriod: matrix.includes("x1"),
+      matrixHasFirstPeriod: matrix.includes("الرياضيات المتقدمة"),
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
-      matrixExcludesGrade12DedicatedTeacher: !matrix.includes("معلم ثاني عشر حصري"),
-      matrixHasSecondPeriod: matrix.includes("x2"),
+      matrixHasSecondPeriod: matrix.includes("المهارات الحياتية"),
       hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2026/12/20")?.totalMinutes,
       hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2026/12/20")?.totalMinutes,
       hoursCombinedTeacherOneDays: hoursCombined.roster.find(teacher => teacher.id === "official-print-1")?.actualDutyCount,
@@ -632,10 +639,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureHasApproval).toBe(true);
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixHasTeachers).toBe(true);
-  expect(result.matrixExcludesGrade12DedicatedTeacher).toBe(true);
-  expect(result.coreStandby).toBe(true);
-  // The Grade 12-only teacher is already assigned to committee 31 on this date.
-  // Do not duplicate an assigned invigilator in the standby table.
+  expect(result.matrixIncludesGrade12DedicatedTeacher).toBe(true);
+  expect(result.matrixHasGrade12Subject).toBe(true);
+  expect(result.coreStandby).toBe(false);
+  expect(result.matrixHasFloorMonitor).toBe(true);
+  expect(result.matrixHasFloorMonitorCell).toBe(true);
+  expect(result.matrixHasYellowDuty).toBe(true);
+  expect(result.matrixHasVerticalFloorMonitor).toBe(true);
+  expect(result.matrixGradeOrder[0]).toBe("grade9");
+  expect(result.matrixGradeOrder.slice(1).every(stage => stage === "grade11")).toBe(true);
+  // Reserve-plan teachers remain separate from the independent floor-monitor cell.
   expect(result.grade12StandbyNames).toEqual([]);
   expect(result.matrixHasSecondPeriod).toBe(true);
   expect(result.hoursCoreTeacherOneTotal).toBe(90);
