@@ -856,7 +856,7 @@ assert.ok(html.includes('function buildGrade12RebalancePlan(grade12Committee, re
   html.includes('Number(b.hours) || 0') &&
   html.includes('isTeacherAssignedToGrade12OnDate(teacher.id, grade12Committee.date)') &&
   html.includes('isTeacherAssignedToGrade12OnDate(teacher.id, c.date)') &&
-  !html.includes('isTeacherAssignedToAnyGrade12(teacher.id)') &&
+  html.includes('isTeacherAssignedToAnyGrade12(teacher.id)') &&
   html.includes('transferredHours + 0.001 < requiredHours') &&
   html.includes('Number(after.daysSet?.size || 0) > before.days') &&
   html.includes('Number(after.hours || 0) > before.hours + 0.001') &&
