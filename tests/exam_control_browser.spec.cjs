@@ -5090,7 +5090,8 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
       coreHours: plan.coreHours,
       coreDays: plan.coreDays,
       transferHours: plan.transfers.reduce((sum, item) => sum + item.replacedHours, 0),
-      transferUids: plan.transfers.map(item => item.committee.uid)
+      transferUids: plan.transfers.map(item => item.committee.uid),
+      transferDates: [...new Set(plan.transfers.map(item => item.committee.date))]
     }))
   }));
   expect(before.top.hours).toBe(12);
@@ -5136,7 +5137,9 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
   });
   expect(before.eligiblePlan.every(item => item.transferUids.length > 0)).toBe(true);
   expect(after.selected).toEqual(before.eligiblePlan.map(item => ({
-    id: item.teacherId, hours: item.coreHours, days: item.coreDays
+    id: item.teacherId,
+    hours: item.coreHours - item.transferHours,
+    days: item.coreDays - item.transferDates.length
   })));
   expect(after.validation.violations).toEqual([]);
   expect(after.sameDateDutyIds.filter(id => selectedTeacherIds.includes(id))).toHaveLength(2);
