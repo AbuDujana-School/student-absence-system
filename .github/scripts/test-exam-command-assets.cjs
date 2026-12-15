@@ -990,7 +990,10 @@ const demoState = {
   }},
   floorMonitorAssignments:[{date:printDate1,periodId:'1',teacherId:'print-t5'}],
   coreStandbyPlan:null,
-  standbyByPeriod:{}
+  standbyByPeriod:{},
+  // Only an administrator-saved reserve selection is printable; the generated
+  // standbyPlan above intentionally remains recommendation-only.
+  standbyManualByPeriod:{ [printDate1+'|1']:['print-t4'] }
 };
 const printDocument = {
   getElementById(){return null;},
