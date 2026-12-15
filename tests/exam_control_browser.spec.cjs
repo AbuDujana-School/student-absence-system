@@ -1450,6 +1450,10 @@ test("floor monitor assignments persist separately, preserve core seats, and app
       printSignatureContainsFloorTeacher: signature.floorMonitors.some(item =>
         String(item.name) === String(teacher?.name)
       ),
+      signatureHtmlContainsFloorTeacher: !!teacher?.name &&
+        ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]).includes(String(teacher.name)),
+      signatureHtmlContainsVisibleFloorDutyTable:
+        ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]).includes('class="floor-duty-table"'),
       schemaVersion: payload.schemaVersion,
       serializedFloorAssignment: payload.floorMonitorAssignments?.find(item =>
         item.date === "2026/12/20" && String(item.teacherId) === String(assignment?.teacherId)
@@ -1469,6 +1473,8 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(after.distributionDirty).toBe(false);
   expect(after.printMatrixMarksFloorDuty).toBe(true);
   expect(after.printSignatureContainsFloorTeacher).toBe(true);
+  expect(after.signatureHtmlContainsFloorTeacher).toBe(true);
+  expect(after.signatureHtmlContainsVisibleFloorDutyTable).toBe(true);
   expect(after.schemaVersion).toBe(7);
   expect(after.serializedFloorAssignment).toMatchObject({
     date: "2026/12/20",
