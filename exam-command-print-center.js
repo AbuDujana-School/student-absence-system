@@ -317,137 +317,160 @@
   }
 
   function matrixModel(dateFilter) {
-    var records = activeRecords(dateFilter).filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
-    var maps = mapsForRoster(true), assignments = assignmentMap(), dates = uniqueDates(records);
-    var doublePeriodDates = new Set(dates.filter(function(date) {
-      return hasTwoExplicitGrade11Periods(date,records);
-    }));
+    var records = activeRecords(dateFilter);
+    var maps = mapsForRoster(false), assignments = assignmentMap(), dates = uniqueDates(records);
+    var doublePeriodDates = new Set(dates.filter(function(date) { return hasTwoExplicitGrade11Periods(date,records); }));
     var duties = new Map();
+    var rosterByKey = new Map();
+    teacherRoster(false).forEach(function (teacher) {
+      rosterByKey.set(personKey(teacher), teacher);
+    });
     function ensureRosterPerson(person) {
       var key = personKey(person);
-      if (!key || maps.people.some(function(item){return personKey(item) === key;})) return;
-      maps.people.push({
-        id:val(person.id),name:val(person.name),key:key,
-        source:person.source || person,order:maps.people.length
-      });
-    }
-    function add(person, record, mark) {
-      var key = personKey(person);
       if (!key) return;
+      if (!rosterByKey.has(key)) {
+        rosterByKey.set(key, {
+          id:val(person.id),name:val(person.name),key:key,
+          source:person.source || person,order:rosterByKey.size
+        });
+      }
+    }
+    function ensureDuty(person, date) {
+      var key = personKey(person);
+      if (!key) return null;
       ensureRosterPerson(person);
-      var dutyKey = key + '|' + record.date;
-      if (!duties.has(dutyKey)) duties.set(dutyKey,{grade9:false,grade10:false,grade11:new Set(),standby:false,floorMonitor:false});
-      var duty = duties.get(dutyKey);
-      if (record.stageId === 'grade9') duty.grade9 = true;
-      if (record.stageId === 'grade10') duty.grade10 = true;
-      if (record.stageId === 'grade11' && mark) duty.grade11.add(mark);
+      var dutyKey = key + '|' + date;
+      if (!duties.has(dutyKey)) duties.set(dutyKey, {
+        assignments:[],seenUids:new Set(),grade9:false,grade10:false,
+        grade11:new Set(),grade12:false,standby:false,floorMonitor:false
+      });
+      return duties.get(dutyKey);
     }
     records.forEach(function (committee) {
       var saved = assignments.get(committee.uid);
       if (!saved) return;
+      var seenPeople = new Set();
       ['inv1','inv2'].forEach(function (slot) {
         var person = resolveSavedPerson(saved,slot,maps);
-        if (!person) return;
-        var mark = '';
+        var key = personKey(person);
+        if (!person || !key || seenPeople.has(key)) return;
+        seenPeople.add(key);
+        var duty = ensureDuty(person,committee.date);
+        if (!duty || duty.seenUids.has(committee.uid)) return;
+        duty.seenUids.add(committee.uid);
+        if (committee.stageId === 'grade9') duty.grade9 = true;
+        if (committee.stageId === 'grade10') duty.grade10 = true;
         if (committee.stageId === 'grade11') {
-          var periodRecord = Object.assign({}, committee, {
-            periodId:val(committee.periodId || saved.periodId || saved.periodNumber || saved.period)
-          });
-          var resolvedPeriod = periodNumber(periodRecord);
-          if (doublePeriodDates.has(committee.date)) {
-            if (resolvedPeriod === 1 || resolvedPeriod === 2) mark = 'x' + String(resolvedPeriod);
-          } else {
-            mark = 'x';
-          }
+          var periodRecord = Object.assign({},committee,{periodId:val(committee.periodId || saved.periodId || saved.periodNumber || saved.period)});
+          var period = periodNumber(periodRecord);
+          duty.grade11.add(doublePeriodDates.has(committee.date) && (period === 1 || period === 2) ? 'x' + period : 'x');
         }
-        add(person,committee,mark);
-      });
-    });
-    // Only the explicitly persisted 9–11 standby plan may populate the
-    // matrix reserve marker. The combined/legacy reserve pool is not a duty cell.
-    if (state.coreStandbyPlan && state.coreStandbyPlan.byPeriod) {
-      dates.forEach(function (date) {
-        comprehensiveStandby(date,'core',records.filter(function (record) {
-          return record.date === date;
-        })).forEach(function (entry) {
-          var person = maps.byId.get(String(entry.id || '')) ||
-            maps.byName.get(String(entry.name || '').replace(/\\s+/g,' '));
-          if (!person) return;
-          ensureRosterPerson(person);
-          var key = personKey(person) + '|' + date;
-          if (!duties.has(key)) duties.set(key,{grade9:false,grade10:false,grade11:new Set(),standby:false,floorMonitor:false});
-          duties.get(key).standby = true;
+        if (committee.stageId === 'grade12') duty.grade12 = true;
+        var gradeNumber = ({grade9:'9',grade10:'10',grade11:'11',grade12:'12'})[committee.stageId] || '';
+        var committeeNumber = val(committee.committeeNum);
+        var subject = preciseSubject(committee);
+        duty.assignments.push({
+          uid:committee.uid,
+          subject:subject,
+          committee:committeeNumber && gradeNumber ? committeeNumber + '/' + gradeNumber : '',
+          stageId:committee.stageId,
+          periodId:val(committee.periodId || saved.periodId || saved.periodNumber || saved.period)
         });
       });
-    }
+    });
+    // Floor monitors come only from the independent saved floor-monitor
+    // assignment records. Reserve/standby pools are deliberately excluded.
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function (assignment) {
       var date = dateKey(assignment && assignment.date);
       if (!dates.includes(date)) return;
       var person = maps.byId.get(String(assignment.teacherId || ''));
       if (!person) return;
-      ensureRosterPerson(person);
-      var key = personKey(person) + '|' + date;
-      if (!duties.has(key)) duties.set(key,{grade9:false,grade10:false,grade11:new Set(),standby:false,floorMonitor:false});
-      duties.get(key).floorMonitor = true;
+      var duty = ensureDuty(person,date);
+      if (duty) duty.floorMonitor = true;
     });
-    // Reserve names are printed in the independent reserve summary below; never add them as duty cells.
-    return { roster:maps.people, dates:dates, duties:duties, doublePeriodDates:doublePeriodDates };
+    duties.forEach(function (duty) {
+      // Keep every real same-day assignment in the requested grade order:
+      // 9, 10, 11, then 12. Committee and period are stable tie-breakers.
+      var gradeOrder = {grade9:9,grade10:10,grade11:11,grade12:12};
+      function committeeNumber(value) {
+        var match = String(value || '').match(/^\s*(\d+)/);
+        return match ? Number(match[1]) : 0;
+      }
+      duty.assignments.sort(function(a,b) {
+        return (gradeOrder[a.stageId] || 99) - (gradeOrder[b.stageId] || 99) ||
+          committeeNumber(a.committee) - committeeNumber(b.committee) ||
+          Number(a.periodId || 0) - Number(b.periodId || 0);
+      });
+    });
+    var roster = Array.from(rosterByKey.values()).sort(function(a,b) {
+      return Number(a.order || 0)-Number(b.order || 0) || a.name.localeCompare(b.name,'ar');
+    });
+    return {roster:roster,dates:dates,duties:duties,records:records,doublePeriodDates:doublePeriodDates};
   }
+
   function matrixHtml(dateFilter) {
     var model = matrixModel(dateFilter);
+    if (!model.dates.length || !model.roster.length) return '';
     var teacherPages = [];
     for (var ti=0;ti<model.roster.length;ti+=10) teacherPages.push(model.roster.slice(ti,ti+10));
     if (!teacherPages.length) teacherPages.push([]);
     var output = [];
-    teacherPages.forEach(function (teacherPage) {
+    var firstDate = model.dates[0], lastDate = model.dates[model.dates.length-1];
+    var periodRange = displayDate(firstDate) + (model.dates.length > 1 ? ' — ' + displayDate(lastDate) : '');
+    var academicStartParts = dateParts(firstDate);
+    var academicYear = academicStartParts
+      ? (academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year - 1) + ' / ' +
+        ((academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year - 1) + 1)
+      : '';
+    var semesterLabel = termLabel().split(' • العام الدراسي')[0];
+    teacherPages.forEach(function (teacherPage,pageIndex) {
       var dayHeaders = model.dates.map(function (date) {
-        var first = activeRecords(dateFilter).find(function (x) { return x.date === date; });
-        return '<th class="day-group" colspan="4"><span>' + esc(dayName(date,first && first.day)) +
-          '</span><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></th>';
-      }).join('');
-      var subHeaders = model.dates.map(function () {
-        return '<th class="stage-subhead">9</th><th class="stage-subhead">10</th>' +
-          '<th class="stage-subhead">11</th><th class="stage-subhead reserve-subhead">مراقب الدور</th>';
+        var first = model.records.find(function (x) { return x.date === date; });
+        var grade12Numbers = Array.from(new Set(model.records.filter(function(x) {
+          return x.date === date && x.stageId === 'grade12';
+        }).map(function(x){return val(x.committeeNum);}).filter(Boolean))).sort(function(a,b){return Number(a)-Number(b);});
+        return '<th class="day-head"><span>' + esc(dayName(date,first && first.day)) +
+          '</span><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi>' +
+          (grade12Numbers.length ? '<small>لجان 12: ' + esc(grade12Numbers.join('، ')) + '</small>' : '') +
+          '</th>';
       }).join('');
       var rows = teacherPage.map(function (teacher) {
         var cells = model.dates.map(function (date) {
           var duty = model.duties.get(personKey(teacher)+'|'+date) ||
-            {grade9:false,grade10:false,grade11:new Set(),floorMonitor:false};
-          var g11 = Array.from(duty.grade11).sort().join('، ');
-          return '<td class="grade-duty">' + (duty.grade9 ? 'x' : '-') + '</td>' +
-            '<td class="grade-duty">' + (duty.grade10 ? 'x' : '-') + '</td>' +
-            '<td class="grade-duty grade11-duty">' + esc(g11 || '-') + '</td>' +
-            '<td class="' + (duty.floorMonitor ? 'reserve-cell' : 'reserve-empty') + '">' +
-              (duty.floorMonitor ? 'مراقب الدور' : '-') + '</td>';
+            {assignments:[],standby:false};
+          var assignmentHtml = (duty.assignments || []).map(function(item) {
+            return '<span class="om-duty-entry">' +
+              (item.subject ? '<span class="om-duty-subject">' + esc(item.subject) + '</span>' : '') +
+              (item.committee ? '<span class="om-duty-committee">' + esc(item.committee) + '</span>' : '') +
+              '</span>';
+          }).join('');
+          var monitorHtml = duty.floorMonitor
+            ? '<span class="om-floor-monitor">مراقب الدور</span>' : '';
+          var content = assignmentHtml + monitorHtml;
+          return '<td class="om-day-cell' + (duty.floorMonitor ? ' om-monitor-cell' : '') +
+            (duty.assignments && duty.assignments.length ? ' om-assigned-cell' : '') + '">' +
+            (content || '<span class="om-empty-cell">-</span>') + '</td>';
         }).join('');
-        return '<tr><td class="teacher-index">' + (model.roster.indexOf(teacher)+1) +
-          '</td><td class="teacher-name">' + esc(teacher.name) + '</td>' + cells + '</tr>';
+        var index = model.roster.indexOf(teacher)+1;
+        return '<tr><td class="om-index">' + index +
+          '</td><td class="om-teacher">' + esc(teacher.name) + '</td>' + cells + '</tr>';
       }).join('');
-      var reserveSummary = model.dates.map(function (date) {
-        var reserves = comprehensiveStandby(date,'core',activeRecords(date).filter(function (record) {
-          return record.date === date;
-        }));
-        return reserves.length
-          ? '<div class="om-reserve-section"><strong>الاحتياط — '+esc(dayName(date))+' '+esc(displayDate(date))+'</strong><span>'+
-            reserves.map(function (item) { return esc(item.name)+' ('+esc(item.task)+')'; }).join('، ') +
-            '</span></div>'
-          : '';
-      }).join('');
-      output.push('<section class="om-page">' + officialHeaderHtml(
-        'كشف توزيع المراقبين والاحتياط ومراقبي الدور',
-        termLabel(),
-        'إدارة الكنترول والاختبارات<br>التاريخ: ' + esc(printDateToday())
-      ) + '<div class="om-legend"><span>(x) مراقبة أساسية</span>' +
-        (model.dates.some(function(date){return model.doublePeriodDates.has(date);})
-          ? '<span>(x1) الحادي عشر - الفترة الأولى</span><span>(x2) الحادي عشر - الفترة الثانية</span>' : '') +
-        '<span>مراقب الدور (تكليف مستقل)</span></div>' +
-        '<table class="om-table"><thead><tr><th class="teacher-index-head" rowspan="2">م</th>' +
-        '<th class="teacher-head" rowspan="2">اسم المعلم</th>' + dayHeaders +
-        '</tr><tr>' + subHeaders + '</tr></thead><tbody>' + rows + '</tbody></table>' +
-        reserveSummary +
-        '<div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
-        '<div>رئيس لجنة الكنترول: ........................................</div>' +
-        '<div>اعتماد مدير المدرسة: ........................................</div></div></section>');
+      output.push('<section class="om-page"><div class="om-sheet-header">' +
+        '<div class="om-sheet-right">وزارة التعليم<br>مدرسة أبو دجانة الأنصاري (9-12)</div>' +
+        '<div class="om-sheet-center"><h1>كشف توزيع المراقبين ومراقبي الدور - الاختبارات النهائية</h1>' +
+        '<div class="om-sheet-meta">الفترة: ' + esc(periodRange) + ' | عدد المعلمين: ' + model.roster.length +
+        ' | الصفوف: 9 - 10 - 11 - 12</div></div>' +
+        '<div class="om-sheet-left">الفصل الدراسي: ' + esc(semesterLabel) +
+        '<br>العام الدراسي: ' + esc(academicYear) + '</div></div>' +
+        '<div class="om-sheet-legend"><span><i class="om-legend-box om-duty-key"></i>مراقبة (المادة والصف / اللجنة)</span>' +
+        '<span><i class="om-legend-box om-monitor-key"></i>مراقب الدور</span>' +
+        '<span>الصفوف المشمولة: التاسع • العاشر • الحادي عشر • الثاني عشر</span></div>' +
+        '<table class="om-matrix-table"><thead><tr><th class="om-index-head">#</th>' +
+        '<th class="om-teacher-head">اسم المعلم</th>' + dayHeaders +
+        '</tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<div class="om-sheet-footer"><span>سجل مراقبة الاختبارات النهائية ومراقبي الدور</span>' +
+        '<span>تاريخ الطباعة: ' + esc(printDateToday()) + '</span>' +
+        '<span>صفحة ' + (pageIndex+1) + ' من ' + teacherPages.length + '</span></div></section>');
     });
     return output.join('');
   }
