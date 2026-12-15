@@ -720,6 +720,79 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
 });
 
 async function runDistributionThroughManager(page) {
+  // Test fixtures emulate the administrator selecting a real floor monitor
+  // before asking the allocator to run. This is fixture setup only; product
+  // code never fills a missing floor monitor automatically.
+  await page.evaluate(() => {
+    const core = getCoreDistributionCommittees(getActiveCommittees());
+    const periods = new Map();
+    (core || []).forEach(item => {
+      const date = String(item.date || '').replace(/-/g, '/');
+      const periodId = String(item.periodId ?? item.periodNumber ?? item.period ?? '').trim();
+      if (date && periodId) periods.set(date + '|' + periodId, { date, periodId });
+    });
+    const floors = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments.slice() : [];
+    const usedByDate = new Map();
+    floors.forEach(item => {
+      const date = String(item.date || '').replace(/-/g, '/');
+      const id = String(item.teacherId || '');
+      if (!usedByDate.has(date)) usedByDate.set(date, new Set());
+      if (id) usedByDate.get(date).add(id);
+    });
+    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const currentAssignments = Array.isArray(state.assignments) ? state.assignments : [];
+    const currentFloorIdsByDate = new Map();
+    periods.forEach(period => {
+      const exists = floors.some(item =>
+        String(item.date || '').replace(/-/g, '/') === period.date &&
+        String(item.periodId || '') === period.periodId
+      );
+      if (exists) return;
+      if (!usedByDate.has(period.date)) usedByDate.set(period.date, new Set());
+      const used = usedByDate.get(period.date);
+      const candidates = roster.filter(teacher => {
+        const id = String(teacher.id || '');
+        if (!id || used.has(id)) return false;
+        const paidConflict = currentAssignments.some(item =>
+          String(item.date || '').replace(/-/g, '/') === period.date &&
+          (item.stageId === 'grade12' || item.grade === 'ثاني عشر') &&
+          [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
+        );
+        if (paidConflict) return false;
+        if (state.distributionDirty !== true) {
+          const currentCoreConflict = currentAssignments.some(item =>
+            String(item.date || '').replace(/-/g, '/') === period.date &&
+            item.stageId !== 'grade12' && item.grade !== 'ثاني عشر' &&
+            [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
+          );
+          if (currentCoreConflict) return false;
+        }
+        if (ConstraintValidator.isExcused(teacher, period.date)) return false;
+        if (ConstraintValidator.isGradingReleaseDay(teacher, period.date, state.releaseMap || {})) return false;
+        return true;
+      }).map(teacher => {
+        const assigned = currentAssignments.filter(item =>
+          [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === String(teacher.id))
+        );
+        const floorCount = floors.filter(item => String(item.teacherId || '') === String(teacher.id)).length;
+        const dutyDates = new Set(assigned.map(item => String(item.date || '').replace(/-/g, '/')));
+        const hours = assigned.reduce((sum, item) => {
+          const start = Number(item.startMin), end = Number(item.endMin);
+          return sum + (Number.isFinite(start) && Number.isFinite(end) && end > start
+            ? (end - start) / 60 : Number(item.hours || 0));
+        }, 0);
+        return { teacher, floorCount, dutyDays: dutyDates.size, hours };
+      }).sort((a, b) =>
+        a.floorCount - b.floorCount || a.dutyDays - b.dutyDays ||
+        a.hours - b.hours || String(a.teacher.name || '').localeCompare(String(b.teacher.name || ''), 'ar')
+      );
+      const selected = candidates[0]?.teacher;
+      if (!selected) return;
+      floors.push({ date: period.date, periodId: period.periodId, teacherId: String(selected.id) });
+      used.add(String(selected.id));
+    });
+    state.floorMonitorAssignments = floors;
+  });
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#edm-auto-run")).toBeEnabled();
@@ -1373,6 +1446,29 @@ test("manual monitor assignment remains savable and printable when reserve cover
   await page.locator("[data-official-print-kind=matrix]").click();
   await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(2);
 });
+test("automatic distribution is blocked until every active period has an assigned floor monitor", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await expect(page.locator("#edm-auto-run")).toBeEnabled();
+  const beforeAssignments = await page.evaluate(() => JSON.stringify(state.assignments));
+  await page.locator("#edm-auto-run").click();
+  await expect(page.locator("#edm-save-status")).toContainText(
+    "لا يمكن إجراء التوزيع قبل تعيين مراقب دور صالح", { timeout: 15000 }
+  );
+  const after = await page.evaluate(() => ({
+    proposal: state.pendingDistributionProposal,
+    assignments: JSON.stringify(state.assignments),
+    floors: state.floorMonitorAssignments || []
+  }));
+  expect(after.proposal).toBeNull();
+  expect(after.floors).toHaveLength(0);
+  expect(after.assignments).toBe(beforeAssignments);
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
 test("floor monitor assignments persist separately, preserve core seats, and appear in official print models", async ({ page }) => {
   const payload = buildDutySwapFixture();
   const calls = await openExam(page, { role: "admin", payload });
@@ -1424,8 +1520,10 @@ test("floor monitor assignments persist separately, preserve core seats, and app
         teacherId: String(spare.id)
       }];
     }
-    const floorConflict = spare && floorCommittee
-      ? ConstraintValidator.createFloorMonitorConflictChecker()(spare, floorCommittee)
+    const floorChecker = ConstraintValidator.createFloorMonitorConflictChecker();
+    const floorConflict = spare && floorCommittee ? floorChecker(spare, floorCommittee) : false;
+    const differentPeriodConflict = spare && floorCommittee
+      ? floorChecker(spare, { ...floorCommittee, periodId: "2", periodNumber: "2", startMin: 660, endMin: 750 })
       : false;
     state.floorMonitorAssignments = originalFloorAssignments;
     return {
@@ -1433,6 +1531,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
       floorGroupStartMin: floorGroup ? floorGroup.startMin : null,
       floorGroupEndMin: floorGroup ? floorGroup.endMin : null,
       floorConflict,
+      differentPeriodConflict,
       requiredSeats: state.assignments.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0),
       assignedSeats: state.assignments.reduce((sum, committee) =>
         sum + Number(!!committee.inv1) + Number(!!committee.inv2), 0),
@@ -1455,6 +1554,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(seeded.floorGroupStartMin).toEqual(expect.any(Number));
   expect(seeded.floorGroupEndMin).toBeGreaterThan(seeded.floorGroupStartMin);
   expect(seeded.floorConflict).toBe(true);
+  expect(seeded.differentPeriodConflict).toBe(true);
 
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
@@ -1465,6 +1565,8 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     .locator('option:not([value=""])').evaluateAll(options => options.map(option => option.value));
   const coreAssignedIds = seeded.assignmentSignature.flatMap(item => item.slice(1).filter(Boolean));
   expect(floorOptions).toContain(String(seeded.spare.id));
+  const suggestionLabel = await page.locator("#edm-floor-monitor-list optgroup").first().getAttribute("label");
+  expect(suggestionLabel).toContain("ترشيحات النظام");
   expect(floorOptions).not.toEqual(expect.arrayContaining(coreAssignedIds));
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
