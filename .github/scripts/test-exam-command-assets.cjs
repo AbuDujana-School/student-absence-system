@@ -862,8 +862,9 @@ assert.ok(html.includes('function buildGrade12RebalancePlan(grade12Committee, re
   html.includes('Number(after.daysSet?.size || 0) > before.days') &&
   html.includes('Number(after.hours || 0) > before.hours + 0.001') &&
   html.includes('hasFloorDutyOnPaidDate(teacher.id, grade12Committee.date)') &&
-  html.includes('isTeacherPinnedAsStandbyOnDate(teacher.id, grade12Committee.date)'),
-  'Grade 12 auto assignment must rebalance the highest core workloads without increasing hours or unique days, preserving the one-paid-duty and manual reserve protections');
+  !html.includes('isTeacherPinnedAsStandbyOnDate') &&
+  html.includes('hasFloorDutyOnPaidDate(teacher.id, grade12Committee.date)'),
+  'Grade 12 auto assignment must rebalance the highest core workloads without increasing hours or unique days, preserving the one-paid-duty and floor-monitor conflict rules');
 assert.ok(officialPrintCenter.includes('var dutyList = model.floorMonitors.length') &&
   officialPrintCenter.includes("var floorRows = model.floorMonitors.map"),
   'The daily signature sheet must add a floor-monitor table only when saved floor-monitor assignments exist');
