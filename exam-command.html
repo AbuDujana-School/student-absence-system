@@ -921,6 +921,7 @@
       </div>
 
       <div id="results-content" class="hidden space-y-5">
+        <p id="results-scope-note" class="rounded-xl border border-teal-200/20 bg-teal-500/5 px-3 py-2 text-xs text-slate-200">مؤشرات العدالة والأنصبة في هذا المركز تخص الصفوف 9–11 فقط؛ تكليفات الصف الثاني عشر المدفوعة وطباعتها تبقى في مسار مستقل.</p>
         <section id="results-fairness-actionbar" class="exam-results-actionbar" aria-label="مؤشر فجوة العدالة">
           <div><span>فجوة الساعات</span><strong id="results-gap-hours">—</strong></div>
           <div><span>فجوة الأيام</span><strong id="results-gap-days">—</strong></div>
@@ -1258,7 +1259,9 @@
       coreGradingReleasePlanOk: true,
       coreGradingReleaseUnresolved: [],
       coreTeacherStats: [],
-      coreStandbyPlan: { byPeriod: {}, byDate: {}, shortages: [], ok: true },
+      coreLastValidation: { ok: true, violations: [], warnings: [], requiresReview: [] },
+      coreFairnessMetrics: { hoursPct: 0, daysPct: 0, afternoonPct: 0, safetyPct: 100, hoursVariance: 0, daysVariance: 0, afternoonVariance: 0 },
+      coreStandbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: true },
       pendingDistributionProposal: null,
       additionalStandbyByPeriod: {},
       additionalStandbyByDate: {},
@@ -1723,6 +1726,18 @@
         });
       });
       state.coreTeacherStats = Object.values(coreTeacherMap);
+      // Grades 9–11 fairness is computed only from core committees and the
+      // core-eligible roster. Paid Grade 12 duties stay outside these metrics.
+      state.coreLastValidation = ConstraintValidator.validateSchedule(
+        coreCommittees,
+        state.coreReleaseMap,
+        { enforceCoreScope: true }
+      );
+      state.coreFairnessMetrics = computeFairnessMetrics(
+        state.coreTeacherStats,
+        coreCommittees,
+        state.coreLastValidation
+      );
 
       const fullManualStandby = state.standbyManualByPeriod || {};
       const coreRosterIds = new Set(coreRoster.map(teacher => String(teacher.id)));
