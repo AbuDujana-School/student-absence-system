@@ -11,6 +11,16 @@ function validCalendarDate(value: unknown): value is string {
     parsed.getUTCDate() === day;
 }
 
+function validMonitorCountByStageDate(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isPlainObject(value) || Object.keys(value).length > 2500) return false;
+  return Object.entries(value).every(([key, count]) => {
+    if (!/^[-A-Za-z0-9_]{1,128}\|\d{4}\/\d{2}\/\d{2}$/.test(key) ||
+        ![1, 2].includes(Number(count)) || !validCalendarDate(key.split("|")[1])) return false;
+    return true;
+  });
+}
+
 function validGradingReleaseDecisions(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isPlainObject(value)) return false;
@@ -80,5 +90,6 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
   if (value.assignments !== null && value.assignments !== undefined && !Array.isArray(value.assignments)) return false;
   if (Array.isArray(value.assignments) && value.assignments.length > 5000) return false;
   if (!validGradingReleaseDecisions(value.gradingReleaseDecisions)) return false;
+  if (!validMonitorCountByStageDate(value.monitorCountByStageDate)) return false;
   return true;
 }
