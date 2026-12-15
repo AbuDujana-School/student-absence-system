@@ -59,9 +59,9 @@ assert.match(html, /<span class="exam-viewer-class-code">\s*'\s*\+\s*classMarkup
   'Committee class codes must render the shared grade-first LTR markup');
 assert.match(html, /function examClassCodeMarkup\(grade, committeeNum\)[\s\S]*?exam-class-grade[\s\S]*?exam-class-separator[\s\S]*?exam-class-section/,
   'Class code markup must isolate grade, separator and section to protect RTL ordering');
-assert.match(css, /--exam-g9:#1D4ED8;--exam-g9-soft:#60A5FA;/, 'Grade 9 must use the requested sapphire identity');
-assert.match(css, /--exam-g10:#047857;--exam-g10-soft:#34D399;/, 'Grade 10 must use the requested emerald identity');
-assert.match(css, /--exam-g11:#B45309;--exam-g11-soft:#FBBF24;/, 'Grade 11 must use the requested amber/bronze identity');
+assert.match(html, /--exam-g9:#1D4ED8;--exam-g9-soft:#60A5FA;/, 'Grade 9 must use the requested sapphire identity');
+assert.match(html, /--exam-g10:#047857;--exam-g10-soft:#34D399;/, 'Grade 10 must use the requested emerald identity');
+assert.match(html, /--exam-g11:#B45309;--exam-g11-soft:#FBBF24;/, 'Grade 11 must use the requested amber/bronze identity');
 
 const viewerCardStart = html.indexOf('function renderExamViewerCommitteeCard(item, gradeTone)');
 const viewerCardEnd = html.indexOf('function renderExamViewer()', viewerCardStart);
@@ -510,7 +510,7 @@ assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="g
   'Grade 9 home-card titles must use the sapphire brand tone in the light theme');
 assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade10"\] h3\{color:#2563EB/,
   'Grade 10 home-card titles must use the emerald brand tone in the light theme');
-assert.match(css, /body\.theme-light #tab-home \.stage-card\[data-stage="grade11"\] h3,[\s\S]*?color:#92400E/,
+assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-stage="grade11"\] h3,[\s\S]*?color:#92400E/,
   'Grade 11 home-card titles must use the bronze brand tone in the light theme');
 assert.match(html, /#tab-home \.stage-card\[data-stage="grade12"\]/,
   'Grade 12 must have a dedicated visual tone on the home card');
@@ -524,7 +524,7 @@ assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data
   'Grade 9 dark home card must use the sapphire brand palette');
 assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade10"\][\s\S]*?linear-gradient\(145deg,#1E3A8A/,
   'Grade 10 dark home card must use the emerald brand palette');
-assert.match(css, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage="grade11"\],[\s\S]*?linear-gradient\(145deg,#78350F/,
+assert.match(html, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage="grade11"\],[\s\S]*?linear-gradient\(145deg,#78350F/,
   'Grade 11 dark home card must use the bronze brand palette');
 
 assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDistributionProposal\(\);[\s\S]*?finally\s*\{[\s\S]*?saving = false;[\s\S]*?renderManager\(\);/,
