@@ -9718,7 +9718,26 @@ test("standby is recommendation-only until the administrator manually selects an
   }));
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [{
+      id: "manual-standby-test-exam",
+      stageId: "grade9",
+      grade: "تاسع",
+      day: "الأحد",
+      date: "2026/12/20",
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"]
+    }],
     teachers: { omani: teachers.filter((_, index) => index % 2 === 0), expat: teachers.filter((_, index) => index % 2 === 1) },
+    floorMonitorAssignments: [{ date: "2026/12/20", periodId: "1", teacherId: "manual-standby-5" }],
     standbyManualByPeriod: {},
     assignments: null,
     distributionDirty: false
