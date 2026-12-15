@@ -480,7 +480,12 @@
     var monitorNames = new Set();
     rows.forEach(function (x) { [x.inv1Key,x.inv2Key].forEach(function (key) { if (val(key)) monitorNames.add(val(key)); }); });
     var first = rows[0];
-    return {date:date,day:dayName(date,first&&first.day),rows:rows,floorMonitors:floorMonitors,monitorCount:monitorNames.size};
+    return {
+      date:date,day:dayName(date,first&&first.day),rows:rows,
+      floorMonitors:floorMonitors,
+      standby:comprehensiveStandby(date,scope,rows),
+      monitorCount:monitorNames.size
+    };
   }
   function signaturePages(date,scope,title) {
     var model = signatureModel(date,scope), pages = [];
@@ -667,7 +672,7 @@
             '<div class="cr-header-left">كشف رسمي<br>الاحتياط اليومي<br>الصفوف 9–12</div></header>';
           output.push('<section class="cr-page">'+reserveHeader+
             '<div class="cr-section-title">قائمة معلمي الاحتياط — '+scope.label+'</div>' +
-            '<table class="cr-table"><thead><tr><th>م</th><th>اسم معلم الاحتياط</th><th>التوقيع</th><th>التكليف البديل (إن وجد)</th></tr></thead><tbody>'+reserveRows+'</tbody></table>' +
+            '<table class="cr-table reserve-table"><thead><tr><th>م</th><th>اسم معلم الاحتياط</th><th>التوقيع</th><th>التكليف البديل (إن وجد)</th></tr></thead><tbody>'+reserveRows+'</tbody></table>' +
             '<div class="cr-approvals"><span>مسؤول الكنترول: __________________</span>' +
             '<span>رئيس لجنة الكنترول: __________________</span><span>اعتماد مدير المدرسة: __________________</span></div>' +
             '<footer class="cr-footer">مدرسة أبو دجانة الأنصاري للبنين (9–12) | مستخرج من بيانات الكنترول المحفوظة</footer></section>');
