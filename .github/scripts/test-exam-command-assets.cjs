@@ -1030,7 +1030,7 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
 assert.ok(dayMatrixHtml.includes('الفيزياء') && dayMatrixHtml.includes('3/12') &&
   dayMatrixHtml.includes('لجان 12: 3') && dayMatrixHtml.includes('مراقب الدور') &&
-  dayMatrixHtml.includes('background:#fff2b3') &&
+  dayMatrixHtml.includes('om-assigned-cell') &&
   (dayMatrixHtml.match(/class="day-head"/g) || []).length === 1 &&
   !dayMatrixHtml.includes('احتياط'),
   'The daily matrix must show the actual Grade 12 subject and committee, one selected day, yellow duty cells and only the floor-monitor label');
