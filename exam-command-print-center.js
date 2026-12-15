@@ -392,9 +392,10 @@
             }).join(', ');
             return '<td class="day-first">' + (duty.grade9?'x':'') + '</td><td>' +
               (duty.grade10?'x':'') + '</td><td>' + x11 + '</td><td>' +
-              (duty.standby?'x':'') + '</td>';
+              (duty.standby?'احتياط':'') + '</td>';
           }).join('');
-          return '<tr><td class="teacher-name">' + esc(teacher.name) + '</td>' + cells + '</tr>';
+          return '<tr><td class="teacher-index">' + (model.roster.indexOf(teacher)+1) +
+            '</td><td class="teacher-name">' + esc(teacher.name) + '</td>' + cells + '</tr>';
         }).join('');
         var rangeLabel = datePage.length
           ? displayDate(datePage[0]) + ' — ' + displayDate(datePage[datePage.length-1])
@@ -406,9 +407,9 @@
             (model.roster.indexOf(teacherPage[teacherPage.length-1])+1) : '0') +
           '</span><span>الفترة الفعلية: ' + esc(rangeLabel) + '</span><span>أيام هذه الصفحة: ' +
           datePage.length + '</span><span>صفحة ' + pageNumber + ' من ' + totalPages +
-          '</span></div></header><div class="om-legend"><span>(x) مراقبة / احتياط</span>' +
-          '<span>(x₁) الحادي عشر - الفترة الأولى</span><span>(x₂) الحادي عشر - الفترة الثانية</span></div>' +
-          '<table class="om-table"><thead><tr><th class="teacher-head" rowspan="2">اسم المعلم</th>' +
+          '</span></div></header><div class="om-legend"><span>(x) مراقبة أساسية</span>' +
+          '<span>(x1) الحادي عشر - الفترة الأولى</span><span>(x2) الحادي عشر - الفترة الثانية</span><span>احتياط</span></div>' +
+          '<table class="om-table"><thead><tr><th class="teacher-index-head" rowspan="2">م</th><th class="teacher-head" rowspan="2">اسم المعلم</th>' +
           dayHeaders + '</tr><tr>' + subHeaders + '</tr></thead><tbody>' + rows +
           '</tbody></table><footer class="om-footer"><span>' + esc(SCHOOL) +
           '</span><span>المصدر: التكليفات والاحتياط المحفوظان في النظام</span></footer></section>');
@@ -528,9 +529,15 @@
     var match = val(value).match(/^([01]\d|2[0-3]):([0-5]\d)$/);
     return match ? Number(match[1]) * 60 + Number(match[2]) : null;
   }
-  function durationHours(record) {
+  function durationMinutes(record) {
     var start = timeMinutes(record && record.start), end = timeMinutes(record && record.end);
-    return start !== null && end !== null && end > start ? (end - start) / 60 : null;
+    return start !== null && end !== null && end > start ? end - start : null;
+  }
+  function formatDuration(minutes) {
+    if (!Number.isFinite(minutes) || minutes < 0) return '';
+    var total = Math.round(minutes);
+    return String(Math.floor(total / 60)).padStart(2,'0') + ':' +
+      String(total % 60).padStart(2,'0');
   }
   function periodNumber(record) {
     // Never infer a period from clock time: the schedule's explicit period field is authoritative.
@@ -579,7 +586,7 @@
       }
       var dutyKey = key + '|' + date;
       if (!duties.has(dutyKey)) duties.set(dutyKey,{
-        entries:[],seenUids:new Set(),totalHours:0,hasUnknownDuration:false,standby:false
+        entries:[],seenUids:new Set(),totalMinutes:0,hasUnknownDuration:false,standby:false
       });
       return duties.get(dutyKey);
     }
@@ -596,12 +603,12 @@
         var duty = ensureDuty(person,record.date);
         if (!duty || duty.seenUids.has(record.uid)) return;
         duty.seenUids.add(record.uid);
-        var hours = durationHours(record);
-        if (hours === null) duty.hasUnknownDuration = true;
-        else duty.totalHours += hours;
+        var duration = durationMinutes(record);
+        if (duration === null) duty.hasUnknownDuration = true;
+        else duty.totalMinutes += duration;
         duty.entries.push({
           uid:record.uid,committeeNum:val(record.committeeNum),
-          classCode:classCode(record),duration:hours
+          classCode:classCode(record),duration:duration
         });
       });
     });
@@ -645,14 +652,14 @@
             var duty = model.duties.get(personKey(teacher) + '|' + date);
             if (!duty) return '<td></td>';
             if (!duty.entries.length) return '<td>' + (duty.standby ? '<strong class="oh-reserve">احتياط</strong>' : '') + '</td>';
-            var entries = duty.entries.map(function (entry) {
-              var label = (entry.committeeNum ? 'لجنة رقم ' + esc(entry.committeeNum) : '') +
+            var labels = duty.entries.map(function (entry) {
+              return (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
                 (entry.classCode ? ' (' + esc(entry.classCode) + ')' : '');
-              var duration = entry.duration === null ? '' :
-                '<small>' + entry.duration.toFixed(1) + ' ساعة</small>';
-              return '<div class="oh-duty"><strong>' + label + '</strong>' + duration + '</div>';
-            }).join('');
-            return '<td>' + entries + '</td>';
+            }).filter(Boolean).join(' + ');
+            var durationLabel = duty.hasUnknownDuration
+              ? 'المدة غير مكتملة' : formatDuration(duty.totalMinutes);
+            return '<td><div class="oh-duty"><strong>' + labels + '</strong><small>' +
+              esc(durationLabel) + '</small></div></td>';
           }).join('');
 
           var duties = model.dates.map(function (date) {
@@ -661,10 +668,10 @@
           var actual = duties.filter(function (duty) { return duty.entries.length > 0; });
           var unknown = actual.some(function (duty) { return duty.hasUnknownDuration; });
           var total = actual.length && !unknown
-            ? actual.reduce(function (sum,duty) { return sum + duty.totalHours; },0).toFixed(1)
-            : (unknown ? '' : '0.0');
+            ? formatDuration(actual.reduce(function (sum,duty) { return sum + duty.totalMinutes; },0))
+            : (unknown ? 'غير مكتمل' : '00:00');
           return '<tr><td class="oh-teacher">' + esc(teacher.name) + '</td>' + cells +
-            '<td class="oh-total">' + (total ? total + ' ساعة' : '') + '</td></tr>';
+            '<td class="oh-total">' + esc(total) + '</td></tr>';
         }).join('');
 
         var range = model.dates.length
