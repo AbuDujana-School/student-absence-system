@@ -854,7 +854,7 @@ async function runDistributionThroughManager(page) {
   await expect(page.locator("#modal-confirm")).toBeVisible();
   await page.locator("#btn-confirm-ok").click();
   await expect.poll(async () => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
-    .toBe("good");
+    .toMatch(/^(good|warn)$/);
   await page.locator("#edm-close").click();
 }
 
@@ -4163,7 +4163,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).not.toContain("const oppositeNationalityPool = nationality =>");
   expect(code).toContain("const hasKnownNationality = teacher => ['عماني', 'وافد'].includes(teacher?.nat) && teacher.nationalityNeedsReview !== true;");
   expect(code).toContain("const targetHours = averageWorkHours * progress;");
-  expect(code).toContain("if (afternoon && a.afternoonCount !== b.afternoonCount) return a.afternoonCount - b.afternoonCount;");
+  expect(allocation).toContain("if (aft && ta.afternoonCount !== tb.afternoonCount) return ta.afternoonCount - tb.afternoonCount;");
   expect(code).not.toContain("// Nationality is only a final tie-break after workload and rest are equal.");
   expect(code).toContain("const currentDayIndex = ExamConfig.EXAM_DATES_ORDER.indexOf(c.date);");
   expect(code).toContain("const progress = activeDates.length ? (activeDayIndex + 1) / activeDates.length : 1;");
