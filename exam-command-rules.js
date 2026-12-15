@@ -789,21 +789,35 @@ const ConstraintValidator = {
     return Array.isArray(teacherObj.excludedDates) && teacherObj.excludedDates.includes(date);
   },
   createFloorMonitorConflictChecker(scheduleRecords) {
-    // A floor-monitor assignment consumes the teacher's whole exam date.
+    // A saved floor-monitor duty blocks the teacher's whole date only while
+    // its referenced exam period still exists in the active schedule. Keep
+    // obsolete records persisted for manager review, but never let them
+    // silently remove a teacher from allocation or replacement candidates.
+    const normalizeDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
+    const activeRecords = Array.isArray(scheduleRecords)
+      ? scheduleRecords
+      : (Array.isArray(state.assignments) ? state.assignments : []);
+    const activePeriodKeys = new Set(activeRecords
+      .filter(record => record && typeof record === 'object')
+      .map(record => normalizeDate(record.date) + '|' + getExamPeriodId(record))
+      .filter(key => !key.startsWith('|')));
     const floorDutiesByTeacherDate = new Set();
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(item => {
       const id = String(item?.teacherId || '');
-      const date = String(item?.date || '').slice(0, 10).replace(/-/g, '/');
-      if (id && date) floorDutiesByTeacherDate.add(id + '|' + date);
+      const date = normalizeDate(item?.date);
+      const periodKey = date + '|' + String(item?.periodId || '').trim();
+      if (id && date && activePeriodKeys.has(periodKey)) {
+        floorDutiesByTeacherDate.add(id + '|' + date);
+      }
     });
     return function (teacherObj, committee) {
       const id = String(teacherObj?.id || '');
-      const date = String(committee?.date || '').slice(0, 10).replace(/-/g, '/');
+      const date = normalizeDate(committee?.date);
       return !!id && !!date && floorDutiesByTeacherDate.has(id + '|' + date);
     };
   },
-  isFloorMonitorConflict(teacherObj, committee) {
-    return this.createFloorMonitorConflictChecker()(teacherObj, committee);
+  isFloorMonitorConflict(teacherObj, committee, scheduleRecords) {
+    return this.createFloorMonitorConflictChecker(scheduleRecords)(teacherObj, committee);
   },
   isGradingReleaseDay(teacherObj, date, releaseMap) {
     const groupId = getTeacherGradingReleaseGroupId(teacherObj);
@@ -1265,7 +1279,7 @@ const ConstraintValidator = {
     const byTeacherDate = {};
     const missingSecondSeats = [];
     const externalMonitorIds = new Set();
-    const floorMonitorConflict = this.createFloorMonitorConflictChecker();
+    const floorMonitorConflict = this.createFloorMonitorConflictChecker(committees);
     const directoryTeacherIds = new Set([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
       .map(teacher => String(teacher?.id || '')).filter(Boolean));
 
