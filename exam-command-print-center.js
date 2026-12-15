@@ -504,8 +504,8 @@
           esc(item.periodLabel) + '</td></tr>';
       }).join('');
       var dutyList = model.floorMonitors.length
-        ? '<div class="section-title">مراقبو الدور حسب الفترة</div>' +
-          '<table class="os-table reserve-table"><thead><tr><th>م</th><th>اسم مراقب الدور</th>' +
+        ? '<div class="floor-duty-title">مراقبو الدور حسب الفترة</div>' +
+          '<table class="os-table floor-duty-table"><thead><tr><th>م</th><th>اسم مراقب الدور</th>' +
           '<th>التوقيع</th><th>فترة التكليف</th></tr></thead><tbody>' + floorRows + '</tbody></table>'
         : '';
       return '<section class="os-page"><header class="official-header">' +
@@ -515,7 +515,7 @@
         '<div class="header-left" dir="rtl">' + esc(termLabel()) + '</div></header>' +
         '<table class="os-table"><thead><tr><th>رقم اللجنة</th><th>الصف</th><th>المادة</th>' +
         '<th>أسماء المراقبين</th><th>التوقيع</th></tr></thead><tbody>' + body +
-        '</tbody></table>' + dutyList + '</section>';
+        '</tbody></table>' + (lastPage ? dutyList : '') + '</section>';
     }).join('');
   }
   function approvalHtml() {
@@ -853,6 +853,12 @@
       '#'+ROOT_ID+' .os-page .duty-heading{font-weight:700;font-size:11.5pt;text-decoration:underline;margin-bottom:2mm;text-align:right;}',
       '#'+ROOT_ID+' .os-page .duty-list{margin:0;padding-right:5mm;line-height:1.65;font-weight:700;}',
       '#'+ROOT_ID+' .os-page .reserve-table,#'+ROOT_ID+' .os-page .os-approvals,#'+ROOT_ID+' .os-page .section-title{display:none!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-title{display:block!important;font-size:11pt;font-weight:700;margin:2.5mm 0 1mm;background:#ececec!important;border:1px solid #000;padding:1.2mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table{display:table!important;width:100%;margin-top:2mm;break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table thead{display:table-header-group!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table tr{break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table th,#'+ROOT_ID+' .os-page .floor-duty-table td{padding:1.6mm;height:7.4mm;}',
+
       '#'+ROOT_ID+' .os-page .os-table th{background:#efefef!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .os-page .header-center h1{text-decoration:underline;}#'+ROOT_ID+' .os-page .header-center p{font-size:12pt;}',
       '#'+ROOT_ID+' .header-right,#'+ROOT_ID+' .header-left{font-size:11pt;font-weight:700;line-height:1.4;width:27%;display:flex;align-items:center;}#'+ROOT_ID+' .om-page .header-right,#'+ROOT_ID+' .om-page .header-left{font-size:12pt;}#'+ROOT_ID+' .oh-page .header-right,#'+ROOT_ID+' .oh-page .header-left{font-size:11.5pt;}',
