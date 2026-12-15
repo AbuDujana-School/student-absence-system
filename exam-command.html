@@ -3987,6 +3987,9 @@
       if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) {
         issues.push('هذا يوم تفريغ تصحيح مادة المعلم.');
       }
+      if (ConstraintValidator.isFloorMonitorConflict(teacher, committee)) {
+        issues.push('لدى المعلم تكليف مراقب دور في فترة متداخلة زمنياً.');
+      }
       if ((teacher.slots || []).some(slot =>
         String(slot.uid) !== String(releasedUid || '') &&
         String(slot.uid) !== String(committee.uid) &&
