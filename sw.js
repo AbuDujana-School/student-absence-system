@@ -1,5 +1,5 @@
 // 2026-12-14: allow reserve shortages, serialize rapid correction-release saves, and keep all report exports available.
-const CACHE_NAME = 'abudujana-app-v220';
+const CACHE_NAME = 'abudujana-app-v221';
 const APP_SHELL = [
   './',
   './index.html',
@@ -29,7 +29,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-viewer.js?v=20261214-stage-id-normalization-1',
   './exam-command-reports.js?v=20261214-period-whatsapp-3',
   './exam-command-general-reports.js?v=20261214-no-print-gates-8',
-  './exam-command-print-center.js?v=20261215-signature-daily-v26',
+  './exam-command-print-center.js?v=20261215-signature-daily-v27',
   './exam-command-allocation.js?v=20261214-cooperative-fairness-1',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
@@ -41,7 +41,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v117';
+const RUNTIME_CACHE = 'abudujana-static-v118';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
