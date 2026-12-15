@@ -47,7 +47,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-official-print-center-21';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-official-print-center-22';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -559,7 +559,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v216['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v217['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -770,6 +770,12 @@ assert.ok(examControlIntegration.includes("const HOME_CARD_ID = 'examControlDash
   'The gated final-exams entry must remain on the main dashboard');
 assert.ok(html.includes('id="btn-print-menu"') && html.includes('مركز الطباعة'),
   'The shared print center must remain available inside the final-exams and control page');
+assert.doesNotMatch(html, /data-print-action=|data-print-mode=|print-center-card|الكشف اليومي الشامل|بطاقات أبواب اللجان/,
+  'The legacy card-based print center and its old print actions must be removed from the shared modal');
+assert.ok(html.includes('function openPrintCenter()') &&
+  html.includes('window.ExamOfficialPrintCenter.refreshDateOptions()') &&
+  !html.includes('executePrintForSelectedDates'),
+  'The admin print-center entry must open the single official print interface without legacy routes');
 assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter.includes('URLSearchParams'),
   'The print center must remain available through its authorized in-page entry');
 assert.doesNotMatch(homeHtml, /examControlHomePrintCenter/,
@@ -778,7 +784,7 @@ assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-ca
   'The home page must load the updated access-controlled exam integration');
 assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
   'The Service Worker app shell must precache the updated home integration');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v216['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v217['"]/,
   'The Service Worker shell cache must advance for the home navigation update');
 
 
