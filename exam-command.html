@@ -4364,14 +4364,13 @@
         String(slot.uid) !== String(committee.uid) &&
         String(slot.date) === String(committee.date)
       )) issues.push('لدى المعلم تكليف مراقبة آخر في اليوم نفسه.');
-      if (isGrade12CommitteeRecord(committee) &&
-          isTeacherAssignedToGrade12OnDate(teacher.id, committee.date) &&
-          !((state.assignments || []).some(item =>
-            String(item.uid) === String(releasedUid || '') &&
-            isGrade12CommitteeRecord(item) &&
-            normalizeExamDutyDate(item.date) === normalizeExamDutyDate(committee.date) &&
-            (String(item.inv1?.id || '') === String(teacher.id) || String(item.inv2?.id || '') === String(teacher.id))
-          ))) issues.push('المعلم مكلف بالفعل بمراقبة الصف الثاني عشر في هذا اليوم.');
+      if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>
+        String(item.uid) !== String(committee.uid) &&
+        String(item.uid) !== String(releasedUid || '') &&
+        isGrade12CommitteeRecord(item) &&
+        normalizeExamDutyDate(item.date) === normalizeExamDutyDate(committee.date) &&
+        (String(item.inv1?.id || '') === String(teacher.id) || String(item.inv2?.id || '') === String(teacher.id))
+      )) issues.push('المعلم مكلف بالفعل بمراقبة الصف الثاني عشر في هذا اليوم.');
       return [...new Set(issues)];
     }
 
