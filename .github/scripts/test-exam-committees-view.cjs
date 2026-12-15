@@ -261,6 +261,16 @@ assert.ok(
   'Per-date monitor seat settings must be available for grades 9, 10, 11 and 12'
 );
 assert.ok(
+  html.includes('id="edm-pre-distribution-settings"') &&
+  distributionManager.includes('function stageExamDates(stageId)') &&
+  distributionManager.includes('function renderPreDistributionSettings()') &&
+  distributionManager.includes('async function applyPreDistributionStage(stageId)') &&
+  distributionManager.includes("scope === 'all' ? allDates") &&
+  distributionManager.includes("scope === 'some'"),
+  'Pre-distribution settings must apply one or two monitors to all real exam dates or only manager-selected dates for each grade'
+);
+
+assert.ok(
   html.includes('resultingWorkloadGap') &&
   html.includes('outgoingAfterHours') &&
   html.includes('incomingAfterHours') &&
