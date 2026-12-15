@@ -1930,7 +1930,7 @@
 
     function getFloorMonitorCoverageIssues(committees, releaseMap = null, options = {}) {
       const normalizeFloorMonitorDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
-      const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+      const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
       const byId = new Map(roster.map(teacher => [String(teacher.id), teacher]));
       const requiredPeriods = new Map();
       const issues = [];
@@ -1976,12 +1976,8 @@
           if (releaseMap && ConstraintValidator.isGradingReleaseDay(teacher, period.date, releaseMap)) {
             issues.push('المعلم ' + teacher.name + ' مفرغ للتصحيح في يوم مراقبة الدور ' + period.date + '.');
           }
-          const grade12Conflict = (state.assignments || []).some(item =>
-            normalizeFloorMonitorDate(item.date) === period.date && isGrade12CommitteeRecord(item) &&
-            [item.inv1?.id, item.inv2?.id].some(id => String(id || '') === teacherId)
-          );
-          if (grade12Conflict) {
-            issues.push('المعلم ' + teacher.name + ' مكلف بمراقبة الصف الثاني عشر في يوم مراقبة الدور ' + period.date + '.');
+          if (isCoreTeacherUnavailableOnDate(teacher, period.date)) {
+            issues.push('المعلم ' + teacher.name + ' مخصص للصف الثاني عشر أو مكلف فيه في يوم مراقبة الدور ' + period.date + '.');
           }
           if (options.checkProposedCommitteeConflicts === true) {
             const committeeConflict = (options.proposedCommittees || []).some(item =>
