@@ -1282,7 +1282,7 @@
       KEY: 'exam_invigilation_v5',
       serialize() {
         return {
-          schemaVersion: 6,
+          schemaVersion: 7,
           examSchedule: state.examSchedule,
           examStages: state.examStages,
           g11Selection: state.g11Selection,
@@ -1344,7 +1344,8 @@
         return true;
       },
       hydrate(parsed, options = {}) {
-        if (!parsed || !parsed.teachers || !Array.isArray(parsed.teachers.omani) || !Array.isArray(parsed.teachers.expat)) {
+        if (!parsed || ![5, 6, 7].includes(Number(parsed.schemaVersion)) ||
+            !parsed.teachers || !Array.isArray(parsed.teachers.omani) || !Array.isArray(parsed.teachers.expat)) {
           return false;
         }
         // Validate and stage every teacher before mutating any live state. A malformed
