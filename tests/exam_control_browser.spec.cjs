@@ -478,6 +478,17 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hours = ExamOfficialPrintCenter.hoursHtml();
     const summaryModel = ExamOfficialPrintCenter.summaryModel();
     const summary = ExamOfficialPrintCenter.summaryHtml();
+    const printDocuments = {};
+    ["timetable", "matrix", "signature", "hours", "summary"].forEach(kind => {
+      const opened = ExamOfficialPrintCenter.previewOfficial(kind);
+      const frame = document.querySelector("#official-print-preview-dialog iframe");
+      const html = frame?.getAttribute("srcdoc") || "";
+      document.getElementById("official-print-preview-dialog")?.remove();
+      if (!opened || !html.includes('id="official-exam-print-root"')) {
+        throw new Error("Official print preview did not render for " + kind);
+      }
+      printDocuments[kind] = html;
+    });
     console.log("[official-print-summary-audit]", JSON.stringify(summaryModel.map(row => ({ date: row.date, stageId: row.stageId, subject: row.subject, committeeCount: row.committeeCount, committees: row.committees }))));
     const grade11Exam = state.examSchedule.find(item => item.id === "official-g11-math");
     state.g11ClassSettings["official-g11-math"]._mode = "all";
@@ -519,9 +530,40 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       summaryHasDateRowspan: summary.includes('rowspan="4"'),
       summaryHasFirstPeriod: summary.includes("الفترة الأولى"),
       summaryHasSecondPeriod: summary.includes("الفترة الثانية"),
-      summaryOmitsGrade12: !summary.includes("اللغة الإنجليزية")
+      summaryOmitsGrade12: !summary.includes("اللغة الإنجليزية"),
+      printDocuments
     };
   });
+  // Render the five official preview documents through Chromium's actual A4
+  // print pipeline. The fixture is mocked by openExam; no school data is read or written.
+  const printOutput = path.join(REPO_ROOT, "test-results", "exam-control-visual-check");
+  fs.mkdirSync(printOutput, { recursive: true });
+  for (const [kind, html] of Object.entries(result.printDocuments)) {
+    expect(html).toContain('id="official-exam-print-root"');
+    const renderPage = await page.context().newPage();
+    await renderPage.setViewportSize({ width: 1440, height: 1100 });
+    await renderPage.setContent(html, { waitUntil: "load" });
+    await renderPage.locator("#official-exam-print-root").waitFor();
+    const landscape = kind === "matrix" || kind === "hours";
+    const baseName = "official-print-" + kind;
+    const pdfPath = path.join(printOutput, baseName + ".pdf");
+    const imagePath = path.join(printOutput, baseName + ".png");
+    await renderPage.pdf({
+      path: pdfPath,
+      format: "A4",
+      landscape,
+      printBackground: true,
+      preferCSSPageSize: true
+    });
+    expect(fs.statSync(pdfPath).size).toBeGreaterThan(1000);
+    await renderPage.emulateMedia({ media: "screen" });
+    await renderPage.evaluate(() => document.fonts.ready);
+    await renderPage.screenshot({ path: imagePath, fullPage: true, animations: "disabled" });
+    expect(fs.statSync(imagePath).size).toBeGreaterThan(1000);
+    await renderPage.close();
+  }
+  expect(Object.keys(result.printDocuments).sort()).toEqual(["hours", "matrix", "signature", "summary", "timetable"]);
+
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
   expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
