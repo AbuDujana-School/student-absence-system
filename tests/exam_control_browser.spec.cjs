@@ -1436,6 +1436,12 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
   await expect(page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")).toBeVisible();
 
+  const floorOptions = await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
+    .locator('option:not([value=""])').evaluateAll(options => options.map(option => option.value));
+  const coreAssignedIds = seeded.assignmentSignature.flatMap(item => item.slice(1).filter(Boolean));
+  expect(floorOptions).toContain(String(seeded.spare.id));
+  expect(floorOptions).not.toEqual(expect.arrayContaining(coreAssignedIds));
+
   const savesBefore = calls.filter(call => call.action === "save_state").length;
   await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
     .selectOption(String(seeded.spare.id));
