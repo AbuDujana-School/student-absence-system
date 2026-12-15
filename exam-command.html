@@ -4250,6 +4250,9 @@
       return true;
     }
 
+    // The external legacy report renderer still reads this shared date mode for the isolated Grade 12 route.
+    var printDateMode = 'range';
+
     function executePrint(mode, dailyDate = null) {
       const gateAction = mode === 'daily' ? 'daily' : mode;
       if (!checkPrintAllowed(gateAction, dailyDate ? [dailyDate] : null)) return;
