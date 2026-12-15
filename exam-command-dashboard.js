@@ -426,9 +426,6 @@ function renderDashboard() {
     );
     alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي لتغطية مقاعد مراقبي اللجان يوم ${peakInfo?.date || dailyRequirement.peakDate}: المطلوب ${minimumDailyMonitorStaff} مراقباً.` });
   }
-  Object.values(state.standbyByPeriod || {}).forEach(period => {
-    if (period.teachers.length < period.required) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: `🛡️ احتياط ${period.date} — ${period.label}: ${period.teachers.length}/${period.required} فقط` });
-  });
   if (alerts.length === 0) alerts.push({ cls: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-100', text: '✅ جميع المؤشرات سليمة وجاهزة للاعتماد والطباعة.' });
   document.getElementById('cmd-alerts-count').textContent = `${alerts.length} حالة`;
   document.getElementById('cmd-alerts-list').innerHTML = alerts.map(a => `<span class="border px-3 py-1 rounded-xl font-bold ${a.cls}">${SecurityUtils.escapeHtml(a.text)}</span>`).join('');
