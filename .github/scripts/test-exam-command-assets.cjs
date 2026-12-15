@@ -45,7 +45,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-comprehensive-9-12-v31';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-grade12-duty-matrix-v32';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -562,7 +562,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v226['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v227['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -735,7 +735,7 @@ assert.ok(!/root\\.print\\(\\)/.test(officialPrintCenter),
 assert.ok(officialPrintCenter.includes('function timetableModel('),
   'Committee timetable must be built from live committee records');
 assert.ok(officialPrintCenter.includes('function matrixModel('),
-  'Monitor matrix must use saved assignments and reserve records');
+  'Monitor matrix must use saved assignments, all four grade stages, and floor-monitor records');
 assert.ok(officialPrintCenter.includes('function signatureModel('),
   'Daily signature report must use selected-date saved assignments');
 assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
@@ -775,7 +775,7 @@ assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-ca
   'The home page must load the updated access-controlled exam integration');
 assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
   'The Service Worker app shell must precache the updated home integration');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v226['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v227['"]/,
   'The Service Worker shell cache must advance for the home navigation update');
 
 
@@ -965,10 +965,10 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
-assert.ok(dayMatrixHtml.includes('x1') && dayMatrixHtml.includes('x2') && dayMatrixHtml.includes('احتياط') &&
-  (dayMatrixHtml.match(/class="day-group"/g) || []).length === 1 &&
-  !dayMatrixHtml.includes('<th class="day-first">'),
-  'The distribution form must print one column per selected day with period marks and reserve labels in the day cell');
+assert.ok(dayMatrixHtml.includes('الفيزياء') && dayMatrixHtml.includes('مراقب الدور') &&
+  (dayMatrixHtml.match(/class="day-head"/g) || []).length === 1 &&
+  dayMatrixHtml.includes('لجان 12: 3') && !dayMatrixHtml.includes('احتياط'),
+  'The distribution matrix must show live subject/committee assignments, Grade 12 committees, and floor monitors in one column per day');
 assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
   'Weekday labels must be derived from the actual date rather than stale stored weekday text');
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
