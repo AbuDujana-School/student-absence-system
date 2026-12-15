@@ -301,6 +301,11 @@ assert.ok(html.includes("isTeacherAssignedToGrade12OnDate(teacher.id, grade12Com
   html.includes("isTeacherAssignedToGrade12OnDate(teacher.id, c.date)") &&
   !html.includes("isTeacherAssignedToAnyGrade12(teacher.id)"),
   'Grade 12 must block a teacher only on dates when they already have a Grade 12 assignment, not for the entire exam period');
+assert.ok(html.includes("String(item.uid) !== String(releasedUid || '')") &&
+  html.includes("normalizeExamDutyDate(item.date) === normalizeExamDutyDate(committee.date)") &&
+  html.includes("المعلم مكلف بالفعل بمراقبة الصف الثاني عشر في هذا اليوم.") &&
+  !html.includes("استنفد المعلم تكليف الصف الثاني عشر الوحيد."),
+  'Grade 12 manual replacement must exclude only an existing Grade 12 assignment on the same date, while allowing assignments on other exam dates');
 assert.ok(html.includes("!hasSameDay(teacherMap[teacher.id], c)"), 'A teacher must never be assigned to two committees on the same day');
 assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه"), 'Independent validation must reject every same-day double assignment');
 assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
