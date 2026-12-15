@@ -834,7 +834,7 @@ assert.ok(officialPrintCenter.includes('function durationMinutes(record)') &&
 assert.ok(officialPrintCenter.includes("var schedulePeriodLabel = typeof getExamPeriodLabel === 'function'") &&
   officialPrintCenter.includes("'الفترة غير محددة في الجدول'"),
   'Auto-timed summary rows must use the schedule period label instead of guessing first or second period');
-assert.ok(officialPrintCenter.includes("esc(printClassLabel(x))") &&
+assert.ok(officialPrintCenter.includes("code = printClassLabel(x)") &&
   officialPrintCenter.includes("ordinal[Number(match[1])]"),
   'Printed Grade 11 class details must use the saved section list and readable Arabic section labels');
 const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
