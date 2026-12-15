@@ -3469,6 +3469,7 @@
             return !alreadyWorkingOnPaidDate &&
               !isTeacherAssignedToGrade12OnDate(replacementId, grade12Committee.date) &&
               !isTeacherPinnedAsStandbyOnDate(replacementId, grade12Committee.date) &&
+              !hasFloorDutyOnPaidDate(replacementId) &&
               !ConstraintValidator.isExcused(item.t, grade12Committee.date) &&
               !ConstraintValidator.isGradingReleaseDay(item.t, grade12Committee.date, state.releaseMap) &&
               !ConstraintValidator.isFloorMonitorConflict(item.t, grade12Committee);
@@ -3645,7 +3646,8 @@
               (String(item.inv1?.id || '') === String(transfer.replacement.id) ||
                 String(item.inv2?.id || '') === String(transfer.replacement.id))
             );
-            if (issues.length || replacementOnPaidDate) {
+            const replacementFloorDutyOnPaidDate = hasFloorDutyOnPaidDate(transfer.replacement.id);
+            if (issues.length || replacementOnPaidDate || replacementFloorDutyOnPaidDate) {
               restoreDutyEditSnapshot(snapshot);
               showToast('فشل التحقق النهائي من بديل إحدى اللجان الأساسية؛ أُلغي التعديل بالكامل.', 'error');
               return;
