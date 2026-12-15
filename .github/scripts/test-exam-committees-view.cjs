@@ -261,7 +261,7 @@ assert.ok(
   'Teacher exceptions must be selected and saved only against actual scheduled exam dates, not a fabricated/static date list'
 );
 
-assert.ok(!rules.includes('requiredStandby') && !rules.includes('buildStandbyPlan'), 'Daily staffing requirements must contain committee seats only, with no reserve quota or allocator');
+assert.ok(!html.includes('requiredStandby') && !html.includes('buildStandbyPlan'), 'Daily staffing requirements must contain committee seats only, with no reserve quota or allocator');
 assert.ok(
   distributionManager.includes("['grade9', 'grade10', 'grade11', 'grade12']") &&
   distributionManager.includes('يحدد مدير النظام عدد المراقبين لكل لجنة في الصفوف 9–12'),
@@ -280,8 +280,8 @@ assert.ok(
 assert.ok(
   html.includes('monitorNationalityByStageDate') &&
   html.includes('validMonitorNationalityByStageDate') &&
-  rules.includes('function getRequiredMonitorNationality(committee)') &&
-  rules.includes('يجب أن يكون المراقب الوحيد') &&
+  html.includes('function getRequiredMonitorNationality(committee)') &&
+  html.includes('يجب أن يكون المراقب الوحيد') &&
   allocation.includes('const requiredNationality = getRequiredMonitorNationality(committee)') &&
   distributionManager.includes('data-pre-nationality') &&
   distributionManager.includes("nationality === 'عماني' || nationality === 'وافد'"),
