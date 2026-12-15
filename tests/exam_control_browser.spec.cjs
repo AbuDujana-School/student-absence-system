@@ -798,6 +798,12 @@ async function seedFloorMonitorsForTest(page) {
           [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
         );
         if (currentCoreConflict) return false;
+        const lockedCoreConflict = core.some(committee =>
+          String(committee.date || '').replace(/-/g, '/') === period.date &&
+          [state.lockedCommittees?.[committee.uid]?.inv1Id, state.lockedCommittees?.[committee.uid]?.inv2Id]
+            .some(value => String(value || '') === id)
+        );
+        if (lockedCoreConflict) return false;
         if (ConstraintValidator.isExcused(teacher, period.date)) return false;
         if (ConstraintValidator.isGradingReleaseDay(teacher, period.date, state.releaseMap || {})) return false;
         return true;
