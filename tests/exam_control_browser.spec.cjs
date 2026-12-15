@@ -7387,7 +7387,7 @@ test("state-changing exam entry points enforce the same manage-access guard", ()
     "captureScheduleEditorRows"
   ]) {
     const guardedEntry = new RegExp(
-      "function\\s+" + functionName + "\\s*\\([^)]*\\)\\s*\\{\\s*if\\s*\\(!requireExamManageAccess\\(\\)\\)"
+      "(?:async\\s+)?function\\s+" + functionName + "\\s*\\([^)]*\\)\\s*\\{\\s*if\\s*\\(!requireExamManageAccess\\(\\)\\)"
     );
     expect(source, functionName + " must guard itself before changing state").toMatch(guardedEntry);
   }
@@ -7840,11 +7840,11 @@ test("legacy v5 backup import preserves current assignments and distribution tim
   }, teacher);
 
   const legacyBackup = {
-    ...EMPTY_EXAM_PAYLOAD,
-    teachers: { omani: [teacher], expat: [] },
-    assignments: null,
-    lastDistributedAt: null
+    ...LEGACY_V5_EXAM_PAYLOAD,
+    teachers: { omani: [teacher], expat: [] }
   };
+  delete legacyBackup.assignments;
+  delete legacyBackup.lastDistributedAt;
   await page.locator("#input-import-json").setInputFiles({
     name: "legacy-v5-exam-backup.json",
     mimeType: "application/json",
