@@ -677,7 +677,10 @@
         }
       });
     });
-    return output.join('');
+    var totalPages = output.length;
+    return output.map(function(page,index) {
+      return page.replace('</footer></section>', '<span>صفحة '+(index+1)+' من '+totalPages+'</span></footer></section>');
+    }).join('');
   }
 
   function timeMinutes(value) {
