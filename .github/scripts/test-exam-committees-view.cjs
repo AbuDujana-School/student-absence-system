@@ -297,10 +297,10 @@ assert.ok(
 );
 
 assert.ok(
-  dialogViews.includes('const currentDutyHours = Number.isFinite(currentStart) && Number.isFinite(currentEnd) && currentEnd > currentStart') &&
-  dialogViews.includes('(currentEnd - currentStart) / 60') &&
-  dialogViews.includes('تعذر حساب نصاب الساعات الفعلي') &&
-  !dialogViews.includes('Number(current.hours)'),
+  html.includes('const currentDutyHours = Number.isFinite(currentStart) && Number.isFinite(currentEnd) && currentEnd > currentStart') &&
+  html.includes('(currentEnd - currentStart) / 60') &&
+  html.includes('تعذر حساب نصاب الساعات الفعلي') &&
+  !html.includes('Number(current.hours)'),
   'Swap workload ranking must use the real scheduled duration and must not substitute missing durations with zero'
 );
 
