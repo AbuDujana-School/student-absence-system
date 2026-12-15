@@ -265,8 +265,10 @@ assert.ok(allocation.includes('baseEligibilityByTeacher') &&
   allocation.includes('!isCoreTeacherUnavailableOnDate(teacher, committee.date)') &&
   allocation.includes('teacherServesReleaseStage(teacher, committee.stageId || committee.grade)'),
   'Cached allocation eligibility must preserve stage scope and core unavailability constraints');
-assert.ok(dialogViews.includes("if (!teacherServesReleaseStage(t, c.stageId || c.grade)) issues.push('لا يخدم هذه المرحلة');"),
-  'Swap candidates must not cross teacher stage eligibility');
+assert.ok(html.includes("if (!teacherServesReleaseStage(teacher, committee.stageId || committee.grade)) {") &&
+  html.includes("issues.push('المعلم غير مرتبط بهذه المرحلة.')") &&
+  dialogViews.includes('getMonitorReplacementCandidates(c, role, q)'),
+  'Swap candidates must use the central stage-eligibility validation before enabling replacement');
 assert.ok(cloud.includes('const STUDENT_AFFAIRS_API =') &&
   cloud.includes("action: 'admin_reset_exam_observers', pin"),
   'Observer reset must send the entered password to the authenticated Student Affairs server action');
