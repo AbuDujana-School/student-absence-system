@@ -9732,7 +9732,7 @@ test("standby is recommendation-only until the administrator manually selects an
   const period = page.locator("#edm-standby-summary .edm-standby-period").first();
   await expect(period).toBeVisible();
   const initial = await page.evaluate(() => {
-    const first = Object.values(state.coreStandbyPlan?.byPeriod || {})[0];
+    const first = Object.values(state.standbyPlan?.byPeriod || {})[0];
     return {
       assigned: first?.teachers?.length || 0,
       suggestions: first?.additionalTeachers?.length || 0
@@ -9760,7 +9760,7 @@ test("standby is recommendation-only until the administrator manually selects an
     )
   )).toBe(true);
   const assignedAfterSave = await page.evaluate(() =>
-    Object.values(state.coreStandbyPlan?.byPeriod || {}).flatMap(item => item.teachers || []).map(item => String(item.id))
+    Object.values(state.standbyPlan?.byPeriod || {}).flatMap(item => item.teachers || []).map(item => String(item.id))
   );
   expect(assignedAfterSave).toContain(String(teacherId));
 });
