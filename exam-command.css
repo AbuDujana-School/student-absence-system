@@ -4354,6 +4354,39 @@ body.theme-light header.exam-command-header.no-print #btn-run-algo span {
   border:1px solid #cbd5e1;background:#f8fafc;color:#19324c;
 }
 #exam-distribution-manager .edm-policy-box>div{min-width:180px;flex:1 1 220px}
+#exam-distribution-manager #edm-pre-distribution-settings{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));
+  gap:10px;width:100%;flex:1 1 100%;
+}
+#exam-distribution-manager .edm-pre-stage{
+  min-width:0;padding:12px;border:1px solid #dbe4ed;border-radius:13px;
+  background:#fff;color:#19324c;display:flex;flex-direction:column;gap:9px;
+}
+#exam-distribution-manager .edm-pre-stage-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#exam-distribution-manager .edm-pre-stage-head strong{font-size:13px;font-weight:950}
+#exam-distribution-manager .edm-pre-stage-head small{font-size:10px;color:#64748b}
+#exam-distribution-manager .edm-pre-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#exam-distribution-manager .edm-pre-controls label{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:0;border:0;background:transparent}
+#exam-distribution-manager .edm-pre-controls label span{font-size:10px;font-weight:850}
+#exam-distribution-manager .edm-pre-controls select{width:100%}
+#exam-distribution-manager .edm-pre-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:150px;overflow:auto}
+#exam-distribution-manager .edm-pre-day{min-height:32px!important;justify-content:flex-start!important;font-size:10px!important}
+#exam-distribution-manager .edm-pre-stage>button{
+  min-height:36px;padding:8px 12px;border-radius:10px;background:#0f766e;
+  color:#fff;font-size:11px;font-weight:900;cursor:pointer;
+}
+#exam-distribution-manager .edm-pre-stage>button:disabled{opacity:.5;cursor:not-allowed}
+body:not(.theme-light) #exam-distribution-manager .edm-pre-stage{
+  background:#172f49;border-color:#45617a;color:#f1f5f9;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-pre-stage-head small{color:#cbd5e1}
+body:not(.theme-light) #exam-distribution-manager .edm-pre-controls label{background:transparent;border:0}
+body:not(.theme-light) #exam-distribution-manager .edm-pre-controls label span{color:#dbeafe}
+@media(max-width:640px){
+  #exam-distribution-manager .edm-pre-controls{grid-template-columns:1fr}
+  #exam-distribution-manager .edm-pre-days{grid-template-columns:1fr}
+}
+
 #exam-distribution-manager .edm-policy-box>div strong{display:block;font-size:13px;font-weight:950}
 #exam-distribution-manager .edm-policy-box>div p{margin:4px 0 0;font-size:10px;color:#52647a}
 #exam-distribution-manager .edm-policy-box label{
