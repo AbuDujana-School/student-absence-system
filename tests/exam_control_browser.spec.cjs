@@ -1567,6 +1567,9 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(floorOptions).toContain(String(seeded.spare.id));
   const suggestionLabel = await page.locator("#edm-floor-monitor-list optgroup").first().getAttribute("label");
   expect(suggestionLabel).toContain("ترشيحات النظام");
+  expect(suggestionLabel).toContain("الأقل تكليفاً");
+  const suggestionTexts = await page.locator("#edm-floor-monitor-list optgroup option").allTextContents();
+  expect(suggestionTexts.length).toBeGreaterThan(0);
   expect(floorOptions).not.toEqual(expect.arrayContaining(coreAssignedIds));
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
