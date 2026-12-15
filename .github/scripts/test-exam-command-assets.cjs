@@ -47,7 +47,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-signature-daily-v26';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-hours-ranked-v29';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -562,7 +562,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v220['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v223['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -755,7 +755,7 @@ assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
   officialPrintCenter.includes("'كشف توزيع المراقبين والاحتياط'") &&
   officialPrintCenter.includes("'كشف التوقيع على المراقبة'") &&
-  officialPrintCenter.includes("'كشف ساعات المراقبة للمراقبين'"),
+  officialPrintCenter.includes("'كشف رصد ساعات المراقبة الفعلية للمعلمين'"),
   'Each isolated PDF document must use its own report heading as its suggested filename');
 assert.ok(!/root\\.print\\(\\)/.test(officialPrintCenter),
   'The official print center must never print the full control-room document');
@@ -802,7 +802,7 @@ assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-ca
   'The home page must load the updated access-controlled exam integration');
 assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
   'The Service Worker app shell must precache the updated home integration');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v220['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v223['"]/,
   'The Service Worker shell cache must advance for the home navigation update');
 
 
@@ -899,8 +899,8 @@ assert.ok(officialPrintCenter.includes('assignedKeys = new Set()') &&
 const printDate1 = '2026/12/20';
 const printDate2 = '2026/12/21';
 const demoTeachers = [
-  { id:'print-t1', name:'معلم اختبار أول' },
-  { id:'print-t2', name:'معلم اختبار ثان' },
+  { id:'print-t1', name:'معلم اختبار أول', subject:'اللغة العربية' },
+  { id:'print-t2', name:'معلم اختبار ثان', subject:'الرياضيات' },
   { id:'print-t3', name:'معلم اختبار ثالث' },
   { id:'print-t4', name:'معلم احتياط فعلي' }
 ];
@@ -995,21 +995,32 @@ assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('ال�
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
 assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
   'The actual duty model must sum both committee durations in minutes');
-assert.ok(printApi.hoursHtml([printDate1]).includes('04:00'),
+assert.ok(oneDayHours.roster[0].id === 'print-t2' &&
+  oneDayHours.roster[0].actualMinutes >= oneDayHours.roster[1].actualMinutes,
+  'The actual-hours roster must be ordered from the highest total to the lowest');
+const rankedHoursHtml = printApi.hoursHtml([printDate1]);
+assert.ok(rankedHoursHtml.includes('04:00'),
   'The hours report must print the exact 04:00 total for the teacher with three saved duties');
+assert.ok(rankedHoursHtml.includes('اللغة العربية') && rankedHoursHtml.includes('الرياضيات') &&
+  rankedHoursHtml.includes('oh-specialty'),
+  'The hours report must show each teacher specialty from the live teacher directory');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
-assert.ok(!daySignatureHtml.includes('مراقبو الدور') &&
-  daySignatureHtml.includes('وزارة التعليم') &&
-  daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري (تاسع إلى 12)') &&
-  daySignatureHtml.includes('11/1') &&
-  !daySignatureHtml.includes('سلطنة عُمان') &&
-  !daySignatureHtml.includes('وزارة التربية والتعليم') &&
-  !daySignatureHtml.includes('التكليف البديل') &&
-  !daySignatureHtml.includes('توقيع مسؤول الكنترول') &&
-  !daySignatureHtml.includes('معلم اختبار ثان</td>') &&
-  !daySignatureHtml.includes('08:00') &&
-  !daySignatureHtml.includes('وقت الحضور'),
-  'The daily signature sheet must use the requested school header and numeric class code, never mislabel standby teachers as floor monitors, and omit legacy reserve/approval/time fields');
+const signatureChecks = {
+  noFloorLabel: !daySignatureHtml.includes('مراقبو الدور'),
+  ministry: daySignatureHtml.includes('وزارة التعليم'),
+  school: daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري') && daySignatureHtml.includes('(9/12)'),
+  country: daySignatureHtml.includes('سلطنة عمان'),
+  numericClass: daySignatureHtml.includes('11/1'),
+  noOldCountry: !daySignatureHtml.includes('سلطنة عُمان'),
+  noOldMinistry: !daySignatureHtml.includes('وزارة التربية والتعليم'),
+  noReserve: !daySignatureHtml.includes('التكليف البديل'),
+  noApproval: !daySignatureHtml.includes('توقيع مسؤول الكنترول'),
+  noLegacyTeacher: !daySignatureHtml.includes('معلم اختبار ثان</td>'),
+  noTime: !daySignatureHtml.includes('08:00'),
+  noAttendance: !daySignatureHtml.includes('وقت الحضور')
+};
+assert.ok(Object.values(signatureChecks).every(Boolean),
+  'Daily signature sheet assertion details: ' + JSON.stringify(signatureChecks));
 const filteredTimetable = printApi.timetableModel([printDate2]);
 assert.equal(filteredTimetable.length,1,
   'A selected single date must exclude all other examination dates');

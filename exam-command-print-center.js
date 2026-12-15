@@ -168,6 +168,25 @@
     duplicateNames.forEach(function (x) { byName.set(x, null); });
     return { people:people, byId:byId, byName:byName };
   }
+  function teacherSpecialty(teacher) {
+    var source = teacher && (teacher.source || teacher) || {};
+    var candidates = [
+      source.specialty, source.specialization, source.speciality, source.subject,
+      source.subjectName, source.teachingSubject, source.mainSubject, source.major,
+      source.qualification && (source.qualification.specialty || source.qualification.subject),
+      source.academicInfo && (source.academicInfo.specialty || source.academicInfo.subject)
+    ];
+    for (var i = 0; i < candidates.length; i++) {
+      var value = candidates[i];
+      if (Array.isArray(value)) value = value.map(function (item) {
+        return typeof item === 'string' ? item : val(item && (item.name || item.label || item.title));
+      }).filter(Boolean).join('، ');
+      else if (value && typeof value === 'object') value = val(value.name || value.label || value.title || value.value);
+      value = val(value).replace(/\s+/g,' ');
+      if (value && !/^(غير محدد|غير محدد \(يراقب الكل\))$/.test(value)) return value;
+    }
+    return 'التخصص غير مسجل';
+  }
   function personKey(person) {
     if (!person) return '';
     return val(person.id) ? 'id:' + val(person.id) : (val(person.name) ? 'name:' + val(person.name).replace(/\s+/g,' ') : '');
@@ -552,7 +571,7 @@
       // Never relabel standby teachers as floor monitors in an official signature sheet.
       var dutyList = '';
       return '<section class="os-page"><header class="official-header">' +
-        '<div class="header-right" dir="rtl">سلطنة عُمان<br>وزارة التعليم<br>مدرسة أبو دجانة الأنصاري <bdi dir="ltr">(9/12)</bdi></div>' +
+        '<div class="header-right" dir="rtl">سلطنة عمان<br>وزارة التعليم<br>مدرسة أبو دجانة الأنصاري <bdi dir="ltr">(9/12)</bdi></div>' +
         '<div class="header-center"><h1>' + esc(title) + '</h1><p>اليوم: ' +
         esc(model.day) + ' | التاريخ: ' + esc(displayDate(date)) + '</p></div>' +
         '<div class="header-left" dir="rtl">' + esc(termLabel()) + '</div></header>' +
@@ -699,8 +718,26 @@
       });
     });
 
-    var roster = Array.from(rosterByKey.values()).sort(function (a,b) {
-      return Number(a.order || 0)-Number(b.order || 0) || a.name.localeCompare(b.name,'ar');
+    // Rank teachers by actual assigned supervision time, highest first.
+    // Standby-only entries are intentionally excluded from actual hours.
+    var roster = Array.from(rosterByKey.values()).map(function (teacher) {
+      var totalMinutes = 0, hasUnknownDuration = false, actualCount = 0;
+      dates.forEach(function (date) {
+        var duty = duties.get(personKey(teacher) + '|' + date);
+        if (!duty || !duty.entries.length) return;
+        actualCount++;
+        totalMinutes += duty.totalMinutes;
+        if (duty.hasUnknownDuration) hasUnknownDuration = true;
+      });
+      teacher.actualMinutes = totalMinutes;
+      teacher.hasUnknownActualDuration = hasUnknownDuration;
+      teacher.actualDutyCount = actualCount;
+      teacher.specialty = teacherSpecialty(teacher);
+      return teacher;
+    }).sort(function (a,b) {
+      return b.actualMinutes-a.actualMinutes ||
+        Number(a.order || 0)-Number(b.order || 0) ||
+        a.name.localeCompare(b.name,'ar');
     });
     return {scope:grade12Scope ? 'grade12' : 'core',roster:roster,dates:dates,duties:duties};
   }
@@ -749,8 +786,9 @@
             ? formatDuration(actual.reduce(function (sum,duty) { return sum + duty.totalMinutes; },0))
             : (unknown ? 'غير مكتمل' : '00:00');
           return '<tr><td class="oh-index">' + (model.roster.indexOf(teacher)+1) +
-            '</td><td class="oh-teacher">' + esc(teacher.name) + '</td>' + cells +
-            '<td class="oh-total">' + esc(total) + '</td></tr>';
+            '</td><td class="oh-teacher"><strong class="oh-teacher-name">' + esc(teacher.name) +
+            '</strong><small class="oh-specialty">' + esc(teacher.specialty || teacherSpecialty(teacher)) +
+            '</small></td>' + cells + '<td class="oh-total">' + esc(total) + '</td></tr>';
         }).join('');
 
         var range = model.dates.length
@@ -945,6 +983,7 @@
       '#'+ROOT_ID+' .oh-table th,#'+ROOT_ID+' .oh-table td{font-size:9pt;padding:.8mm .4mm;text-align:center;vertical-align:middle;border:.4pt solid #222;}#'+ROOT_ID+' .oh-table th{font-size:9.5pt;}',
       '#'+ROOT_ID+' .oh-table .oh-index-head,#'+ROOT_ID+' .oh-table .oh-index{width:8mm;font-weight:700;}',
       '#'+ROOT_ID+' .oh-table .oh-teacher-head,#'+ROOT_ID+' .oh-table .oh-teacher{width:44mm;text-align:right;font-size:9pt;overflow-wrap:anywhere;font-weight:700;}',
+      '#'+ROOT_ID+' .oh-teacher-name{display:block;font-size:9pt;line-height:1.2;}#'+ROOT_ID+' .oh-specialty{display:block;margin-top:.7mm;font-size:7.5pt;font-weight:500;line-height:1.15;color:#333;}',
       '#'+ROOT_ID+' .oh-table .oh-total-head,#'+ROOT_ID+' .oh-table .oh-total{width:18mm;font-weight:700;background:#f4f4f4!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-table .oh-day-head span,#'+ROOT_ID+' .oh-table .oh-day-head bdi{display:block;font-size:7.7pt;}',
       '#'+ROOT_ID+' .oh-table tbody tr{height:11mm;}','#'+ROOT_ID+' .oh-table thead th{background:#dce6ef!important;}','#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
@@ -1072,7 +1111,7 @@
       timetable: 'جداول الاختبارات لجميع اللجان',
       matrix: 'كشف توزيع المراقبين والاحتياط',
       signature: 'كشف التوقيع على المراقبة',
-      hours: 'كشف ساعات المراقبة للمراقبين',
+      hours: 'كشف رصد ساعات المراقبة الفعلية للمعلمين',
       summary: 'ملخص جدول الاختبارات واللجان'
     })[kind] || 'مستند الاختبارات';
   }
@@ -1110,7 +1149,7 @@
     dialog.style.cssText = 'position:fixed;inset:0;z-index:20000;background:rgba(15,23,42,.88);display:flex;flex-direction:column;padding:12px;gap:8px;';
     var toolbar = document.createElement('div');
     toolbar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#fff;font:700 14px Arial,sans-serif;';
-    toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'كشف توزيع المراقبين والاحتياط',signature:'كشف التوقيع على المراقبة',hours:'كشف ساعات المراقبة للمراقبين',summary:'ملخص جدول الاختبارات واللجان'}[kind] || 'المستند')) +
+    toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'كشف توزيع المراقبين والاحتياط',signature:'كشف التوقيع على المراقبة',hours:'كشف رصد ساعات المراقبة الفعلية للمعلمين',summary:'ملخص جدول الاختبارات واللجان'}[kind] || 'المستند')) +
       ' | ' + esc(printDateRangeLabel(dates)) + '</strong><span style="display:flex;gap:8px"><button type="button" data-preview-print style="border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;background:#fff;color:#111;font-weight:800">طباعة / حفظ PDF</button><button type="button" data-preview-close style="border:1px solid #94a3b8;border-radius:8px;padding:8px 14px;background:#334155;color:#fff;font-weight:800">إغلاق المعاينة</button></span>';
     var frame = document.createElement('iframe');
     frame.title = 'معاينة المستند الرسمي قبل الطباعة';
@@ -1301,7 +1340,7 @@
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">1. جداول الاختبارات لجميع اللجان</strong><small>التاسع والعاشر والحادي عشر، المواد التفصيلية والشعب واللجان والأوقات.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="timetable" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="timetable" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">2. كشف توزيع المراقبين والاحتياط</strong><small>صفوف المعلمين الفعلية وأيام المراقبة ورموز x وx1 وx2 والاحتياط.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="matrix" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="matrix" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">3. كشف التوقيع على المراقبة</strong><small>يُنشأ كشف مستقل لكل يوم ضمن النطاق، بلا أوقات اختبار أو حضور أو ملاحظات.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="signature" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="signature" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
-          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">4. كشف ساعات المراقبة للمراقبين</strong><small>اللجان الفعلية ومددها بالدقائق ومجموع الوقت لكل معلم.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="hours" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="hours" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
+          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">4. كشف رصد ساعات المراقبة الفعلية للمعلمين</strong><small>اللجان الفعلية ومددها بالدقائق ومجموع الوقت لكل معلم.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="hours" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="hours" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">5. ملخص جدول الاختبارات واللجان حسب الصفوف والفترات</strong><small>كل صف ومادته وفترته وتوقيته واللجان التي تختبر فعلياً.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="summary" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="summary" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
         '</div>' +
         '<section class="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">' +
