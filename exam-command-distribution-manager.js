@@ -637,9 +637,13 @@
       return false;
     }
 
-    const changes = dates.filter(date =>
-      (Number(state.monitorCountByStageDate?.[getMonitorSeatPolicyKey(stageId, date)]) === 1 ? 1 : 2) !== count
-    );
+    const changes = dates.filter(date => {
+      const key = getMonitorSeatPolicyKey(stageId, date);
+      const previousCount = Number(state.monitorCountByStageDate?.[key]) === 1 ? 1 : 2;
+      const previousNationality = state.monitorNationalityByStageDate?.[key] || '';
+      return previousCount !== count ||
+        (count === 1 ? previousNationality !== nationality : !!previousNationality);
+    });
     if (!changes.length) {
       showToast('الإعداد المحدد مطابق بالفعل للإعدادات المحفوظة.', 'info');
       return true;
