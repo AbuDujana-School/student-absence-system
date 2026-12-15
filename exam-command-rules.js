@@ -402,7 +402,7 @@ function computeDailyStaffRequirement(committees) {
   (committees || []).forEach(committee => {
     const date = String(committee.date || '');
     if (!byDate.has(date)) byDate.set(date, {
-      date, committeeCount: 0, requiredSeats: 0, requiredStandby: 0, periods: []
+      date, committeeCount: 0, requiredSeats: 0, periods: []
     });
     const row = byDate.get(date);
     row.committeeCount++;
