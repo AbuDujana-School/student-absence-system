@@ -1240,6 +1240,7 @@
       gradingReleasePolicy: { allowGrade12TeachersInCore: false },
       gradingReleaseDecisions: {},
       monitorCountByStageDate: {},
+      monitorNationalityByStageDate: {},
       floorMonitorAssignments: [],
       grade12DedicatedTeacherIds: [],
       coreReleaseMap: {},
@@ -1283,6 +1284,7 @@
           examSchedule: state.examSchedule,
           examStages: state.examStages,
           monitorCountByStageDate: state.monitorCountByStageDate,
+          monitorNationalityByStageDate: state.monitorNationalityByStageDate,
           floorMonitorAssignments: state.floorMonitorAssignments,
           g11Selection: state.g11Selection,
           g11CommitteeSubjects: state.g11CommitteeSubjects,
@@ -1450,6 +1452,14 @@
                   parsedDate.getUTCDate() === day;
               })()));
         if (!validMonitorCountByStageDate) return false;
+        const validMonitorNationalityByStageDate = parsed.monitorNationalityByStageDate == null ||
+          (typeof parsed.monitorNationalityByStageDate === 'object' && !Array.isArray(parsed.monitorNationalityByStageDate) &&
+            Object.keys(parsed.monitorNationalityByStageDate).length <= 2500 &&
+            Object.entries(parsed.monitorNationalityByStageDate).every(([key, nationality]) =>
+              /^[-A-Za-z0-9_]{1,128}\\|\\d{4}\\/\\d{2}\\/\\d{2}$/.test(key) &&
+              ['عماني', 'وافد'].includes(nationality) &&
+              (() => { const date = key.split('|')[1]; const [year, month, day] = date.split('/').map(Number); const parsedDate = new Date(Date.UTC(year, month - 1, day)); return parsedDate.getUTCFullYear() === year && parsedDate.getUTCMonth() === month - 1 && parsedDate.getUTCDate() === day; })()));
+        if (!validMonitorNationalityByStageDate) return false;
         const validGradingReleaseDecisions = parsed.gradingReleaseDecisions == null ||
           (typeof parsed.gradingReleaseDecisions === 'object' && !Array.isArray(parsed.gradingReleaseDecisions) &&
             Object.keys(parsed.gradingReleaseDecisions).length <= 2500 &&
@@ -1566,6 +1576,10 @@
         state.monitorCountByStageDate = parsed.monitorCountByStageDate &&
           typeof parsed.monitorCountByStageDate === 'object' && !Array.isArray(parsed.monitorCountByStageDate)
           ? { ...parsed.monitorCountByStageDate }
+          : {};
+        state.monitorNationalityByStageDate = parsed.monitorNationalityByStageDate &&
+          typeof parsed.monitorNationalityByStageDate === 'object' && !Array.isArray(parsed.monitorNationalityByStageDate)
+          ? { ...parsed.monitorNationalityByStageDate }
           : {};
         state.floorMonitorAssignments = Array.isArray(parsed.floorMonitorAssignments)
           ? parsed.floorMonitorAssignments.map(item => ({ date: item.date, periodId: item.periodId, teacherId: item.teacherId }))
@@ -4239,6 +4253,7 @@
         assignments: cloneAssignmentSnapshot(),
         lockedCommittees: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
         monitorCountByStageDate: JSON.parse(JSON.stringify(state.monitorCountByStageDate || {})),
+        monitorNationalityByStageDate: JSON.parse(JSON.stringify(state.monitorNationalityByStageDate || {})),
         floorMonitorAssignments: JSON.parse(JSON.stringify(state.floorMonitorAssignments || [])),
         auditLog: JSON.parse(JSON.stringify(state.auditLog || [])),
         distributionDirty: state.distributionDirty === true,
@@ -4254,6 +4269,7 @@
       state.assignments = snapshot.assignments;
       state.lockedCommittees = snapshot.lockedCommittees;
       state.monitorCountByStageDate = snapshot.monitorCountByStageDate;
+      state.monitorNationalityByStageDate = snapshot.monitorNationalityByStageDate;
       state.floorMonitorAssignments = snapshot.floorMonitorAssignments;
       state.auditLog = snapshot.auditLog;
       state.distributionDirty = snapshot.distributionDirty;
