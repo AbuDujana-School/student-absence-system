@@ -16,7 +16,6 @@ function renderResults() {
   document.getElementById('results-content').classList.remove('hidden');
 
   const validation = state.lastValidation || { violations: [], requiresReview: [] };
-  const standbyPlan = state.standbyPlan || {};
   const totalHours = stats.reduce((sum, teacher) => sum + (Number(teacher.hours) || 0), 0);
   const hoursArr = stats.map(t => t.hours), daysArr = stats.map(t => t.daysSet.size);
   const minH = Math.min(...hoursArr), maxH = Math.max(...hoursArr);
@@ -39,8 +38,6 @@ function renderResults() {
 
   const rosterCount = stats.length;
   const mixedCommittees = committees.filter(c => c.inv1 && c.inv2 && ['عماني', 'وافد'].includes(c.inv1.nat) && ['عماني', 'وافد'].includes(c.inv2.nat) && c.inv1.nat !== c.inv2.nat).length;
-  const standbyEntries = Object.values(standbyPlan.byPeriod || {});
-  const completeStandbyPeriods = standbyEntries.filter(period => Array.isArray(period.teachers) && period.teachers.length === period.required).length;
   const activeDatesForSpread = [...new Set(committees.map(c => c.date))].sort();
   const finalWindow = new Set(activeDatesForSpread.slice(-2));
   const assignedTeachers = stats.filter(t => t.slots && t.slots.length);
@@ -48,17 +45,14 @@ function renderResults() {
   const lateSpreadTeachers = assignedTeachers.filter(t => t.slots.some(slot => finalWindow.has(slot.date))).length;
   document.getElementById('policy-roster-count').textContent = rosterCount;
   document.getElementById('policy-mixed-count').textContent = mixedCommittees + ' من ' + committees.length;
-  document.getElementById('policy-standby-count').textContent = completeStandbyPeriods + ' من ' + standbyEntries.length;
   document.getElementById('policy-spread-count').textContent = lateSpreadTeachers + ' من ' + rosterCount;
   const dailyRequirement = computeDailyStaffRequirement(committees);
   document.getElementById('policy-minimum-staff').textContent = 'الحد الأدنى لليوم الأشد: ' + dailyRequirement.peak + ' معلم حسب مقاعد المراقبة المضبوطة (' + dailyRequirement.peakDate + ')';
   const reviewCount = (validation && validation.requiresReview || []).length;
-  const standbyShortages = (standbyPlan.shortages || []).length;
   const reviewNote = document.getElementById('policy-review-note');
   const notices = [];
   if (reviewCount) notices.push(reviewCount + ' ملاحظة تتطلب تأكيد بيانات الجنسية أو التخصص قبل الطباعة');
   if (unassignedCount) notices.push(unassignedCount + ' معلم لم يحصل على تكليف مراقبة بعد');
-  if (standbyShortages) notices.push(standbyShortages + ' فترة لم يكتمل فيها الاحتياط المطلوب حسب عدد اللجان');
   if (validation && validation.violations && validation.violations.length) notices.push(validation.violations.length + ' مخالفة تمنع الاعتماد');
   reviewNote.textContent = notices.length ? notices.join(' • ') : 'مؤشرات التوزيع مكتملة وفق البيانات الحالية؛ راجع تفاصيل كل لجنة قبل الاعتماد.';
   reviewNote.className = notices.length ? 'rounded-xl border border-amber-400 bg-amber-50 text-amber-950 px-3 py-2 text-xs font-extrabold' : 'rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 px-3 py-2 text-xs font-extrabold';
@@ -134,39 +128,36 @@ function renderResults() {
 }
 
 function renderDailySummary(committees) {
-  const standbyPlan = state.standbyPlan || {};
-  const uniqueDates = [...new Set(committees.map(c => c.date))].sort();
+  const uniqueDates = [...new Set(committees.map(item => item.date))].sort();
   const container = document.getElementById('daily-summary-list');
+  if (!container) return;
+  const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+  const assignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
   container.innerHTML = uniqueDates.map(date => {
-    const dayComms = committees.filter(c => c.date === date);
-    const periods = Object.values(standbyPlan.byPeriod || {}).filter(period => period.date === date);
-    const standby = (standbyPlan.byDate || {})[date] || [];
-    const required = Number(standbyPlan.requirementByDate?.[date] || 0);
-    const deficit = periods.some(period => period.teachers.length < period.required);
-    const requiredMonitorSeats = dayComms.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0);
-    const periodHtml = periods.map(period => `
-      <div class="mt-1 rounded-lg border border-amber-100 bg-white/80 px-2 py-1.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <strong class="text-[10px] text-slate-700">${SecurityUtils.escapeHtml(period.label)} — ${period.teachers.length} / ${period.required} احتياط (${period.committeeCount || 0} لجنة)</strong>
-        </div>
-        <div class="flex flex-wrap gap-1 mt-1">
-          ${period.teachers.map(teacher => `<span class="inline-block bg-white border border-amber-200 text-slate-900 px-1.5 py-0.5 rounded ml-1">${SecurityUtils.escapeHtml(teacher.name)}</span>`).join('')}
-        </div>
-      </div>
-    `).join('');
-    return `
-      <div class="border ${deficit ? 'border-amber-300 bg-amber-50/70' : 'border-slate-200 bg-slate-50'} rounded-xl p-2.5">
-        <div class="flex items-center justify-between gap-2 mb-1">
-          <span class="font-extrabold text-xs text-teal-800">${ExamConfig.EXAM_DATES_LABELS[date] || date}</span>
-          <span class="text-[11px] font-bold bg-white border border-slate-200 px-2 py-0.5 rounded-md">${dayComms.length} لجنة (${requiredMonitorSeats} مقعد مراقبة)</span>
-        </div>
-        <div class="text-[11px] text-slate-700">
-          <strong class="${deficit ? 'text-rose-700' : 'text-amber-700'}">الاحتياط (${standby.length} / ${required}):</strong>
-          ${periodHtml || '<span class="text-slate-500">لا يوجد احتياط مطلوب في هذا اليوم.</span>'}
-          ${deficit ? '<span class="text-rose-700 font-extrabold mr-1">⚠️ عجز احتياط في فترة نشطة</span>' : ''}
-        </div>
-      </div>
-    `;
+    const dayComms = committees.filter(item => item.date === date);
+    const requiredSeats = dayComms.reduce((sum, item) => sum + getRequiredMonitorCount(item), 0);
+    const assignedSeats = dayComms.reduce((sum, item) => sum + Number(!!item.inv1) + Number(!!item.inv2), 0);
+    const dayFloor = assignments.filter(item => String(item.date || '').replace(/-/g, '/') === String(date || '').replace(/-/g, '/'));
+    const periods = getStandbyPeriodGroups(dayComms);
+    const periodHtml = periods.map(period => {
+      const selected = dayFloor.filter(item => String(item.periodId || '') === String(period.periodId || ''));
+      const names = selected.map(item => {
+        const teacher = roster.find(record => String(record.id) === String(item.teacherId));
+        return teacher?.name || 'معلم غير موجود في الدليل';
+      });
+      return '<div class="mt-1 rounded-lg border border-emerald-100 bg-white/80 px-2 py-1.5">' +
+        '<strong class="text-[10px] text-slate-700">' + SecurityUtils.escapeHtml(period.label) + '</strong>' +
+        '<div class="flex flex-wrap gap-1 mt-1">' +
+        (names.length ? names.map(name => '<span class="inline-block bg-emerald-50 border border-emerald-200 text-emerald-900 px-1.5 py-0.5 rounded ml-1">' + SecurityUtils.escapeHtml(name) + '</span>').join('') :
+          '<span class="text-slate-500">لم يحدد مراقب الدور يدوياً.</span>') + '</div></div>';
+    }).join('');
+    return '<div class="border border-slate-200 bg-slate-50 rounded-xl p-2.5">' +
+      '<div class="flex items-center justify-between gap-2 mb-1">' +
+      '<span class="font-extrabold text-xs text-teal-800">' + SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date] || date) + '</span>' +
+      '<span class="text-[11px] font-bold bg-white border border-slate-200 px-2 py-0.5 rounded-md">' +
+      dayComms.length + ' لجنة • ' + assignedSeats + '/' + requiredSeats + ' مقعد مراقبة</span></div>' +
+      '<div class="text-[11px] text-slate-700"><strong>مراقبو الدور (تعيين يدوي):</strong>' +
+      (periodHtml || '<span class="text-slate-500">لا توجد فترات اختبار.</span>') + '</div></div>';
   }).join('');
 }
 
@@ -256,11 +247,9 @@ function renderFilteredTables() {
         <td class="p-2.5 border border-slate-200 text-xs font-bold text-slate-600">${SecurityUtils.escapeHtml(t.subject || 'عام')}</td>
         <td class="p-2.5 border border-slate-200 text-center font-extrabold text-sky-700">${t.daysSet.size}</td>
         <td class="p-2.5 border border-slate-200 text-center font-extrabold text-teal-700">${t.hours} س</td>
-        <td class="p-2.5 border border-slate-200 text-center font-bold text-amber-700">${t.standbyDates.length}</td>
         <td class="p-2.5 border border-slate-200">
           <div class="flex flex-wrap gap-1.5">
             ${sortedSlots.map(s => `<span class="text-xs bg-slate-100 border border-slate-200 px-2 py-1 rounded-lg">${s.day} ${s.date} (${s.start}): <strong>${SecurityUtils.escapeHtml(s.subject)}</strong> — [لجنة رقم ${SecurityUtils.escapeHtml(String(s.committeeNum))} (${examClassCodeMarkup(s.grade, s.committeeNum)})] (${s.hours} س)</span>`).join('')}
-            ${t.standbyDates.map(d => `<span class="text-xs bg-amber-50 border border-amber-200 text-amber-900 px-2 py-1 rounded-lg">🛡️ احتياط: ${d}</span>`).join('')}
           </div>
         </td>
         <td class="p-2.5 border border-slate-200 text-center">
