@@ -380,9 +380,10 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
-  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(5);
+  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(6);
   await expect(page.locator('[data-official-print-kind="hours"]').locator("xpath=../..")).toContainText("كشف رصد ساعات المراقبة الفعلية للمعلمين");
   await expect(page.locator('[data-official-print-kind="summary"]').locator("xpath=../..")).toContainText("ملخص جدول الاختبارات واللجان");
+  await expect(page.locator('[data-official-print-kind="comprehensive"]').locator("xpath=../..")).toContainText("الكشف الشامل للجان والمراقبين (9–12)");
 });
 
 test("read-only final-exams viewer opens the same print center without write access", async ({ page }) => {
@@ -398,6 +399,7 @@ test("read-only final-exams viewer opens the same print center without write acc
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await expect(page.locator('[data-official-print-kind="hours"]')).toBeVisible();
   await expect(page.locator('[data-official-print-kind="summary"]')).toBeVisible();
+  await expect(page.locator('[data-official-print-kind="comprehensive"]')).toBeVisible();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
@@ -439,7 +441,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       }
     },
     teachers: {
-      omani: [teacher("official-print-1", "معلم اختبار أول", "عماني"), teacher("official-print-2", "معلم اختبار ثانٍ", "عماني"), teacher("official-print-5", "معلم احتياط", "عماني")],
+      omani: [teacher("official-print-1", "معلم اختبار أول", "عماني"), teacher("official-print-2", "معلم اختبار ثانٍ", "عماني"), teacher("official-print-5", "معلم احتياط", "عماني"), teacher("official-print-6", "معلم مراقب دور فعلي", "عماني")],
       expat: [
         teacher("official-print-3", "معلم اختبار ثالث", "وافد"),
         teacher("official-print-4", "معلم اختبار رابع", "وافد"),
@@ -447,6 +449,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         { ...teacher("official-print-12-second", "معلم ثاني عشر مساعد", "وافد"), grade12Only: true }
       ]
     },
+    floorMonitorAssignments: [
+      { date: "2026/12/20", periodId: "1", teacherId: "official-print-6" }
+    ],
     monitorCountByStageDate: {
       "grade9|2026/12/20": 1,
       "grade11|2026/12/20": 1,
@@ -507,7 +512,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const summaryModel = ExamOfficialPrintCenter.summaryModel();
     const summary = ExamOfficialPrintCenter.summaryHtml();
     const printDocuments = {};
-    ["timetable", "matrix", "signature", "hours", "summary"].forEach(kind => {
+    ["timetable", "matrix", "signature", "hours", "comprehensive", "summary"].forEach(kind => {
       const opened = ExamOfficialPrintCenter.previewOfficial(kind);
       const frame = document.querySelector("#official-print-preview-dialog iframe");
       const html = frame?.getAttribute("srcdoc") || "";
@@ -555,6 +560,14 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursShowsActualDuration: hours.includes("01:30") && hours.includes("02:00"),
       hoursShowsGrade12Combined: hours.includes("معلم ثاني عشر حصري"),
       hoursShowsUniqueDates: hours.includes("أيام المراقبة (تواريخ فريدة)"),
+      comprehensiveShowsCore: printDocuments.comprehensive.includes("الصفوف 9–11"),
+      comprehensiveShowsGrade12: printDocuments.comprehensive.includes("الصف الثاني عشر — مسار مستقل") &&
+        printDocuments.comprehensive.includes("معلم ثاني عشر حصري"),
+      comprehensiveShowsReserve: printDocuments.comprehensive.includes("معلم احتياط") &&
+        printDocuments.comprehensive.includes("reserve-table"),
+      comprehensiveShowsFloorMonitor: printDocuments.comprehensive.includes("معلم مراقب دور فعلي") &&
+        printDocuments.comprehensive.includes("مراقبو الدور — تكليف مستقل عن الاحتياط"),
+      comprehensivePageNumbering: printDocuments.comprehensive.includes("صفحة 1 من"),
       hoursNoStandardReference: !hours.includes("مرجع الاحتساب القياسي"),
       summaryRowCount: summaryModel.length,
       summaryHasExactMathTracks: summary.includes("الرياضيات المتقدمة") && summary.includes("الرياضيات الأساسية"),
@@ -566,8 +579,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       printDocuments
     };
   });
-  // Render the five official preview documents through Chromium's actual A4
-  // print pipeline. The fixture is mocked by openExam; no school data is read or written.
+  // Render the five separate operational documents plus the independent comprehensive report
+  // through Chromium's actual A4 print pipeline. All school API traffic is mocked by openExam.
   const printOutput = path.join(REPO_ROOT, "test-results", "exam-control-visual-check");
   fs.mkdirSync(printOutput, { recursive: true });
   for (const [kind, html] of Object.entries(result.printDocuments)) {
@@ -594,7 +607,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     expect(fs.statSync(imagePath).size).toBeGreaterThan(1000);
     await renderPage.close();
   }
-  expect(Object.keys(result.printDocuments).sort()).toEqual(["hours", "matrix", "signature", "summary", "timetable"]);
+  expect(Object.keys(result.printDocuments).sort()).toEqual(["comprehensive", "hours", "matrix", "signature", "summary", "timetable"]);
 
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
@@ -632,6 +645,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursShowsGrade12Combined).toBe(true);
   expect(result.hoursShowsUniqueDates).toBe(true);
   expect(result.hoursNoStandardReference).toBe(true);
+  expect(result.comprehensiveShowsCore).toBe(true);
+  expect(result.comprehensiveShowsGrade12).toBe(true);
+  expect(result.comprehensiveShowsReserve).toBe(true);
+  expect(result.comprehensiveShowsFloorMonitor).toBe(true);
+  expect(result.comprehensivePageNumbering).toBe(true);
   expect(result.summaryRowCount).toBe(4);
   expect(result.summaryHasExactMathTracks).toBe(true);
   expect(result.summaryHasActualCommitteeCount).toBe(true);
