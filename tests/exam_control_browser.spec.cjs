@@ -2515,107 +2515,28 @@ function buildAllocationPolicyPayload() {
   };
 }
 
-test("Print Center date modes, comprehensive daily PDF, monitor lists and WhatsApp use assigned data only", async ({ page }) => {
+test("official Print Center exposes five official documents and separate Grade 12 action", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
-  const calls = await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  const savesBeforePrint = calls.filter(call => call.action === "save_state").length;
-  await page.evaluate(() => {
-    window.print = () => { window.__printCount = (window.__printCount || 0) + 1; };
-    window.open = url => { window.__openedWhatsAppUrl = String(url); return null; };
-  });
-
+  await page.evaluate(() => { window.__officialPrintCalls = 0; window.print = () => { window.__officialPrintCalls += 1; }; });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
-  await expect(page.locator('[data-print-date-mode="today"]')).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("#print-center-range")).toBeHidden();
-
-  // Today: the monitor output is detailed by class, exam, committee and both assigned teachers.
-  await page.locator('[data-print-action="monitors"]').click();
-  await expect(page.locator("#print-area")).toContainText("المراقبون ليوم الأحد");
-  await expect(page.locator("#print-area")).toContainText("9/1");
-  await expect(page.locator("#print-area")).toContainText("لجنة رقم 1");
-  await expect(page.locator("#print-area")).toContainText("المعلم الأول للاختبار");
-  await expect(page.locator("#print-area")).toContainText("المعلم الثاني للاختبار");
-
-  // Tomorrow: the monitor list contains names only, never committee or class details.
-  await page.locator("#btn-print-menu").click();
-  await page.locator('[data-print-date-mode="tomorrow"]').click();
-  await expect(page.locator('[data-print-date-mode="tomorrow"]')).toHaveAttribute("aria-pressed", "true");
-  await page.locator('[data-print-action="monitors"]').click();
-  await expect(page.locator("#print-area")).toContainText("المراقبون ليوم الاثنين");
-  // The expanded synthetic roster intentionally distributes the next day's names
-  // across the pool; assert the actual assigned names rather than the first two roster entries.
-  await expect(page.locator("#print-area")).toContainText("معلم اختبار 57");
-  await expect(page.locator("#print-area")).toContainText("معلم اختبار 86");
-  await expect(page.locator("#print-area")).not.toContainText("لجنة رقم");
-  await expect(page.locator("#print-area")).not.toContainText("9/1");
-
-  // The report module owns the pure WhatsApp text formatter; the page owns access checks and share action.
-  await expect.poll(() => page.evaluate(() => typeof buildMonitorWhatsAppMessage)).toBe("function");
-  // WhatsApp shares the same selected day and only unique assigned monitor names.
-  await page.locator("#btn-print-menu").click();
-  await page.locator('[data-print-date-mode="tomorrow"]').click();
-  await page.locator('[data-print-action="whatsapp"]').click();
-  const waUrl = await page.evaluate(() => window.__openedWhatsAppUrl);
-  expect(waUrl).toContain("https://wa.me/?text=");
-  const message = decodeURIComponent(waUrl.split("?text=")[1]);
-  expect(message).toContain("المراقبون ليوم غدا");
-  expect(message).toContain("الفترة الأولى");
-  expect(message).toContain("تاريخ (21\\12\\2026)");
-  expect(message).not.toContain("احتياط");
-  expect(message).toContain("معلم اختبار 57");
-  expect(message).not.toContain("لجنة رقم");
-
-  // The duplicate signing-only action is removed; the comprehensive sheet is the sole daily PDF.
-  await expect(page.locator('[data-print-action="daily-signature"]')).toHaveCount(0);
-  await expect(page.locator('[data-print-action="daily-comprehensive"]')).toHaveCount(1);
-  await page.locator('[data-print-date-mode="range"]').click();
-  await expect(page.locator("#print-center-range")).toBeVisible();
-  await page.locator("#print-center-date-from").fill("2026-12-20");
-  await page.locator("#print-center-date-to").fill("2026-12-21");
-
-  // The comprehensive sheet keeps the scheduled grade sections distinct and includes both dates.
-  // The Print Center remains open after WhatsApp sharing, so reuse the selected range.
-  await page.locator('[data-print-action="daily-comprehensive"]').click();
-  const comprehensiveHtml = await page.locator("#print-area").innerHTML();
-  const comprehensiveText = await page.locator("#print-area").innerText();
-  expect(comprehensiveText).toContain("الكشف اليومي الشامل للمراقبة");
-  expect(comprehensiveText).toContain("لجان الصف التاسع");
-  expect(comprehensiveText).toContain("لجان الصف العاشر");
-  expect(comprehensiveText).toContain("لجان الصف الحادي عشر");
-  expect(comprehensiveText).toContain("9/1");
-  expect(comprehensiveText).toContain("10/1");
-  expect(comprehensiveText).toContain("11/1");
-  expect((comprehensiveHtml.match(/daily-grade-divider/g) || []).length).toBeGreaterThanOrEqual(6);
-  expect(comprehensiveHtml).toContain("daily-signature-cell");
-
-  // No-exam and invalid-range errors must stay visible above the open Print Center.
-  await page.locator("#btn-print-menu").click();
-  await expect(page.locator("#modal-print-center")).toBeVisible();
-  await page.locator('[data-print-date-mode="range"]').click();
-  await page.locator("#print-center-date-from").fill("2026-12-25");
-  await page.locator("#print-center-date-to").fill("2026-12-25");
-  await page.locator('[data-print-action="daily-comprehensive"]').click();
-  await expect(page.locator("#modal-print-center")).toBeVisible();
-  await expect(page.locator("#toast-container")).toContainText("لا توجد لجان أو تكليفات في التاريخ المحدد.");
-  await expect(page.locator("#toast-container > div").last()).toBeVisible();
-  const layerOrder = await page.evaluate(() => ({
-    toast: Number(getComputedStyle(document.querySelector("#toast-container")).zIndex),
-    dialog: Number(getComputedStyle(document.querySelector("#modal-print-center")).zIndex)
-  }));
-  expect(layerOrder.toast).toBeGreaterThan(layerOrder.dialog);
-
-  await page.locator("#print-center-date-from").fill("2026-12-23");
-  await page.locator("#print-center-date-to").fill("2026-12-22");
-  await page.locator('[data-print-action="daily-comprehensive"]').click();
-  await expect(page.locator("#modal-print-center")).toBeVisible();
-  await expect(page.locator("#toast-container")).toContainText("حدد اليوم أو غداً أو فترة زمنية صحيحة.");
-
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforePrint);
+  await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
+  await expect(page.locator("[data-official-grade12-print]")).toBeVisible();
+  for (const kind of ["timetable", "matrix", "signature", "hours", "summary"]) {
+    await expect(page.locator("[data-official-print-kind=" + JSON.stringify(kind) + "]")).toBeVisible();
+  }
+  await expect(page.locator("[data-print-action]")).toHaveCount(0);
+  await expect(page.locator("[data-print-mode]")).toHaveCount(0);
+  await expect(page.locator("#print-center-date-modes")).toHaveCount(0);
+  await page.locator("#official-print-date-mode").selectOption("range");
+  await page.locator("#official-print-date-from").fill("2026-12-20");
+  await page.locator("#official-print-date-to").fill("2026-12-21");
+  await page.locator("[data-official-print-kind=matrix]").click();
+  await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(1);
+  await expect(page.locator("#official-exam-print-root")).toContainText("كشف توزيع المراقبين");
 });
-
-
 
 test("general synchronized PDF reports export all teachers and only grades 9–11 from one fresh snapshot", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
@@ -2636,7 +2557,7 @@ test("general synchronized PDF reports export all teachers and only grades 9–1
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#exam-general-reports-export")).toBeVisible();
-  await expect(page.locator('[data-print-mode="grade12"]')).toBeVisible();
+  await expect(page.locator("[data-official-grade12-print]")).toBeVisible();
   await expect(page.locator("[data-exam-general-export='monitors']")).toBeVisible();
   await expect(page.locator("[data-exam-general-export='committees']")).toBeVisible();
 
@@ -7864,7 +7785,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v113'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v114'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
