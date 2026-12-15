@@ -46,8 +46,8 @@
     );
   }
 
-  function standbyPeriods(date, dayRecords) {
-    const plan = activeProposal()?.standbyPlan || state.coreStandbyPlan || {};
+  function standbyPeriods(date, dayRecords, planOverride = null) {
+    const plan = planOverride || activeProposal()?.standbyPlan || state.coreStandbyPlan || {};
     return getStandbyPeriodGroups(dayRecords).map(group => {
       const saved = plan.byPeriod?.[group.key];
       return {
@@ -238,7 +238,11 @@
   function renderStandby(date, list) {
     const panel = byId('edm-standby-summary');
     if (!panel) return;
-    const periods = standbyPeriods(date, list);
+    // Standby is a whole-school pool: include Grade 12 periods alongside
+    // Grades 9–11 even though the committee editor itself remains core-only.
+    const allDayRecords = getActiveCommittees().filter(item => dayKey(item.date) === dayKey(date));
+    const activeStandbyPlan = activeProposal()?.standbyPlan || state.standbyPlan || state.coreStandbyPlan || {};
+    const periods = standbyPeriods(date, allDayRecords.length ? allDayRecords : list, activeStandbyPlan);
     if (!periods.length) {
       panel.innerHTML = '<p class="edm-muted">لا توجد فترات احتياط لهذا التاريخ.</p>';
       return;
@@ -267,8 +271,7 @@
             item.subject ? '<small>' + esc(item.subject) + '</small>' : '') + '</span></label>';
       }).join('');
       const names = selected.map(item => esc(item.name)).join('، ');
-      const plan = activeProposal()?.standbyPlan || state.coreStandbyPlan || {};
-      const issue = (plan.shortages || []).some(item =>
+      const issue = (activeStandbyPlan.shortages || []).some(item =>
         dayKey(item.date) === date && item.periodId === period.periodId);
       const required = Number(period.requiredStandby || Math.min(4, Math.ceil(period.committees.length / 7)));
       return '<div class="edm-standby-period" data-edm-standby-period="' + esc(period.key) + '">' +
@@ -454,7 +457,7 @@
     }
     if (saving || activeProposal()) return false;
     const dateValue = dayKey(date);
-    const dayRecords = orderedRecords(dateValue, records());
+    const dayRecords = getActiveCommittees().filter(item => dayKey(item.date) === dateValue);
     const group = getStandbyPeriodGroups(dayRecords).find(item => String(item.key) === String(periodKey));
     if (!group) {
       setStatus('تعذر العثور على فترة الاحتياط في الجدول الحالي. حدّث اليوم ثم أعد المحاولة.', 'bad');
@@ -467,7 +470,7 @@
       renderDetails(activeDate);
       return false;
     }
-    const plan = state.coreStandbyPlan || {};
+    const plan = state.standbyPlan || state.coreStandbyPlan || {};
     const savedPeriod = plan.byPeriod?.[group.key] || {};
     const allowed = new Set([
       ...(savedPeriod.teachers || []).map(item => String(item.id)),
