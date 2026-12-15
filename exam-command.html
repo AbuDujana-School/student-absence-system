@@ -1599,9 +1599,16 @@
         const existingFloorKeys = new Set(state.floorMonitorAssignments.map(item =>
           [String(item.date || '').replace(/-/g, '/'), String(item.periodId || ''), String(item.teacherId || '')].join('|')
         ));
-        const existingFloorDays = new Set(state.floorMonitorAssignments.map(item =>
-          [String(item.date || '').replace(/-/g, '/'), String(item.teacherId || '')].join('|')
-        ));
+        const activeFloorPeriods = new Set((Array.isArray(parsed.examSchedule) ? parsed.examSchedule : [])
+          .filter(exam => exam && typeof exam === 'object' && typeof exam.date === 'string')
+          .map(exam => {
+            const periodValue = exam.periodId ?? exam.periodNumber ?? exam.period;
+            return periodValue == null || String(periodValue).trim() === ''
+              ? '' : exam.date.replace(/-/g, '/') + '|' + String(periodValue);
+          }).filter(Boolean));
+        const existingActiveFloorDays = new Set(state.floorMonitorAssignments
+          .filter(item => activeFloorPeriods.has(String(item.date || '').replace(/-/g, '/') + '|' + String(item.periodId || '')))
+          .map(item => [String(item.date || '').replace(/-/g, '/'), String(item.teacherId || '')].join('|')));
         Object.entries(legacyFloorMonitorPins).forEach(([key, ids]) => {
           const splitAt = key.lastIndexOf('|');
           if (splitAt <= 0 || !Array.isArray(ids)) return;
@@ -1612,11 +1619,12 @@
             const teacherId = String(value || '');
             const recordKey = [date, periodId, teacherId].join('|');
             const teacherDayKey = [date, teacherId].join('|');
-            if (!legacyDirectoryIds.has(teacherId) || existingFloorKeys.has(recordKey) ||
-                existingFloorDays.has(teacherDayKey)) return;
+            if (!legacyDirectoryIds.has(teacherId) || existingFloorKeys.has(recordKey)) return;
+            const isActivePeriod = activeFloorPeriods.has(date + '|' + periodId);
+            if (isActivePeriod && existingActiveFloorDays.has(teacherDayKey)) return;
             state.floorMonitorAssignments.push({ date, periodId, teacherId });
             existingFloorKeys.add(recordKey);
-            existingFloorDays.add(teacherDayKey);
+            if (isActivePeriod) existingActiveFloorDays.add(teacherDayKey);
           });
         });
         state.gradingReleasePolicy = {

@@ -8022,6 +8022,60 @@ test("legacy v5 backup import preserves current assignments and distribution tim
   expect(after).toEqual(before);
 });
 
+test("schema v7 backup preserves orphaned floor-monitor records beside one active duty", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const backup = await page.evaluate(() => {
+    const payload = StorageManager.serialize();
+    const exam = (payload.examSchedule || []).find(item => item && item.date &&
+      (item.periodId || item.periodNumber || item.period));
+    if (!exam) throw new Error("The fixture needs at least one active scheduled period.");
+    const date = String(exam.date).slice(0, 10).replace(/-/g, "/");
+    const periodId = String(exam.periodId || exam.periodNumber || exam.period);
+    const teacher = {
+      id: "backup-floor-review-teacher",
+      name: "معلم سجل مراقب دور قديم",
+      nat: "عماني",
+      subject: "أخصائي",
+      excludedDates: []
+    };
+    payload.teachers = { omani: [teacher], expat: [] };
+    payload.assignments = null;
+    payload.floorMonitorAssignments = [
+      { date, periodId: "deleted-period-99", teacherId: teacher.id },
+      { date, periodId, teacherId: teacher.id }
+    ];
+    return { payload, date, periodId };
+  });
+
+  await page.locator("#input-import-json").setInputFiles({
+    name: "orphan-floor-monitor-backup-v7.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(backup.payload))
+  });
+  await expect(page.locator("#toast-container"))
+    .toContainText("تم استيراد النسخة الاحتياطية الكاملة بنجاح!", { timeout: 15000 });
+
+  const restored = await page.evaluate(() => ({
+    assignments: state.floorMonitorAssignments.map(item => ({
+      date: item.date, periodId: item.periodId, teacherId: item.teacherId
+    })),
+    roster: state.teachers.omani.map(item => item.id)
+  }));
+  expect(restored.roster).toContain("backup-floor-review-teacher");
+  expect(restored.assignments).toEqual(expect.arrayContaining([
+    { date: backup.date, periodId: "deleted-period-99", teacherId: "backup-floor-review-teacher" },
+    { date: backup.date, periodId: backup.periodId, teacherId: "backup-floor-review-teacher" }
+  ]));
+
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-floor-monitor-orphans-global"))
+    .toContainText("معلم سجل مراقب دور قديم");
+  await expect(page.locator("#edm-floor-monitor-orphans-global"))
+    .toContainText("deleted-period-99");
+});
+
 test("malformed nested backup collections are rejected before changing exam state", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });

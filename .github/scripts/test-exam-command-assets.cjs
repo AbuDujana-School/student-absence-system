@@ -563,9 +563,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v234['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v235['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v131['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v132['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -773,8 +773,11 @@ assert.ok(html.includes('const activePeriods = new Set();') &&
   html.includes('if (isActivePeriod) seenActiveTeacherDays.add(teacherDay);'),
   'Backup restore must allow an orphaned record beside one active duty, while rejecting multiple active duties on the same date');
 assert.ok(html.includes('Preserve removed-period records for review.') &&
-  html.includes('Legacy manual pins are migrated even when their old period is no'),
-  'Backup restore and legacy migration must preserve orphaned floor-monitor assignments for manager review');
+  html.includes('Legacy manual pins are migrated even when their old period is no') &&
+  html.includes('const existingActiveFloorDays = new Set(state.floorMonitorAssignments') &&
+  html.includes('if (isActivePeriod && existingActiveFloorDays.has(teacherDayKey)) return;') &&
+  html.includes('if (isActivePeriod) existingActiveFloorDays.add(teacherDayKey);'),
+  'Backup restore and legacy migration must preserve orphaned records without allowing them to suppress an active legacy duty');
 assert.doesNotMatch(examControlIntegration, /createHomePrintCenterButton|ensureHomePrintCenterButton|examControlHomePrintCenter|openExamControl\(['"]viewer['"]\s*,\s*true\)/,
   'The main dashboard must not inject a standalone print-center shortcut');
 assert.ok(examControlIntegration.includes("const HOME_CARD_ID = 'examControlDashboardCard'") &&
