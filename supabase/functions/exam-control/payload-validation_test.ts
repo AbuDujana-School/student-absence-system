@@ -160,3 +160,46 @@ Deno.test("rejects extra fields in explicit no-release decisions", () => {
   };
   assert(!validExamPayload(payload), "A no-release choice must not carry a hidden date.");
 });
+
+
+Deno.test("accepts independent floor-monitor assignments for registered teachers", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.teachers.omani = [{ id: "floor-teacher-1", name: "مراقب الدور" }];
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: "floor-teacher-1",
+  }];
+  assert(validExamPayload(payload), "A floor-monitor assignment must be stored separately when it references a teacher in the directory.");
+});
+
+Deno.test("rejects invalid floor-monitor teachers, dates, periods and duplicate assignments", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.teachers.expat = [{ id: "floor-teacher-1", name: "مراقب الدور" }];
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: "unknown-teacher",
+  }];
+  assert(!validExamPayload(payload), "A floor-monitor assignment cannot reference a teacher outside the directory.");
+
+  payload.floorMonitorAssignments = [{
+    date: "2026/02/31",
+    periodId: "1",
+    teacherId: "floor-teacher-1",
+  }];
+  assert(!validExamPayload(payload), "A floor-monitor assignment must use a real calendar date.");
+
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: " ",
+    teacherId: "floor-teacher-1",
+  }];
+  assert(!validExamPayload(payload), "A floor-monitor assignment must identify a period.");
+
+  payload.floorMonitorAssignments = [
+    { date: "2026/12/20", periodId: "1", teacherId: "floor-teacher-1" },
+    { date: "2026/12/20", periodId: "1", teacherId: "floor-teacher-1" },
+  ];
+  assert(!validExamPayload(payload), "The same teacher must not be duplicated for the same floor-monitor period.");
+});
