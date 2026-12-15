@@ -254,6 +254,13 @@ assert.ok(html.includes('data-row-name='), 'Imported teacher names must be edita
 assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be reviewable');
 assert.ok(html.includes("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];"), 'Every retained teacher must enter the workload fairness pool, including provisionally unclassified names');
 assert.ok(html.includes('function computeDailyStaffRequirement(committees)'), 'Staffing needs must be derived from all active committees and distinct stages in each period');
+assert.ok(
+  html.includes('const actualExamDates = [...new Map((state.examSchedule || [])') &&
+  html.includes("t.excludedDates = [...new Set(Array.from(document.querySelectorAll('[data-exc-date]:checked'))") &&
+  html.includes("actualDates.has(date)"),
+  'Teacher exceptions must be selected and saved only against actual scheduled exam dates, not a fabricated/static date list'
+);
+
 assert.ok(!rules.includes('requiredStandby') && !rules.includes('buildStandbyPlan'), 'Daily staffing requirements must contain committee seats only, with no reserve quota or allocator');
 assert.ok(
   distributionManager.includes("['grade9', 'grade10', 'grade11', 'grade12']") &&
