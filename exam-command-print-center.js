@@ -399,6 +399,7 @@
   function matrixModel(dateFilter) {
     var records = activeRecords(dateFilter);
     var maps = mapsForRoster(false), assignments = assignmentMap(), dates = uniqueDates(records);
+    var doublePeriodDates = new Set(dates.filter(function(date) { return hasTwoExplicitGrade11Periods(date,records); }));
     var duties = new Map();
     var rosterByKey = new Map();
     teacherRoster(false).forEach(function (teacher) {
@@ -439,9 +440,11 @@
         duty.seenUids.add(committee.uid);
         if (committee.stageId === 'grade9') duty.grade9 = true;
         if (committee.stageId === 'grade10') duty.grade10 = true;
-        if (committee.stageId === 'grade11') duty.grade11.add(periodLabel(periodNumber(Object.assign({},committee,{
-          periodId:val(committee.periodId || saved.periodId || saved.periodNumber || saved.period)
-        }))) || 'مراقبة');
+        if (committee.stageId === 'grade11') {
+          var periodRecord = Object.assign({},committee,{periodId:val(committee.periodId || saved.periodId || saved.periodNumber || saved.period)});
+          var period = periodNumber(periodRecord);
+          duty.grade11.add(doublePeriodDates.has(committee.date) && (period === 1 || period === 2) ? 'x' + period : 'x');
+        }
         if (committee.stageId === 'grade12') duty.grade12 = true;
         var gradeNumber = ({grade9:'9',grade10:'10',grade11:'11',grade12:'12'})[committee.stageId] || '';
         var committeeNumber = val(committee.committeeNum);
@@ -475,7 +478,7 @@
     var roster = Array.from(rosterByKey.values()).sort(function(a,b) {
       return Number(a.order || 0)-Number(b.order || 0) || a.name.localeCompare(b.name,'ar');
     });
-    return {roster:roster,dates:dates,duties:duties,records:records};
+    return {roster:roster,dates:dates,duties:duties,records:records,doublePeriodDates:doublePeriodDates};
   }
 
   function matrixHtml(dateFilter) {
