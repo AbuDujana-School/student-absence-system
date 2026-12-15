@@ -1372,6 +1372,145 @@ test("manual monitor assignment remains savable and printable when reserve cover
   await page.locator("[data-official-print-kind=matrix]").click();
   await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(2);
 });
+test("floor monitor assignments persist separately, preserve core seats, and appear in official print models", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const seeded = await page.evaluate(() => {
+    const committees = getActiveCommittees();
+    const roster = getCoreDistributionTeacherRoster([
+      ...(state.teachers?.omani || []),
+      ...(state.teachers?.expat || [])
+    ]);
+    if (committees.length !== 2 || roster.length < 5) {
+      return { committees: committees.length, teachers: roster.length };
+    }
+    const toRecord = teacher => ({
+      id: teacher.id,
+      name: teacher.name,
+      nat: teacher.nat,
+      subject: teacher.subject,
+      directoryGroup: teacher.directoryGroup,
+      directoryGroupLabel: teacher.directoryGroupLabel,
+      classificationNeedsReview: teacher.classificationNeedsReview,
+      nationalityNeedsReview: teacher.nationalityNeedsReview
+    });
+    state.assignments = committees.map((committee, index) => ({
+      ...committee,
+      inv1: toRecord(roster[index * 2]),
+      inv2: toRecord(roster[index * 2 + 1])
+    }));
+    state.floorMonitorAssignments = [];
+    state.distributionDirty = false;
+    state.dirtyReason = "";
+    state.distributionVersion = 12;
+    state.lastDistributedAt = "2026-12-15 09:00";
+    recomputeDerivedState();
+    const used = new Set(state.assignments.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean));
+    const spare = roster.find(teacher => !used.has(String(teacher.id)));
+    return {
+      committees: state.assignments.length,
+      requiredSeats: state.assignments.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0),
+      assignedSeats: state.assignments.reduce((sum, committee) =>
+        sum + Number(!!committee.inv1) + Number(!!committee.inv2), 0),
+      validationOk: state.lastValidation?.ok === true,
+      distributionVersion: state.distributionVersion,
+      assignmentSignature: state.assignments.map(item =>
+        [item.uid, item.inv1?.id || null, item.inv2?.id || null]
+      ),
+      spare: spare ? { id: spare.id, name: spare.name } : null
+    };
+  });
+  expect(seeded).toMatchObject({
+    committees: 2,
+    requiredSeats: 4,
+    assignedSeats: 4,
+    validationOk: true,
+    distributionVersion: 12
+  });
+  expect(seeded.spare?.id).toBeTruthy();
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+  await expect(page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")).toBeVisible();
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
+    .selectOption(String(seeded.spare.id));
+
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBe(savesBefore + 1);
+  await expect(page.locator("#edm-save-status")).toContainText(
+    "تم حفظ تكليف مراقب الدور في النسخة السحابية", { timeout: 15000 }
+  );
+
+  const after = await page.evaluate(() => {
+    const assignment = state.floorMonitorAssignments.find(item =>
+      item.date === "2026/12/20" && item.periodId === "1"
+    );
+    const matrix = ExamOfficialPrintCenter.matrixModel(["2026/12/20"]);
+    const matrixDuty = assignment
+      ? [...matrix.duties.entries()].find(([key, duty]) =>
+          key.endsWith("|2026/12/20") && duty.floorMonitor === true &&
+          matrix.roster.some(person => person.key === key.slice(0, key.lastIndexOf("|")) &&
+            String(person.id) === String(assignment.teacherId))
+        )
+      : null;
+    const signature = ExamOfficialPrintCenter.signatureModel("2026/12/20", "core");
+    const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
+      .find(item => String(item.id) === String(assignment?.teacherId));
+    const payload = StorageManager.serialize();
+    return {
+      assignment: assignment || null,
+      requiredSeats: state.assignments.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0),
+      assignedSeats: state.assignments.reduce((sum, committee) =>
+        sum + Number(!!committee.inv1) + Number(!!committee.inv2), 0),
+      distributionVersion: state.distributionVersion,
+      distributionDirty: state.distributionDirty,
+      assignmentSignature: state.assignments.map(item =>
+        [item.uid, item.inv1?.id || null, item.inv2?.id || null]
+      ),
+      printMatrixMarksFloorDuty: !!matrixDuty,
+      printSignatureContainsFloorTeacher: signature.floorMonitors.some(item =>
+        String(item.name) === String(teacher?.name)
+      ),
+      schemaVersion: payload.schemaVersion,
+      serializedFloorAssignment: payload.floorMonitorAssignments?.find(item =>
+        item.date === "2026/12/20" && String(item.teacherId) === String(assignment?.teacherId)
+      ) || null
+    };
+  });
+
+  expect(after.assignment).toMatchObject({
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: seeded.spare.id
+  });
+  expect(after.requiredSeats).toBe(seeded.requiredSeats);
+  expect(after.assignedSeats).toBe(seeded.assignedSeats);
+  expect(after.assignmentSignature).toEqual(seeded.assignmentSignature);
+  expect(after.distributionVersion).toBe(seeded.distributionVersion);
+  expect(after.distributionDirty).toBe(false);
+  expect(after.printMatrixMarksFloorDuty).toBe(true);
+  expect(after.printSignatureContainsFloorTeacher).toBe(true);
+  expect(after.schemaVersion).toBe(7);
+  expect(after.serializedFloorAssignment).toMatchObject({
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: seeded.spare.id
+  });
+
+  const cloudPayload = calls.filter(call => call.action === "save_state")
+    .at(-1)?.payload;
+  expect(cloudPayload?.floorMonitorAssignments).toContainEqual({
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: seeded.spare.id
+  });
+});
+
 test("unauthorized teacher is rejected before the exam state is requested", async ({ page }) => {
   const calls = await openExam(page, { role: "teacher", accessStatus: 403 });
 
