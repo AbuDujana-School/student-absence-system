@@ -21,7 +21,7 @@ const AllocationEngine = {
   },
   *runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode) {
     // A teacher ID is the identity key throughout allocation, reporting and
-    // reserve eligibility. Collapse duplicate directory rows before computing
+    // replacement eligibility. Collapse duplicate directory rows before computing
     // capacity or fairness so a repeated ID cannot inflate the roster denominator.
     const rosterById = new Map();
     (Array.isArray(allTeachers) ? allTeachers : []).forEach(teacher => {
