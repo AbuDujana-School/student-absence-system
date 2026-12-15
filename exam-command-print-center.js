@@ -395,7 +395,7 @@
     var model = matrixModel(dateFilter);
     var teacherPages = [], dayPages = [];
     for (var ti=0;ti<model.roster.length;ti+=10) teacherPages.push(model.roster.slice(ti,ti+10));
-    if (model.dates.length) dayPages.push(model.dates);
+    for (var di=0;di<model.dates.length;di+=5) dayPages.push(model.dates.slice(di,di+5));
     if (!teacherPages.length) teacherPages.push([]);
     if (!dayPages.length) dayPages.push([]);
     var totalPages = teacherPages.length * dayPages.length;
@@ -429,14 +429,15 @@
         var rangeLabel = datePage.length
           ? displayDate(datePage[0]) + ' — ' + displayDate(datePage[datePage.length-1])
           : 'لا توجد تواريخ مسجلة';
-        output.push('<section class="om-page"><header class="om-header"><div><h1>كشف توزيع المراقبين والاحتياط</h1><strong>' +
-          esc(SCHOOL) + '</strong><p>' + esc(termLabel()) + '</p></div><div class="om-meta"><span>عدد المعلمين: ' +
-          model.roster.length + '</span><span>المعلمون في الصفحة: ' +
-          (teacherPage.length ? (model.roster.indexOf(teacherPage[0])+1) + '–' +
-            (model.roster.indexOf(teacherPage[teacherPage.length-1])+1) : '0') +
-          '</span><span>الفترة الفعلية: ' + esc(rangeLabel) + '</span><span>أيام هذه الصفحة: ' +
-          datePage.length + '</span><span>صفحة ' + pageNumber + ' من ' + totalPages +
-          '</span></div></header><div class="om-legend"><span>(x) مراقبة أساسية</span>' +
+        output.push('<section class="om-page">' + officialHeaderHtml(
+          'كشف توزيع المراقبين والاحتياط',
+          termLabel(),
+          'إدارة الكنترول والاختبارات<br>الفترة: ' + esc(rangeLabel) + '<br>تاريخ الطباعة: ' + esc(printDateToday())
+        ) + '<div class="om-page-meta">عدد المعلمين: ' + model.roster.length +
+          ' | صفحة المعلمين ' + (teacherPage.length ? (model.roster.indexOf(teacherPage[0])+1) + '–' +
+          (model.roster.indexOf(teacherPage[teacherPage.length-1])+1) : '0') +
+          ' | أيام هذه الصفحة: ' + datePage.length + ' | صفحة ' + pageNumber + ' من ' + totalPages +
+          '</div><div class="om-legend"><span>(x) مراقبة أساسية</span>' +
           '<span>(x1) الحادي عشر - الفترة الأولى</span><span>(x2) الحادي عشر - الفترة الثانية</span><span>احتياط</span></div>' +
           '<table class="om-table"><thead><tr><th class="teacher-index-head" rowspan="2">م</th><th class="teacher-head" rowspan="2">اسم المعلم</th>' +
           dayHeaders + '</tr><tr>' + subHeaders + '</tr></thead><tbody>' + rows +
@@ -666,7 +667,7 @@
       for (var i=0;i<model.roster.length;i+=12) pages.push(model.roster.slice(i,i+12));
       return pages.map(function (pageRows,pageIndex) {
         var headers = model.dates.map(function (date) {
-          var first = activeRecords().find(function (item) { return item.date === date; });
+          var first = activeRecords(dateFilter).find(function (item) { return item.date === date; });
           return '<th class="oh-day-head"><span>' + esc(dayName(date,first && first.day)) +
             '</span><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></th>';
         }).join('');
@@ -700,12 +701,13 @@
 
         var range = model.dates.length
           ? displayDate(model.dates[0]) + ' — ' + displayDate(model.dates[model.dates.length-1]) : '';
-        return '<section class="oh-page"><header class="oh-header"><div><h1>' + esc(title) +
-          '</h1><strong>' + esc(SCHOOL) + '</strong><p>' + esc(termLabel()) +
-          '</p></div><div class="oh-meta"><span>عدد المعلمين في سجل النظام: ' + teacherCount +
-          '</span><span>الفترة الفعلية: ' + esc(range) + '</span><span>عدد التواريخ: ' +
-          model.dates.length + '</span><span>صفحة ' + (pageIndex+1) + ' من ' + pages.length +
-          '</span></div></header><table class="oh-table"><thead><tr><th class="oh-teacher-head">اسم المعلم</th>' +
+        return '<section class="oh-page">' + officialHeaderHtml(
+          title,termLabel(),
+          'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())
+        ) + '<div class="oh-page-meta">عدد المعلمين في سجل النظام: ' + teacherCount +
+          ' | الفترة: ' + esc(range) + ' | عدد الأيام: ' + model.dates.length +
+          ' | الصفحة ' + (pageIndex+1) + ' من ' + pages.length +
+          '</div><table class="oh-table"><thead><tr><th class="oh-teacher-head">اسم المعلم</th>' +
           headers + '<th class="oh-total-head">إجمالي الساعات</th></tr></thead><tbody>' +
           rows + '</tbody></table><footer class="oh-footer"><span>' + esc(SCHOOL) +
           '</span><span>المصدر: التكليفات الفعلية وأوقات الاختبارات المسجلة في النظام</span></footer></section>';
