@@ -254,14 +254,14 @@ assert.ok(html.includes('data-row-name='), 'Imported teacher names must be edita
 assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be reviewable');
 assert.ok(html.includes("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];"), 'Every retained teacher must enter the workload fairness pool, including provisionally unclassified names');
 assert.ok(html.includes('function computeDailyStaffRequirement(committees)'), 'Staffing needs must be derived from all active committees and distinct stages in each period');
-assert.ok(html.includes('requiredStandby: Math.min(4, Math.max(2, Math.ceil(group.committees.length / 7)))'), 'Every exam period must target at least two standby teachers when staffing allows');
+assert.ok(!rules.includes('requiredStandby') && !rules.includes('buildStandbyPlan'), 'Daily staffing requirements must contain committee seats only, with no reserve quota or allocator');
 const refinementStart = allocation.indexOf('Pass 5 (final 2-Opt-style / Pass 3B local refinement)');
 const refinementEnd = allocation.indexOf('// Final nationality repair', refinementStart);
 const refinementSource = allocation.slice(refinementStart, refinementEnd);
 assert.ok(refinementStart >= 0 && refinementEnd > refinementStart &&
   !/standbyEligibleByPeriod|minimumStandbyToPreserve|standbyCountByPeriod/.test(refinementSource),
   'Final fairness refinement must optimize core committee seats without making optional reserve coverage a required seat');
-assert.ok(html.includes('const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>') && html.includes('Number(item.minimumTeachers ?? item.requiredSeats ?? 0)') && html.includes('Reserve targets are intentionally excluded from the hard roster check.') && !html.includes('Number(item.committeeCount || 0) * 2'), 'The hard roster check must use the saved seat policy and exclude the independent standby quota');
+assert.ok(html.includes('const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>') && html.includes('Number(item.minimumTeachers ?? item.requiredSeats ?? 0)') && !html.includes('Number(item.committeeCount || 0) * 2'), 'The hard roster check must use committee monitor seats only');
 assert.ok(html.includes('Coverage pass: if the roster is smaller than the available monitor slots'), 'Every retained teacher must receive a first assignment when enough committee slots exist');
 assert.ok(html.includes('if (unassignedCount) notices.push(unassignedCount + \' معلم لم يحصل على تكليف مراقبة بعد\')') && html.includes('reviewNote.textContent = notices.length ? notices.join'), 'Unassigned retained teachers must remain visible as a review notice rather than being silently omitted');
 assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)") &&
@@ -277,11 +277,7 @@ assert.ok(html.includes('const eligibleCandidates = roster.filter(t =>') &&
   html.includes('oppositeCandidates.map(t => t.name).join(\'، \')') &&
   !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Nationality diagnostics must use the same ordinary/fallback candidate pool as allocation and remain non-blocking');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
-assert.ok(html.includes("const standbyRank = (a,b) =>") &&
-  html.includes("(Number(a.standbyDates?.length || 0) - Number(b.standbyDates?.length || 0))") &&
-  html.includes("(Number(a.standbyPeriods?.length || 0) - Number(b.standbyPeriods?.length || 0))") &&
-  html.includes("(Number(a.hours) || 0) - (Number(b.hours) || 0)"),
-  'Daily standby must rotate teachers fairly, favoring fewer prior standby days and lower monitoring load');
+assert.ok(!html.includes('standbyRank') && !allocation.includes('standby'), 'Committee fairness must not rank or reserve standby teachers');
 assert.ok(html.includes("function buildGrade12RebalancePlan(grade12Committee, requiredSeats)") &&
   html.includes("const coreHours:") === false &&
   html.includes("coreHours: Number(coreStat.hours || 0)") &&
@@ -292,11 +288,10 @@ assert.ok(html.includes("function buildGrade12RebalancePlan(grade12Committee, re
   'Paid Grade 12 must go to the highest core workloads only after backfilling core seats without increasing their hours or unique monitoring days');
 assert.ok(html.includes("if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade))") &&
   html.includes("if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date))") &&
-  html.includes("isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date)") &&
   html.includes("!hasFloorDutyOnPaidDate(replacementId, grade12Committee.date)") &&
   html.includes("hasFloorDutyOnPaidDate(teacher.id, grade12Committee.date)") &&
   html.includes("if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>"),
-  'Manual replacement eligibility must use the shared school directory and respect whole-day Grade 12 reservation, fixed reserve pins and the one-paid-duty limit');
+  'Manual replacement eligibility must use the shared school directory and respect whole-day Grade 12 reservation and the one-paid-duty limit');
 assert.ok(html.includes("isTeacherAssignedToGrade12OnDate(teacher.id, grade12Committee.date)") &&
   html.includes("isTeacherAssignedToGrade12OnDate(teacher.id, c.date)") &&
   html.includes("isTeacherAssignedToAnyGrade12(teacher.id)"),
@@ -310,47 +305,19 @@ assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لج
 assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
 assert.ok(html.includes("if (!validation.ok) return { ok: false, error:"), 'The allocator must reject a result that fails independent validation');
 assert.ok(html.includes('if (reviewCount) notices.push(reviewCount + \' ملاحظة تتطلب تأكيد بيانات الجنسية أو التخصص قبل الطباعة\')') && html.includes('if (unassignedCount) notices.push(unassignedCount + \' معلم لم يحصل على تكليف مراقبة بعد\')'), 'Unconfirmed teacher data and unassigned teachers must remain visible as report review notices');
-assert.ok(html.includes("if (standbyShortages) notices.push(standbyShortages + ' فترة لم يكتمل فيها الاحتياط المطلوب حسب عدد اللجان')"), 'Standby shortages must remain visible as report warnings');
+assert.ok(!html.includes('standbyShortages') && !html.includes('نقص احتياط'), 'No reserve shortage metric may remain in distribution reports');
 assert.ok(html.includes('function getPrintGateResults()') && html.includes('Printing is intentionally unconditional') && html.includes('return [];'), 'No report warning or readiness issue may create a print-blocking gate');
 assert.ok(html.includes('state.gradingReleaseDecisions') && html.includes("decision?.status === 'release'") && html.includes("decision?.status === 'none'") && html.includes("String(decision.date || '')"), 'Correction release must follow an explicit per-exam, per-subject, per-stage administrator date or no-release decision');
 assert.doesNotMatch(html, /const assignedIdx = examDayIdx \+ 1;/, 'Correction release must never be auto-assigned to the next exam day');
-assert.ok(html.includes("const aSlack = a.eligible.length - a.pinnedIds.length - aSlots") &&
-  html.includes("const candidates = eligible.filter(t =>") &&
-  html.includes("const usedStandbyByDate = new Map()") &&
-  html.includes("usedStandbyByDate.set(date, new Set(usedStandby))") &&
-  html.includes("new Set(usedStandbyByDate.get(date) || [])") &&
-  html.includes("!usedStandby.has(String(t.id)) &&") &&
-   html.includes("!chosen.some(item => String(item.id) === String(t.id)) &&") &&
-   html.includes("pinnedOwnerByTeacher.get(String(t.id)) === group.key") &&
-   html.includes("additionalUsed.has(String(t.id))") &&
-  html.includes("return teachesExamA - teachesExamB || standbyRank(a,b);") &&
-  html.includes("periodState.suggestedTeachers = candidates") &&
-  !html.includes("candidates.slice(0, remaining).forEach(t => assign(t))"),
-  'Standby candidates must prefer tested-subject teachers, rotate fairly, and remain unique across the day');
+assert.ok(!html.includes('usedStandbyByDate') && !html.includes('standbyRank') && !html.includes('buildStandbyPlan'), 'No automatic standby candidate pool or assignment algorithm may remain');
 
-assert.ok(distributionManager.includes('async function saveStandbyManualAssignment') &&
-  distributionManager.includes('data-edm-standby-save') &&
-  distributionManager.includes('data-edm-standby-teacher') &&
-  distributionManager.includes('state.standbyManualByPeriod = { ...(state.standbyManualByPeriod || {}), [group.key]: ids }'),
-  'Standby must be selected explicitly by the administrator and stored in the existing manual pins map');
-assert.ok(distributionManager.includes('recomputeDerivedState();') &&
-  distributionManager.includes('const dayRecords = getActiveCommittees()') &&
-  distributionManager.includes('await persistDutyEditAtomically(snapshot)') &&
-  html.includes('function restoreDutyEditSnapshot(snapshot)'),
-  'Manual standby selection must revalidate current duty conflicts and use atomic persistence with rollback');
-assert.ok(distributionManager.includes('examCloudAccess?.isGeneralAdmin === true') &&
-  distributionManager.includes('otherPeriodPins.has(id)') &&
-  distributionManager.includes('!allowed.has(id) || !rosterById.has(id)'),
-  'Only the general administrator may select eligible directory teachers and no teacher may be pinned in multiple periods on one day');
-assert.ok(distributionManager.includes('لا يُعيّن النظام الاحتياط تلقائياً') &&
-  distributionManager.includes('ولا يدخل المرشح في مقاعد مراقبي اللجان'),
-  'Standby recommendations must remain separate from committee monitor seats');
-assert.ok(distributionManager.includes('async function saveStandbyManualAssignment') &&
-  distributionManager.includes('data-edm-standby-save') &&
-  distributionManager.includes('captureDutyEditSnapshot()') &&
-  distributionManager.includes('await persistDutyEditAtomically(snapshot)') &&
-  distributionManager.includes('standbyManualByPeriod'),
-  'Standby selection must be administrator-controlled and persisted atomically');
+
+
+assert.ok(distributionManager.includes('floorMonitorAssignments') &&
+  distributionManager.includes('data-edm-floor-monitor') &&
+  distributionManager.includes('مراقبو الدور') &&
+  !distributionManager.includes('saveStandbyManualAssignment'),
+  'Floor monitors must be selected manually and persisted only through the independent floor-monitor assignment records');
 assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
 assert.ok(["groupId: 'science-physics'","groupId: 'science-chemistry'","groupId: 'science-biology'","groupId: 'science-unclassified'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'specialists'","groupId: 'career'","groupId: 'science-lab-tech'"].every(value => html.includes(value)), 'School science specialties, life-skills, specialists, career guidance and technical staff must be classified');
@@ -384,10 +351,8 @@ assert.match(html, /async function applyDateOnlyScheduleChange\(/,
   'Date-only edits must use a dedicated transfer path without re-running the allocator');
 assert.match(html, /const savedByUid = new Map\(previousAssignments\.map\(item => \[item\.uid, item\]\)\)/,
   'Previously assigned monitors must be carried by stable committee UID when a date moves');
-assert.match(html, /const oldPeriodGroups = getStandbyPeriodGroups\(previousCommittees\)/,
-  'Manually selected standby teachers must move with their actual committee period');
-assert.match(html, /getStandbyPeriodGroups\(nextCommittees\)/,
-  'The new period group must be recalculated from the moved committee schedule');
+assert.match(html, /const oldPeriodGroups = getExamPeriodGroups\\(previousCommittees\\)/, 'Date-only transfers must resolve the original exam period');
+assert.match(html, /migratedFloorAssignments[\\s\\S]*?state\\.floorMonitorAssignments = migratedFloorAssignments/, 'Manual floor-monitor assignments must move with a date-only schedule change');
 assert.match(html, /isMonitorSeatPinned\(cLow, lowRole\)/,
   'Ordinary allocation must continue preserving the exact manually pinned monitor seat');
 assert.match(html, /isMonitorSeatPinned\(cHigh, highRole\)/,
