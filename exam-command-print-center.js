@@ -852,6 +852,58 @@
     return true;
   }
 
+  function previewOfficial(kind,date) {
+    if (kind === 'signature' && !dateParts(date)) {
+      notify('اختر تاريخاً فعلياً من جدول الاختبارات.'); return false;
+    }
+    var access = accessGate(kind);
+    if (!access.ok) { notify(access.message); return false; }
+    var html = '';
+    if (kind === 'timetable') html = timetableHtml();
+    else if (kind === 'matrix') html = matrixHtml();
+    else if (kind === 'hours') html = hoursHtml();
+    else if (kind === 'summary') html = summaryHtml();
+    else if (kind === 'signature') {
+      if (!checkPrintAllowed('daily-comprehensive',[date])) return false;
+      html = signatureHtml(date);
+    }
+    if (!html) {
+      notify('لا توجد سجلات فعلية مناسبة لهذا المستند في التاريخ أو الجدول المحدد.');
+      return false;
+    }
+    var previous = document.getElementById('official-print-preview-dialog');
+    if (previous) previous.remove();
+    var landscape = ['matrix','hours','summary'].includes(kind);
+    var pageWidth = landscape ? '297mm' : '210mm';
+    var pageHeight = landscape ? '210mm' : '297mm';
+    var margin = kind === 'matrix' ? '3mm' : (landscape ? '4mm' : '8mm');
+    var dialog = document.createElement('div');
+    dialog.id = 'official-print-preview-dialog';
+    dialog.setAttribute('role','dialog');
+    dialog.setAttribute('aria-modal','true');
+    dialog.setAttribute('aria-label','المعاينة البصرية للمستند الرسمي');
+    dialog.style.cssText = 'position:fixed;inset:0;z-index:20000;background:rgba(15,23,42,.88);display:flex;flex-direction:column;padding:12px;gap:8px;';
+    var toolbar = document.createElement('div');
+    toolbar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#fff;font:700 14px Arial,sans-serif;';
+    toolbar.innerHTML = '<strong>معاينة بصرية قبل الطباعة — ' + esc(({timetable:'جداول الاختبار للجان',matrix:'كشف توزيع المراقبين والاحتياط',signature:'كشف التوقيع على المراقبة',hours:'كشف ساعات المراقبة للمراقبين',summary:'ملخص جدول الاختبارات واللجان'}[kind] || 'المستند')) + '</strong><span style="display:flex;gap:8px"><button type="button" data-preview-print style="border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;background:#fff;color:#111;font-weight:800">طباعة / حفظ PDF</button><button type="button" data-preview-close style="border:1px solid #94a3b8;border-radius:8px;padding:8px 14px;background:#334155;color:#fff;font-weight:800">إغلاق المعاينة</button></span>';
+    var frame = document.createElement('iframe');
+    frame.title = 'معاينة المستند الرسمي قبل الطباعة';
+    frame.style.cssText = 'width:100%;flex:1;min-height:0;border:0;border-radius:8px;background:#d1d5db;';
+    var pageRules = '@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
+    var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#d1d5db!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;padding:9mm!important;margin:10px auto!important;background:#fff!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;overflow:visible!important;}}';
+    frame.srcdoc = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" dir="rtl">'+html+'</main></body></html>';
+    toolbar.querySelector('[data-preview-close]').addEventListener('click',function(){dialog.remove();});
+    toolbar.querySelector('[data-preview-print]').addEventListener('click',function(){
+      try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+      catch (_) { notify('تعذر فتح نافذة الطباعة من المعاينة.'); }
+    });
+    dialog.appendChild(toolbar);
+    dialog.appendChild(frame);
+    dialog.addEventListener('click',function(event){if(event.target===dialog)dialog.remove();});
+    document.body.appendChild(dialog);
+    return true;
+  }
+
   function printOfficial(kind,date) {
     if (printing) return false;
     if (kind === 'signature' && !dateParts(date)) { notify('اختر تاريخاً فعلياً من جدول الاختبارات.'); return false; }
@@ -967,20 +1019,22 @@
       section.innerHTML = '<div><h3 class="text-sm font-black text-slate-900">المستندات الرسمية للاختبارات النهائية</h3>'+
         '<p class="mt-1 text-xs text-slate-600">تُستخرج مباشرة من إدارة جدول الاختبارات وسجل التوزيع والاحتياط المحفوظ.</p></div>'+
         '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">'+
-        '<button type="button" data-official-print-kind="timetable" class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">أولاً: طباعة جداول الاختبار للجان</strong><small>اليوم والتاريخ والصف واللجان والمادة والوقت</small></button>'+
-        '<button type="button" data-official-print-kind="matrix" class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">ثانياً: كشف توزيع المراقبين والاحتياط</strong><small>مصفوفة الأيام والصفوف وعلامات x₁ وx₂</small></button>'+
+        '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">أولاً: طباعة جداول الاختبار للجان</strong><small>اليوم والتاريخ والصف واللجان والمادة والوقت</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="timetable" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="timetable" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>'+
+        '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">ثانياً: كشف توزيع المراقبين والاحتياط</strong><small>مصفوفة الأيام والصفوف وعلامات x₁ وx₂</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="matrix" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="matrix" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>'+
         '<div class="rounded-xl border border-slate-300 bg-slate-50 p-3"><strong class="block text-sm text-slate-900">ثالثاً: كشف التوقيع على المراقبة</strong>'+
         '<label for="official-print-signature-date" class="block mt-2 text-xs font-bold text-slate-700">اليوم والتاريخ</label>'+
         '<select id="official-print-signature-date" class="w-full mt-1 rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">اختر تاريخاً</option></select>'+
-        '<button type="button" data-official-print-kind="signature" class="w-full mt-2 rounded-xl bg-slate-800 p-2.5 text-sm font-bold text-white">طباعة كشف التوقيع على المراقبة</button></div>'+
-        '<button type="button" data-official-print-kind="hours" class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">رابعاً: كشف ساعات المراقبة للمراقبين</strong><small>اللجان ومدد الاختبار الفعلية وإجمالي ساعات المعلم</small></button>'+
-        '<button type="button" data-official-print-kind="summary" class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">خامساً: ملخص جدول الاختبارات واللجان حسب الصفوف والفترات</strong><small>المواد والشعب والفترات والتوقيت وأرقام اللجان</small></button></div>';
+        '<div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="signature" class="flex-1 rounded-lg border border-slate-400 p-2.5 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="signature" class="flex-1 rounded-xl bg-slate-800 p-2.5 text-sm font-bold text-white">طباعة</button></div></div>'+
+        '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">رابعاً: كشف ساعات المراقبة للمراقبين</strong><small>اللجان ومدد الاختبار الفعلية وإجمالي ساعات المعلم</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="hours" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="hours" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>'+
+        '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">خامساً: ملخص جدول الاختبارات واللجان حسب الصفوف والفترات</strong><small>المواد والشعب والفترات والتوقيت وأرقام اللجان</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="summary" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="summary" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div></div>';
       host.insertBefore(section,host.children[1]||null);
       section.addEventListener('click',function (event) {
-        var button=event.target.closest('[data-official-print-kind]');
-        if (!button) return;
-        printOfficial(button.getAttribute('data-official-print-kind'),
-          document.getElementById('official-print-signature-date')?.value||'');
+        var target=event.target.closest('[data-official-preview-kind],[data-official-print-kind]');
+        if (!target) return;
+        var kind=target.getAttribute('data-official-preview-kind')||target.getAttribute('data-official-print-kind');
+        var date=document.getElementById('official-print-signature-date')?.value||'';
+        if (target.hasAttribute('data-official-preview-kind')) previewOfficial(kind,date);
+        else printOfficial(kind,date);
       });
     }
     var viewerActions = document.querySelector('#exam-viewer-root .exam-viewer-header .flex.flex-wrap.items-center.gap-2');
@@ -1059,7 +1113,7 @@
     timetableModel:timetableModel, timetableHtml:timetableHtml, matrixModel:matrixModel,
     matrixHtml:matrixHtml, signatureModel:signatureModel, signatureHtml:signatureHtml,
     hoursModel:hoursModel, hoursHtml:hoursHtml, summaryModel:summaryModel, summaryHtml:summaryHtml,
-    printOfficial:printOfficial, refreshDateOptions:refreshDateOptions
+    printOfficial:printOfficial, previewOfficial:previewOfficial, refreshDateOptions:refreshDateOptions
   };
   if (root.document) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',initialize,{once:true});
