@@ -867,7 +867,9 @@
       var actualCount = 0;
       dates.forEach(function (date) {
         var duty = duties.get(personKey(teacher) + '|' + date);
-        if (!duty || !duty.entries.length) return;
+        if (!duty || (!duty.entries.length && !duty.floorMonitor)) return;
+        // Count a floor-only assignment as a unique supervision day, but keep
+        // its committee-hour contribution at zero.
         actualCount++;
         totalMinutes += duty.totalMinutes;
         coreMinutes += duty.coreMinutes || 0;
@@ -931,7 +933,7 @@
           var duties = model.dates.map(function (date) {
             return model.duties.get(personKey(teacher) + '|' + date);
           }).filter(Boolean);
-          var actual = duties.filter(function (duty) { return duty.entries.length > 0; });
+          var actual = duties.filter(function (duty) { return duty.entries.length > 0 || duty.floorMonitor; });
           var unknownCore = actual.some(function (duty) { return duty.hasUnknownCoreDuration; });
           var unknownGrade12 = actual.some(function (duty) { return duty.hasUnknownGrade12Duration; });
           var unknown = unknownCore || unknownGrade12;
