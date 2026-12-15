@@ -978,66 +978,17 @@ const ConstraintValidator = {
     return Array.isArray(teacherObj.excludedDates) && teacherObj.excludedDates.includes(date);
   },
   createFloorMonitorConflictChecker(scheduleRecords) {
-    const records = Array.isArray(scheduleRecords)
-      ? scheduleRecords
-      : (typeof getActiveCommittees === 'function' ? getActiveCommittees() : []);
-    const periodRanges = new Map();
-    const dateKey = value => String(value || '').slice(0, 10).replace(/-/g, '/');
-    const periodId = record => String(
-      record?.periodId ?? record?.periodNumber ?? record?.period ?? ''
-    ).trim();
-    const rangeFor = record => {
-      const start = record?.startMin != null
-        ? Number(record.startMin)
-        : (typeof scheduleTimeMinutes === 'function' ? scheduleTimeMinutes(record?.start) : NaN);
-      const end = record?.endMin != null
-        ? Number(record.endMin)
-        : (typeof scheduleTimeMinutes === 'function' ? scheduleTimeMinutes(record?.end) : NaN);
-      return Number.isFinite(start) && Number.isFinite(end) && end > start
-        ? { start, end }
-        : null;
-    };
-    records.forEach(record => {
-      const date = dateKey(record?.date);
-      const id = periodId(record);
-      const range = rangeFor(record);
-      if (!date || !id || !range) return;
-      const key = date + '|' + id;
-      if (!periodRanges.has(key)) periodRanges.set(key, []);
-      const ranges = periodRanges.get(key);
-      if (!ranges.some(item => item.start === range.start && item.end === range.end)) ranges.push(range);
-    });
-
-    const floorDutiesByTeacherDate = new Map();
+    // A floor-monitor assignment consumes the teacher's whole exam date.
+    const floorDutiesByTeacherDate = new Set();
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(item => {
       const id = String(item?.teacherId || '');
-      const date = dateKey(item?.date);
-      const period = String(item?.periodId || '').trim();
-      if (!id || !date || !period) return;
-      const key = id + '|' + date;
-      if (!floorDutiesByTeacherDate.has(key)) floorDutiesByTeacherDate.set(key, []);
-      floorDutiesByTeacherDate.get(key).push({
-        periodId: period,
-        ranges: periodRanges.get(date + '|' + period) || []
-      });
+      const date = String(item?.date || '').slice(0, 10).replace(/-/g, '/');
+      if (id && date) floorDutiesByTeacherDate.add(id + '|' + date);
     });
-
     return function (teacherObj, committee) {
       const id = String(teacherObj?.id || '');
-      const date = dateKey(committee?.date);
-      if (!id || !date) return false;
-      const duties = floorDutiesByTeacherDate.get(id + '|' + date);
-      if (!duties?.length) return false;
-      const candidatePeriod = periodId(committee);
-      const candidateRange = rangeFor(committee);
-      return duties.some(duty => {
-        if (candidatePeriod && duty.periodId === candidatePeriod) return true;
-        // Fail closed when persisted floor duty timing cannot be reconstructed.
-        if (!candidateRange || !duty.ranges.length) return true;
-        return duty.ranges.some(range =>
-          candidateRange.start < range.end && range.start < candidateRange.end
-        );
-      });
+      const date = String(committee?.date || '').slice(0, 10).replace(/-/g, '/');
+      return !!id && !!date && floorDutiesByTeacherDate.has(id + '|' + date);
     };
   },
   isFloorMonitorConflict(teacherObj, committee) {
