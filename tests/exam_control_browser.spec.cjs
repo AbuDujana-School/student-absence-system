@@ -1292,11 +1292,21 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     if (spare) {
       state.floorMonitorAssignments = [{
         date: "2026/12/20",
+        periodId: "99",
+        teacherId: String(spare.id)
+      }];
+    }
+    const stalePeriodConflict = spare && floorCommittee
+      ? ConstraintValidator.createFloorMonitorConflictChecker(committees)(spare, floorCommittee)
+      : false;
+    if (spare) {
+      state.floorMonitorAssignments = [{
+        date: "2026/12/20",
         periodId: "1",
         teacherId: String(spare.id)
       }];
     }
-    const floorChecker = ConstraintValidator.createFloorMonitorConflictChecker();
+    const floorChecker = ConstraintValidator.createFloorMonitorConflictChecker(committees);
     const floorConflict = spare && floorCommittee ? floorChecker(spare, floorCommittee) : false;
     const differentPeriodConflict = spare && floorCommittee
       ? floorChecker(spare, { ...floorCommittee, periodId: "2", periodNumber: "2", startMin: 660, endMin: 750 })
@@ -1307,6 +1317,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
       floorGroupStartMin: floorGroup ? floorGroup.startMin : null,
       floorGroupEndMin: floorGroup ? floorGroup.endMin : null,
       floorConflict,
+      stalePeriodConflict,
       differentPeriodConflict,
       requiredSeats: state.assignments.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0),
       assignedSeats: state.assignments.reduce((sum, committee) =>
@@ -1330,6 +1341,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(seeded.floorGroupStartMin).toEqual(expect.any(Number));
   expect(seeded.floorGroupEndMin).toBeGreaterThan(seeded.floorGroupStartMin);
   expect(seeded.floorConflict).toBe(true);
+  expect(seeded.stalePeriodConflict).toBe(false);
   expect(seeded.differentPeriodConflict).toBe(true);
 
   await page.locator("#btn-run-algo").click();
