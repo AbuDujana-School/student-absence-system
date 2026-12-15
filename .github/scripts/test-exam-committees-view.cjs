@@ -506,23 +506,27 @@ assert.match(html, /const showTodayTimers = !examViewerSearchQuery\.trim\(\)/,
   'Today timers must not clutter a teacher/subject search result');
 
 
-assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade9"\] h3\{color:#0D9488/,
+assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-stage="grade9"\] h3,[\s\S]*?color:#1D4ED8/,
   'Grade 9 home-card titles must use the sapphire brand tone in the light theme');
-assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade10"\] h3\{color:#2563EB/,
+assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-stage="grade10"\] h3,[\s\S]*?color:#047857/,
   'Grade 10 home-card titles must use the emerald brand tone in the light theme');
 assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-stage="grade11"\] h3,[\s\S]*?color:#92400E/,
   'Grade 11 home-card titles must use the bronze brand tone in the light theme');
 assert.match(html, /#tab-home \.stage-card\[data-stage="grade12"\]/,
   'Grade 12 must have a dedicated visual tone on the home card');
+assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-stage="grade12"\] h3,[\s\S]*?color:#0B192C/,
+  'Grade 12 must use navy and gold rather than the default blue identity');
+assert.match(html, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage="grade12"\],[\s\S]*?linear-gradient\(145deg,#0B192C/,
+  'Grade 12 dark home card must use navy with gold accents');
 
 
 assert.match(html, /body\.theme-light:not\(\.exam-committees-viewer\)\{[\s\S]*?linear-gradient\(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%\)!important/,
   'The actual light-mode app canvas must use the requested three-color gradient after all legacy overrides');
 assert.match(html, /html\.exam-committees-viewer body\.theme-light\{[\s\S]*?linear-gradient\(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%\)!important/,
   'The committee viewer light theme must use the same requested canvas gradient');
-assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade9"\][\s\S]*?linear-gradient\(145deg,#134E4A/,
+assert.match(html, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage="grade9"\],[\s\S]*?linear-gradient\(145deg,#1E40AF/,
   'Grade 9 dark home card must use the sapphire brand palette');
-assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade10"\][\s\S]*?linear-gradient\(145deg,#1E3A8A/,
+assert.match(html, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage="grade10"\],[\s\S]*?linear-gradient\(145deg,#065F46/,
   'Grade 10 dark home card must use the emerald brand palette');
 assert.match(html, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage="grade11"\],[\s\S]*?linear-gradient\(145deg,#78350F/,
   'Grade 11 dark home card must use the bronze brand palette');
