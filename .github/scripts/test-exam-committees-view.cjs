@@ -316,7 +316,8 @@ assert.ok(html.includes("const aSlack = a.eligible.length - a.pinnedIds.length -
    html.includes("pinnedOwnerByTeacher.get(String(t.id)) === group.key") &&
    html.includes("additionalUsed.has(String(t.id))") &&
   html.includes("return teachesExamA - teachesExamB || standbyRank(a,b);") &&
-  html.includes("candidates.slice(0, remaining).forEach(t => assign(t))"),
+  html.includes("periodState.suggestedTeachers = candidates") &&
+  !html.includes("candidates.slice(0, remaining).forEach(t => assign(t))"),
   'Standby candidates must prefer tested-subject teachers, rotate fairly, and remain unique across the day');
 assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
