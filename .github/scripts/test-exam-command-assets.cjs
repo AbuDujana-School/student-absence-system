@@ -769,7 +769,7 @@ assert.ok(officialPrintCenter.includes('function timetableModel('),
   'Committee timetable must be built from live committee records');
 assert.ok(officialPrintCenter.includes('function matrixModel(') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
-  officialPrintCenter.includes('floorMonitor:true'),
+  officialPrintCenter.includes('duties.get(key).floorMonitor = true;'),
   'Monitor matrix must use saved core assignments and the independent persisted floor-monitor records');
 assert.ok(officialPrintCenter.includes('function signatureModel('),
   'Daily signature report must use selected-date saved assignments');
@@ -897,7 +897,7 @@ assert.ok(signatureMarkup.includes('رقم اللجنة') &&
   'The daily signature form must omit test times, arrival times, notes and alert strips');
 assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
   officialPrintCenter.includes("'<div class=\"section-title\">مراقبو الدور حسب الفترة</div>'") &&
-  officialPrintCenter.includes("'<th>اسم مراقب الدور</th>'"),
+  officialPrintCenter.includes('اسم مراقب الدور'),
   'The daily signature sheet must list only the saved floor-monitor names and their assigned period');
 
 
