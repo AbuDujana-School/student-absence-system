@@ -771,8 +771,10 @@ assert.ok(officialPrintCenter.includes('function matrixModel(') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
   officialPrintCenter.includes('duties.get(key).floorMonitor = true;'),
   'Monitor matrix must use saved core assignments and the independent persisted floor-monitor records');
-assert.ok(officialPrintCenter.includes('function signatureModel('),
-  'Daily signature report must use selected-date saved assignments');
+assert.ok(officialPrintCenter.includes('function signatureModel(') &&
+  officialPrintCenter.includes('getRequiredMonitorCount(x)') &&
+  officialPrintCenter.includes("'غير مطلوب'"),
+  'Daily signature report must show غير مطلوب rather than an incomplete second seat for one-monitor committees');
 assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
   'Daily signature report must retain the existing print approval gate');
 assert.ok(officialPrintCenter.includes(".header-right{width:30%;font-size:9.5pt;line-height:1.3;white-space:nowrap;}") &&
@@ -940,7 +942,7 @@ const demoAssignments = [
   { uid:'print-g10_c7',inv1:demoTeachers[0],inv2:demoTeachers[2] },
   { uid:'print-g11-p1_c15',inv1:demoTeachers[1],inv2:demoTeachers[2] },
   { uid:'print-g11-p2_c16',inv1:demoTeachers[1],inv2:demoTeachers[2] },
-  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:demoTeachers[1] }
+  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:null }
 ];
 const demoState = {
   examStages:demoStages,
@@ -974,6 +976,9 @@ const printSandbox = {
     if(record.periodId==='1') return 'الفترة الأولى';
     if(record.periodId==='2') return 'الفترة الثانية';
     return 'الفترة '+record.start+'–'+record.end;
+  },
+  getRequiredMonitorCount(record){
+    return record.uid === 'print-g11-single_c17' ? 1 : 2;
   },
   examClassCode(grade,committeeNum){
     if(grade==='حادي عشر') return '11/'+String(Number(committeeNum)-14);
@@ -1011,6 +1016,9 @@ assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
   'The actual duty model must sum both committee durations in minutes');
 assert.ok(printApi.hoursHtml([printDate1]).includes('04:00'),
   'The hours report must print the exact 04:00 total for the teacher with three saved duties');
+const singleSeatSignatureHtml = printApi.signatureHtml([printDate2]);
+assert.ok(singleSeatSignatureHtml.includes('غير مطلوب'),
+  'A single-monitor committee must print غير مطلوب instead of implying that a second monitor is missing');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
 assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
   daySignatureHtml.includes('معلم مراقب دور فعلي') &&
