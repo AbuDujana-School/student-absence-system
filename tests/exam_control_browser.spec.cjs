@@ -1322,6 +1322,63 @@ test("one or two available reserve teachers are accepted with an explicit shorta
   ]);
 });
 
+test("Grade 12 directory teachers remain eligible for core standby unless actually assigned Grade 12 that day", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const teacher = {
+      id: "grade12-only-standby-candidate",
+      name: "معلم الثاني عشر المشترك",
+      nat: "وافد",
+      subject: "أخصائي",
+      grade12Only: true,
+      stageIds: ["grade12"],
+      excludedDates: [],
+      standbyDates: [],
+      standbyPeriods: [],
+      hours: 0,
+      daysSet: new Set()
+    };
+    const committee = {
+      uid: "core-standby-committee",
+      date: "2026/12/20",
+      periodId: "1",
+      stageId: "grade9",
+      grade: "تاسع",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      committeeNum: 1,
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"],
+      inv1: null,
+      inv2: null
+    };
+    state.assignments = [];
+    state.grade12DedicatedTeacherIds = [teacher.id];
+    state.standbyManualByPeriod = {};
+    const eligiblePlan = buildStandbyPlan([committee], [{ ...teacher, daysSet: new Set() }], {});
+    const eligible = eligiblePlan.byPeriod["2026/12/20|1"]?.additionalTeachers
+      ?.some(item => String(item.id) === teacher.id) === true;
+
+    state.assignments = [{
+      uid: "actual-grade12-duty",
+      date: "2026/12/20",
+      stageId: "grade12",
+      grade: "ثاني عشر",
+      inv1: { id: teacher.id },
+      inv2: null
+    }];
+    const sameDayPlan = buildStandbyPlan([committee], [{ ...teacher, daysSet: new Set() }], {});
+    const blockedSameDay = !(sameDayPlan.byPeriod["2026/12/20|1"]?.additionalTeachers || [])
+      .some(item => String(item.id) === teacher.id);
+    return { eligible, blockedSameDay };
+  });
+
+  expect(result).toEqual({ eligible: true, blockedSameDay: true });
+});
+
 test("manual monitor assignment remains savable and printable when reserve coverage is short", async ({ page }) => {
   const teachers = Array.from({ length: 17 }, (_, index) => ({
     id: "manual-reserve-teacher-" + (index + 1),
