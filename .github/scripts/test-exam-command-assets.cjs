@@ -519,10 +519,10 @@ assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>/,
   'Manual committee locks must remain the sole monitor-seat pinning mechanism');
 assert.match(allocation, /if \(lock\?\.inv1Id\) assignSlot\(tById\[lock\.inv1Id\], committee, 1\)/,
   'A manually selected first monitor must remain assigned');
-assert.match(allocation, /if \(lock\?\.inv2Id\) assignSlot\(tById\[lock\.inv2Id\], committee, 2\)/,
-  'A manually selected second monitor must remain assigned');
-assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\| !c\.inv2\)/,
-  'A partial manual lock must leave the unselected committee seat available to the allocator');
+assert.match(allocation, /if \(lock\?\.inv2Id && getRequiredMonitorCount\(committee\) === 2\) assignSlot\(tById\[lock\.inv2Id\], committee, 2\)/,
+  'A manually selected second monitor must remain assigned when the committee is configured for two seats');
+assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\| \(getRequiredMonitorCount\(c\) === 2 && !c\.inv2\)\)/,
+  'A partial manual lock must leave every policy-required committee seat available to the allocator');
 assert.match(allocation, /lock\.inv1Id && lock\.inv1Id === lock\.inv2Id/,
   'The allocator must reject assigning the same teacher to both seats of one committee');
 assert.doesNotMatch(allocation, /temporalFrozenDates|isTemporallyFrozen|frozenIds/,
