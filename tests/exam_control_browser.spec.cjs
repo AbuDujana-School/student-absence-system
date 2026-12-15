@@ -6227,6 +6227,42 @@ function buildDutySwapFixture() {
   };
 }
 
+test("dashboard priority queue respects one-monitor committees", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const stateCheck = await page.evaluate(() => {
+    const committee = {
+      uid: "priority-single-seat_c1", stageId: "grade9", grade: "تاسع",
+      date: "2026/12/20", committeeNum: 1, committeeLabel: "لجنة رقم 1",
+      subject: "الرياضيات", inv1: { id: "priority-teacher", name: "المراقب" }, inv2: null
+    };
+    state.monitorCountByStageDate = { "grade9|2026/12/20": 1 };
+    state.assignments = [committee];
+    state.distributionDirty = false;
+    state.lastValidation = { ok: true, violations: [], warnings: [], requiresReview: [] };
+    renderCommandPriorityQueue([committee]);
+    const complete = {
+      count: document.getElementById("cmd-priority-count").textContent,
+      text: document.getElementById("cmd-priority-list").textContent
+    };
+    const emptyCommittee = { ...committee, inv1: null };
+    state.assignments = [emptyCommittee];
+    renderCommandPriorityQueue([emptyCommittee]);
+    return {
+      complete,
+      shortageCount: document.getElementById("cmd-priority-count").textContent,
+      shortageText: document.getElementById("cmd-priority-list").textContent
+    };
+  });
+
+  expect(stateCheck.complete.count).toBe("0 حالة");
+  expect(stateCheck.complete.text).toContain("لا توجد لجان ناقصة");
+  expect(stateCheck.shortageCount).toBe("1 حالة");
+  expect(stateCheck.shortageText).toContain("مقعد المراقبة شاغر");
+  expect(stateCheck.shortageText).toContain("0 من 1 مراقبين");
+});
+
 test("one-monitor policy is applied by stage and date and persisted in schema v7", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
