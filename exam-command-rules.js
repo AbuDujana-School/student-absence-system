@@ -1241,8 +1241,7 @@ const ConstraintValidator = {
               !isCoreTeacherUnavailableOnDate(teacher, date) &&
               !ConstraintValidator.isExcused(teacher, date) &&
               !ConstraintValidator.isSubjectConflict(teacher, committee) &&
-              !ConstraintValidator.isGradingReleaseDay(teacher, date, map) &&
-              !isTeacherPinnedAsStandbyOnDate(teacher.id, date)
+              !ConstraintValidator.isGradingReleaseDay(teacher, date, map)
             )
           );
 
@@ -1453,7 +1452,6 @@ const ConstraintValidator = {
           !isCoreTeacherUnavailableOnDate(t, c.date) &&
           !this.isExcused(t, c.date) && !this.isSubjectConflict(t, c) &&
           !this.isGradingReleaseDay(t, c.date, releaseMap) &&
-          !isTeacherPinnedAsStandbyOnDate(t.id, c.date) &&
           !committees.some(other => other.uid !== c.uid && other.date === c.date &&
             (other.inv1?.id === t.id || other.inv2?.id === t.id))
         );
