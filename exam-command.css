@@ -4354,6 +4354,12 @@ body.theme-light header.exam-command-header.no-print #btn-run-algo span {
   border:1px solid #cbd5e1;background:#f8fafc;color:#19324c;
 }
 #exam-distribution-manager .edm-policy-box>div{min-width:180px;flex:1 1 220px}
+#exam-distribution-manager .edm-pre-exception-link{
+  display:inline-flex;align-items:center;justify-content:center;min-height:36px;
+  padding:8px 13px;border-radius:10px;background:#9f1239;color:#fff;
+  font-size:11px;font-weight:900;cursor:pointer;
+}
+#exam-distribution-manager .edm-pre-exception-link:hover{background:#881337}
 #exam-distribution-manager #edm-pre-distribution-settings{
   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));
   gap:10px;width:100%;flex:1 1 100%;
