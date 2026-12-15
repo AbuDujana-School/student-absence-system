@@ -3902,6 +3902,9 @@
       showToast('تم تصدير ملف Excel (CSV) بنجاح', 'success');
     });
 
+    // Serialize replacement/exchange commits so the atomic rollback path cannot overlap.
+    let dutyEditSaving = false;
+
     // Replacement candidates are drawn from the live teacher directory and
     // revalidated at commit time; the legacy reserve snapshot is not authoritative.
     function openSwapModal(uid, role) {
