@@ -60,13 +60,15 @@
 
   function daySummary(date, all) {
     const list = orderedRecords(date, all || records());
-    const periods = standbyPeriods(date, list);
+    const fullDayRecords = getActiveCommittees().filter(item => dayKey(item.date) === dayKey(date));
+    const proposal = activeProposal();
+    const activeStandbyPlan = proposal?.standbyPlan || state.standbyPlan || state.coreStandbyPlan || {};
+    const periods = standbyPeriods(date, fullDayRecords.length ? fullDayRecords : list, activeStandbyPlan);
     const requiredSeats = list.reduce((total, committee) => total + getRequiredMonitorCount(committee), 0);
     const assignedSeats = list.reduce((n, c) => n + Number(!!c.inv1) + Number(!!c.inv2), 0);
     const requiredStandby = periods.reduce((n, p) => n + Number(p.requiredStandby || Math.min(4, Math.ceil(p.committees.length / 7))), 0);
     const assignedStandby = periods.reduce((n, p) => n + p.teachers.length, 0);
-    const proposal = activeProposal();
-    const activePlan = proposal?.standbyPlan || state.coreStandbyPlan || {};
+    const activePlan = activeStandbyPlan;
     const activeReleaseMap = proposal?.releaseMap || state.coreReleaseMap || {};
     const shortages = (activePlan.shortages || []).filter(item => dayKey(item.date) === date);
     const missingSeats = Math.max(0, requiredSeats - assignedSeats);
