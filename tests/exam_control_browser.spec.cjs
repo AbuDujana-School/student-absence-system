@@ -1349,14 +1349,23 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
   await expect(page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")).toBeVisible();
 
-  await page.evaluate(() => {
+  await page.evaluate(teacherId => {
+    state.floorMonitorAssignments = [{
+      date: "2026/12/20",
+      periodId: "99",
+      teacherId: String(teacherId)
+    }];
     state.distributionDirty = true;
     refreshExamDistributionManager();
-  });
+  }, seeded.spare.id);
+  await expect(page.locator("#edm-floor-monitor-list .edm-floor-monitor-orphans"))
+    .toContainText("تكليفات محفوظة لفترات لم تعد نشطة");
   const floorOptions = await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
     .locator('option:not([value=""])').evaluateAll(options => options.map(option => option.value));
   const coreAssignedIds = seeded.assignmentSignature.flatMap(item => item.slice(1).filter(Boolean));
   expect(floorOptions).toContain(String(seeded.spare.id));
+  await expect(page.locator("#edm-floor-monitor-list .edm-floor-monitor-orphan"))
+    .toContainText("الفترة المحفوظة: 99");
   const suggestionGroups = await page.locator("#edm-floor-monitor-list optgroup").count();
   expect(suggestionGroups).toBe(0);
   expect(floorOptions.length).toBeGreaterThan(0);
@@ -1397,8 +1406,12 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(floorOptions).toEqual(floorEligibility.expectedOrder);
   expect(floorOptions).not.toEqual(expect.arrayContaining(coreAssignedIds));
 
-  // Restore the saved roster state before testing the manual persistence path.
-  await page.evaluate(() => { state.distributionDirty = false; });
+  // Remove only the synthetic obsolete fixture; production code never deletes it silently.
+  await page.evaluate(() => {
+    state.floorMonitorAssignments = [];
+    state.distributionDirty = false;
+    refreshExamDistributionManager();
+  });
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
   await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
