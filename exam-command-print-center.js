@@ -422,7 +422,7 @@
       var dutyKey = key + '|' + date;
       if (!duties.has(dutyKey)) duties.set(dutyKey, {
         assignments:[],seenUids:new Set(),grade9:false,grade10:false,
-        grade11:new Set(),grade12:false,standby:false
+        grade11:new Set(),grade12:false,standby:false,floorMonitor:false
       });
       return duties.get(dutyKey);
     }
@@ -458,28 +458,27 @@
         });
       });
     });
-    dates.forEach(function (date) {
-      ['core','grade12'].forEach(function(scope) {
-        standbyPeriods(date,scope).forEach(function (period) {
-          period.teachers.forEach(function (raw) {
-            var person = resolvePerson(raw,maps);
-            if (!person) return;
-            var duty = ensureDuty(person,date);
-            if (duty) duty.standby = true;
-          });
-        });
-      });
+    // Floor monitors come only from the independent saved floor-monitor
+    // assignment records. Reserve/standby pools are deliberately excluded.
+    (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function (assignment) {
+      var date = dateKey(assignment && assignment.date);
+      if (!dates.includes(date)) return;
+      var person = maps.byId.get(String(assignment.teacherId || ''));
+      if (!person) return;
+      var duty = ensureDuty(person,date);
+      if (duty) duty.floorMonitor = true;
     });
     duties.forEach(function (duty) {
-      // A teacher called from the floor-monitor pool into an actual committee
-      // is reported by the committee assignment for that day, never twice.
-      if (duty.assignments.length) duty.standby = false;
       // Keep every real same-day assignment in the requested grade order:
       // 9, 10, 11, then 12. Committee and period are stable tie-breakers.
       var gradeOrder = {grade9:9,grade10:10,grade11:11,grade12:12};
+      function committeeNumber(value) {
+        var match = String(value || '').match(/^\\s*(\\d+)/);
+        return match ? Number(match[1]) : 0;
+      }
       duty.assignments.sort(function(a,b) {
         return (gradeOrder[a.stageId] || 99) - (gradeOrder[b.stageId] || 99) ||
-          Number(a.committee || 0) - Number(b.committee || 0) ||
+          committeeNumber(a.committee) - committeeNumber(b.committee) ||
           Number(a.periodId || 0) - Number(b.periodId || 0);
       });
     });
@@ -525,10 +524,10 @@
               (item.committee ? '<span class="om-duty-committee">' + esc(item.committee) + '</span>' : '') +
               '</span>';
           }).join('');
-          var monitorHtml = duty.standby
+          var monitorHtml = duty.floorMonitor
             ? '<span class="om-floor-monitor">مراقب الدور</span>' : '';
           var content = assignmentHtml + monitorHtml;
-          return '<td class="om-day-cell' + (duty.standby ? ' om-monitor-cell' : '') +
+          return '<td class="om-day-cell' + (duty.floorMonitor ? ' om-monitor-cell' : '') +
             (duty.assignments && duty.assignments.length ? ' om-assigned-cell' : '') + '">' +
             (content || '<span class="om-empty-cell">-</span>') + '</td>';
         }).join('');
