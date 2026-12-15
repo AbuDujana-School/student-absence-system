@@ -472,8 +472,8 @@ assert.match(reports, /function buildMonitorWhatsAppMessage\(/,
   'The report engine must retain the pure WhatsApp monitor-list formatter');
 assert.doesNotMatch(html, /function buildMonitorWhatsAppMessage\(/,
   'The WhatsApp message formatter must not be duplicated in the main HTML');
-assert.match(html, /function shareMonitorListToWhatsApp\(/,
-  'Permission-gated WhatsApp sharing must remain in the main application');
+assert.doesNotMatch(html, /function shareMonitorListToWhatsApp\(/,
+  'The legacy print-center WhatsApp action must be removed with the old card interface');
 assert.match(reports, /function renderPrintArea\(/,
   'The external report engine must retain the print renderer');
 assert.match(reports, /function renderPrintGateChecklist\(/,
@@ -488,8 +488,9 @@ assert.doesNotMatch(reports, /getPrintGateResults\(\)/,
   'No report presentation helper may call the print-gate calculator without an explicit state snapshot');
 assert.match(html, /function checkPrintAllowed\(\)\s*\{[\s\S]*?return true;/,
   'Print execution must not be blocked by readiness or completeness conditions');
-assert.match(html, /updatePrintCenterSummary\(state, getPrintGateContext\('preview', getSelectedPrintDates\(\)\)\)/,
-  'Every print-center update must receive the canonical state explicitly');
+assert.ok(officialPrintCenter.includes('function refreshDateOptions(') &&
+  officialPrintCenter.includes('function printDatesFromControls('),
+  'The official print center must own the real schedule-date filter instead of the removed legacy date controls');
 assert.doesNotMatch(html, /function renderPrintGateChecklist\(/,
   'Print gate presentation must not be duplicated in main HTML');
 assert.doesNotMatch(html, /function updatePrintCenterSummary\(/,
