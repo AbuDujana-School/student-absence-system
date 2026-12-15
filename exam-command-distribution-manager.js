@@ -1212,6 +1212,30 @@
         setStatus('أزيلت الحماية اليدوية؛ تبقى حماية أي معلم مكلف فعلياً في لجنة للثاني عشر.', 'warn');
       }
     });
+    byId('edm-seat-policy-list')?.addEventListener('change', event => {
+      const select = event.target.closest('select[data-edm-seat-count]');
+      if (!select) return;
+      const stageId = String(select.dataset.edmStageId || '');
+      const date = dayKey(select.dataset.edmDate);
+      const count = Number(select.value);
+      const key = getMonitorSeatPolicyKey(stageId, date);
+      const previous = Number(state.monitorCountByStageDate?.[key]) === 1 ? 1 : 2;
+      const occupiedSecondSeats = (state.assignments || []).filter(item =>
+        String(item.stageId || item.grade || '') === stageId &&
+        dayKey(item.date) === date && !!item.inv2
+      );
+      if (count === 1 && previous !== 1 && occupiedSecondSeats.length) {
+        renderDetails(activeDate);
+        openConfirmModal(
+          'اعتماد لجنة بمراقب واحد',
+          'سيتم تغيير إعداد ' + stageId + ' ليوم ' + date + ' إلى مراقب واحد لكل لجنة. ستُزال ' +
+          occupiedSecondSeats.length + ' تكليفات للمراقب الثاني من هذا اليوم والمرحلة، ويصبح أصحابها متاحين للتوزيع في الأيام الأخرى. هل تعتمد التغيير؟',
+          () => { saveMonitorSeatPolicy(stageId, date, count); }
+        );
+        return;
+      }
+      saveMonitorSeatPolicy(stageId, date, count);
+    });
     byId('edm-date-list')?.addEventListener('click', event => {
       const card = event.target.closest('[data-edm-date]');
       if (card) showDate(card.dataset.edmDate);
