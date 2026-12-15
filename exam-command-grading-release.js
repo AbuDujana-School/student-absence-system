@@ -62,7 +62,7 @@
       return {
         ...metric,
         committeeCount: dayCommittees.length,
-        monitorSeats: dayCommittees.length * 2,
+        monitorSeats: dayCommittees.reduce((total, committee) => total + getRequiredMonitorCount(committee), 0),
         standbyRequired
       };
     });

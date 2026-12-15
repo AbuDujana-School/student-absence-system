@@ -263,8 +263,10 @@ assert.ok(allocation.includes('baseEligibilityByTeacher') &&
   allocation.includes('!isCoreTeacherUnavailableOnDate(teacher, committee.date)') &&
   allocation.includes('teacherServesReleaseStage(teacher, committee.stageId || committee.grade)'),
   'Cached allocation eligibility must preserve stage scope and core unavailability constraints');
-assert.ok(dialogViews.includes("if (!teacherServesReleaseStage(t, c.stageId || c.grade)) issues.push('لا يخدم هذه المرحلة');"),
-  'Swap candidates must not cross teacher stage eligibility');
+assert.ok(html.includes("if (!teacherServesReleaseStage(teacher, committee.stageId || committee.grade)) {") &&
+  html.includes("issues.push('المعلم غير مرتبط بهذه المرحلة.')") &&
+  dialogViews.includes('getMonitorReplacementCandidates(c, role, q)'),
+  'Swap candidates must use the central stage-eligibility validation before enabling replacement');
 assert.ok(cloud.includes('const STUDENT_AFFAIRS_API =') &&
   cloud.includes("action: 'admin_reset_exam_observers', pin"),
   'Observer reset must send the entered password to the authenticated Student Affairs server action');
@@ -515,10 +517,10 @@ assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>/,
   'Manual committee locks must remain the sole monitor-seat pinning mechanism');
 assert.match(allocation, /if \(lock\?\.inv1Id\) assignSlot\(tById\[lock\.inv1Id\], committee, 1\)/,
   'A manually selected first monitor must remain assigned');
-assert.match(allocation, /if \(lock\?\.inv2Id\) assignSlot\(tById\[lock\.inv2Id\], committee, 2\)/,
-  'A manually selected second monitor must remain assigned');
-assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\| !c\.inv2\)/,
-  'A partial manual lock must leave the unselected committee seat available to the allocator');
+assert.match(allocation, /if \(lock\?\.inv2Id && getRequiredMonitorCount\(committee\) === 2\) assignSlot\(tById\[lock\.inv2Id\], committee, 2\)/,
+  'A manually selected second monitor must remain assigned when the committee is configured for two seats');
+assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\| \(getRequiredMonitorCount\(c\) === 2 && !c\.inv2\)\)/,
+  'A partial manual lock must leave every policy-required committee seat available to the allocator');
 assert.match(allocation, /lock\.inv1Id && lock\.inv1Id === lock\.inv2Id/,
   'The allocator must reject assigning the same teacher to both seats of one committee');
 assert.doesNotMatch(allocation, /temporalFrozenDates|isTemporallyFrozen|frozenIds/,
@@ -576,8 +578,6 @@ assert.ok(assetsMatch[1].includes(viewerScriptHref),
   'Service Worker must precache the exact versioned viewer script URL');
 assert.ok(assetsMatch[1].includes(reportsScriptHref),
   'Service Worker must precache the exact versioned reports script URL');
-for (const selector of ['.gc.is-yellow', '.gc.is-gray', '.gc-subj-small', '.cls-code', '.subj-pill', '.inv-name', '.sb-name', '.gmr-footer']) {
-}
 assert.match(officialPrintCenter, /data-official-grade12-print/ ,
   'The paid Grade 12 monitoring report must remain a separate official print section');
 assert.match(officialPrintCenter, /data-official-grade12-print/,
@@ -642,14 +642,18 @@ assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\
   'Only the manually selected monitor seat must remain pinned during allocation');
 assert.doesNotMatch(allocation, /isTemporallyFrozen|temporalFrozenDates|frozenIds/,
   'The allocator must not freeze any committee solely because of its exam date');
-assert.match(allocation, /const minimumStandbyToPreserve = Math\.min\(2, Number\(currentCount\) \|\| 0\)/,
-  'Pass 3B must preserve one reserve only when at least one is actually available');
+const refinementStart = allocation.indexOf('Pass 5 (final 2-Opt-style / Pass 3B local refinement)');
+const refinementEnd = allocation.indexOf('// Final nationality repair', refinementStart);
+const refinementSource = allocation.slice(refinementStart, refinementEnd);
+assert.ok(refinementStart >= 0 && refinementEnd > refinementStart &&
+  !/standbyEligibleByPeriod|minimumStandbyToPreserve|standbyCountByPeriod/.test(refinementSource),
+  'Final fairness refinement must optimize core committee seats without making optional reserve coverage a required seat');
 assert.match(rules, /acceptable: shortages\.every\(item => !\(item\.issues \|\| \[\]\)\.length\)/,
   'A numeric reserve shortage, including zero available, must remain non-blocking while manual reserve conflicts stay invalid');
-assert.match(html, /const minimumDailyMonitorStaff = Math\.max\(0,[\s\S]*?Number\(item\.committeeCount \|\| 0\) \* 2/);
+assert.match(html, /const minimumDailyMonitorStaff = Math\.max\(0,[\s\S]*?Number\(item\.minimumTeachers \?\? item\.requiredSeats \?\? 0\)/);
 assert.doesNotMatch(html, /const minimumDailyStaff = dailyRequirement\.peak/,
   'The automatic distribution precheck must not include the optional reserve target in monitor-seat capacity');
-assert.match(dashboard, /const minimumDailyMonitorStaff = Math\.max\(0,[\s\S]*?Number\(item\.committeeCount \|\| 0\) \* 2/,
+assert.match(dashboard, /const minimumDailyMonitorStaff = Math\.max\(0,[\s\S]*?Number\(item\.minimumTeachers \?\? item\.requiredSeats \?\? 0\)/,
   'The dashboard must distinguish monitor-seat shortages from reserve shortages');
 const releaseDecisionStart = distributionManager.indexOf('async function saveGradingReleaseDecision(');
 const releaseDecisionEnd = distributionManager.indexOf('function renderProposalNotice()', releaseDecisionStart);
@@ -659,8 +663,6 @@ assert.ok(releaseDecisionStart >= 0 && releaseDecisionEnd > releaseDecisionStart
   !releaseDecisionSource.includes('saving = false;') &&
   releaseDecisionSource.includes('await flushExamCloudSave()'),
   'Individual correction-release decisions must let newer local snapshots queue while the cloud writer serializes revisions');
-assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
-  'The removed general reports must not be loaded or precached');
 assert.match(css, /body:not\(\.theme-light\) \.stage-switch-btn\[data-stage="grade10"\][\s\S]*?background:#1E3A8A[\s\S]*?color:#DBEAFE/,
   'Grade switch controls must have a readable blue treatment in dark mode');
 assert.match(css, /body:not\(\.theme-light\) #tab-stage button\[data-grade-tone="grade11"\][\s\S]*?background:#4C1D95[\s\S]*?color:#EDE9FE/,
@@ -724,7 +726,7 @@ assert.ok(officialPrintCenter.includes("var frame = document.createElement('ifra
   'Official PDFs must print from an isolated A4 document so legacy control-room cards and print-area content cannot leak into the output');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
-  officialPrintCenter.includes("'كشف توزيع المراقبين والاحتياط'") &&
+  officialPrintCenter.includes("'كشف توزيع المراقبين ومراقبي الدور'") &&
   officialPrintCenter.includes("'كشف التوقيع على المراقبة'") &&
   officialPrintCenter.includes("'كشف رصد ساعات المراقبة الفعلية للمعلمين'"),
   'Each isolated PDF document must use its own report heading as its suggested filename');
@@ -732,10 +734,14 @@ assert.ok(!/root\\.print\\(\\)/.test(officialPrintCenter),
   'The official print center must never print the full control-room document');
 assert.ok(officialPrintCenter.includes('function timetableModel('),
   'Committee timetable must be built from live committee records');
-assert.ok(officialPrintCenter.includes('function matrixModel('),
-  'Monitor matrix must use saved assignments and reserve records');
-assert.ok(officialPrintCenter.includes('function signatureModel('),
-  'Daily signature report must use selected-date saved assignments');
+assert.ok(officialPrintCenter.includes('function matrixModel(') &&
+  officialPrintCenter.includes('state.floorMonitorAssignments') &&
+  officialPrintCenter.includes('duties.get(key).floorMonitor = true;'),
+  'Monitor matrix must use saved core assignments and the independent persisted floor-monitor records');
+assert.ok(officialPrintCenter.includes('function signatureModel(') &&
+  officialPrintCenter.includes('getRequiredMonitorCount(x)') &&
+  officialPrintCenter.includes("'غير مطلوب'"),
+  'Daily signature report must show غير مطلوب rather than an incomplete second seat for one-monitor committees');
 assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
   'Daily signature report must retain the existing print approval gate');
 assert.ok(officialPrintCenter.includes(".header-right{width:30%;font-size:9.5pt;line-height:1.3;white-space:nowrap;}") &&
@@ -750,8 +756,9 @@ assert.ok(officialPrintCenter.includes('المراقب الأول:') && official
 assert.ok(officialPrintCenter.includes('مسؤول الكنترول') && officialPrintCenter.includes('رئيس لجنة الكنترول') &&
   officialPrintCenter.includes('مدير المدرسة'),
   'Daily signature sheet must include all three approval signatories');
-assert.ok(officialPrintCenter.includes('معلمي الاحتياط'),
-  'Daily signature sheet must include a separate reserve section');
+assert.ok(officialPrintCenter.includes('مراقبو الدور حسب الفترة') &&
+  officialPrintCenter.includes('state.floorMonitorAssignments'),
+  'Daily signature sheet must include only the saved independent floor-monitor assignments, not the legacy reserve pool');
 assert.doesNotMatch(examControlIntegration, /createHomePrintCenterButton|ensureHomePrintCenterButton|examControlHomePrintCenter|openExamControl\(['"]viewer['"]\s*,\s*true\)/,
   'The main dashboard must not inject a standalone print-center shortcut');
 assert.ok(examControlIntegration.includes("const HOME_CARD_ID = 'examControlDashboardCard'") &&
@@ -773,6 +780,8 @@ assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-ca
   'The home page must load the updated access-controlled exam integration');
 assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
   'The Service Worker app shell must precache the updated home integration');
+assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
+  'Retired general reports must not be loaded by Exam Control or precached offline');
 assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v224['"]/,
   'The Service Worker shell cache must advance for the home navigation update');
 
@@ -791,10 +800,11 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = model.dates.map(functio
   officialPrintCenter.includes('class="day-group" colspan="4"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th><th class="stage-subhead">10</th>') &&
   officialPrintCenter.includes('grade11-duty') &&
-  officialPrintCenter.includes('reserve-cell') &&
+  officialPrintCenter.includes('floorMonitor') &&
+  officialPrintCenter.includes('مراقب الدور') &&
   officialPrintCenter.includes('height:11mm') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
-  'The distribution matrix must render four separate daily columns for grades 9, 10, 11 and standby on A4 landscape');
+  'The distribution matrix must render separate daily columns for grades 9, 10, 11 and the independently assigned floor monitor on A4 landscape');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".op-table tr,#'+ROOT_ID+' .om-table tr"),
   'The committee timetable must repeat its header and keep rows intact across printed pages');
@@ -809,8 +819,9 @@ assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex'
 assert.ok(html.includes('alreadyUsedInGrade12') &&
   html.includes('coreDutyCount') && html.includes('countB - countA'),
   'Grade 12 auto assignment must enforce one paid duty and prioritize actual core committee count');
-assert.ok(officialPrintCenter.includes("if (!model.standby.length) return '';"),
-  'The daily signature sheet must not add an empty reserve page when no standby teachers exist');
+assert.ok(officialPrintCenter.includes('var dutyList = model.floorMonitors.length') &&
+  officialPrintCenter.includes("var floorRows = model.floorMonitors.map"),
+  'The daily signature sheet must add a floor-monitor table only when saved floor-monitor assignments exist');
 assert.doesNotMatch(officialPrintCenter, /مرجع الاحتساب القياسي/,
   'The official hours sheet must not display internal calculation-reference wording');
 
@@ -855,16 +866,16 @@ assert.ok(signatureMarkup.includes('رقم اللجنة') &&
   !signatureMarkup.includes('ملاحظات') &&
   !signatureMarkup.includes('الشريط التنبيهي'),
   'The daily signature form must omit test times, arrival times, notes and alert strips');
-assert.ok(officialPrintCenter.includes('function reservePages(model)') &&
-  officialPrintCenter.includes("if (!model.standby.length) return '';") &&
-  officialPrintCenter.includes('approvalHtml()'),
-  'Daily reserve teachers and approvals must be included only on the final signature page when reserves exist');
+assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
+  officialPrintCenter.includes("'<div class=\"section-title\">مراقبو الدور حسب الفترة</div>'") &&
+  officialPrintCenter.includes('اسم مراقب الدور'),
+  'The daily signature sheet must list only the saved floor-monitor names and their assigned period');
 
 
-assert.ok(officialPrintCenter.includes('assignedKeys = new Set()') &&
-  officialPrintCenter.includes('assignedKeys.has(key)') &&
-  officialPrintCenter.includes('if (duty.grade9 || duty.grade10 || duty.grade11.size) duty.standby = false;'),
-  'A teacher called into an actual committee must not also be reported as standby for that day');
+assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = new Map()') &&
+  officialPrintCenter.includes('state.floorMonitorAssignments') &&
+  officialPrintCenter.includes('model.floorMonitors.length'),
+  'Floor-monitor duty must come from its own saved records and must never be inferred from standby data or committee assignments');
 
 
 const printDate1 = '2026/12/20';
@@ -873,7 +884,8 @@ const demoTeachers = [
   { id:'print-t1', name:'معلم اختبار أول', subject:'اللغة العربية' },
   { id:'print-t2', name:'معلم اختبار ثان', subject:'الرياضيات' },
   { id:'print-t3', name:'معلم اختبار ثالث' },
-  { id:'print-t4', name:'معلم احتياط فعلي' }
+  { id:'print-t4', name:'معلم احتياط قديم' },
+  { id:'print-t5', name:'معلم مراقب دور فعلي' }
 ];
 const demoStages = [
   { id:'grade9', label:'تاسع', committeeNumbers:[1] },
@@ -899,7 +911,7 @@ const demoAssignments = [
   { uid:'print-g10_c7',inv1:demoTeachers[0],inv2:demoTeachers[2] },
   { uid:'print-g11-p1_c15',inv1:demoTeachers[1],inv2:demoTeachers[2] },
   { uid:'print-g11-p2_c16',inv1:demoTeachers[1],inv2:demoTeachers[2] },
-  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:demoTeachers[1] }
+  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:null }
 ];
 const demoState = {
   examStages:demoStages,
@@ -909,9 +921,10 @@ const demoState = {
   standbyPlan:{byPeriod:{
     [printDate1+'|1']:{
       date:printDate1,periodId:'1',stageIds:['grade9','grade11'],
-      teachers:[demoTeachers[1],demoTeachers[3]]
+      teachers:[demoTeachers[3]]
     }
   }},
+  floorMonitorAssignments:[{date:printDate1,periodId:'1',teacherId:'print-t5'}],
   coreStandbyPlan:null,
   standbyByPeriod:{}
 };
@@ -933,6 +946,9 @@ const printSandbox = {
     if(record.periodId==='2') return 'الفترة الثانية';
     return 'الفترة '+record.start+'–'+record.end;
   },
+  getRequiredMonitorCount(record){
+    return record.uid === 'print-g11-single_c17' ? 1 : 2;
+  },
   examClassCode(grade,committeeNum){
     if(grade==='حادي عشر') return '11/'+String(Number(committeeNum)-14);
     if(grade==='عاشر') return '10/1';
@@ -949,15 +965,16 @@ const t4DayOne = twoPeriodMatrix.duties.get('id:print-t4|'+printDate1);
 assert.ok(twoPeriodMatrix.doublePeriodDates.has(printDate1) &&
   t2DayOne.grade11.has('x1') && t2DayOne.grade11.has('x2'),
   'A day explicitly configured with both Grade 11 periods must show x1 and x2');
-assert.ok(!t2DayOne.standby && t4DayOne && t4DayOne.standby,
-  'An actually assigned monitor must not also be shown as reserve, while a reserve-only teacher remains reserve');
+const t5DayOne = twoPeriodMatrix.duties.get('id:print-t5|'+printDate1);
+assert.ok(!t4DayOne && t5DayOne && t5DayOne.floorMonitor,
+  'The matrix must ignore the legacy standby pool and show only the separately saved floor-monitor assignment');
 const singlePeriodMatrix = printApi.matrixModel([printDate2]);
 const t1DayTwo = singlePeriodMatrix.duties.get('id:print-t1|'+printDate2);
 assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
-assert.ok(dayMatrixHtml.includes('x1') && dayMatrixHtml.includes('x2') && dayMatrixHtml.includes('احتياط') &&
+assert.ok(dayMatrixHtml.includes('x1') && dayMatrixHtml.includes('x2') && dayMatrixHtml.includes('مراقب الدور') &&
   (dayMatrixHtml.match(/class="day-group"/g) || []).length === 1 &&
   !dayMatrixHtml.includes('<th class="day-first">'),
   'The distribution form must print one column per selected day with period marks and reserve labels in the day cell');
@@ -975,23 +992,26 @@ assert.ok(rankedHoursHtml.includes('04:00'),
 assert.ok(rankedHoursHtml.includes('اللغة العربية') && rankedHoursHtml.includes('الرياضيات') &&
   rankedHoursHtml.includes('oh-specialty'),
   'The hours report must show each teacher specialty from the live teacher directory');
+const singleSeatSignatureHtml = printApi.signatureHtml([printDate2]);
+assert.ok(singleSeatSignatureHtml.includes('غير مطلوب'),
+  'A single-monitor committee must print غير مطلوب instead of implying that a second monitor is missing');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
-const signatureChecks = {
-  noFloorLabel: !daySignatureHtml.includes('مراقبو الدور'),
-  ministry: daySignatureHtml.includes('وزارة التعليم'),
-  school: daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري') && daySignatureHtml.includes('(9/12)'),
-  country: daySignatureHtml.includes('سلطنة عمان'),
-  numericClass: daySignatureHtml.includes('11/1'),
-  noOldCountry: !daySignatureHtml.includes('سلطنة عُمان'),
-  noOldMinistry: !daySignatureHtml.includes('وزارة التربية والتعليم'),
-  noReserve: !daySignatureHtml.includes('التكليف البديل'),
-  noApproval: !daySignatureHtml.includes('توقيع مسؤول الكنترول'),
-  noLegacyTeacher: !daySignatureHtml.includes('معلم اختبار ثان</td>'),
-  noTime: !daySignatureHtml.includes('08:00'),
-  noAttendance: !daySignatureHtml.includes('وقت الحضور')
-};
-assert.ok(Object.values(signatureChecks).every(Boolean),
-  'Daily signature sheet assertion details: ' + JSON.stringify(signatureChecks));
+assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
+  daySignatureHtml.includes('معلم مراقب دور فعلي') &&
+  !daySignatureHtml.includes('معلم احتياط قديم') &&
+  daySignatureHtml.includes('وزارة التعليم') &&
+  daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري') &&
+  daySignatureHtml.includes('(9/12)') &&
+  daySignatureHtml.includes('سلطنة عمان') &&
+  daySignatureHtml.includes('11/1') &&
+  !daySignatureHtml.includes('سلطنة عُمان') &&
+  !daySignatureHtml.includes('وزارة التربية والتعليم') &&
+  !daySignatureHtml.includes('التكليف البديل') &&
+  !daySignatureHtml.includes('توقيع مسؤول الكنترول') &&
+  !daySignatureHtml.includes('معلم اختبار ثان</td>') &&
+  !daySignatureHtml.includes('08:00') &&
+  !daySignatureHtml.includes('وقت الحضور'),
+  'The daily signature sheet must use the requested school header and numeric class code, show only the explicitly saved floor monitor, and omit legacy reserve/approval/time fields');
 const filteredTimetable = printApi.timetableModel([printDate2]);
 assert.equal(filteredTimetable.length,1,
   'A selected single date must exclude all other examination dates');

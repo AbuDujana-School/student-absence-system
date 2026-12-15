@@ -10,7 +10,7 @@ const STUDENT_AFFAIRS_API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functi
 const REPO_ROOT = path.join(__dirname, "..");
 
 const EMPTY_EXAM_PAYLOAD = {
-  // Deliberately legacy v5 fixture: boot must migrate it to the server's v6 contract.
+  // Deliberately legacy v5 fixture: boot upgrades writes to schema v7 while preserving legacy reads.
   schemaVersion: 5,
   g11Selection: { g11_1: [15], g11_3: [16] },
   g11CommitteeSubjects: {
@@ -1027,9 +1027,9 @@ test("general system administrator edits Grade 11 participation through the four
   await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(2);
   const saveCalls = calls.filter((call) => call.action === "save_state");
   const saveCall = saveCalls[1];
-  expect(saveCalls[0].payload.schemaVersion).toBe(6); // Safe one-time v5 -> v6 schedule migration.
+  expect(saveCalls[0].payload.schemaVersion).toBe(7); // Safe one-time legacy v5 -> current v7 schedule migration.
   expect(saveCall.expected_revision).toBe(5);
-  expect(saveCall.payload.schemaVersion).toBe(6);
+  expect(saveCall.payload.schemaVersion).toBe(7);
   expect(saveCall.payload.examSchedule).toHaveLength(29);
   expect(saveCall.payload.examSchedule.map((exam) => exam.id)).toContain("g11_13");
   expect(saveCall.payload.g11ClassSettings[firstGrade11ExamId]["15"].status).toBe("none");
@@ -1085,6 +1085,8 @@ test("all exam reports remain printable without readiness or reserve gates", asy
   expect(result.hasGateChecklist).toBe(false);
   expect(result.hasGateList).toBe(false);
 });
+
+
 
 
 test("one or two available reserve teachers are accepted with an explicit shortage", async ({ page }) => {
@@ -1314,6 +1316,175 @@ test("manual monitor assignment remains savable and printable when reserve cover
   await page.locator("[data-official-print-kind=matrix]").click();
   await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(2);
 });
+test("floor monitor assignments persist separately, preserve core seats, and appear in official print models", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const seeded = await page.evaluate(() => {
+    const committees = getActiveCommittees();
+    const roster = getCoreDistributionTeacherRoster([
+      ...(state.teachers?.omani || []),
+      ...(state.teachers?.expat || [])
+    ]);
+    if (committees.length !== 2 || roster.length < 5) {
+      return { committees: committees.length, teachers: roster.length };
+    }
+    const toRecord = teacher => ({
+      id: teacher.id,
+      name: teacher.name,
+      nat: teacher.nat,
+      subject: teacher.subject,
+      directoryGroup: teacher.directoryGroup,
+      directoryGroupLabel: teacher.directoryGroupLabel,
+      classificationNeedsReview: teacher.classificationNeedsReview,
+      nationalityNeedsReview: teacher.nationalityNeedsReview
+    });
+    state.assignments = committees.map((committee, index) => ({
+      ...committee,
+      inv1: toRecord(roster[index * 2]),
+      inv2: toRecord(roster[index * 2 + 1])
+    }));
+    state.floorMonitorAssignments = [];
+    state.distributionDirty = false;
+    state.dirtyReason = "";
+    state.distributionVersion = 12;
+    state.lastDistributedAt = "2026-12-15 09:00";
+    recomputeDerivedState();
+    const used = new Set(state.assignments.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean));
+    const spare = roster.find(teacher => !used.has(String(teacher.id)));
+    const floorCommittee = committees.find(item =>
+      item.date === "2026/12/20" && String(item.periodId || "") === "1"
+    );
+    const floorGroup = getStandbyPeriodGroups(committees).find(group =>
+      group.date === "2026/12/20" && String(group.periodId || "") === "1"
+    );
+    const originalFloorAssignments = state.floorMonitorAssignments;
+    if (spare) {
+      state.floorMonitorAssignments = [{
+        date: "2026/12/20",
+        periodId: "1",
+        teacherId: String(spare.id)
+      }];
+    }
+    const floorConflict = spare && floorCommittee
+      ? ConstraintValidator.createFloorMonitorConflictChecker()(spare, floorCommittee)
+      : false;
+    state.floorMonitorAssignments = originalFloorAssignments;
+    return {
+      committees: state.assignments.length,
+      floorGroupStartMin: floorGroup ? floorGroup.startMin : null,
+      floorGroupEndMin: floorGroup ? floorGroup.endMin : null,
+      floorConflict,
+      requiredSeats: state.assignments.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0),
+      assignedSeats: state.assignments.reduce((sum, committee) =>
+        sum + Number(!!committee.inv1) + Number(!!committee.inv2), 0),
+      validationOk: state.lastValidation?.ok === true,
+      distributionVersion: state.distributionVersion,
+      assignmentSignature: state.assignments.map(item =>
+        [item.uid, item.inv1?.id || null, item.inv2?.id || null]
+      ),
+      spare: spare ? { id: spare.id, name: spare.name } : null
+    };
+  });
+  expect(seeded).toMatchObject({
+    committees: 2,
+    requiredSeats: 4,
+    assignedSeats: 4,
+    validationOk: true,
+    distributionVersion: 12
+  });
+  expect(seeded.spare?.id).toBeTruthy();
+  expect(seeded.floorGroupStartMin).toEqual(expect.any(Number));
+  expect(seeded.floorGroupEndMin).toBeGreaterThan(seeded.floorGroupStartMin);
+  expect(seeded.floorConflict).toBe(true);
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+  await expect(page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")).toBeVisible();
+
+  const floorOptions = await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
+    .locator('option:not([value=""])').evaluateAll(options => options.map(option => option.value));
+  const coreAssignedIds = seeded.assignmentSignature.flatMap(item => item.slice(1).filter(Boolean));
+  expect(floorOptions).toContain(String(seeded.spare.id));
+  expect(floorOptions).not.toEqual(expect.arrayContaining(coreAssignedIds));
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
+    .selectOption(String(seeded.spare.id));
+
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBe(savesBefore + 1);
+  await expect(page.locator("#edm-save-status")).toContainText(
+    "تم حفظ تكليف مراقب الدور في النسخة السحابية", { timeout: 15000 }
+  );
+
+  const after = await page.evaluate(() => {
+    const assignment = state.floorMonitorAssignments.find(item =>
+      item.date === "2026/12/20" && item.periodId === "1"
+    );
+    const matrix = ExamOfficialPrintCenter.matrixModel(["2026/12/20"]);
+    const matrixDuty = assignment
+      ? [...matrix.duties.entries()].find(([key, duty]) =>
+          key.endsWith("|2026/12/20") && duty.floorMonitor === true &&
+          matrix.roster.some(person => person.key === key.slice(0, key.lastIndexOf("|")) &&
+            String(person.id) === String(assignment.teacherId))
+        )
+      : null;
+    const signature = ExamOfficialPrintCenter.signatureModel("2026/12/20", "core");
+    const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
+      .find(item => String(item.id) === String(assignment?.teacherId));
+    const payload = StorageManager.serialize();
+    return {
+      assignment: assignment || null,
+      requiredSeats: state.assignments.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0),
+      assignedSeats: state.assignments.reduce((sum, committee) =>
+        sum + Number(!!committee.inv1) + Number(!!committee.inv2), 0),
+      distributionVersion: state.distributionVersion,
+      distributionDirty: state.distributionDirty,
+      assignmentSignature: state.assignments.map(item =>
+        [item.uid, item.inv1?.id || null, item.inv2?.id || null]
+      ),
+      printMatrixMarksFloorDuty: !!matrixDuty,
+      printSignatureContainsFloorTeacher: signature.floorMonitors.some(item =>
+        String(item.name) === String(teacher?.name)
+      ),
+      schemaVersion: payload.schemaVersion,
+      serializedFloorAssignment: payload.floorMonitorAssignments?.find(item =>
+        item.date === "2026/12/20" && String(item.teacherId) === String(assignment?.teacherId)
+      ) || null
+    };
+  });
+
+  expect(after.assignment).toMatchObject({
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: seeded.spare.id
+  });
+  expect(after.requiredSeats).toBe(seeded.requiredSeats);
+  expect(after.assignedSeats).toBe(seeded.assignedSeats);
+  expect(after.assignmentSignature).toEqual(seeded.assignmentSignature);
+  expect(after.distributionVersion).toBe(seeded.distributionVersion);
+  expect(after.distributionDirty).toBe(false);
+  expect(after.printMatrixMarksFloorDuty).toBe(true);
+  expect(after.printSignatureContainsFloorTeacher).toBe(true);
+  expect(after.schemaVersion).toBe(7);
+  expect(after.serializedFloorAssignment).toMatchObject({
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: seeded.spare.id
+  });
+
+  const cloudPayload = calls.filter(call => call.action === "save_state")
+    .at(-1)?.payload;
+  expect(cloudPayload?.floorMonitorAssignments).toContainEqual({
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: seeded.spare.id
+  });
+});
+
 test("unauthorized teacher is rejected before the exam state is requested", async ({ page }) => {
   const calls = await openExam(page, { role: "teacher", accessStatus: 403 });
 
@@ -3678,7 +3849,11 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];");
   expect(code).toContain("function computePeakDailyCommitteeCount(committees)");
   expect(code).toContain("const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>");
-  expect(code).toContain("Number(item.committeeCount || 0) * 2");
+  expect(code).toContain("Number(item.minimumTeachers ?? item.requiredSeats ?? 0)");
+  expect(code).not.toContain("Number(item.committeeCount || 0) * 2");
+  expect(html).toContain("monitorCountByStageDate: state.monitorCountByStageDate");
+  expect(allocation).not.toContain("isTeacherPinnedAsStandbyOnDate");
+  expect(allocation).toContain("getRequiredMonitorCount(c) === 2");
   expect(code).toContain("Coverage pass: if the roster is smaller than the available monitor slots");
   expect(code).toContain("معلم لم يحصل على تكليف مراقبة بعد");
   expect(code).toContain("if (totalCount < minimumDailyMonitorStaff)");
@@ -4526,7 +4701,7 @@ test("saved complete committee assignments remain valid and printable with zero 
   expect(actual.shortage).toEqual({ required: 2, assigned: 0, missing: 2, issues: [] });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
-  // PDF export is intentionally limited to the five official print-center outputs.
+
 });
 
 
@@ -5941,6 +6116,50 @@ function buildDutySwapFixture() {
   };
 }
 
+test("one-monitor policy is applied by stage and date and persisted in schema v7", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await runDistributionThroughManager(page);
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+  const seatPolicy = page.locator('#edm-seat-policy-list select[data-edm-seat-count][data-edm-stage-id="grade9"]');
+  await expect(seatPolicy).toHaveValue("2");
+  await seatPolicy.selectOption("1");
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await expect(page.locator("#modal-confirm-msg")).toContainText("ستُزال 1 تكليفات");
+  await page.locator("#btn-confirm-ok").click();
+
+  await expect.poll(() => page.evaluate(() => ({
+    count: getRequiredMonitorCount({
+      stageId: "grade9",
+      date: "2026/12/20"
+    }),
+    otherDate: getRequiredMonitorCount({
+      stageId: "grade9",
+      date: "2026/12/21"
+    }),
+    firstDaySecondMonitor: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv2?.id || null,
+    validationOk: state.lastValidation?.ok === true
+  })), { timeout: 15000 }).toMatchObject({
+    count: 1,
+    otherDate: 2,
+    firstDaySecondMonitor: null,
+    validationOk: true
+  });
+
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload?.monitorCountByStageDate?.["grade9|2026/12/20"] === 1
+  ), { timeout: 15000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state" && call.payload?.monitorCountByStageDate)
+    .at(-1)?.payload;
+  expect(saved?.schemaVersion).toBe(7);
+  expect(saved?.monitorCountByStageDate?.["grade9|2026/12/20"]).toBe(1);
+  expect(saved?.assignments?.find(item => item.uid === "duty-day-one_c1")?.inv2Id).toBeNull();
+  expect(saved?.assignments?.find(item => item.uid === "duty-day-two_c1")?.inv2Id).toBeTruthy();
+});
+
 test("Grade 12 committees and dedicated teachers stay separate unless sharing is explicitly enabled", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -6470,7 +6689,7 @@ test("automatic allocation stays preview-only until system administrator approva
   expect(approved.version).toBe(1);
 });
 
-test("monitor can be replaced by the standby teacher and the outgoing monitor becomes the reserved standby", async ({ page }) => {
+test("monitor replacement uses every live eligible teacher rather than the legacy standby list", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
@@ -6491,24 +6710,109 @@ test("monitor can be replaced by the standby teacher and the outgoing monitor be
   await page.locator("#stage-exams-grid [data-open-committee]").first().click();
   await expect(page.locator("#modal-committee")).toBeVisible();
   await expect(page.locator("#modal-comm-inv1-reason")).toContainText("مؤشرات التكليف");
-  await expect(page.locator("#modal-comm-inv1-reason")).toContainText("التخصص متوافق مع اللجنة");
-  await expect(page.locator("#modal-comm-inv2-reason")).toContainText("متوسط");
   await page.locator('#modal-committee [data-comm-pick="1"]').click();
   await expect(page.locator("#modal-swap")).toBeVisible();
-  const basicStandbyCandidate = page.locator("#modal-swap-list > div")
-    .filter({ hasText: "احتياط أساسي" })
-    .locator("[data-confirm-swap]:not([disabled])")
-    .first();
-  await expect(basicStandbyCandidate).toBeEnabled();
-  await basicStandbyCandidate.click();
+
+  const candidateId = await page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const legacyPeriod = state.standbyByPeriod?.[getExamPeriodKey(committee)];
+    const legacyIds = new Set([
+      ...(legacyPeriod?.teachers || []).map(item => String(item.id)),
+      ...(legacyPeriod?.additionalTeachers || []).map(item => String(item.id))
+    ]);
+    return getMonitorReplacementCandidates(committee, 1)
+      .find(item => item.ok && !legacyIds.has(String(item.t.id)))?.t.id || null;
+  });
+  expect(candidateId, "the fixture must include at least one eligible teacher outside the legacy reserve list").toBeTruthy();
+  const candidateButton = page.locator(`#modal-swap-list [data-confirm-swap="${candidateId}"]`);
+  await expect(candidateButton).toBeEnabled();
+  await candidateButton.click();
+
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+      Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+    ).at(-1)?.payload;
+    const first = saved?.assignments.find(item => item.uid === "duty-day-one_c1");
+    return first?.inv1Id === candidateId;
+  }, { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ).at(-1).payload;
+  expect(saved.assignments.find(item => item.uid === "duty-day-one_c1").inv1Id).not.toBe(outgoingId);
+  expect(saved.standbyManualByPeriod?.["2026/12/20|1"] || []).toEqual([]);
+});
+
+test("failed cloud replacement restores the old assignments and confirms a cloud rollback", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await runDistributionThroughManager(page);
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) &&
-    call.payload.assignments.some(item => item.uid === "duty-day-one_c1" && item.inv1Id !== outgoingId) &&
-    Array.isArray(call.payload.standbyManualByPeriod?.["2026/12/20|1"]) &&
-    call.payload.standbyManualByPeriod["2026/12/20|1"].includes(outgoingId)
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
   ), { timeout: 15000 }).toBe(true);
+  const before = await page.evaluate(() => ({
+    assignments: state.assignments.map(item => ({
+      uid: item.uid, inv1Id: item.inv1?.id || null, inv2Id: item.inv2?.id || null
+    })),
+    locks: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
+    pins: JSON.parse(JSON.stringify(state.standbyManualByPeriod || {})),
+    audit: JSON.parse(JSON.stringify(state.auditLog || []))
+  }));
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+
+  await page.locator('.nav-tab[data-tab="home"]').click();
+  await page.locator('#tab-home button.stage-card[data-open-stage="grade9"]').click();
+  await page.locator("#stage-exams-grid [data-open-committee]").first().click();
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await page.locator('#modal-committee [data-comm-pick="1"]').click();
+  await expect(page.locator("#modal-swap")).toBeVisible();
+  const candidateId = await page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    return getMonitorReplacementCandidates(committee, 1).find(item => item.ok)?.t.id || null;
+  });
+  expect(candidateId).toBeTruthy();
+
+  let failOneSave = true;
+  await page.route(API_URL, async route => {
+    const request = route.request();
+    let body = {};
+    try { body = request.postDataJSON() || {}; } catch (_) {}
+    if (body.action === "save_state" && failOneSave) {
+      failOneSave = false;
+      return route.abort("failed");
+    }
+    return route.fallback();
+  });
+
+  await page.locator(`#modal-swap-list [data-confirm-swap="${candidateId}"]`).click();
+  await expect(page.locator("#toast-container"))
+    .toContainText("أُعيدت التكليفات السابقة محلياً وسحابياً", { timeout: 15000 });
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(savesBefore);
+
+  const after = await page.evaluate(() => ({
+    assignments: state.assignments.map(item => ({
+      uid: item.uid, inv1Id: item.inv1?.id || null, inv2Id: item.inv2?.id || null
+    })),
+    locks: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
+    pins: JSON.parse(JSON.stringify(state.standbyManualByPeriod || {})),
+    audit: JSON.parse(JSON.stringify(state.auditLog || [])),
+    cache: JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null")
+  }));
+  expect(after.assignments).toEqual(before.assignments);
+  expect(after.locks).toEqual(before.locks);
+  expect(after.pins).toEqual(before.pins);
+  expect(after.audit).toEqual(before.audit);
+
+  const rollbackSave = calls.filter(call => call.action === "save_state").at(-1);
+  expect(rollbackSave.payload.assignments.map(item => ({
+    uid: item.uid, inv1Id: item.inv1Id, inv2Id: item.inv2Id
+  }))).toEqual(before.assignments);
+  expect(after.cache.payload.assignments.map(item => ({
+    uid: item.uid, inv1Id: item.inv1Id, inv2Id: item.inv2Id
+  }))).toEqual(before.assignments);
 });
 
 test("two monitors can exchange their assignments across different days atomically", async ({ page }) => {
@@ -6672,13 +6976,16 @@ test("browser payload schema version matches the exam-control Edge Function cont
     "utf8"
   );
 
-  // The browser fixture intentionally exercises legacy v5 hydration;
-  // the page serializer upgrades it before every cloud save, and the server accepts v6 only.
+  // Legacy v5/v6 snapshots remain readable, while every new serialized cloud write uses v7.
   const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
+  const cloudModule = fs.readFileSync(path.join(REPO_ROOT, "exam-command-cloud.js"), "utf8");
   expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(5);
-  expect(examPage).toMatch(/serialize\(\)\s*\{[\s\S]*?schemaVersion:\s*6/);
+  expect(examPage).toMatch(/serialize\(\)\s*\{[\s\S]*?schemaVersion:\s*7/);
+  expect(examPage).toMatch(/!\[5, 6, 7\]\.includes\(Number\(parsed\.schemaVersion\)\)/);
+  expect(cloudModule).toContain("[5, 6, 7].includes(parsed.payload?.schemaVersion)");
+  expect(cloudModule).toContain("Number(cloud.payload.schemaVersion) < 7");
   expect(edgeFunction).toContain('from "./payload-validation.ts"');
-  expect(payloadValidator).toMatch(/value\.schemaVersion\s*!==\s*6/);
+  expect(payloadValidator).toMatch(/value\.schemaVersion\s*!==\s*7/);
   expect(payloadValidator).toContain('rawStage.id !== "grade12"');
   expect(payloadValidator).toContain('stage.committeeNumbers.length === 0');
 });
@@ -6742,7 +7049,7 @@ test("revision conflict preserves a downloadable local recovery snapshot and nev
   await expect(page.locator("#btn-exam-download-local-recovery")).toBeVisible();
 
   const localRecovery = await page.evaluate(() => JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"));
-  expect(localRecovery?.payload?.schemaVersion).toBe(6);
+  expect(localRecovery?.payload?.schemaVersion).toBe(7);
   expect(localRecovery?.baseRevision).toBe(4);
 
   await page.waitForTimeout(1100);
@@ -6945,7 +7252,7 @@ test("failed cloud save is retained and retried with the same revision when the 
   const firstSave = calls.find(call => call.action === "save_state");
   expect(firstSave).toBeTruthy();
   expect(firstSave.expected_revision).toBe(4);
-  expect(firstSave.payload.schemaVersion).toBe(6);
+  expect(firstSave.payload.schemaVersion).toBe(7);
 
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
 
