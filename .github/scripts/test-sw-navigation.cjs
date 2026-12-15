@@ -250,12 +250,6 @@ async function navigate(path) {
   assert.equal(offlineReports.status, 200, 'Exam Control print/report engine must load from cache offline');
   assert.equal(await offlineReports.text(), 'network:/student-absence-system/exam-command-reports.js');
 
-  let generalReportsResponsePromise;
-  registered.fetch({
-    respondWith(promise) { generalReportsResponsePromise = promise; },
-    waitUntil() {}
-  });
-
   let officialPrintCenterResponsePromise;
   registered.fetch({
     request: new Request(officialPrintCenterUrl),
