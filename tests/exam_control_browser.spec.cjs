@@ -7505,7 +7505,12 @@ test("failed cloud replacement restores the old assignments and confirms a cloud
 });
 
 test("two monitors can exchange their assignments across different days atomically", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  const payload = buildDutySwapFixture();
+  payload.lockedCommittees = {
+    "duty-day-one_c1": { inv1Id: "duty-swap-teacher-1", inv2Id: "duty-swap-teacher-2" },
+    "duty-day-two_c1": { inv1Id: "duty-swap-teacher-3", inv2Id: "duty-swap-teacher-4" }
+  };
+  const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
 
@@ -7528,8 +7533,11 @@ test("two monitors can exchange their assignments across different days atomical
   await expect(page.locator("#modal-committee")).toBeVisible();
   await page.locator('#modal-committee [data-day-exchange-pick="1"]').click();
   await expect(page.locator("#modal-duty-exchange")).toBeVisible();
-  await expect(page.locator('#modal-duty-exchange-list [data-confirm-duty-exchange][data-exchange-role="1"]')).toHaveCount(1);
-  await page.locator('#modal-duty-exchange-list [data-confirm-duty-exchange][data-exchange-role="1"]').click();
+  const exchangeOption = page.locator('#modal-duty-exchange-list [data-confirm-duty-exchange][data-exchange-role="1"]');
+  await expect(exchangeOption).toHaveCount(1);
+  console.log("[cross-day-exchange-option]", await page.locator("#modal-duty-exchange-list").innerText());
+  await expect(exchangeOption).toBeEnabled();
+  await exchangeOption.click();
 
   await expect.poll(() => {
     const saved = calls.filter(call =>
@@ -8129,7 +8137,12 @@ test("standby selection rotates toward teachers with lower accumulated monitorin
 });
 
 test("failed cross-day monitor exchange restores both assignments, locks and standby state without a partial save", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  const payload = buildDutySwapFixture();
+  payload.lockedCommittees = {
+    "duty-day-one_c1": { inv1Id: "duty-swap-teacher-1", inv2Id: "duty-swap-teacher-2" },
+    "duty-day-two_c1": { inv1Id: "duty-swap-teacher-3", inv2Id: "duty-swap-teacher-4" }
+  };
+  const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
 
@@ -8145,7 +8158,10 @@ test("failed cross-day monitor exchange restores both assignments, locks and sta
   await expect(page.locator("#modal-committee")).toBeVisible();
   await page.locator('#modal-committee [data-day-exchange-pick="1"]').click();
   await expect(page.locator("#modal-duty-exchange")).toBeVisible();
-  await expect(page.locator('#modal-duty-exchange-list [data-confirm-duty-exchange][data-exchange-role="1"]')).toHaveCount(1);
+  const exchangeOption = page.locator('#modal-duty-exchange-list [data-confirm-duty-exchange][data-exchange-role="1"]');
+  await expect(exchangeOption).toHaveCount(1);
+  console.log("[failed-cross-day-exchange-option]", await page.locator("#modal-duty-exchange-list").innerText());
+  await expect(exchangeOption).toBeEnabled();
 
   const before = await page.evaluate(() => ({
     assignments: state.assignments.map(item => ({
