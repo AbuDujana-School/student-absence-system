@@ -2,8 +2,8 @@ const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const APP_ORIGIN = "https://abudujana-school.github.io";
-const APP_BASE = "/student-absence-system/";
+const APP_ORIGIN = process.env.EXAM_CONTROL_TEST_ORIGIN || "https://abudujana-school.github.io";
+const APP_BASE = process.env.EXAM_CONTROL_TEST_BASE || "/student-absence-system/";
 const APP_URL = APP_ORIGIN + APP_BASE + "exam-command.html";
 const API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-control";
 const STUDENT_AFFAIRS_API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/student-affairs";
