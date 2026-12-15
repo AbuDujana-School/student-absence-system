@@ -3483,7 +3483,7 @@ test.skip("Arabic subject teachers are prioritized as standby when all three gra
       id, name: id, nat: id.endsWith("1") ? "عماني" : "وافد",
       subject, directoryGroup, stageIds: stages.slice(),
       excludedDates: [], hours: 0, daysSet: new Set(),
-      slots: [], standbyDates: [], standbyPeriods: []
+      slots: []
     });
     const teachers = [
       makeTeacher("arabic-1", "اللغة العربية", "arabic"),
@@ -3559,7 +3559,7 @@ test.skip("standby remains recommendation-only and includes Grade 12-only teache
     const teacher = (id, subject, extra = {}) => ({
       id, name: id, nat: "عماني", subject,
       directoryGroup: subject === "اللغة العربية" ? "arabic" : "specialists",
-      excludedDates: [], standbyDates: [], standbyPeriods: [],
+      excludedDates: [],
       hours: 0, daysSet: new Set(), slots: [], ...extra
     });
     const grade12Only = teacher("shared-grade12-only", "أخصائي", {
@@ -3572,7 +3572,6 @@ test.skip("standby remains recommendation-only and includes Grade 12-only teache
     const originalPins = state.standbyManualByPeriod;
     try {
       state.assignments = [];
-      state.standbyManualByPeriod = {};
       const plan = buildStandbyPlan([committee], [grade12Only, arabic, general], {});
       const row = plan.byPeriod[date + "|1"];
       const assignedBeforeApproval = row.teachers.map(item => item.id);
@@ -3648,8 +3647,6 @@ test("physics, chemistry and biology cross-cover each other but never environmen
     state.examStages = [{ id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 }];
     state.examSchedule = [];
     state.lockedCommittees = {};
-    state.standbyManualByPeriod = {};
-    refreshActiveStandbyPeriodKeys([physicsExam, environmentalExam]);
     const crossCover = AllocationEngine.runStrategy([physicsExam], [physics, chemistry, biology], {}, "date_asc");
     const environmental = AllocationEngine.runStrategy([environmentalExam], [physics, chemistry, biology], {}, "date_asc");
     return {
@@ -4495,7 +4492,7 @@ test("Grade 12 paid duties are excluded from Grades 9-11 fairness and workload r
   const result = await page.evaluate(() => {
     const teacher = (id, name, nat, stageIds, grade12Only = false) => ({
       id, name, nat, subject: "عام", directoryGroup: "general", stageIds,
-      grade12Only, excludedDates: [], standbyDates: [], standbyPeriods: []
+      grade12Only, excludedDates: []
     });
     const first = teacher("fair-core-1", "معلم أساسي أول", "عماني", ["grade9"]);
     const second = teacher("fair-core-2", "معلم أساسي ثانٍ", "وافد", ["grade9"]);
@@ -4524,7 +4521,6 @@ test("Grade 12 paid duties are excluded from Grades 9-11 fairness and workload r
     state.monitorCountByStageDate = {};
     state.floorMonitorAssignments = [];
     state.lockedCommittees = {};
-    state.standbyManualByPeriod = {};
     state.gradingReleaseDecisions = {};
     state.assignments = [
       {
@@ -4987,9 +4983,6 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
     releaseRows: (state.coreGradingReleaseSchedule || []).map(item => ({
       stageId: item.stageId, examId: item.examId, groupId: item.groupId,
       subject: item.subjectLabel, decision: item.status, teacherCount: item.teacherCount
-    })),
-    standbyShortages: (state.coreStandbyPlan?.shortages || []).map(item => ({
-      date: item.date, period: item.label, required: item.required, assigned: item.assigned, issues: item.issues
     })),
     validation: {
       ok: state.lastValidation?.ok,
@@ -6519,7 +6512,6 @@ test("correction release is chosen independently for each subject and stage", as
     ];
     state.gradingReleaseDecisions = {};
     state.gradingReleasePolicy = { allowGrade12TeachersInCore: false };
-    state.standbyManualByPeriod = {};
     state.lockedCommittees = {};
     state.assignments = null;
     state.examSchedule = [
@@ -6699,7 +6691,6 @@ test("correction release is chosen independently for each subject and stage", as
         state.gradingReleaseDecisions = {};
         state.assignments = null;
         state.distributionDirty = true;
-        state.standbyManualByPeriod = {};
         state.lockedCommittees = {};
         state.grade12DedicatedTeacherIds = [];
         const releaseExamDate = "2032/05/03";
@@ -6999,7 +6990,6 @@ test("Grade 12 monitor replacement accepts eligible Grade 12 staff but preserves
     state.floorMonitorAssignments = [];
     state.monitorCountByStageDate = {};
     state.lockedCommittees = {};
-    state.standbyManualByPeriod = {};
     state.assignments = [
       {
         uid: "g12-replacement-day-one_c22", examId: "g12-replacement-day-one",
