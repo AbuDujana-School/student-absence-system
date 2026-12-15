@@ -1358,6 +1358,9 @@ test("manual monitor assignment remains savable and printable when reserve cover
   await page.locator("[data-official-print-kind=matrix]").click();
   await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(1);
   await expect(page.locator("#toast-container")).not.toContainText("الطباعة متوقفة لهذا الكشف");
+  // The test replaces window.print, so Chromium cannot emit its native afterprint event.
+  // Dispatch the lifecycle event explicitly before starting a second print operation.
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   // Reopening the Print Center resets the date selector to today; restore the requested range.
