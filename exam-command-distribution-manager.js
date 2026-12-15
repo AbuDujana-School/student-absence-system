@@ -251,12 +251,20 @@
       const candidates = new Map();
       selected.forEach(item => candidates.set(String(item.id), item));
       (period.additionalTeachers || []).forEach(item => candidates.set(String(item.id), item));
+      const manualIds = Array.isArray(state.standbyManualByPeriod?.[period.key])
+        ? state.standbyManualByPeriod[period.key].map(String) : [];
+      manualIds.forEach(id => {
+        if (candidates.has(id)) return;
+        const teacher = roster().find(item => String(item.id) === id);
+        candidates.set(id, { id, name: teacher?.name || id, unavailable: true });
+      });
       const candidateRows = [...candidates.values()].map(item => {
         const id = String(item.id || '');
         return '<label class="edm-standby-choice"><input type="checkbox" data-edm-standby-teacher="true" value="' +
-          esc(id) + '"' + (selectedIds.has(id) ? ' checked' : '') +
+          esc(id) + '"' + (manualIds.includes(id) ? ' checked' : '') +
           (editable ? '' : ' disabled') + '><span>' + esc(item.name || id) +
-          (item.subject ? '<small>' + esc(item.subject) + '</small>' : '') + '</span></label>';
+          (item.unavailable ? '<small>اختيار سابق غير متاح — أزل التحديد</small>' :
+            item.subject ? '<small>' + esc(item.subject) + '</small>' : '') + '</span></label>';
       }).join('');
       const names = selected.map(item => esc(item.name)).join('، ');
       const plan = activeProposal()?.standbyPlan || state.coreStandbyPlan || {};
