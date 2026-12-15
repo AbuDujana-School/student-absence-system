@@ -786,8 +786,10 @@ assert.ok(officialPrintCenter.includes('إجمالي الساعات') &&
 assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
-assert.ok(officialPrintCenter.includes('dayPages.push(model.dates)'),
-  'The distribution matrix must keep all examination dates in one landscape page width');
+assert.ok(officialPrintCenter.includes('var dayHeaders = model.dates.map(function (date)') &&
+  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
+  officialPrintCenter.includes("var value = marks.length ? marks.join('، ') : (duty.standby ? 'احتياط' : '-');"),
+  'The distribution matrix must render one dynamic column for every selected exam date on an A4 landscape page');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".op-table tr,#'+ROOT_ID+' .om-table tr"),
   'The committee timetable must repeat its header and keep rows intact across printed pages');
