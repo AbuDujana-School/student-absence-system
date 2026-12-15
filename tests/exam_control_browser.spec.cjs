@@ -3771,19 +3771,23 @@ test("Arabic subject teachers are prioritized as standby when all three grades s
     return {
       required: plan.byPeriod["2038/12/29|1"]?.required,
       selected: plan.byPeriod["2038/12/29|1"]?.teachers.map(item => item.id) || [],
+      recommended: plan.byPeriod["2038/12/29|1"]?.additionalTeachers.map(item => item.id) || [],
       shortages: plan.shortages,
       mathRequired: mathPlan.byPeriod["2038/12/30|1"]?.required,
       mathSelected: mathPlan.byPeriod["2038/12/30|1"]?.teachers.map(item => item.id) || [],
+      mathRecommended: mathPlan.byPeriod["2038/12/30|1"]?.additionalTeachers.map(item => item.id) || [],
       mathShortages: mathPlan.shortages,
       englishCanMonitorDifferentSubject: !ConstraintValidator.isSubjectConflict(englishTeacher, grade11DifferentSubject)
     };
   });
   expect(result.required).toBe(3);
-  expect(result.selected).toEqual(["arabic-1", "arabic-2", "arabic-3"]);
-  expect(result.shortages).toEqual([]);
+  expect(result.selected).toEqual([]);
+  expect(result.recommended.slice(0, 3)).toEqual(["arabic-1", "arabic-2", "arabic-3"]);
+  expect(result.shortages[0]).toMatchObject({ required: 3, assigned: 0, missing: 3 });
   expect(result.mathRequired).toBe(3);
-  expect(result.mathSelected).toEqual(["math-1", "math-2", "math-3"]);
-  expect(result.mathShortages).toEqual([]);
+  expect(result.mathSelected).toEqual([]);
+  expect(result.mathRecommended.slice(0, 3)).toEqual(["math-1", "math-2", "math-3"]);
+  expect(result.mathShortages[0]).toMatchObject({ required: 3, assigned: 0, missing: 3 });
   expect(result.englishCanMonitorDifferentSubject).toBe(true);
 });
 
@@ -4502,13 +4506,16 @@ test("standby quota is calculated per period from committee count, not active st
       counts,
       periodOne: plan.byPeriod[date + "|1"].teachers.map(item => item.id),
       periodTwo: plan.byPeriod[date + "|2"].teachers.map(item => item.id),
+      periodOneSuggestions: plan.byPeriod[date + "|1"].additionalTeachers.map(item => item.id),
       shortages: plan.shortages
     };
   });
   expect(result.counts).toEqual([2, 2, 2, 2, 3, 3, 4, 4]);
-  expect(result.periodOne).toEqual(["automatic-period-one", "automatic-period-one-b"]);
+  expect(result.periodOne).toEqual([]);
+  expect(result.periodOneSuggestions).toEqual(["automatic-period-one", "automatic-period-one-b"]);
   expect(result.periodTwo).toEqual(["pinned-period-two", "pinned-period-two-b"]);
-  expect(result.shortages).toEqual([]);
+  expect(result.shortages).toHaveLength(1);
+  expect(result.shortages[0]).toMatchObject({ required: 2, assigned: 0, missing: 2 });
 });
 
 test("physics chemistry and biology cross-cover each other but never Environmental Science", async ({ page }) => {
@@ -8814,7 +8821,7 @@ test("subject teachers may be standby for their own exam period but cannot monit
       mathCanMonitorDifferentSubject: !ConstraintValidator.isSubjectConflict(byId.get("day-scope-math"), committees[1])
     };
   });
-  expect(result.firstPeriodBasic).toContain("day-scope-math");
+  expect(result.firstPeriodBasic).not.toContain("day-scope-math");
   expect(result.secondPeriodBasic).not.toContain("day-scope-math");
   expect(result.mathConflictsWithOwnSubject).toBe(true);
   expect(result.mathCanMonitorDifferentSubject).toBe(true);
@@ -8882,6 +8889,7 @@ test("additional standby suggestions never reuse people selected for another per
     const second = plan.byPeriod["2035/05/01|2"];
     return {
       ok: plan.ok,
+      acceptable: plan.acceptable,
       firstBasic: first?.teachers?.map(item => item.id) || [],
       secondBasic: second?.teachers?.map(item => item.id) || [],
       firstExtras: first?.additionalTeachers?.map(item => item.id) || [],
@@ -8889,9 +8897,10 @@ test("additional standby suggestions never reuse people selected for another per
     };
   });
 
-  expect(result.ok).toBe(true);
-  expect(result.firstBasic).toHaveLength(2);
-  expect(result.secondBasic).toHaveLength(2);
+  expect(result.ok).toBe(false); // No manual reserve pins have been approved yet.
+  expect(result.acceptable).toBe(true);
+  expect(result.firstBasic).toEqual([]);
+  expect(result.secondBasic).toEqual([]);
   expect(result.firstExtras.length + result.secondExtras.length).toBeGreaterThan(0);
   const allPeriodStandbys = [
     ...result.firstBasic, ...result.secondBasic,
