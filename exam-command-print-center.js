@@ -953,24 +953,31 @@
   }
   function checkMatrixGate(records) {
     var assignments = assignmentMap(), unresolved = [];
-    (Array.isArray(records) ? records : activeRecords()).forEach(function (record) {
-      if (!record || record.stageId !== 'grade11') return;
-      var saved = assignments.get(record.uid);
-      if (!saved) return;
-      var hasAssignedTeacher = ['inv1','inv2'].some(function (slot) {
-        return !!(saved[slot] || saved[slot + 'Id'] || saved[slot + 'Name']);
+    var source = Array.isArray(records) ? records : activeRecords();
+    var dates = uniqueDates(source.filter(function(item){return item && item.stageId === 'grade11';}));
+    dates.forEach(function(date) {
+      // x1/x2 are meaningful only when the saved timetable explicitly marks
+      // both Grade-11 periods for the same date.
+      if (!hasTwoExplicitGrade11Periods(date,source)) return;
+      source.forEach(function(record) {
+        if (!record || record.date !== date || record.stageId !== 'grade11') return;
+        var saved = assignments.get(record.uid);
+        if (!saved) return;
+        var hasAssignedTeacher = ['inv1','inv2'].some(function(slot) {
+          return !!(saved[slot] || saved[slot + 'Id'] || saved[slot + 'Name']);
+        });
+        if (!hasAssignedTeacher) return;
+        var periodRecord = Object.assign({},record,{
+          periodId:val(record.periodId || saved.periodId || saved.periodNumber || saved.period)
+        });
+        var number = periodNumber(periodRecord);
+        if (number !== 1 && number !== 2) {
+          unresolved.push((record.date || '') + ' — لجنة ' + val(record.committeeNum));
+        }
       });
-      if (!hasAssignedTeacher) return;
-      var periodRecord = Object.assign({},record,{
-        periodId:val(record.periodId || saved.periodId || saved.periodNumber || saved.period)
-      });
-      var number = periodNumber(periodRecord);
-      if (number !== 1 && number !== 2) {
-        unresolved.push((record.date || '') + ' — لجنة ' + val(record.committeeNum));
-      }
     });
     if (unresolved.length) {
-      notify('تعذر طباعة كشف التوزيع بدقة: توجد تكليفات للصف الحادي عشر دون رمز فترة أولى/ثانية محفوظ. أكمل الفترة في إدارة جدول الاختبارات. أمثلة: ' +
+      notify('تعذر طباعة كشف التوزيع بدقة: توجد تكليفات للصف الحادي عشر في يوم محدد بفترتين دون ربطها بالفترة الأولى أو الثانية في التقسيمة المحفوظة. أكمل الفترة في إدارة جدول الاختبارات. أمثلة: ' +
         unresolved.slice(0,5).join('؛ '));
       return false;
     }
