@@ -1428,7 +1428,7 @@
                 if (!item || typeof item !== 'object' || Array.isArray(item) ||
                     typeof item.date !== 'string' || !/^\d{4}\/\d{2}\/\d{2}$/.test(item.date) ||
                     typeof item.periodId !== 'string' || !item.periodId.trim() || item.periodId.length > 64 ||
-                    typeof item.teacherId !== 'string' || !directoryIds.has(item.teacherId)) return false;
+                    typeof item.teacherId !== 'string' || !item.teacherId.trim() || item.teacherId.length > 256) return false;
                 const [year, month, day] = item.date.split('/').map(Number);
                 const parsedDate = new Date(Date.UTC(year, month - 1, day));
                 if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 ||
@@ -1436,9 +1436,10 @@
                 const key = item.date + '|' + item.periodId + '|' + item.teacherId;
                 const teacherDay = item.date + '|' + item.teacherId;
                 const isActivePeriod = activePeriods.has(item.date + '|' + item.periodId);
-                if (seen.has(key) || (isActivePeriod && seenActiveTeacherDays.has(teacherDay))) return false;
+                const isActiveRosterDuty = isActivePeriod && directoryIds.has(item.teacherId);
+                if (seen.has(key) || (isActiveRosterDuty && seenActiveTeacherDays.has(teacherDay))) return false;
                 seen.add(key);
-                if (isActivePeriod) seenActiveTeacherDays.add(teacherDay);
+                if (isActiveRosterDuty) seenActiveTeacherDays.add(teacherDay);
                 return true;
               });
             })());
@@ -1608,7 +1609,8 @@
               : '';
           }).filter(Boolean));
         const existingActiveFloorDays = new Set(state.floorMonitorAssignments
-          .filter(item => activeFloorPeriods.has(String(item.date || '').replace(/-/g, '/') + '|' + String(item.periodId || '')))
+          .filter(item => activeFloorPeriods.has(String(item.date || '').replace(/-/g, '/') + '|' + String(item.periodId || '')) &&
+            legacyDirectoryIds.has(String(item.teacherId || '')))
           .map(item => [String(item.date || '').replace(/-/g, '/'), String(item.teacherId || '')].join('|')));
         Object.entries(legacyFloorMonitorPins).forEach(([key, ids]) => {
           const splitAt = key.lastIndexOf('|');
@@ -1620,12 +1622,12 @@
             const teacherId = String(value || '');
             const recordKey = [date, periodId, teacherId].join('|');
             const teacherDayKey = [date, teacherId].join('|');
-            if (!legacyDirectoryIds.has(teacherId) || existingFloorKeys.has(recordKey)) return;
-            const isActivePeriod = activeFloorPeriods.has(date + '|' + periodId);
-            if (isActivePeriod && existingActiveFloorDays.has(teacherDayKey)) return;
+            if (!teacherId || teacherId.length > 256 || existingFloorKeys.has(recordKey)) return;
+            const isActiveRosterDuty = activeFloorPeriods.has(date + '|' + periodId) && legacyDirectoryIds.has(teacherId);
+            if (isActiveRosterDuty && existingActiveFloorDays.has(teacherDayKey)) return;
             state.floorMonitorAssignments.push({ date, periodId, teacherId });
             existingFloorKeys.add(recordKey);
-            if (isActivePeriod) existingActiveFloorDays.add(teacherDayKey);
+            if (isActiveRosterDuty) existingActiveFloorDays.add(teacherDayKey);
           });
         });
         state.gradingReleasePolicy = {
@@ -1965,7 +1967,8 @@
           const teacherId = String(item.teacherId || '');
           const teacher = byId.get(teacherId);
           if (!teacher) {
-            issues.push('مراقب الدور المحدد غير موجود في دليل المعلمين ليوم ' + period.date + '.');
+            // The global manager review panel exposes this dangling reference.
+            // It must not block a valid distribution after the teacher is removed.
             return;
           }
           const teacherDateKey = teacherId + '|' + period.date;

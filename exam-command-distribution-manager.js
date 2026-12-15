@@ -77,28 +77,31 @@
       dayKey(group.date) + '|' + String(group.periodId || String(group.key || '').split('|').slice(1).join('|'))
     ));
     const assignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const floorRoster = [
+      ...(state.teachers?.omani || []),
+      ...(state.teachers?.expat || [])
+    ].filter(teacher => teacher && teacher.id);
+    const rosterIds = new Set(floorRoster.map(teacher => String(teacher.id)));
     const orphans = assignments.filter(item =>
-      !activePeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
+      !activePeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || '')) ||
+      !rosterIds.has(String(item.teacherId || ''))
     );
     target.classList.toggle('hidden', !orphans.length);
     if (!orphans.length) {
       target.innerHTML = '';
       return;
     }
-    const floorRoster = [
-      ...(state.teachers?.omani || []),
-      ...(state.teachers?.expat || [])
-    ].filter(teacher => teacher && teacher.id);
     const disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || !!activeProposal() || saving;
-    target.innerHTML = '<div class="edm-floor-monitor-orphans-head"><strong>مراجعة تكليفات مراقب الدور غير المرتبطة بجدول نشط</strong>' +
+    target.innerHTML = '<div class="edm-floor-monitor-orphans-head"><strong>مراجعة سجلات مراقب الدور التي تحتاج إجراءً</strong>' +
       '<span>' + orphans.length + ' سجل محفوظ</span></div>' +
-      '<p class="edm-policy-hint">تظهر هنا جميع السجلات القديمة حتى لو حُذف تاريخ الاختبار بالكامل. هذه السجلات محفوظة ولا تمنع التوزيع، ولن يحذفها النظام تلقائياً. راجع كل سجل وأزله يدوياً عند التأكد من عدم الحاجة إليه.</p>' +
+      '<p class="edm-policy-hint">تظهر هنا السجلات التي لم تعد فترتها نشطة أو التي لا يرتبط معرّفها بمعلم موجود في الدليل. تبقى محفوظة ولا تمنع التوزيع، ولن يحذفها النظام تلقائياً. راجع كل سجل وأزله يدوياً بعد التأكد من عدم الحاجة إليه.</p>' +
       orphans.map(item => {
         const teacher = floorRoster.find(record => String(record.id) === String(item.teacherId));
+        const reason = !teacher ? 'المعلم غير موجود في دليل المعلمين' : 'الفترة غير موجودة في الجدول النشط';
         return '<div class="edm-floor-monitor-chip edm-floor-monitor-orphan"><span><strong>' +
           esc(teacher?.name || 'معلم غير موجود في الدليل') + '</strong><small>التاريخ: ' +
           esc(dateLabel(dayKey(item.date))) + ' — الفترة: ' + esc(item.periodId || 'غير محددة') +
-          ' — لا توجد فترة مطابقة في الجدول النشط</small></span>' +
+          ' — ' + esc(reason) + '</small></span>' +
           '<button type="button" data-edm-floor-monitor-remove="' + esc(item.teacherId) +
           '" data-date="' + esc(item.date) + '" data-period-id="' + esc(item.periodId || '') + '"' +
           (disabled ? ' disabled' : '') + '>إزالة السجل القديم</button></div>';

@@ -80,16 +80,17 @@ function validFloorMonitorAssignments(
   return value.every(item => {
     if (!isPlainObject(item) || !validCalendarDate(item.date) ||
         typeof item.periodId !== "string" || !item.periodId.trim() || item.periodId.length > 64 ||
-        typeof item.teacherId !== "string" || !rosterIds.has(item.teacherId)) return false;
+        typeof item.teacherId !== "string" || !item.teacherId.trim() || item.teacherId.length > 256) return false;
     const key = item.date + "|" + item.periodId + "|" + item.teacherId;
     const teacherDay = item.date + "|" + item.teacherId;
     const isActivePeriod = scheduledPeriods.has(item.date + "|" + item.periodId);
-    // Preserve structurally valid legacy records after their period is removed.
-    // Orphans do not consume the teacher's active duty day and remain available
-    // for explicit manager review. Active assignments still enforce one duty/day.
-    if (seen.has(key) || (isActivePeriod && seenActiveTeacherDays.has(teacherDay))) return false;
+    const isActiveRosterDuty = isActivePeriod && rosterIds.has(item.teacherId);
+    // Removed-period and removed-teacher references remain for manager review.
+    // Only a scheduled duty belonging to a current roster member consumes the
+    // one-active-duty-per-day allowance.
+    if (seen.has(key) || (isActiveRosterDuty && seenActiveTeacherDays.has(teacherDay))) return false;
     seen.add(key);
-    if (isActivePeriod) seenActiveTeacherDays.add(teacherDay);
+    if (isActiveRosterDuty) seenActiveTeacherDays.add(teacherDay);
     return true;
   });
 }

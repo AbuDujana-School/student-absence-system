@@ -803,12 +803,18 @@ const ConstraintValidator = {
       .filter(record => record && typeof record === 'object')
       .map(record => normalizeDate(record.date) + '|' + getExamPeriodId(record))
       .filter(key => !key.startsWith('|')));
+    const rosterIds = new Set([
+      ...(state.teachers?.omani || []),
+      ...(state.teachers?.expat || [])
+    ].map(teacher => String(teacher?.id || '')).filter(Boolean));
     const floorDutiesByTeacherDate = new Set();
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(item => {
       const id = String(item?.teacherId || '');
       const date = normalizeDate(item?.date);
       const periodKey = date + '|' + String(item?.periodId || '').trim();
-      if (id && date && activePeriodKeys.has(periodKey)) {
+      // A deleted teacher's saved record remains available for manager review,
+      // but cannot silently block another teacher's allocation.
+      if (id && rosterIds.has(id) && date && activePeriodKeys.has(periodKey)) {
         floorDutiesByTeacherDate.add(id + '|' + date);
       }
     });
