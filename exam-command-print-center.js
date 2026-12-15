@@ -999,13 +999,19 @@
     return kind === 'matrix' || kind === 'hours' ? '8mm' : '10mm';
   }
 
+  function canPrintSignatureDates(dates) {
+    return (dates || []).every(function (date) {
+      return checkPrintAllowed('daily-comprehensive',[date]);
+    });
+  }
+
   function previewOfficial(kind) {
     var dates = printDatesFromControls();
     if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
     var access = accessGate(kind);
     if (!access.ok) { notify(access.message); return false; }
     if (kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) return false;
-    if (kind === 'signature' && !checkPrintAllowed('daily-comprehensive',dates)) return false;
+    if (kind === 'signature' && !canPrintSignatureDates(dates)) return false;
 
     var html = '';
     if (kind === 'timetable') html = timetableHtml(dates);
