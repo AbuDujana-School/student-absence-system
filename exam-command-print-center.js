@@ -1166,7 +1166,8 @@
       matrix: 'كشف توزيع المراقبين والاحتياط',
       signature: 'كشف التوقيع على المراقبة',
       hours: 'كشف رصد ساعات المراقبة الفعلية للمعلمين',
-      summary: 'ملخص جدول الاختبارات واللجان',\n      comprehensive: 'الكشف الشامل للجان والمراقبين (9–12)'
+      summary: 'ملخص جدول الاختبارات واللجان',
+      comprehensive: 'الكشف الشامل للجان والمراقبين (9–12)'
     })[kind] || 'مستند الاختبارات';
   }
 
@@ -1176,14 +1177,16 @@
     var access = accessGate(kind);
     if (!access.ok) { notify(access.message); return false; }
     if (kind === 'matrix' && !checkMatrixGate(activeRecords(dates))) return false;
-    if (kind === 'signature' && !canPrintSignatureDates(dates)) return false;\n    if (kind === 'comprehensive' && !canPrintSignatureDates(dates)) return false;
+    if (kind === 'signature' && !canPrintSignatureDates(dates)) return false;
+    if (kind === 'comprehensive' && !canPrintSignatureDates(dates)) return false;
 
     var html = '';
     if (kind === 'timetable') html = timetableHtml(dates);
     else if (kind === 'matrix') html = matrixHtml(dates);
     else if (kind === 'hours') html = hoursHtml(dates);
     else if (kind === 'summary') html = summaryHtml(dates);
-    else if (kind === 'signature') html = signatureHtml(dates);\n    else if (kind === 'comprehensive') html = comprehensiveReportHtml(dates);
+    else if (kind === 'signature') html = signatureHtml(dates);
+    else if (kind === 'comprehensive') html = comprehensiveReportHtml(dates);
     if (!html) {
       notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.');
       return false;
