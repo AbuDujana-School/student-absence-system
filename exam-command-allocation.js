@@ -169,8 +169,13 @@ const AllocationEngine = {
     const diagnoseNoCandidate = (committee, excludeId = null) => {
       const staticEligible = allTeachers.filter(t => isBaseEligibleForCommittee(t, committee));
       const assignedToday = staticEligible.filter(t => hasSameDay(teacherMap[t.id], committee));
+      const requiredNationality = getRequiredMonitorNationality(committee);
       const counts = {
         roster: allTeachers.length,
+        requiredNationality: requiredNationality || null,
+        blockedByNationality: requiredNationality
+          ? allTeachers.filter(t => t.nat !== requiredNationality || t.nationalityNeedsReview === true).length
+          : 0,
         staticEligible: staticEligible.length,
         alreadyAssignedToday: assignedToday.length,
         freeAfterSameDayRule: staticEligible.length - assignedToday.length - Number(staticEligible.some(t => String(t.id) === String(excludeId))),
