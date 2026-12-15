@@ -1742,7 +1742,7 @@
         analyze(committees) {
           const source = Array.isArray(committees) ? committees.slice() : [];
           const dailyRequirement = computeDailyStaffRequirement(source);
-          const periodGroups = getStandbyPeriodGroups(source);
+          const periodGroups = getExamPeriodGroups(source);
           return {
             dates: [...new Set(source.map(item => String(item.date || '').trim()).filter(Boolean))].sort(),
             committees: source,
@@ -1887,7 +1887,7 @@
       const coreCommittees = (committees || []).filter(committee => !isGrade12CommitteeRecord(committee));
       // Reuse the schedule's canonical period resolver. A valid period may be
       // identified by start time when the legacy record has no explicit ID.
-      getStandbyPeriodGroups(coreCommittees).forEach(group => {
+      getExamPeriodGroups(coreCommittees).forEach(group => {
         const date = normalizeFloorMonitorDate(group.date);
         const periodId = String(group.periodId || '').trim();
         const startMin = Number(group.startMin), endMin = Number(group.endMin);
@@ -2731,8 +2731,8 @@
 
       // Move manually selected standby teachers with their actual period group.
       // Only a complete old group that maps to exactly one new group is re-keyed.
-      const oldPeriodGroups = getStandbyPeriodGroups(previousCommittees);
-      const newPeriodGroups = getStandbyPeriodGroups(nextCommittees);
+      const oldPeriodGroups = getExamPeriodGroups(previousCommittees);
+      const newPeriodGroups = getExamPeriodGroups(nextCommittees);
       const nextGroupByCommitteeUid = new Map();
       newPeriodGroups.forEach(group => group.committees.forEach(committee => {
         nextGroupByCommitteeUid.set(committee.uid, group);
