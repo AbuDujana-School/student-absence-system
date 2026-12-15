@@ -472,8 +472,16 @@
     });
     duties.forEach(function (duty) {
       // A teacher called from the floor-monitor pool into an actual committee
-      // is reported by the committee assignment for that day.
+      // is reported by the committee assignment for that day, never twice.
       if (duty.assignments.length) duty.standby = false;
+      // Keep every real same-day assignment in the requested grade order:
+      // 9, 10, 11, then 12. Committee and period are stable tie-breakers.
+      var gradeOrder = {grade9:9,grade10:10,grade11:11,grade12:12};
+      duty.assignments.sort(function(a,b) {
+        return (gradeOrder[a.stageId] || 99) - (gradeOrder[b.stageId] || 99) ||
+          Number(a.committee || 0) - Number(b.committee || 0) ||
+          Number(a.periodId || 0) - Number(b.periodId || 0);
+      });
     });
     var roster = Array.from(rosterByKey.values()).sort(function(a,b) {
       return Number(a.order || 0)-Number(b.order || 0) || a.name.localeCompare(b.name,'ar');
@@ -1056,7 +1064,7 @@
       '#'+ROOT_ID+' .om-legend-box{display:inline-block;width:3mm;height:3mm;border:.5pt solid #000;vertical-align:middle;margin-left:1mm;}',
       '#'+ROOT_ID+' .om-duty-key{background:#f0f0f0!important;}#'+ROOT_ID+' .om-monitor-key{background:#d4d4d4!important;}',
       '#'+ROOT_ID+' .om-matrix-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7.5pt;}',
-      '#'+ROOT_ID+' .om-matrix-table th,#'+ROOT_ID+' .om-matrix-table td{box-sizing:border-box;border:.55pt solid #000;text-align:center;vertical-align:middle;padding:.55mm .45mm;overflow-wrap:anywhere;word-wrap:break-word;line-height:1.15;white-space:normal;}',
+      '#'+ROOT_ID+' .om-matrix-table th,#'+ROOT_ID+' .om-matrix-table td{box-sizing:border-box;border:.7pt solid #000;text-align:center;vertical-align:middle;padding:.55mm .45mm;overflow-wrap:anywhere;word-wrap:break-word;line-height:1.15;white-space:normal;}',
       '#'+ROOT_ID+' .om-matrix-table thead{display:table-header-group;}#'+ROOT_ID+' .om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .om-page:last-child{page-break-after:auto;break-after:auto;}',
       '#'+ROOT_ID+' .om-matrix-table thead th{background:#e6e6e6!important;font-size:8.5pt;font-weight:700;padding:1mm .5mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-matrix-table .om-index-head,#'+ROOT_ID+' .om-matrix-table .om-index{width:6mm;font-weight:700;}',
@@ -1064,12 +1072,12 @@
       '#'+ROOT_ID+' .om-matrix-table .day-head{font-size:8pt;line-height:1.15;}',
       '#'+ROOT_ID+' .om-matrix-table .day-head span,#'+ROOT_ID+' .om-matrix-table .day-head bdi,#'+ROOT_ID+' .om-matrix-table .day-head small{display:block;}',
       '#'+ROOT_ID+' .om-matrix-table .day-head small{font-size:6.5pt;font-weight:600;margin-top:.4mm;}',
-      '#'+ROOT_ID+' .om-matrix-table .om-day-cell{min-height:22px;height:auto;font-size:7.5pt;line-height:1.15;}',
-      '#'+ROOT_ID+' .om-matrix-table .om-assigned-cell{background:#f9f9f9!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:700;}',
-      '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{background:#dcdcdc!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-day-cell{min-height:22px;height:auto;font-size:7.2pt;line-height:1.15;border-left:1pt solid #000;border-right:1pt solid #000;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-assigned-cell{background:#fff2b3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:700;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{background:#dedede!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-duty-entry{display:block;padding:.35mm 0;border-bottom:.35pt dotted #777;}#'+ROOT_ID+' .om-duty-entry:last-child{border-bottom:0;}',
-      '#'+ROOT_ID+' .om-duty-subject{display:block;font-size:7.5pt;font-weight:700;}#'+ROOT_ID+' .om-duty-committee{display:block;font-size:6.8pt;font-weight:600;}',
-      '#'+ROOT_ID+' .om-floor-monitor{display:block;font-size:7.5pt;font-weight:700;}#'+ROOT_ID+' .om-empty-cell{font-size:7pt;}',
+      '#'+ROOT_ID+' .om-duty-subject{display:block;font-size:7.2pt;font-weight:700;}#'+ROOT_ID+' .om-duty-committee{display:block;font-size:6.6pt;font-weight:600;}',
+      '#'+ROOT_ID+' .om-floor-monitor{display:block;writing-mode:vertical-rl;text-orientation:upright;white-space:nowrap;margin:0 auto;font-size:6.2pt;line-height:1;font-weight:700;padding:.7mm 0;}#'+ROOT_ID+' .om-empty-cell{font-size:7pt;}',
       '#'+ROOT_ID+' .om-sheet-footer{display:flex;justify-content:space-between;gap:2mm;margin-top:1.5mm;padding-top:1mm;border-top:.6pt solid #000;font-size:7.5pt;font-weight:700;}',
       '#'+ROOT_ID+' .os-page{direction:rtl;width:100%;min-height:277mm;}',
       '#'+ROOT_ID+' .os-table{table-layout:fixed;width:100%;margin-bottom:3mm;}',
