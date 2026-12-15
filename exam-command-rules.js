@@ -480,7 +480,8 @@ function buildStandbyPlan(committees, teacherStats, releaseMap) {
       !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
       !floorMonitorConflict(t, group)
     );
-    const pinnedIds = [...new Set((state.standbyManualByPeriod?.[group.key] || []).map(String))];
+    const savedPins = state.standbyManualByPeriod?.[group.key];
+    const pinnedIds = [...new Set((Array.isArray(savedPins) ? savedPins : []).map(String).filter(Boolean))];
     return { group, eligible, eligibleById: new Map(eligible.map(t => [String(t.id),t])), pinnedIds, chosen: [], issues: [] };
   });
   const statesByDate = new Map();
