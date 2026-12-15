@@ -296,6 +296,14 @@ assert.ok(
   'Duty-exchange recommendations must rank eligible swaps by the resulting actual workload gap'
 );
 
+assert.ok(
+  dialogViews.includes('const currentDutyHours = Number.isFinite(currentStart) && Number.isFinite(currentEnd) && currentEnd > currentStart') &&
+  dialogViews.includes('(currentEnd - currentStart) / 60') &&
+  dialogViews.includes('تعذر حساب نصاب الساعات الفعلي') &&
+  !dialogViews.includes('Number(current.hours)'),
+  'Swap workload ranking must use the real scheduled duration and must not substitute missing durations with zero'
+);
+
 const refinementStart = allocation.indexOf('Pass 5 (final 2-Opt-style / Pass 3B local refinement)');
 const refinementEnd = allocation.indexOf('// Final nationality repair', refinementStart);
 const refinementSource = allocation.slice(refinementStart, refinementEnd);
