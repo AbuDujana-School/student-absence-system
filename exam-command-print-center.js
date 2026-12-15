@@ -1080,6 +1080,16 @@
     })[kind] || 'مستند الاختبارات';
   }
 
+  function officialDocumentTitle(kind) {
+    return ({
+      timetable:'جداول الاختبارات لجميع اللجان',
+      matrix:'كشف توزيع المراقبين والاحتياط',
+      signature:'كشف التوقيع على المراقبة',
+      hours:'كشف ساعات المراقبة للمراقبين',
+      summary:'ملخص جدول الاختبارات واللجان'
+    })[kind] || 'مستند الاختبارات الرسمي';
+  }
+
   function previewOfficial(kind) {
     var dates = printDatesFromControls();
     if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
