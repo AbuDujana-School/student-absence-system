@@ -317,7 +317,7 @@
 
   function matrixModel() {
     var records = activeRecords().filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
-    var maps = mapsForRoster(false), assignments = assignmentMap(), dates = uniqueDates(records);
+    var maps = mapsForRoster(true), assignments = assignmentMap(), dates = uniqueDates(records);
     var duties = new Map();
     function add(person, record, mark) {
       var key = personKey(person);
