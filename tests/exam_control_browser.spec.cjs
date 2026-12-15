@@ -6800,6 +6800,81 @@ test("automatic allocation stays preview-only until system administrator approva
   expect(approved.version).toBe(1);
 });
 
+test("Grade 12 monitor replacement accepts eligible Grade 12 staff but preserves the one-duty limit", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const teacher = (id, name) => ({
+      id, name, nat: id.endsWith("2") ? "وافد" : "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade12"], grade12Only: true, excludedDates: []
+    });
+    const outgoing = teacher("g12-outgoing", "مراقب الثاني عشر الحالي");
+    const partner = teacher("g12-partner2", "زميل اللجنة");
+    const alreadyPaid = teacher("g12-already-paid", "معلم كلف بالثاني عشر");
+    const available = teacher("g12-available", "بديل الثاني عشر المتاح");
+    const stages = [{ id: "grade12", label: "ثاني عشر", sections: 2,
+      committeeNumbers: [22, 23], sortOrder: 12 }];
+    state.examStages = stages;
+    state.examSchedule = [
+      { id: "g12-replacement-day-one", stageId: "grade12", grade: "ثاني عشر",
+        day: "الأحد", date: "2026/12/20", periodId: "1",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+        hours: 2, subject: "اختبار اللغة الإنجليزية", subjKeys: ["اختبار اللغة الإنجليزية"] },
+      { id: "g12-replacement-day-two", stageId: "grade12", grade: "ثاني عشر",
+        day: "الاثنين", date: "2026/12/21", periodId: "1",
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+        hours: 2, subject: "اختبار الأحياء", subjKeys: ["اختبار الأحياء"] }
+    ];
+    state.teachers = { omani: [outgoing, alreadyPaid, available], expat: [partner] };
+    state.grade12DedicatedTeacherIds = [outgoing.id, partner.id, alreadyPaid.id, available.id];
+    state.gradingReleasePolicy = { ...(state.gradingReleasePolicy || {}), allowGrade12TeachersInCore: false };
+    state.floorMonitorAssignments = [];
+    state.monitorCountByStageDate = {};
+    state.lockedCommittees = {};
+    state.standbyManualByPeriod = {};
+    state.assignments = [
+      {
+        uid: "g12-replacement-day-one_c22", examId: "g12-replacement-day-one",
+        stageId: "grade12", grade: "ثاني عشر", day: "الأحد", date: "2026/12/20",
+        periodId: "1", subject: "اختبار اللغة الإنجليزية", subjKeys: ["اختبار اللغة الإنجليزية"],
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2,
+        committeeNum: 22, committeeLabel: "لجنة رقم 22",
+        inv1: { id: outgoing.id, name: outgoing.name, nat: outgoing.nat, subject: outgoing.subject },
+        inv2: { id: partner.id, name: partner.name, nat: partner.nat, subject: partner.subject }
+      },
+      {
+        uid: "g12-replacement-day-two_c23", examId: "g12-replacement-day-two",
+        stageId: "grade12", grade: "ثاني عشر", day: "الاثنين", date: "2026/12/21",
+        periodId: "1", subject: "اختبار الأحياء", subjKeys: ["اختبار الأحياء"],
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2,
+        committeeNum: 23, committeeLabel: "لجنة رقم 23",
+        inv1: { id: alreadyPaid.id, name: alreadyPaid.name, nat: alreadyPaid.nat, subject: alreadyPaid.subject },
+        inv2: { id: "external:grade12-second-seat", name: "مراقب خارجي", nat: "عماني",
+          subject: "أخصائي", externalManual: true, externalScope: "committee-seat" }
+      }
+    ];
+    recomputeDerivedState();
+    const target = state.assignments.find(item => item.uid === "g12-replacement-day-one_c22");
+    const candidates = getMonitorReplacementCandidates(target, 1);
+    return {
+      available: candidates.find(item => item.t.id === available.id)?.issues || null,
+      alreadyPaid: candidates.find(item => item.t.id === alreadyPaid.id)?.issues || null,
+      eligibleIds: candidates.filter(item => item.ok).map(item => item.t.id),
+      fullCoreScopeStillBlocked: !teacherServesReleaseStage(available, "grade9") ||
+        isCoreTeacherUnavailableOnDate(available, "2026/12/20")
+    };
+  });
+
+  expect(result.available).toEqual([]);
+  expect(result.alreadyPaid).toContain("استنفد المعلم تكليف الصف الثاني عشر الوحيد.");
+  expect(result.eligibleIds).toContain("g12-available");
+  expect(result.eligibleIds).not.toContain("g12-already-paid");
+  expect(result.fullCoreScopeStillBlocked).toBe(true);
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+});
+
 test("monitor replacement uses every live eligible teacher rather than the legacy standby list", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
