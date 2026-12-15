@@ -898,7 +898,7 @@ const signatureFloorPageStart = officialPrintCenter.indexOf('function signatureP
 const signatureFloorPageEnd = officialPrintCenter.indexOf('function approvalHtml(', signatureFloorPageStart);
 const signatureFloorPageSource = officialPrintCenter.slice(signatureFloorPageStart, signatureFloorPageEnd);
 const signatureHtmlStart = officialPrintCenter.indexOf('function signatureHtml(');
-const signatureHtmlEnd = officialPrintCenter.indexOf('function timeMinutes(', signatureHtmlStart);
+const signatureHtmlEnd = officialPrintCenter.indexOf('function comprehensiveStandby(', signatureHtmlStart);
 const signatureHtmlSource = officialPrintCenter.slice(signatureHtmlStart, signatureHtmlEnd);
 assert.ok(signatureFloorPageSource.includes('if (!pages.length && model.floorMonitors.length) pages.push([]);') &&
   signatureHtmlSource.includes('core.rows.length || core.floorMonitors.length'),
