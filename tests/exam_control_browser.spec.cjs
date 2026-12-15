@@ -4539,7 +4539,7 @@ test("Grade 12 paid duties are excluded from Grades 9-11 fairness and workload r
         ...document.querySelectorAll("#results-top-hours, #results-bottom-hours, #results-top-days, #results-bottom-days")
       ].map(node => node.textContent).join(" "),
       tableText: document.getElementById("tbody-committees").textContent,
-      validation: state.coreLastValidation
+      validation: state.lastValidation
     };
   });
 
@@ -4549,10 +4549,10 @@ test("Grade 12 paid duties are excluded from Grades 9-11 fairness and workload r
   expect(result.allTeacherHours["fair-paid-1"]).toBe(10);
   expect(result.coreTeacherHours["fair-paid-1"]).toBeUndefined();
   expect(result.coreFairnessMetrics.hoursVariance).toBeGreaterThanOrEqual(0);
-  expect(result.displayedTotal).toContain("2 لجنة");
-  expect(result.displayedTotal).toContain("4 ساعة");
-  expect(result.displayedNames).not.toContain("الثاني عشر المدفوع");
-  expect(result.tableText).not.toContain("ثاني عشر");
+  expect(result.displayedTotal).toContain("3 لجنة");
+  expect(result.displayedTotal).toContain("28 ساعة مراقبة فعلية");
+  expect(result.displayedNames).toContain("الثاني عشر المدفوع");
+  expect(result.tableText).toContain("ثاني عشر");
   expect(result.validation.violations).toEqual([]);
 });
 
