@@ -473,7 +473,7 @@
       // 9, 10, 11, then 12. Committee and period are stable tie-breakers.
       var gradeOrder = {grade9:9,grade10:10,grade11:11,grade12:12};
       function committeeNumber(value) {
-        var match = String(value || '').match(/^\\s*(\\d+)/);
+        var match = String(value || '').match(/^\s*(\d+)/);
         return match ? Number(match[1]) : 0;
       }
       duty.assignments.sort(function(a,b) {
