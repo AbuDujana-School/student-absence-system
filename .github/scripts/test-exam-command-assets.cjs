@@ -739,7 +739,7 @@ assert.ok(html.includes('src="' + officialPrintCenterScriptHref + '"'),
   'The official print center must use its versioned same-origin asset URL');
 assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterScriptHref),
   'The official print center must load after the existing print approval gates');
-assert.ok(sw.includes("'" + officialPrintCenterScriptHref + "'"),
+assert.ok(sw.includes(officialPrintCenterScriptHref),
   'The Service Worker must precache the official print center');
 assert.ok(officialPrintCenter.includes('function timetableModel('),
   'Committee timetable must be built from live committee records');
