@@ -965,6 +965,12 @@ assert.ok(twoPeriodMatrix.doublePeriodDates.has(printDate1) &&
   t2DayOne.grade11.has('x1') && t2DayOne.grade11.has('x2'),
   'A day explicitly configured with both Grade 11 periods must show x1 and x2');
 const floorMonitorDayOne = twoPeriodMatrix.duties.get('id:print-floor|'+printDate1);
+console.log('[matrix-floor-monitor-debug]', JSON.stringify({
+  dates:twoPeriodMatrix.dates,
+  rosterIds:twoPeriodMatrix.roster.map(item => item.id),
+  assignment:demoState.floorMonitorAssignments,
+  dutyKeys:Array.from(twoPeriodMatrix.duties.keys()).filter(key => key.includes(printDate1))
+}));
 assert.ok(t2DayOne && !t2DayOne.floorMonitor && t4DayOne && !t4DayOne.floorMonitor &&
   floorMonitorDayOne && floorMonitorDayOne.floorMonitor === true,
   'Only the saved floor-monitor assignment may be labelled as floor monitor; reserve-pool teachers remain distinct');
