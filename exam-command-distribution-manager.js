@@ -243,19 +243,40 @@
       panel.innerHTML = '<p class="edm-muted">لا توجد فترات احتياط لهذا التاريخ.</p>';
       return;
     }
+    const editable = canManage() && examCloudAccess?.isGeneralAdmin === true &&
+      !activeProposal() && !saving;
     panel.innerHTML = periods.map(period => {
-      const names = period.teachers.map(item => esc(item.name)).join('، ');
-      const additional = period.additionalTeachers.map(item => esc(item.name)).join('، ');
+      const selected = Array.isArray(period.teachers) ? period.teachers : [];
+      const selectedIds = new Set(selected.map(item => String(item.id)));
+      const candidates = new Map();
+      selected.forEach(item => candidates.set(String(item.id), item));
+      (period.additionalTeachers || []).forEach(item => candidates.set(String(item.id), item));
+      const candidateRows = [...candidates.values()].map(item => {
+        const id = String(item.id || '');
+        return '<label class="edm-standby-choice"><input type="checkbox" data-edm-standby-teacher="true" value="' +
+          esc(id) + '"' + (selectedIds.has(id) ? ' checked' : '') +
+          (editable ? '' : ' disabled') + '><span>' + esc(item.name || id) +
+          (item.subject ? '<small>' + esc(item.subject) + '</small>' : '') + '</span></label>';
+      }).join('');
+      const names = selected.map(item => esc(item.name)).join('، ');
       const plan = activeProposal()?.standbyPlan || state.coreStandbyPlan || {};
       const issue = (plan.shortages || []).some(item =>
         dayKey(item.date) === date && item.periodId === period.periodId);
-      return '<div class="edm-standby-period"><div><strong>' + esc(period.label) +
-        '</strong><span>الاحتياط الأساسي: ' + period.teachers.length + '/' + Number(period.requiredStandby || Math.min(4, Math.ceil(period.committees.length / 7))) +
-        (issue ? ' • يحتاج معالجة' : '') + '</span></div><p>' +
-        (names || 'لم يكتمل تعيين الاحتياط الأساسي بعد') + '</p>' +
-        '<details class="edm-additional-standby"><summary>الاحتياط الإضافي المتاح: ' +
-        period.additionalTeachers.length + ' معلم (لا يدخل في العدد المطلوب)</summary><p>' +
-        (additional || 'لا يوجد احتياط إضافي مؤهل لهذه الفترة') + '</p></details></div>';
+      const required = Number(period.requiredStandby || Math.min(4, Math.ceil(period.committees.length / 7)));
+      return '<div class="edm-standby-period" data-edm-standby-period="' + esc(period.key) + '">' +
+        '<div><strong>' + esc(period.label) + '</strong><span>الاحتياط المعتمد: ' +
+        selected.length + '/' + required + (issue ? ' • يحتاج معالجة' : '') + '</span></div>' +
+        '<p>' + (names || 'لم يعتمد المدير أي معلم احتياط لهذه الفترة بعد') + '</p>' +
+        '<details class="edm-additional-standby"' + (editable ? ' open' : '') + '><summary>ترشيحات النظام — اختر الاحتياط يدوياً (' +
+        (period.additionalTeachers || []).length + ' مرشح متاح)</summary>' +
+        '<div class="edm-standby-choices">' +
+        (candidateRows || '<p class="edm-muted">لا يوجد معلم متاح لهذه الفترة حالياً.</p>') +
+        '</div>' +
+        '<button type="button" data-edm-standby-save="true" data-edm-standby-key="' +
+        esc(period.key) + '" data-edm-date="' + esc(date) + '"' +
+        (editable ? '' : ' disabled') + '>حفظ اختيار الاحتياط</button></details>' +
+        '<p class="edm-policy-hint">لا يُعيّن النظام الاحتياط تلقائياً. الاعتماد والحفظ بيد مدير النظام فقط، ولا يدخل المرشح في مقاعد مراقبي اللجان.</p>' +
+        '</div>';
     }).join('');
   }
 
@@ -416,6 +437,78 @@
         options + '</select></label></article>';
     }).join('') +
       '<p class="edm-policy-hint">مراقب الدور تكليف مستقل عن مقاعد اللجان وعن قائمة الاحتياط البديل. يُمنع جمعه مع أي تكليف مراقبة آخر للمعلم في التاريخ نفسه مهما اختلفت الفترة. ترتّب الترشيحات حسب الأقل تكليفاً بمراقبة الدور، ثم أيام المراقبة، ثم ساعات اللجان.</p>';
+  }
+
+  async function saveStandbyManualAssignment(date, periodKey, selectedIds) {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
+      setStatus('اعتماد الاحتياط اليدوي متاح لمدير النظام العام فقط.', 'bad');
+      return false;
+    }
+    if (saving || activeProposal()) return false;
+    const dateValue = dayKey(date);
+    const dayRecords = orderedRecords(dateValue, records());
+    const group = getStandbyPeriodGroups(dayRecords).find(item => String(item.key) === String(periodKey));
+    if (!group) {
+      setStatus('تعذر العثور على فترة الاحتياط في الجدول الحالي. حدّث اليوم ثم أعد المحاولة.', 'bad');
+      renderDetails(activeDate);
+      return false;
+    }
+    const ids = [...new Set((selectedIds || []).map(String).filter(Boolean))];
+    if (ids.length > Number(group.requiredStandby || 0)) {
+      setStatus('عدد المعلمين المختارين يتجاوز الاحتياط المطلوب لهذه الفترة.', 'bad');
+      renderDetails(activeDate);
+      return false;
+    }
+    const plan = state.coreStandbyPlan || {};
+    const savedPeriod = plan.byPeriod?.[group.key] || {};
+    const allowed = new Set([
+      ...(savedPeriod.teachers || []).map(item => String(item.id)),
+      ...(savedPeriod.additionalTeachers || []).map(item => String(item.id))
+    ]);
+    const rosterById = new Map(roster().map(item => [String(item.id), item]));
+    const otherPeriodPins = new Set(Object.entries(state.standbyManualByPeriod || {})
+      .filter(([key]) => key !== group.key && key.startsWith(dateValue + '|'))
+      .flatMap(([, values]) => Array.isArray(values) ? values.map(String) : []));
+    for (const id of ids) {
+      if (!allowed.has(id) || !rosterById.has(id)) {
+        setStatus('أحد المختارين ليس ضمن المرشحين المؤهلين لهذه الفترة. أعد تحديث الترشيحات.', 'bad');
+        renderDetails(activeDate);
+        return false;
+      }
+      if (otherPeriodPins.has(id)) {
+        setStatus('لا يمكن اعتماد المعلم احتياطاً في فترتين من اليوم نفسه.', 'bad');
+        renderDetails(activeDate);
+        return false;
+      }
+    }
+    const previous = Array.isArray(state.standbyManualByPeriod?.[group.key])
+      ? state.standbyManualByPeriod[group.key].map(String) : [];
+    if (JSON.stringify(previous) === JSON.stringify(ids)) return true;
+
+    const snapshot = captureDutyEditSnapshot();
+    state.standbyManualByPeriod = { ...(state.standbyManualByPeriod || {}), [group.key]: ids };
+    const names = ids.map(id => rosterById.get(id)?.name || id);
+    logAudit('اعتماد احتياط يدوي', 'اعتماد ' + (names.join('، ') || 'إزالة جميع اختيارات') +
+      ' احتياطاً للفترة ' + group.label + ' يوم ' + dateValue + '.');
+    recomputeDerivedState();
+    saving = true;
+    renderDetails(activeDate);
+    setStatus('جارٍ حفظ اختيار الاحتياط يدوياً...', 'busy');
+    try {
+      const saved = await persistDutyEditAtomically(snapshot);
+      if (saved) {
+        renderDates();
+        renderDetails(activeDate);
+        setStatus('تم حفظ اختيار الاحتياط اليدوي سحابياً.', 'good');
+        showToast('تم اعتماد اختيار الاحتياط يدوياً وحفظه.', 'success');
+      } else {
+        renderDetails(activeDate);
+      }
+      return saved;
+    } finally {
+      saving = false;
+      if (activeDate) renderDetails(activeDate);
+    }
   }
 
   async function saveFloorMonitorAssignment(date, periodId, teacherId, remove = false) {
@@ -1312,6 +1405,19 @@
     byId('edm-back-dates')?.addEventListener('click', showDates);
     byId('edm-auto-run')?.addEventListener('click', runAutoAllocation);
     root()?.addEventListener('click', event => {
+      const standbySave = event.target.closest('[data-edm-standby-save]');
+      if (standbySave) {
+        event.preventDefault();
+        const period = standbySave.closest('[data-edm-standby-period]');
+        const selectedIds = [...(period?.querySelectorAll('[data-edm-standby-teacher]:checked') || [])]
+          .map(input => String(input.value || ''));
+        saveStandbyManualAssignment(
+          dayKey(standbySave.dataset.edmDate),
+          String(standbySave.dataset.edmStandbyKey || ''),
+          selectedIds
+        );
+        return;
+      }
       const externalAction = event.target.closest('[data-edm-external-add], [data-edm-external-edit], [data-edm-external-remove]');
       if (externalAction) {
         event.preventDefault();
