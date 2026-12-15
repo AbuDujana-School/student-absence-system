@@ -1186,8 +1186,11 @@
       version: state.distributionVersion,
       lastDistributedAt: state.lastDistributedAt
     };
+    const isSeatVacancyViolation = message =>
+      /^نقص المراقب الأول في /.test(String(message)) ||
+      /^نقص مراقبين في /.test(String(message));
     const previousHardViolations = new Set((state.lastValidation?.violations || [])
-      .filter(message => !String(message).startsWith('نقص مراقبين في ')));
+      .filter(message => !isSeatVacancyViolation(message)));
     const target = state.assignments.find(item => item.uid === uid);
     if (!target) {
       state.assignments = oldAssignments;
@@ -1205,7 +1208,7 @@
 
     recomputeDerivedState();
     const introducedHardViolations = (state.lastValidation?.violations || [])
-      .filter(message => !String(message).startsWith('نقص مراقبين في ') && !previousHardViolations.has(message));
+      .filter(message => !isSeatVacancyViolation(message) && !previousHardViolations.has(message));
     if (introducedHardViolations.length) {
       state.assignments = oldAssignments;
       state.lockedCommittees = oldLocks;
