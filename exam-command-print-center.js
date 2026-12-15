@@ -213,6 +213,90 @@
     }
     return ids;
   }
+  function preciseSubject(record) {
+    var subject = val(record && record.subject);
+    if (!record || record.stageId !== 'grade11' || typeof getStageClassSetting !== 'function') return subject;
+    var exam = (Array.isArray(state.examSchedule) ? state.examSchedule : [])
+      .find(function (item) { return val(item.id) === val(record.examId || record.id); });
+    if (!exam) return subject;
+    var setting = getStageClassSetting(exam,record.committeeNum,true);
+    // The saved per-section setting is authoritative when a shared exam has distinct tracks.
+    if (setting && setting.status === 'single' && val(setting.subject)) return val(setting.subject);
+    return subject;
+  }
+
+  function timetableModel(dateFilter) {
+    var records = activeRecords(dateFilter).filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
+    var groups = new Map();
+    records.forEach(function (x) {
+      var subject = preciseSubject(x);
+      var key = [x.date,x.stageId,val(x.examId || x.id),subject,x.start,x.end,x.periodId,x.room].join('|');
+      if (!subject) key += '|' + x.uid;
+      if (!groups.has(key)) groups.set(key, {
+        date:x.date, day:dayName(x.date,x.day), stageId:x.stageId, grade:gradeName(x.stageId,x),
+        subject:subject, start:x.start, end:x.end, room:x.room, classes:[], committees:[]
+      });
+      var group = groups.get(key), code = printClassLabel(x), number = String(x.committeeNum);
+      if (code && !group.classes.includes(code)) group.classes.push(code);
+      if (number && !group.committees.includes(number)) group.committees.push(number);
+    });
+    return Array.from(groups.values()).map(function (group) {
+      group.classes.sort(function (a,b) { return a.localeCompare(b,'en',{numeric:true}); });
+      group.committees.sort(function (a,b) { return Number(a)-Number(b); });
+      return group;
+    }).sort(function (a,b) {
+      return a.date.localeCompare(b.date) ||
+        ['grade9','grade10','grade11'].indexOf(a.stageId)-['grade9','grade10','grade11'].indexOf(b.stageId) ||
+        a.start.localeCompare(b.start) || a.subject.localeCompare(b.subject,'ar');
+    });
+  }
+  function timetableHtml(dateFilter) {
+    var model = timetableModel(dateFilter);
+    if (!model.length) return '';
+    var stageOrder = ['grade9','grade10','grade11'];
+    var stageTitles = {grade9:'الصف التاسع',grade10:'الصف العاشر',grade11:'الصف الحادي عشر'};
+    var blocks = stageOrder.map(function(stageId) {
+      var rows = model.filter(function(item){return item.stageId===stageId;});
+      if (!rows.length) return '';
+      var allCommittees = Array.from(new Set([].concat.apply([],rows.map(function(item){return item.committees;}))));
+      var body = rows.map(function(item) {
+        var classes = item.classes.join('، ');
+        var subject = esc(item.subject);
+        if (item.stageId === 'grade11' && classes) subject += ' (' + esc(classes) + ')';
+        var committees = item.committees.map(function(number){return 'لجنة ' + esc(number);}).join('، ');
+        var time = item.start && item.end
+          ? '<bdi dir="ltr">' + esc(item.start) + ' - ' + esc(item.end) + '</bdi>'
+          : 'غير مسجل';
+        return '<tr><td class="op-day">' + esc(item.day) + '</td><td class="op-date"><bdi dir="ltr">' +
+          esc(displayDate(item.date)) + '</bdi></td><td class="op-subject">' + subject +
+          '</td><td class="op-committees">' + committees + '</td><td class="op-time">' + time + '</td></tr>';
+      }).join('');
+      return '<section class="grade-block"><div class="grade-banner"><span>' +
+        esc(stageTitles[stageId]) + '</span><span>اللجان المشمولة: ' +
+        esc(committeeRangeLabel(allCommittees)) + '</span></div><table class="op-table"><thead><tr>' +
+        '<th class="op-day">اليوم</th><th class="op-date">التاريخ</th><th>المادة الاختبارية (وتفصيل الشعب)</th>' +
+        '<th class="op-committees">اللجان المختبرة</th><th class="op-time">وقت الاختبار</th>' +
+        '</tr></thead><tbody>' + body + '</tbody></table></section>';
+    }).join('');
+    return '<section class="op-page">' + officialHeaderHtml(
+      'جداول الاختبارات لجميع اللجان',
+      termLabel(),
+      'إدارة الكنترول والاختبارات<br>الصفوف: التاسع، العاشر، الحادي عشر'
+    ) + blocks + '<footer class="op-footer"><span>مسؤول الكنترول: ........................................</span>' +
+      '<span>رئيس لجنة الكنترول: ........................................</span>' +
+      '<span>اعتماد مدير المدرسة: ........................................</span></footer></section>';
+  }
+
+  function hasTwoExplicitGrade11Periods(date, records) {
+    var ids = new Set();
+    (records || activeRecords()).forEach(function (record) {
+      if (!record || record.date !== date || record.stageId !== 'grade11') return;
+      var number = periodNumber(record);
+      if (number === 1 || number === 2) ids.add(number);
+    });
+    return ids.has(1) && ids.has(2);
+  }
+
   function matrixModel(dateFilter) {
     var records = activeRecords(dateFilter).filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
     var maps = mapsForRoster(true), assignments = assignmentMap(), dates = uniqueDates(records);
