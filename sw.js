@@ -40,7 +40,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v123';
+const RUNTIME_CACHE = 'abudujana-static-v124';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
