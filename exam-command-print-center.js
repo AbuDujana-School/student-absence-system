@@ -1273,6 +1273,7 @@
     else if (kind === 'hours') html = hoursHtml(dates);
     else if (kind === 'summary') html = summaryHtml(dates);
     else if (kind === 'signature') html = signatureHtml(dates);
+    else if (kind === 'comprehensive') html = comprehensiveReportHtml(dates);
     if (!html) { notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.'); return false; }
 
     var printModal = document.getElementById('modal-print-center');
