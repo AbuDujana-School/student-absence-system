@@ -9746,6 +9746,12 @@ test("standby is recommendation-only until the administrator manually selects an
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
+  await page.locator("#edm-proposal-approve").click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+  await expect.poll(() => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
+    .toBe("good");
   await page.locator("#edm-date-list [data-edm-date]").first().click();
 
   const period = page.locator("#edm-standby-summary .edm-standby-period").first();
