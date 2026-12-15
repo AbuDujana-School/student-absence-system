@@ -655,10 +655,26 @@
             '<div class="cr-section-title">'+scope.label+'</div><table class="cr-table"><thead><tr>'+
             '<th>رقم اللجنة</th><th>الصف / الشعبة</th><th>المادة الاختبارية</th>'+
             '<th>أسماء المراقبين</th><th>التوقيع</th><th>وقت الاختبار</th></tr></thead><tbody>'+body+'</tbody></table>'+
-            (lastPage ? reserveTableHtml(model.standby)+'<div class="cr-approvals"><span>مسؤول الكنترول: __________________</span>'+
+            (lastPage ? '<div class="cr-approvals"><span>مسؤول الكنترول: __________________</span>'+
               '<span>رئيس لجنة الكنترول: __________________</span><span>اعتماد مدير المدرسة: __________________</span></div>' : '')+
             '<footer class="cr-footer">مدرسة أبو دجانة الأنصاري للبنين (9–12) | مستخرج من بيانات الكنترول المحفوظة</footer></section>');
         });
+        if (model.standby.length) {
+          for (var ri=0;ri<model.standby.length;ri+=12) {
+            var reserveRows = model.standby.slice(ri,ri+12);
+            var reserveHeader = '<header class="cr-header"><div class="cr-header-right">سلطنة عُمان<br>وزارة التعليم<br>'+
+              'المديرية العامة للتعليم بالسويق<br>مدرسة أبو دجانة الأنصاري للبنين (9–12)</div>'+
+              '<div class="cr-header-center"><h1>كشف توزيع معلمي الاحتياط</h1><p>'+esc(termLabel())+'</p>'+
+              '<p>'+esc(model.day)+' — '+esc(displayDate(date))+' — '+esc(scope.label)+'</p></div>'+
+              '<div class="cr-header-left">كشف رسمي<br>الاحتياط اليومي<br>الصفوف 9–12</div></header>';
+            output.push('<section class="cr-page">'+reserveHeader+
+              '<div class="cr-section-title">قائمة معلمي الاحتياط — '+scope.label+'</div>'+
+              reserveTableHtml(reserveRows)+
+              '<div class="cr-approvals"><span>مسؤول الكنترول: __________________</span>'+
+              '<span>رئيس لجنة الكنترول: __________________</span><span>اعتماد مدير المدرسة: __________________</span></div>'+
+              '<footer class="cr-footer">مدرسة أبو دجانة الأنصاري للبنين (9–12) | مستخرج من بيانات الكنترول المحفوظة</footer></section>');
+          }
+        }
       });
     });
     return output.join('');
