@@ -97,6 +97,17 @@
     var prefix = ({ grade9:'9', grade10:'10', grade11:'11', grade12:'12' })[id];
     return prefix && index >= 0 ? prefix + '/' + (index + 1) : '';
   }
+  function printClassLabel(record) {
+    var code = classCode(record);
+    if (stageId(record) !== 'grade11') return code;
+    var match = code.match(/^(?:11\/|حادي عشر\s+)(\d+)$/);
+    if (!match) return code;
+    var ordinal = {
+      1:'أول',2:'ثاني',3:'ثالث',4:'رابع',5:'خامس',
+      6:'سادس',7:'سابع',8:'ثامن',9:'تاسع',10:'عاشر'
+    };
+    return '11 ' + (ordinal[Number(match[1])] || match[1]);
+  }
   function activeRecords(dateFilter) {
     if (typeof state === 'undefined' || !state || !Array.isArray(state.examSchedule) ||
         typeof getActiveCommittees !== 'function') return [];
@@ -304,7 +315,7 @@
         date:x.date, day:dayName(x.date,x.day), stageId:x.stageId, grade:gradeName(x.stageId,x),
         subject:subject, start:x.start, end:x.end, room:x.room, classes:[], committees:[]
       });
-      var group = groups.get(key), code = classCode(x), number = String(x.committeeNum);
+      var group = groups.get(key), code = printClassLabel(x), number = String(x.committeeNum);
       if (code && !group.classes.includes(code)) group.classes.push(code);
       if (number && !group.committees.includes(number)) group.committees.push(number);
     });
@@ -533,7 +544,7 @@
       var body = pageRows.map(function (x) {
         return '<tr><td class="sig-committee">' +
           (val(x.committeeNum) ? 'لجنة رقم ' + esc(x.committeeNum) : '') +
-          '</td><td class="sig-grade"><bdi dir="ltr">' + esc(classCode(x)) + '</bdi></td>' +
+          '</td><td class="sig-grade"><bdi dir="ltr">' + esc(printClassLabel(x)) + '</bdi></td>' +
           '<td class="sig-subject">' + esc(x.subject) + '</td>' +
           '<td class="sig-invigilators" aria-label="المراقب الأول: ' + esc(x.inv1Name) +
           '؛ المراقب الثاني: ' + esc(x.inv2Name) + '"><div class="split-row">' + esc(x.inv1Name) +
@@ -677,7 +688,7 @@
         else duty.totalMinutes += duration;
         duty.entries.push({
           uid:record.uid,committeeNum:val(record.committeeNum),
-          classCode:classCode(record),duration:duration
+          classCode:printClassLabel(record),duration:duration
         });
       });
     });
@@ -787,7 +798,7 @@
         grade:gradeName(record.stageId,record),periodNumber:period,period:periodLabel(period),
         start:val(record.start),end:val(record.end),subject:subject,classes:[],committees:[]
       });
-      var group = groups.get(key), code = classCode(record), committee = val(record.committeeNum);
+      var group = groups.get(key), code = printClassLabel(record), committee = val(record.committeeNum);
       if (code && !group.classes.includes(code)) group.classes.push(code);
       if (committee && !group.committees.includes(committee)) group.committees.push(committee);
     });
@@ -873,8 +884,8 @@
       '#'+ROOT_ID+' .grade-block{margin-bottom:4mm;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .grade-banner{display:flex;justify-content:space-between;align-items:center;background:#e6e6e6!important;border:1.5px solid #000;border-bottom:0;padding:1.6mm 2.6mm;font-size:13pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .op-table th,#'+ROOT_ID+' .op-table td{padding:1.6mm 2mm;font-size:11pt;}#'+ROOT_ID+' .op-table th{font-size:11pt;}',
-      '#'+ROOT_ID+' .op-table .op-day{width:18mm;}#'+ROOT_ID+' .op-table .op-date{width:20mm;}',
-      '#'+ROOT_ID+' .op-table .op-committees{width:34mm;font-weight:700;}#'+ROOT_ID+' .op-table .op-time{width:29mm;white-space:nowrap;}',
+      '#'+ROOT_ID+' .op-table .op-day{width:23mm;}#'+ROOT_ID+' .op-table .op-date{width:28mm;}',
+      '#'+ROOT_ID+' .op-table .op-committees{width:36mm;font-weight:700;}#'+ROOT_ID+' .op-table .op-time{width:34mm;white-space:nowrap;}',
       '#'+ROOT_ID+' .op-table .op-subject{text-align:right;font-weight:700;padding-right:2.5mm;}',
       '#'+ROOT_ID+' .op-table tbody tr{break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .op-footer,#'+ROOT_ID+' .footer-sign{display:flex;justify-content:space-between;gap:2mm;margin-top:4mm;padding:0 5mm;font-size:9pt;font-weight:700;}',
