@@ -646,9 +646,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursPaidGrade12Minutes).toBe(120);
   expect(result.hoursPaidGrade12EquivalentMinutes).toBe(120);
   expect(result.hoursGrade12DedicatedTotal).toBe(120);
-  expect(result.hoursRosterCount).toBe(7);
+  // 9–11 core reporting excludes both Grade 12-only teachers; paid Grade 12 remains in its own and combined report.
+  expect(result.hoursRosterCount).toBe(6);
   expect(result.hoursGrade12RosterCount).toBe(2);
-  expect(result.hoursRosterIncludesGrade12Teacher).toBe(true);
+  expect(result.hoursRosterIncludesGrade12Teacher).toBe(false);
   expect(result.hoursShowsActualDuration).toBe(true);
   expect(result.hoursShowsGrade12Combined).toBe(true);
   expect(result.hoursShowsUniqueDates).toBe(true);
@@ -4045,7 +4046,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("// Prefer an opposite confirmed nationality for the second seat whenever one is eligible.");
   expect(code).toContain("// If no opposite category is available, fall back to workload, rest and spreading.");
   expect(code).not.toContain("const oppositeNationalityPool = nationality =>");
-  expect(code).toContain("const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;");
+  expect(code).toContain("const hasKnownNationality = teacher => ['عماني', 'وافد'].includes(teacher?.nat) && teacher.nationalityNeedsReview !== true;");
   expect(code).toContain("const targetHours = averageWorkHours * progress;");
   expect(code).toContain("if (afternoon && a.afternoonCount !== b.afternoonCount) return a.afternoonCount - b.afternoonCount;");
   expect(code).not.toContain("// Nationality is only a final tie-break after workload and rest are equal.");
