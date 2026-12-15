@@ -365,7 +365,7 @@
       target.innerHTML = '<p class="edm-policy-hint">لا توجد فترات اختبار نشطة لهذا التاريخ.</p>';
       return;
     }
-    const disabled = !canManage() || !examCloudAccess?.canManage || !!activeProposal() || saving;
+    const disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || !!activeProposal() || saving;
     target.innerHTML = groups.map(group => {
       const periodId = String(group.periodId || String(group.key || '').split('|').slice(1).join('|'));
       const selected = assignments.filter(item =>
@@ -418,7 +418,14 @@
   }
 
   async function saveFloorMonitorAssignment(date, periodId, teacherId, remove = false) {
-    if (!requireExamManageAccess() || saving || activeProposal()) return false;
+    if (!requireExamManageAccess()) return false;
+    if (examCloudAccess?.isGeneralAdmin !== true) {
+      const reason = 'تحديد مراقب الدور أو تغييره متاح لمدير النظام العام فقط.';
+      setStatus(reason, 'bad');
+      showToast(reason, 'warning');
+      return false;
+    }
+    if (saving || activeProposal()) return false;
     const key = String(date) + '|' + String(periodId);
     const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
     const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
