@@ -359,7 +359,9 @@
     if (!records.length) return '<div class="cc-cell cc-empty">—</div>';
     var html = records.map(function (record) {
       var first = personName(record.inv1Person) || formatTeacherName(record.inv1 && record.inv1.name) || '—';
-      var second = record.inv2 ? (personName(record.inv2Person) || formatTeacherName(record.inv2.name) || '—') : 'غير مستكمل';
+      var second = Number(record.requiredMonitorCount || getRequiredMonitorCount(record)) === 1
+        ? 'غير مطلوب'
+        : (record.inv2 ? (personName(record.inv2Person) || formatTeacherName(record.inv2.name) || '—') : 'غير مستكمل');
       return '<div class="cc-exam"><span class="subj-pill">' + escapeHtml(shortSubjects(record)) +
         '</span><div class="cc-observer"><b>1</b><span class="inv-name">' + escapeHtml(first) + '</span></div>' +
         '<div class="cc-observer"><b>2</b><span class="inv-name">' + escapeHtml(second) + '</span></div></div>';
