@@ -109,7 +109,6 @@ async function navigate(path) {
   const rulesUrl = scope + './exam-command-rules.js?v=20261215-grade12-single-duty-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261214-period-whatsapp-3';
-  const generalReportsUrl = scope + './exam-command-general-reports.js?v=20261214-no-print-gates-8';
   const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261215-hours-ranked-v29';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261214-cooperative-fairness-1';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
@@ -130,7 +129,6 @@ async function navigate(path) {
   const precachedRules = await runtimeCache.match(rulesUrl);
   const precachedViewer = await runtimeCache.match(viewerUrl);
   const precachedReports = await runtimeCache.match(reportsUrl);
-  const precachedGeneralReports = await runtimeCache.match(generalReportsUrl);
   const precachedOfficialPrintCenter = await runtimeCache.match(officialPrintCenterUrl);
   const precachedAllocation = await runtimeCache.match(allocationUrl);
   const precachedFairness = await runtimeCache.match(fairnessUrl);
@@ -148,7 +146,6 @@ async function navigate(path) {
   assert.ok(precachedRules, 'Exam Control teacher parsing and constraint rules must be precached for offline use');
   assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
   assert.ok(precachedReports, 'Exam Control print/report engine must be precached for offline use');
-  assert.ok(precachedGeneralReports, 'Synchronized general monitor/committee PDF reports must be precached for offline use');
   assert.ok(precachedOfficialPrintCenter, 'Official exam print center must be precached for offline use');
   assert.ok(precachedAllocation, 'Exam Control allocation engine must be precached for offline use');
   assert.ok(precachedFairness, 'Exam Control fairness metrics module must be precached for offline use');
@@ -166,7 +163,6 @@ async function navigate(path) {
   assert.equal(await precachedRules.text(), 'network:/student-absence-system/exam-command-rules.js');
   assert.equal(await precachedViewer.text(), 'network:/student-absence-system/exam-command-viewer.js');
   assert.equal(await precachedReports.text(), 'network:/student-absence-system/exam-command-reports.js');
-  assert.equal(await precachedGeneralReports.text(), 'network:/student-absence-system/exam-command-general-reports.js');
   assert.equal(await precachedAllocation.text(), 'network:/student-absence-system/exam-command-allocation.js');
   assert.equal(await precachedFairness.text(), 'network:/student-absence-system/exam-command-fairness.js');
   assert.equal(await precachedUiHelpers.text(), 'network:/student-absence-system/exam-command-ui-helpers.js');
@@ -184,7 +180,6 @@ async function navigate(path) {
   failingPaths.add(new URL(rulesUrl).pathname);
   failingPaths.add(new URL(viewerUrl).pathname);
   failingPaths.add(new URL(reportsUrl).pathname);
-  failingPaths.add(new URL(generalReportsUrl).pathname);
   failingPaths.add(new URL(allocationUrl).pathname);
   failingPaths.add(new URL(fairnessUrl).pathname);
   failingPaths.add(new URL(uiHelpersUrl).pathname);
@@ -254,16 +249,6 @@ async function navigate(path) {
   const offlineReports = await reportsResponsePromise;
   assert.equal(offlineReports.status, 200, 'Exam Control print/report engine must load from cache offline');
   assert.equal(await offlineReports.text(), 'network:/student-absence-system/exam-command-reports.js');
-
-  let generalReportsResponsePromise;
-  registered.fetch({
-    request: new Request(generalReportsUrl),
-    respondWith(promise) { generalReportsResponsePromise = promise; },
-    waitUntil() {}
-  });
-  const offlineGeneralReports = await generalReportsResponsePromise;
-  assert.equal(offlineGeneralReports.status, 200, 'Synchronized general PDF reports must load from cache offline');
-  assert.equal(await offlineGeneralReports.text(), 'network:/student-absence-system/exam-command-general-reports.js');
 
   let officialPrintCenterResponsePromise;
   registered.fetch({

@@ -14,7 +14,6 @@ const dateUtils = fs.readFileSync('exam-command-date-utils.js', 'utf8');
 const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 const viewer = fs.readFileSync('exam-command-viewer.js', 'utf8');
 const reports = fs.readFileSync('exam-command-reports.js', 'utf8');
-const generalReports = fs.readFileSync('exam-command-general-reports.js', 'utf8');
 const allocation = fs.readFileSync('exam-command-allocation.js', 'utf8');
 const fairness = fs.readFileSync('exam-command-fairness.js', 'utf8');
 const uiHelpers = fs.readFileSync('exam-command-ui-helpers.js', 'utf8');
@@ -36,7 +35,6 @@ const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-
 const rulesScriptHref = './exam-command-rules.js?v=20261215-grade12-single-duty-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261214-period-whatsapp-3';
-const generalReportsScriptHref = './exam-command-general-reports.js?v=20261214-no-print-gates-8';
 const allocationScriptHref = './exam-command-allocation.js?v=20261214-cooperative-fairness-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
@@ -562,7 +560,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v223['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v224['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -578,20 +576,7 @@ assert.ok(assetsMatch[1].includes(viewerScriptHref),
   'Service Worker must precache the exact versioned viewer script URL');
 assert.ok(assetsMatch[1].includes(reportsScriptHref),
   'Service Worker must precache the exact versioned reports script URL');
-assert.ok(html.includes('<script src="' + generalReportsScriptHref + '"></script>'),
-  'Exam Control must load the synchronized general PDF reports module');
-assert.ok(assetsMatch[1].includes(generalReportsScriptHref),
-  'Service Worker must precache the exact versioned general PDF reports script URL');
-assert.match(generalReports, /@page\{size:A4 landscape;margin:3mm 3mm 8mm;/,
-  'General reports must use landscape A4 with the requested print margins');
-assert.match(generalReports, /18px 86px repeat\(9,/,
-  'The monitors report must retain its 38-column grid');
-assert.match(generalReports, /50px repeat\(9,/,
-  'The committee report must retain its 10-column grid');
-assert.match(generalReports, /--committee-row-height/,
-  'Committee rows must adapt to the configured grade count and avoid clipping the eight-committee grade page');
 for (const selector of ['.gc.is-yellow', '.gc.is-gray', '.gc-subj-small', '.cls-code', '.subj-pill', '.inv-name', '.sb-name', '.gmr-footer']) {
-  assert.ok(generalReports.includes(selector), 'General report print styles must include ' + selector);
 }
 assert.match(officialPrintCenter, /data-official-grade12-print/ ,
   'The paid Grade 12 monitoring report must remain a separate official print section');
@@ -601,8 +586,6 @@ assert.match(html, /function executePrint\(mode, dailyDate = null\)[\s\S]*?rende
   'The independent Grade 12 report route must remain available without restoring legacy print cards');
 assert.match(reports, /mode === 'grade12'[\s\S]*?buildGradePrintSection\('ثاني عشر'/,
   'The standalone Grade 12 print route must not be merged into the three-grade general matrix');
-assert.match(generalReports, /grid-template-columns/);
-assert.match(generalReports, /grade9.*grade10.*grade11/);
 assert.ok(assetsMatch[1].includes(allocationScriptHref),
   'Service Worker must precache the exact versioned allocation script URL');
 assert.ok(assetsMatch[1].includes(fairnessScriptHref),
@@ -676,20 +659,8 @@ assert.ok(releaseDecisionStart >= 0 && releaseDecisionEnd > releaseDecisionStart
   !releaseDecisionSource.includes('saving = false;') &&
   releaseDecisionSource.includes('await flushExamCloudSave()'),
   'Individual correction-release decisions must let newer local snapshots queue while the cloud writer serializes revisions');
-const generalPdfStart = generalReports.indexOf('function createPdf(kind)');
-const generalPdfSource = generalReports.slice(generalPdfStart);
-const warningBlockStart = generalPdfSource.indexOf('if (warnings.length) {');
-const warningBlockEnd = generalPdfSource.indexOf('\n    if (!model.teachers.length && !model.committees.length)', warningBlockStart);
-const warningBlock = generalPdfSource.slice(warningBlockStart, warningBlockEnd);
-assert.ok(generalPdfStart >= 0 &&
-  generalPdfSource.includes('var warnings = collectExportWarnings(model, state).concat(crossGrade12Conflicts(model));') &&
-  warningBlockStart >= 0 && warningBlockEnd > warningBlockStart &&
-  warningBlock.includes('notify(') && !warningBlock.includes('return false;') &&
-  warningBlockEnd > warningBlockStart,
-  'General PDFs must treat completeness and sync checks as warning-only, not as an export gate');
-assert.ok(generalPdfSource.includes('if (!model.teachers.length && !model.committees.length)') &&
-  generalPdfSource.includes('if (!html)'),
-  'General PDF export may show explanatory errors only when there is no actual report data');
+assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
+  'The removed general reports must not be loaded or precached');
 assert.match(css, /body:not\(\.theme-light\) \.stage-switch-btn\[data-stage="grade10"\][\s\S]*?background:#1E3A8A[\s\S]*?color:#DBEAFE/,
   'Grade switch controls must have a readable blue treatment in dark mode');
 assert.match(css, /body:not\(\.theme-light\) #tab-stage button\[data-grade-tone="grade11"\][\s\S]*?background:#4C1D95[\s\S]*?color:#EDE9FE/,
@@ -802,7 +773,7 @@ assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-ca
   'The home page must load the updated access-controlled exam integration');
 assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
   'The Service Worker app shell must precache the updated home integration');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v223['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v224['"]/,
   'The Service Worker shell cache must advance for the home navigation update');
 
 

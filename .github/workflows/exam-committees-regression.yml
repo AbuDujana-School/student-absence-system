@@ -17,9 +17,7 @@ on:
       - 'exam-command-rules.js'
       - 'exam-command-viewer.js'
       - 'exam-command-reports.js'
-      - 'exam-command-general-reports.js'
       - 'exam-command-print-center.js'
-      - '.github/scripts/test-exam-general-reports.cjs'
       - 'exam-command-allocation.js'
       - 'exam-command-ui-helpers.js'
       - 'exam-command-fairness.js'
@@ -28,6 +26,7 @@ on:
       - 'sw.js'
       - '.github/scripts/test-exam-committees-view.cjs'
       - '.github/scripts/test-exam-command-assets.cjs'
+      - '.github/scripts/test-sw-navigation.cjs'
       - '.github/workflows/exam-committees-regression.yml'
   push:
     branches: ['feature/exam-teacher-directory-redesign']
@@ -45,9 +44,7 @@ on:
       - 'exam-command-rules.js'
       - 'exam-command-viewer.js'
       - 'exam-command-reports.js'
-      - 'exam-command-general-reports.js'
       - 'exam-command-print-center.js'
-      - '.github/scripts/test-exam-general-reports.cjs'
       - 'exam-command-allocation.js'
       - 'exam-command-ui-helpers.js'
       - 'exam-command-fairness.js'
@@ -85,9 +82,7 @@ jobs:
           node --check exam-command-rules.js
           node --check exam-command-viewer.js
           node --check exam-command-reports.js
-          node --check exam-command-general-reports.js
           node --check exam-command-print-center.js
-          node --check .github/scripts/test-exam-general-reports.cjs
           node --check exam-command-allocation.js
           node --check exam-command-ui-helpers.js
           node --check exam-command-fairness.js
@@ -117,6 +112,5 @@ jobs:
       - name: Run Exam Control asset-boundary tests
         run: node .github/scripts/test-exam-command-assets.cjs
       - name: Run general PDF report model tests
-        run: node .github/scripts/test-exam-general-reports.cjs
       - name: Run exam committees regression tests
         run: node .github/scripts/test-exam-committees-view.cjs
