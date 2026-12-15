@@ -1353,8 +1353,8 @@ test("manual monitor assignment remains savable and printable when reserve cover
   await page.locator("#edm-close").click();
   await page.locator("#btn-print-menu").click();
   await page.locator("#official-print-date-mode").selectOption("range");
-  await page.locator("#official-print-date-from").fill("2026-12-20");
-  await page.locator("#official-print-date-to").fill("2026-12-20");
+  await page.locator("#official-print-date-from").selectOption("2026/12/20");
+  await page.locator("#official-print-date-to").selectOption("2026/12/20");
   await page.locator("[data-official-print-kind=matrix]").click();
   await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(1);
   await expect(page.locator("#toast-container")).not.toContainText("الطباعة متوقفة لهذا الكشف");
@@ -1362,8 +1362,8 @@ test("manual monitor assignment remains savable and printable when reserve cover
   await expect(page.locator("#modal-print-center")).toBeVisible();
   // Reopening the Print Center resets the date selector to today; restore the requested range.
   await page.locator("#official-print-date-mode").selectOption("range");
-  await page.locator("#official-print-date-from").fill("2026-12-20");
-  await page.locator("#official-print-date-to").fill("2026-12-20");
+  await page.locator("#official-print-date-from").selectOption("2026/12/20");
+  await page.locator("#official-print-date-to").selectOption("2026/12/20");
   await page.locator("[data-official-print-kind=matrix]").click();
   await expect.poll(() => page.evaluate(() => window.__examPrintCalls)).toBe(2);
 });
@@ -2531,8 +2531,8 @@ test("official Print Center exposes five official documents and separate Grade 1
   await expect(page.locator("[data-print-mode]")).toHaveCount(0);
   await expect(page.locator("#print-center-date-modes")).toHaveCount(0);
   await page.locator("#official-print-date-mode").selectOption("range");
-  await page.locator("#official-print-date-from").fill("2026-12-20");
-  await page.locator("#official-print-date-to").fill("2026-12-21");
+  await page.locator("#official-print-date-from").selectOption("2026/12/20");
+  await page.locator("#official-print-date-to").selectOption("2026/12/21");
   await page.locator("[data-official-print-kind=matrix]").click();
   await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(1);
   await expect(page.locator("#official-exam-print-root")).toContainText("كشف توزيع المراقبين");
