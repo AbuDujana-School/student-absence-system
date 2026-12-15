@@ -577,6 +577,10 @@
         Number(state.monitorCountByStageDate?.[getMonitorSeatPolicyKey(stage.id, date)]) === 1 ? 1 : 2
       ))];
       const countValue = counts.length === 1 ? String(counts[0]) : 'mixed';
+      const nationalities = [...new Set(dates.map(date =>
+        state.monitorNationalityByStageDate?.[getMonitorSeatPolicyKey(stage.id, date)] || ''
+      ))];
+      const nationalityValue = nationalities.length === 1 ? nationalities[0] : 'mixed';
       const days = dates.map(date => {
         const exam = (state.examSchedule || []).find(item =>
           String(item.stageId || '') === String(stage.id) && dayKey(item.date) === date
@@ -593,6 +597,11 @@
         '<option value="mixed"' + (countValue === 'mixed' ? ' selected' : '') + ' disabled>إعدادات الأيام مختلفة</option>' +
         '<option value="2"' + (countValue === '2' ? ' selected' : '') + '>مراقبان</option>' +
         '<option value="1"' + (countValue === '1' ? ' selected' : '') + '>مراقب واحد</option></select></label>' +
+        '<label data-pre-nationality-wrap="' + esc(stage.id) + '"' + (countValue === '1' ? '' : ' class="hidden"') + '><span>جنسية المراقب الوحيد</span><select data-pre-nationality="true"' + (disabled ? ' disabled' : '') + '>' +
+        '<option value=""' + (nationalityValue === '' ? ' selected' : '') + '>دون تقييد جنسية</option>' +
+        '<option value="mixed"' + (nationalityValue === 'mixed' ? ' selected' : '') + ' disabled>إعدادات الأيام مختلفة</option>' +
+        '<option value="عماني"' + (nationalityValue === 'عماني' ? ' selected' : '') + '>عماني</option>' +
+        '<option value="وافد"' + (nationalityValue === 'وافد' ? ' selected' : '') + '>وافد</option></select></label>' +
         '<label><span>نطاق التطبيق</span><select data-pre-scope="true"' + (disabled ? ' disabled' : '') + '>' +
         '<option value="all">جميع الأيام</option><option value="some">بعض الأيام</option></select></label>' +
         '</div><div class="edm-pre-days hidden" data-pre-days="true">' + days + '</div>' +
@@ -612,6 +621,11 @@
     const scope = String(card.querySelector('[data-pre-scope]')?.value || 'all');
     if (![1, 2].includes(count) || !['all', 'some'].includes(scope)) {
       showToast('حدد عدد المراقبين ونطاق التطبيق أولاً.', 'warning');
+      return false;
+    }
+    const nationality = count === 1 ? String(card.querySelector('[data-pre-nationality]')?.value || '') : '';
+    if (count === 1 && nationality === 'mixed') {
+      showToast('حدد جنسية واحدة أو اختر دون تقييد جنسية.', 'warning');
       return false;
     }
     const allDates = stageExamDates(stageId);
@@ -638,8 +652,12 @@
     const previousDistributedAt = state.lastDistributedAt || null;
     const released = [];
     state.monitorCountByStageDate = { ...(state.monitorCountByStageDate || {}) };
+    state.monitorNationalityByStageDate = { ...(state.monitorNationalityByStageDate || {}) };
     changes.forEach(date => {
-      state.monitorCountByStageDate[getMonitorSeatPolicyKey(stageId, date)] = count;
+      const policyKey = getMonitorSeatPolicyKey(stageId, date);
+      state.monitorCountByStageDate[policyKey] = count;
+      if (count === 1 && nationality) state.monitorNationalityByStageDate[policyKey] = nationality;
+      else delete state.monitorNationalityByStageDate[policyKey];
       if (count !== 1) return;
       (state.assignments || []).filter(item =>
         String(item.stageId || item.grade || '') === String(stageId) && dayKey(item.date) === date
@@ -1367,10 +1385,12 @@
     byId('edm-back-dates')?.addEventListener('click', showDates);
     byId('edm-auto-run')?.addEventListener('click', runAutoAllocation);
     root()?.addEventListener('change', event => {
+      const card = event.target.closest('[data-pre-stage]');
+      if (!card) return;
       const scope = event.target.closest('select[data-pre-scope]');
-      if (!scope) return;
-      const card = scope.closest('[data-pre-stage]');
-      card?.querySelector('[data-pre-days]')?.classList.toggle('hidden', scope.value !== 'some');
+      if (scope) card.querySelector('[data-pre-days]')?.classList.toggle('hidden', scope.value !== 'some');
+      const count = event.target.closest('select[data-pre-count]');
+      if (count) card.querySelector('[data-pre-nationality-wrap]')?.classList.toggle('hidden', count.value !== '1');
     });
     root()?.addEventListener('click', event => {
       const applyPolicy = event.target.closest('[data-pre-apply]');
