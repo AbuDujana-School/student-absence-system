@@ -887,6 +887,7 @@
           <button id="btn-apply-bulk-subject" class="bg-teal-700 hover:bg-teal-800 text-white px-4 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer">تطبيق المادة على المحددين</button>
           <button id="btn-apply-bulk-omani" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">تحويل لعماني</button>
           <button id="btn-apply-bulk-expat" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">تحويل لوافد</button>
+          <button id="btn-bulk-exclude-monitoring" class="bg-rose-700 hover:bg-rose-800 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">استثناء المحددين من المراقبة</button>
           <button id="btn-delete-selected-teachers" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer mr-auto">🗑️ حذف المحددين</button>
         </div>
 
@@ -4085,6 +4086,24 @@
     }
     document.getElementById('btn-apply-bulk-omani').addEventListener('click', () => moveSelectedToNat('عماني'));
     document.getElementById('btn-apply-bulk-expat').addEventListener('click', () => moveSelectedToNat('وافد'));
+    document.getElementById('btn-bulk-exclude-monitoring').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
+      const selectedIds = [...state.selectedTeacherIds].filter(id =>
+        [...state.teachers.omani, ...state.teachers.expat].some(teacher => String(teacher.id) === String(id))
+      );
+      if (!selectedIds.length) {
+        showToast('حدد معلماً واحداً أو أكثر من القائمة أولاً.', 'warning');
+        return;
+      }
+      state.editingExcuseTeacherId = null;
+      state.editingExcuseTeacherIds = selectedIds;
+      const selectedNames = [...state.teachers.omani, ...state.teachers.expat]
+        .filter(teacher => selectedIds.includes(teacher.id)).map(teacher => teacher.name);
+      document.getElementById('modal-excuse-teacher-name').textContent =
+        'تطبيق الاستثناء على ' + selectedNames.length + ' معلماً: ' + selectedNames.join('، ');
+      document.querySelectorAll('[data-exc-date]').forEach(input => { input.checked = false; });
+      document.getElementById('modal-excuse').classList.remove('hidden');
+    });
 
     // Excuse Modal & Row Handlers
     document.getElementById('tbody-manage-teachers').addEventListener('click', (e) => {
@@ -4094,6 +4113,7 @@
         const t = [...state.teachers.omani, ...state.teachers.expat].find(x => x.id === id);
         if (!t) return;
         state.editingExcuseTeacherId = id;
+        state.editingExcuseTeacherIds = [id];
         document.getElementById('modal-excuse-teacher-name').textContent = t.name;
         const exc = Array.isArray(t.excludedDates) ? t.excludedDates : [];
         const actualExamDates = [...new Map((state.examSchedule || [])
@@ -4166,14 +4186,18 @@
     });
     document.getElementById('btn-save-excuse').addEventListener('click', () => {
       if (!requireExamManageAccess()) return;
-      const t = [...state.teachers.omani, ...state.teachers.expat].find(x => x.id === state.editingExcuseTeacherId);
-      if (t) {
-        const actualDates = new Set((state.examSchedule || []).map(item => dayKey(item.date)).filter(Boolean));
-        t.excludedDates = [...new Set(Array.from(document.querySelectorAll('[data-exc-date]:checked'))
-          .map(cb => dayKey(cb.dataset.excDate)).filter(date => actualDates.has(date)))].sort();
-        markDistributionDirty(`تحديث استثناءات ${t.name}`);
+      const roster = [...state.teachers.omani, ...state.teachers.expat];
+      const targetIds = Array.isArray(state.editingExcuseTeacherIds) && state.editingExcuseTeacherIds.length
+        ? state.editingExcuseTeacherIds : [state.editingExcuseTeacherId].filter(Boolean);
+      const targets = roster.filter(teacher => targetIds.includes(teacher.id));
+      const actualDates = new Set((state.examSchedule || []).map(item => dayKey(item.date)).filter(Boolean));
+      const selectedDates = [...new Set(Array.from(document.querySelectorAll('[data-exc-date]:checked'))
+        .map(cb => dayKey(cb.dataset.excDate)).filter(date => actualDates.has(date)))].sort();
+      targets.forEach(teacher => { teacher.excludedDates = selectedDates.slice(); });
+      if (targets.length) {
+        markDistributionDirty('تحديث استثناءات المراقبة لـ ' + targets.length + ' معلماً');
         renderTeachers();
-        showToast(`تم حفظ أيام الاستثناء لـ ${t.name}`, 'success');
+        showToast('تم حفظ استثناءات المراقبة لـ ' + targets.length + ' معلماً وفق التواريخ الفعلية المحددة.', 'success');
       }
       document.getElementById('modal-excuse').classList.add('hidden');
     });
