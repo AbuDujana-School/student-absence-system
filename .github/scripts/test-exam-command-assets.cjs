@@ -563,9 +563,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v230['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v231['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v127['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v128['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -769,11 +769,10 @@ assert.ok(officialPrintCenter.includes('مراقبو الدور حسب الفت�
 assert.ok(html.includes('const seenTeacherDays = new Set();') &&
   html.includes('seen.has(key) || seenTeacherDays.has(teacherDay)') &&
   html.includes('seenTeacherDays.add(teacherDay);'),
-  'Backup restore validation must reject assigning one floor monitor to multiple periods on the same date, matching the server payload validator');
-assert.ok(html.includes('const scheduledPeriods = new Set();') &&
-  html.includes("scheduledPeriods.add(exam.date + '|' + String(periodValue));") &&
-  html.includes("!scheduledPeriods.has(item.date + '|' + item.periodId)"),
-  'Backup restore validation must reject floor-monitor assignments that reference periods absent from the saved exam schedule');
+  'Backup restore validation must reject assigning one floor monitor more than once on the same date');
+assert.ok(html.includes('Keep structurally valid saved records even when their period has') &&
+  html.includes('Legacy manual pins are migrated even when their old period is no'),
+  'Backup restore and legacy migration must preserve orphaned floor-monitor assignments for manager review');
 assert.doesNotMatch(examControlIntegration, /createHomePrintCenterButton|ensureHomePrintCenterButton|examControlHomePrintCenter|openExamControl\(['"]viewer['"]\s*,\s*true\)/,
   'The main dashboard must not inject a standalone print-center shortcut');
 assert.ok(examControlIntegration.includes("const HOME_CARD_ID = 'examControlDashboardCard'") &&
