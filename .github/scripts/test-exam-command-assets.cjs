@@ -5,6 +5,7 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const vm = require('node:vm');
 
 const html = fs.readFileSync('exam-command.html', 'utf8');
 const css = fs.readFileSync('exam-command.css', 'utf8');
@@ -46,7 +47,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261214-official-print-center-18';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-official-print-center-21';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -558,7 +559,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v215['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v216['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -738,7 +739,7 @@ assert.ok(html.includes('src="' + officialPrintCenterScriptHref + '"'),
   'The official print center must use its versioned same-origin asset URL');
 assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterScriptHref),
   'The official print center must load after the existing print approval gates');
-assert.ok(sw.includes("'" + officialPrintCenterScriptHref + "'"),
+assert.ok(sw.includes(officialPrintCenterScriptHref),
   'The Service Worker must precache the official print center');
 assert.ok(officialPrintCenter.includes('function timetableModel('),
   'Committee timetable must be built from live committee records');
@@ -748,6 +749,9 @@ assert.ok(officialPrintCenter.includes('function signatureModel('),
   'Daily signature report must use selected-date saved assignments');
 assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
   'Daily signature report must retain the existing print approval gate');
+assert.ok(officialPrintCenter.includes(".header-right{width:30%;font-size:9.5pt;line-height:1.3;white-space:nowrap;}") &&
+  officialPrintCenter.includes(".header-left{width:23%;}"),
+  'Official school and administration header blocks must remain on clean, readable lines without breaking the school grade label');
 assert.ok(officialPrintCenter.includes('Times New Roman'),
   'Formal print documents must use Times New Roman');
 assert.ok(officialPrintCenter.includes('الصف الثاني عشر (مستقل)'),
@@ -774,7 +778,7 @@ assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-ca
   'The home page must load the updated access-controlled exam integration');
 assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
   'The Service Worker app shell must precache the updated home integration');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v215['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v216['"]/,
   'The Service Worker shell cache must advance for the home navigation update');
 
 
@@ -788,8 +792,14 @@ assert.ok(officialPrintCenter.includes('إجمالي الساعات') &&
 assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
-assert.ok(officialPrintCenter.includes('dayPages.push(model.dates)'),
-  'The distribution matrix must keep all examination dates in one landscape page width');
+assert.ok(officialPrintCenter.includes('var dayHeaders = model.dates.map(function (date)') &&
+  officialPrintCenter.includes('class="day-group" colspan="4"') &&
+  officialPrintCenter.includes('class="stage-subhead">9</th><th class="stage-subhead">10</th>') &&
+  officialPrintCenter.includes('grade11-duty') &&
+  officialPrintCenter.includes('reserve-cell') &&
+  officialPrintCenter.includes('height:11mm') &&
+  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
+  'The distribution matrix must render four separate daily columns for grades 9, 10, 11 and standby on A4 landscape');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".op-table tr,#'+ROOT_ID+' .om-table tr"),
   'The committee timetable must repeat its header and keep rows intact across printed pages');
@@ -808,5 +818,175 @@ assert.ok(officialPrintCenter.includes("if (!model.standby.length) return '';"),
   'The daily signature sheet must not add an empty reserve page when no standby teachers exist');
 assert.doesNotMatch(officialPrintCenter, /مرجع الاحتساب القياسي/,
   'The official hours sheet must not display internal calculation-reference wording');
+
+
+assert.ok(officialPrintCenter.includes('function printDatesFromControls()') &&
+  officialPrintCenter.includes('كل أيام الاختبارات والمراقبة') &&
+  officialPrintCenter.includes('يوم واحد محدد') &&
+  officialPrintCenter.includes('من تاريخ إلى تاريخ') &&
+  officialPrintCenter.includes('official-print-date-from') &&
+  officialPrintCenter.includes('official-print-date-to'),
+  'All five official forms must share all-days, single-day and date-range controls');
+assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
+  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
+  officialPrintCenter.includes('size:A4 '),
+  'Only distribution and supervision-hours forms must print in A4 landscape');
+assert.ok(officialPrintCenter.includes('function hasTwoExplicitGrade11Periods(date, records)') &&
+  officialPrintCenter.includes("if (doublePeriodDates.has(committee.date))") &&
+  officialPrintCenter.includes("mark = 'x' + String(resolvedPeriod);") &&
+  officialPrintCenter.includes("mark = 'x';"),
+  'Grade 11 must show x1/x2 only for two explicitly configured periods and x for a single-period day');
+assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
+  (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 2,
+  'Preview and direct printing must apply the daily signature approval gate to each selected date');
+assert.ok(officialPrintCenter.includes('function durationMinutes(record)') &&
+  officialPrintCenter.includes('function formatDuration(minutes)') &&
+  officialPrintCenter.includes('formatDuration(actual.reduce'),
+  'Supervision hours must be summed in exact minutes and formatted as HH:MM');
+assert.ok(officialPrintCenter.includes("var schedulePeriodLabel = typeof getExamPeriodLabel === 'function'") &&
+  officialPrintCenter.includes("'الفترة غير محددة في الجدول'"),
+  'Auto-timed summary rows must use the schedule period label instead of guessing first or second period');
+assert.ok(officialPrintCenter.includes("code = printClassLabel(x)") &&
+  officialPrintCenter.includes("ordinal[Number(match[1])]"),
+  'Printed Grade 11 class details must use the saved section list and readable Arabic section labels');
+const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
+const signatureMarkupEnd = officialPrintCenter.indexOf('function timeMinutes(', signatureMarkupStart);
+const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
+assert.ok(signatureMarkup.includes('رقم اللجنة') &&
+  signatureMarkup.includes('أسماء المراقبين') &&
+  signatureMarkup.includes('التوقيع') &&
+  !signatureMarkup.includes('وقت الاختبار') &&
+  !signatureMarkup.includes('وقت الحضور') &&
+  !signatureMarkup.includes('ملاحظات') &&
+  !signatureMarkup.includes('الشريط التنبيهي'),
+  'The daily signature form must omit test times, arrival times, notes and alert strips');
+assert.ok(officialPrintCenter.includes('function reservePages(model)') &&
+  officialPrintCenter.includes("if (!model.standby.length) return '';") &&
+  officialPrintCenter.includes('approvalHtml()'),
+  'Daily reserve teachers and approvals must be included only on the final signature page when reserves exist');
+
+
+assert.ok(officialPrintCenter.includes('assignedKeys = new Set()') &&
+  officialPrintCenter.includes('assignedKeys.has(key)') &&
+  officialPrintCenter.includes('if (duty.grade9 || duty.grade10 || duty.grade11.size) duty.standby = false;'),
+  'A teacher called into an actual committee must not also be reported as standby for that day');
+
+
+const printDate1 = '2026/12/20';
+const printDate2 = '2026/12/21';
+const demoTeachers = [
+  { id:'print-t1', name:'معلم اختبار أول' },
+  { id:'print-t2', name:'معلم اختبار ثان' },
+  { id:'print-t3', name:'معلم اختبار ثالث' },
+  { id:'print-t4', name:'معلم احتياط فعلي' }
+];
+const demoStages = [
+  { id:'grade9', label:'تاسع', committeeNumbers:[1] },
+  { id:'grade10', label:'عاشر', committeeNumbers:[7] },
+  { id:'grade11', label:'حادي عشر', committeeNumbers:[15,16,17] }
+];
+const demoExams = [
+  { id:'print-g9',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأربعاء',subject:'الرياضيات',start:'08:00',end:'09:30',periodId:'1' },
+  { id:'print-g10',stageId:'grade10',grade:'عاشر',date:printDate1,day:'الأحد',subject:'اللغة العربية',start:'10:00',end:'11:00',periodId:'1' },
+  { id:'print-g11-p1',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات المتقدمة',start:'12:00',end:'13:00',periodId:'1' },
+  { id:'print-g11-p2',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات الأساسية',start:'14:00',end:'15:30',periodId:'2' },
+  { id:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1' }
+];
+const demoCommittees = [
+  { uid:'print-g9_c1',examId:'print-g9',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأحد',subject:'الرياضيات',start:'08:00',end:'09:30',periodId:'1',committeeNum:1 },
+  { uid:'print-g10_c7',examId:'print-g10',stageId:'grade10',grade:'عاشر',date:printDate1,day:'الأحد',subject:'اللغة العربية',start:'10:00',end:'11:00',periodId:'1',committeeNum:7 },
+  { uid:'print-g11-p1_c15',examId:'print-g11-p1',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات المتقدمة',start:'12:00',end:'13:00',periodId:'1',committeeNum:15 },
+  { uid:'print-g11-p2_c16',examId:'print-g11-p2',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات الأساسية',start:'14:00',end:'15:30',periodId:'2',committeeNum:16 },
+  { uid:'print-g11-single_c17',examId:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1',committeeNum:17 }
+];
+const demoAssignments = [
+  { uid:'print-g9_c1',inv1:demoTeachers[0],inv2:demoTeachers[1] },
+  { uid:'print-g10_c7',inv1:demoTeachers[0],inv2:demoTeachers[2] },
+  { uid:'print-g11-p1_c15',inv1:demoTeachers[1],inv2:demoTeachers[2] },
+  { uid:'print-g11-p2_c16',inv1:demoTeachers[1],inv2:demoTeachers[2] },
+  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:demoTeachers[1] }
+];
+const demoState = {
+  examStages:demoStages,
+  examSchedule:demoExams,
+  assignments:demoAssignments,
+  teachers:{omani:demoTeachers,expat:[]},
+  standbyPlan:{byPeriod:{
+    [printDate1+'|1']:{
+      date:printDate1,periodId:'1',stageIds:['grade9','grade11'],
+      teachers:[demoTeachers[1],demoTeachers[3]]
+    }
+  }},
+  coreStandbyPlan:null,
+  standbyByPeriod:{}
+};
+const printDocument = {
+  getElementById(){return null;},
+  body:{innerText:'الفصل الدراسي الأول — الدور الأول'}
+};
+const printWindow = {document:null,console};
+const printSandbox = {
+  window:printWindow,document:printDocument,state:demoState,
+  examCloudRevision:3,examCloudPendingPayload:null,
+  getActiveCommittees(){return demoCommittees;},
+  getCoreDistributionTeacherRoster(people){return people;},
+  getStageClassSetting(exam,committeeNum){
+    return {status:'single',subject:exam.subject,start:exam.start,end:exam.end,periodId:exam.periodId};
+  },
+  getExamPeriodLabel(record){
+    if(record.periodId==='1') return 'الفترة الأولى';
+    if(record.periodId==='2') return 'الفترة الثانية';
+    return 'الفترة '+record.start+'–'+record.end;
+  },
+  examClassCode(grade,committeeNum){
+    if(grade==='حادي عشر') return '11/'+String(Number(committeeNum)-14);
+    if(grade==='عاشر') return '10/1';
+    if(grade==='تاسع') return '9/1';
+    return String(grade);
+  }
+};
+vm.runInNewContext(officialPrintCenter,{...printSandbox},{filename:'exam-command-print-center.test.js'});
+const printApi = printWindow.ExamOfficialPrintCenter;
+assert.ok(printApi,'The official print center must expose its read-only report models for regression checks');
+const twoPeriodMatrix = printApi.matrixModel([printDate1]);
+const t2DayOne = twoPeriodMatrix.duties.get('id:print-t2|'+printDate1);
+const t4DayOne = twoPeriodMatrix.duties.get('id:print-t4|'+printDate1);
+assert.ok(twoPeriodMatrix.doublePeriodDates.has(printDate1) &&
+  t2DayOne.grade11.has('x1') && t2DayOne.grade11.has('x2'),
+  'A day explicitly configured with both Grade 11 periods must show x1 and x2');
+assert.ok(!t2DayOne.standby && t4DayOne && t4DayOne.standby,
+  'An actually assigned monitor must not also be shown as reserve, while a reserve-only teacher remains reserve');
+const singlePeriodMatrix = printApi.matrixModel([printDate2]);
+const t1DayTwo = singlePeriodMatrix.duties.get('id:print-t1|'+printDate2);
+assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
+  t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
+  'A Grade 11 day with only one configured period must show x without a period number');
+const dayMatrixHtml = printApi.matrixHtml([printDate1]);
+assert.ok(dayMatrixHtml.includes('x1') && dayMatrixHtml.includes('x2') && dayMatrixHtml.includes('احتياط') &&
+  (dayMatrixHtml.match(/class="day-group"/g) || []).length === 1 &&
+  !dayMatrixHtml.includes('<th class="day-first">'),
+  'The distribution form must print one column per selected day with period marks and reserve labels in the day cell');
+assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
+  'Weekday labels must be derived from the actual date rather than stale stored weekday text');
+const oneDayHours = printApi.hoursModel('core',[printDate1]);
+assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
+  'The actual duty model must sum both committee durations in minutes');
+assert.ok(printApi.hoursHtml([printDate1]).includes('04:00'),
+  'The hours report must print the exact 04:00 total for the teacher with three saved duties');
+const daySignatureHtml = printApi.signatureHtml([printDate1]);
+assert.ok(daySignatureHtml.includes('معلم احتياط فعلي') &&
+  !daySignatureHtml.includes('معلم اختبار ثان</td>') &&
+  !daySignatureHtml.includes('08:00') &&
+  !daySignatureHtml.includes('وقت الحضور'),
+  'The daily signature sheet must show only genuine reserve teachers and omit all test/arrival times');
+const filteredTimetable = printApi.timetableModel([printDate2]);
+assert.equal(filteredTimetable.length,1,
+  'A selected single date must exclude all other examination dates');
+assert.ok(printApi.timetableHtml([printDate2]).includes('الفنون التشكيلية (11 ثالث)'),
+  'The timetable must show the exact elective subject with its actual Grade 11 class');
+const summaryDayHtml = printApi.summaryHtml([printDate1]);
+assert.ok(summaryDayHtml.includes('الفترة الأولى') && summaryDayHtml.includes('الفترة الثانية') &&
+  summaryDayHtml.includes('period-second'),
+  'The summary must distinguish explicitly saved first and second periods');
 
 console.log('Exam Control external asset and offline stylesheet tests passed.');
