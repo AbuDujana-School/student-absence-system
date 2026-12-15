@@ -371,27 +371,6 @@
     return '';
   }
 
-  function floorMonitorCandidateLoad(teacher) {
-    const id = String(teacher?.id || '');
-    const committeeDuties = (state.assignments || []).filter(item =>
-      [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
-    );
-    const floorDuties = (state.floorMonitorAssignments || []).filter(item =>
-      String(item.teacherId || '') === id
-    );
-    const dutyDays = new Set([
-      ...committeeDuties.map(item => dayKey(item.date)).filter(Boolean),
-      ...floorDuties.map(item => dayKey(item.date)).filter(Boolean)
-    ]);
-    const hours = committeeDuties.reduce((sum, item) => {
-      const start = Number(item.startMin), end = Number(item.endMin);
-      const duration = Number.isFinite(start) && Number.isFinite(end) && end > start
-        ? (end - start) / 60 : Number(item.hours || 0);
-      return sum + (Number.isFinite(duration) && duration > 0 ? duration : 0);
-    }, 0);
-    return { floorDuties: floorDuties.length, dutyDays: dutyDays.size, hours };
-  }
-
   function renderFloorMonitorAssignments(date, list) {
     const target = byId('edm-floor-monitor-list');
     if (!target) return;
@@ -421,40 +400,29 @@
           '" data-date="' + esc(date) + '" data-period-id="' + esc(periodId) + '"' +
           (disabled ? ' disabled' : '') + '>إزالة</button></div>';
       }).join('');
+      // Manual-only assignment: show the eligible school directory alphabetically.
+      // Do not rank, recommend, preselect, or allocate floor monitors automatically.
       const candidates = floorRoster.filter(teacher =>
         !selectedIds.has(String(teacher.id)) &&
         !floorMonitorConflict(teacher.id, date, periodId, group, list || [], groups)
-      ).map(teacher => ({ teacher, load: floorMonitorCandidateLoad(teacher) }))
-        .sort((left, right) =>
-          left.load.floorDuties - right.load.floorDuties ||
-          left.load.dutyDays - right.load.dutyDays ||
-          left.load.hours - right.load.hours ||
-          String(left.teacher.name || '').localeCompare(String(right.teacher.name || ''), 'ar')
-        );
-      const loadText = item => 'مراقبو دور ' + item.load.floorDuties +
-        '، أيام مراقبة ' + item.load.dutyDays + '، ساعات لجان ' + item.load.hours.toFixed(1);
-      const recommended = candidates.slice(0, Math.min(3, candidates.length));
-      const otherCandidates = candidates.slice(recommended.length);
-      const optionsFor = (items, isRecommended) => items.map((item, index) =>
-        '<option value="' + esc(item.teacher.id) + '">' +
-        (isRecommended ? '★ مرشح ' + (index + 1) + ' — ' : '') +
-        esc(item.teacher.name || item.teacher.id) + ' (' + esc(loadText(item)) + ')</option>'
+      ).sort((left, right) =>
+        String(left.name || '').localeCompare(String(right.name || ''), 'ar')
+      );
+      const options = candidates.map(teacher =>
+        '<option value="' + esc(teacher.id) + '">' +
+        esc(teacher.name || teacher.id) + '</option>'
       ).join('');
-      const options = (recommended.length
-        ? '<optgroup label="ترشيحات النظام — الأقل تكليفاً">' + optionsFor(recommended, true) + '</optgroup>' : '') +
-        (otherCandidates.length
-        ? '<optgroup label="بقية المعلمين المتاحين">' + optionsFor(otherCandidates, false) + '</optgroup>' : '');
       return '<article class="edm-floor-monitor-period">' +
         '<div class="edm-floor-monitor-period-head"><strong>' + esc(group.label || 'الفترة') +
         '</strong><span>' + selected.length + ' مراقب دور</span></div>' +
         (selectedHtml || '<p class="edm-policy-hint">لم يُكلّف مراقب دور لهذه الفترة.</p>') +
-        '<label class="edm-floor-monitor-add"><span>اختيار مراقب الدور — المرشحون أولاً حسب الأقل تكليفاً</span>' +
+        '<label class="edm-floor-monitor-add"><span>اختيار مراقب الدور يدوياً من دليل معلمي المدرسة</span>' +
         '<select data-edm-floor-monitor-add="true" data-date="' + esc(date) +
         '" data-period-id="' + esc(periodId) + '"' + (disabled || !options ? ' disabled' : '') + '>' +
-        '<option value="">' + (options ? 'اختر المرشح أو أي معلم متاح' : 'لا يوجد معلم متاح لهذه الفترة') + '</option>' +
+        '<option value="">' + (options ? 'اختر المعلم المتاح يدوياً' : 'لا يوجد معلم متاح لهذه الفترة') + '</option>' +
         options + '</select></label></article>';
     }).join('') +
-      '<p class="edm-policy-hint">مراقب الدور تكليف مستقل عن مقاعد اللجان وعن قائمة الاحتياط البديل. يُمنع جمعه مع أي تكليف مراقبة آخر للمعلم في التاريخ نفسه مهما اختلفت الفترة. ترتّب الترشيحات حسب الأقل تكليفاً بمراقبة الدور، ثم أيام المراقبة، ثم ساعات اللجان.</p>';
+      '<p class="edm-policy-hint">مراقب الدور تكليف يدوي مستقل عن مقاعد اللجان، ولا يوزعه النظام آلياً. يُمنع جمعه مع أي تكليف مراقبة آخر للمعلم في التاريخ نفسه مهما اختلفت الفترة.</p>';
   }
 
   async function saveStandbyManualAssignment(date, periodKey, selectedIds) {
