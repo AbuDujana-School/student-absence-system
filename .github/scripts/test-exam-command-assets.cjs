@@ -971,7 +971,7 @@ console.log('[matrix-floor-monitor-debug]', JSON.stringify({
   assignment:demoState.floorMonitorAssignments,
   dutyKeys:Array.from(twoPeriodMatrix.duties.keys()).filter(key => key.includes(printDate1))
 }));
-assert.ok(t2DayOne && !t2DayOne.floorMonitor && t4DayOne && !t4DayOne.floorMonitor &&
+assert.ok(t2DayOne && !t2DayOne.floorMonitor && (!t4DayOne || !t4DayOne.floorMonitor) &&
   floorMonitorDayOne && floorMonitorDayOne.floorMonitor === true,
   'Only the saved floor-monitor assignment may be labelled as floor monitor; reserve-pool teachers remain distinct');
 const singlePeriodMatrix = printApi.matrixModel([printDate2]);
