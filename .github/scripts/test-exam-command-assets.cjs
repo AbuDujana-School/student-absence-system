@@ -881,6 +881,7 @@ const demoTeachers = [
   { id:'print-t2', name:'معلم اختبار ثان', subject:'الرياضيات' },
   { id:'print-t3', name:'معلم اختبار ثالث' },
   { id:'print-t4', name:'معلم احتياط فعلي' },
+  { id:'print-floor',name:'مراقب دور فعلي' },
   { id:'print-g12-t1',name:'مراقب الصف الثاني عشر' },
   { id:'print-g12-t2',name:'مراقب ثان للصف الثاني عشر' }
 ];
@@ -919,6 +920,7 @@ const demoState = {
   examSchedule:demoExams,
   assignments:demoAssignments,
   teachers:{omani:demoTeachers,expat:[]},
+  floorMonitorAssignments:[{date:printDate1,teacherId:'print-floor'}],
   standbyPlan:{byPeriod:{
     [printDate1+'|1']:{
       date:printDate1,periodId:'1',stageIds:['grade9','grade11'],
@@ -962,8 +964,10 @@ const t4DayOne = twoPeriodMatrix.duties.get('id:print-t4|'+printDate1);
 assert.ok(twoPeriodMatrix.doublePeriodDates.has(printDate1) &&
   t2DayOne.grade11.has('x1') && t2DayOne.grade11.has('x2'),
   'A day explicitly configured with both Grade 11 periods must show x1 and x2');
-assert.ok(!t2DayOne.standby && t4DayOne && t4DayOne.standby,
-  'An actually assigned monitor must not also be shown as reserve, while a reserve-only teacher remains reserve');
+const floorMonitorDayOne = twoPeriodMatrix.duties.get('id:print-floor|'+printDate1);
+assert.ok(t2DayOne && !t2DayOne.floorMonitor && t4DayOne && !t4DayOne.floorMonitor &&
+  floorMonitorDayOne && floorMonitorDayOne.floorMonitor === true,
+  'Only the saved floor-monitor assignment may be labelled as floor monitor; reserve-pool teachers remain distinct');
 const singlePeriodMatrix = printApi.matrixModel([printDate2]);
 const t1DayTwo = singlePeriodMatrix.duties.get('id:print-t1|'+printDate2);
 assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
