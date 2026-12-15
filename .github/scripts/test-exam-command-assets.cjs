@@ -1000,7 +1000,8 @@ assert.ok(printApi.hoursHtml([printDate1]).includes('04:00'),
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
 assert.ok(!daySignatureHtml.includes('مراقبو الدور') &&
   daySignatureHtml.includes('وزارة التعليم') &&
-  daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري (تاسع إلى 12)') &&
+  daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري (9/12)') &&
+  daySignatureHtml.includes('سلطنة عمان') &&
   daySignatureHtml.includes('11/1') &&
   !daySignatureHtml.includes('سلطنة عُمان') &&
   !daySignatureHtml.includes('وزارة التربية والتعليم') &&
