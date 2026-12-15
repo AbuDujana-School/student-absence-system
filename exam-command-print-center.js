@@ -100,6 +100,12 @@
   function activeRecords(dateFilter) {
     if (typeof state === 'undefined' || !state || !Array.isArray(state.examSchedule) ||
         typeof getActiveCommittees !== 'function') return [];
+    // Do not print ExamConfig seed schedules as if they were persisted school data.
+    // A real cloud revision or a locally queued snapshot is required in production.
+    if (typeof examCloudRevision !== 'undefined' && Number(examCloudRevision) <= 0 &&
+        typeof examCloudPendingPayload !== 'undefined' && !examCloudPendingPayload &&
+        state.assignments == null &&
+        !(state.teachers && ((state.teachers.omani || []).length || (state.teachers.expat || []).length))) return [];
     var allowedDates = Array.isArray(dateFilter) && dateFilter.length
       ? new Set(dateFilter.map(dateKey).filter(Boolean)) : null;
     var records = getActiveCommittees();
@@ -268,6 +274,12 @@
       return { ok:false, message:'الطباعة الرسمية غير متاحة من المعاينة المعزولة.' };
     }
     if (state.isDemoMode === true) return { ok:false, message:'البيانات في الوضع التجريبي؛ أوقفنا المستندات الرسمية.' };
+    if (typeof examCloudRevision !== 'undefined' && Number(examCloudRevision) <= 0 &&
+        typeof examCloudPendingPayload !== 'undefined' && !examCloudPendingPayload &&
+        state.assignments == null &&
+        !(state.teachers && ((state.teachers.omani || []).length || (state.teachers.expat || []).length))) {
+      return { ok:false, message:'لا توجد نسخة بيانات كنترول محفوظة على الخادم بعد. لن نطبع الجدول الافتراضي كأنه بيانات رسمية.' };
+    }
     // Readiness and synchronization never block official output. The sheets always
     // reflect the live in-memory schedule, assignments and reserve records as loaded.
     return { ok:true, message:'' };
@@ -517,12 +529,12 @@
     }).join('');
   }
   function reserveTableHtml(standby) {
-    if (!standby || !standby.length) return '';
-    var rows = standby.map(function (item,index) {
+    standby = Array.isArray(standby) ? standby : [];
+    var rows = standby.length ? standby.map(function (item,index) {
       return '<tr><td class="reserve-index">' + (index+1) + '</td><td class="reserve-name">' +
         esc(item.name) + '</td><td class="reserve-signature"></td><td class="reserve-task">' +
         esc(item.task) + '</td></tr>';
-    }).join('');
+    }).join('') : '<tr><td colspan="4">لا يوجد معلمو احتياط مسجلون لهذا اليوم</td></tr>';
     return '<div class="section-title">قائمة معلمي الاحتياط لهذا اليوم</div>' +
       '<table class="os-table reserve-table"><thead><tr><th>م</th><th>اسم معلم الاحتياط</th>' +
       '<th>التوقيع</th><th>التكليف البديل (إن وجد)</th></tr></thead><tbody>' + rows +
@@ -676,7 +688,7 @@
         var rows = pageRows.map(function (teacher) {
           var cells = model.dates.map(function (date) {
             var duty = model.duties.get(personKey(teacher) + '|' + date);
-            if (!duty) return '<td></td>';
+            if (!duty) return '<td>-</td>';
             if (!duty.entries.length) return '<td>' + (duty.standby ? '<strong class="oh-reserve">احتياط</strong>' : '') + '</td>';
             var labels = duty.entries.map(function (entry) {
               return (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
@@ -832,7 +844,7 @@
       '#'+ROOT_ID+' .op-table .op-committees{width:34mm;font-weight:700;}#'+ROOT_ID+' .op-table .op-time{width:29mm;white-space:nowrap;}',
       '#'+ROOT_ID+' .op-table .op-subject{text-align:right;font-weight:700;padding-right:2.5mm;}',
       '#'+ROOT_ID+' .op-table tbody tr{break-inside:avoid;page-break-inside:avoid;}',
-      '#'+ROOT_ID+' .op-footer{display:flex;justify-content:space-between;gap:2mm;margin-top:4mm;padding-top:2mm;font-size:9pt;font-weight:700;}',
+      '#'+ROOT_ID+' .op-footer,#'+ROOT_ID+' .footer-sign{display:flex;justify-content:space-between;gap:2mm;margin-top:4mm;padding:0 5mm;font-size:9pt;font-weight:700;}',
       '#'+ROOT_ID+' .om-page{direction:rtl;width:100%;min-height:190mm;}',
       '#'+ROOT_ID+' .om-page-meta{text-align:center;font-size:8pt;font-weight:700;margin:1mm 0;}',
       '#'+ROOT_ID+' .om-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:5mm;font-size:8pt;margin:1.5mm 0 2mm;}',
