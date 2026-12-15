@@ -1243,6 +1243,7 @@
       gradingReleaseUnresolved: [],
       gradingReleasePolicy: { allowGrade12TeachersInCore: false },
       gradingReleaseDecisions: {},
+      monitorCountByStageDate: {},
       grade12DedicatedTeacherIds: [],
       coreReleaseMap: {},
       coreGradingReleaseSchedule: [],
@@ -1285,6 +1286,7 @@
           schemaVersion: 7,
           examSchedule: state.examSchedule,
           examStages: state.examStages,
+          monitorCountByStageDate: state.monitorCountByStageDate,
           g11Selection: state.g11Selection,
           g11CommitteeSubjects: state.g11CommitteeSubjects,
           g11ClassSettings: state.g11ClassSettings,
@@ -1405,6 +1407,21 @@
           .map(teacher => String(teacher.id || '')).filter(Boolean));
         if (new Set(externalIds).size !== externalIds.length ||
             externalIds.some(id => directoryIds.has(id))) return false;
+        const validMonitorCountByStageDate = parsed.monitorCountByStageDate == null ||
+          (typeof parsed.monitorCountByStageDate === 'object' && !Array.isArray(parsed.monitorCountByStageDate) &&
+            Object.keys(parsed.monitorCountByStageDate).length <= 2500 &&
+            Object.entries(parsed.monitorCountByStageDate).every(([key, count]) =>
+              /^[-A-Za-z0-9_]{1,128}\|\d{4}\/\d{2}\/\d{2}$/.test(key) &&
+              [1, 2].includes(Number(count)) &&
+              (() => {
+                const date = key.split('|')[1];
+                const [year, month, day] = date.split('/').map(Number);
+                const parsedDate = new Date(Date.UTC(year, month - 1, day));
+                return parsedDate.getUTCFullYear() === year &&
+                  parsedDate.getUTCMonth() === month - 1 &&
+                  parsedDate.getUTCDate() === day;
+              })()));
+        if (!validMonitorCountByStageDate) return false;
         const validGradingReleaseDecisions = parsed.gradingReleaseDecisions == null ||
           (typeof parsed.gradingReleaseDecisions === 'object' && !Array.isArray(parsed.gradingReleaseDecisions) &&
             Object.keys(parsed.gradingReleaseDecisions).length <= 2500 &&
@@ -1520,6 +1537,10 @@
                 ? { status: 'none' }
                 : { status: 'release', date: String(decision.date).replace(/-/g, '/') }
             ]))
+          : {};
+        state.monitorCountByStageDate = parsed.monitorCountByStageDate &&
+          typeof parsed.monitorCountByStageDate === 'object' && !Array.isArray(parsed.monitorCountByStageDate)
+          ? { ...parsed.monitorCountByStageDate }
           : {};
         state.gradingReleasePolicy = {
           allowGrade12TeachersInCore: parsed.gradingReleasePolicy?.allowGrade12TeachersInCore === true
@@ -3890,10 +3911,14 @@
         assignments: cloneAssignmentSnapshot(),
         lockedCommittees: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
         standbyManualByPeriod: cloneStandbyPins(),
+        monitorCountByStageDate: JSON.parse(JSON.stringify(state.monitorCountByStageDate || {})),
         auditLog: JSON.parse(JSON.stringify(state.auditLog || [])),
         distributionDirty: state.distributionDirty === true,
+        dirtyReason: state.dirtyReason || '',
         distributionVersion: Number(state.distributionVersion || 0),
-        lastDistributedAt: state.lastDistributedAt || null
+        lastDistributedAt: state.lastDistributedAt || null,
+        pendingDistributionProposal: state.pendingDistributionProposal,
+        lastOptimizationDiagnostics: state.lastOptimizationDiagnostics
       };
     }
 
@@ -3901,10 +3926,14 @@
       state.assignments = snapshot.assignments;
       state.lockedCommittees = snapshot.lockedCommittees;
       state.standbyManualByPeriod = snapshot.standbyManualByPeriod;
+      state.monitorCountByStageDate = snapshot.monitorCountByStageDate;
       state.auditLog = snapshot.auditLog;
       state.distributionDirty = snapshot.distributionDirty;
+      state.dirtyReason = snapshot.dirtyReason;
       state.distributionVersion = snapshot.distributionVersion;
       state.lastDistributedAt = snapshot.lastDistributedAt;
+      state.pendingDistributionProposal = snapshot.pendingDistributionProposal;
+      state.lastOptimizationDiagnostics = snapshot.lastOptimizationDiagnostics;
       recomputeDerivedState();
     }
 
