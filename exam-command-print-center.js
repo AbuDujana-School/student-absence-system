@@ -552,7 +552,7 @@
       var body = pageRows.map(function (x) {
         return '<tr><td class="sig-committee">' +
           (val(x.committeeNum) ? 'لجنة رقم ' + esc(x.committeeNum) : '') +
-          '</td><td class="sig-grade"><bdi dir="ltr">' + esc(printClassLabel(x)) + '</bdi></td>' +
+          '</td><td class="sig-grade">' + esc(gradeName(x.stageId,x)) + '</td>' +
           '<td class="sig-subject">' + esc(x.subject) + '</td>' +
           '<td class="sig-invigilators" aria-label="المراقب الأول: ' + esc(x.inv1Name) +
           '؛ المراقب الثاني: ' + esc(x.inv2Name) + '"><div class="split-row">' + esc(x.inv1Name) +
@@ -696,7 +696,7 @@
         else duty.totalMinutes += duration;
         duty.entries.push({
           uid:record.uid,committeeNum:val(record.committeeNum),
-          classCode:printClassLabel(record),duration:duration
+          classCode:gradeName(record.stageId,record),duration:duration
         });
       });
     });
