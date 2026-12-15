@@ -9714,11 +9714,7 @@ test("standby is recommendation-only until the administrator manually selects an
     nat: index % 2 ? "وافد" : "عماني",
     subject: "أخصائي",
     directoryGroup: "specialists",
-    excludedDates: [],
-    hours: 0,
-    daysSet: new Set(),
-    standbyDates: [],
-    standbyPeriods: []
+    excludedDates: []
   }));
   const payload = {
     ...EMPTY_EXAM_PAYLOAD,
