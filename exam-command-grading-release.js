@@ -57,13 +57,10 @@
     });
     return (plan.diagnostics?.dayMetrics || []).map(metric => {
       const dayCommittees = byDate.get(metric.date) || [];
-      const standbyRequired = getStandbyPeriodGroups(dayCommittees)
-        .reduce((sum, group) => sum + (group.stageIds?.length || 0), 0);
       return {
         ...metric,
         committeeCount: dayCommittees.length,
-        monitorSeats: dayCommittees.reduce((total, committee) => total + getRequiredMonitorCount(committee), 0),
-        standbyRequired
+        monitorSeats: dayCommittees.reduce((total, committee) => total + getRequiredMonitorCount(committee), 0)
       };
     });
   }
@@ -80,7 +77,7 @@
     } else if (shortageCount > 0) {
       status.className = 'rounded-xl border border-rose-300/40 bg-rose-500/15 px-3 py-2 text-xs text-rose-100';
       status.textContent = 'توجد ' + shortageCount +
-        ' مهمة مراقبة أو احتياط غير مغطاة في المعاينة. عدّل مواعيد التفريغ قبل الحفظ.';
+        ' مهمة مراقبة غير مغطاة في المعاينة. عدّل مواعيد التفريغ قبل الحفظ.';
     } else if ((plan.diagnostics?.spacingPenalty || 0) > 0) {
       status.className = 'rounded-xl border border-amber-300/40 bg-amber-500/15 px-3 py-2 text-xs text-amber-100';
       status.textContent = 'التغطية متاحة، لكن مواعيد التفريغ لا تحقق الفاصل المعتمد بين استحقاقات القسم. راجع التواريخ.';
@@ -88,7 +85,7 @@
       status.className = 'rounded-xl border border-emerald-300/40 bg-emerald-500/15 px-3 py-2 text-xs text-emerald-100';
       status.textContent = dirty
         ? 'المعاينة الحالية تغطي جميع المهام وتحترم القيود. اضغط «حفظ واعتماد مواعيد التفريغ» لتسجيل اختياراتك.'
-        : 'مواعيد التفريغ المحفوظة صالحة وتغطي مهام المراقبة والاحتياط في الجدول الحالي.';
+        : 'مواعيد التفريغ المحفوظة صالحة وتغطي مهام المراقبة في الجدول الحالي.';
     }
   }
 
@@ -166,7 +163,6 @@
         '<div class="grid grid-cols-2 gap-2 text-xs">' +
         '<div class="rounded-lg bg-black/15 p-2"><div class="text-slate-300">اللجان</div><strong class="text-white text-lg">' + day.committeeCount + '</strong></div>' +
         '<div class="rounded-lg bg-black/15 p-2"><div class="text-slate-300">مقاعد المراقبة</div><strong class="text-white text-lg">' + day.monitorSeats + '</strong></div>' +
-        '<div class="rounded-lg bg-black/15 p-2"><div class="text-slate-300">الاحتياط المطلوب</div><strong class="text-white text-lg">' + day.standbyRequired + '</strong></div>' +
         '<div class="rounded-lg bg-black/15 p-2"><div class="text-slate-300">المهام المغطاة</div><strong class="text-white text-lg">' + day.matched + ' / ' + day.required + '</strong></div>' +
         '</div><div class="h-1.5 overflow-hidden rounded-full bg-black/20"><div class="h-full rounded-full ' +
         (short > 0 ? 'bg-rose-400' : 'bg-emerald-400') + '" style="width:' +
