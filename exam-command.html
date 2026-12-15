@@ -1424,7 +1424,7 @@
                 if (periodValue === undefined || periodValue === null || String(periodValue).trim() === '') return;
                 scheduledPeriods.add(exam.date + '|' + String(periodValue));
               });
-              const seenTeacherDays = new Set();
+
               return parsed.floorMonitorAssignments.every(item => {
                 if (!item || typeof item !== 'object' || Array.isArray(item) ||
                     typeof item.date !== 'string' || !/^\d{4}\/\d{2}\/\d{2}$/.test(item.date) ||
