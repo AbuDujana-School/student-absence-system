@@ -319,6 +319,12 @@ assert.ok(html.includes("const aSlack = a.eligible.length - a.pinnedIds.length -
   html.includes("periodState.suggestedTeachers = candidates") &&
   !html.includes("candidates.slice(0, remaining).forEach(t => assign(t))"),
   'Standby candidates must prefer tested-subject teachers, rotate fairly, and remain unique across the day');
+assert.ok(distributionManager.includes('async function saveStandbyManualAssignment') &&
+  distributionManager.includes('data-edm-standby-save') &&
+  distributionManager.includes('captureDutyEditSnapshot()') &&
+  distributionManager.includes('await persistDutyEditAtomically(snapshot)') &&
+  distributionManager.includes('standbyManualByPeriod'),
+  'Standby selection must be administrator-controlled and persisted atomically');
 assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
 assert.ok(["groupId: 'science-physics'","groupId: 'science-chemistry'","groupId: 'science-biology'","groupId: 'science-unclassified'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'specialists'","groupId: 'career'","groupId: 'science-lab-tech'"].every(value => html.includes(value)), 'School science specialties, life-skills, specialists, career guidance and technical staff must be classified');
