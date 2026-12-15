@@ -1245,6 +1245,11 @@ test("manual monitor assignment remains savable and printable when reserve cover
     assignments: null,
     distributionDirty: true
   };
+  await page.addInitScript(() => {
+    window.print = () => {
+      try { parent.__examPrintCalls = (parent.__examPrintCalls || 0) + 1; } catch (_) {}
+    };
+  });
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
@@ -1346,10 +1351,7 @@ test("manual monitor assignment remains savable and printable when reserve cover
   expect(manualState.reporter.standbyComplete).toBe(false);
   expect(manualState.reporter.standbyShortages).toHaveLength(1);
 
-  await page.evaluate(() => {
-    window.__examPrintCalls = 0;
-    window.print = () => { window.__examPrintCalls += 1; };
-  });
+  await page.evaluate(() => { window.__examPrintCalls = 0; });
   await page.locator("#edm-close").click();
   await page.locator("#btn-print-menu").click();
   await page.locator("#official-print-date-mode").selectOption("range");
@@ -1360,7 +1362,7 @@ test("manual monitor assignment remains savable and printable when reserve cover
   await expect(page.locator("#toast-container")).not.toContainText("الطباعة متوقفة لهذا الكشف");
   // The test replaces window.print, so Chromium cannot emit its native afterprint event.
   // Dispatch the lifecycle event explicitly before starting a second print operation.
-  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').evaluate(frame => frame.contentWindow.dispatchEvent(new Event("afterprint")));
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   // Reopening the Print Center resets the date selector to today; restore the requested range.
@@ -2522,7 +2524,12 @@ test("official Print Center exposes five official documents and separate Grade 1
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.evaluate(() => { window.__officialPrintCalls = 0; window.print = () => { window.__officialPrintCalls += 1; }; });
+  await page.addInitScript(() => {
+    window.print = () => {
+      try { parent.__officialPrintCalls = (parent.__officialPrintCalls || 0) + 1; } catch (_) {}
+    };
+  });
+  await page.evaluate(() => { window.__officialPrintCalls = 0; });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
@@ -2538,7 +2545,7 @@ test("official Print Center exposes five official documents and separate Grade 1
   await page.locator("#official-print-date-to").selectOption("2026/12/21");
   await page.locator("[data-official-print-kind=matrix]").click();
   await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(1);
-  await expect(page.locator("#official-exam-print-root")).toContainText("كشف توزيع المراقبين");
+  await expect(page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root")).toContainText("كشف توزيع المراقبين");
 });
 
 test("general synchronized PDF reports export all teachers and only grades 9–11 from one fresh snapshot", async ({ page }) => {
@@ -7788,7 +7795,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v114'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v115'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {

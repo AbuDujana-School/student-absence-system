@@ -47,7 +47,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-official-print-center-22';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-isolated-pdf-print-23';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -562,7 +562,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v217['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v218['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -746,6 +746,13 @@ assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterS
   'The official print center must load after the existing print approval gates');
 assert.ok(sw.includes(officialPrintCenterScriptHref),
   'The Service Worker must precache the official print center');
+assert.ok(officialPrintCenter.includes("var frame = document.createElement('iframe')") &&
+  officialPrintCenter.includes("frame.srcdoc = source") &&
+  officialPrintCenter.includes("frame.contentWindow.print()") &&
+  officialPrintCenter.includes("size:A4 "),
+  'Official PDFs must print from an isolated A4 document so legacy control-room cards and print-area content cannot leak into the output');
+assert.ok(!/root\\.print\\(\\)/.test(officialPrintCenter),
+  'The official print center must never print the full control-room document');
 assert.ok(officialPrintCenter.includes('function timetableModel('),
   'Committee timetable must be built from live committee records');
 assert.ok(officialPrintCenter.includes('function matrixModel('),
@@ -789,7 +796,7 @@ assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-ca
   'The home page must load the updated access-controlled exam integration');
 assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
   'The Service Worker app shell must precache the updated home integration');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v217['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v218['"]/,
   'The Service Worker shell cache must advance for the home navigation update');
 
 
