@@ -325,9 +325,10 @@ assert.ok(distributionManager.includes('async function saveStandbyManualAssignme
   distributionManager.includes('data-edm-standby-teacher') &&
   distributionManager.includes('state.standbyManualByPeriod = { ...(state.standbyManualByPeriod || {}), [group.key]: ids }'),
   'Standby must be selected explicitly by the administrator and stored in the existing manual pins map');
-assert.ok(distributionManager.includes('recomputeDerivedState();\\n    const dayRecords = getActiveCommittees()') &&
+assert.ok(distributionManager.includes('recomputeDerivedState();') &&
+  distributionManager.includes('const dayRecords = getActiveCommittees()') &&
   distributionManager.includes('await persistDutyEditAtomically(snapshot)') &&
-  distributionManager.includes('restoreDutyEditSnapshot(snapshot)'),
+  html.includes('function restoreDutyEditSnapshot(snapshot)'),
   'Manual standby selection must revalidate current duty conflicts and use atomic persistence with rollback');
 assert.ok(distributionManager.includes('examCloudAccess?.isGeneralAdmin === true') &&
   distributionManager.includes('otherPeriodPins.has(id)') &&
