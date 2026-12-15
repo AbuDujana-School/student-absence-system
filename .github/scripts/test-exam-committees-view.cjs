@@ -261,6 +261,14 @@ assert.ok(
   'Teacher exceptions must be selected and saved only against actual scheduled exam dates, not a fabricated/static date list'
 );
 
+assert.ok(
+  html.includes('btn-bulk-exclude-monitoring') &&
+  html.includes('state.editingExcuseTeacherIds = selectedIds') &&
+  html.includes('targets.forEach(teacher => { teacher.excludedDates = selectedDates.slice(); })') &&
+  managementView.includes('const actualDates=[...new Set((state.examSchedule||[]).map(item=>dayKey(item.date)).filter(Boolean))]'),
+  'Managers must be able to apply the same real-date monitoring exception to multiple selected teachers and see the saved date summary'
+);
+
 assert.ok(!html.includes('requiredStandby') && !html.includes('buildStandbyPlan'), 'Daily staffing requirements must contain committee seats only, with no reserve quota or allocator');
 assert.ok(
   distributionManager.includes("['grade9', 'grade10', 'grade11', 'grade12']") &&
