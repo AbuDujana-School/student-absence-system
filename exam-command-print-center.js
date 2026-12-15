@@ -452,21 +452,23 @@
     teacherPages.forEach(function (teacherPage) {
       var dayHeaders = model.dates.map(function (date) {
         var first = activeRecords(dateFilter).find(function (x) { return x.date === date; });
-        return '<th class="day-group"><span>' + esc(dayName(date,first && first.day)) +
+        return '<th class="day-group" colspan="4"><span>' + esc(dayName(date,first && first.day)) +
           '</span><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></th>';
+      }).join('');
+      var subHeaders = model.dates.map(function () {
+        return '<th class="stage-subhead">9</th><th class="stage-subhead">10</th>' +
+          '<th class="stage-subhead">11</th><th class="stage-subhead reserve-subhead">احتياط</th>';
       }).join('');
       var rows = teacherPage.map(function (teacher) {
         var cells = model.dates.map(function (date) {
           var duty = model.duties.get(personKey(teacher)+'|'+date) ||
             {grade9:false,grade10:false,grade11:new Set(),standby:false};
-          var marks = [];
-          if (duty.grade9 || duty.grade10) marks.push('x');
-          Array.from(duty.grade11).sort().forEach(function (mark) {
-            if (!marks.includes(mark)) marks.push(mark);
-          });
-          var value = marks.length ? marks.join('، ') : (duty.standby ? 'احتياط' : '-');
-          return '<td class="' + (duty.standby && !marks.length ? 'reserve-cell' : '') + '">' +
-            esc(value) + '</td>';
+          var g11 = Array.from(duty.grade11).sort().join('، ');
+          return '<td class="grade-duty">' + (duty.grade9 ? 'x' : '-') + '</td>' +
+            '<td class="grade-duty">' + (duty.grade10 ? 'x' : '-') + '</td>' +
+            '<td class="grade-duty grade11-duty">' + esc(g11 || '-') + '</td>' +
+            '<td class="' + (duty.standby ? 'reserve-cell' : 'reserve-empty') + '">' +
+              (duty.standby ? 'احتياط' : '-') + '</td>';
         }).join('');
         return '<tr><td class="teacher-index">' + (model.roster.indexOf(teacher)+1) +
           '</td><td class="teacher-name">' + esc(teacher.name) + '</td>' + cells + '</tr>';
@@ -475,13 +477,13 @@
         'كشف توزيع المراقبين والاحتياط',
         termLabel(),
         'إدارة الكنترول والاختبارات<br>التاريخ: ' + esc(printDateToday())
-      ) + '<div class="om-legend"><span>(x) مراقبة أساسية / تكليف بفترة واحدة</span>' +
+      ) + '<div class="om-legend"><span>(x) مراقبة أساسية</span>' +
         (model.dates.some(function(date){return model.doublePeriodDates.has(date);})
           ? '<span>(x1) الحادي عشر - الفترة الأولى</span><span>(x2) الحادي عشر - الفترة الثانية</span>' : '') +
         '<span>احتياط</span></div>' +
-        '<table class="om-table"><thead><tr><th class="teacher-index-head">م</th>' +
-        '<th class="teacher-head">اسم المعلم</th>' + dayHeaders +
-        '</tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<table class="om-table"><thead><tr><th class="teacher-index-head" rowspan="2">م</th>' +
+        '<th class="teacher-head" rowspan="2">اسم المعلم</th>' + dayHeaders +
+        '</tr><tr>' + subHeaders + '</tr></thead><tbody>' + rows + '</tbody></table>' +
         '<div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
         '<div>رئيس لجنة الكنترول: ........................................</div>' +
         '<div>اعتماد مدير المدرسة: ........................................</div></div></section>');
@@ -872,7 +874,7 @@
       '#'+ROOT_ID+' .header-left{text-align:left;}',
       '#'+ROOT_ID+' table{width:100%;border-collapse:collapse;table-layout:fixed;}',
       '#'+ROOT_ID+' th,#'+ROOT_ID+' td{border:1px solid #000;padding:1.2mm 1mm;text-align:center;vertical-align:middle;overflow-wrap:anywhere;}',
-      '#'+ROOT_ID+' th{background:#f0f0f0!important;font-weight:700;font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' th{background:#dce6ef!important;font-weight:700;font-size:9.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' td{font-size:8.8pt;}',
       '#'+ROOT_ID+' .op-page{direction:rtl;width:100%;}',
       '#'+ROOT_ID+' .grade-block{margin-bottom:4mm;break-inside:avoid;page-break-inside:avoid;}',
@@ -881,28 +883,32 @@
       '#'+ROOT_ID+' .op-table .op-day{width:23mm;}#'+ROOT_ID+' .op-table .op-date{width:28mm;}',
       '#'+ROOT_ID+' .op-table .op-committees{width:36mm;font-weight:700;}#'+ROOT_ID+' .op-table .op-time{width:34mm;white-space:nowrap;}',
       '#'+ROOT_ID+' .op-table .op-subject{text-align:right;font-weight:700;padding-right:2.5mm;}',
-      '#'+ROOT_ID+' .op-table tbody tr{break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .op-table tbody tr{break-inside:avoid;page-break-inside:avoid;}','#'+ROOT_ID+' .op-table tbody tr{height:12mm;}','#'+ROOT_ID+' .grade-block{margin-bottom:6mm;}',
       '#'+ROOT_ID+' .op-footer,#'+ROOT_ID+' .footer-sign{display:flex;justify-content:space-between;gap:2mm;margin-top:4mm;font-size:11pt;font-weight:700;}',
       '#'+ROOT_ID+' .footer-sign{padding:0 5mm;}#'+ROOT_ID+' .om-page .footer-sign,#'+ROOT_ID+' .oh-page .footer-sign{margin-top:2.65mm;}',
       '#'+ROOT_ID+' .om-page{direction:rtl;width:100%;min-height:190mm;}',
       '#'+ROOT_ID+' .om-page-meta{text-align:center;font-size:8pt;font-weight:700;margin:1mm 0;}',
       '#'+ROOT_ID+' .om-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:5mm;font-size:8pt;margin:1.5mm 0 2mm;}',
       '#'+ROOT_ID+' .om-table{table-layout:fixed;width:100%;}',
-      '#'+ROOT_ID+' .om-table th,#'+ROOT_ID+' .om-table td{padding:.8mm 1mm;text-align:center;font-size:9.5pt;height:6.5mm;line-height:1.05;overflow-wrap:anywhere;border:.4pt solid #222;}',
-      '#'+ROOT_ID+' .om-table .teacher-index-head,#'+ROOT_ID+' .om-table .teacher-index{width:8.5mm;font-weight:700;}',
-      '#'+ROOT_ID+' .om-table .teacher-head,#'+ROOT_ID+' .om-table .teacher-name{width:46mm;text-align:right;padding-right:1.5mm;font-size:9.5pt;white-space:normal;overflow-wrap:anywhere;font-weight:700;}',
-      '#'+ROOT_ID+' .om-table thead th{background:#f0f0f0!important;font-size:10pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;border:.65pt solid #111;}',
-      '#'+ROOT_ID+' .om-table th.day-group{border-right:.85pt solid #000!important;border-left:.85pt solid #000!important;}',
-      '#'+ROOT_ID+' .om-table .day-first{border-right:.85pt solid #000!important;}',
-      '#'+ROOT_ID+' .om-table tbody tr:nth-child(even) td{background:#ebebeb!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .om-table .reserve-cell{font-weight:700;background:#fafafa!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .om-table th,#'+ROOT_ID+' .om-table td{padding:.65mm .25mm;text-align:center;font-size:8pt;height:10mm;line-height:1.05;overflow-wrap:anywhere;border:.45pt solid #222;}',
+      '#'+ROOT_ID+' .om-table .teacher-index-head,#'+ROOT_ID+' .om-table .teacher-index{width:7mm;font-weight:700;}',
+      '#'+ROOT_ID+' .om-table .teacher-head,#'+ROOT_ID+' .om-table .teacher-name{width:39mm;text-align:right;padding-right:1.5mm;font-size:9pt;white-space:normal;overflow-wrap:anywhere;font-weight:700;}',
+      '#'+ROOT_ID+' .om-table thead th{background:#dce6ef!important;font-size:8pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;border:.7pt solid #111;}',
+      '#'+ROOT_ID+' .om-table th.day-group{background:#cbd9e6!important;border-right:1pt solid #000!important;border-left:1pt solid #000!important;font-size:9pt;}',
+      '#'+ROOT_ID+' .om-table th.stage-subhead{font-size:7pt;padding:.5mm 0;background:#e8eef4!important;}',
+      '#'+ROOT_ID+' .om-table th.reserve-subhead{font-size:6.2pt;}',
+      '#'+ROOT_ID+' .om-table td.grade-duty{font-weight:800;font-size:8.5pt;}',
+      '#'+ROOT_ID+' .om-table td.grade11-duty{font-size:7.5pt;}',
+      '#'+ROOT_ID+' .om-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .om-table .reserve-cell{font-weight:700;background:#e5edf4!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .om-table .reserve-empty{color:#a0a0a0!important;}',
       '#'+ROOT_ID+' .om-table tbody td:first-child{border-right:.85pt solid #000;}#'+ROOT_ID+' .om-table tbody td sub{font-size:65%;vertical-align:sub;}',
       '#'+ROOT_ID+' .os-page{direction:rtl;width:100%;min-height:277mm;}',
       '#'+ROOT_ID+' .os-table{table-layout:fixed;width:100%;margin-bottom:3mm;}',
       '#'+ROOT_ID+' .os-table th{padding:1.5mm 1mm;font-size:11.5pt;}#'+ROOT_ID+' .os-table td{padding:0;font-size:11pt;}',
       '#'+ROOT_ID+' .os-table .sig-committee{width:17mm;font-weight:700;}#'+ROOT_ID+' .os-table .sig-grade{width:22mm;font-weight:700;}',
       '#'+ROOT_ID+' .os-table .sig-subject{width:34mm;font-weight:700;}#'+ROOT_ID+' .os-table .sig-invigilators{width:58mm;text-align:right;}',
-      '#'+ROOT_ID+' .os-table .sig-signatures{width:42mm;}',
+      '#'+ROOT_ID+' .os-table .sig-signatures{width:42mm;}','#'+ROOT_ID+' .os-table tbody tr{height:17mm;}','#'+ROOT_ID+' .os-table td{font-size:11.5pt;}','#'+ROOT_ID+' .os-table th{background:#dce6ef!important;}',
       '#'+ROOT_ID+' .split-row{height:8mm;line-height:8mm;padding:0 2mm;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;}',
       '#'+ROOT_ID+' .sig-invigilators .split-row:first-child,#'+ROOT_ID+' .sig-signatures .split-row:first-child{border-bottom:1px solid #000;}',
       '#'+ROOT_ID+' .sig-invigilators .split-row:last-child,#'+ROOT_ID+' .sig-signatures .split-row:last-child{border-bottom:0;}',
@@ -922,14 +928,14 @@
       '#'+ROOT_ID+' .oh-table .oh-teacher-head,#'+ROOT_ID+' .oh-table .oh-teacher{width:44mm;text-align:right;font-size:9pt;overflow-wrap:anywhere;font-weight:700;}',
       '#'+ROOT_ID+' .oh-table .oh-total-head,#'+ROOT_ID+' .oh-table .oh-total{width:18mm;font-weight:700;background:#f4f4f4!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-table .oh-day-head span,#'+ROOT_ID+' .oh-table .oh-day-head bdi{display:block;font-size:7.7pt;}',
-      '#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td{background:#ebebeb!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-table tbody tr{height:11mm;}','#'+ROOT_ID+' .oh-table thead th{background:#dce6ef!important;}','#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-duty{display:block;line-height:1.12;margin:.3mm 0;}#'+ROOT_ID+' .oh-duty strong{display:block;font-size:9pt;border-bottom:.5pt dashed #555;padding-bottom:.4mm;}#'+ROOT_ID+' .oh-duty small{display:block;font-size:8.5pt;padding-top:.5mm;}',
       '#'+ROOT_ID+' .oh-reserve{font-weight:700;}#'+ROOT_ID+' .oh-footer{display:flex;justify-content:space-between;border-top:.5pt solid #555;margin-top:1.5mm;padding-top:1mm;font-size:7.2pt;}',
       '#'+ROOT_ID+' .summary-page{direction:rtl;width:100%;}',
       '#'+ROOT_ID+' .summary-range{text-align:center;font-size:9pt;font-weight:700;margin:1mm 0 2mm;}',
       '#'+ROOT_ID+' .summary-table{table-layout:fixed;width:100%;}',
       '#'+ROOT_ID+' .summary-table th,#'+ROOT_ID+' .summary-table td{border:1px solid #000;padding:1.5mm 1mm;font-size:10.5pt;vertical-align:middle;}',
-      '#'+ROOT_ID+' .summary-table th{background:#e6e6e6!important;font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .summary-table th{background:#dce6ef!important;font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .summary-date{font-weight:700;background:#f9f9f9!important;width:25mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .summary-date strong,#'+ROOT_ID+' .summary-date bdi{display:block;}',
       '#'+ROOT_ID+' .summary-grade{font-weight:700;width:24mm;}#'+ROOT_ID+' .summary-grade small{display:block;font-size:7.5pt;font-weight:400;}',
@@ -938,7 +944,7 @@
       '#'+ROOT_ID+' .summary-subject{text-align:right;font-weight:700;padding-right:2mm;}',
       '#'+ROOT_ID+' .summary-committees{width:34mm;font-weight:700;}#'+ROOT_ID+' .summary-committees small{display:block;font-size:7.5pt;}',
       '#'+ROOT_ID+' .summary-time{width:28mm;white-space:nowrap;}',
-      '#'+ROOT_ID+' .summary-day-group,#'+ROOT_ID+' .summary-day-group tr{break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .summary-day-group,#'+ROOT_ID+' .summary-day-group tr{break-inside:avoid;page-break-inside:avoid;}','#'+ROOT_ID+' .summary-table tbody tr{height:13mm;}',
       '@media print{body.exam-official-print-mode>*:not(#'+ROOT_ID+'){display:none!important;}#'+ROOT_ID+'{display:block!important;}',
       '#'+ROOT_ID+' .op-table thead,#'+ROOT_ID+' .om-table thead,#'+ROOT_ID+' .os-table thead,#'+ROOT_ID+' .oh-table thead,#'+ROOT_ID+' .summary-table thead{display:table-header-group;}',
       '#'+ROOT_ID+' .op-table tr,#'+ROOT_ID+' .om-table tr,#'+ROOT_ID+' .os-table tr,#'+ROOT_ID+' .oh-table tr,#'+ROOT_ID+' .summary-table tr{break-inside:avoid;page-break-inside:avoid;}',
