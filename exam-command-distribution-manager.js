@@ -583,7 +583,7 @@
         );
         const day = exam?.day ? String(exam.day) + ' • ' : '';
         return '<label class="edm-pre-day"><input type="checkbox" data-pre-date="' + esc(date) + '"' +
-          (disabled ? ' disabled' : '') + '><span>' + esc(day + dateLabel(date)) + '</span></label>';
+          (disabled ? ' disabled' : '') + '><span>' + esc(day + date) + '</span></label>';
       }).join('');
       return '<article class="edm-pre-stage" data-pre-stage="' + esc(stage.id) + '">' +
         '<div class="edm-pre-stage-head"><strong>' + esc(stage.label || stage.id) + '</strong>' +
@@ -632,6 +632,7 @@
     }
 
     const snapshot = captureDutyEditSnapshot();
+    const hasExistingDistribution = Array.isArray(state.assignments);
     const wasDirty = state.distributionDirty === true;
     const previousDirtyReason = String(state.dirtyReason || '');
     const previousDistributedAt = state.lastDistributedAt || null;
@@ -662,13 +663,13 @@
       ' (' + changes.join('، ') + ')؛ العدد ' + count + ' مراقب لكل لجنة.' +
       (released.length ? ' المقاعد الثانية التي أُزيلت: ' + released.join('، ') : ''));
     recomputeDerivedState();
-    if (!state.lastValidation?.ok) {
+    if (hasExistingDistribution && !state.lastValidation?.ok) {
       restoreDutyEditSnapshot(snapshot);
       renderManager();
       showToast('رُفض الإعداد لأن التوزيع الناتج لا يجتاز التحقق؛ لم تُحفظ أي تغييرات.', 'error');
       return false;
     }
-    const newlyRequiredSeatsAreMissing = state.lastValidation?.complete !== true;
+    const newlyRequiredSeatsAreMissing = hasExistingDistribution && state.lastValidation?.complete !== true;
     state.distributionDirty = wasDirty || newlyRequiredSeatsAreMissing;
     state.dirtyReason = wasDirty ? previousDirtyReason :
       newlyRequiredSeatsAreMissing ? 'تغيرت إعدادات مقاعد المراقبة وتحتاج المقاعد المطلوبة إلى استكمال التوزيع.' : '';
