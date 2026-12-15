@@ -3419,13 +3419,15 @@
       document.getElementById('modal-committee').classList.remove('hidden');
     }
 
-    // Atomic Single-Committee Auto-Assign (only commits if BOTH invigilators are found!)
+    // Shared helper: visible to both the plan builder and its final atomic recheck.
+    const hasFloorDutyOnPaidDate = (teacherId, date) =>
+      (state.floorMonitorAssignments || []).some(item =>
+        String(item.teacherId || '') === String(teacherId) &&
+        String(item.date || '') === String(date || '')
+      );
+
+    // Atomic Single-Committee Auto-Assign.
     function buildGrade12RebalancePlan(grade12Committee, requiredSeats) {
-      const hasFloorDutyOnPaidDate = teacherId =>
-        (state.floorMonitorAssignments || []).some(item =>
-          String(item.teacherId || '') === String(teacherId) &&
-          String(item.date || '') === String(grade12Committee.date || '')
-        );
       const fullStatsById = new Map((state.teacherStats || []).map(item => [String(item.id), item]));
       const reservedTeacherIds = new Set([
         String(grade12Committee.inv1?.id || ''),
@@ -3469,7 +3471,7 @@
             return !alreadyWorkingOnPaidDate &&
               !isTeacherAssignedToGrade12OnDate(replacementId, grade12Committee.date) &&
               !isTeacherPinnedAsStandbyOnDate(replacementId, grade12Committee.date) &&
-              !hasFloorDutyOnPaidDate(replacementId) &&
+              !hasFloorDutyOnPaidDate(replacementId, grade12Committee.date) &&
               !ConstraintValidator.isExcused(item.t, grade12Committee.date) &&
               !ConstraintValidator.isGradingReleaseDay(item.t, grade12Committee.date, state.releaseMap) &&
               !ConstraintValidator.isFloorMonitorConflict(item.t, grade12Committee);
@@ -3507,7 +3509,7 @@
             ConstraintValidator.isGradingReleaseDay(teacher, grade12Committee.date, state.releaseMap) ||
             ConstraintValidator.isFloorMonitorConflict(teacher, grade12Committee) ||
             isTeacherPinnedAsStandbyOnDate(teacher.id, grade12Committee.date) ||
-            hasFloorDutyOnPaidDate(teacher.id)) continue;
+            hasFloorDutyOnPaidDate(teacher.id, c.date)) continue;
 
         const coreSlots = (coreStat.slots || [])
           .filter(slot => !isGrade12CommitteeRecord(slot))
@@ -3614,7 +3616,7 @@
               ConstraintValidator.isSubjectConflict(teacher, c) ||
               ConstraintValidator.isGradingReleaseDay(teacher, c.date, state.releaseMap) ||
               ConstraintValidator.isFloorMonitorConflict(teacher, c) ||
-              hasFloorDutyOnPaidDate(teacher.id)) {
+              hasFloorDutyOnPaidDate(teacher.id, c.date)) {
             restoreDutyEditSnapshot(snapshot);
             showToast('تغيرت أهلية أحد المرشحين قبل الحفظ؛ أُلغي التعديل بالكامل.', 'warning');
             return;
@@ -3646,7 +3648,7 @@
               (String(item.inv1?.id || '') === String(transfer.replacement.id) ||
                 String(item.inv2?.id || '') === String(transfer.replacement.id))
             );
-            const replacementFloorDutyOnPaidDate = hasFloorDutyOnPaidDate(transfer.replacement.id);
+            const replacementFloorDutyOnPaidDate = hasFloorDutyOnPaidDate(transfer.replacement.id, c.date);
             if (issues.length || replacementOnPaidDate || replacementFloorDutyOnPaidDate) {
               restoreDutyEditSnapshot(snapshot);
               showToast('فشل التحقق النهائي من بديل إحدى اللجان الأساسية؛ أُلغي التعديل بالكامل.', 'error');
