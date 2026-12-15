@@ -6582,6 +6582,10 @@ test("all Grade 9–12 teachers share invigilation while correction-release scop
     const sharedAllowedStage = teacherServesReleaseStage(stageDedicated, "grade9");
     const assignedSameDayUnavailable = isCoreTeacherUnavailableOnDate(assignedGrade12, "2035/12/20");
     const assignedOtherDayAvailable = !isCoreTeacherUnavailableOnDate(assignedGrade12, "2035/12/21");
+    const savedDate = state.assignments[0].date;
+    state.assignments[0].date = "2035-12-20";
+    const mixedDateFormatSameDayUnavailable = isCoreTeacherUnavailableOnDate(assignedGrade12, "2035/12/20");
+    state.assignments[0].date = savedDate;
 
     return {
       coreCommitteeIds: filteredCommittees.map(item => item.uid),
@@ -6592,6 +6596,7 @@ test("all Grade 9–12 teachers share invigilation while correction-release scop
       sharedAllowedStage,
       assignedSameDayUnavailable,
       assignedOtherDayAvailable,
+      mixedDateFormatSameDayUnavailable,
       manualIdsPersistable: Array.isArray(StorageManager.serialize().grade12DedicatedTeacherIds)
     };
   });
@@ -6608,6 +6613,7 @@ test("all Grade 9–12 teachers share invigilation while correction-release scop
   expect(result.sharedAllowedStage).toBe(true);
   expect(result.assignedSameDayUnavailable).toBe(true);
   expect(result.assignedOtherDayAvailable).toBe(true);
+  expect(result.mixedDateFormatSameDayUnavailable).toBe(true);
   expect(result.manualIdsPersistable).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
