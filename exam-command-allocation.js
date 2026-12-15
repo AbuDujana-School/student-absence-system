@@ -117,7 +117,7 @@ const AllocationEngine = {
     const hasKnownNationality = teacher => ['عماني', 'وافد'].includes(teacher?.nat) && teacher.nationalityNeedsReview !== true;
     // Eligibility rules do not change during one strategy run. Cache only the
     // static constraints; same-day occupancy remains dynamic as assignments are made.
-    const floorMonitorConflict = ConstraintValidator.createFloorMonitorConflictChecker();
+    const floorMonitorConflict = ConstraintValidator.createFloorMonitorConflictChecker(committees);
     const baseEligibilityByTeacher = new Map();
     for (const teacher of allTeachers) {
       const byCommittee = new Map();
