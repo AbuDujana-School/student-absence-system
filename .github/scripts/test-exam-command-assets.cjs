@@ -998,19 +998,22 @@ assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
 assert.ok(printApi.hoursHtml([printDate1]).includes('04:00'),
   'The hours report must print the exact 04:00 total for the teacher with three saved duties');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
-assert.ok(!daySignatureHtml.includes('مراقبو الدور') &&
-  daySignatureHtml.includes('وزارة التعليم') &&
-  daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري (9/12)') &&
-  daySignatureHtml.includes('سلطنة عمان') &&
-  daySignatureHtml.includes('11/1') &&
-  !daySignatureHtml.includes('سلطنة عُمان') &&
-  !daySignatureHtml.includes('وزارة التربية والتعليم') &&
-  !daySignatureHtml.includes('التكليف البديل') &&
-  !daySignatureHtml.includes('توقيع مسؤول الكنترول') &&
-  !daySignatureHtml.includes('معلم اختبار ثان</td>') &&
-  !daySignatureHtml.includes('08:00') &&
-  !daySignatureHtml.includes('وقت الحضور'),
-  'The daily signature sheet must use the requested school header and numeric class code, never mislabel standby teachers as floor monitors, and omit legacy reserve/approval/time fields');
+const signatureChecks = {
+  noFloorLabel: !daySignatureHtml.includes('مراقبو الدور'),
+  ministry: daySignatureHtml.includes('وزارة التعليم'),
+  school: daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري (9/12)'),
+  country: daySignatureHtml.includes('سلطنة عمان'),
+  numericClass: daySignatureHtml.includes('11/1'),
+  noOldCountry: !daySignatureHtml.includes('سلطنة عُمان'),
+  noOldMinistry: !daySignatureHtml.includes('وزارة التربية والتعليم'),
+  noReserve: !daySignatureHtml.includes('التكليف البديل'),
+  noApproval: !daySignatureHtml.includes('توقيع مسؤول الكنترول'),
+  noLegacyTeacher: !daySignatureHtml.includes('معلم اختبار ثان</td>'),
+  noTime: !daySignatureHtml.includes('08:00'),
+  noAttendance: !daySignatureHtml.includes('وقت الحضور')
+};
+assert.ok(Object.values(signatureChecks).every(Boolean),
+  'Daily signature sheet assertion details: ' + JSON.stringify(signatureChecks));
 const filteredTimetable = printApi.timetableModel([printDate2]);
 assert.equal(filteredTimetable.length,1,
   'A selected single date must exclude all other examination dates');
