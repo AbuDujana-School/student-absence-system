@@ -46,6 +46,19 @@ Deno.test("accepts valid per-stage and per-date monitor seat policies", () => {
   assert(validExamPayload(payload), "Only explicit one-or-two seat decisions for valid dates should be accepted.");
 });
 
+Deno.test("accepts and rejects per-date nationality preferences using the actual two school categories", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.monitorNationalityByStageDate = {
+    "grade9|2026/12/20": "عماني",
+    "grade12|2026/12/21": "وافد",
+  };
+  assert(validExamPayload(payload), "Confirmed Omani and expatriate preferences must be accepted for valid stage dates.");
+  payload.monitorNationalityByStageDate = { "grade9|2026/12/20": "غير محدد" };
+  assert(!validExamPayload(payload), "Unknown or invented nationality categories must be rejected.");
+  payload.monitorNationalityByStageDate = { "grade9|2026/02/31": "عماني" };
+  assert(!validExamPayload(payload), "Nationality preferences must use real calendar dates.");
+});
+
 Deno.test("rejects invalid monitor seat counts and malformed dates", () => {
   const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
   payload.monitorCountByStageDate = { "grade9|2026/12/20": 3 };
