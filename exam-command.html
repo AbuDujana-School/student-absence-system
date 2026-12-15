@@ -1248,6 +1248,7 @@
       gradingReleasePolicy: { allowGrade12TeachersInCore: false },
       gradingReleaseDecisions: {},
       monitorCountByStageDate: {},
+      floorMonitorAssignments: [],
       grade12DedicatedTeacherIds: [],
       coreReleaseMap: {},
       coreGradingReleaseSchedule: [],
@@ -1291,6 +1292,7 @@
           examSchedule: state.examSchedule,
           examStages: state.examStages,
           monitorCountByStageDate: state.monitorCountByStageDate,
+          floorMonitorAssignments: state.floorMonitorAssignments,
           g11Selection: state.g11Selection,
           g11CommitteeSubjects: state.g11CommitteeSubjects,
           g11ClassSettings: state.g11ClassSettings,
@@ -1411,6 +1413,26 @@
           .map(teacher => String(teacher.id || '')).filter(Boolean));
         if (new Set(externalIds).size !== externalIds.length ||
             externalIds.some(id => directoryIds.has(id))) return false;
+        const validFloorMonitorAssignments = parsed.floorMonitorAssignments == null ||
+          (Array.isArray(parsed.floorMonitorAssignments) && parsed.floorMonitorAssignments.length <= 2000 &&
+            (() => {
+              const seen = new Set();
+              return parsed.floorMonitorAssignments.every(item => {
+                if (!item || typeof item !== 'object' || Array.isArray(item) ||
+                    typeof item.date !== 'string' || !/^\d{4}\/\d{2}\/\d{2}$/.test(item.date) ||
+                    typeof item.periodId !== 'string' || !item.periodId.trim() || item.periodId.length > 64 ||
+                    typeof item.teacherId !== 'string' || !directoryIds.has(item.teacherId)) return false;
+                const [year, month, day] = item.date.split('/').map(Number);
+                const parsedDate = new Date(Date.UTC(year, month - 1, day));
+                if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 ||
+                    parsedDate.getUTCDate() !== day) return false;
+                const key = item.date + '|' + item.periodId + '|' + item.teacherId;
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+              });
+            })());
+        if (!validFloorMonitorAssignments) return false;
         const validMonitorCountByStageDate = parsed.monitorCountByStageDate == null ||
           (typeof parsed.monitorCountByStageDate === 'object' && !Array.isArray(parsed.monitorCountByStageDate) &&
             Object.keys(parsed.monitorCountByStageDate).length <= 2500 &&
@@ -1546,6 +1568,9 @@
           typeof parsed.monitorCountByStageDate === 'object' && !Array.isArray(parsed.monitorCountByStageDate)
           ? { ...parsed.monitorCountByStageDate }
           : {};
+        state.floorMonitorAssignments = Array.isArray(parsed.floorMonitorAssignments)
+          ? parsed.floorMonitorAssignments.map(item => ({ date: item.date, periodId: item.periodId, teacherId: item.teacherId }))
+          : [];
         state.gradingReleasePolicy = {
           allowGrade12TeachersInCore: parsed.gradingReleasePolicy?.allowGrade12TeachersInCore === true
         };
@@ -3916,6 +3941,7 @@
         lockedCommittees: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
         standbyManualByPeriod: cloneStandbyPins(),
         monitorCountByStageDate: JSON.parse(JSON.stringify(state.monitorCountByStageDate || {})),
+        floorMonitorAssignments: JSON.parse(JSON.stringify(state.floorMonitorAssignments || [])),
         auditLog: JSON.parse(JSON.stringify(state.auditLog || [])),
         distributionDirty: state.distributionDirty === true,
         dirtyReason: state.dirtyReason || '',
@@ -3931,6 +3957,7 @@
       state.lockedCommittees = snapshot.lockedCommittees;
       state.standbyManualByPeriod = snapshot.standbyManualByPeriod;
       state.monitorCountByStageDate = snapshot.monitorCountByStageDate;
+      state.floorMonitorAssignments = snapshot.floorMonitorAssignments;
       state.auditLog = snapshot.auditLog;
       state.distributionDirty = snapshot.distributionDirty;
       state.dirtyReason = snapshot.dirtyReason;
