@@ -1373,10 +1373,12 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     });
     return {
       subjectConflicts: entries.filter(item => item.subjectConflict).map(item => item.id),
-      expectedOrder: entries.sort((left, right) =>
-        (left.hours === null ? 1 : right.hours === null ? -1 : left.hours - right.hours) ||
-        left.name.localeCompare(right.name, "ar")
-      ).map(item => item.id)
+      expectedOrder: entries.sort((left, right) => {
+        if (left.hours === null && right.hours !== null) return 1;
+        if (left.hours !== null && right.hours === null) return -1;
+        return (left.hours === null ? 0 : left.hours - right.hours) ||
+          left.name.localeCompare(right.name, "ar");
+      }).map(item => item.id)
     };
   }, floorOptions);
   expect(floorEligibility.subjectConflicts).toEqual([]);
