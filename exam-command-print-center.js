@@ -855,6 +855,7 @@
   function printCss() {
     return [
       '@media screen{#'+ROOT_ID+'{display:none!important;}}',
+      'body.exam-official-print-mode{margin:0!important;padding:0!important;background:#fff!important;}',
       '#'+ROOT_ID+'{font-family:"Times New Roman",serif!important;color:#000!important;background:#fff!important;direction:rtl;}',
       '#'+ROOT_ID+' *{box-sizing:border-box;font-family:"Times New Roman",serif!important;color:#000!important;}',
       '#'+ROOT_ID+' h1{font-size:15pt;text-align:center;font-weight:700;margin:0 0 1mm;}#'+ROOT_ID+' .op-page h1,#'+ROOT_ID+' .os-page h1{font-size:16pt;}#'+ROOT_ID+' .summary-page h1{font-size:15.5pt;}',
