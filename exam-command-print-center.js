@@ -100,12 +100,10 @@
   function activeRecords(dateFilter) {
     if (typeof state === 'undefined' || !state || !Array.isArray(state.examSchedule) ||
         typeof getActiveCommittees !== 'function') return [];
-    // Do not print ExamConfig seed schedules as if they were persisted school data.
-    // A real cloud revision or a locally queued snapshot is required in production.
+    // Do not print ExamConfig seed schedules as official data. A saved cloud
+    // revision or a locally queued snapshot is required before official output.
     if (typeof examCloudRevision !== 'undefined' && Number(examCloudRevision) <= 0 &&
-        typeof examCloudPendingPayload !== 'undefined' && !examCloudPendingPayload &&
-        state.assignments == null &&
-        !(state.teachers && ((state.teachers.omani || []).length || (state.teachers.expat || []).length))) return [];
+        !(typeof examCloudPendingPayload !== 'undefined' && !!examCloudPendingPayload)) return [];
     var allowedDates = Array.isArray(dateFilter) && dateFilter.length
       ? new Set(dateFilter.map(dateKey).filter(Boolean)) : null;
     var records = getActiveCommittees();
@@ -275,10 +273,8 @@
     }
     if (state.isDemoMode === true) return { ok:false, message:'البيانات في الوضع التجريبي؛ أوقفنا المستندات الرسمية.' };
     if (typeof examCloudRevision !== 'undefined' && Number(examCloudRevision) <= 0 &&
-        typeof examCloudPendingPayload !== 'undefined' && !examCloudPendingPayload &&
-        state.assignments == null &&
-        !(state.teachers && ((state.teachers.omani || []).length || (state.teachers.expat || []).length))) {
-      return { ok:false, message:'لا توجد نسخة بيانات كنترول محفوظة على الخادم بعد. لن نطبع الجدول الافتراضي كأنه بيانات رسمية.' };
+        !(typeof examCloudPendingPayload !== 'undefined' && !!examCloudPendingPayload)) {
+      return { ok:false, message:'لا توجد نسخة بيانات كنترول محفوظة على الخادم أو نسخة محلية معلّقة للحفظ. لن نطبع الجدول الافتراضي كأنه بيانات رسمية.' };
     }
     // Readiness and synchronization never block official output. The sheets always
     // reflect the live in-memory schedule, assignments and reserve records as loaded.
