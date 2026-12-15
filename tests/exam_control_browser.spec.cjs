@@ -5020,7 +5020,7 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   await expect(dayCard).toHaveCount(1);
-  await expect(dayCard).toContainText("الاحتياط (0 / 4)");
+  await expect(dayCard).toContainText("مراقبو الدور: يدوي");
 });
 
 
