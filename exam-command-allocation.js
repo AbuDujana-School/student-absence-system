@@ -83,21 +83,18 @@ const AllocationEngine = {
       return !!pinnedId && committee[role]?.id === pinnedId;
     };
     const tById = Object.fromEntries(allTeachers.map(t => [t.id, t]));
+    // A saved lock is a preference only while its teacher still exists in the
+    // current directory. Removed teachers must not block a fresh calculation:
+    // the corresponding seat remains empty and is filled from the live roster.
+    // A duplicate identity within the same committee is still a genuine conflict.
     const invalidPinnedCommittee = committees.find(committee => {
       const lock = state.lockedCommittees[committee.uid];
-      if (lock && !lock.inv1Id && !lock.inv2Id) return true;
-      return !!(lock && ((lock.inv1Id && !tById[lock.inv1Id]) ||
-        (lock.inv2Id && !tById[lock.inv2Id]) ||
-        (lock.inv1Id && lock.inv1Id === lock.inv2Id)));
+      return !!(lock?.inv1Id && lock.inv1Id === lock.inv2Id);
     });
     if (invalidPinnedCommittee) {
-      const lock = state.lockedCommittees[invalidPinnedCommittee.uid];
-      const duplicate = !!(lock?.inv1Id && lock.inv1Id === lock.inv2Id);
       return {
         ok: false,
-        error: duplicate
-          ? `تكرار نفس المعلم في التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}.`
-          : `تعذر احترام التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}: أحد المراقبين المثبتين غير موجود في قائمة المعلمين.`
+        error: `تكرار نفس المعلم في التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}.`
       };
     }
 
@@ -136,8 +133,13 @@ const AllocationEngine = {
     }
     committees.forEach(committee => {
       const lock = state.lockedCommittees[committee.uid];
-      if (lock?.inv1Id) assignSlot(tById[lock.inv1Id], committee, 1);
-      if (lock?.inv2Id && getRequiredMonitorCount(committee) === 2) assignSlot(tById[lock.inv2Id], committee, 2);
+      // Missing roster identities and seats removed by the current seat policy
+      // are stale pins, not allocation failures. Do not carry their old names
+      // into the new proposal; let the allocator select eligible replacements.
+      if (lock?.inv1Id && tById[lock.inv1Id]) assignSlot(tById[lock.inv1Id], committee, 1);
+      if (lock?.inv2Id && getRequiredMonitorCount(committee) === 2 && tById[lock.inv2Id]) {
+        assignSlot(tById[lock.inv2Id], committee, 2);
+      }
     });
     const unlocked = committees.filter(c => !c.inv1 || (getRequiredMonitorCount(c) === 2 && !c.inv2));
     if (sortMode === 'hours_desc') {
