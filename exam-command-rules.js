@@ -34,6 +34,8 @@ function normalizeTeacherExamSubject(value) {
   }
   if (token.includes('انجليز')) return 'اللغة الإنجليزية';
   if (token.includes('عربي')) return 'اللغة العربية';
+  // "الحضارة الإسلامية" is a Social Studies subject, not Islamic Education.
+  if (token.includes('حضار')) return 'الحضارة الإسلامية';
   if (token.includes('اسلام')) return 'التربية الإسلامية';
   if (token.includes('رياضة')) return 'الرياضة المدرسية';
   if (token.includes('فنون')) return 'الفنون التشكيلية';
@@ -42,7 +44,6 @@ function normalizeTeacherExamSubject(value) {
   if (token.includes('جغراف') && token.includes('اقتصاد')) return 'الجغرافيا الاقتصادية';
   if (token.includes('تاريخ')) return 'التاريخ';
   if (token.includes('وطني')) return 'هذا وطني';
-  if (token.includes('حضار')) return 'الحضارة الإسلامية';
   if (token.includes('دراس') && token.includes('اجتماع')) return 'الدراسات الاجتماعية';
   if (token === 'علوم' || token === 'العلوم') return 'العلوم';
   return raw.replace(/\s+/g, ' ').trim();
