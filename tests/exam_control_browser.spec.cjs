@@ -2830,7 +2830,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await expect(secondDateSheet.locator("thead .day-head")).toHaveCount(5);
   await expect(secondDateSheet).toContainText("26/12/2026");
   await expect(secondDateSheet).toContainText("30/12/2026");
-  await expect.poll(() => firstDateSheet.locator(".om-floor-monitor").first().evaluate(element => getComputedStyle(element).writingMode)).toBe("vertical-rl");
+  await expect.poll(() => firstDateSheet.locator(".om-floor-head-label").first().evaluate(element => getComputedStyle(element).writingMode)).toBe("vertical-rl");
   await page.locator("[data-preview-close]").click();
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
     await expect(page.locator("[data-official-print-kind=" + JSON.stringify(kind) + "]")).toBeVisible();
