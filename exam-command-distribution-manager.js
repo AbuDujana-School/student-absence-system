@@ -715,7 +715,9 @@
     }
     const allDates = stageExamDates(stageId);
     const selectedDates = scope === 'all' ? allDates :
-      [...card.querySelectorAll('[data-pre-date]:checked')].map(input => dayKey(input.dataset.preDate));
+      scope === 'some'
+        ? [...card.querySelectorAll('[data-pre-date]:checked')].map(input => dayKey(input.dataset.preDate))
+        : [];
     const dates = [...new Set(selectedDates)].filter(date => allDates.includes(date));
     if (!dates.length) {
       showToast('لم تحدد أي يوم اختبار لهذا الصف.', 'warning');
