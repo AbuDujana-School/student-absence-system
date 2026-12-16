@@ -2116,6 +2116,7 @@
           candidateEvaluations,
           onePaidCommitteePerTeacher: true,
           completedSwapCount,
+          teacherHours: Object.fromEntries([...hours.entries()]),
           allGrade12DutiesReplaceCoreSeats: completedSwapCount === recipients.length
         },
         error: missingSeats.length
