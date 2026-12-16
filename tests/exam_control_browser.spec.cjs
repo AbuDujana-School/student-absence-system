@@ -386,7 +386,10 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
-  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(6);
+  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
+  await expect(page.locator("[data-official-grade12-print]")).toHaveCount(1);
+  await expect(page.locator("[data-official-grade12-print]")).toContainText("طباعة تقرير الصف الثاني عشر");
+  await expect(page.locator('[data-official-print-kind="release"]').locator("xpath=../..")).toContainText("كشف تفريغ المواد للتصحيح");
   await expect(page.locator('[data-official-print-kind="hours"]').locator("xpath=../..")).toContainText("كشف رصد ساعات المراقبة الفعلية للمعلمين");
   await expect(page.locator('[data-official-print-kind="summary"]').locator("xpath=../..")).toContainText("ملخص جدول الاختبارات واللجان");
   await expect(page.locator('[data-official-print-kind="comprehensive"]').locator("xpath=../..")).toContainText("الكشف الشامل للجان والمراقبين (9–12)");
@@ -423,6 +426,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       { id: "official-g9-paper", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
         start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5, periodId: "1",
         subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+      { id: "official-g9-second", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+        start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
+        subject: "التربية الإسلامية", subjKeys: ["التربية الإسلامية"] },
       { id: "official-g11-math", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2026/12/20",
         start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
         subject: "الرياضيات", trackOptions: ["الرياضيات المتقدمة"], subjKeys: ["الرياضيات"] },
@@ -431,7 +437,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"] },
       { id: "official-g12-paper", stageId: "grade12", grade: "ثاني عشر", day: "الأحد", date: "2026/12/20",
         start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
-        subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] }
+        subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] },
+      { id: "official-g12-second", stageId: "grade12", grade: "ثاني عشر", day: "الأحد", date: "2026/12/20",
+        start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
+        subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"] }
     ],
     g11Selection: { "official-g11-math": [15, 16], "official-g11-second": [15] },
     g11CommitteeSubjects: {},
@@ -465,10 +474,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     },
     assignments: [
       { uid: "official-g9-paper_c1", inv1Id: "official-print-1", inv2Id: null },
+      { uid: "official-g9-second_c1", inv1Id: "official-print-5", inv2Id: null },
       { uid: "official-g11-math_c15", inv1Id: "official-print-3", inv2Id: null },
       { uid: "official-g11-math_c16", inv1Id: "official-print-2", inv2Id: null },
       { uid: "official-g11-second_c15", inv1Id: "official-print-4", inv2Id: null },
-      { uid: "official-g12-paper_c31", inv1Id: "official-print-12-only", inv2Id: "official-print-12-second" }
+      { uid: "official-g12-paper_c31", inv1Id: "official-print-12-only", inv2Id: "official-print-12-second" },
+      { uid: "official-g12-second_c31", inv1Id: "official-print-12-second", inv2Id: null }
     ],
     grade12DedicatedTeacherIds: ["official-print-12-only"],
     distributionDirty: true,
@@ -489,8 +500,21 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hours = ExamOfficialPrintCenter.hoursHtml();
     const summaryModel = ExamOfficialPrintCenter.summaryModel();
     const summary = ExamOfficialPrintCenter.summaryHtml();
+    const initialReleaseRows = ExamOfficialPrintCenter.releaseModel();
+    const releaseArabic = initialReleaseRows.find(row => row.stageId === "grade9" && row.subject === "اللغة العربية");
+    const releaseMath = initialReleaseRows.find(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject));
+    const releaseInvalid = initialReleaseRows.find(row => row.key !== releaseArabic?.key && row.key !== releaseMath?.key);
+    if (!releaseArabic || !releaseMath || !releaseInvalid) throw new Error("Correction release rows were not built from the current schedule");
+    state.gradingReleaseDecisions = {
+      ...(state.gradingReleaseDecisions || {}),
+      [releaseArabic.key]: { status: "release", date: "2026/12/23" },
+      [releaseMath.key]: { status: "none" },
+      [releaseInvalid.key]: { status: "release", date: "2026/99/99" }
+    };
+    const releaseRows = ExamOfficialPrintCenter.releaseModel();
+    const releaseHtml = ExamOfficialPrintCenter.releaseHtml();
     const printDocuments = {};
-    ["timetable", "matrix", "signature", "hours", "comprehensive", "summary"].forEach(kind => {
+    ["timetable", "matrix", "signature", "hours", "comprehensive", "summary", "release"].forEach(kind => {
       const opened = ExamOfficialPrintCenter.previewOfficial(kind);
       const frame = document.querySelector("#official-print-preview-dialog iframe");
       const html = frame?.getAttribute("srcdoc") || "";
@@ -529,6 +553,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureHasSchool: signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(9–12)"),
       signatureHasApproval: !signature.includes("مسؤول الكنترول") && !signature.includes("رئيس لجنة الكنترول") && !signature.includes("مدير المدرسة"),
       matrixHasFirstPeriod: matrix.includes("x<sub>1</sub>"),
+      matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x1") === true,
+      matrixGrade9SecondPeriod: matrixModel.duties.get("id:official-print-5|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x2") === true,
+      matrixGrade12FirstPeriod: matrixModel.duties.get("id:official-print-12-only|2026/12/20")?.assignments.some(item => item.stageId === "grade12" && item.periodMark === "x1") === true,
+      matrixGrade12SecondPeriod: matrixModel.duties.get("id:official-print-12-second|2026/12/20")?.assignments.some(item => item.stageId === "grade12" && item.periodMark === "x2") === true,
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
       matrixHasSecondPeriod: matrix.includes("x<sub>2</sub>"),
       matrixIncludesGrade12Committee: matrix.includes("لجنة 31"),
@@ -563,10 +591,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       summaryRowCount: summaryModel.length,
       summaryHasExactMathTracks: summary.includes("الرياضيات المتقدمة") && summary.includes("الرياضيات الأساسية"),
       summaryHasActualCommitteeCount: summary.includes("(1 لجنة)"),
-      summaryHasDateRowspan: summary.includes('rowspan="4"'),
+      summaryHasDateRowspan: summary.includes('rowspan="5"'),
       summaryHasFirstPeriod: summary.includes("الفترة الأولى"),
       summaryHasSecondPeriod: summary.includes("الفترة الثانية"),
       summaryOmitsGrade12: !summary.includes("اللغة الإنجليزية"),
+      releaseRowsAreIndependent: releaseRows.some(row => row.stageId === "grade9" && row.subject === "اللغة العربية" && row.status === "release" && row.releaseDate === "2026/12/23") &&
+        releaseRows.some(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject) && row.status === "none"),
+      releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ المواد للتصحيح"),
+      releaseHtmlShowsNoRelease: releaseHtml.includes("لا تفريغ"),
+      releaseHtmlShowsInvalidDate: releaseRows.some(row => row.key === releaseInvalid.key && row.status === "invalid") &&
+        releaseHtml.includes("تاريخ التفريغ المحدد غير صالح"),
       printDocuments
     };
   });
@@ -598,7 +632,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     expect(fs.statSync(imagePath).size).toBeGreaterThan(1000);
     await renderPage.close();
   }
-  expect(Object.keys(result.printDocuments).sort()).toEqual(["comprehensive", "hours", "matrix", "signature", "summary", "timetable"]);
+  expect(Object.keys(result.printDocuments).sort()).toEqual(["comprehensive", "hours", "matrix", "release", "signature", "summary", "timetable"]);
 
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
@@ -617,6 +651,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureHasSchool).toBe(true);
   expect(result.signatureHasApproval).toBe(true);
   expect(result.matrixHasFirstPeriod).toBe(true);
+  expect(result.matrixGrade9FirstPeriod).toBe(true);
+  expect(result.matrixGrade9SecondPeriod).toBe(true);
+  expect(result.matrixGrade12FirstPeriod).toBe(true);
+  expect(result.matrixGrade12SecondPeriod).toBe(true);
   expect(result.matrixHasTeachers).toBe(true);
   expect(result.matrixIncludesGrade12DedicatedTeacher).toBe(true);
   expect(result.matrixIncludesGrade12Committee).toBe(true);
@@ -652,13 +690,17 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.comprehensiveShowsGrade12).toBe(true);
   expect(result.comprehensiveShowsFloorMonitor).toBe(true);
   expect(result.comprehensivePageNumbering).toBe(true);
-  expect(result.summaryRowCount).toBe(4);
+  expect(result.summaryRowCount).toBe(5);
   expect(result.summaryHasExactMathTracks).toBe(true);
   expect(result.summaryHasActualCommitteeCount).toBe(true);
   expect(result.summaryHasDateRowspan).toBe(true);
   expect(result.summaryHasFirstPeriod).toBe(true);
   expect(result.summaryHasSecondPeriod).toBe(true);
   expect(result.summaryOmitsGrade12).toBe(true);
+  expect(result.releaseRowsAreIndependent).toBe(true);
+  expect(result.releaseHtmlShowsChosenDate).toBe(true);
+  expect(result.releaseHtmlShowsNoRelease).toBe(true);
+  expect(result.releaseHtmlShowsInvalidDate).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
@@ -2754,7 +2796,7 @@ function buildAllocationPolicyPayload() {
   };
 }
 
-test("official Print Center exposes six official documents and separate Grade 12 action", async ({ page }) => {
+test("official Print Center keeps Grade 12 inside the unified daily monitoring matrix", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -2767,8 +2809,8 @@ test("official Print Center exposes six official documents and separate Grade 12
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
-  await expect(page.locator("[data-official-grade12-print]")).toBeVisible();
-  for (const kind of ["timetable", "matrix", "signature", "hours", "summary"]) {
+  await expect(page.locator("[data-official-grade12-print]")).toHaveCount(1);
+  for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
     await expect(page.locator("[data-official-print-kind=" + JSON.stringify(kind) + "]")).toBeVisible();
   }
   await expect(page.locator("[data-print-action]")).toHaveCount(0);
@@ -2779,20 +2821,28 @@ test("official Print Center exposes six official documents and separate Grade 12
   await page.locator("#official-print-date-to").selectOption("2026/12/21");
   await page.locator("[data-official-print-kind=matrix]").click();
   await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(1);
-  await expect(page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root")).toContainText("كشف توزيع المراقبين");
+  const printedMatrix = page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root");
+  await expect(printedMatrix).toContainText("كشف توزيع المراقبين");
+  const firstMatrixPage = printedMatrix.locator(".om-page").first();
+  await expect(firstMatrixPage.locator("th.stage-subhead:not(.floor-subhead)")).toHaveCount(8);
+  await expect(firstMatrixPage).toContainText("الصفوف: 9 - 10 - 11 - 12");
+  await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(6)")).toHaveClass(/om-empty-grade/);
+  await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(11)")).toHaveClass(/om-empty-grade/);
 });
 
-test("legacy general reports are removed while all six official print outputs remain available", async ({ page }) => {
+test("legacy general reports are absent while separate Grade 12 print action and official outputs remain available", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
-  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(6);
-  for (const kind of ["timetable", "matrix", "signature", "hours", "summary"]) {
+  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
+  await expect(page.locator("[data-official-grade12-print]")).toHaveCount(1);
+  for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
     await expect(page.locator(`[data-official-print-kind="${kind}"]`)).toBeVisible();
   }
+  await expect(page.locator("[data-official-grade12-print]")).toHaveCount(1);
   expect(await page.evaluate(() => typeof window.ExamGeneralReports)).toBe("undefined");
 });
 
@@ -9085,7 +9135,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v253'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v254'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -10426,6 +10476,123 @@ test("75-teacher synthetic maximum-roster audit boots all four grades and enforc
 });
 
 
+test("75-teacher synthetic allocation preserves core and paid Grade 12 invariants without saving", async ({ page }) => {
+  test.setTimeout(120000);
+  const calls = await openExam(page, {
+    role: "admin",
+    payload: buildSynthetic75ExamAuditPayload(),
+    url: APP_URL + "?mode=admin"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(async () => {
+    const directory = [...state.teachers.omani, ...state.teachers.expat];
+    const roster = getCoreDistributionTeacherRoster(directory);
+    const active = getActiveCommittees();
+    const coreSource = active.filter(item => item.stageId !== "grade12");
+    const paidSource = active.filter(item => item.stageId === "grade12");
+    const core = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(coreSource, roster, {});
+    if (!core.ok) return { coreOk: false, error: core.error || "core allocation failed" };
+
+    const paid = ExamDistributionEngine.Grade12Balancer.plan(
+      core.committees, paidSource, roster, {}, core.teacherStats
+    );
+    if (!paid.ok) return {
+      coreOk: true, paidOk: false, error: paid.error || "Grade 12 allocation failed",
+      coreMetrics: core.metrics
+    };
+
+    const combined = [...core.committees, ...paid.committees];
+    const validation = ConstraintValidator.validateSchedule(combined, {});
+    const dutiesByTeacherDate = new Map();
+    const paidCountByTeacher = new Map();
+    const coreIds = new Set();
+    const paidIds = new Set();
+    const subjectConflicts = [];
+    for (const committee of core.committees) {
+      for (const teacher of [committee.inv1, committee.inv2].filter(Boolean)) {
+        coreIds.add(String(teacher.id));
+        const key = String(teacher.id) + "|" + committee.date;
+        dutiesByTeacherDate.set(key, (dutiesByTeacherDate.get(key) || 0) + 1);
+        if (ConstraintValidator.isSubjectConflict(teacher, committee)) {
+          subjectConflicts.push({ id: teacher.id, uid: committee.uid, subject: committee.subject });
+        }
+      }
+    }
+    for (const committee of paid.committees) {
+      for (const teacher of [committee.inv1, committee.inv2].filter(Boolean)) {
+        const id = String(teacher.id);
+        paidIds.add(id);
+        paidCountByTeacher.set(id, (paidCountByTeacher.get(id) || 0) + 1);
+        const key = id + "|" + committee.date;
+        dutiesByTeacherDate.set(key, (dutiesByTeacherDate.get(key) || 0) + 1);
+        if (ConstraintValidator.isSubjectConflict(teacher, committee)) {
+          subjectConflicts.push({ id, uid: committee.uid, subject: committee.subject });
+        }
+      }
+    }
+    const stats = core.teacherStats || [];
+    const coreHours = stats.map(item => Number(item.hours) || 0);
+    const coreDays = stats.map(item => item.daysSet?.size || 0);
+    const excludedDateAssignments = combined.flatMap(committee =>
+      [committee.inv1, committee.inv2].filter(Boolean)
+        .filter(teacher => teacher.id === "synthetic-075" && committee.date === "2026/12/22")
+        .map(teacher => ({ id: teacher.id, date: committee.date }))
+    );
+    return {
+      coreOk: true,
+      paidOk: true,
+      validationOk: validation.ok,
+      validationViolations: validation.violations || [],
+      coreCommitteeCount: core.committees.length,
+      paidCommitteeCount: paid.committees.length,
+      coreTeacherCount: stats.length,
+      coreCoveredTeacherCount: stats.filter(item => (item.slots || []).length > 0).length,
+      paidAssignedTeacherCount: paidIds.size,
+      paidMaxCommitteesPerTeacher: Math.max(0, ...paidCountByTeacher.values()),
+      sameDayDuplicateCount: [...dutiesByTeacherDate.values()].filter(count => count > 1).length,
+      subjectConflictCount: subjectConflicts.length,
+      excludedDateAssignments,
+      coreHoursSpread: coreHours.length ? Math.max(...coreHours) - Math.min(...coreHours) : 0,
+      coreDaysSpread: coreDays.length ? Math.max(...coreDays) - Math.min(...coreDays) : 0,
+      grade12IdsOverlapCore: [...paidIds].filter(id => coreIds.has(id)).length,
+      grade12Diagnostics: paid.diagnostics
+    };
+  });
+
+  expect(result.coreOk, result.error).toBe(true);
+  expect(result.paidOk, result.error).toBe(true);
+  expect(result.validationOk, JSON.stringify(result.validationViolations)).toBe(true);
+  expect(result.coreCommitteeCount).toBeGreaterThan(0);
+  expect(result.paidCommitteeCount).toBeGreaterThan(0);
+  expect(result.coreTeacherCount).toBe(75);
+  expect(result.coreCoveredTeacherCount).toBe(75);
+  expect(result.paidAssignedTeacherCount).toBeGreaterThan(0);
+  expect(result.paidMaxCommitteesPerTeacher).toBeLessThanOrEqual(1);
+  expect(result.sameDayDuplicateCount).toBe(0);
+  expect(result.subjectConflictCount).toBe(0);
+  expect(result.excludedDateAssignments).toEqual([]);
+  expect(result.grade12IdsOverlapCore).toBeGreaterThanOrEqual(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+
+  test.info().annotations.push({
+    type: "synthetic-75-allocation-invariants",
+    description: "Runs core 9–11 and paid Grade 12 allocation on fictional teachers only; checks complete core representation, no same-day duplicates, subject conflicts, Grade 12 paid-seat duplication, and excluded dates. No school-data writes."
+  });
+  console.log("[synthetic-75-allocation-invariants] " + JSON.stringify({
+    coreCommitteeCount: result.coreCommitteeCount,
+    paidCommitteeCount: result.paidCommitteeCount,
+    coreCoveredTeacherCount: result.coreCoveredTeacherCount,
+    paidAssignedTeacherCount: result.paidAssignedTeacherCount,
+    paidMaxCommitteesPerTeacher: result.paidMaxCommitteesPerTeacher,
+    sameDayDuplicateCount: result.sameDayDuplicateCount,
+    subjectConflictCount: result.subjectConflictCount,
+    coreHoursSpread: result.coreHoursSpread,
+    coreDaysSpread: result.coreDaysSpread
+  }));
+});
+
+
 test("a missing second monitor is saved as a repairable vacancy and an external name stays committee-scoped", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -11148,8 +11315,6 @@ test("Pass 5 2-Opt never worsens the unique monitoring-day spread", async () => 
   expect(allocation).not.toContain("(nextDayCountSpread > 1 && nextDayCountSpread >= currentDayCountSpread)");
 });
 
-
-// Regression coverage recovered from the committee-override review branch.
 
 test("correction-release decisions remain independent by subject and stage with no automatic legacy date rules", async ({ page }) => {
   await openExam(page, { role: "admin" });
