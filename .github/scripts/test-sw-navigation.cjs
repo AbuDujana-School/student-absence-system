@@ -121,6 +121,7 @@ async function navigate(path) {
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
   const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261216-independent-floor-2';
   const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
+  const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
   const runtimeCache = await caches.open(runtimeCacheNameMatch[1]);
@@ -142,6 +143,7 @@ async function navigate(path) {
   const precachedPrintGates = await runtimeCache.match(printGatesUrl);
   const precachedDistributionManager = await runtimeCache.match(distributionManagerUrl);
   const precachedFloorMonitorManager = await runtimeCache.match(floorMonitorManagerUrl);
+  const precachedFloorMonitorManager = await runtimeCache.match(floorMonitorManagerUrl);
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
   assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
   assert.ok(precachedDateUtils, 'Exam Control date/time utilities must be precached for offline use');
@@ -160,6 +162,7 @@ async function navigate(path) {
   assert.ok(precachedPrintGates, 'Exam Control print gate calculator must be precached for offline use');
   assert.ok(precachedDistributionManager, 'Exam Control distribution manager must be precached for offline use');
   assert.ok(precachedFloorMonitorManager, 'Independent floor-monitor manager must be precached for offline use');
+  assert.ok(precachedFloorMonitorManager, 'Independent floor-monitor manager must be precached for offline use');
   assert.ok(precachedDistributionManager, 'Exam Control distribution manager must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
   assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
@@ -177,6 +180,7 @@ async function navigate(path) {
   assert.equal(await precachedCloud.text(), 'network:/student-absence-system/exam-command-cloud.js');
   assert.equal(await precachedPrintGates.text(), 'network:/student-absence-system/exam-command-print-gates.js');
   assert.equal(await precachedDistributionManager.text(), 'network:/student-absence-system/exam-command-distribution-manager.js');
+  assert.equal(await precachedFloorMonitorManager.text(), 'network:/student-absence-system/exam-command-floor-monitor-manager.js');
 
   failingPaths.add(new URL(cssUrl).pathname);
   failingPaths.add(new URL(coreUrl).pathname);
@@ -194,6 +198,7 @@ async function navigate(path) {
   failingPaths.add(new URL(cloudUrl).pathname);
   failingPaths.add(new URL(printGatesUrl).pathname);
   failingPaths.add(new URL(distributionManagerUrl).pathname);
+  failingPaths.add(new URL(floorMonitorManagerUrl).pathname);
   let cssResponsePromise;
   registered.fetch({
     request: new Request(cssUrl),
@@ -353,6 +358,16 @@ async function navigate(path) {
   const offlineDistributionManager = await distributionManagerResponsePromise;
   assert.equal(offlineDistributionManager.status, 200, 'Exam Control distribution manager must load from cache offline');
   assert.equal(await offlineDistributionManager.text(), 'network:/student-absence-system/exam-command-distribution-manager.js');
+
+  let floorMonitorManagerResponsePromise;
+  registered.fetch({
+    request: new Request(floorMonitorManagerUrl),
+    respondWith(promise) { floorMonitorManagerResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineFloorMonitorManager = await floorMonitorManagerResponsePromise;
+  assert.equal(offlineFloorMonitorManager.status, 200, 'Independent floor-monitor manager must load from cache offline');
+  assert.equal(await offlineFloorMonitorManager.text(), 'network:/student-absence-system/exam-command-floor-monitor-manager.js');
 
   let dialogViewsResponsePromise;
   registered.fetch({
