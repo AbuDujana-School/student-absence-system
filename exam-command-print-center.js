@@ -1663,7 +1663,7 @@
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">6. ملخص جدول الاختبارات واللجان حسب الصفوف والفترات</strong><small>كل صف ومادته وفترته وتوقيته واللجان التي تختبر فعلياً.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="summary" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="summary" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">7. كشف تفريغ المواد للتصحيح</strong><small>كل مادة وصف وتاريخ اختبار وقرار التفريغ أو عدم التفريغ وتاريخ التفريغ الذي اعتمده المدير.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="release" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="release" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
         '</div>' +
-        ';
+        '</div>';
       host.appendChild(section);
       section.addEventListener('change',function (event) {
         if (event.target && event.target.matches('#official-print-date-mode')) updateDateFilterControls();
