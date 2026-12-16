@@ -1,5 +1,5 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v253';
+const CACHE_NAME = 'abudujana-app-v256';
 const APP_SHELL = [
   './',
   './index.html',
@@ -41,7 +41,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-distribution-manager.js?v=20261216-independent-floor-2',
   './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v144';
+const RUNTIME_CACHE = 'abudujana-static-v147';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
