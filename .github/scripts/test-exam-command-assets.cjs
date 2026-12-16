@@ -960,7 +960,7 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('om-vertical-pair') &&
   officialPrintCenter.includes('calendarDateSpan(scheduledDates)') &&
   officialPrintCenter.includes('di+=6') &&
-  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
+  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours' || kind === 'summary';"),
   'The all-grade duty matrix must include the full calendar span, six date columns per landscape sheet, four grade markers, yellow duty cells and vertical correction / committee / floor-monitor labels');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}"),
