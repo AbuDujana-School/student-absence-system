@@ -5057,5 +5057,17 @@
     document.getElementById('btn-exam-reset-observers')?.addEventListener('click', () => executeExamControlReset('observers'));
     bootExamCloud();
   </script>
+
+  <section id="modal-floor-monitor-manager" class="hidden" role="dialog" aria-modal="true" aria-labelledby="floor-monitor-manager-title">
+    <div class="fm-dialog" dir="rtl">
+      <div class="fm-dialog-head">
+        <div><h2 id="floor-monitor-manager-title">إدارة مراقبي الدور</h2>
+          <p>اختيار مستقل حسب يوم الاختبار والمادة والفترة، دون تغيير توزيع مراقبي اللجان.</p></div>
+        <button id="btn-floor-monitor-close" type="button" class="fm-close">إغلاق</button>
+      </div>
+      <div id="floor-monitor-manager-content"><p class="fm-empty">جارٍ تحميل جدول الاختبارات...</p></div>
+    </div>
+  </section>
+
 </body>
 </html>
