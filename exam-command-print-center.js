@@ -528,7 +528,7 @@
         : (typeof getRequiredMonitorCount === 'function' ? Number(getRequiredMonitorCount(x)) : 2);
       return Object.assign({},x,{
         inv1Name:one?one.name:'',
-        inv2Name:requiredMonitors === 1 ? '' : (two?two.name:''),
+        inv2Name:requiredMonitors === 1 ? 'غير مطلوب' : (two?two.name:''),
         requiredMonitorCount:requiredMonitors,
         inv1Key:personKey(one),inv2Key:personKey(two)
       });
