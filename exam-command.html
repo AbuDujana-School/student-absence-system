@@ -1914,6 +1914,7 @@
       const invalidatedPins = [];
       const assignedGrade12Ids = new Set();
       const assignedGrade12DateIds = new Map();
+      const swapDetails = [];
       let candidateEvaluations = 0;
       const normalizedDate = value => normalizeExamDutyDate(value);
       // The independent floor-monitor feature remains separate from ordinary
@@ -1982,16 +1983,32 @@
       const reserveSeat = (grade12Committee, grade12Role, recipient, seat, replacement) => {
         const coreDuration = Math.max(0, Number(seat.committee.hours) || 0);
         const grade12Duration = Math.max(0, Number(grade12Committee.hours) || 0);
+        const recipientHoursBefore = hours.get(String(recipient.id)) || 0;
+        const replacementHoursBefore = hours.get(String(replacement.id)) || 0;
         seat.committee[seat.role] = { ...replacement };
         grade12Committee[grade12Role] = { ...recipient };
         hours.set(String(recipient.id),
-          Math.max(0, (hours.get(String(recipient.id)) || 0) - coreDuration + grade12Duration));
-        hours.set(String(replacement.id),
-          (hours.get(String(replacement.id)) || 0) + coreDuration);
+          Math.max(0, recipientHoursBefore - coreDuration + grade12Duration));
+        hours.set(String(replacement.id), replacementHoursBefore + coreDuration);
         assignedGrade12Ids.add(String(recipient.id));
         const date = normalizedDate(grade12Committee.date);
         if (!assignedGrade12DateIds.has(date)) assignedGrade12DateIds.set(date, new Set());
         assignedGrade12DateIds.get(date).add(String(recipient.id));
+        swapDetails.push({
+          recipientId: String(recipient.id),
+          recipientName: recipient.name || '',
+          grade12CommitteeUid: String(grade12Committee.uid),
+          coreCommitteeUid: String(seat.committee.uid),
+          coreRole: seat.role,
+          coreHours: coreDuration,
+          grade12Hours: grade12Duration,
+          recipientHoursBefore,
+          recipientFinalHours: hours.get(String(recipient.id)) || 0,
+          replacementId: String(replacement.id),
+          replacementName: replacement.name || '',
+          replacementHoursBefore,
+          replacementFinalHours: hours.get(String(replacement.id)) || 0
+        });
         completedSwapCount++;
       };
       let completedSwapCount = 0;
@@ -2136,13 +2153,50 @@
         }
       });
       const recipients = paid.flatMap(committee =>
-        [committee.inv1, committee.inv2].filter(Boolean).map(inv => ({
-          id: String(inv.id), name: inv.name, committeeUid: committee.uid,
-          date: committee.date, grade12Hours: Number(committee.hours) || 0,
-          releasedCoreHours: Number(stats.get(String(inv.id))?.hours || 0) -
-            (hours.get(String(inv.id)) || 0) + (Number(committee.hours) || 0),
-          finalHours: hours.get(String(inv.id)) || 0
-        })));
+        [committee.inv1, committee.inv2].filter(Boolean).map(inv => {
+          const swap = swapDetails.find(item =>
+            item.recipientId === String(inv.id) &&
+            item.grade12CommitteeUid === String(committee.uid));
+          return {
+            id: String(inv.id), name: inv.name, committeeUid: committee.uid,
+            date: committee.date,
+            coreHoursBefore: Number(stats.get(String(inv.id))?.hours || 0),
+            grade12Hours: Number(committee.hours) || 0,
+            releasedCoreHours: swap?.coreHours ??
+              (Number(stats.get(String(inv.id))?.hours || 0) -
+                (hours.get(String(inv.id)) || 0) + (Number(committee.hours) || 0)),
+            finalHours: hours.get(String(inv.id)) || 0,
+            replacementId: swap?.replacementId || '',
+            replacementName: swap?.replacementName || '',
+            replacementFinalHours: swap?.replacementFinalHours ?? null
+          };
+        }));
+      const combinedStatsById = new Map();
+      const ensureCombinedStat = teacher => {
+        const id = String(teacher?.id || '').trim();
+        if (!id) return null;
+        if (!combinedStatsById.has(id)) combinedStatsById.set(id, {
+          ...teacher, id, hours: 0, coreHours: 0, grade12Hours: 0,
+          daysSet: new Set(), afternoonCount: 0, slots: []
+        });
+        return combinedStatsById.get(id);
+      };
+      teachers.forEach(ensureCombinedStat);
+      [...core, ...paid].forEach(committee => {
+        [committee.inv1, committee.inv2].filter(Boolean).forEach(inv => {
+          const stat = ensureCombinedStat(rosterById.get(String(inv.id)) || inv);
+          if (!stat) return;
+          const duration = Math.max(0, Number(committee.hours) || 0);
+          stat.hours += duration;
+          if (isGrade12CommitteeRecord(committee)) stat.grade12Hours += duration;
+          else stat.coreHours += duration;
+          const date = normalizedDate(committee.date);
+          if (date) stat.daysSet.add(date);
+          if (Number(committee.startMin || 0) >= 600) stat.afternoonCount++;
+          stat.slots.push(committee);
+        });
+      });
+      const combinedTeacherStats = [...combinedStatsById.values()];
       const balanceWarnings = [];
       return {
         ok: missingSeats.length === 0,
@@ -2152,6 +2206,8 @@
         diagnostics: {
           method: 'duration-matched core-duty swap / unified workload balancing',
           recipients,
+          swapDetails,
+          combinedTeacherStats,
           balanceWarnings,
           invalidatedManualPins: invalidatedPins,
           invalidatedManualPinCount: invalidatedPins.length,
