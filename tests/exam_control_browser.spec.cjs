@@ -1450,6 +1450,8 @@ test("floor monitor assignments persist separately, preserve core seats, and app
       return {
         id: String(id),
         subjectConflict: ConstraintValidator.isSubjectConflict(teacher, { subjKeys: subjects }),
+        subjectTeacher: ConstraintValidator.getBlockedKeys(teacher?.subject, teacher?.directoryGroup)
+          .map(normalizeTeacherExamSubject).filter(Boolean).some(key => subjects.includes(key)),
         hours: Number.isFinite(hours) ? hours : null,
         name: String(teacher?.name || "")
       };
@@ -1457,6 +1459,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     return {
       subjectConflicts: entries.filter(item => item.subjectConflict).map(item => item.id),
       expectedOrder: entries.sort((left, right) => {
+        if (left.subjectTeacher !== right.subjectTeacher) return Number(right.subjectTeacher) - Number(left.subjectTeacher);
         if (left.hours === null && right.hours !== null) return 1;
         if (left.hours !== null && right.hours === null) return -1;
         return (left.hours === null ? 0 : left.hours - right.hours) ||
@@ -1546,6 +1549,37 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     periodId: "1",
     teacherId: seeded.spare.id
   });
+
+  const teacherCountBeforePrintOnlyName = await page.evaluate(() =>
+    (state.teachers?.omani || []).length + (state.teachers?.expat || []).length
+  );
+  await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-name]').fill("مراقب خارجي للطباعة فقط");
+  await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-add-name]').click();
+  await expect(page.locator("#edm-save-status")).toContainText(
+    "تم حفظ اسم مراقب الدور للطباعة في النسخة السحابية", { timeout: 15000 }
+  );
+  const printOnlyName = await page.evaluate(() => {
+    const item = (state.floorMonitorAssignments || []).find(entry =>
+      entry.displayName === "مراقب خارجي للطباعة فقط" && entry.date === "2026/12/20" &&
+      String(entry.periodId) === "1"
+    );
+    return {
+      item: item || null,
+      teacherCount: (state.teachers?.omani || []).length + (state.teachers?.expat || []).length,
+      signature: ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]).includes("مراقب خارجي للطباعة فقط"),
+      matrix: ExamOfficialPrintCenter.matrixHtml(["2026/12/20"]).includes("مراقب خارجي للطباعة فقط")
+    };
+  });
+  expect(printOnlyName.item).toMatchObject({
+    date: "2026/12/20", periodId: "1", displayName: "مراقب خارجي للطباعة فقط", manualOnly: true
+  });
+  expect(printOnlyName.teacherCount).toBe(teacherCountBeforePrintOnlyName);
+  expect(printOnlyName.signature).toBe(true);
+  expect(printOnlyName.matrix).toBe(true);
+  await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-remove-name]').click();
+  await expect(page.locator("#edm-save-status")).toContainText(
+    "تم حفظ اسم مراقب الدور للطباعة في النسخة السحابية", { timeout: 15000 }
+  );
 
   const cloudPayload = calls.filter(call => call.action === "save_state")
     .at(-1)?.payload;
