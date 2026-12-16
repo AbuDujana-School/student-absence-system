@@ -950,8 +950,8 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('class="stage-subhead">12</th>') &&
   officialPrintCenter.includes('om-duty-mark') &&
   officialPrintCenter.includes('om-floor-monitor') &&
-  officialPrintCenter.includes('width:31mm') &&
-  officialPrintCenter.includes('font-size:7.5pt') &&
+  officialPrintCenter.includes('width:30mm') &&
+  officialPrintCenter.includes('font-size:7pt') &&
   officialPrintCenter.includes('background:#fff2b3') &&
   officialPrintCenter.includes('writing-mode:vertical-rl') &&
   officialPrintCenter.includes('white-space:nowrap') &&
