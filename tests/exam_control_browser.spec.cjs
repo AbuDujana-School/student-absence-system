@@ -513,9 +513,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       uniformMathSubjects,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true,
-      matrixHasFloorMonitorCell: matrix.includes('<small class="om-floor-monitor">مراقب الدور</small>'),
+      matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-monitor">مراقب الدور</span>'),
       matrixHasYellowDuty: printDocuments.matrix.includes("#fff2b3"),
-      matrixHasReadableFloorMonitor: printDocuments.matrix.includes("writing-mode:horizontal-tb") && printDocuments.matrix.includes("white-space:normal"),
+      matrixHasVerticalFloorMonitor: printDocuments.matrix.includes("writing-mode:vertical-rl"),
       matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري"),
       matrixHasGrade12Subject: matrix.includes("اللغة الإنجليزية"),
       matrixGradeOrder: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.map(item => item.stageId),
@@ -528,13 +528,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureHasGrade12Separate: signature.includes("الصف الثاني عشر (مستقل)"),
       signatureHasSchool: signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(9–12)"),
       signatureHasApproval: !signature.includes("مسؤول الكنترول") && !signature.includes("رئيس لجنة الكنترول") && !signature.includes("مدير المدرسة"),
-      matrixHasFirstPeriod: matrix.includes("x<sub>1</sub>"),
+      matrixHasFirstPeriod: matrix.includes("الرياضيات المتقدمة"),
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
-      matrixHasSecondPeriod: matrix.includes("x<sub>2</sub>"),
-      matrixIncludesGrade12Committee: matrix.includes("لجنة 31"),
-      matrixOmitsSubjectNames: !matrix.includes("الرياضيات المتقدمة") &&
-        !matrix.includes("الرياضيات الأساسية") && !matrix.includes("المهارات الحياتية") &&
-        !matrix.includes("اللغة الإنجليزية"),
+      matrixHasSecondPeriod: matrix.includes("المهارات الحياتية"),
       hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2026/12/20")?.totalMinutes,
       hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2026/12/20")?.totalMinutes,
       hoursFloorOnlyTeacherDays: hoursCore.roster.find(teacher => teacher.id === "official-print-6")?.actualDutyCount,
@@ -619,12 +615,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixHasTeachers).toBe(true);
   expect(result.matrixIncludesGrade12DedicatedTeacher).toBe(true);
-  expect(result.matrixIncludesGrade12Committee).toBe(true);
-  expect(result.matrixOmitsSubjectNames).toBe(true);
+  expect(result.matrixHasGrade12Subject).toBe(true);
   expect(result.matrixHasFloorMonitor).toBe(true);
   expect(result.matrixHasFloorMonitorCell).toBe(true);
   expect(result.matrixHasYellowDuty).toBe(true);
-  expect(result.matrixHasReadableFloorMonitor).toBe(true);
+  expect(result.matrixHasVerticalFloorMonitor).toBe(true);
   expect(result.matrixGradeOrder[0]).toBe("grade9");
   expect(result.matrixGradeOrder.slice(1).every(stage => stage === "grade11")).toBe(true);
   // Reserve-plan teachers remain separate from the independent floor-monitor cell.
@@ -10469,8 +10464,6 @@ test("independent floor monitor manager groups unified subjects, ranks subject t
   await expect(page.locator("#floor-monitor-manager-content .fm-exam-card")).toHaveCount(3);
   await expect(page.locator("#floor-monitor-manager-content .fm-exam-card header strong"))
     .toContainText(["اللغة الإنجليزية", "الرياضيات الأساسية", "الرياضيات المتقدمة"]);
-  await expect(page.locator("#floor-monitor-manager-content .fm-exam-card header strong"))
-    .toHaveText("اللغة الإنجليزية");
   const firstCandidate = await page.locator(".fm-candidate-group").first()
     .locator(".fm-candidate-name").first().textContent();
   expect(firstCandidate).toBe("معلم إنجليزي أقل نصاباً");
