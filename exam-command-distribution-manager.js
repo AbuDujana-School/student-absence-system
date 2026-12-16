@@ -1850,7 +1850,11 @@
       exams,
       teachers: canOpen ? teachers.map(teacher => ({
         id:String(teacher.id), name:String(teacher.name || ''), subject:String(teacher.subject || ''),
-        subjectKey:floorSubjectKey(teacher.subject), hours:Number(coreStats.has(String(teacher.id)) ? coreStats.get(String(teacher.id)) : (allStats.get(String(teacher.id)) ?? 0)),
+        subjectKey:floorSubjectKey(teacher.subject),
+        hours:(() => {
+          const raw = coreStats.has(String(teacher.id)) ? coreStats.get(String(teacher.id)) : allStats.get(String(teacher.id));
+          return Number.isFinite(Number(raw)) ? Number(raw) : null;
+        })(),
         nat:String(teacher.nat || '')
       })) : [],
       assignments: canOpen ? assignments.map(item => ({...item})) : [],
@@ -1890,13 +1894,14 @@
     ));
     const releaseMap = state.coreReleaseMap || state.releaseMap || {};
     const currentStats = getIndependentFloorMonitorContext().teachers;
-    const highestHours = currentStats.reduce((max, item) => Math.max(max, Number(item.hours) || 0), 0);
+    const highestHours = currentStats.reduce((max, item) => Number.isFinite(Number(item.hours)) ? Math.max(max, Number(item.hours)) : max, 0);
     for (let index = 0; index < selected.length; index++) {
       const teacher = selected[index];
       const id = ids[index];
       if (currentGroupIds.has(id)) continue;
       if (!teacher) continue;
-      const teacherHours = Number(currentStats.find(item => item.id === id)?.hours || 0);
+      const rawTeacherHours = currentStats.find(item => item.id === id)?.hours;
+      const teacherHours = Number.isFinite(Number(rawTeacherHours)) ? Number(rawTeacherHours) : Infinity;
       const previousFloorDays = new Set(existing.filter(item => String(item.teacherId || '') === id)
         .map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
       if (previousFloorDays.size && teacherHours > highestHours - 5) {
@@ -1958,7 +1963,7 @@
       !(String(item.periodId || '') === keyPeriod && floorSubjectKey(item.subjectKey || '') === keySubject))
       .map(item => String(item.teacherId || '')));
     const releaseMap = state.coreReleaseMap || state.releaseMap || {};
-    const highestHours = context.teachers.reduce((max, item) => Math.max(max, Number(item.hours) || 0), 0);
+    const highestHours = context.teachers.reduce((max, item) => Number.isFinite(Number(item.hours)) ? Math.max(max, Number(item.hours)) : max, 0);
     const available = context.teachers.filter(teacher => {
       const source = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
         .find(item => String(item.id) === teacher.id);
@@ -1969,7 +1974,8 @@
         !ConstraintValidator.isExcused(source, keyDate) &&
         !ConstraintValidator.isGradingReleaseDay(source, keyDate, releaseMap) &&
         !isCoreTeacherUnavailableOnDate(source, keyDate);
-    }).sort((a,b) => a.hours - b.hours || a.name.localeCompare(b.name, 'ar'));
+    }).sort((a,b) => (Number.isFinite(Number(a.hours)) ? Number(a.hours) : Infinity) -
+      (Number.isFinite(Number(b.hours)) ? Number(b.hours) : Infinity) || a.name.localeCompare(b.name, 'ar'));
     const isSameSubject = item => item.subjectKey === keySubject ||
       (item.subjectKey && keySubject && (item.subjectKey.includes(keySubject) || keySubject.includes(item.subjectKey)));
     return {
