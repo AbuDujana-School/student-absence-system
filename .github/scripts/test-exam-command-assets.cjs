@@ -1217,8 +1217,8 @@ assert.ok(comprehensiveDay.includes('الكشف الشامل للجان والم
   !comprehensiveDay.includes('reserve-table'),
   'The comprehensive report must show only the manually saved floor-monitor assignments, without a reserve table');
 const rankedHoursHtml = printApi.hoursHtml([printDate1]);
-assert.ok(rankedHoursHtml.includes('04:00'),
-  'The hours report must print the exact 04:00 total for the teacher with three saved duties');
+assert.ok(rankedHoursHtml.includes('أربع ساعات'),
+  'The hours report must print the exact four-hour total in readable Arabic for the teacher with three saved duties');
 assert.ok(rankedHoursHtml.includes('اللغة العربية') && rankedHoursHtml.includes('الرياضيات') &&
   rankedHoursHtml.includes('oh-specialty'),
   'The hours report must show each teacher specialty from the live teacher directory');
