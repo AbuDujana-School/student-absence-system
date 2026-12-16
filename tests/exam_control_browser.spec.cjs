@@ -606,6 +606,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       summaryGrade12OmitsOtherDays: !summaryModel.some(row => row.stageId === "grade12" && row.date === "2026/12/20"),
       summaryHasChronologicalTime: summary.includes("08:00 - 09:30"),
       summaryUsesRtlDate: summary.includes('<bdi dir="rtl">'),
+      summaryPrintsLandscapeSinglePage: printDocuments.summary.includes('@page{size:A4 landscape') &&
+        printDocuments.summary.includes('zoom:.75;width:133.333%'),
       summaryHasExactMathTracks: summary.includes("الرياضيات المتقدمة") && summary.includes("الرياضيات الأساسية"),
       summaryHasActualCommitteeCount: summary.includes("(1 لجنة)"),
       summaryHasDateRowspan: summary.includes('rowspan="5"'),
@@ -715,6 +717,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.summaryGrade12OmitsOtherDays).toBe(true);
   expect(result.summaryHasChronologicalTime).toBe(true);
   expect(result.summaryUsesRtlDate).toBe(true);
+  expect(result.summaryPrintsLandscapeSinglePage).toBe(true);
   expect(result.summaryHasExactMathTracks).toBe(true);
   expect(result.summaryHasActualCommitteeCount).toBe(true);
   expect(result.summaryHasDateRowspan).toBe(true);
