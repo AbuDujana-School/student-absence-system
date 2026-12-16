@@ -415,9 +415,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     ...EMPTY_EXAM_PAYLOAD,
     schemaVersion: 7,
     examStages: [
-      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1, 2], sortOrder: 9, tone: "grade9" },
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
       { id: "grade11", label: "حادي عشر", sections: 2, committeeNumbers: [15, 16], sortOrder: 11, tone: "grade11" },
-      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [31, 32], sortOrder: 12, tone: "grade12" }
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [31], sortOrder: 12, tone: "grade12" }
     ],
     examSchedule: [
       { id: "official-g9-paper", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
@@ -471,12 +471,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     },
     assignments: [
       { uid: "official-g9-paper_c1", inv1Id: "official-print-1", inv2Id: null },
-      { uid: "official-g9-second_c2", inv1Id: "official-print-5", inv2Id: null },
+      { uid: "official-g9-second_c1", inv1Id: "official-print-5", inv2Id: null },
       { uid: "official-g11-math_c15", inv1Id: "official-print-3", inv2Id: null },
       { uid: "official-g11-math_c16", inv1Id: "official-print-2", inv2Id: null },
       { uid: "official-g11-second_c15", inv1Id: "official-print-4", inv2Id: null },
       { uid: "official-g12-paper_c31", inv1Id: "official-print-12-only", inv2Id: "official-print-12-second" },
-      { uid: "official-g12-second_c32", inv1Id: "official-print-12-second", inv2Id: null }
+      { uid: "official-g12-second_c31", inv1Id: "official-print-12-second", inv2Id: null }
     ],
     grade12DedicatedTeacherIds: ["official-print-12-only"],
     distributionDirty: true,
@@ -531,7 +531,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixGrade9SecondPeriod: matrixModel.duties.get("id:official-print-5|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x2") === true,
       matrixGrade12FirstPeriod: matrixModel.duties.get("id:official-print-12-only|2026/12/20")?.assignments.some(item => item.stageId === "grade12" && item.periodMark === "x1") === true,
       matrixGrade12SecondPeriod: matrixModel.duties.get("id:official-print-12-second|2026/12/20")?.assignments.some(item => item.stageId === "grade12" && item.periodMark === "x2") === true,
-      matrixHasCommitteeNumbers: matrix.includes("لجنة 1") && matrix.includes("لجنة 2") && matrix.includes("لجنة 31") && matrix.includes("لجنة 32"),
+      matrixHasCommitteeNumbers: matrix.includes("لجنة 1") && matrix.includes("لجنة 31"),
       matrixGradeOrder: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.map(item => item.stageId),
       timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
       timetableHasBasic: timetable.includes("الرياضيات الأساسية"),
