@@ -7221,6 +7221,18 @@ test("correction release is chosen independently for each subject and stage", as
     return row ? state.gradingReleaseDecisions[row.key] : null;
   });
   expect(savedNoReleaseDecision).toEqual({ status: "none" });
+  // A previously saved "no release" decision must remain editable. Choosing
+  // and saving a date replaces that old decision with an explicit release.
+  await arabicNinthRow.locator("[data-edm-release-date]").fill("2032-05-12");
+  await arabicNinthRow.locator("[data-edm-release-save]").click();
+  await expect(arabicNinthRow.locator(".edm-release-status")).toContainText("تفريغ معتمد", { timeout: 15000 });
+  const convertedNoReleaseDecision = await page.evaluate(() => {
+    const row = state.gradingReleaseSchedule.find(item =>
+      item.stageId === "grade9" && item.examId === "arabic-g9" && item.subjectLabel === "اللغة العربية"
+    );
+    return row ? state.gradingReleaseDecisions[row.key] : null;
+  });
+  expect(convertedNoReleaseDecision).toEqual({ status: "release", date: "2032/05/12" });
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 30000 })
     .toBeGreaterThan(savesBeforeRules);
   expect(result.separateBiologyStages).toBe(true);
