@@ -562,6 +562,9 @@ assert.match(html, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage
 assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDistributionProposal\(\);[\s\S]*?finally\s*\{[\s\S]*?saving = false;[\s\S]*?renderManager\(\);/,
   'Distribution approval must always release its busy state when validation or cloud persistence throws');
 
+assert.match(html, /openCommitteeModal\(uid, 'dashboard'\)/, 'Only the Committee Dashboard entry point may enable manual override controls');
+assert.match(html, /dashboard-committee-override-panel/, 'Manual override controls must be hidden outside the Committee Dashboard');
+assert.match(html, /activeCommitteeModalSource !== 'dashboard'/, 'Manual override save and reset actions must reject non-dashboard entry points');
 assert.match(html, /id="modal-comm-required-count"/, 'Committee dashboard must expose a per-committee seat-count override');
 assert.match(html, /id="modal-comm-nationality-override"/, 'Committee dashboard must expose a per-committee nationality exception');
 assert.match(html, /dashboardManualOverride: c\.dashboardManualOverride/, 'Manual committee overrides must be serialized independently on their assignment');
