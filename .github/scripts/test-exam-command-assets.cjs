@@ -967,7 +967,9 @@ assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes('assignedGrade12Ids.has(seat.teacherId)') &&
   html.includes('ConstraintValidator.isSubjectConflict(teacher, committee)') &&
   html.includes('ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)') &&
-  !html.includes('ConstraintValidator.isFloorMonitorConflict(teacher, committee') &&
+  html.includes('ConstraintValidator.isFloorMonitorConflict(teacher, committee, [...core, ...paid])') &&
+  html.includes('b.priority - a.priority') &&
+  html.includes('a.replacementProjectedHours - b.replacementProjectedHours') &&
   html.includes('buildGrade12RebalancePlan()') &&
   html.includes('...(plan.coreCommittees || [])') &&
   html.includes('persistDutyEditAtomically(snapshot)') &&
