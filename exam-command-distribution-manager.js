@@ -1183,6 +1183,9 @@
       Number(item.paidHours || 0).toFixed(1) + ' س = ' +
       Number(item.projectedHours || 0).toFixed(1) + ' س</li>'
     ).join('');
+    const grade12BalanceWarningsHtml = (grade12Diagnostics.balanceWarnings || []).map(warning =>
+      '<li>' + esc(warning) + '</li>'
+    ).join('');
     const releaseHtml = releaseRows.map(row =>
       '<li><strong>' + esc(row.subjectLabel || row.groupLabel) + '</strong> — ' +
       esc(row.stageLabel || row.stageLabels?.join(' + ') || '') + ' — ' +
@@ -1206,6 +1209,9 @@
       Number(grade12Diagnostics.targetCoreHours || 0).toFixed(1) + ' ساعة</summary><ul>' +
       (grade12RecipientsHtml || '<li>لا توجد لجان مدفوعة نشطة للصف الثاني عشر.</li>') +
       '</ul>' +
+      (grade12BalanceWarningsHtml
+        ? '<p>ملاحظات موازنة النصاب:</p><ul>' + grade12BalanceWarningsHtml + '</ul>'
+        : '<p>اكتمل مستوى الموازنة المستهدف ضمن هامش الزيادة المقبول.</p>') +
       (grade12InvalidatedPins.length
         ? '<p>تثبيتات الثاني عشر المستبعدة:</p><ul>' + grade12InvalidatedHtml + '</ul>'
         : '') + '</details>' +
