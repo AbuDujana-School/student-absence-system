@@ -10743,3 +10743,52 @@ test("Grade 12 nationality mixing remains a soft preference behind workload fair
     id: "soft-mix-omani", coreHours: 10, paidHours: 2, projectedHours: 12
   });
 });
+
+
+test("independent floor monitor manager groups unified subjects, ranks subject teachers first, and persists subject-scoped selections", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => {
+    const base = (state.examSchedule || [])[0] || {};
+    state.examSchedule = [
+      { ...base, id:"floor-subject-g9", stageId:"grade9", grade:"تاسع", date:"2026/12/20",
+        day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1", startMin:480, endMin:600 },
+      { ...base, id:"floor-subject-g10", stageId:"grade10", grade:"عاشر", date:"2026/12/20",
+        day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1", startMin:480, endMin:600 }
+    ];
+    state.teachers = {
+      omani:[{ id:"floor-eng-low", name:"معلم إنجليزي أقل نصاباً", subject:"اللغة الإنجليزية", nat:"عماني" }],
+      expat:[
+        { id:"floor-eng-high", name:"معلم إنجليزي أعلى نصاباً", subject:"اللغة الإنجليزية", nat:"وافد" },
+        { id:"floor-other-low", name:"معلم مادة أخرى", subject:"الرياضيات", nat:"وافد" }
+      ]
+    };
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.coreTeacherStats = [
+      { id:"floor-eng-low", hours:4 },
+      { id:"floor-eng-high", hours:9 },
+      { id:"floor-other-low", hours:2 }
+    ];
+    state.teacherStats = state.coreTeacherStats;
+    state.coreReleaseMap = {};
+    state.releaseMap = {};
+  });
+  await page.locator("#btn-floor-monitor-manager").click();
+  await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
+  await expect(page.locator("#floor-monitor-manager-content .fm-exam-card")).toHaveCount(1);
+  await expect(page.locator("#floor-monitor-manager-content .fm-exam-card header strong"))
+    .toHaveText("اللغة الإنجليزية");
+  const firstCandidate = await page.locator(".fm-candidate-group").first()
+    .locator(".fm-candidate-name").first().textContent();
+  expect(firstCandidate).toBe("معلم إنجليزي أقل نصاباً");
+  await page.locator('input[data-fm-person="floor-eng-low"]').check();
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(0);
+  const saved = await page.evaluate(() => state.floorMonitorAssignments.map(item => ({
+    date:item.date, periodId:item.periodId, subjectKey:item.subjectKey, teacherId:item.teacherId
+  })));
+  expect(saved).toContainEqual({
+    date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه", teacherId:"floor-eng-low"
+  });
+});
