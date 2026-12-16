@@ -10472,3 +10472,53 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
   expect(saved.assignments.find(item => item.uid === "shared-paid-exam_c22")?.inv1Id)
     .toBe(preview.diagnostics.recipients[0].id);
 });
+
+
+test("Grade 12 nationality mixing remains a soft preference behind workload fairness", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const teacher = (id, name, nat) => ({
+      id, name, nat, subject: "أخصائي", directoryGroup: "specialists",
+      excludedDates: [], nationalityNeedsReview: false, classificationNeedsReview: false
+    });
+    const partner = teacher("soft-mix-partner", "المراقب المثبت", "عماني");
+    const higherExpat = teacher("soft-mix-expat", "مرشح وافد أعلى نصاباً", "وافد");
+    const lowerOmani = teacher("soft-mix-omani", "مرشح عماني أقل نصاباً", "عماني");
+    state.teachers = { omani: [partner, lowerOmani], expat: [higherExpat] };
+    state.examStages = [{ id: "grade12", label: "ثاني عشر", sections: 1,
+      committeeNumbers: [22], sortOrder: 12 }];
+    state.examSchedule = [{
+      id: "soft-mix-exam", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = { "soft-mix-exam_c22": { inv1Id: partner.id } };
+    state.monitorCountByStageDate = {};
+    state.monitorNationalityByStageDate = {};
+    const stats = [
+      { ...partner, hours: 12, daysSet: new Set(["2035/12/10"]), slots: [] },
+      { ...higherExpat, hours: 12, daysSet: new Set(["2035/12/11"]), slots: [] },
+      { ...lowerOmani, hours: 10, daysSet: new Set(["2035/12/12"]), slots: [] }
+    ];
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      [], getActiveCommittees().filter(isGrade12CommitteeRecord),
+      [partner, higherExpat, lowerOmani], {}, stats
+    );
+    return {
+      ok: plan.ok,
+      inv1: plan.committees[0]?.inv1?.id,
+      inv2: plan.committees[0]?.inv2?.id,
+      recipient: plan.diagnostics.recipients.find(item => item.id !== partner.id)
+    };
+  });
+  expect(result.ok).toBe(true);
+  expect(result.inv1).toBe("soft-mix-partner");
+  expect(result.inv2).toBe("soft-mix-omani");
+  expect(result.recipient).toMatchObject({
+    id: "soft-mix-omani", coreHours: 10, paidHours: 2, projectedHours: 12
+  });
+});
