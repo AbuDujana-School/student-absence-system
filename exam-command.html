@@ -2450,7 +2450,7 @@
         return { ok: false, reason };
       }
 
-      const freshReleasePlan = ConstraintValidator.buildReleaseMap(currentCommittees, allTeachers, { skipRecommendationOptimization: true });
+      const freshReleasePlan = ConstraintValidator.buildReleaseMap(allActiveCommittees, allTeachers, { skipRecommendationOptimization: true });
       if (!freshReleasePlan.ok) {
         const reason = 'لم تعد جميع استحقاقات التفريغ قابلة للتخطيط؛ لم يُعتمد المقترح.';
         showToast(reason, 'error');
