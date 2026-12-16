@@ -46,10 +46,10 @@ assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
 const stylesheetHref = './exam-command.css?v=20261216-floor-monitor-manual-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261216-committee-overrides-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261216-independent-floor-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261216-committee-overrides-1';
-const allocationScriptHref = './exam-command-allocation.js?v=20261216-fairness-yield-1';
+const allocationScriptHref = './exam-command-allocation.js?v=20261216-independent-floor-2';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-overrides-1';
@@ -58,9 +58,9 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261216-s
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261216-committee-overrides-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-grade9-omani-default-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-independent-floor-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-committee-overrides-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-independent-floor-2';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
