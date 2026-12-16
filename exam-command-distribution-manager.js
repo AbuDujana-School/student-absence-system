@@ -1863,8 +1863,16 @@
       floorSubjectKey(item.subjectKey || '') === keySubject
     ));
     const releaseMap = state.coreReleaseMap || state.releaseMap || {};
+    const currentStats = getIndependentFloorMonitorContext().teachers;
+    const highestHours = currentStats.reduce((max, item) => Math.max(max, Number(item.hours) || 0), 0);
     for (const teacher of selected) {
       const id = String(teacher.id);
+      const teacherHours = Number(currentStats.find(item => item.id === id)?.hours || 0);
+      const previousFloorDays = new Set(existing.filter(item => String(item.teacherId || '') === id)
+        .map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
+      if (previousFloorDays.size && teacherHours > highestHours - 5) {
+        showToast('لا يمكن تكرار اختيار ' + teacher.name + ' في يوم آخر؛ نصابه لم يعد منخفضاً بما يكفي مقارنة بأعلى نصاب.', 'warning'); return false;
+      }
       if (ConstraintValidator.isExcused(teacher, keyDate)) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه عذر أو استثناء في هذا اليوم.', 'warning'); return false;
       }
@@ -1920,17 +1928,23 @@
       !(String(item.periodId || '') === keyPeriod && floorSubjectKey(item.subjectKey || '') === keySubject))
       .map(item => String(item.teacherId || '')));
     const releaseMap = state.coreReleaseMap || state.releaseMap || {};
+    const highestHours = context.teachers.reduce((max, item) => Math.max(max, Number(item.hours) || 0), 0);
     const available = context.teachers.filter(teacher => {
       const source = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
         .find(item => String(item.id) === teacher.id);
-      return source && !coreIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
+      const previousFloorDays = new Set(existing.filter(item => String(item.teacherId || '') === teacher.id)
+        .map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
+      const repeatAllowed = !previousFloorDays.size || teacher.hours <= highestHours - 5;
+      return source && repeatAllowed && !coreIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
         !ConstraintValidator.isExcused(source, keyDate) &&
         !ConstraintValidator.isGradingReleaseDay(source, keyDate, releaseMap) &&
         !isCoreTeacherUnavailableOnDate(source, keyDate);
     }).sort((a,b) => a.hours - b.hours || a.name.localeCompare(b.name, 'ar'));
+    const isSameSubject = item => item.subjectKey === keySubject ||
+      (item.subjectKey && keySubject && (item.subjectKey.includes(keySubject) || keySubject.includes(item.subjectKey)));
     return {
-      subject:available.filter(item => item.subjectKey === keySubject),
-      other:available.filter(item => item.subjectKey !== keySubject)
+      subject:available.filter(isSameSubject),
+      other:available.filter(item => !isSameSubject(item))
     };
   }
   window.ExamFloorMonitorManagerAPI = {
