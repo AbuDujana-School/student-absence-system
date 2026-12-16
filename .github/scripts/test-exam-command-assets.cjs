@@ -790,7 +790,7 @@ assert.ok(html.includes('const activePeriods = new Set();') &&
 assert.ok(html.includes('Preserve removed-period records for review.') &&
   html.includes('Legacy manual pins are migrated even when their old period is no') &&
   html.includes('const existingActiveFloorDays = new Set(state.floorMonitorAssignments') &&
-  html.includes('legacyDirectoryIds.has(String(item.teacherId))') &&
+  html.includes("legacyDirectoryIds.has(String(item.teacherId || ''))") &&
   html.includes('const isActiveRosterDuty = activeFloorPeriods.has(date + \'|\' + periodId) && legacyDirectoryIds.has(teacherId)') &&
   html.includes('if (isActiveRosterDuty) existingActiveFloorDays.add(teacherDayKey);'),
   'Backup restore and legacy migration must preserve orphaned records without allowing them to suppress an active legacy duty');
