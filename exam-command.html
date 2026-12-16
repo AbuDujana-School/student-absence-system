@@ -4076,6 +4076,10 @@
         return;
       }
       if (!requireExamManageAccess() || dutyEditSaving) return;
+      if (state.distributionDirty === true) {
+        showToast('لا يمكن تطبيق استثناء يدوي على توزيع تغيّر جدوله ويحتاج إلى إعادة اعتماد.', 'warning');
+        return;
+      }
       const uid = state.activeCommitteeUid;
       const committee = (state.assignments || []).find(item => item.uid === uid);
       if (!committee) return;
@@ -4121,6 +4125,10 @@
         return;
       }
       if (!requireExamManageAccess() || dutyEditSaving) return;
+      if (state.distributionDirty === true) {
+        showToast('لا يمكن تطبيق استثناء يدوي على توزيع تغيّر جدوله ويحتاج إلى إعادة اعتماد.', 'warning');
+        return;
+      }
       const uid = state.activeCommitteeUid;
       const committee = (state.assignments || []).find(item => item.uid === uid);
       if (!committee?.dashboardManualOverride) return;
