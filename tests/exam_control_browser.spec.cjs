@@ -635,6 +635,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       preferCSSPageSize: true
     });
     expect(fs.statSync(pdfPath).size).toBeGreaterThan(1000);
+    if (kind === "summary") {
+      // Count actual PDF page objects: CSS break-inside alone cannot guarantee
+      // that the expanded school-wide summary fits on a single A4 sheet.
+      const pdfBytes = fs.readFileSync(pdfPath);
+      const pdfPageCount = [...pdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
+      expect(pdfPageCount, "the complete exam summary must print on exactly one A4 page").toBe(1);
+    }
     await renderPage.emulateMedia({ media: "screen" });
     await renderPage.evaluate(() => document.fonts.ready);
     await renderPage.screenshot({ path: imagePath, fullPage: true, animations: "disabled" });
