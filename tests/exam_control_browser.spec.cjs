@@ -2536,7 +2536,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     await expect(card.locator("span").first()).toHaveText(String(index + 9));
 
     const lightTheme = await page.locator("body").evaluate(element => element.classList.contains("theme-light"));
-    const lightGradeColors = ["rgb(13, 148, 136)", "rgb(37, 99, 235)", "rgb(124, 58, 237)", "rgb(29, 78, 216)"];
+    const lightGradeColors = ["rgb(29, 78, 216)", "rgb(4, 120, 87)", "rgb(180, 83, 9)", "rgb(11, 25, 44)"];
     const expectedHeadingColor = lightTheme ? lightGradeColors[index] : "rgb(248, 250, 252)";
     await expect.poll(
       () => card.locator("h3").evaluate(element => getComputedStyle(element).color),
@@ -4026,7 +4026,9 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).not.toContain("getFloorMonitorCoverageIssues");
   expect(code).toContain("function getFloorMonitorAssignmentIssues");
   expect(code).toContain("Floor-monitor duty is optional and manager-selected.");
-  expect(code).toContain("periodSubjects.includes(normalizedSubject)");
+  expect(rules).toContain("return committeeKeys.some(key => crossScienceKeys.includes(key) && key !== ownSubject) &&");
+  expect(rules).toContain("!committeeKeys.includes(ownSubject)");
+  expect(rules).toContain("!committeeKeys.includes('العلوم البيئية')");
   expect(code).toContain("const oppositeCandidates = candidatePool.filter(t => t.nat !== c.inv1.nat);");
   expect(code).toContain("oppositeCandidates.map(t => t.name).join('، ')");
   expect(code).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
@@ -5369,7 +5371,7 @@ test("locked committees cannot assign the same teacher twice on one day", async 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("أكثر من لجنة في اليوم نفسه");
+  await expect(page.locator("#toast-container")).toContainText("تعارض تثبيت يدوي: المعلم معلم لجنة مقفلة 1 مثبت في أكثر من لجنة يوم 2026/12/20.");
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
