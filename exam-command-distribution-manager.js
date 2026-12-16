@@ -671,7 +671,7 @@
       ))];
       const countValue = counts.length === 1 ? String(counts[0]) : 'mixed';
       const nationalities = [...new Set(dates.map(date =>
-        state.monitorNationalityByStageDate?.[getMonitorSeatPolicyKey(stage.id, date)] || ''
+        getRequiredMonitorNationality({ stageId: stage.id, date })
       ))];
       const nationalityValue = nationalities.length === 1 ? nationalities[0] : 'mixed';
       const nationalityCounts = {
@@ -699,7 +699,8 @@
         '<option value="2"' + (countValue === '2' ? ' selected' : '') + '>مراقبان</option>' +
         '<option value="1"' + (countValue === '1' ? ' selected' : '') + '>مراقب واحد</option></select></label>' +
         '<label data-pre-nationality-wrap="' + esc(stage.id) + '"' + (countValue === '1' ? '' : ' class="hidden"') + '><span>جنسية المراقب الوحيد</span><select data-pre-nationality="true"' + (disabled ? ' disabled' : '') + '>' +
-        '<option value=""' + (nationalityValue === '' ? ' selected' : '') + '>دون تقييد جنسية</option>' +
+        '<option value=""' + (nationalityValue === '' ? ' selected' : '') +
+          (stage.id === 'grade9' && countValue === '1' ? ' disabled' : '') + '>دون تقييد جنسية</option>' +
         '<option value="mixed"' + (nationalityValue === 'mixed' ? ' selected' : '') + ' disabled>إعدادات الأيام مختلفة</option>' +
         '<option value="عماني"' + (nationalityValue === 'عماني' ? ' selected' : '') +
           (nationalityCounts['عماني'] ? '' : ' disabled') + '>عماني (' + nationalityCounts['عماني'] + ')</option>' +
@@ -727,7 +728,9 @@
       showToast('حدد عدد المراقبين ونطاق التطبيق أولاً.', 'warning');
       return false;
     }
-    const nationality = count === 1 ? String(card.querySelector('[data-pre-nationality]')?.value || '') : '';
+    const selectedNationality = count === 1 ? String(card.querySelector('[data-pre-nationality]')?.value || '') : '';
+    const nationality = count === 1 && String(stageId) === 'grade9' && !selectedNationality
+      ? 'عماني' : selectedNationality;
     if (count === 1 && nationality === 'mixed') {
       showToast('حدد جنسية واحدة أو اختر دون تقييد جنسية.', 'warning');
       return false;
@@ -1567,7 +1570,13 @@
       const scope = event.target.closest('select[data-pre-scope]');
       if (scope) card.querySelector('[data-pre-days]')?.classList.toggle('hidden', scope.value !== 'some');
       const count = event.target.closest('select[data-pre-count]');
-      if (count) card.querySelector('[data-pre-nationality-wrap]')?.classList.toggle('hidden', count.value !== '1');
+      if (count) {
+        card.querySelector('[data-pre-nationality-wrap]')?.classList.toggle('hidden', count.value !== '1');
+        const nationality = card.querySelector('[data-pre-nationality]');
+        if (count.value === '1' && card.dataset.preStage === 'grade9' && nationality && !nationality.value) {
+          nationality.value = 'عماني';
+        }
+      }
     });
     root()?.addEventListener('click', event => {
       const globalOrphanRemove = event.target.closest('#edm-floor-monitor-orphans-global [data-edm-floor-monitor-remove]');
