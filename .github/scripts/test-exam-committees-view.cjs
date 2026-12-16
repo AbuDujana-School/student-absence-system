@@ -562,9 +562,9 @@ assert.match(html, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage
 assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDistributionProposal\(\);[\s\S]*?finally\s*\{[\s\S]*?saving = false;[\s\S]*?renderManager\(\);/,
   'Distribution approval must always release its busy state when validation or cloud persistence throws');
 
-assert.match(html, /data-timeline-manage-committee/, 'The dashboard timeline must expose committee management to authorized managers');
-assert.match(html, /openCommitteeModal\(manageButton\.dataset\.timelineManageCommittee, 'dashboard'\)/, 'Timeline management must open the dashboard-scoped committee editor');
-assert.match(html, /openCommitteeModal\(viewButton\.dataset\.timelineOpenCommittee, 'other'\)/, 'Admin timeline details must open the standard committee modal without enabling dashboard-only overrides');
+assert.match(html, /id="cmd-dashboard-committee-select"/, 'The main Committee Dashboard must provide a selector for every saved committee');
+assert.match(html, /openCommitteeModal\(uid, 'dashboard'\)/, 'Dashboard selector must open the dashboard-scoped committee editor');
+assert.match(html, /openExamViewerCommittee\(button\.dataset\.timelineOpenCommittee\)/, 'Read-only timeline details must remain in the viewer module');
 
 assert.match(html, /openCommitteeModal\(uid, 'dashboard'\)/, 'Only the Committee Dashboard entry point may enable manual override controls');
 assert.match(html, /dashboard-committee-override-panel/, 'Manual override controls must be hidden outside the Committee Dashboard');
