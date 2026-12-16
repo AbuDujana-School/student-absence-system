@@ -577,6 +577,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursRosterCount: hoursCore.roster.length,
       hoursRosterIncludesGrade12Teacher: hoursCore.roster.some(teacher => teacher.id === "official-print-12-only"),
       hoursShowsActualDuration: hours.includes("ساعة ونصف") && hours.includes("ساعتان"),
+      hoursShowsSecondPeriodMarker: hours.includes("oh-period-mark") && hours.includes("ف <span dir=\"ltr\">2</span>"),
+      hoursShowsNumericGrade11Section: hours.includes("11/1"),
+      hoursOmitsSignatureLines: !hours.includes("مسؤول الكنترول") &&
+        !hours.includes("رئيس لجنة الكنترول") && !hours.includes("اعتماد مدير المدرسة"),
       hoursShowsGrade12Combined: hours.includes("معلم ثاني عشر حصري"),
       hoursShowsUniqueDates: hours.includes("أيام المراقبة (تواريخ فريدة)"),
       hoursShowsSeparatedCategories: hours.includes("ساعات المراقبة (9–11)") &&
@@ -639,8 +643,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
   expect(result.uniformMathSubjects.every(subject => subject === "الرياضيات المتقدمة")).toBe(true);
   expect(result.uniformMathSubjects).not.toContain("الرياضيات الأساسية المتقدمة");
-  expect(result.classes).toContain("11 أول");
-  expect(result.classes).toContain("11 ثاني");
+  expect(result.classes).toContain("11/1");
+  expect(result.classes).toContain("11/2");
   expect(result.timetableHasAdvanced).toBe(true);
   expect(result.timetableHasBasic).toBe(true);
   expect(result.timetableOmitsGrade12).toBe(true);

@@ -93,11 +93,7 @@
     if (stageId(record) !== 'grade11') return code;
     var match = code.match(/^(?:11\/|حادي عشر\s+)(\d+)$/);
     if (!match) return code;
-    var ordinal = {
-      1:'أول',2:'ثاني',3:'ثالث',4:'رابع',5:'خامس',
-      6:'سادس',7:'سابع',8:'ثامن',9:'تاسع',10:'عاشر'
-    };
-    return '11 ' + (ordinal[Number(match[1])] || match[1]);
+    return '11/' + match[1];
   }
   function activeRecords(dateFilter) {
     if (typeof state === 'undefined' || !state || !Array.isArray(state.examSchedule) ||
@@ -912,7 +908,8 @@
         }
         duty.entries.push({
           uid:record.uid,committeeNum:val(record.committeeNum),stageId:record.stageId,
-          classCode:printClassLabel(record),duration:duration
+          classCode:printClassLabel(record),duration:duration,
+          periodNumber:periodNumber(record)
         });
       });
     });
@@ -982,7 +979,7 @@
       var total = Math.round(minutes), hours = Math.floor(total / 60), mins = total % 60;
       if (!hours && !mins) return '0 دقيقة';
       if (!hours) return mins === 30 ? 'نصف ساعة' : mins + ' دقيقة';
-      var hourText = hours === 1 ? 'ساعة' : hours === 2 ? 'ساعتان' : hours === 3 ? 'ثلاث ساعات' : hours === 4 ? 'أربع ساعات' : hours === 5 ? 'خمس ساعات' : hours === 6 ? 'ست ساعات' : hours + ' ساعات';
+      var hourText = hours === 1 ? 'ساعة' : hours === 2 ? 'ساعتان' : hours === 3 ? 'ثلاث ساعات' : hours === 4 ? 'أربع ساعات' : hours === 5 ? 'خمس ساعات' : hours === 6 ? 'ست ساعات' : hours <= 10 ? hours + ' ساعات' : hours + ' ساعة';
       if (!mins) return hourText;
       return hourText + (mins === 30 ? ' ونصف' : ' و' + mins + ' دقيقة');
     }
@@ -1010,7 +1007,9 @@
                 (entry.classCode ? ' (' + esc(entry.classCode) + ')' : '');
               var entryDuration = entry.duration === null
                 ? 'المدة غير مكتملة' : reportDuration(entry.duration);
-              return '<span class="oh-duty-entry"><strong>' + label + '</strong><small>' +
+              var secondPeriodMark = entry.periodNumber === 2
+                ? ' <bdi class="oh-period-mark" dir="rtl">ف <span dir="ltr">2</span></bdi>' : '';
+              return '<span class="oh-duty-entry"><strong>' + label + secondPeriodMark + '</strong><small>' +
                 esc(entryDuration) + '</small></span>';
             }).filter(Boolean).join(' + ');
             return '<td><div class="oh-duty">' + labels +
@@ -1053,9 +1052,7 @@
           '<th class="oh-core-head">ساعات المراقبة (9–11)</th>' +
           '<th class="oh-grade12-head">مراقبة الثاني عشر</th>' +
           '<th class="oh-total-head">إجمالي الساعات</th></tr></thead><tbody>' +
-          rows + '</tbody></table><div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
-          '<div>رئيس لجنة الكنترول: ........................................</div>' +
-          '<div>اعتماد مدير المدرسة: ........................................</div></div></section>';
+          rows + '</tbody></table></section>';
       }).join('');
     }
 
@@ -1240,21 +1237,22 @@
       '#'+ROOT_ID+' .os-approvals div{display:flex;flex-direction:column;gap:1mm;min-width:0;}',
       '#'+ROOT_ID+' .os-approvals .approval-line{margin-top:7.4mm;white-space:nowrap;font-size:11.5pt;}',
       '#'+ROOT_ID+' .os-footer{display:flex;justify-content:space-between;margin-top:2mm;padding-top:1mm;border-top:.5pt solid #555;font-size:7.5pt;}',
-      '#'+ROOT_ID+' .oh-page{direction:rtl;width:100%;min-height:190mm;}',
+      '#'+ROOT_ID+' .oh-page{direction:rtl;width:100%;min-height:190mm;break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .oh-page:last-child{break-after:auto;page-break-after:auto;}',
       '#'+ROOT_ID+' .oh-page-meta{font-size:8pt;font-weight:700;text-align:center;margin:1mm 0 2mm;}',
       '#'+ROOT_ID+' .oh-table{table-layout:fixed;width:100%;}',
-      '#'+ROOT_ID+' .oh-table th,#'+ROOT_ID+' .oh-table td{font-size:9pt;padding:.8mm .4mm;text-align:center;vertical-align:middle;border:.4pt solid #222;}#'+ROOT_ID+' .oh-table th{font-size:9.5pt;}',
+      '#'+ROOT_ID+' .oh-table th,#'+ROOT_ID+' .oh-table td{font-size:8pt;padding:.35mm .3mm;text-align:center;vertical-align:middle;border:.4pt solid #222;}#'+ROOT_ID+' .oh-table th{font-size:8.5pt;}',
       '#'+ROOT_ID+' .oh-table .oh-index-head,#'+ROOT_ID+' .oh-table .oh-index{width:8mm;font-weight:700;}',
       '#'+ROOT_ID+' .oh-table .oh-teacher-head,#'+ROOT_ID+' .oh-table .oh-teacher{width:44mm;text-align:right;font-size:9pt;overflow-wrap:anywhere;font-weight:700;}',
-      '#'+ROOT_ID+' .oh-teacher-name{display:block;font-size:9pt;line-height:1.2;}#'+ROOT_ID+' .oh-specialty{display:block;margin-top:.7mm;font-size:7.5pt;font-weight:500;line-height:1.15;color:#333;}',
+      '#'+ROOT_ID+' .oh-teacher-name{display:block;font-size:8pt;line-height:1.05;}#'+ROOT_ID+' .oh-specialty{display:block;margin-top:.2mm;font-size:6.5pt;font-weight:500;line-height:1.0;color:#333;}',
       '#'+ROOT_ID+' .oh-table .oh-days-head,#'+ROOT_ID+' .oh-table .oh-days{width:13mm;font-weight:700;}',
       '#'+ROOT_ID+' .oh-table .oh-core-head,#'+ROOT_ID+' .oh-table .oh-core-total{width:19mm;font-weight:700;background:#edf2f7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-table .oh-grade12-head,#'+ROOT_ID+' .oh-table .oh-grade12-total{width:15mm;font-weight:700;background:#f7f0df!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-grade12-mark{display:inline-flex;align-items:center;justify-content:center;min-width:8mm;min-height:8mm;font-size:19pt;font-weight:900;line-height:1;border:1.2pt solid currentColor;border-radius:1.5mm;}#'+ROOT_ID+' .oh-grade12-mark.is-yes{color:#087443;}#'+ROOT_ID+' .oh-grade12-mark.is-no{color:#b42318;}',
-      '#'+ROOT_ID+' .oh-duty-entry{display:block;line-height:1.12;margin:.4mm 0;}#'+ROOT_ID+' .oh-duty-entry strong{display:block;font-size:9pt;border-bottom:.5pt dashed #555;padding-bottom:.4mm;}#'+ROOT_ID+' .oh-duty-entry small{display:block;font-size:8.5pt;padding-top:.5mm;}',
+      '#'+ROOT_ID+' .oh-duty-entry{display:block;line-height:1.02;margin:.15mm 0;}#'+ROOT_ID+' .oh-duty-entry strong{display:block;font-size:7.5pt;border-bottom:.35pt dashed #555;padding-bottom:.15mm;}#'+ROOT_ID+' .oh-duty-entry small{display:block;font-size:7pt;padding-top:.15mm;}#'+ROOT_ID+' .oh-period-mark{display:inline-block;margin-right:1mm;font-size:7pt;font-weight:900;white-space:nowrap;}',
       '#'+ROOT_ID+' .oh-table .oh-total-head,#'+ROOT_ID+' .oh-table .oh-total{width:19mm;font-weight:800;background:#e2e8f0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-table .oh-day-head span,#'+ROOT_ID+' .oh-table .oh-day-head bdi{display:block;font-size:7.7pt;}',
-      '#'+ROOT_ID+' .oh-table tbody tr{height:11mm;}','#'+ROOT_ID+' .oh-table thead th{background:#dce6ef!important;}','#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-table tbody tr{height:auto;break-inside:avoid;page-break-inside:avoid;}','#'+ROOT_ID+' .oh-table tbody td{line-height:1.05;}','#'+ROOT_ID+' .oh-table thead th{background:#dce6ef!important;}','#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-duty{display:block;line-height:1.12;margin:.3mm 0;}#'+ROOT_ID+' .oh-duty strong{display:block;font-size:9pt;border-bottom:.5pt dashed #555;padding-bottom:.4mm;}#'+ROOT_ID+' .oh-duty small{display:block;font-size:8.5pt;padding-top:.5mm;}',
       '#'+ROOT_ID+' .oh-floor-monitor{display:inline-block;font-size:6.2pt;line-height:1.1;font-weight:700;color:#334155;}#'+ROOT_ID+' .oh-footer{display:flex;justify-content:space-between;border-top:.5pt solid #555;margin-top:1.5mm;padding-top:1mm;font-size:7.2pt;}',
       '#'+ROOT_ID+' .cr-page{direction:rtl;width:100%;break-after:page;page-break-after:always;}',
@@ -1447,16 +1445,16 @@
     dialog.setAttribute('role','dialog');
     dialog.setAttribute('aria-modal','true');
     dialog.setAttribute('aria-label','المعاينة البصرية للمستند الرسمي');
-    dialog.style.cssText = 'position:fixed;inset:0;z-index:20000;background:rgba(15,23,42,.88);display:flex;flex-direction:column;padding:12px;gap:8px;';
+    dialog.style.cssText = 'position:fixed;inset:0;z-index:20000;background:rgba(15,23,42,.94);display:flex;flex-direction:column;padding:12px;gap:8px;box-sizing:border-box;height:100vh;height:100dvh;overflow:hidden;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(8px + env(safe-area-inset-bottom));';
     var toolbar = document.createElement('div');
     toolbar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#fff;font:700 14px Arial,sans-serif;';
     toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'كشف توزيع المراقبين ومراقبي الدور',signature:'كشف التوقيع على المراقبة',hours:'كشف رصد ساعات المراقبة الفعلية للمعلمين',comprehensive:'الكشف الشامل للجان والمراقبين (9–12)',summary:'ملخص جدول الاختبارات واللجان',release:'كشف تفريغ المواد للتصحيح'}[kind] || 'المستند')) +
       ' | ' + esc(printDateRangeLabel(dates)) + '</strong><span style="display:flex;gap:8px"><button type="button" data-preview-print style="border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;background:#fff;color:#111;font-weight:800">طباعة / حفظ PDF</button><button type="button" data-preview-close style="border:1px solid #94a3b8;border-radius:8px;padding:8px 14px;background:#334155;color:#fff;font-weight:800">إغلاق المعاينة</button></span>';
     var frame = document.createElement('iframe');
     frame.title = 'معاينة المستند الرسمي قبل الطباعة';
-    frame.style.cssText = 'width:100%;flex:1;min-height:0;border:0;border-radius:8px;background:#d1d5db;';
+    frame.style.cssText = 'display:block;width:100%;flex:1 1 auto;min-width:0;min-height:0;height:calc(100dvh - 86px);border:0;border-radius:8px;background:#d1d5db;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;';
     var pageRules = '@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
-    var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#d1d5db!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;padding:9mm!important;margin:10px auto!important;background:#fff!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;overflow:visible!important;}}';
+    var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#d1d5db!important;min-height:100%!important;}body{overflow:auto!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;padding:9mm!important;margin:10px auto!important;background:#fff!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;overflow:visible!important;}}@media screen and (max-width:700px){html,body{width:100%!important;overflow-x:hidden!important;}#'+ROOT_ID+'{zoom:calc(100vw / '+(landscape?'1122px':'794px')+')!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{margin:8px auto!important;box-shadow:0 1px 6px rgba(0,0,0,.18)!important;}}';
     frame.srcdoc = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" dir="rtl">'+html+'</main></body></html>';
     toolbar.querySelector('[data-preview-close]').addEventListener('click',function(){dialog.remove();});
     toolbar.querySelector('[data-preview-print]').addEventListener('click',function(){

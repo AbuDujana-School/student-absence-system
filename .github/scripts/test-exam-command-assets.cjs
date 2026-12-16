@@ -820,6 +820,14 @@ assert.ok(officialPrintCenter.includes("var frame = document.createElement('ifra
   officialPrintCenter.includes("frame.contentWindow.print()") &&
   officialPrintCenter.includes("size:A4 "),
   'Official PDFs must print from an isolated A4 document so legacy control-room cards and print-area content cannot leak into the output');
+assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
+  officialPrintCenter.includes("frame.srcdoc = '<!doctype html>") &&
+  officialPrintCenter.includes("height:100dvh") &&
+  officialPrintCenter.includes("env(safe-area-inset-top)") &&
+  officialPrintCenter.includes("@media screen and (max-width:700px)") &&
+  officialPrintCenter.includes("zoom:calc(100vw / ") &&
+  officialPrintCenter.includes("overscroll-behavior:contain"),
+  'The official preview must remain visible and scrollable on laptop and mobile screens, scale A4 to phone width, and respect mobile safe areas');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
   officialPrintCenter.includes("'كشف توزيع المراقبين ومراقبي الدور'") &&
@@ -1019,8 +1027,15 @@ assert.ok(officialPrintCenter.includes("var schedulePeriodLabel = typeof getExam
   officialPrintCenter.includes("'الفترة غير محددة في الجدول'"),
   'Auto-timed summary rows must use the schedule period label instead of guessing first or second period');
 assert.ok(officialPrintCenter.includes("code = printClassLabel(x)") &&
-  officialPrintCenter.includes("ordinal[Number(match[1])]"),
-  'Printed Grade 11 class details must use the saved section list and readable Arabic section labels');
+  officialPrintCenter.includes("return '11/' + match[1]") &&
+  officialPrintCenter.includes("periodNumber:periodNumber(record)") &&
+  officialPrintCenter.includes("entry.periodNumber === 2") &&
+  officialPrintCenter.includes('class="oh-period-mark"') &&
+  officialPrintCenter.includes("hours <= 10 ? hours + ' ساعات' : hours + ' ساعة'") &&
+  officialPrintCenter.includes("pages.push(model.roster.slice(i,i+12))") &&
+  officialPrintCenter.includes("break-after:page;page-break-after:always") &&
+  officialPrintCenter.includes(".oh-page:last-child{break-after:auto"),
+  'The hours report must print numeric grade/section codes, source-backed second-period marks, correct Arabic hour grammar and complete twelve-teacher print pages');
 const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
 const signatureMarkupEnd = officialPrintCenter.indexOf('function approvalHtml(', signatureMarkupStart);
 const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
@@ -1245,7 +1260,7 @@ assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
 const filteredTimetable = printApi.timetableModel([printDate2]);
 assert.equal(filteredTimetable.length,1,
   'A selected single date must exclude all other examination dates');
-assert.ok(printApi.timetableHtml([printDate2]).includes('الفنون التشكيلية (11 ثالث)'),
+assert.ok(printApi.timetableHtml([printDate2]).includes('الفنون التشكيلية (11/3)'),
   'The timetable must show the exact elective subject with its actual Grade 11 class');
 const summaryDayHtml = printApi.summaryHtml([printDate1]);
 assert.ok(summaryDayHtml.includes('الفترة الأولى') && summaryDayHtml.includes('الفترة الثانية') &&
