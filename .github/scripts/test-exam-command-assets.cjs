@@ -961,8 +961,12 @@ assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex'
 assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)') &&
   html.includes('const findSwap = (committee, preferredRecipient) =>') &&
   html.includes('const durationGap = Math.abs(coreDuration - committeeDuration)') &&
-  html.includes('Math.max(0, (hours.get(String(recipient.id)) || 0) - coreDuration + grade12Duration)') &&
+  html.includes('const recipientHoursBefore = hours.get(String(recipient.id)) || 0') &&
+  html.includes('Math.max(0, recipientHoursBefore - coreDuration + grade12Duration)') &&
   html.includes('let completedSwapCount = 0;') &&
+  html.includes('swapDetails.push({') &&
+  html.includes('replacementFinalHours: hours.get(String(replacement.id)) || 0') &&
+  html.includes('combinedTeacherStats = [...combinedStatsById.values()]') &&
   html.includes('allGrade12DutiesReplaceCoreSeats: completedSwapCount === recipients.length') &&
   html.includes('assignedGrade12Ids.has(seat.teacherId)') &&
   html.includes('ConstraintValidator.isSubjectConflict(teacher, committee)') &&
