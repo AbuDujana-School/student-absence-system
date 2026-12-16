@@ -562,4 +562,16 @@ assert.match(html, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage
 assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDistributionProposal\(\);[\s\S]*?finally\s*\{[\s\S]*?saving = false;[\s\S]*?renderManager\(\);/,
   'Distribution approval must always release its busy state when validation or cloud persistence throws');
 
+assert.match(html, /id="modal-comm-required-count"/, 'Committee dashboard must expose a per-committee seat-count override');
+assert.match(html, /id="modal-comm-nationality-override"/, 'Committee dashboard must expose a per-committee nationality exception');
+assert.match(html, /dashboardManualOverride: c\.dashboardManualOverride/, 'Manual committee overrides must be serialized independently on their assignment');
+assert.match(html, /dashboardManualOverride: s\?\.dashboardManualOverride/, 'Manual committee overrides must survive cloud hydration');
+assert.match(html, /hasDashboardNationalityException/, 'Only the manual dashboard candidate path may bypass the nationality policy');
+assert.match(html, /btn-save-committee-override/, 'Manual committee settings must be explicitly saved through the atomic duty-edit path');
+assert.match(html, /committee\.dashboardManualOverride/, 'Committee validation must honor only a committee-scoped dashboard override');
+assert.match(html, /assignment\?\.dashboardManualOverride\?\.requiredMonitorCount/, 'Dashboard status must use the committee-specific effective seat count');
+assert.match(officialPrintCenter, /saved\.dashboardManualOverride/, 'Official signature printouts must reflect the saved committee seat count');
+assert.match(html, /dashboardManualOverride\?\.requiredMonitorCount/, 'Official report rows must reflect committee-specific seat counts');
+assert.match(html, /function getRequiredMonitorCount\(committee\)[\s\S]*?state\.monitorCountByStageDate/, 'The allocator seat policy helper must remain stage/date based and must not read dashboard overrides');
+
 console.log('Exam committees view separation tests passed.');
