@@ -179,7 +179,7 @@ function renderCommandTimeline(committees) {
   axisRoot.dataset.timelineEnd = String(timelineEnd);
 
   const stages = Array.isArray(state.examStages) ? state.examStages : [];
-  const stageColors = { grade9: '#0D9488', grade10: '#2563EB', grade11: '#7C3AED', grade12: '#1D4ED8' };
+  const stageColors = { grade9: '#0D9488', grade10: '#2563EB', grade11: '#B45309', grade12: '#1D4ED8' };
   let slotSequence = 0;
   const stageRows = stages.map(stage => {
     const stageRecords = selectedRecords.filter(item =>
