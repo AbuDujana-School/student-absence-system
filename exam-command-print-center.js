@@ -482,7 +482,7 @@
           var cells = datePage.map(function(date) {
             var duty = model.duties.get(personKey(teacher)+'|'+date) || {assignments:[],floorMonitor:false};
             var floor = duty.floorMonitor
-              ? '<td class="om-day-cell om-monitor-cell"><strong class="om-duty-mark">x</strong><small>مراقب الدور</small></td>'
+              ? '<td class="om-day-cell om-monitor-cell"><strong class="om-duty-mark">x</strong><small class="om-floor-monitor">مراقب الدور</small></td>'
               : '<td class="om-day-cell om-empty-grade"></td>';
             return gradeCell(duty,'grade9')+gradeCell(duty,'grade10')+
               gradeCell(duty,'grade11')+gradeCell(duty,'grade12')+floor;
