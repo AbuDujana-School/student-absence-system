@@ -6657,7 +6657,7 @@ test("dashboard-only committee overrides persist, bypass only nationality policy
     const roundTrip = StorageManager.hydrate(saved);
     const restored = state.assignments.find(item => item.uid === "duty-day-one_c1");
     const printRow = ExamOfficialPrintCenter.signatureModel("2026/12/20", "core")
-      .find(item => item.uid === "duty-day-one_c1");
+      .rows.find(item => item.uid === "duty-day-one_c1");
     return {
       roundTrip,
       globalPolicyCount,
