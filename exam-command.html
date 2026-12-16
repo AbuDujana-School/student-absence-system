@@ -2106,13 +2106,24 @@
         bestSecondReliefAudit: null, bestReliefAudit: null,
         reliefPathSearchNodes: 0, reliefPathBudgetExhausted: 0,
         reliefPathSolutions: 0, maxReliefPathDepth: 0,
-        fairnessEnvelopeRejected: 0, spreadSoftAccepted: 0
+        fairnessEnvelopeRejected: 0, spreadSoftAccepted: 0, byCommittee: {}
       };
       const findSwap = (committee, preferredRecipient) => {
         swapDiagnostics.attempts++;
         const committeeDuration = Math.max(0, Number(committee.hours) || 0);
         const beforeHours = totalHours();
         const beforeSpread = spread(beforeHours);
+        const slotAuditKey = String(committee.uid || 'unknown');
+        const slotAudit = swapDiagnostics.byCommittee[slotAuditKey] ||
+          (swapDiagnostics.byCommittee[slotAuditKey] = {
+            attempts: 0, eligibleRecipientIds: [], candidateRecipientIds: [],
+            candidateCount: 0, searchNodes: 0, budgetExhausted: 0,
+            lastCandidateCount: 0, topCandidates: []
+          });
+        slotAudit.attempts++;
+        const eligibleRecipientIdsThisAttempt = new Set();
+        const searchNodesAtStart = swapDiagnostics.reliefPathSearchNodes;
+        const searchBudgetExhaustedAtStart = swapDiagnostics.reliefPathBudgetExhausted;
         const baselineMinimum = beforeHours.length ? Math.min(...beforeHours) : 0;
         const baselineMaximum = beforeHours.length ? Math.max(...beforeHours) : 0;
         const candidates = [];
@@ -2356,6 +2367,7 @@
             swapDiagnostics.recipientAlreadyUsed++;
             return;
           }
+          eligibleRecipientIdsThisAttempt.add(seat.teacherId);
 
           const replacementOptions = availableCoreTeachersFor(seat.committee)
             .filter(replacement => {
@@ -2578,6 +2590,29 @@
           a.mixPenalty - b.mixPenalty ||
           String(a.recipient.name || '').localeCompare(String(b.recipient.name || ''), 'ar')
         );
+        const mergeIds = (existing, incoming) =>
+          [...new Set([...(Array.isArray(existing) ? existing : []), ...incoming])];
+        slotAudit.eligibleRecipientIds = mergeIds(
+          slotAudit.eligibleRecipientIds, [...eligibleRecipientIdsThisAttempt]
+        );
+        slotAudit.candidateRecipientIds = mergeIds(
+          slotAudit.candidateRecipientIds,
+          [...new Set(candidates.map(item => String(item.recipient.id)))]
+        );
+        slotAudit.candidateCount += candidates.length;
+        slotAudit.lastCandidateCount = candidates.length;
+        slotAudit.searchNodes += swapDiagnostics.reliefPathSearchNodes - searchNodesAtStart;
+        slotAudit.budgetExhausted +=
+          swapDiagnostics.reliefPathBudgetExhausted - searchBudgetExhaustedAtStart;
+        slotAudit.topCandidates = candidates.slice(0, 3).map(item => ({
+          recipientId: String(item.recipient.id),
+          recipientHours: item.recipientHours,
+          replacementId: String(item.replacement.id),
+          replacementProjectedHours: item.replacementProjectedHours,
+          reliefDepth: item.reliefChain.length,
+          terminalTeacherId: item.reliefChain.length
+            ? String(item.reliefChain[item.reliefChain.length - 1].toTeacher.id) : ''
+        }));
         if (!candidates.length) return null;
         return { ...candidates[0], availableSwapCount: candidates.length };
       };

@@ -386,10 +386,11 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
-  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(6);
+  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
   await expect(page.locator('[data-official-print-kind="hours"]').locator("xpath=../..")).toContainText("كشف رصد ساعات المراقبة الفعلية للمعلمين");
   await expect(page.locator('[data-official-print-kind="summary"]').locator("xpath=../..")).toContainText("ملخص جدول الاختبارات واللجان");
   await expect(page.locator('[data-official-print-kind="comprehensive"]').locator("xpath=../..")).toContainText("الكشف الشامل للجان والمراقبين (9–12)");
+  await expect(page.locator('[data-official-print-kind="release"]').locator("xpath=../..")).toContainText("كشف تفريغ المواد للتصحيح");
 });
 
 test("read-only final-exams viewer opens the same print center without write access", async ({ page }) => {
@@ -2786,7 +2787,7 @@ test("official Print Center exposes six official documents and separate Grade 12
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
   await expect(page.locator("[data-official-grade12-print]")).toBeVisible();
-  for (const kind of ["timetable", "matrix", "signature", "hours", "summary"]) {
+  for (const kind of ["timetable", "matrix", "signature", "hours", "comprehensive", "summary", "release"]) {
     await expect(page.locator("[data-official-print-kind=" + JSON.stringify(kind) + "]")).toBeVisible();
   }
   await expect(page.locator("[data-print-action]")).toHaveCount(0);
@@ -2800,14 +2801,14 @@ test("official Print Center exposes six official documents and separate Grade 12
   await expect(page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root")).toContainText("كشف توزيع المراقبين");
 });
 
-test("legacy general reports are removed while all six official print outputs remain available", async ({ page }) => {
+test("legacy general reports are removed while all seven official print outputs remain available", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
-  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(6);
+  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary"]) {
     await expect(page.locator(`[data-official-print-kind="${kind}"]`)).toBeVisible();
   }
@@ -9168,7 +9169,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v253'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v256'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
