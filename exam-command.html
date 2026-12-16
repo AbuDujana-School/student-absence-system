@@ -401,7 +401,11 @@
           <span>توزيع المراقبة</span>
         </button>
 
-        <button id="btn-print-menu" type="button" aria-haspopup="dialog" aria-controls="modal-print-center" class="exam-header-action bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold transition flex items-center justify-center gap-2 cursor-pointer">
+        <button id="btn-floor-monitor-manager" type="button" class="exam-header-action bg-amber-400/15 hover:bg-amber-400/25 text-amber-100 border border-amber-300/30 font-bold transition flex items-center justify-center gap-2 cursor-pointer" aria-haspopup="dialog" aria-controls="modal-floor-monitor-manager">
+          <span aria-hidden="true">👁️</span><span>مراقبو الدور</span>
+        </button>
+
+        <button id="btn-print-menu" type="button aria-haspopup="dialog" aria-controls="modal-print-center" class="exam-header-action bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold transition flex items-center justify-center gap-2 cursor-pointer">
           <span aria-hidden="true">🖨️</span><span>مركز الطباعة</span>
         </button>
 
@@ -1250,6 +1254,7 @@
 <script src="./exam-command-dialog-views.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-cloud.js?v=20261214-responsive-boot-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261216-grade9-omani-default-1"></script>
+<script src="./exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-print-center.js?v=20261216-committee-overrides-1"></script>
 <script>
@@ -1472,6 +1477,7 @@
                     typeof item.date !== 'string' || !/^\d{4}\/\d{2}\/\d{2}$/.test(item.date) ||
                     typeof item.periodId !== 'string' || !item.periodId.trim() || item.periodId.length > 64 ||
                     typeof item.teacherId !== 'string' || !item.teacherId.trim() || item.teacherId.length > 256 ||
+                    (item.subjectKey !== undefined && (typeof item.subjectKey !== 'string' || !item.subjectKey.trim() || item.subjectKey.length > 120)) ||
                     (item.manualOnly === true && (typeof item.displayName !== 'string' ||
                       !item.displayName.trim() || item.displayName.trim().length > 160 ||
                       !item.teacherId.startsWith('manual-floor:'))) ||
@@ -1640,6 +1646,7 @@
               date: item.date,
               periodId: item.periodId,
               teacherId: item.teacherId,
+              ...(typeof item.subjectKey === 'string' && item.subjectKey.trim() ? { subjectKey:item.subjectKey.trim().slice(0,120) } : {}),
               ...(item.manualOnly === true ? { displayName:String(item.displayName || '').trim(), manualOnly:true } : {})
             }))
           : [];
@@ -1681,6 +1688,41 @@
             existingFloorKeys.add(recordKey);
             if (isActiveRosterDuty) existingActiveFloorDays.add(teacherDayKey);
           });
+        });
+        // Add a subject to legacy period-only duties only when the schedule proves one subject.
+        // Ambiguous or removed-period records remain unchanged for explicit administrator review.
+        const normalizeFloorSubjectForMigration = value => String(value || '').normalize('NFKC')
+          .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+          .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+          .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
+        const subjectsByFloorPeriod = new Map();
+        (Array.isArray(parsed.examSchedule) ? parsed.examSchedule : []).forEach(exam => {
+          if (!exam || !['grade9','grade10','grade11'].includes(String(exam.stageId || ''))) return;
+          const date = String(exam.date || '').slice(0, 10).replace(/-/g, '/');
+          const period = String(getExamPeriodId(exam) || '');
+          if (!date || !period) return;
+          let subjectValues = [String(exam.subject || '').trim()];
+          if (String(exam.stageId) === 'grade11') {
+            const examId = String(exam.id || '');
+            const classes = Array.isArray(parsed.g11Selection?.[examId]) ? parsed.g11Selection[examId] : [];
+            const mapped = classes.flatMap(classNo => {
+              const setting = parsed.g11ClassSettings?.[examId]?.[classNo];
+              if (setting?.status === 'single' && setting.subject) return [String(setting.subject).trim()];
+              if (Array.isArray(setting?.groups)) return setting.groups.map(group => String(group?.subject || '').trim()).filter(Boolean);
+              const value = parsed.g11CommitteeSubjects?.[examId]?.[classNo];
+              return value ? [String(value).trim()] : [];
+            }).filter(Boolean);
+            if (mapped.length) subjectValues = mapped;
+          }
+          const key = date + '|' + period;
+          if (!subjectsByFloorPeriod.has(key)) subjectsByFloorPeriod.set(key, new Set());
+          subjectValues.map(normalizeFloorSubjectForMigration).filter(Boolean)
+            .forEach(subject => subjectsByFloorPeriod.get(key).add(subject));
+        });
+        state.floorMonitorAssignments = state.floorMonitorAssignments.map(item => {
+          if (item.subjectKey) return item;
+          const subjects = subjectsByFloorPeriod.get(String(item.date || '').replace(/-/g, '/') + '|' + String(item.periodId || ''));
+          return subjects?.size === 1 ? { ...item, subjectKey:[...subjects][0] } : item;
         });
         state.gradingReleasePolicy = {
           allowGrade12TeachersInCore: parsed.gradingReleasePolicy?.allowGrade12TeachersInCore === true
@@ -5250,5 +5292,16 @@
     document.getElementById('btn-exam-reset-observers')?.addEventListener('click', () => executeExamControlReset('observers'));
     bootExamCloud();
   </script>
+
+  <section id="modal-floor-monitor-manager" class="hidden" role="dialog" aria-modal="true" aria-labelledby="floor-monitor-manager-title">
+    <div class="fm-dialog" dir="rtl">
+      <div class="fm-dialog-head">
+        <div><h2 id="floor-monitor-manager-title">إدارة مراقبي الدور</h2>
+          <p>اختيار مستقل حسب يوم الاختبار والمادة والفترة، دون تغيير توزيع مراقبي اللجان.</p></div>
+        <button id="btn-floor-monitor-close" type="button" class="fm-close">إغلاق</button>
+      </div>
+      <div id="floor-monitor-manager-content"><p class="fm-empty">جارٍ تحميل جدول الاختبارات...</p></div>
+    </div>
+  </section>
 </body>
 </html>
