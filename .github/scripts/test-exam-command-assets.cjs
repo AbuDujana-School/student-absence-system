@@ -60,7 +60,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-independent-floor-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-correction-release-print-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-hours-layout-2';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -1038,8 +1038,13 @@ assert.ok(officialPrintCenter.includes("code = printClassLabel(x)") &&
   officialPrintCenter.includes("hours <= 10 ? hours + ' ساعات' : hours + ' ساعة'") &&
   officialPrintCenter.includes("pages.push(model.roster.slice(i,i+12))") &&
   officialPrintCenter.includes("break-after:page;page-break-after:always") &&
-  officialPrintCenter.includes(".oh-page:last-child{break-after:auto"),
-  'The hours report must print numeric grade/section codes, source-backed second-period marks, correct Arabic hour grammar and complete twelve-teacher print pages');
+  officialPrintCenter.includes(".oh-page:last-child{break-after:auto") &&
+  !officialPrintCenter.includes('class="oh-index"') &&
+  !officialPrintCenter.includes('class="oh-index-head"') &&
+  officialPrintCenter.includes("width:35mm;text-align:right;font-size:7.5pt") &&
+  officialPrintCenter.includes("height:12mm;max-height:12mm") &&
+  officialPrintCenter.includes(".oh-table .oh-day-head{width:12mm}"),
+  'The hours report must omit serial numbering, fit long teacher names in a narrower fixed column, keep equal day columns and fit twelve compact teacher rows per page');
 const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
 const signatureMarkupEnd = officialPrintCenter.indexOf('function approvalHtml(', signatureMarkupStart);
 const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
