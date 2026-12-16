@@ -704,6 +704,62 @@
     return output.join('');
   }
 
+  function releaseModel(dateFilter) {
+    if (typeof state === 'undefined' || !state ||
+        typeof ConstraintValidator === 'undefined' ||
+        typeof ConstraintValidator.buildReleaseMap !== 'function' ||
+        typeof getActiveCommittees !== 'function') return [];
+    var teachers = [].concat(state.teachers && state.teachers.omani || [],
+      state.teachers && state.teachers.expat || []);
+    var plan;
+    try {
+      plan = ConstraintValidator.buildReleaseMap(getActiveCommittees(), teachers);
+    } catch (_) { return []; }
+    var allowed = Array.isArray(dateFilter) && dateFilter.length
+      ? new Set(dateFilter.map(dateKey)) : null;
+    return (Array.isArray(plan && plan.scheduleRows) ? plan.scheduleRows : [])
+      .reduce(function(out,row) {
+        var examDate = dateKey(row && row.examDate);
+        if (!dateParts(examDate) || (allowed && !allowed.has(examDate))) return out;
+        var status = row.status === 'released' ? 'release' :
+          row.status === 'none' ? 'none' :
+          row.status === 'invalid' ? 'invalid' : 'pending';
+        out.push({
+          key:val(row.key), subject:val(row.subjectLabel || row.examLabel || row.groupLabel),
+          stage:val(row.stageLabel), stageId:val(row.stageId), examDate:examDate,
+          releaseDate:status === 'release' && dateParts(row.releaseDate)
+            ? dateKey(row.releaseDate) : '',
+          statusLabel:val(row.statusLabel),
+          status:status
+        });
+        return out;
+      },[]).sort(function(a,b) {
+        return a.examDate.localeCompare(b.examDate) ||
+          a.stage.localeCompare(b.stage,'ar') || a.subject.localeCompare(b.subject,'ar');
+      });
+  }
+
+  function releaseHtml(dateFilter) {
+    var rows = releaseModel(dateFilter);
+    if (!rows.length) return '';
+    var body = rows.map(function(row) {
+      var releaseLabel = row.status === 'none' ? 'لا تفريغ' :
+        row.status === 'invalid' ? (row.statusLabel || 'تاريخ التفريغ المحدد غير صالح') :
+        row.status === 'release' && row.releaseDate
+          ? dayName(row.releaseDate) + ' — ' + displayDate(row.releaseDate)
+          : 'لم يعتمد المدير القرار بعد';
+      return '<tr><td>' + esc(row.subject) + '</td><td>' + esc(row.stage) +
+        '</td><td><bdi dir="ltr">' + esc(displayDate(row.examDate)) + '</bdi></td>' +
+        '<td>' + esc(releaseLabel) + '</td></tr>';
+    }).join('');
+    return '<section class="release-page">' + officialHeaderHtml(
+      'كشف تفريغ المواد للتصحيح', termLabel(),
+      'المادة والصف وتاريخ الاختبار وقرار التفريغ المعتمد من الكنترول'
+    ) + '<table class="release-table"><thead><tr><th>المادة</th><th>الصف</th>' +
+      '<th>تاريخ الاختبار</th><th>قرار التفريغ / التاريخ المعتمد</th></tr></thead><tbody>' +
+      body + '</tbody></table></section>';
+  }
+
   function comprehensiveReportHtml(dateFilter) {
     var dates = Array.isArray(dateFilter) ? dateFilter.slice() :
       (dateFilter ? [dateKey(dateFilter)] : []);
@@ -856,7 +912,7 @@
         }
         duty.entries.push({
           uid:record.uid,committeeNum:val(record.committeeNum),stageId:record.stageId,
-          classCode:gradeName(record.stageId,record),duration:duration
+          classCode:printClassLabel(record),duration:duration
         });
       });
     });
@@ -921,6 +977,15 @@
 
   function hoursHtml(dateFilter) {
     var combined = hoursModel('combined',dateFilter);
+    function reportDuration(minutes) {
+      if (!Number.isFinite(minutes) || minutes < 0) return 'غير مكتمل';
+      var total = Math.round(minutes), hours = Math.floor(total / 60), mins = total % 60;
+      if (!hours && !mins) return '0 دقيقة';
+      if (!hours) return mins === 30 ? 'نصف ساعة' : mins + ' دقيقة';
+      var hourText = hours === 1 ? 'ساعة' : hours === 2 ? 'ساعتان' : hours === 3 ? 'ثلاث ساعات' : hours === 4 ? 'أربع ساعات' : hours === 5 ? 'خمس ساعات' : hours === 6 ? 'ست ساعات' : hours + ' ساعات';
+      if (!mins) return hourText;
+      return hourText + (mins === 30 ? ' ونصف' : ' و' + mins + ' دقيقة');
+    }
     var teacherCount = teacherRoster(false).length;
     if (!combined.dates.length) return '';
 
@@ -944,28 +1009,38 @@
               var label = (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
                 (entry.classCode ? ' (' + esc(entry.classCode) + ')' : '');
               var entryDuration = entry.duration === null
-                ? 'المدة غير مكتملة' : formatDuration(entry.duration);
-              return label + (entryDuration ? ' — ' + esc(entryDuration) : '');
+                ? 'المدة غير مكتملة' : reportDuration(entry.duration);
+              return '<span class="oh-duty-entry"><strong>' + label + '</strong><small>' +
+                esc(entryDuration) + '</small></span>';
             }).filter(Boolean).join(' + ');
-            var durationLabel = duty.hasUnknownDuration
-              ? 'المدة غير مكتملة' : formatDuration(duty.totalMinutes);
-            return '<td><div class="oh-duty"><strong>' + labels + '</strong><small>' +
-              esc(durationLabel) + '</small>' + (duty.floorMonitor ? '<small class="oh-floor-monitor">مراقب الدور (تكليف مستقل)</small>' : '') + '</div></td>';
+            return '<td><div class="oh-duty">' + labels +
+              (duty.floorMonitor ? '<small class="oh-floor-monitor">مراقب الدور (تكليف مستقل)</small>' : '') + '</div></td>';
           }).join('');
 
           var duties = model.dates.map(function (date) {
             return model.duties.get(personKey(teacher) + '|' + date);
           }).filter(Boolean);
           var actual = duties.filter(function (duty) { return duty.entries.length > 0 || duty.floorMonitor; });
-          var unknown = actual.some(function (duty) { return duty.hasUnknownDuration; });
-          var totalMinutes = actual.reduce(function (sum,duty) { return sum + (duty.totalMinutes || 0); },0);
-          var total = unknown ? 'غير مكتمل' : formatDuration(totalMinutes);
+          var unknownCore = actual.some(function (duty) { return duty.hasUnknownCoreDuration; });
+          var unknownGrade12 = actual.some(function (duty) { return duty.hasUnknownGrade12Duration; });
+          var unknown = unknownCore || unknownGrade12;
+          var coreMinutes = actual.reduce(function (sum,duty) { return sum + (duty.coreMinutes || 0); },0);
+          var grade12Minutes = actual.reduce(function (sum,duty) { return sum + (duty.grade12Minutes || 0); },0);
+          var coreTotal = unknownCore ? 'غير مكتمل' : reportDuration(coreMinutes);
+          var hasGrade12Duty = actual.some(function (duty) {
+            return duty.entries.some(function (entry) { return entry.stageId === 'grade12'; });
+          });
+          var grade12Mark = hasGrade12Duty ? '✓' : 'X';
+          var equivalentTotal = unknown ? 'غير مكتمل' : reportDuration(coreMinutes + grade12Minutes);
           return '<tr><td class="oh-index">' + (model.roster.indexOf(teacher)+1) +
             '</td><td class="oh-teacher"><strong class="oh-teacher-name">' + esc(teacher.name) +
             '</strong><small class="oh-specialty">' + esc(teacher.specialty || teacherSpecialty(teacher)) +
             '</small></td>' + cells +
             '<td class="oh-days">' + actual.length + '</td>' +
-            '<td class="oh-total">' + esc(total) + '</td></tr>';
+            '<td class="oh-core-total">' + esc(coreTotal) + '</td>' +
+            '<td class="oh-grade12-total"><span class="oh-grade12-mark ' + (hasGrade12Duty ? 'is-yes' : 'is-no') +
+            '" aria-label="' + (hasGrade12Duty ? 'يراقب الثاني عشر' : 'لا يراقب الثاني عشر') + '">' + grade12Mark + '</span></td>' +
+            '<td class="oh-total">' + esc(equivalentTotal) + '</td></tr>';
         }).join('');
 
         var range = model.dates.length
@@ -975,7 +1050,9 @@
           'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())
         ) + '<table class="oh-table"><thead><tr><th class="oh-index-head">م</th><th class="oh-teacher-head">اسم المعلم</th>' +
           headers + '<th class="oh-days-head">أيام المراقبة (تواريخ فريدة)</th>' +
-          '<th class="oh-total-head">إجمالي ساعات المراقبة لجميع الصفوف</th></tr></thead><tbody>' +
+          '<th class="oh-core-head">ساعات المراقبة (9–11)</th>' +
+          '<th class="oh-grade12-head">مراقبة الثاني عشر</th>' +
+          '<th class="oh-total-head">إجمالي الساعات</th></tr></thead><tbody>' +
           rows + '</tbody></table><div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
           '<div>رئيس لجنة الكنترول: ........................................</div>' +
           '<div>اعتماد مدير المدرسة: ........................................</div></div></section>';
@@ -1171,7 +1248,11 @@
       '#'+ROOT_ID+' .oh-table .oh-teacher-head,#'+ROOT_ID+' .oh-table .oh-teacher{width:44mm;text-align:right;font-size:9pt;overflow-wrap:anywhere;font-weight:700;}',
       '#'+ROOT_ID+' .oh-teacher-name{display:block;font-size:9pt;line-height:1.2;}#'+ROOT_ID+' .oh-specialty{display:block;margin-top:.7mm;font-size:7.5pt;font-weight:500;line-height:1.15;color:#333;}',
       '#'+ROOT_ID+' .oh-table .oh-days-head,#'+ROOT_ID+' .oh-table .oh-days{width:13mm;font-weight:700;}',
-      '#'+ROOT_ID+' .oh-table .oh-total-head,#'+ROOT_ID+' .oh-table .oh-total{width:28mm;font-weight:800;background:#e2e8f0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-table .oh-core-head,#'+ROOT_ID+' .oh-table .oh-core-total{width:19mm;font-weight:700;background:#edf2f7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-table .oh-grade12-head,#'+ROOT_ID+' .oh-table .oh-grade12-total{width:15mm;font-weight:700;background:#f7f0df!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-grade12-mark{display:inline-flex;align-items:center;justify-content:center;min-width:8mm;min-height:8mm;font-size:19pt;font-weight:900;line-height:1;border:1.2pt solid currentColor;border-radius:1.5mm;}#'+ROOT_ID+' .oh-grade12-mark.is-yes{color:#087443;}#'+ROOT_ID+' .oh-grade12-mark.is-no{color:#b42318;}',
+      '#'+ROOT_ID+' .oh-duty-entry{display:block;line-height:1.12;margin:.4mm 0;}#'+ROOT_ID+' .oh-duty-entry strong{display:block;font-size:9pt;border-bottom:.5pt dashed #555;padding-bottom:.4mm;}#'+ROOT_ID+' .oh-duty-entry small{display:block;font-size:8.5pt;padding-top:.5mm;}',
+      '#'+ROOT_ID+' .oh-table .oh-total-head,#'+ROOT_ID+' .oh-table .oh-total{width:19mm;font-weight:800;background:#e2e8f0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-table .oh-day-head span,#'+ROOT_ID+' .oh-table .oh-day-head bdi{display:block;font-size:7.7pt;}',
       '#'+ROOT_ID+' .oh-table tbody tr{height:11mm;}','#'+ROOT_ID+' .oh-table thead th{background:#dce6ef!important;}','#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-duty{display:block;line-height:1.12;margin:.3mm 0;}#'+ROOT_ID+' .oh-duty strong{display:block;font-size:9pt;border-bottom:.5pt dashed #555;padding-bottom:.4mm;}#'+ROOT_ID+' .oh-duty small{display:block;font-size:8.5pt;padding-top:.5mm;}',
@@ -1198,6 +1279,10 @@
       '#'+ROOT_ID+' .cr-approvals{display:flex;justify-content:space-between;gap:2mm;margin-top:4mm;padding:3mm 1mm;border:1px solid #111;font-size:8pt;font-weight:700;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .cr-footer{margin-top:2mm;padding-top:1mm;border-top:.5pt solid #555;text-align:center;font-size:7pt;}',
       '#'+ROOT_ID+' .summary-page{direction:rtl;width:100%;}',
+      '#'+ROOT_ID+' .release-page{direction:rtl;width:100%;}',
+      '#'+ROOT_ID+' .release-table th,#'+ROOT_ID+' .release-table td{font-size:11pt;padding:3mm 2mm;border:1px solid #000;}',
+      '#'+ROOT_ID+' .release-table th{background:#e8edf2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .release-table tbody tr{break-inside:avoid;page-break-inside:avoid;height:12mm;}',
       '#'+ROOT_ID+' .summary-range{text-align:center;font-size:9pt;font-weight:700;margin:1mm 0 2mm;}',
       '#'+ROOT_ID+' .summary-table{table-layout:fixed;width:100%;}',
       '#'+ROOT_ID+' .summary-table th,#'+ROOT_ID+' .summary-table td{border:1px solid #000;padding:1.5mm 1mm;font-size:10.5pt;vertical-align:middle;}',
@@ -1301,7 +1386,7 @@
     var dates = printDatesFromControls();
     var status = document.getElementById('official-print-date-status');
     if (status) status.textContent = dates.length
-      ? 'سيُطبّق هذا النطاق على المستندات الخمسة: ' + printDateRangeLabel(dates)
+      ? 'سيُطبّق هذا النطاق على المستندات الرسمية: ' + printDateRangeLabel(dates)
       : 'اختر تاريخاً صحيحاً أو نطاقاً يحتوي أيام اختبارات مسجلة.';
   }
   function paperIsLandscape(kind) {
@@ -1324,7 +1409,8 @@
       signature: 'كشف التوقيع على المراقبة',
       hours: 'كشف رصد ساعات المراقبة الفعلية للمعلمين',
       comprehensive: 'الكشف الشامل للجان والمراقبين (9–12)',
-      summary: 'ملخص جدول الاختبارات واللجان'
+      summary: 'ملخص جدول الاختبارات واللجان',
+      release: 'كشف تفريغ المواد للتصحيح'
     })[kind] || 'مستند الاختبارات';
   }
 
@@ -1344,6 +1430,7 @@
     else if (kind === 'summary') html = summaryHtml(dates);
     else if (kind === 'signature') html = signatureHtml(dates);
     else if (kind === 'comprehensive') html = comprehensiveReportHtml(dates);
+    else if (kind === 'release') html = releaseHtml(dates);
     if (!html) {
       notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.');
       return false;
@@ -1363,13 +1450,13 @@
     dialog.style.cssText = 'position:fixed;inset:0;z-index:20000;background:rgba(15,23,42,.88);display:flex;flex-direction:column;padding:12px;gap:8px;';
     var toolbar = document.createElement('div');
     toolbar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#fff;font:700 14px Arial,sans-serif;';
-    toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'كشف توزيع المراقبين ومراقبي الدور',signature:'كشف التوقيع على المراقبة',hours:'كشف رصد ساعات المراقبة الفعلية للمعلمين',comprehensive:'الكشف الشامل للجان والمراقبين (9–12)',summary:'ملخص جدول الاختبارات واللجان'}[kind] || 'المستند')) +
+    toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'كشف توزيع المراقبين ومراقبي الدور',signature:'كشف التوقيع على المراقبة',hours:'كشف رصد ساعات المراقبة الفعلية للمعلمين',comprehensive:'الكشف الشامل للجان والمراقبين (9–12)',summary:'ملخص جدول الاختبارات واللجان',release:'كشف تفريغ المواد للتصحيح'}[kind] || 'المستند')) +
       ' | ' + esc(printDateRangeLabel(dates)) + '</strong><span style="display:flex;gap:8px"><button type="button" data-preview-print style="border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;background:#fff;color:#111;font-weight:800">طباعة / حفظ PDF</button><button type="button" data-preview-close style="border:1px solid #94a3b8;border-radius:8px;padding:8px 14px;background:#334155;color:#fff;font-weight:800">إغلاق المعاينة</button></span>';
     var frame = document.createElement('iframe');
     frame.title = 'معاينة المستند الرسمي قبل الطباعة';
     frame.style.cssText = 'width:100%;flex:1;min-height:0;border:0;border-radius:8px;background:#d1d5db;';
     var pageRules = '@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
-    var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#d1d5db!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .cr-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;padding:9mm!important;margin:10px auto!important;background:#fff!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;overflow:visible!important;}}';
+    var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#d1d5db!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;padding:9mm!important;margin:10px auto!important;background:#fff!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;overflow:visible!important;}}';
     frame.srcdoc = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" dir="rtl">'+html+'</main></body></html>';
     toolbar.querySelector('[data-preview-close]').addEventListener('click',function(){dialog.remove();});
     toolbar.querySelector('[data-preview-print]').addEventListener('click',function(){
@@ -1566,7 +1653,7 @@
       section.className = 'rounded-2xl border border-slate-300 bg-white p-4 space-y-3';
       section.innerHTML =
         '<div><h3 class="text-sm font-black text-slate-900">المستندات الرسمية للاختبارات النهائية</h3>' +
-        '<p class="mt-1 text-xs text-slate-600">خمسة مستندات تشغيلية مستقلة، إضافة إلى كشف شامل مستقل للجان والمراقبين (9–12)، وجميعها مرتبطة ببيانات الكنترول المحفوظة.</p></div>' +
+        '<p class="mt-1 text-xs text-slate-600">سبعة مستندات رسمية مستقلة، وجميعها مرتبطة ببيانات الكنترول المحفوظة وقرارات المدير.</p></div>' +
         '<div class="rounded-xl border border-slate-300 bg-slate-50 p-3 space-y-2">' +
           '<strong class="block text-sm text-slate-900">نطاق التاريخ — يطبق على جميع المستندات الرسمية</strong>' +
           '<select id="official-print-date-mode" class="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">' +
@@ -1588,6 +1675,7 @@
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">4. كشف رصد ساعات المراقبة الفعلية للمعلمين</strong><small>اللجان الفعلية ومددها بالدقائق ومجموع الوقت لكل معلم.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="hours" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="hours" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">5. الكشف الشامل للجان والمراقبين (9–12)</strong><small>كشف رسمي متعدد الصفحات، يعرض اللجان والصفوف والمواد والأوقات وأسماء المراقبين والتوقيع، ويُبقي الثاني عشر في قسم مستقل.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="comprehensive" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="comprehensive" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">6. ملخص جدول الاختبارات واللجان حسب الصفوف والفترات</strong><small>كل صف ومادته وفترته وتوقيته واللجان التي تختبر فعلياً.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="summary" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="summary" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
+          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">7. كشف تفريغ المواد للتصحيح</strong><small>كل مادة وصف وتاريخ اختبار وقرار التفريغ أو عدم التفريغ وتاريخ التفريغ الذي اعتمده المدير.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="release" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="release" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
         '</div>' +
         '<section class="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">' +
           '<strong class="block text-sm text-amber-950">طباعة الصف الثاني عشر — مستقل</strong>' +
@@ -1688,7 +1776,7 @@
     }
   }
   root.ExamOfficialPrintCenter = {
-    timetableModel:timetableModel, timetableHtml:timetableHtml, matrixModel:matrixModel,
+    timetableModel:timetableModel, timetableHtml:timetableHtml, releaseModel:releaseModel, releaseHtml:releaseHtml, matrixModel:matrixModel,
     matrixHtml:matrixHtml, signatureModel:signatureModel, signatureHtml:signatureHtml, comprehensiveReportHtml:comprehensiveReportHtml,
     hoursModel:hoursModel, hoursHtml:hoursHtml, summaryModel:summaryModel, summaryHtml:summaryHtml,
     printOfficial:printOfficial, previewOfficial:previewOfficial, refreshDateOptions:refreshDateOptions
