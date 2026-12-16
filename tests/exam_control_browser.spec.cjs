@@ -5054,8 +5054,8 @@ test("a teacher cannot receive two Grade 12 committees even when more than one i
     };
   });
   expect(result.ok).toBe(false);
-  expect(result.recipients).toEqual(["single-grade12-eligible"]);
-  expect(result.missing).toHaveLength(1);
+  expect(result.recipients).toEqual([]);
+  expect(result.missing).toHaveLength(2);
 });
 
 function buildInsufficientMonitorRosterPayload() {
