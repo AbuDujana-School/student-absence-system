@@ -563,7 +563,7 @@ assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDis
   'Distribution approval must always release its busy state when validation or cloud persistence throws');
 
 assert.match(html, /data-timeline-manage-committee/, 'The dashboard timeline must expose committee management to authorized managers');
-assert.match(html, /openCommitteeModal\(button\.dataset\.timelineManageCommittee, 'dashboard'\)/, 'Timeline management must open the dashboard-scoped committee editor');
+assert.match(html, /openCommitteeModal\(manageButton\.dataset\.timelineManageCommittee, 'dashboard'\)/, 'Timeline management must open the dashboard-scoped committee editor');
 assert.match(html, /openExamViewerCommittee\(viewButton\.dataset\.timelineOpenCommittee\)/, 'Timeline details must remain available in admin mode without making the viewer action editable');
 
 assert.match(html, /openCommitteeModal\(uid, 'dashboard'\)/, 'Only the Committee Dashboard entry point may enable manual override controls');
