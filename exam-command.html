@@ -2066,6 +2066,10 @@
         bestSpreadEligibleAudit: null, bestSpreadAudit: null,
         reliefSeatOptions: 0, reliefTeacherOptions: 0, reliefPlansEvaluated: 0,
         reliefPlansPassSpread: 0, reliefPlansPassCap: 0, reliefPlansPassBoth: 0,
+        reliefTeacherPoolEvaluations: 0, reliefBlockedIdentityOrOccupied: 0,
+        reliefBlockedSameDay: 0, reliefBlockedGrade12Day: 0,
+        reliefBlockedGrade9Nationality: 0, reliefBlockedCap: 0,
+        reliefEligibleBeforeCap: 0, bestReliefCapAudit: null,
         bestReliefAudit: null
       };
       const findSwap = (committee, preferredRecipient) => {
@@ -2215,23 +2219,56 @@
                 const reliefDuration = Math.max(0, Number(reliefCommittee.hours) || 0);
                 if (!reliefDuration || reliefDuration > replacementHours + 0.001) return;
                 const reliefTeachers = coreEligibleTeachersFor(reliefCommittee).filter(reliefTeacher => {
+                  swapDiagnostics.reliefTeacherPoolEvaluations++;
                   const reliefId = String(reliefTeacher.id);
                   if (!reliefId || reliefId === String(replacement.id) ||
                       reliefId === seat.teacherId ||
                       String(reliefSeat.committee.inv1?.id || '') === reliefId ||
-                      String(reliefSeat.committee.inv2?.id || '') === reliefId) return false;
-                  if (hasDutyOnDate(reliefId, reliefCommittee.date, reliefCommittee.uid) ||
-                      grade12DutyOnDate(reliefId, reliefCommittee.date)) return false;
+                      String(reliefSeat.committee.inv2?.id || '') === reliefId) {
+                    swapDiagnostics.reliefBlockedIdentityOrOccupied++;
+                    return false;
+                  }
+                  if (hasDutyOnDate(reliefId, reliefCommittee.date, reliefCommittee.uid)) {
+                    swapDiagnostics.reliefBlockedSameDay++;
+                    return false;
+                  }
+                  if (grade12DutyOnDate(reliefId, reliefCommittee.date)) {
+                    swapDiagnostics.reliefBlockedGrade12Day++;
+                    return false;
+                  }
                   if (String(reliefCommittee.stageId || '') === 'grade9' &&
-                      reliefTeacher.nat !== 'عماني') return false;
+                      reliefTeacher.nat !== 'عماني') {
+                    swapDiagnostics.reliefBlockedGrade9Nationality++;
+                    return false;
+                  }
                   const reliefHours = hours.get(reliefId) || 0;
                   // A chain may not create a new high-load backfill: the teacher
                   // receiving the relief seat stays below the lower of the
                   // original backfill and the Grade 12 recipient's protected cap.
-                  const eligibleRelief = reliefHours + reliefDuration <=
-                    Math.min(replacementHours, replacementCap) + 0.001;
-                  if (eligibleRelief) swapDiagnostics.reliefTeacherOptions++;
-                  return eligibleRelief;
+                  const reliefProjectedHours = reliefHours + reliefDuration;
+                  const reliefCap = Math.min(replacementHours, replacementCap);
+                  const reliefCapMargin = reliefCap - reliefProjectedHours;
+                  if (!swapDiagnostics.bestReliefCapAudit ||
+                      reliefCapMargin > swapDiagnostics.bestReliefCapAudit.capMargin) {
+                    swapDiagnostics.bestReliefCapAudit = {
+                      reliefTeacherId: reliefId,
+                      reliefSeatUid: String(reliefCommittee.uid),
+                      reliefTeacherHours: reliefHours,
+                      reliefDuration,
+                      reliefProjectedHours,
+                      replacementHours,
+                      replacementCap,
+                      reliefCap,
+                      capMargin: reliefCapMargin
+                    };
+                  }
+                  if (reliefCapMargin < -0.001) {
+                    swapDiagnostics.reliefBlockedCap++;
+                    return false;
+                  }
+                  swapDiagnostics.reliefEligibleBeforeCap++;
+                  swapDiagnostics.reliefTeacherOptions++;
+                  return true;
                 });
                 reliefTeachers.forEach(teacher => addCandidate({ seat: reliefSeat, teacher }));
               });
