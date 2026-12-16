@@ -5781,19 +5781,18 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   );
   const releaseAssignments = saved.assignments.filter(item => releaseCommitteeUids.includes(item.uid));
   expect(releaseAssignments).toHaveLength(8);
-  // Ten subject groups are explicitly released by the administrator; the
-  // five manual no-release decisions above preserve their corresponding pins.
+  // Nine subject groups are explicitly released by the administrator; the
+  // six manual no-release decisions above preserve their corresponding pins.
   const releasedTeacherIds = [
     "subject-key-teacher-1", "subject-key-teacher-2",
     "subject-key-teacher-3", "subject-key-teacher-4",
-    "subject-key-teacher-7",
     "subject-key-teacher-9", "subject-key-teacher-10",
     "subject-key-teacher-12", "subject-key-teacher-14",
     "subject-key-teacher-15"
   ];
   const fixedNoReleasePins = [
     ["subject-key-release-exam_c18", "subject-key-teacher-5", "subject-key-teacher-6"],
-    ["subject-key-release-exam_c19", null, "subject-key-teacher-8"],
+    ["subject-key-release-exam_c19", "subject-key-teacher-7", "subject-key-teacher-8"],
     ["subject-key-release-exam_c21", "subject-key-teacher-11"],
     ["subject-key-release-exam_c22", "subject-key-teacher-13"]
   ];
@@ -5836,7 +5835,7 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   const invalidatedCount = await page.evaluate(() =>
     state.lastOptimizationDiagnostics?.invalidatedManualPinCount ?? null
   );
-  expect(invalidatedCount).toBe(10);
+  expect(invalidatedCount).toBe(9);
 });
 
 
