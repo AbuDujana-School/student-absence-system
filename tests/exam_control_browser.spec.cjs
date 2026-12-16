@@ -643,8 +643,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
   expect(result.uniformMathSubjects.every(subject => subject === "الرياضيات المتقدمة")).toBe(true);
   expect(result.uniformMathSubjects).not.toContain("الرياضيات الأساسية المتقدمة");
-  expect(result.classes).toContain("11 أول");
-  expect(result.classes).toContain("11 ثاني");
+  expect(result.classes).toContain("11/1");
+  expect(result.classes).toContain("11/2");
   expect(result.timetableHasAdvanced).toBe(true);
   expect(result.timetableHasBasic).toBe(true);
   expect(result.timetableOmitsGrade12).toBe(true);
