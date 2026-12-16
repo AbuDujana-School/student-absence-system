@@ -2242,11 +2242,12 @@
                     return false;
                   }
                   const reliefHours = hours.get(reliefId) || 0;
-                  // A chain may not create a new high-load backfill: the teacher
-                  // receiving the relief seat stays below the lower of the
-                  // original backfill and the Grade 12 recipient's protected cap.
+                  // The relief teacher may rise above the original backfill's prior
+                  // hours, but must remain at or below the Grade 12 recipient's
+                  // protected cap. This allows safe compensation without
+                  // creating a new workload outlier.
                   const reliefProjectedHours = reliefHours + reliefDuration;
-                  const reliefCap = Math.min(replacementHours, replacementCap);
+                  const reliefCap = replacementCap;
                   const reliefCapMargin = reliefCap - reliefProjectedHours;
                   if (!swapDiagnostics.bestReliefCapAudit ||
                       reliefCapMargin > swapDiagnostics.bestReliefCapAudit.capMargin) {
