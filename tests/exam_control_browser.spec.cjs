@@ -11073,6 +11073,69 @@ test("Grade 12 paid-duration difference is the only allowed workload-spread incr
   expect(result.replacementDoesNotReachPriorRecipientLoad).toBe(true);
 });
 
+test("Grade 9 backfill never assigns the released seat to an expatriate teacher", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const high = {
+      id: "g9-backfill-high", name: "المعلم المستفيد", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9","grade12"], excludedDates: []
+    };
+    const expat = {
+      id: "g9-backfill-expat", name: "بديل وافد غير مسموح", nat: "وافد",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9"], excludedDates: []
+    };
+    const omani = {
+      id: "g9-backfill-omani", name: "البديل العماني المسموح", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9"], excludedDates: []
+    };
+    state.teachers = { omani: [high, omani], expat: [expat] };
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ];
+    state.examSchedule = [{
+      id: "g9-backfill-paid-exam", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اختبار عام",
+      subjKeys: ["اختبار عام"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.monitorCountByStageDate = { "grade12|2035/12/20": 1 };
+    state.monitorNationalityByStageDate = {};
+    const core = [{
+      uid: "g9-backfill-core-seat", stageId: "grade9", date: "2035/12/10",
+      hours: 2, start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: high, inv2: null
+    }];
+    const stats = [
+      { ...high, hours: 12, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
+      { ...expat, hours: 8, daysSet: new Set(), slots: [] },
+      { ...omani, hours: 10, daysSet: new Set(), slots: [] }
+    ];
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      core, getActiveCommittees().filter(isGrade12CommitteeRecord),
+      [high, expat, omani], {}, stats
+    );
+    return {
+      ok: plan.ok,
+      missing: plan.diagnostics.missingSeats,
+      replacementId: plan.diagnostics.swapDetails[0]?.replacementId || null,
+      replacementNat: plan.coreCommittees.find(item => item.uid === "g9-backfill-core-seat")?.inv1?.nat || null,
+      expatBlocked: plan.diagnostics.swapDiagnostics?.replacementEligibilityBlocked || 0
+    };
+  });
+  expect(result.ok, JSON.stringify(result)).toBe(true);
+  expect(result.missing).toEqual([]);
+  expect(result.replacementId).toBe("g9-backfill-omani");
+  expect(result.replacementNat).toBe("عماني");
+});
+
 test("valid manual Grade 12 pin is retained only through a valid core-seat replacement", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
