@@ -46,7 +46,7 @@ assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
 const stylesheetHref = './exam-command.css?v=20261216-floor-monitor-manual-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261216-correction-release-subject-scope-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261216-independent-floor-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261216-committee-overrides-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261216-independent-floor-2';
@@ -60,7 +60,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-independent-floor-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-correction-release-print-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-independent-floor-2';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -627,9 +627,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v255['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v256['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v146['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v147['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -903,7 +903,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v255['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v256['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -938,7 +938,7 @@ assert.ok(officialPrintCenter.includes('ساعات المراقبة (9–11)') &
   officialPrintCenter.includes('coreMinutes + grade12Minutes') &&
   officialPrintCenter.includes('return b.actualMinutes-a.actualMinutes') &&
   officialPrintCenter.includes('الفترة الثانية') && officialPrintCenter.includes('rowspan='),
-  'The workload report must show the new Grade 12 yes/no mark, readable per-duty durations and combined descending total while the schedule summary retains period two and merged day cells');
+  'The workload report must show core hours, a clear Grade 12 yes/no mark and combined total while retaining unique days and the schedule summary');
 assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
@@ -974,18 +974,39 @@ assert.ok(officialPrintCenter.includes('document.body.appendChild(modal)'),
 assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex','important')") &&
   officialPrintCenter.includes("modal.style.removeProperty('display')"),
   'Viewer mode must override its body-child display lockdown and reset the override on close/print');
-assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)') &&
-  html.includes('const targetHours = targetValues[q3Index] || 0') &&
-  html.includes('const projected = baseHours + Math.max(0, Number(committee.hours) || 0)') &&
-  html.includes('const distance = Math.abs(projected - targetHours)') &&
-  html.includes('assignedTeacherIds.has(id)') &&
-  html.includes('coreByDate.get(date)?.has(id)') &&
-  !html.includes('floorMonitorConflictForBalance(teacher, committee)') &&
-  html.includes('Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan })') &&
+assert.ok(
+  html.includes('function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)') &&
+  html.includes('const findSwap = (committee, preferredRecipient) =>') &&
+  html.includes('const reserveSeat = (grade12Committee, grade12Role, recipient, seat, replacement,') &&
+  html.includes('addDelta(recipient.id, -coreDuration + grade12Duration)') &&
+  html.includes('const replacementCap = Math.min(recipientHours, recipientProjectedHours)') &&
+  html.includes('replacementProjectedHours <= recipientCap + 0.001') &&
+  html.includes('const findReliefChains = (replacement, incomingDuration, replacementCap,') &&
+  html.includes('number of levels is not hard-coded to one or two') &&
+  html.includes('const finalUpperEnvelope = Math.max(baselineMaximum, recipientProjectedHours)') &&
+  html.includes('const withinGlobalEnvelope = projected.every(value =>') &&
+  html.includes('reliefChain: reliefChain.map(edge =>') &&
+  html.includes('allGrade12DutiesReplaceCoreSeats: completedSwapCount === recipients.length') &&
+  html.includes('assignedGrade12Ids.has(seat.teacherId)') &&
+  html.includes('ConstraintValidator.isSubjectConflict(teacher, committee)') &&
+  html.includes('ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)') &&
+  html.includes('const hasActiveFloorMonitorDutyOnDate = (teacherId, date) =>') &&
+  html.includes('!hasActiveFloorMonitorDutyOnDate(teacher.id, committee.date)') &&
+  html.includes('b.priority - a.priority') &&
+  html.includes('a.replacementMeanDistance - b.replacementMeanDistance') &&
+  html.includes('availableSwapCount: candidates.length') &&
+  html.includes('fewest valid swaps first') &&
+  html.includes('swap.availableSwapCount < bestSwap.availableSwapCount') &&
+  html.includes('rejectedReplacementWouldOutrankRecipient: 0') &&
   html.includes('buildGrade12RebalancePlan()') &&
+  html.includes('...(plan.coreCommittees || [])') &&
   html.includes('persistDutyEditAtomically(snapshot)') &&
-  !html.includes('isTeacherPinnedAsStandbyOnDate'),
-  'Grade 12 paid allocation must balance lower core workloads toward the upper-quartile target, use the shared roster and retain day, subject, floor-monitor and atomic-save safeguards');
+  !html.includes('const secondReliefCap = Math.max(replacementCap, recipientProjectedHours)') &&
+  !html.includes('if (!passesSpread)') &&
+  !html.includes('targetHours[q3Index]') &&
+  !html.includes('Q3 paid-duty balancing'),
+  'Grade 12 must use an arbitrary-depth relief chain within a global fairness envelope, keep each donor under the protected cap, enforce grade/day/subject constraints, and preserve atomic save safeguards'
+);
 assert.ok(officialPrintCenter.includes('var dutyList = model.floorMonitors.length') &&
   officialPrintCenter.includes("var floorRows = model.floorMonitors.map"),
   'The daily signature sheet must add a floor-monitor table only when saved floor-monitor assignments exist');
