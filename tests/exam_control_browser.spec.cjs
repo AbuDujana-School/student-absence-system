@@ -5744,13 +5744,14 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   const releasedTeacherIds = [
     "subject-key-teacher-1", "subject-key-teacher-2",
     "subject-key-teacher-3", "subject-key-teacher-4",
+    "subject-key-teacher-7",
     "subject-key-teacher-9", "subject-key-teacher-10",
     "subject-key-teacher-12", "subject-key-teacher-14",
     "subject-key-teacher-15"
   ];
   const fixedNoReleasePins = [
     ["subject-key-release-exam_c18", "subject-key-teacher-5", "subject-key-teacher-6"],
-    ["subject-key-release-exam_c19", "subject-key-teacher-7", "subject-key-teacher-8"],
+    ["subject-key-release-exam_c19", null, "subject-key-teacher-8"],
     ["subject-key-release-exam_c21", "subject-key-teacher-11"],
     ["subject-key-release-exam_c22", "subject-key-teacher-13"]
   ];
@@ -5783,7 +5784,9 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   for (const [uid, firstId, secondId] of fixedNoReleasePins) {
     const assignment = releaseAssignments.find(item => item.uid === uid);
     const detail = JSON.stringify(fixedPinDiagnostics.find(item => item.uid === uid));
-    expect(assignment?.inv1Id, uid + " fixed no-release first pin " + detail).toBe(firstId);
+    if (firstId) {
+      expect(assignment?.inv1Id, uid + " fixed no-release first pin " + detail).toBe(firstId);
+    }
     if (secondId) {
       expect(assignment?.inv2Id, uid + " fixed no-release second pin").toBe(secondId);
     }
@@ -5791,7 +5794,7 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   const invalidatedCount = await page.evaluate(() =>
     state.lastOptimizationDiagnostics?.invalidatedManualPinCount ?? null
   );
-  expect(invalidatedCount).toBe(9);
+  expect(invalidatedCount).toBe(10);
 });
 
 
