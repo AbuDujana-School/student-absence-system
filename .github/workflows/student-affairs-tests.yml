@@ -967,22 +967,15 @@ jobs:
         run: deno check supabase/functions/student-affairs/index.ts
 
   app-sync-revision-manifest-integration:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: app_sync_test
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d app_sync_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Start isolated PostgreSQL 16 on the runner
+        run: |
+          sudo service postgresql start
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres WITH PASSWORD 'postgres';"
+          sudo -u postgres env -u PGHOST -u PGPORT -u PGUSER -u PGPASSWORD -u PGDATABASE createdb app_sync_test
+          pg_isready -h 127.0.0.1 -p 5432 -U postgres -d app_sync_test
       - name: Prepare isolated database roles and school tables
         run: |
           psql "postgres://postgres:postgres@localhost:5432/app_sync_test" -v ON_ERROR_STOP=1 <<'SQL'
