@@ -4935,6 +4935,64 @@ test("Grade 12 replaces one comparable 9-11 committee and counts both assignment
 });
 
 
+test("Grade 12 replacement excludes a high-workload teacher assigned as floor monitor", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const high = {
+      id: "floor-blocked-high", name: "معلم مرتفع النصاب ومراقب دور",
+      nat: "عماني", subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9","grade10","grade11","grade12"], excludedDates: []
+    };
+    const replacement = {
+      id: "floor-test-replacement", name: "بديل اللجنة",
+      nat: "وافد", subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9","grade10","grade11"], excludedDates: []
+    };
+    state.teachers = { omani: [high], expat: [replacement] };
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ];
+    state.lockedCommittees = {};
+    state.floorMonitorAssignments = [{
+      teacherId: high.id, date: "2036/01/02", periodId: "1"
+    }];
+    state.monitorCountByStageDate = { "grade12|2036/01/02": 1 };
+    state.monitorNationalityByStageDate = {};
+    const core = [{
+      uid: "floor-test-core", stageId: "grade9", grade: "تاسع",
+      date: "2036/01/01", start: "08:00", end: "10:30",
+      startMin: 480, endMin: 630, hours: 2.5, periodId: "1",
+      subject: "اختبار عام", subjKeys: ["اختبار عام"],
+      inv1: { ...high }, inv2: null
+    }];
+    const paid = [{
+      uid: "floor-test-grade12", stageId: "grade12", grade: "ثاني عشر",
+      date: "2036/01/02", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, periodId: "1",
+      subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"],
+      inv1: null, inv2: null
+    }];
+    const stats = [
+      { ...high, hours: 12.5, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
+      { ...replacement, hours: 6, daysSet: new Set(["2035/12/11"]), slots: [] }
+    ];
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      core, paid, [high, replacement], {}, stats
+    );
+    return {
+      ok: plan.ok,
+      coreTeacher: plan.coreCommittees[0]?.inv1?.id,
+      missing: plan.diagnostics.missingSeats
+    };
+  });
+  expect(result.ok).toBe(false);
+  expect(result.coreTeacher).toBe("floor-blocked-high");
+  expect(result.missing).toHaveLength(1);
+});
+
+
 test("a teacher cannot receive two Grade 12 committees even when more than one is scheduled", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
