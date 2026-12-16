@@ -8861,10 +8861,17 @@ test("fresh allocation ignores stale manual pins for teachers removed from the l
       error: allocation.error || null,
       firstId: proposed?.inv1?.id || null,
       secondId: proposed?.inv2?.id || null,
-      liveRosterIds: roster.map(teacher => teacher.id)
+      liveRosterIds: roster.map(teacher => teacher.id),
+      invalidatedManualPinCount: allocation.optimizationDiagnostics?.invalidatedManualPinCount,
+      invalidatedManualPins: allocation.optimizationDiagnostics?.invalidatedManualPins || []
     };
   });
   expect(result.ok, result.error || "A removed teacher's old manual pin must not block allocation").toBe(true);
+  expect(result.invalidatedManualPinCount).toBe(2);
+  expect(result.invalidatedManualPins.map(item => item.reason)).toEqual([
+    "teacher_not_in_current_roster",
+    "teacher_not_in_current_roster"
+  ]);
   expect(result.firstId).toBeTruthy();
   expect(result.firstId).not.toBe("teacher-removed-from-directory");
   expect(result.secondId).not.toBe("another-removed-teacher");
