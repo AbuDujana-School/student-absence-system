@@ -2047,7 +2047,10 @@
         spreadEligibleCandidates: 0, replacementLowerCandidates: 0,
         replacementCapEligibleCandidates: 0, passesSpreadAndReplacementCap: 0,
         failsBothSpreadAndReplacementCap: 0,
-        bestSpreadEligibleAudit: null, bestSpreadAudit: null
+        bestSpreadEligibleAudit: null, bestSpreadAudit: null,
+        reliefSeatOptions: 0, reliefTeacherOptions: 0, reliefPlansEvaluated: 0,
+        reliefPlansPassSpread: 0, reliefPlansPassCap: 0, reliefPlansPassBoth: 0,
+        bestReliefAudit: null
       };
       const findSwap = (committee, preferredRecipient) => {
         swapDiagnostics.attempts++;
@@ -2122,6 +2125,37 @@
                 ? projected.reduce((sum, value) => sum + value, 0) / projected.length : 0;
               const projectedVariance = projected.reduce((sum, value) =>
                 sum + Math.pow(value - projectedMean, 2), 0);
+              if (relief) {
+                swapDiagnostics.reliefPlansEvaluated++;
+                const paidDurationDelta = committeeDuration - coreDuration;
+                const allowedPaidDurationIncrease = Math.abs(paidDurationDelta);
+                const spreadIncrease = projectedSpread - beforeSpread;
+                const replacementCapMargin = replacementCap - replacementProjectedHours;
+                const passesReliefSpread = spreadIncrease <= allowedPaidDurationIncrease + 0.001;
+                const passesReliefCap = replacementCapMargin >= -0.001;
+                if (passesReliefSpread) swapDiagnostics.reliefPlansPassSpread++;
+                if (passesReliefCap) swapDiagnostics.reliefPlansPassCap++;
+                if (passesReliefSpread && passesReliefCap) swapDiagnostics.reliefPlansPassBoth++;
+                if (!swapDiagnostics.bestReliefAudit ||
+                    replacementCapMargin > swapDiagnostics.bestReliefAudit.replacementCapMargin ||
+                    (replacementCapMargin === swapDiagnostics.bestReliefAudit.replacementCapMargin &&
+                      spreadIncrease < swapDiagnostics.bestReliefAudit.spreadIncrease)) {
+                  swapDiagnostics.bestReliefAudit = {
+                    recipientId: String(recipient.id),
+                    replacementId: String(replacement.id),
+                    reliefTeacherId: String(relief.teacher.id),
+                    reliefSeatUid: String(relief.seat.committee.uid),
+                    reliefHours: reliefDuration,
+                    recipientHours, recipientProjectedHours,
+                    replacementHours, replacementProjectedHours, replacementCap,
+                    replacementCapMargin, reliefTeacherHoursBefore: hours.get(String(relief.teacher.id)) || 0,
+                    reliefTeacherProjectedHours: reliefTeacherIndex >= 0
+                      ? projected[reliefTeacherIndex] : null,
+                    beforeSpread, projectedSpread, spreadIncrease,
+                    allowedPaidDurationIncrease, passesReliefSpread, passesReliefCap
+                  };
+                }
+              }
               candidates.push({
                 recipient, seat, replacement, durationGap, projectedSpread, projectedVariance,
                 recipientHours, replacementHours, replacementProjectedHours,
@@ -2141,6 +2175,7 @@
             // take the released seat. Both transfers are evaluated together.
             if (replacementHours + coreDuration > replacementCap + 0.001) {
               replacementCoreSeats.forEach(reliefSeat => {
+                swapDiagnostics.reliefSeatOptions++;
                 const reliefCommittee = reliefSeat.committee;
                 const reliefDuration = Math.max(0, Number(reliefCommittee.hours) || 0);
                 if (!reliefDuration || reliefDuration > replacementHours + 0.001) return;
@@ -2159,8 +2194,10 @@
                   // A chain may not create a new high-load backfill: the teacher
                   // receiving the relief seat stays below the lower of the
                   // original backfill and the Grade 12 recipient's protected cap.
-                  return reliefHours + reliefDuration <=
+                  const eligibleRelief = reliefHours + reliefDuration <=
                     Math.min(replacementHours, replacementCap) + 0.001;
+                  if (eligibleRelief) swapDiagnostics.reliefTeacherOptions++;
+                  return eligibleRelief;
                 });
                 reliefTeachers.forEach(teacher => addCandidate({ seat: reliefSeat, teacher }));
               });
