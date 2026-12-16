@@ -45,7 +45,7 @@ assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
 const stylesheetHref = './exam-command.css?v=20261216-grade12-palette-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261216-stage-scope-hours-2';
+const rulesScriptHref = './exam-command-rules.js?v=20261216-release-department-map-3';
 const viewerScriptHref = './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261215-floor-monitor-2';
 const allocationScriptHref = './exam-command-allocation.js?v=20261216-fairness-yield-1';
@@ -57,8 +57,8 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261216-s
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12-single-duty-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-stage-scope-hours-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-floor-monitor-3';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-floor-monitor-print-only-3';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-signature-subject-groups-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
