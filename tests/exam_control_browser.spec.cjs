@@ -247,10 +247,11 @@ async function openExam(page, options = {}) {
         teachers: { omani: [], expat: [] },
         assignments: null,
         lockedCommittees: {},
-            distributionDirty: false,
+        distributionDirty: false,
         distributionVersion: 0,
         lastDistributedAt: null
       };
+      delete cloudPayload.standbyManualByPeriod;
       cloudRevision = Math.max(cloudRevision + 1, 5);
       return jsonResponse(route, 200, {
         ok: true,
@@ -1383,7 +1384,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     refreshExamDistributionManager();
   }, seeded.spare.id);
   await expect(page.locator("#edm-floor-monitor-orphans-global"))
-    .toContainText("مراجعة تكليفات مراقب الدور غير المرتبطة بجدول نشط");
+    .toContainText("مراجعة سجلات مراقب الدور التي تحتاج إجراءً");
   await expect(page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan").first())
     .toContainText("التاريخ: 20/12");
   await expect(page.locator("#edm-floor-monitor-orphans-global"))
@@ -2471,15 +2472,15 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
       }];
     })
   ));
-  expect(stageCardAccents.grade9.stripe).toContain("rgb(13, 148, 136)");
-  expect(stageCardAccents.grade10.stripe).toContain("rgb(37, 99, 235)");
-  expect(stageCardAccents.grade11.stripe).toContain("rgb(124, 58, 237)");
-  expect(stageCardAccents.grade9.badgeColor).toBe("rgb(13, 148, 136)");
-  expect(stageCardAccents.grade10.badgeColor).toBe("rgb(37, 99, 235)");
-  expect(stageCardAccents.grade11.badgeColor).toBe("rgb(124, 58, 237)");
+  expect(stageCardAccents.grade9.stripe).toContain("rgb(29, 78, 216)");
+  expect(stageCardAccents.grade10.stripe).toContain("rgb(5, 150, 105)");
+  expect(stageCardAccents.grade11.stripe).toContain("rgb(180, 83, 9)");
+  expect(stageCardAccents.grade9.badgeColor).toBe("rgb(30, 64, 175)");
+  expect(stageCardAccents.grade10.badgeColor).toBe("rgb(4, 120, 87)");
+  expect(stageCardAccents.grade11.badgeColor).toBe("rgb(146, 64, 14)");
   expect(stageCardAccents.grade9.badgeBackground).toBe("rgb(204, 251, 241)");
   expect(stageCardAccents.grade10.badgeBackground).toBe("rgb(219, 234, 254)");
-  expect(stageCardAccents.grade11.badgeBackground).toBe("rgb(237, 233, 254)");
+  expect(stageCardAccents.grade11.badgeBackground).toBe("rgb(254, 243, 199)");
   const desktopWidth = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth
@@ -4016,7 +4017,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("if (aft && ta.afternoonCount !== tb.afternoonCount) return ta.afternoonCount - tb.afternoonCount;");
   expect(code).toContain("if (gapA !== gapB) return gapB - gapA;");
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
-  expect(code).toContain("const assignedIds = assignedByDate.get(group.date) || new Set();");
+  expect(code).toContain("const usedTeacherDates = new Set();");
   expect(code).toContain("!assignedIds.has(String(t.id))");
   expect(code).toContain("group.stageIds.find(id => teacherServesReleaseStage(t,id))");
   expect(allocation).not.toContain("standby");
@@ -5138,7 +5139,7 @@ test("science, social studies, mathematics and life-skills teachers are blocked 
 
   const dayCard = page.locator("#daily-summary-list > div").filter({ hasText: "الأحد" });
   await expect(dayCard).toHaveCount(1);
-  await expect(dayCard).toContainText("مراقبو الدور: يدوي");
+  await expect(dayCard).toContainText("مراقبو الدور (تعيين يدوي):");
 });
 
 
@@ -6264,7 +6265,7 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   await page.locator("#btn-schedule-save").click();
 
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 }).toBeGreaterThan(0);
-  await expect(page.locator("#schedule-save-status")).toContainText("نُقل التاريخ والمراقبون كما هم");
+  await expect(page.locator("#schedule-save-status")).toContainText("تم نقل الاختبار ومراقبيه معاً دون إعادة التوزيع الآلي.");
   const after = await page.evaluate(() => ({
     schedule: state.examSchedule.map(item => ({
       id: item.id, date: item.date, subject: item.subject, hours: item.hours,
@@ -7118,7 +7119,7 @@ test("Grade 12 monitor replacement accepts eligible Grade 12 staff but preserves
   });
 
   expect(result.available).toEqual([]);
-  expect(result.alreadyPaid).toContain("استنفد المعلم تكليف الصف الثاني عشر الوحيد.");
+  expect(result.alreadyPaid).toContain("لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.");
   expect(result.eligibleIds).toContain("g12-available");
   expect(result.eligibleIds).not.toContain("g12-already-paid");
   expect(result.coreMonitoringAllowed).toBe(true);
@@ -7172,7 +7173,7 @@ test("monitor replacement uses all live eligible teachers from the school direct
   ).at(-1).payload;
   expect(saved.assignments.find(item => item.uid === "duty-day-one_c1").inv1Id).not.toBe(outgoingId);
   expect(saved).not.toHaveProperty("standbyManualByPeriod");
-  expect(saved.floorMonitorAssignments || []).toEqual([]);
+  expect(saved.floorMonitorAssignments || []).toEqual(before.floorMonitorAssignments || []);
 });
 
 test("failed cloud replacement restores the old assignments and confirms a cloud rollback", async ({ page }) => {
@@ -7230,6 +7231,7 @@ test("failed cloud replacement restores the old assignments and confirms a cloud
     })),
     locks: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
     pins: JSON.parse(JSON.stringify(state.standbyManualByPeriod || {})),
+    floorAssignments: JSON.parse(JSON.stringify(state.floorMonitorAssignments || [])),
     audit: JSON.parse(JSON.stringify(state.auditLog || [])),
     cache: JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null")
   }));
@@ -8033,7 +8035,7 @@ test("legacy v5 backup import preserves current assignments and distribution tim
 });
 
 test("schema v7 backup preserves orphaned floor-monitor records beside one active duty", async ({ page }) => {
-  await openExam(page, { role: "admin" });
+  await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const backup = await page.evaluate(() => {
@@ -8101,7 +8103,7 @@ test("schema v7 backup preserves orphaned floor-monitor records beside one activ
 });
 
 test("legacy floor-monitor migration preserves the active same-day pin beside an orphaned pin", async ({ page }) => {
-  await openExam(page, { role: "admin" });
+  await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const backup = await page.evaluate(() => {
@@ -8541,7 +8543,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v124'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v241'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
