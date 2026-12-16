@@ -447,7 +447,39 @@
         a.name.localeCompare(b.name,'ar') ||
         Number(a.order || 0)-Number(b.order || 0);
     });
-    return {roster:roster,dates:dates,duties:duties,records:records,doublePeriodDates:doublePeriodDates,doublePeriodStageDates:doublePeriodStageDates};
+    // Derive correction days from the exact, approved grading-release decisions
+    // used by the control panel; do not infer them from rest days or absences.
+    var releasePlan = null;
+    try {
+      if (typeof ConstraintValidator !== 'undefined' &&
+          typeof ConstraintValidator.buildReleaseMap === 'function') {
+        releasePlan = ConstraintValidator.buildReleaseMap(records, roster.map(function(person) {
+          return person.source || person;
+        }), { skipRecommendationOptimization:true });
+      }
+    } catch (_) { releasePlan = null; }
+    var releaseMap = releasePlan && releasePlan.releaseMap || {};
+    function hasCorrectionRelease(teacher, date, stage) {
+      var source = teacher && (teacher.source || teacher);
+      var tokens = releaseMap[date];
+      if (!source || !tokens || !(tokens instanceof Set) ||
+          typeof getTeacherGradingReleaseGroupId !== 'function' ||
+          typeof getTeacherGradingReleaseSubjectKeys !== 'function') return false;
+      var groupId = getTeacherGradingReleaseGroupId(source);
+      if (!groupId) return false;
+      var keys = getTeacherGradingReleaseSubjectKeys(source).map(function(value) {
+        return typeof normalizeTeacherExamSubject === 'function'
+          ? normalizeTeacherExamSubject(value) : String(value || '');
+      });
+      var prefix = '__release__:' + groupId + '|' + stage + '|';
+      return Array.from(tokens).some(function(token) {
+        var value = String(token);
+        return value.indexOf(prefix) === 0 && keys.includes(value.slice(prefix.length));
+      });
+    }
+    return {roster:roster,dates:dates,duties:duties,records:records,
+      releaseMap:releaseMap,hasCorrectionRelease:hasCorrectionRelease,
+      doublePeriodDates:doublePeriodDates,doublePeriodStageDates:doublePeriodStageDates};
   }
 
   function matrixHtml(dateFilter) {
@@ -485,7 +517,12 @@
         }).join('');
         function gradeCell(duty,stage) {
           var items = (duty && duty.assignments || []).filter(function(item){return item.stageId===stage;});
-          if (!items.length) return '<td class="om-day-cell om-empty-grade"><span class="om-empty-cell"></span></td>';
+          if (!items.length) {
+            if (duty && duty.teacher && model.hasCorrectionRelease(duty.teacher, duty.date, stage)) {
+              return '<td class="om-day-cell om-correction-cell"><strong>تصحيح</strong></td>';
+            }
+            return '<td class="om-day-cell om-empty-grade"><span class="om-empty-cell"></span></td>';
+          }
           var html = items.map(function(item) {
             // Ordinary single-period duty is shown by the shaded cell only.
             var mark = item.periodMark === 'x1' ? 'x<sub>1</sub>' :
@@ -498,6 +535,8 @@
         var rows = teacherPage.map(function(teacher) {
           var cells = datePage.map(function(date) {
             var duty = model.duties.get(personKey(teacher)+'|'+date) || {assignments:[],floorMonitor:false};
+            duty.teacher = teacher;
+            duty.date = date;
             var floor = duty.floorMonitor
               ? '<td class="om-day-cell om-monitor-cell"><small class="om-floor-monitor">مراقب الدور</small></td>'
               : '<td class="om-day-cell om-empty-grade"></td>';
@@ -1221,6 +1260,7 @@
       '#'+ROOT_ID+' .om-matrix-table .om-day-cell{min-height:22px;height:auto;font-size:7.2pt;line-height:1.15;border-left:1pt solid #000;border-right:1pt solid #000;}',
       '#'+ROOT_ID+' .om-matrix-table .om-assigned-cell{background:#fff2b3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:700;}',
       '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{background:#dedede!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-correction-cell{background:#b9e8c5!important;color:#14532d!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-duty-entry{display:block;padding:.35mm 0;border-bottom:.35pt dotted #777;}#'+ROOT_ID+' .om-duty-entry:last-child{border-bottom:0;}',
       '#'+ROOT_ID+' .om-duty-subject{display:block;font-size:7.2pt;font-weight:700;}#'+ROOT_ID+' .om-duty-committee{display:block;font-size:6.6pt;font-weight:600;}',
       '#'+ROOT_ID+' .om-floor-monitor{display:block;writing-mode:horizontal-tb;text-orientation:mixed;white-space:normal;text-align:center;margin:0 auto;font-size:6.2pt;line-height:1.2;font-weight:700;padding:.7mm 0;}#'+ROOT_ID+' .om-empty-cell{font-size:7pt;}',
