@@ -820,6 +820,14 @@ assert.ok(officialPrintCenter.includes("var frame = document.createElement('ifra
   officialPrintCenter.includes("frame.contentWindow.print()") &&
   officialPrintCenter.includes("size:A4 "),
   'Official PDFs must print from an isolated A4 document so legacy control-room cards and print-area content cannot leak into the output');
+assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
+  officialPrintCenter.includes("frame.srcdoc = '<!doctype html>") &&
+  officialPrintCenter.includes("height:100dvh") &&
+  officialPrintCenter.includes("env(safe-area-inset-top)") &&
+  officialPrintCenter.includes("@media screen and (max-width:700px)") &&
+  officialPrintCenter.includes("zoom:calc(100vw / ") &&
+  officialPrintCenter.includes("overscroll-behavior:contain"),
+  'The official preview must remain visible and scrollable on laptop and mobile screens, scale A4 to phone width, and respect mobile safe areas');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
   officialPrintCenter.includes("'كشف توزيع المراقبين ومراقبي الدور'") &&
@@ -1249,7 +1257,7 @@ assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
 const filteredTimetable = printApi.timetableModel([printDate2]);
 assert.equal(filteredTimetable.length,1,
   'A selected single date must exclude all other examination dates');
-assert.ok(printApi.timetableHtml([printDate2]).includes('الفنون التشكيلية (11 ثالث)'),
+assert.ok(printApi.timetableHtml([printDate2]).includes('الفنون التشكيلية (11/3)'),
   'The timetable must show the exact elective subject with its actual Grade 11 class');
 const summaryDayHtml = printApi.summaryHtml([printDate1]);
 assert.ok(summaryDayHtml.includes('الفترة الأولى') && summaryDayHtml.includes('الفترة الثانية') &&
