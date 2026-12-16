@@ -1005,9 +1005,9 @@ assert.ok(officialPrintCenter.includes('function printDatesFromControls()') &&
   officialPrintCenter.includes('official-print-date-to'),
   'All five official forms must share all-days, single-day and date-range controls');
 assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
-  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
+  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours' || kind === 'summary';") &&
   officialPrintCenter.includes('size:A4 '),
-  'Only distribution and supervision-hours forms must print in A4 landscape');
+  'Distribution, supervision-hours and the one-page exam summary must print in A4 landscape');
 assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date, stage, records)') &&
   officialPrintCenter.includes("['grade9','grade10','grade11','grade12'].forEach(function(stage)") &&
   officialPrintCenter.includes("var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x'") &&
