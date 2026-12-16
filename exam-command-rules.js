@@ -1000,7 +1000,8 @@ const ConstraintValidator = {
             ? 0
             : roster.filter(teacher =>
                 getTeacherGradingReleaseGroupId(teacher) === group.groupId &&
-                teacherServesReleaseStage(teacher, event.stageId)
+                teacherServesReleaseStage(teacher, event.stageId) &&
+                getTeacherGradingReleaseSubjectKeys(teacher).some(key => subjectMatchKeys.includes(key))
               ).length;
 
           let status = decisionStatus;
