@@ -1636,7 +1636,7 @@
       section.className = 'rounded-2xl border border-slate-300 bg-white p-4 space-y-3';
       section.innerHTML =
         '<div><h3 class="text-sm font-black text-slate-900">المستندات الرسمية للاختبارات النهائية</h3>' +
-        '<p class="mt-1 text-xs text-slate-600">خمسة مستندات تشغيلية مستقلة، إضافة إلى كشف شامل مستقل للجان والمراقبين (9–12)، وجميعها مرتبطة ببيانات الكنترول المحفوظة.</p></div>' +
+        '<p class="mt-1 text-xs text-slate-600">ستة مستندات تشغيلية مستقلة، إضافة إلى الكشف الشامل وتقارير تفريغ المواد للتصحيح، وجميعها مرتبطة ببيانات الكنترول المحفوظة.</p></div>' +
         '<div class="rounded-xl border border-slate-300 bg-slate-50 p-3 space-y-2">' +
           '<strong class="block text-sm text-slate-900">نطاق التاريخ — يطبق على جميع المستندات الرسمية</strong>' +
           '<select id="official-print-date-mode" class="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">' +
