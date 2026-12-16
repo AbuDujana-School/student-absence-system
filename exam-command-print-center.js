@@ -1190,7 +1190,7 @@
           var normalized = val(value).replace(/[٠-٩]/g,function (digit) {
             return String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit));
           });
-          var match = normalized.match(/(\\d{1,2})\\s*:\\s*(\\d{2})/);
+          var match = normalized.match(/(\d{1,2})\s*:\s*(\d{2})/);
           if (match) return Number(match[1]) * 60 + Number(match[2]);
           var fallback = timeMinutes(value);
           return fallback === null || !Number.isFinite(Number(fallback)) ? null : Number(fallback);
