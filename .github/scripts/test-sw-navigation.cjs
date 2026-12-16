@@ -106,7 +106,7 @@ async function navigate(path) {
   const cssUrl = scope + 'exam-command.css?v=20261216-grade12-palette-2';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + './exam-command-rules.js?v=20261216-grade9-single-monitor-1';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261216-all-release-manual-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261215-floor-monitor-2';
   const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261215-floor-monitor-3';
