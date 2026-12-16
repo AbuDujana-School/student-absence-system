@@ -6759,7 +6759,7 @@ test("correction release is chosen independently for each subject and stage", as
     ];
     state.gradingReleaseDecisions = {};
     state.monitorCountByStageDate = Object.fromEntries(
-      ["2032/05/01", "2032/05/02", "2032/05/03", "2032/05/04", "2032/05/05", "2032/05/06"]
+      ["2032/05/01", "2032/05/02", "2032/05/03", "2032/05/04", "2032/05/05", "2032/05/06", "2034/05/02", "2034/05/03"]
         .map(date => ["grade9|" + date, 2])
     );
     state.gradingReleasePolicy = { allowGrade12TeachersInCore: false };
