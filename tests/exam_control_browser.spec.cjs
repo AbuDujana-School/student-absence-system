@@ -7541,6 +7541,10 @@ test("correction release is chosen independently for each subject and stage", as
     .filter({ hasText: "تاسع" })
     .first();
   await arabicNinthRow.locator("[data-edm-release-none]").click();
+  await expect(page.locator("#edm-save-status")).toContainText(
+    "تم حفظ قرار «لا تفريغ» سحابياً لهذه المادة والمرحلة.",
+    { timeout: 15000 }
+  );
   await expect(arabicNinthRow.locator(".edm-release-status")).toContainText("لا تفريغ");
   const savedNoReleaseDecision = await page.evaluate(() => {
     const row = state.gradingReleaseSchedule.find(item =>
