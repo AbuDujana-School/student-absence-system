@@ -439,7 +439,7 @@
       showToast('إضافة اسم مراقب دور للطباعة متاحة لمدير النظام العام فقط.', 'warning');
       return false;
     }
-    const name = String(rawName || '').trim().replace(/\\s+/g, ' ');
+    const name = String(rawName || '').trim().replace(/\s+/g, ' ');
     if (!name || name.length > 160) {
       showToast('أدخل اسماً صحيحاً لا يتجاوز 160 حرفاً.', 'warning');
       return false;
@@ -460,7 +460,7 @@
           String(item.periodId || '') === String(periodId || '') &&
           String(item.displayName || '').trim() === name))
       : [...existing, { date:keyDate, periodId:String(periodId || ''),
-          teacherId:'manual-floor:' + normalizeArabicExamToken(name).replace(/\\s+/g, '-'),
+          teacherId:'manual-floor:' + normalizeArabicExamToken(name).replace(/\s+/g, '-'),
           displayName:name, manualOnly:true }];
     logAudit(remove ? 'إزالة اسم مراقب دور للطباعة' : 'إضافة اسم مراقب دور للطباعة',
       (remove ? 'إزالة ' : 'إضافة ') + name + ' للفترة ' + periodId + ' يوم ' + keyDate +
@@ -1798,9 +1798,9 @@
 
 
   function floorSubjectKey(value) {
-    return String(value || '').normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+    return String(value || '').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g, '')
       .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
-      .replace(/\\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
+      .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
   }
   function getIndependentFloorMonitorContext() {
     const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : [];
