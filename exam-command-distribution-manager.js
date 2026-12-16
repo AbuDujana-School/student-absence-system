@@ -1209,9 +1209,11 @@
       Number(grade12Diagnostics.targetCoreHours || 0).toFixed(1) + ' ساعة</summary><ul>' +
       (grade12RecipientsHtml || '<li>لا توجد لجان مدفوعة نشطة للصف الثاني عشر.</li>') +
       '</ul>' +
-      (grade12BalanceWarningsHtml
-        ? '<p>ملاحظات موازنة النصاب:</p><ul>' + grade12BalanceWarningsHtml + '</ul>'
-        : '<p>اكتمل مستوى الموازنة المستهدف ضمن هامش الزيادة المقبول.</p>') +
+      (grade12Recipients.length
+        ? (grade12BalanceWarningsHtml
+          ? '<p>ملاحظات موازنة النصاب:</p><ul>' + grade12BalanceWarningsHtml + '</ul>'
+          : '<p>اكتمل مستوى الموازنة المستهدف ضمن هامش الزيادة المقبول.</p>')
+        : '') +
       (grade12InvalidatedPins.length
         ? '<p>تثبيتات الثاني عشر المستبعدة:</p><ul>' + grade12InvalidatedHtml + '</ul>'
         : '') + '</details>' +
