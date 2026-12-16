@@ -22,7 +22,7 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261216-grade12-palette-1',
+  './exam-command.css?v=20261216-grade12-palette-2',
   './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
   './exam-command-rules.js?v=20261215-floor-monitor-3',
@@ -40,7 +40,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261215-floor-monitor-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v134';
+const RUNTIME_CACHE = 'abudujana-static-v135';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
