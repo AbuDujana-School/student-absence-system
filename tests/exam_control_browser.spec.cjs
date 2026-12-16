@@ -10275,8 +10275,8 @@ test("paid Grade 12 distribution is applied last to lower core workloads with bo
     const salem = teacher("paid-balance-salem", "سالم", "وافد");
     const mustafa = teacher("paid-balance-mustafa", "مصطفى");
     state.teachers = { omani: [ahmed, mustafa], expat: [salem] };
-    state.examStages = [{ id: "grade12", label: "ثاني عشر", sections: 2,
-      committeeNumbers: [22, 23], sortOrder: 12 }];
+    state.examStages = [{ id: "grade12", label: "ثاني عشر", sections: 1,
+      committeeNumbers: [22], sortOrder: 12 }];
     state.examSchedule = [
       { id: "paid-balance-day-one", stageId: "grade12", grade: "ثاني عشر",
         date: "2035/12/20", day: "الخميس", start: "08:00", end: "11:00",
