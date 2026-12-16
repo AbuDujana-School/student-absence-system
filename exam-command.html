@@ -299,7 +299,10 @@
             </select>
           </label>
         </div>
-        <button id="btn-save-committee-override" class="w-full rounded-xl bg-amber-700 hover:bg-amber-800 text-white px-3 py-2 text-xs font-extrabold">حفظ إعداد اللجنة اليدوي</button>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="btn-save-committee-override" class="rounded-xl bg-amber-700 hover:bg-amber-800 text-white px-3 py-2 text-xs font-extrabold">حفظ إعداد اللجنة اليدوي</button>
+          <button id="btn-clear-committee-override" class="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 px-3 py-2 text-xs font-extrabold">استعادة إعداد التوزيع</button>
+        </div>
         <p class="text-[10px] leading-5 text-slate-600">لا يتجاوز النظام أهلية الصف أو تعارض المادة أو التفريغ أو الأعذار أو تكليف لجنة أخرى. اختيار مراقب ثانٍ متاح من زر المقعد الثاني.</p>
       </div>
 
@@ -3791,6 +3794,7 @@
       document.getElementById('modal-comm-nationality-override').value =
         dashboardOverride?.nationalityOverride === true ? 'ignore' : 'policy';
       document.getElementById('btn-save-committee-override').disabled = modalReadOnly;
+      document.getElementById('btn-clear-committee-override').disabled = modalReadOnly || !dashboardOverride;
       document.getElementById('modal-comm-required-count').disabled = modalReadOnly;
       document.getElementById('modal-comm-nationality-override').disabled = modalReadOnly;
       document.querySelectorAll('#modal-committee button:not(#btn-close-committee)').forEach(button => {
@@ -4057,6 +4061,36 @@
         showToast(requiredMonitorCount === 2 && !committee.inv2
           ? 'حُفظ عدد المقاعد. اختر «تعيين مراقب مؤهل» للمقعد الثاني لإكمال اللجنة.'
           : 'تم حفظ تعديل اللجنة يدوياً دون إعادة توزيع بقية اللجان.', 'success');
+      }
+    });
+    document.getElementById('btn-clear-committee-override').addEventListener('click', async () => {
+      if (!requireExamManageAccess() || dutyEditSaving) return;
+      const uid = state.activeCommitteeUid;
+      const committee = (state.assignments || []).find(item => item.uid === uid);
+      if (!committee?.dashboardManualOverride) return;
+      const snapshot = captureDutyEditSnapshot();
+      delete committee.dashboardManualOverride;
+      if (getRequiredMonitorCount(committee) === 1 && committee.inv2) {
+        committee.inv2 = null;
+        const lock = state.lockedCommittees?.[uid];
+        if (lock) state.lockedCommittees[uid] = {
+          inv1Id: lock.inv1Id || committee.inv1?.id || null,
+          inv2Id: null
+        };
+      }
+      recomputeDerivedState();
+      if (!state.lastValidation?.ok) {
+        restoreDutyEditSnapshot(snapshot);
+        renderAll();
+        openCommitteeModal(uid);
+        showToast('لا يمكن استعادة إعداد التوزيع لأن اللجنة لا تستوفي السياسة الأصلية حالياً. لم يتغير شيء.', 'warning');
+        return;
+      }
+      logAudit('إلغاء الاستثناء اليدوي للجنة', committee.committeeLabel + ' يوم ' + committee.date);
+      if (await persistDutyEditAtomically(snapshot)) {
+        openCommitteeModal(uid);
+        renderAll();
+        showToast('تمت استعادة إعداد التوزيع الأصلي لهذه اللجنة فقط.', 'success');
       }
     });
     document.getElementById('btn-comm-auto').addEventListener('click', () => {
