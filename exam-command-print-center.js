@@ -722,12 +722,14 @@
         var examDate = dateKey(row && row.examDate);
         if (!dateParts(examDate) || (allowed && !allowed.has(examDate))) return out;
         var status = row.status === 'released' ? 'release' :
-          row.status === 'none' ? 'none' : 'pending';
+          row.status === 'none' ? 'none' :
+          row.status === 'invalid' ? 'invalid' : 'pending';
         out.push({
           key:val(row.key), subject:val(row.subjectLabel || row.examLabel || row.groupLabel),
           stage:val(row.stageLabel), stageId:val(row.stageId), examDate:examDate,
           releaseDate:status === 'release' && dateParts(row.releaseDate)
             ? dateKey(row.releaseDate) : '',
+          statusLabel:val(row.statusLabel),
           status:status
         });
         return out;
@@ -742,6 +744,7 @@
     if (!rows.length) return '';
     var body = rows.map(function(row) {
       var releaseLabel = row.status === 'none' ? 'لا تفريغ' :
+        row.status === 'invalid' ? (row.statusLabel || 'تاريخ التفريغ المحدد غير صالح') :
         row.status === 'release' && row.releaseDate
           ? dayName(row.releaseDate) + ' — ' + displayDate(row.releaseDate)
           : 'لم يعتمد المدير القرار بعد';
