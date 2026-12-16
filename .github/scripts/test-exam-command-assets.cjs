@@ -617,7 +617,7 @@ assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML cl
 
 assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v251['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v141['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v142['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
