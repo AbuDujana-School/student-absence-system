@@ -2130,6 +2130,7 @@
     }
 
     async function approveExamDistributionProposal() {
+      const currentRosterIds = new Set([...state.teachers.omani, ...state.teachers.expat].map(teacher => String(teacher.id || '')).filter(Boolean));
       if (!requireExamManageAccess()) return { ok: false, reason: 'no_manage_access' };
       if (examCloudAccess?.isGeneralAdmin !== true || EXAM_COMMITTEES_VIEWER_MODE) {
         const reason = 'اعتماد التوزيع الآلي متاح لمدير النظام العام فقط.';
@@ -2253,7 +2254,6 @@
       // actually required seat in the newly approved roster. This retires
       // removed-teacher pins and obsolete second-seat pins after a fresh run.
       const approvedByUid = new Map(state.assignments.map(item => [String(item.uid), item]));
-      const currentRosterIds = new Set(allTeachers.map(teacher => String(teacher.id || '')).filter(Boolean));
       state.lockedCommittees = Object.fromEntries(Object.entries(state.lockedCommittees || {})
         .flatMap(([uid, lock]) => {
           const approved = approvedByUid.get(String(uid));
