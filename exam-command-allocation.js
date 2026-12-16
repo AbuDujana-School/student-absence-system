@@ -89,7 +89,8 @@ const AllocationEngine = {
     // A duplicate identity within the same committee is still a genuine conflict.
     const invalidPinnedCommittee = committees.find(committee => {
       const lock = state.lockedCommittees[committee.uid];
-      return !!(lock?.inv1Id && lock.inv1Id === lock.inv2Id);
+      return getRequiredMonitorCount(committee) === 2 &&
+        !!lock?.inv1Id && !!tById[lock.inv1Id] && lock.inv1Id === lock.inv2Id;
     });
     if (invalidPinnedCommittee) {
       return {
@@ -110,7 +111,7 @@ const AllocationEngine = {
         ['inv2', getRequiredMonitorCount(committee) === 2 ? lock.inv2Id : null]
       ];
       for (const [role, teacherId] of lockedSlots) {
-        if (!teacherId) continue;
+        if (!teacherId || !tById[teacherId]) continue;
         const key = String(teacherId) + '|' + String(committee.date || '');
         const previous = lockedTeacherByDate.get(key);
         if (previous) {
