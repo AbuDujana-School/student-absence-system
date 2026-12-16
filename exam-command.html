@@ -2241,8 +2241,13 @@
                 const spreadIncrease = projectedSpread - beforeSpread;
                 const replacementCapMargin = replacementCap - replacementProjectedHours;
                 const reliefCapMargin = replacementCap - reliefTeacherProjectedHours;
+                // Secondary compensation may rise as high as the recipient's
+                // post-swap workload, but never above both recipient states.
+                // The strict minimum cap remains on the primary backfill teacher.
+                const secondReliefCap = secondRelief
+                  ? Math.max(replacementCap, recipientProjectedHours) : Infinity;
                 const secondReliefCapMargin = secondRelief
-                  ? replacementCap - secondReliefTeacherProjectedHours : Infinity;
+                  ? secondReliefCap - secondReliefTeacherProjectedHours : Infinity;
                 const passesReliefSpread = spreadIncrease <= allowedPaidDurationIncrease + 0.001;
                 const passesReliefCap = replacementCapMargin >= -0.001 &&
                   reliefCapMargin >= -0.001 && secondReliefCapMargin >= -0.001;
@@ -2352,8 +2357,10 @@
                   // seats to a fourth qualified teacher. Cache the available
                   // compensation options per teacher, duration, and cap so the
                   // search does not repeatedly scan the full roster.
+                  const secondReliefCap = Math.max(replacementCap, recipientProjectedHours);
                   const compensationCacheKey = [
-                    reliefId, reliefDuration.toFixed(3), replacementCap.toFixed(3)
+                    reliefId, reliefDuration.toFixed(3), replacementCap.toFixed(3),
+                    recipientProjectedHours.toFixed(3)
                   ].join('|');
                   if (!secondReliefOptionsCache.has(compensationCacheKey)) {
                     const options = [];
@@ -2374,7 +2381,7 @@
                         if (String(secondCommittee.stageId || '') === 'grade9' &&
                             secondReliefTeacher.nat !== 'عماني') return;
                         const secondHours = hours.get(secondId) || 0;
-                        if (secondHours + secondReliefDuration > replacementCap + 0.001) return;
+                        if (secondHours + secondReliefDuration > secondReliefCap + 0.001) return;
                         options.push({
                           seat: secondReliefSeat,
                           teacher: secondReliefTeacher,
