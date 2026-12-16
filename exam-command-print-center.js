@@ -468,32 +468,38 @@
     teacherPages.forEach(function (teacherPage,pageIndex) {
       var dayHeaders = model.dates.map(function (date) {
         var first = model.records.find(function (x) { return x.date === date; });
-        var grade12Numbers = Array.from(new Set(model.records.filter(function(x) {
-          return x.date === date && x.stageId === 'grade12';
-        }).map(function(x){return val(x.committeeNum);}).filter(Boolean))).sort(function(a,b){return Number(a)-Number(b);});
-        return '<th class="day-head"><span>' + esc(dayName(date,first && first.day)) +
-          '</span><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi>' +
-          (grade12Numbers.length ? '<small>لجان 12: ' + esc(grade12Numbers.join('، ')) + '</small>' : '') +
-          '</th>';
+        return '<th class="day-head day-group" colspan="5"><span>' + esc(dayName(date,first && first.day)) +
+          '</span><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></th>';
+      }).join('');
+      var stageHeaders = model.dates.map(function () {
+        return '<th class="stage-subhead">9</th><th class="stage-subhead">10</th>' +
+          '<th class="stage-subhead">11</th><th class="stage-subhead">12</th>' +
+          '<th class="stage-subhead">مراقب الدور</th>';
       }).join('');
       var rows = teacherPage.map(function (teacher) {
         var cells = model.dates.map(function (date) {
           var duty = model.duties.get(personKey(teacher)+'|'+date) ||
-            {assignments:[]};
-          var assignmentHtml = (duty.assignments || []).map(function(item) {
-            return '<span class="om-duty-entry">' +
-              (item.subject ? '<span class="om-duty-subject">' + esc(item.subject) + '</span>' : '') +
-              (item.committee ? '<span class="om-duty-committee">' + esc(item.committee) + '</span>' : '') +
-              '</span>';
-          }).join('');
-          var monitorHtml = duty.floorMonitor
-            ? '<span class="om-floor-monitor">مراقب الدور' +
+            {assignments:[],floorMonitor:false,floorMonitorLabels:[]};
+          function stageCell(stage) {
+            var items = (duty.assignments || []).filter(function(item) { return item.stageId === stage; });
+            if (!items.length) return '<td class="om-day-cell"><span class="om-empty-cell">-</span></td>';
+            var content = items.map(function(item) {
+              var mark = item.periodMark === 'x1' ? 'x<sub>1</sub>' :
+                item.periodMark === 'x2' ? 'x<sub>2</sub>' : 'x';
+              var number = String(item.committee || '').split('/')[0];
+              return '<span class="om-duty-entry"><b>' + mark + '</b>' +
+                (number ? '<span class="om-duty-committee">لجنة ' + esc(number) + '</span>' : '') +
+                '</span>';
+            }).join('');
+            return '<td class="om-day-cell om-assigned-cell">' + content + '</td>';
+          }
+          var floorCell = duty.floorMonitor
+            ? '<td class="om-day-cell om-monitor-cell"><span class="om-floor-monitor">مراقب الدور' +
               (duty.floorMonitorLabels.length ? '<small>' + duty.floorMonitorLabels.map(esc).join('، ') + '</small>' : '') +
-              '</span>' : '';
-          var content = assignmentHtml + monitorHtml;
-          return '<td class="om-day-cell' + (duty.floorMonitor ? ' om-monitor-cell' : '') +
-            (duty.assignments && duty.assignments.length ? ' om-assigned-cell' : '') + '">' +
-            (content || '<span class="om-empty-cell">-</span>') + '</td>';
+              '</span></td>'
+            : '<td class="om-day-cell"><span class="om-empty-cell">-</span></td>';
+          return stageCell('grade9') + stageCell('grade10') + stageCell('grade11') +
+            stageCell('grade12') + floorCell;
         }).join('');
         var index = model.roster.indexOf(teacher)+1;
         return '<tr><td class="om-index">' + index +
@@ -509,9 +515,9 @@
         '<div class="om-sheet-legend"><span><i class="om-legend-box om-duty-key"></i>مراقبة (المادة والصف / اللجنة)</span>' +
         '<span><i class="om-legend-box om-monitor-key"></i>مراقب الدور</span>' +
         '<span>الصفوف المشمولة: التاسع • العاشر • الحادي عشر • الثاني عشر</span></div>' +
-        '<table class="om-matrix-table"><thead><tr><th class="om-index-head">#</th>' +
-        '<th class="om-teacher-head">اسم المعلم</th>' + dayHeaders +
-        '</tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<table class="om-matrix-table"><thead><tr><th class="om-index-head" rowspan="2">#</th>' +
+        '<th class="om-teacher-head" rowspan="2">اسم المعلم</th>' + dayHeaders +
+        '</tr><tr>' + stageHeaders + '</tr></thead><tbody>' + rows + '</tbody></table>' +
         '<div class="om-sheet-footer"><span>سجل مراقبة الاختبارات النهائية ومراقبي الدور</span>' +
         '<span>تاريخ الطباعة: ' + esc(printDateToday()) + '</span>' +
         '<span>صفحة ' + (pageIndex+1) + ' من ' + teacherPages.length + '</span></div></section>');
