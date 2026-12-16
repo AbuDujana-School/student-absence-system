@@ -521,9 +521,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       uniformMathSubjects,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true,
-      matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-monitor">مراقب الدور</span>'),
+      matrixHasFloorMonitorCell: matrix.includes('<small>مراقب الدور</small>'),
       matrixHasYellowDuty: printDocuments.matrix.includes("#fff2b3"),
-      matrixHasVerticalFloorMonitor: printDocuments.matrix.includes("writing-mode:vertical-rl"),
+      matrixHasSeparateFloorMonitorColumn: matrix.includes('class="stage-subhead floor-subhead">مراقب الدور</th>'),
       matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري"),
       matrixOmitsSubjectNames: !matrix.includes("اللغة الإنجليزية") && !matrix.includes("المهارات الحياتية") && !matrix.includes("التربية الإسلامية"),
       matrixHasAllGradeColumns: [9, 10, 11, 12].every(grade => matrix.includes('class="stage-subhead">' + grade + '</th>')),
@@ -639,7 +639,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasFloorMonitor).toBe(true);
   expect(result.matrixHasFloorMonitorCell).toBe(true);
   expect(result.matrixHasYellowDuty).toBe(true);
-  expect(result.matrixHasVerticalFloorMonitor).toBe(true);
+  expect(result.matrixHasSeparateFloorMonitorColumn).toBe(true);
   expect(result.matrixGradeOrder[0]).toBe("grade9");
   expect(result.matrixGradeOrder.slice(1).every(stage => ["grade9", "grade11", "grade12"].includes(stage))).toBe(true);
   // Reserve-plan teachers remain separate from the independent floor-monitor cell.
