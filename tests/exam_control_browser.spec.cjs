@@ -6655,6 +6655,27 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload?.monitorCountByStageDate?.["grade9|2026/12/20"] === 2
   ), { timeout: 15000 }).toBe(true);
+
+  // Complete the second half of the policy transition: a fresh allocation must
+  // fill the newly required seat, keep both teachers distinct, and validate.
+  await page.locator("#edm-close").click();
+  await runDistributionThroughManager(page);
+  const restoredSeat = await page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    return {
+      required: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/20" }),
+      firstId: committee?.inv1?.id || null,
+      secondId: committee?.inv2?.id || null,
+      dirty: state.distributionDirty,
+      validationOk: state.lastValidation?.ok === true
+    };
+  });
+  expect(restoredSeat.required).toBe(2);
+  expect(restoredSeat.firstId).toBeTruthy();
+  expect(restoredSeat.secondId).toBeTruthy();
+  expect(restoredSeat.secondId).not.toBe(restoredSeat.firstId);
+  expect(restoredSeat.dirty).toBe(false);
+  expect(restoredSeat.validationOk).toBe(true);
 });
 
 test("all Grade 9–12 teachers share invigilation while correction-release scope stays stage-specific", async ({ page }) => {
