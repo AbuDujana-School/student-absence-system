@@ -10192,6 +10192,10 @@ test("current school snapshot (65 anonymized teachers, current release decisions
       elapsedMs:Date.now()-startedAt,
       committees:p.committees?.length||0,
       seats:(p.committees||[]).reduce((n,c)=>n+Number(!!c.inv1)+Number(!!c.inv2),0),
+      combinedTeacherStats:(p.combinedTeacherStats||[]).map(t=>({
+        id:t.id,hours:Number(t.hours||0),coreHours:Number(t.coreHours||0),
+        grade12Hours:Number(t.grade12Hours||0),days:t.daysSet?.size||0
+      })),
       validation:p.validation,metrics:p.metrics,compositeScore:p.compositeScore,
       optimizationDiagnostics:p.optimizationDiagnostics,
       releaseSummary:{unresolved:p.releasePlan?.unresolved||[],rows:(p.releasePlan?.scheduleRows||[]).map(x=>({
@@ -10247,6 +10251,11 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   expect(proposal.committees).toBe(168);
   expect(proposal.seats).toBe(288);
   expect(proposal.validation.ok).toBe(true);
+  expect(proposal.combinedTeacherStats.length).toBeGreaterThan(0);
+  expect(proposal.combinedTeacherStats.every(t =>
+    t.hours === t.coreHours + t.grade12Hours
+  )).toBe(true);
+  expect(proposal.combinedTeacherStats.some(t => t.grade12Hours > 0)).toBe(true);
   expect(proposal.nationalityPairs.oppositeAvailableWarnings).toBeGreaterThan(0);
   expect(proposal.nationalityPairs.oppositeAvailableWarnings)
     .toBeLessThanOrEqual(proposal.nationalityPairs.sameNationalityCommittees.length);
