@@ -1092,8 +1092,7 @@
           });
           var grade12Mark = hasGrade12Duty ? '✓' : 'X';
           var equivalentTotal = unknown ? 'غير مكتمل' : reportDuration(coreMinutes + grade12Minutes);
-          return '<tr><td class="oh-index">' + (model.roster.indexOf(teacher)+1) +
-            '</td><td class="oh-teacher"><strong class="oh-teacher-name">' + esc(teacher.name) +
+          return '<tr><td class="oh-teacher"><strong class="oh-teacher-name">' + esc(teacher.name) +
             '</strong><small class="oh-specialty">' + esc(teacher.specialty || teacherSpecialty(teacher)) +
             '</small></td>' + cells +
             '<td class="oh-days">' + actual.length + '</td>' +
@@ -1108,7 +1107,7 @@
         return '<section class="oh-page">' + officialHeaderHtml(
           title,termLabel(),
           'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())
-        ) + '<table class="oh-table"><thead><tr><th class="oh-index-head">م</th><th class="oh-teacher-head">اسم المعلم</th>' +
+        ) + '<table class="oh-table"><thead><tr><th class="oh-teacher-head">اسم المعلم</th>' +
           headers + '<th class="oh-days-head">أيام المراقبة (تواريخ فريدة)</th>' +
           '<th class="oh-core-head">ساعات المراقبة (9–11)</th>' +
           '<th class="oh-grade12-head">مراقبة الثاني عشر</th>' +
@@ -1313,17 +1312,18 @@
       '#'+ROOT_ID+' .oh-page-meta{font-size:8pt;font-weight:700;text-align:center;margin:1mm 0 2mm;}',
       '#'+ROOT_ID+' .oh-table{table-layout:fixed;width:100%;}',
       '#'+ROOT_ID+' .oh-table th,#'+ROOT_ID+' .oh-table td{font-size:8pt;padding:.35mm .3mm;text-align:center;vertical-align:middle;border:.4pt solid #222;}#'+ROOT_ID+' .oh-table th{font-size:8.5pt;}',
-      '#'+ROOT_ID+' .oh-table .oh-index-head,#'+ROOT_ID+' .oh-table .oh-index{width:8mm;font-weight:700;}',
-      '#'+ROOT_ID+' .oh-table .oh-teacher-head,#'+ROOT_ID+' .oh-table .oh-teacher{width:44mm;text-align:right;font-size:9pt;overflow-wrap:anywhere;font-weight:700;}',
-      '#'+ROOT_ID+' .oh-teacher-name{display:block;font-size:8pt;line-height:1.05;}#'+ROOT_ID+' .oh-specialty{display:block;margin-top:.2mm;font-size:6.5pt;font-weight:500;line-height:1.0;color:#333;}',
+      
+      '#'+ROOT_ID+' .oh-table .oh-teacher-head,#'+ROOT_ID+' .oh-table .oh-teacher{width:35mm;text-align:right;font-size:7.5pt;overflow-wrap:break-word;word-break:normal;font-weight:700;}',
+      '#'+ROOT_ID+' .oh-teacher-name{display:block;font-size:7.2pt;line-height:1.05;white-space:normal;overflow-wrap:break-word;}#'+ROOT_ID+' .oh-specialty{display:block;margin-top:.15mm;font-size:5.8pt;font-weight:500;line-height:1.0;color:#333;white-space:normal;overflow-wrap:break-word;}',
       '#'+ROOT_ID+' .oh-table .oh-days-head,#'+ROOT_ID+' .oh-table .oh-days{width:13mm;font-weight:700;}',
       '#'+ROOT_ID+' .oh-table .oh-core-head,#'+ROOT_ID+' .oh-table .oh-core-total{width:19mm;font-weight:700;background:#edf2f7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-table .oh-grade12-head,#'+ROOT_ID+' .oh-table .oh-grade12-total{width:15mm;font-weight:700;background:#f7f0df!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-grade12-mark{display:inline-flex;align-items:center;justify-content:center;min-width:8mm;min-height:8mm;font-size:19pt;font-weight:900;line-height:1;border:1.2pt solid currentColor;border-radius:1.5mm;}#'+ROOT_ID+' .oh-grade12-mark.is-yes{color:#087443;}#'+ROOT_ID+' .oh-grade12-mark.is-no{color:#b42318;}',
-      '#'+ROOT_ID+' .oh-duty-entry{display:block;line-height:1.02;margin:.15mm 0;}#'+ROOT_ID+' .oh-duty-entry strong{display:block;font-size:7.5pt;border-bottom:.35pt dashed #555;padding-bottom:.15mm;}#'+ROOT_ID+' .oh-duty-entry small{display:block;font-size:7pt;padding-top:.15mm;}#'+ROOT_ID+' .oh-period-mark{display:inline-block;margin-right:1mm;font-size:7pt;font-weight:900;white-space:nowrap;}',
+      '#'+ROOT_ID+' .oh-duty-entry{display:block;line-height:1;margin:.1mm 0;}#'+ROOT_ID+' .oh-duty-entry strong{display:block;font-size:6.4pt;border-bottom:.3pt dashed #555;padding-bottom:.1mm;}#'+ROOT_ID+' .oh-duty-entry small{display:block;font-size:5.8pt;padding-top:.1mm;}#'+ROOT_ID+' .oh-period-mark{display:inline-block;margin-right:1mm;font-size:6pt;font-weight:900;white-space:nowrap;}',
       '#'+ROOT_ID+' .oh-table .oh-total-head,#'+ROOT_ID+' .oh-table .oh-total{width:19mm;font-weight:800;background:#e2e8f0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .oh-table .oh-day-head span,#'+ROOT_ID+' .oh-table .oh-day-head bdi{display:block;font-size:7.7pt;}',
-      '#'+ROOT_ID+' .oh-table tbody tr{height:auto;break-inside:avoid;page-break-inside:avoid;}','#'+ROOT_ID+' .oh-table tbody td{line-height:1.05;}','#'+ROOT_ID+' .oh-table thead th{background:#dce6ef!important;}','#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-table .oh-day-head{width:12mm;}',
+      '#'+ROOT_ID+' .oh-table .oh-day-head span,#'+ROOT_ID+' .oh-table .oh-day-head bdi{display:block;font-size:7.2pt;}',
+      '#'+ROOT_ID+' .oh-table tbody tr{height:12mm;max-height:12mm;break-inside:avoid;page-break-inside:avoid;}','#'+ROOT_ID+' .oh-table tbody td{height:12mm;max-height:12mm;line-height:1.02;overflow:hidden;}','#'+ROOT_ID+' .oh-table thead th{background:#dce6ef!important;}','#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-duty{display:block;line-height:1.12;margin:.3mm 0;}#'+ROOT_ID+' .oh-duty strong{display:block;font-size:9pt;border-bottom:.5pt dashed #555;padding-bottom:.4mm;}#'+ROOT_ID+' .oh-duty small{display:block;font-size:8.5pt;padding-top:.5mm;}',
       '#'+ROOT_ID+' .oh-floor-monitor{display:inline-block;font-size:6.2pt;line-height:1.1;font-weight:700;color:#334155;}#'+ROOT_ID+' .oh-footer{display:flex;justify-content:space-between;border-top:.5pt solid #555;margin-top:1.5mm;padding-top:1mm;font-size:7.2pt;}',
       '#'+ROOT_ID+' .cr-page{direction:rtl;width:100%;break-after:page;page-break-after:always;}',
