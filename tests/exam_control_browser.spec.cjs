@@ -6838,6 +6838,10 @@ test("correction release is chosen independently for each subject and stage", as
 
     state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date: "2032/05/11" };
     state.gradingReleaseDecisions[arabic9Row.key] = { status: "none" };
+    // The administrator now chooses the two Biology releases explicitly;
+    // the previous automatic Chemistry-date policy no longer exists.
+    state.gradingReleaseDecisions[biology9.key] = { status: "release", date: "2032/05/02" };
+    state.gradingReleaseDecisions[biology10.key] = { status: "release", date: "2032/05/03" };
     const selected = ConstraintValidator.buildReleaseMap(source, roster);
 
     const compatibility = {
