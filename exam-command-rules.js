@@ -1305,7 +1305,6 @@ const ConstraintValidator = {
     const byTeacherDate = {};
     const missingSecondSeats = [];
     const externalMonitorIds = new Set();
-    const floorMonitorConflict = this.createFloorMonitorConflictChecker(getActiveCommittees());
     const directoryTeacherIds = new Set([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
       .map(teacher => String(teacher?.id || '')).filter(Boolean));
 
@@ -1363,7 +1362,6 @@ const ConstraintValidator = {
           !isCoreTeacherUnavailableOnDate(t, c.date) &&
           !this.isExcused(t, c.date) && !this.isSubjectConflict(t, c) &&
           !this.isGradingReleaseDay(t, c.date, releaseMap) &&
-          !floorMonitorConflict(t, c) &&
           !committees.some(other => other.uid !== c.uid && other.date === c.date &&
             (other.inv1?.id === t.id || other.inv2?.id === t.id))
         );
@@ -1405,7 +1403,6 @@ const ConstraintValidator = {
         if (this.isSubjectConflict(inv, c)) violations.push(`تعارض تخصص (${inv.name}) في ${c.committeeLabel}`);
         if (this.isExcused(inv, c.date)) violations.push(`تعارض استثناء (${inv.name}) يوم ${c.date}`);
         if (this.isGradingReleaseDay(inv, c.date, releaseMap)) violations.push(`ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته: ${c.date}`);
-        if (floorMonitorConflict(inv, c)) violations.push(`تعارض زمني بين تكليف مراقب الدور ومراقبة اللجنة للمعلم ${inv.name} يوم ${c.date}`);
         const key = `${inv.id}|${c.date}`;
         if (!byTeacherDate[key]) byTeacherDate[key] = [];
         byTeacherDate[key].push(c);
