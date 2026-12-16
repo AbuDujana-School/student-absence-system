@@ -135,7 +135,7 @@ function renderDailySummary(committees) {
   const assignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
   container.innerHTML = uniqueDates.map(date => {
     const dayComms = committees.filter(item => item.date === date);
-    const requiredSeats = dayComms.reduce((sum, item) => sum + getRequiredMonitorCount(item), 0);
+    const requiredSeats = dayComms.reduce((sum, item) => sum + (item.dashboardManualOverride?.requiredMonitorCount === 1 || item.dashboardManualOverride?.requiredMonitorCount === 2 ? item.dashboardManualOverride.requiredMonitorCount : getRequiredMonitorCount(item)), 0);
     const assignedSeats = dayComms.reduce((sum, item) => sum + Number(!!item.inv1) + Number(!!item.inv2), 0);
     const dayFloor = assignments.filter(item => String(item.date || '').replace(/-/g, '/') === String(date || '').replace(/-/g, '/'));
     const periods = getExamPeriodGroups(dayComms);
