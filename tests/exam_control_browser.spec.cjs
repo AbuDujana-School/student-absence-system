@@ -6555,7 +6555,16 @@ test("every assigned committee can be managed from the dashboard timeline by an 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const firstDate = await page.evaluate(() => [...new Set(getActiveCommittees().map(item => item.date))].sort()[0]);
   await page.locator('#cmd-live-days [data-live-date="' + firstDate + '"]').click();
-  await page.locator("#cmd-live-lanes [data-live-slot]").first().click();
+  const firstSlotButton = page.locator("#cmd-live-lanes [data-live-slot]").first();
+  await firstSlotButton.click();
+  const detailButton = page.locator("#cmd-live-slot-list [data-timeline-open-committee]").first();
+  await expect(detailButton).toBeVisible();
+  await detailButton.click();
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await expect(page.locator("#dashboard-committee-override-panel")).toHaveClass(/hidden/);
+  await page.locator("#btn-close-committee").click();
+
+  await firstSlotButton.click();
   const manageButton = page.locator("#cmd-live-slot-list [data-timeline-manage-committee]").first();
   await expect(manageButton).toBeVisible();
   const uid = await manageButton.getAttribute("data-timeline-manage-committee");
