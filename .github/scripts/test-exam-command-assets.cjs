@@ -317,11 +317,11 @@ assert.ok(approvalSource.includes('localSaved = StorageManager.save();') &&
   approvalSource.includes('if (localSaved !== true)') &&
   approvalSource.includes('لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم'),
   'Distribution approval must roll back when local recovery persistence fails');
-assert.ok(approvalSource.includes('const lockViolations = [];') &&
-  approvalSource.includes('لم يحافظ المقترح على المراقب') &&
+assert.ok(approvalSource.includes('AllocationEngine has already retained only manual pins') &&
+  !approvalSource.includes('const lockViolations = [];') &&
   approvalSource.includes('const missingRosterTeachers = [];') &&
   approvalSource.includes('getFloorMonitorAssignmentIssues(') && !approvalSource.includes('StandbyAllocator'),
-  'Final distribution approval must preserve manual locks, validate teacher roster membership, and recheck only explicit floor-monitor assignments');
+  'Final approval must trust eligibility-checked manual pins from the allocator, validate roster membership, and recheck only explicit floor-monitor assignments');
 assert.ok(html.includes('let state = {') && html.includes('const StorageManager = {'),
   'Canonical app state and local persistence serializer must remain in the main application');
 assert.ok(html.includes('bootExamCloud();'),
