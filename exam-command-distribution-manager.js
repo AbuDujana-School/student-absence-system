@@ -385,14 +385,6 @@
       }).join('');
       // Manual-only assignment: rank eligible subject specialists first, then by
       // lower recorded workload. The manager must explicitly select and save.
-      const periodSubjects = new Set((list || [])
-        .filter(record => dayKey(record.date) === dayKey(date) &&
-          getExamPeriodId(record) === periodId &&
-          Number(record.startMin) === Number(group.startMin) &&
-          Number(record.endMin) === Number(group.endMin))
-        .flatMap(record => Array.isArray(record.subjKeys) && record.subjKeys.length
-          ? record.subjKeys : [record.subject || ''])
-        .map(normalizeTeacherExamSubject).filter(Boolean));
       const candidates = floorRoster.filter(teacher =>
         !selectedIds.has(String(teacher.id)) &&
         !floorMonitorConflict(teacher.id, date, periodId, group, list || [], groups)
@@ -403,7 +395,10 @@
           .map(normalizeTeacherExamSubject).filter(Boolean);
         return {
           teacher,
-          subjectTeacher: subjectKeys.length > 0 && subjectKeys.some(key => periodSubjects.has(key)),
+          // Any classified teaching-subject teacher is preferred over a
+          // non-teaching specialist; same-subject exam conflicts and existing
+          // committee duties have already been filtered above.
+          subjectTeacher: subjectKeys.length > 0,
           hours: Number.isFinite(hours) ? hours : null
         };
       }).sort((left, right) => {
@@ -421,7 +416,7 @@
         '<div class="edm-floor-monitor-period-head"><strong>' + esc(group.label || 'الفترة') +
         '</strong><span>' + selected.length + ' مراقب دور</span></div>' +
         (selectedHtml || '<p class="edm-policy-hint">لم يُكلّف مراقب دور لهذه الفترة.</p>') +
-        '<label class="edm-floor-monitor-add"><span>اختيار مراقب الدور من دليل معلمي المدرسة — تظهر التخصصات المطابقة أولاً ثم الأقل نصاباً</span>' +
+        '<label class="edm-floor-monitor-add"><span>اختيار مراقب الدور من دليل معلمي المدرسة — تظهر معلمو المواد أولاً ثم الأقل نصاباً</span>' +
         '<select data-edm-floor-monitor-add="true" data-date="' + esc(date) +
         '" data-period-id="' + esc(periodId) + '"' + (disabled || !options ? ' disabled' : '') + '>' +
         '<option value="">' + (options ? 'اختر المعلم المتاح' : 'لا يوجد معلم متاح لهذه الفترة') + '</option>' +
