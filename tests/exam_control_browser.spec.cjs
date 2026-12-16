@@ -8790,6 +8790,52 @@ test("a partial manual monitor pin remains compatible during ordinary allocation
 });
 
 
+test("fresh allocation ignores stale manual pins for teachers removed from the live directory", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.assignments = null;
+  payload.teachers = {
+    omani: Array.from({ length: 80 }, (_, index) => ({
+      id: "stale-pin-live-teacher-" + (index + 1),
+      name: "معلم حي " + (index + 1),
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      classificationNeedsReview: false,
+      nationalityNeedsReview: false,
+      excludedDates: []
+    })),
+    expat: []
+  };
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const roster = getCoreDistributionTeacherRoster([...(state.teachers.omani || []), ...(state.teachers.expat || [])]);
+    const committees = getCoreDistributionCommittees(getActiveCommittees());
+    const release = ConstraintValidator.buildReleaseMap(committees, roster);
+    if (!release.ok) return { ok: false, error: "release-plan-invalid" };
+    const target = committees[0];
+    state.lockedCommittees[target.uid] = {
+      inv1Id: "teacher-removed-from-directory",
+      inv2Id: "another-removed-teacher"
+    };
+    const allocation = AllocationEngine.runStrategy(committees, roster, release.releaseMap, "hours_desc");
+    const proposed = allocation.ok ? allocation.committees.find(item => item.uid === target.uid) : null;
+    return {
+      ok: allocation.ok,
+      error: allocation.error || null,
+      firstId: proposed?.inv1?.id || null,
+      secondId: proposed?.inv2?.id || null,
+      liveRosterIds: roster.map(teacher => teacher.id)
+    };
+  });
+  expect(result.ok, result.error || "A removed teacher's old manual pin must not block allocation").toBe(true);
+  expect(result.firstId).toBeTruthy();
+  expect(result.firstId).not.toBe("teacher-removed-from-directory");
+  expect(result.secondId).not.toBe("another-removed-teacher");
+  expect(result.liveRosterIds).toContain(result.firstId);
+});
+
 test.skip("subject teachers may be standby for their own exam period but cannot monitor their own subject", async ({ page }) => {
   const teachers = Array.from({ length: 8 }, (_, index) => ({
     id: "day-scope-general-" + (index + 1),
