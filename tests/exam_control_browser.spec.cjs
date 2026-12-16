@@ -10220,8 +10220,12 @@ test("current school snapshot (65 anonymized teachers, current release decisions
     const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
     const releasePlan = window.ExamDistributionEngine.GradingReleasePlanner.plan(committees, roster);
     const grade12 = getActiveCommittees().filter(isGrade12CommitteeRecord);
+    const coreAttempt = AllocationEngine.runStrategy(
+      committees, roster, releasePlan.releaseMap || {}, "hours_desc"
+    );
     const grade12Plan = window.ExamDistributionEngine.Grade12Balancer.plan(
-      committees, grade12, roster, releasePlan.releaseMap || {}, state.coreTeacherStats || []
+      coreAttempt.committees || committees, grade12, roster,
+      releasePlan.releaseMap || {}, coreAttempt.teacherStats || state.coreTeacherStats || []
     );
     const targets = committees.filter(c => c.date === "2026/12/24" &&
       Number(c.committeeNum) === 6 && String(c.subject || "").includes("اللغة العربية"));
@@ -10230,6 +10234,8 @@ test("current school snapshot (65 anonymized teachers, current release decisions
       grade12SwapDiagnostics: grade12Plan.diagnostics?.swapDiagnostics || null,
       grade12MissingSeats: grade12Plan.diagnostics?.missingSeats || [],
       grade12CompletedSwaps: grade12Plan.diagnostics?.completedSwapCount || 0,
+      coreAttemptOk: coreAttempt.ok,
+      coreAttemptError: coreAttempt.error || null,
       targets: targets.map(c => {
       const teachers = roster.map(t => {
         const reasons = [];
