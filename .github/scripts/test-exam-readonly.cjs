@@ -59,7 +59,7 @@ assert.match(
   /'\[data-g11-all\]','\[data-g11-none\]','\[data-g11-track-all\]'/,
   'The capture-phase guard must block Grade 11 committee and track mutations'
 );
-const openCommitteeStart = html.indexOf('function openCommitteeModal(uid)');
+const openCommitteeStart = html.search(/function openCommitteeModal\\(uid(?:,\\s*source\\s*=\\s*null)?\\)/);
 const openCommitteeEnd = html.indexOf('// Atomic Single-Committee Auto-Assign', openCommitteeStart);
 const openCommittee = html.slice(openCommitteeStart, openCommitteeEnd);
 assert.match(
