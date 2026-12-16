@@ -339,7 +339,7 @@
       var dutyKey = key + '|' + date;
       if (!duties.has(dutyKey)) duties.set(dutyKey, {
         assignments:[],seenUids:new Set(),grade9:false,grade10:false,
-        grade11:new Set(),grade12:false,floorMonitor:false
+        grade11:new Set(),grade12:false,floorMonitor:false,floorMonitorLabels:[]
       });
       return duties.get(dutyKey);
     }
@@ -384,12 +384,23 @@
       var date = dateKey(assignment && assignment.date);
       if (!dates.includes(date) ||
           !activeFloorPeriodKeys.has(date + '|' + val(assignment.periodId))) return;
+      var matchingRecords = records.filter(function (record) {
+        return dateKey(record.date) === date && getExamPeriodId(record) === val(assignment.periodId) &&
+          (!assignment.subjectKey || floorPrintSubjectKey(preciseSubject(record)) === floorPrintSubjectKey(assignment.subjectKey));
+      });
+      if (!matchingRecords.length) return;
       var person = assignment.displayName
         ? { id:'manual-floor:' + String(assignment.displayName).trim().toLocaleLowerCase('ar'), name:String(assignment.displayName).trim() }
         : maps.byId.get(String(assignment.teacherId || ''));
       if (!person) return;
       var duty = ensureDuty(person,date);
-      if (duty) duty.floorMonitor = true;
+      if (duty) {
+        duty.floorMonitor = true;
+        var subjectLabel = assignment.subjectKey ? preciseSubject(matchingRecords[0]) : '';
+        var periodLabel = typeof getExamPeriodLabel === 'function' ? val(getExamPeriodLabel(matchingRecords[0])) : ('الفترة ' + val(assignment.periodId));
+        var label = periodLabel + (subjectLabel ? ' — ' + subjectLabel : '');
+        if (!duty.floorMonitorLabels.includes(label)) duty.floorMonitorLabels.push(label);
+      }
     });
     duties.forEach(function (duty) {
       // Keep every real same-day assignment in the requested grade order:
@@ -466,7 +477,9 @@
               '</span>';
           }).join('');
           var monitorHtml = duty.floorMonitor
-            ? '<span class="om-floor-monitor">مراقب الدور</span>' : '';
+            ? '<span class="om-floor-monitor">مراقب الدور' +
+              (duty.floorMonitorLabels.length ? '<small>' + duty.floorMonitorLabels.map(esc).join('، ') + '</small>' : '') +
+              '</span>' : '';
           var content = assignmentHtml + monitorHtml;
           return '<td class="om-day-cell' + (duty.floorMonitor ? ' om-monitor-cell' : '') +
             (duty.assignments && duty.assignments.length ? ' om-assigned-cell' : '') + '">' +
