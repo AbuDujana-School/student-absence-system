@@ -545,6 +545,10 @@ assert.match(allocation, /invalidatedManualPinCount: invalidatedManualPins\.leng
   'The allocation diagnostics must expose the count of invalidated manual pins');
 assert.match(allocation, /reason: 'teacher_not_in_current_roster'|reason: 'ineligible_under_current_policy'|reason: 'same_day_duplicate_manual_pin'/,
   'Manual-pin diagnostics must distinguish removed teachers, changed eligibility and same-day conflicts');
+assert.match(distributionManager, /invalidatedPins = proposal\.optimizationDiagnostics\?\.invalidatedManualPins \|\| \[\]/,
+  'The proposal UI must read invalidated manual pins from allocator diagnostics');
+assert.match(distributionManager, /تثبيتات يدوية استُبعدت وأُعيد توزيع مقاعدها/,
+  'The proposal UI must explain when obsolete manual pins were released and replaced');
 assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\| \(getRequiredMonitorCount\(c\) === 2 && !c\.inv2\)\)/,
   'Every unpinned policy-required committee seat must remain available to the allocator');
 assert.doesNotMatch(allocation, /temporalFrozenDates|isTemporallyFrozen|frozenIds/,
