@@ -10215,6 +10215,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
     };
   }, startedAt);
   const status=(await page.locator("#edm-save-status").textContent())?.trim()||"";
+  if (!proposal) {
   const failureAudit = await page.evaluate(() => {
     const committees = getCoreDistributionCommittees(getActiveCommittees());
     const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
@@ -10268,6 +10269,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
     });
   });
   console.log("CURRENT_SCHOOL_STRATEGY_FAILURE_DIAGNOSTICS "+JSON.stringify(strategyDiagnostics));
+  }
   console.log("CURRENT_SCHOOL_CORRECTED_DATE_SIMULATION "+JSON.stringify({status,elapsedMs:Date.now()-startedAt,proposal}));
 
   expect(proposal,"Hypothetical corrected-date run must produce a proposal; status: "+status).toBeTruthy();
