@@ -643,6 +643,8 @@ assert.ok(assetsMatch[1].includes(viewerScriptHref),
   'Service Worker must precache the exact versioned viewer script URL');
 assert.ok(assetsMatch[1].includes(reportsScriptHref),
   'Service Worker must precache the exact versioned reports script URL');
+assert.ok(officialPrintCenter.includes("inv2Name:requiredMonitors === 1 ? 'غير مطلوب'"),
+  'Signature print rows must label the second monitor as not required for one-seat committees');
 assert.match(officialPrintCenter, /data-official-grade12-print/ ,
   'The paid Grade 12 monitoring report must remain a separate official print section');
 assert.match(officialPrintCenter, /data-official-grade12-print/,
