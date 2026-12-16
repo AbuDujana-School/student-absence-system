@@ -795,6 +795,15 @@ assert.ok(!/root\\.print\\(\\)/.test(officialPrintCenter),
   'The official print center must never print the full control-room document');
 assert.ok(officialPrintCenter.includes('function timetableModel('),
   'Committee timetable must be built from live committee records');
+assert.ok(officialPrintCenter.includes("om-sub-head om-floor-head") &&
+  officialPrintCenter.includes('<span>مراقب دور</span>') &&
+  officialPrintCenter.includes('om-duty-cell om-floor-cell') &&
+  officialPrintCenter.includes("(duty.floorMonitor ? 'x' : '')") &&
+  officialPrintCenter.includes('writing-mode:vertical-rl') &&
+  officialPrintCenter.includes('text-orientation:upright') &&
+  officialPrintCenter.includes('كشف توزيع المراقبين ومراقبي الدور') &&
+  !officialPrintCenter.includes('om-sub-head">احتياط'),
+  'The distribution matrix must replace reserve with a narrow vertical مراقب دور column and mark only saved floor-monitor assignments');
 assert.ok(officialPrintCenter.includes('function matrixModel(') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
   officialPrintCenter.includes('activeFloorPeriodKeys.has(date + \'|\' + val(assignment.periodId))') &&
