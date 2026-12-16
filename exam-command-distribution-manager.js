@@ -1873,12 +1873,17 @@
       return false;
     }
     const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const currentGroupRecords = existing.filter(item =>
+      dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
+      floorSubjectKey(item.subjectKey || '') === keySubject
+    );
+    const currentGroupIds = new Set(currentGroupRecords.map(item => String(item.teacherId || '')));
     const selected = ids.map(id => roster.find(teacher => String(teacher?.id) === id));
-    if (selected.some(item => !item)) {
+    if (selected.some((item,index) => !item && !currentGroupIds.has(ids[index]))) {
       showToast('أحد المعلمين المختارين لم يعد موجوداً في دليل المعلمين.', 'error');
       return false;
     }
-    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
     const otherAssignments = existing.filter(item => !(
       dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
       floorSubjectKey(item.subjectKey || '') === keySubject
@@ -1886,8 +1891,11 @@
     const releaseMap = state.coreReleaseMap || state.releaseMap || {};
     const currentStats = getIndependentFloorMonitorContext().teachers;
     const highestHours = currentStats.reduce((max, item) => Math.max(max, Number(item.hours) || 0), 0);
-    for (const teacher of selected) {
-      const id = String(teacher.id);
+    for (let index = 0; index < selected.length; index++) {
+      const teacher = selected[index];
+      const id = ids[index];
+      if (currentGroupIds.has(id)) continue;
+      if (!teacher) continue;
       const teacherHours = Number(currentStats.find(item => item.id === id)?.hours || 0);
       const previousFloorDays = new Set(existing.filter(item => String(item.teacherId || '') === id)
         .map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
@@ -1916,9 +1924,10 @@
       dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
       floorSubjectKey(item.subjectKey || '') === keySubject
     ));
-    const recordsToAdd = selected.map(teacher => ({
-      date:keyDate, periodId:keyPeriod, subjectKey:keySubject, teacherId:String(teacher.id)
-    }));
+    const recordsToAdd = ids.map((id,index) => selected[index]
+      ? { date:keyDate, periodId:keyPeriod, subjectKey:keySubject, teacherId:String(id) }
+      : currentGroupRecords.find(item => String(item.teacherId || '') === String(id))
+    ).filter(Boolean);
     state.floorMonitorAssignments = [...retained, ...recordsToAdd];
     logAudit('تحديث مراقبي الدور حسب المادة', 'اليوم ' + keyDate + '، الفترة ' + keyPeriod +
       '، المادة ' + String(matchingExams[0].subject || '') + '، عدد المراقبين ' + recordsToAdd.length + '.');
