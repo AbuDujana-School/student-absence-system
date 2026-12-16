@@ -2019,6 +2019,7 @@
         replacementEligibilityBlocked: 0, candidatePairs: 0,
         rejectedForSpread: 0, rejectedReplacementNotLower: 0,
         rejectedReplacementWouldOutrankRecipient: 0, acceptedCandidates: 0,
+        spreadEligibleCandidates: 0, bestSpreadEligibleAudit: null,
         bestSpreadAudit: null
       };
       const findSwap = (committee, preferredRecipient) => {
@@ -2130,6 +2131,22 @@
           }
           if (spreadIncrease > allowedPaidDurationIncrease + 0.001) {
             swapDiagnostics.rejectedForSpread++; return false;
+          }
+          swapDiagnostics.spreadEligibleCandidates++;
+          const replacementCap = Math.min(item.recipientHours, item.recipientProjectedHours);
+          const capMargin = replacementCap - item.replacementProjectedHours;
+          if (!swapDiagnostics.bestSpreadEligibleAudit ||
+              capMargin > swapDiagnostics.bestSpreadEligibleAudit.capMargin) {
+            swapDiagnostics.bestSpreadEligibleAudit = {
+              recipientHours: item.recipientHours,
+              recipientProjectedHours: item.recipientProjectedHours,
+              replacementHours: item.replacementHours,
+              replacementProjectedHours: item.replacementProjectedHours,
+              replacementCap, capMargin,
+              coreDuration: Math.max(0, Number(item.seat.committee.hours) || 0),
+              grade12Duration: committeeDuration,
+              spreadIncrease, allowedPaidDurationIncrease
+            };
           }
           if (item.replacementHours >= item.recipientHours) {
             swapDiagnostics.rejectedReplacementNotLower++; return false;
