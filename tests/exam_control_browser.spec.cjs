@@ -6694,6 +6694,26 @@ test("dashboard-only committee overrides persist, bypass only nationality policy
     requiredCount: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/20" })
   }));
   expect(restoredPolicy).toEqual({ manualOverride: null, requiredCount: 2 });
+
+  await page.evaluate(() => openCommitteeModal("duty-day-one_c1"));
+  const secondSeatButton = page.locator('#modal-committee [data-comm-pick="2"]');
+  await expect(secondSeatButton).toBeEnabled();
+  await expect(secondSeatButton).toHaveText("تعيين مراقب مؤهل");
+  await secondSeatButton.click();
+  const secondCandidateId = await page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    return getMonitorReplacementCandidates(committee, 2).find(item => item.ok)?.t.id || null;
+  });
+  expect(secondCandidateId).toBeTruthy();
+  const secondCandidateButton = page.locator('#modal-swap-list [data-confirm-swap="' + secondCandidateId + '"]');
+  await expect(secondCandidateButton).toBeEnabled();
+  await secondCandidateButton.click();
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state" && Array.isArray(call.payload?.assignments)).at(-1)?.payload;
+    return !!saved?.assignments.find(item =>
+      item.uid === "duty-day-one_c1" && item.inv2Id === secondCandidateId
+    );
+  }, { timeout: 15000 }).toBe(true);
 });
 
 test("dashboard priority queue respects one-monitor committees", async ({ page }) => {
