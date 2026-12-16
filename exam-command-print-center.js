@@ -1,28 +1,18 @@
 (function (root) {
   'use strict';
 
-  var SCHOOL = 'مدرسة أبو دجانة الأنصاري للبنين (9-12)';
+  var SCHOOL = 'مدرسة أبو دجانة الأنصاري للبنين (9–12)';
   function termLabel() {
-    var subtitle = val(document.getElementById('exam-command-subtitle') && document.getElementById('exam-command-subtitle').textContent);
-    var prefix = 'مدرسة أبو دجانة الأنصاري';
-    if (subtitle && subtitle.indexOf(prefix) === 0) subtitle = subtitle.slice(prefix.length).replace(/^\s*[•·-]\s*/, '');
-    if (!subtitle) {
-      var pageText = val(document.body && document.body.innerText);
-      var semester = pageText.match(/الفصل الدراسي (الأول|الثاني)/);
-      var round = pageText.match(/الدور (الأول|الثاني)/);
-      subtitle = [semester ? 'الفصل الدراسي ' + semester[1] : '', round ? 'الدور ' + round[1] : ''].filter(Boolean).join(' • ');
-    }
-    var dates = uniqueDates(activeRecords());
-    if (dates.length) {
-      var first = dateParts(dates[0]), last = dateParts(dates[dates.length-1]);
-      if (first && last) {
-        var academicStart = first.month >= 8 ? first.year : first.year - 1;
-        var academicEnd = academicStart + 1;
-        subtitle = [subtitle, 'العام الدراسي ' + academicStart + ' / ' + academicEnd + ' م'].filter(Boolean).join(' • ');
-      }
-    }
-    return subtitle || (dates.length ? 'الفترة الفعلية: ' + displayDate(dates[0]) +
-      (dates.length > 1 ? ' — ' + displayDate(dates[dates.length-1]) : '') : '');
+    var subtitle = val(document.getElementById('exam-command-subtitle') &&
+      document.getElementById('exam-command-subtitle').textContent);
+    var pageText = val(document.body && document.body.innerText);
+    var source = subtitle + ' ' + pageText;
+    var semester = source.match(/الفصل الدراسي\s*(الأول|الثاني)/);
+    var round = source.match(/الدور\s*(الأول|الثاني)/);
+    return [
+      semester ? 'الفصل الدراسي ' + semester[1] : '',
+      round ? 'الدور ' + round[1] : ''
+    ].filter(Boolean).join(' • ');
   }
   function printDateToday() {
     return new Date().toLocaleDateString('ar-OM',{timeZone:'Asia/Muscat'});
@@ -131,9 +121,10 @@
       });
     });
   }
-  function recordsFor(date, scope) {
+  function recordsFor(date, scope, periodId) {
     return activeRecords().filter(function (x) {
       if (x.date !== date) return false;
+      if (periodId !== undefined && val(x.periodId) !== String(periodId || '')) return false;
       return scope === 'core' ? ['grade9','grade10','grade11'].includes(x.stageId)
         : scope === 'grade12' ? x.stageId === 'grade12' : true;
     });
@@ -479,8 +470,8 @@
     return output.join('');
   }
 
-  function signatureModel(date, scope) {
-    var rows = recordsFor(date,scope), assignments = assignmentMap(), maps = mapsForRoster(false);
+  function signatureModel(date, scope, periodId) {
+    var rows = recordsFor(date,scope,periodId), assignments = assignmentMap(), maps = mapsForRoster(false);
     rows.sort(function (a,b) {
       var order = ['grade9','grade10','grade11','grade12'];
       return order.indexOf(a.stageId)-order.indexOf(b.stageId) ||
@@ -494,15 +485,21 @@
         ? Number(getRequiredMonitorCount(x)) : 2;
       return Object.assign({},x,{
         inv1Name:one?one.name:'',
-        inv2Name:requiredMonitors === 1 ? 'غير مطلوب' : (two?two.name:''),
+        inv2Name:requiredMonitors === 1 ? '' : (two?two.name:''),
         requiredMonitorCount:requiredMonitors,
         inv1Key:personKey(one),inv2Key:personKey(two)
       });
     });
     var floorMonitors = [], floorGroups = new Map();
-    var scheduledOnDate = activeRecords(date).filter(function (record) { return record.date === date; });
+    var scheduledOnDate = activeRecords(date).filter(function (record) {
+      return record.date === date &&
+        (periodId === undefined || val(record.periodId) === String(periodId || ''));
+    });
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
-      .filter(function (item) { return dateKey(item.date) === date; })
+      .filter(function (item) {
+        return dateKey(item.date) === date &&
+          (periodId === undefined || val(item.periodId) === String(periodId || ''));
+      })
       .forEach(function (item) {
         var periodId = val(item.periodId);
         var periodRecords = scheduledOnDate.filter(function (record) {
@@ -538,12 +535,13 @@
     var first = rows[0];
     return {
       date:date,day:dayName(date,first&&first.day),rows:rows,
+      periodLabel:first && typeof getExamPeriodLabel === 'function' ? val(getExamPeriodLabel(first)) : '',
       floorMonitors:floorMonitors,
       monitorCount:monitorNames.size
     };
   }
-  function signaturePages(date,scope,title) {
-    var model = signatureModel(date,scope), pages = [];
+  function signaturePages(date,scope,title,periodId) {
+    var model = signatureModel(date,scope,periodId), pages = [];
     for (var i=0;i<model.rows.length;i+=10) pages.push(model.rows.slice(i,i+10));
     // A separately assigned floor monitor still needs an official signature sheet
     // even when this scope has no committee rows in the selected date range.
@@ -556,9 +554,10 @@
           '</td><td class="sig-grade" dir="ltr"><bdi dir="ltr">' + esc(classCode(x)) + '</bdi></td>' +
           '<td class="sig-subject">' + esc(x.subject) + '</td>' +
           '<td class="sig-invigilators" aria-label="المراقب الأول: ' + esc(x.inv1Name) +
-          '؛ المراقب الثاني: ' + esc(x.inv2Name) + '"><div class="split-row">' + esc(x.inv1Name) +
-          '</div><div class="split-row">' + esc(x.inv2Name) + '</div></td>' +
-          '<td class="sig-signatures"><div class="split-row"></div><div class="split-row"></div></td></tr>';
+          '؛ المراقب الثاني: ' + esc(x.inv2Name || '—') + '"><div class="split-row">' + esc(x.inv1Name || '—') +
+          '</div><div class="split-row">' + esc(x.inv2Name || '—') + '</div></td>' +
+          '<td class="sig-signatures"><div class="split-row"></div><div class="split-row">' +
+          (x.requiredMonitorCount === 1 ? '—' : '') + '</div></td></tr>';
       }).join('');
       var lastPage = page === pages.length - 1;
       var floorRows = model.floorMonitors.map(function (item, index) {
@@ -572,7 +571,7 @@
           '<th>التوقيع</th><th>فترة التكليف</th></tr></thead><tbody>' + floorRows + '</tbody></table>'
         : '';
       return '<section class="os-page"><header class="official-header">' +
-        '<div class="header-right" dir="rtl">سلطنة عمان<br>وزارة التعليم<br>مدرسة أبو دجانة الأنصاري <bdi dir="ltr">(9/12)</bdi></div>' +
+        '<div class="header-right" dir="rtl">سلطنة عمان<br>وزارة التعليم<br>مدرسة أبو دجانة الأنصاري <bdi dir="ltr">(9–12)</bdi></div>' +
         '<div class="header-center"><h1>' + esc(title) + '</h1><p>اليوم: ' +
         esc(model.day) + ' | التاريخ: ' + esc(displayDate(date)) + '</p></div>' +
         '<div class="header-left" dir="rtl">' + esc(termLabel()) + '</div></header>' +
@@ -594,14 +593,36 @@
     var output = [];
     dates.forEach(function (date) {
       if (!dateParts(date)) return;
-      var core = signatureModel(date,'core');
-      var grade12 = signatureModel(date,'grade12');
-      if (core.rows.length || core.floorMonitors.length) {
-        output.push(signaturePages(date,'core','كشف التوقيع على المراقبة'));
-      }
-      if (grade12.rows.length) output.push(signaturePages(
-        date,'grade12','كشف التوقيع على المراقبة — الصف الثاني عشر (مستقل)'
-      ));
+      [
+        { scope:'core', label:'الصفوف 9–11', title:'كشف التوقيع على المراقبة' },
+        { scope:'grade12', label:'الصف الثاني عشر', title:'كشف التوقيع على المراقبة — الصف الثاني عشر (مستقل)' }
+      ].forEach(function (entry) {
+        var scoped = recordsFor(date,entry.scope);
+        var periodMap = new Map();
+        scoped.forEach(function (record) {
+          var id = val(record.periodId);
+          if (!periodMap.has(id)) periodMap.set(id, record);
+        });
+        if (!periodMap.size) {
+          var modelWithoutPeriods = signatureModel(date,entry.scope);
+          if (modelWithoutPeriods.floorMonitors.length) {
+            output.push(signaturePages(date,entry.scope,entry.title));
+          }
+          return;
+        }
+        var periods = Array.from(periodMap.entries()).sort(function (a,b) {
+          var left = Number(a[0]), right = Number(b[0]);
+          if (Number.isFinite(left) && Number.isFinite(right)) return left-right;
+          return String(a[0]).localeCompare(String(b[0]),'ar');
+        });
+        periods.forEach(function (pair) {
+          var periodId = pair[0], record = pair[1];
+          var periodText = typeof getExamPeriodLabel === 'function'
+            ? val(getExamPeriodLabel(record)) : '';
+          var title = entry.title + (periodText ? ' — ' + periodText : '');
+          output.push(signaturePages(date,entry.scope,title,periodId));
+        });
+      });
     });
     return output.join('');
   }
@@ -999,7 +1020,7 @@
       '#'+ROOT_ID+' .os-page .os-table .sig-invigilators{width:36%;padding:0;}',
       '#'+ROOT_ID+' .os-page .os-table .sig-signatures{width:22%;padding:0;}',
       '#'+ROOT_ID+' .os-page .os-table tbody tr{height:auto;break-inside:avoid;page-break-inside:avoid;}',
-      '#'+ROOT_ID+' .os-page .split-row{height:auto;min-height:9mm;line-height:1.3;padding:4px 8px;white-space:normal;overflow-wrap:break-word;word-break:normal;display:flex;align-items:center;text-align:right;}',
+      '#'+ROOT_ID+' .os-page .split-row{height:auto;min-height:9mm;line-height:1.3;padding:4px 8px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;display:flex;align-items:center;text-align:right;}',
       '#'+ROOT_ID+' .os-page .sig-invigilators .split-row:first-child,#'+ROOT_ID+' .os-page .sig-signatures .split-row:first-child{border-bottom:1px solid #000;}',
       '#'+ROOT_ID+' .os-page .duty-section{margin-top:5mm;break-inside:avoid;page-break-inside:avoid;font-size:11pt;}',
       '#'+ROOT_ID+' .os-page .duty-heading{font-weight:700;font-size:11.5pt;text-decoration:underline;margin-bottom:2mm;text-align:right;}',
