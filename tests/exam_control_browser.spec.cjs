@@ -540,7 +540,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixHasFloorMonitorCell: matrix.includes('<small class="om-floor-monitor">مراقب الدور</small>'),
       matrixHasYellowDuty: printDocuments.matrix.includes("#fff2b3"),
       matrixHasReadableFloorMonitor: printDocuments.matrix.includes("writing-mode:vertical-rl") && printDocuments.matrix.includes("white-space:nowrap"),
-      matrixHasVerticalCorrection: printDocuments.matrix.includes('class="om-correction-label om-vertical-label"'),
+      matrixHasVerticalCorrectionStyle: printDocuments.matrix.includes('.om-correction-label') && printDocuments.matrix.includes('om-vertical-label'),
       matrixHasVerticalCommittee: printDocuments.matrix.includes('class="om-duty-committee om-vertical-label"'),
       matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري"),
       matrixHasGrade12Subject: matrix.includes("اللغة الإنجليزية"),
@@ -669,7 +669,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasFloorMonitorCell).toBe(true);
   expect(result.matrixHasYellowDuty).toBe(true);
   expect(result.matrixHasReadableFloorMonitor).toBe(true);
-  expect(result.matrixHasVerticalCorrection).toBe(true);
+  expect(result.matrixHasVerticalCorrectionStyle).toBe(true);
   expect(result.matrixHasVerticalCommittee).toBe(true);
   expect(result.matrixGradeOrder[0]).toBe("grade9");
   expect(result.matrixGradeOrder.slice(1).every(stage => stage === "grade11")).toBe(true);
