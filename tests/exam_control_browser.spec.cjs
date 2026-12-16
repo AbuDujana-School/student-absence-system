@@ -4948,7 +4948,7 @@ test("Grade 12 replacement excludes a high-workload teacher assigned as floor mo
     };
     const replacement = {
       id: "floor-test-replacement", name: "بديل اللجنة",
-      nat: "وافد", subject: "أخصائي", directoryGroup: "specialists",
+      nat: "عماني", subject: "أخصائي", directoryGroup: "specialists",
       stageIds: ["grade9","grade10","grade11"], excludedDates: []
     };
     state.teachers = { omani: [high], expat: [replacement] };
