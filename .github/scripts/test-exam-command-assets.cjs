@@ -971,6 +971,7 @@ assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes('const paidDurationDelta = committeeDuration -') &&
   html.includes('const allowedPaidDurationIncrease = Math.abs(paidDurationDelta)') &&
   html.includes('item.replacementProjectedHours > Math.min(item.recipientHours, item.recipientProjectedHours) + 0.001') &&
+  html.includes("String(seat.committee.stageId || '') === 'grade9' && replacement.nat !== 'عماني'") &&
   html.includes('combinedTeacherStats = [...combinedStatsById.values()]') &&
   html.includes('allGrade12DutiesReplaceCoreSeats: completedSwapCount === recipients.length') &&
   html.includes('assignedGrade12Ids.has(seat.teacherId)') &&
