@@ -4876,8 +4876,9 @@ test("Grade 12 replaces one comparable 9-11 committee and counts both assignment
       nationalityNeedsReview: false
     });
     const high = makeTeacher("swap-high", "صاحب النصاب المرتفع", ["grade9","grade10","grade11","grade12"]);
-    const replacement = makeTeacher("swap-replacement", "المعلم البديل", ["grade9","grade10","grade11"]);
-    state.teachers = { omani: [high], expat: [replacement] };
+    const replacement = makeTeacher("swap-replacement", "المعلم البديل الأعلى ساعات", ["grade9","grade10","grade11"]);
+    const lowReplacement = makeTeacher("swap-low-replacement", "المعلم البديل الأقل ساعات", ["grade9","grade10","grade11"]);
+    state.teachers = { omani: [high], expat: [replacement, lowReplacement] };
     state.examStages = [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 },
       { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
@@ -4902,10 +4903,11 @@ test("Grade 12 replaces one comparable 9-11 committee and counts both assignment
     }];
     const stats = [
       { ...high, hours: 12.5, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
-      { ...replacement, hours: 10, daysSet: new Set(["2035/12/11"]), slots: [] }
+      { ...replacement, hours: 10, daysSet: new Set(["2035/12/11"]), slots: [] },
+      { ...lowReplacement, hours: 6, daysSet: new Set(["2035/12/12"]), slots: [] }
     ];
     const plan = ExamDistributionEngine.Grade12Balancer.plan(
-      core, paid, [high, replacement], {}, stats
+      core, paid, [high, replacement, lowReplacement], {}, stats
     );
     return {
       ok: plan.ok,
@@ -4919,13 +4921,14 @@ test("Grade 12 replaces one comparable 9-11 committee and counts both assignment
     };
   });
   expect(result.ok).toBe(true);
-  expect(result.coreTeacher).toBe("swap-replacement");
+  expect(result.coreTeacher).toBe("swap-low-replacement");
   expect(result.grade12Teacher).toBe("swap-high");
   expect(result.recipient).toMatchObject({
     id: "swap-high", grade12Hours: 2, releasedCoreHours: 2.5, finalHours: 12
   });
   expect(result.hours["swap-high"]).toBe(12);
-  expect(result.hours["swap-replacement"]).toBe(12.5);
+  expect(result.hours["swap-replacement"]).toBe(10);
+  expect(result.hours["swap-low-replacement"]).toBe(8.5);
   expect(result.swaps).toBe(1);
   expect(result.allSwapped).toBe(true);
   expect(result.missing).toEqual([]);
