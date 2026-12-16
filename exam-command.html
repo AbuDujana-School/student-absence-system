@@ -2138,6 +2138,7 @@
           return [...assigned].some(uid => uid !== String(exceptUid || ''));
         };
         const availableCoreTeacherCache = new Map();
+        const reliefTeacherPoolCache = new Map();
         const availableCoreTeachersFor = committee => {
           const key = String(committee.uid || '');
           if (!availableCoreTeacherCache.has(key)) {
@@ -2147,6 +2148,31 @@
             ));
           }
           return availableCoreTeacherCache.get(key);
+        };
+        // The committee eligibility and same-day pool is invariant throughout
+        // one findSwap pass. Cache its stable relief candidates once; only the
+        // current recipient/replacement identity exclusions vary per pair.
+        const reliefTeacherCandidatesFor = committee => {
+          const key = String(committee.uid || '');
+          if (!reliefTeacherPoolCache.has(key)) {
+            const candidates = availableCoreTeachersFor(committee).filter(teacher => {
+              swapDiagnostics.reliefTeacherPoolEvaluations++;
+              const reliefId = String(teacher.id || '');
+              if (!reliefId ||
+                  String(committee.inv1?.id || '') === reliefId ||
+                  String(committee.inv2?.id || '') === reliefId) {
+                swapDiagnostics.reliefBlockedIdentityOrOccupied++;
+                return false;
+              }
+              if (String(committee.stageId || '') === 'grade9' && teacher.nat !== 'عماني') {
+                swapDiagnostics.reliefBlockedGrade9Nationality++;
+                return false;
+              }
+              return true;
+            });
+            reliefTeacherPoolCache.set(key, candidates);
+          }
+          return reliefTeacherPoolCache.get(key);
         };
         const seats = coreSeats();
         const seatsByTeacherId = new Map();
@@ -2309,19 +2335,10 @@
                 const reliefCommittee = reliefSeat.committee;
                 const reliefDuration = Math.max(0, Number(reliefCommittee.hours) || 0);
                 if (!reliefDuration || reliefDuration > replacementHours + 0.001) return;
-                const reliefTeachers = availableCoreTeachersFor(reliefCommittee).filter(reliefTeacher => {
-                  swapDiagnostics.reliefTeacherPoolEvaluations++;
+                const reliefTeachers = reliefTeacherCandidatesFor(reliefCommittee).filter(reliefTeacher => {
                   const reliefId = String(reliefTeacher.id);
-                  if (!reliefId || reliefId === String(replacement.id) ||
-                      reliefId === seat.teacherId ||
-                      String(reliefSeat.committee.inv1?.id || '') === reliefId ||
-                      String(reliefSeat.committee.inv2?.id || '') === reliefId) {
+                  if (reliefId === String(replacement.id) || reliefId === seat.teacherId) {
                     swapDiagnostics.reliefBlockedIdentityOrOccupied++;
-                    return false;
-                  }
-                  if (String(reliefCommittee.stageId || '') === 'grade9' &&
-                      reliefTeacher.nat !== 'عماني') {
-                    swapDiagnostics.reliefBlockedGrade9Nationality++;
                     return false;
                   }
                   return true;
