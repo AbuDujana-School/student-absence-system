@@ -310,9 +310,11 @@ function teacherCanMonitorExamStage(teacherObj, stageId) {
   // Grade 12 duty blocks only the conflicting date through
   // isCoreTeacherUnavailableOnDate, without excluding that teacher on other days.
   const teacherId = String(teacherObj?.id || teacherObj?.name || '').trim();
-  const stage = String(stageId || '').trim();
-  return !!teacherObj && !!teacherId &&
-    ['grade9','grade10','grade11','grade12','تاسع','عاشر','حادي عشر','ثاني عشر'].includes(stage);
+  const stage = String(stageId || '').trim().toLocaleLowerCase('ar');
+  const compactStage = stage.replace(/[\\s_-]/g, '');
+  const supportedStage = /^(?:(?:grade|stage)?(?:9|10|11|12)|9|10|11|12)$/.test(compactStage) ||
+    /^(?:تاسع|التاسع|الصفالتاسع|عاشر|العاشر|الصفالعاشر|حاديعشر|الحاديعشر|الصفالحاديعشر|ثانيعشر|الثانيعشر|الصفالثانيعشر)$/.test(compactStage);
+  return !!teacherObj && !!teacherId && supportedStage;
 }
 
 function getCoreDistributionTeacherRoster(teachers) {
