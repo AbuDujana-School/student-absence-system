@@ -4855,3 +4855,16 @@ html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewe
 .exam-viewer-timer[data-grade-tone="grade9"] .exam-viewer-gauge-value{stroke:#1D4ED8!important}
 .exam-viewer-timer[data-grade-tone="grade10"] .exam-viewer-gauge-value{stroke:#047857!important}
 .exam-viewer-timer[data-grade-tone="grade11"] .exam-viewer-gauge-value{stroke:#B45309!important}
+
+
+/* Light-theme timeline blocks need a light surface when their text switches to dark ink. */
+body.theme-light .cmd-live-block {
+  background: linear-gradient(115deg,
+    color-mix(in srgb, var(--stage-accent) 18%, #ffffff),
+    color-mix(in srgb, var(--stage-accent) 7%, #ffffff)) !important;
+  border-color: color-mix(in srgb, var(--stage-accent) 58%, #64748b) !important;
+  color: #172536 !important;
+  box-shadow: 0 4px 12px rgba(15,23,42,.10), inset 0 1px 0 rgba(255,255,255,.85) !important;
+}
+body.theme-light .cmd-live-block strong { color: #172536 !important; }
+body.theme-light .cmd-live-block small { color: #334155 !important; }
