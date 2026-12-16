@@ -1834,12 +1834,10 @@
         ))
         .map(item => normalizeExamDutyDate(item.date) + '|' + String(item.teacherId || '')));
       let candidateEvaluations = 0;
-      const isEligible = (teacher, committee, role, partner) => {
-        candidateEvaluations++;
+      const isPolicyEligible = (teacher, committee) => {
         if (!teacher || !teacher.id) return false;
         const id = String(teacher.id);
         const date = normalizeExamDutyDate(committee.date);
-        if (assignedTeacherIds.has(id) || (assignedDateIds.get(date)?.has(id))) return false;
         if (coreByDate.get(date)?.has(id)) return false;
         if (floorDutyTeacherDates.has(date + '|' + id)) return false;
         if (!teacherCanMonitorExamStage(teacher, 'grade12')) return false;
@@ -1850,11 +1848,20 @@
         const requiredNationality = getRequiredMonitorNationality(committee);
         if (requiredNationality && (teacher.nat !== requiredNationality ||
             teacher.nationalityNeedsReview === true)) return false;
-        if (partner && ['عماني','وافد'].includes(partner.nat) &&
-            ['عماني','وافد'].includes(teacher.nat) && partner.nat === teacher.nat) {
-          // Same-nationality pairs remain possible only when no opposite eligible
-          // teacher exists; the ranking applies that preference below.
-        }
+        return true;
+      };
+      // Cache the expensive subject, excuse, release and floor-monitor checks
+      // once per (committee, teacher). Assignment-specific conflicts are then
+      // filtered with O(1) sets during the greedy selection.
+      const eligibleByUid = new Map(paid.map(committee => [
+        String(committee.uid),
+        teachers.filter(teacher => isPolicyEligible(teacher, committee))
+      ]));
+      const isEligible = (teacher, committee, role, partner) => {
+        const id = String(teacher?.id || '');
+        const date = normalizeExamDutyDate(committee.date);
+        if (!id || assignedTeacherIds.has(id) || assignedDateIds.get(date)?.has(id)) return false;
+        if (!(eligibleByUid.get(String(committee.uid)) || []).some(candidate => String(candidate.id) === id)) return false;
         return true;
       };
       const requiredRoles = committee => getRequiredMonitorCount(committee) === 2
@@ -1875,7 +1882,7 @@
               reason: 'teacher_not_in_current_roster' });
             return;
           }
-          if (!isEligible(teacher, committee, role, null)) {
+          if (!isPolicyEligible(teacher, committee)) {
             invalidatedPins.push({ committeeUid: String(committee.uid), role, teacherId: id,
               reason: 'ineligible_under_current_policy' });
             return;
@@ -1909,11 +1916,16 @@
         assignedDateIds.get(date).add(pin.id);
       });
 
-      // Scarce committees first; ties use date/time. Each teacher can receive
-      // at most one paid Grade 12 committee across the whole exam period.
-      const candidateCount = committee => teachers.reduce((count, teacher) =>
-        count + (isEligible(teacher, committee, 'inv1', null) ? 1 : 0), 0);
-      paid.sort((a,b) => candidateCount(a) - candidateCount(b) ||
+      // Scarce committees first. Cache counts once rather than rescanning the
+      // full roster from inside Array.sort's comparator.
+      const candidateCounts = new Map(paid.map(committee => [
+        String(committee.uid),
+        (eligibleByUid.get(String(committee.uid)) || []).filter(teacher =>
+          !assignedTeacherIds.has(String(teacher.id))).length
+      ]));
+      const originalOrder = new Map(paid.map((committee, index) => [String(committee.uid), index]));
+      const processingOrder = paid.slice().sort((a,b) =>
+        (candidateCounts.get(String(a.uid)) || 0) - (candidateCounts.get(String(b.uid)) || 0) ||
         String(a.date || '').localeCompare(String(b.date || '')) ||
         Number(a.startMin || 0) - Number(b.startMin || 0) ||
         Number(a.committeeNum || 0) - Number(b.committeeNum || 0));
@@ -1943,7 +1955,7 @@
         return candidates[0] || null;
       };
 
-      for (const committee of paid) {
+      for (const committee of processingOrder) {
         const date = normalizeExamDutyDate(committee.date);
         if (!assignedDateIds.has(date)) assignedDateIds.set(date, new Set());
         for (const role of requiredRoles(committee)) {
@@ -1974,7 +1986,7 @@
         })));
       return {
         ok: missingSeats.length === 0,
-        committees: paid,
+        committees: paid.sort((a,b) => originalOrder.get(String(a.uid)) - originalOrder.get(String(b.uid))),
         diagnostics: {
           method: 'Q3 paid-duty balancing / bounded greedy allocation',
           targetCoreHours: targetHours,
