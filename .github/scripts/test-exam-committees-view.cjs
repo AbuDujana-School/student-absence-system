@@ -397,7 +397,8 @@ assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes("balanceWarnings") &&
   html.includes("Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan })") &&
   html.includes("buildGrade12RebalancePlan()") &&
-  html.includes("const grade12ReleasePlan = ConstraintValidator.buildReleaseMap(") &&
+  html.includes("const grade12ReleasePlan = grade12Source.length") &&
+  html.includes("? ConstraintValidator.buildReleaseMap(") &&
   html.includes("grade12ReleasePlan.releaseMap || releaseMap") &&
   html.includes("await persistDutyEditAtomically(snapshot)") &&
   distributionManager.includes("grade12BalanceWarningsHtml"),
