@@ -890,18 +890,19 @@ assert.ok(officialPrintCenter.includes('ساعات 9–11 الأساسية') &&
 assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
-assert.ok(officialPrintCenter.includes('var dayHeaders = model.dates.map(function (date)') &&
+assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(date)') &&
   officialPrintCenter.includes('class="om-matrix-table"') &&
   officialPrintCenter.includes('class="om-teacher-head">اسم المعلم') &&
-  officialPrintCenter.includes('لجان 12: ') &&
-  officialPrintCenter.includes('om-duty-subject') &&
-  officialPrintCenter.includes('om-floor-monitor') &&
+  officialPrintCenter.includes('class="day-group day-head" colspan="5"') &&
+  officialPrintCenter.includes('class="stage-subhead">9</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">12</th>') &&
+  officialPrintCenter.includes('om-duty-mark') &&
+  officialPrintCenter.includes('om-monitor-cell') &&
   officialPrintCenter.includes('width:31mm') &&
   officialPrintCenter.includes('font-size:7.5pt') &&
-  officialPrintCenter.includes('background:#fff2b3') &&
-  officialPrintCenter.includes('writing-mode:vertical-rl') &&
+  officialPrintCenter.includes('di+=5') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
-  'The all-grade duty matrix must use live assignments, grade 12 committees, yellow duty cells and compact vertical floor-monitor labels on A4 landscape');
+  'The all-grade duty matrix must render grouped daily columns for grades 9–12, period marks, committee numbers and the saved floor-monitor role on paginated A4 landscape sheets');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}"),
   'The committee timetable and teacher matrix must repeat headers and keep rows intact across printed pages');
