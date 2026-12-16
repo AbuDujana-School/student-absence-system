@@ -11436,7 +11436,7 @@ test("Grade 12 resolves a three-hop relief chain inside one global fairness enve
       main,
       moves,
       finalCore: plan.coreCommittees.map(item => ({
-        uid: item.uid, inv1: item.inv1?.id || null
+        uid: item.uid, date: item.date, inv1: item.inv1?.id || null
       }))
     };
   });
