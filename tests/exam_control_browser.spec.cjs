@@ -6543,7 +6543,7 @@ function buildDutySwapFixture() {
   };
 }
 
-test("every assigned committee can be managed from the dashboard timeline by an authorized manager", async ({ page }) => {
+test("main dashboard selector opens any saved committee for manager-only manual overrides", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {};
   payload.distributionDirty = false;
@@ -6553,28 +6553,19 @@ test("every assigned committee can be managed from the dashboard timeline by an 
   ];
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  const firstDate = await page.evaluate(() => [...new Set(getActiveCommittees().map(item => item.date))].sort()[0]);
-  await page.locator('#cmd-live-days [data-live-date="' + firstDate + '"]').click();
-  const firstSlotButton = page.locator("#cmd-live-lanes [data-live-slot]").first();
-  await firstSlotButton.click();
-  const detailButton = page.locator("#cmd-live-slot-list [data-timeline-open-committee]").first();
-  await expect(detailButton).toBeVisible();
-  await detailButton.click();
-  await expect(page.locator("#modal-committee")).toBeVisible();
-  await expect(page.locator("#dashboard-committee-override-panel")).toHaveClass(/hidden/);
-  await page.locator("#btn-close-committee").click();
-
-  await firstSlotButton.click();
-  const manageButton = page.locator("#cmd-live-slot-list [data-timeline-manage-committee]").first();
-  await expect(manageButton).toBeVisible();
-  const uid = await manageButton.getAttribute("data-timeline-manage-committee");
+  const selector = page.locator("#cmd-dashboard-committee-select");
+  await expect(selector).toBeVisible();
+  const optionValues = await selector.locator("option").evaluateAll(options =>
+    options.map(option => option.value).filter(Boolean)
+  );
+  expect(optionValues).toEqual(["duty-day-one_c1", "duty-day-two_c1"]);
+  await selector.selectOption("duty-day-one_c1");
   const savesBefore = calls.filter(call => call.action === "save_state").length;
-  await manageButton.click();
-  await expect(page.locator("#cmd-live-slot-modal")).toBeHidden();
+  await page.locator("#btn-dashboard-open-committee").click();
   await expect(page.locator("#modal-committee")).toBeVisible();
   await expect(page.locator("#dashboard-committee-override-panel")).not.toHaveClass(/hidden/);
   const active = await page.evaluate(() => state.activeCommitteeUid);
-  expect(active).toBe(uid);
+  expect(active).toBe("duty-day-one_c1");
   await expect(page.locator("#modal-comm-required-count")).toBeEnabled();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
