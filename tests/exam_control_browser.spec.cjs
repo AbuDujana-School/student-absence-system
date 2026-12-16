@@ -6733,13 +6733,13 @@ test("teacher stage scope controls invigilation eligibility while legacy teacher
 
   expect(result.coreCommitteeIds).toEqual(["core-9"]);
   expect(result.defaultRosterIds).toEqual(expect.arrayContaining([
-    "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
+    "manual-g12","stage-g12","assigned-g12","ordinary-legacy"
   ]));
   expect(result.defaultAllowedStage).toBe(false);
   expect(result.monitoringStageAllowed).toBe(false);
   expect(result.legacyAllowsAllFour).toBe(true);
   expect(result.sharedRosterIds).toEqual(expect.arrayContaining([
-    "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
+    "manual-g12","stage-g12","assigned-g12","ordinary-legacy"
   ]));
   expect(result.sharedAllowedStage).toBe(false);
   expect(result.assignedSameDayUnavailable).toBe(true);
