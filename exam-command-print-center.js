@@ -378,7 +378,9 @@
       var date = dateKey(assignment && assignment.date);
       if (!dates.includes(date) ||
           !activeFloorPeriodKeys.has(date + '|' + val(assignment.periodId))) return;
-      var person = maps.byId.get(String(assignment.teacherId || ''));
+      var person = assignment.displayName
+        ? { id:'manual-floor:' + String(assignment.displayName).trim().toLocaleLowerCase('ar'), name:String(assignment.displayName).trim() }
+        : maps.byId.get(String(assignment.teacherId || ''));
       if (!person) return;
       var duty = ensureDuty(person,date);
       if (duty) duty.floorMonitor = true;
@@ -511,7 +513,9 @@
         var hasGrade12 = periodRecords.some(function (record) { return record.stageId === 'grade12'; });
         var inScope = scope === 'grade12' ? (hasGrade12 && !hasCore) : hasCore;
         if (!inScope) return;
-        var person = maps.byId.get(String(item.teacherId || ''));
+        var person = item.displayName
+          ? { id:'manual-floor:' + String(item.displayName).trim().toLocaleLowerCase('ar'), name:String(item.displayName).trim() }
+          : maps.byId.get(String(item.teacherId || ''));
         if (!person) return;
         if (!floorGroups.has(periodId)) {
           var firstPeriodRecord = periodRecords[0];
@@ -520,8 +524,8 @@
           floorGroups.set(periodId, { label: periodLabelValue || ('الفترة ' + periodId), names: [] });
         }
         var group = floorGroups.get(periodId);
-        if (!group.names.some(function (entry) { return entry.id === String(item.teacherId); })) {
-          group.names.push({ id: String(item.teacherId), name: person.name });
+        if (!group.names.some(function (entry) { return entry.id === String(person.id); })) {
+          group.names.push({ id: String(person.id), name: person.name });
         }
       });
     floorGroups.forEach(function (group, periodId) {
@@ -797,7 +801,9 @@
       var hasGrade12 = periodRecords.some(function (record) { return record.stageId === 'grade12'; });
       var inScope = combinedScope ? (hasCore || hasGrade12) : grade12Scope ? (hasGrade12 && !hasCore) : hasCore;
       if (!inScope) return;
-      var person = maps.byId.get(String(assignment.teacherId || ''));
+      var person = assignment.displayName
+        ? { id:'manual-floor:' + String(assignment.displayName).trim().toLocaleLowerCase('ar'), name:String(assignment.displayName).trim() }
+        : maps.byId.get(String(assignment.teacherId || ''));
       if (!person) return;
       var duty = ensureDuty(person,date);
       if (duty) duty.floorMonitor = true;
