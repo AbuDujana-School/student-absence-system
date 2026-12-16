@@ -283,10 +283,10 @@ function getGrade12DedicatedTeacherIds(assignments = state.assignments) {
 }
 
 function teacherCanMonitorExamStage(teacherObj, stageId) {
-  // All teachers already registered in the school directory are shared across
-  // invigilation stages. Teaching-stage metadata remains relevant to grading
-  // release only; it must not isolate monitoring staff.
-  return !!teacherObj && !!String(teacherObj.id || teacherObj.name || '').trim();
+  // The teacher's four stage checkboxes are authoritative for invigilation.
+  // Legacy records without an explicit scope default to all four stages.
+  return !!teacherObj && !!String(teacherObj.id || teacherObj.name || '').trim() &&
+    teacherServesReleaseStage(teacherObj, stageId);
 }
 
 function getCoreDistributionTeacherRoster(teachers) {
@@ -523,9 +523,10 @@ function getTeacherStageIds(teacherObj) {
       return [];
     }
   }
-  // Legacy roster records have no stage metadata. Preserve their historical
-  // participation in grades 9–11, while Grade 12 requires explicit opt-in.
-  return ['grade9','grade10','grade11'];
+  // Legacy roster records have no saved scope. Default them to every stage;
+  // once an administrator changes a checkbox, the explicit stageIds array is
+  // persisted and becomes the sole source of truth.
+  return ['grade9','grade10','grade11','grade12'];
 }
 
 function teacherServesReleaseStage(teacherObj, stageId) {
