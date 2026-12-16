@@ -60,7 +60,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-independent-floor-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-correction-release-print-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-matrix-layout-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -627,7 +627,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v255['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v256['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v146['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -903,7 +903,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v255['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v256['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -950,8 +950,8 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('class="stage-subhead">12</th>') &&
   officialPrintCenter.includes('om-duty-mark') &&
   officialPrintCenter.includes('om-floor-monitor') &&
-  officialPrintCenter.includes('width:31mm') &&
-  officialPrintCenter.includes('font-size:7.5pt') &&
+  officialPrintCenter.includes('width:30mm') &&
+  officialPrintCenter.includes('font-size:7pt') &&
   officialPrintCenter.includes('background:#fff2b3') &&
   officialPrintCenter.includes('writing-mode:vertical-rl') &&
   officialPrintCenter.includes('white-space:nowrap') &&
@@ -1211,6 +1211,14 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   'The daily matrix must show grade columns, committee numbers and period markers without subject names or legacy reserve labels');
 assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
   'Weekday labels must be derived from the actual date rather than stale stored weekday text');
+assert.ok(dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم المعلم</th>') &&
+  !dayMatrixHtml.includes('om-index') && !dayMatrixHtml.includes('>م</th>'),
+  'The general invigilator and floor-monitor matrix must omit the serial-number column entirely');
+assert.ok(officialPrintCenter.includes('.om-matrix-table{width:100%;height:auto;flex:0 0 auto') &&
+  officialPrintCenter.includes('width:30mm;text-align:right') &&
+  officialPrintCenter.includes('tbody td{height:8mm;max-height:8mm;overflow:hidden;}') &&
+  officialPrintCenter.includes('margin-top:auto;padding-top:1mm'),
+  'The general matrix must keep fixed natural-height rows, a compact fixed teacher-name column, and a bottom-aligned footer without stretching rows');
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
 assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
   'The actual duty model must sum both committee durations in minutes');

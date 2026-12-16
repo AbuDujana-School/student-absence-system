@@ -563,8 +563,7 @@
             return gradeCell(duty,'grade9')+gradeCell(duty,'grade10')+
               gradeCell(duty,'grade11')+gradeCell(duty,'grade12')+floor;
           }).join('');
-          return '<tr><td class="om-index">'+(model.roster.indexOf(teacher)+1)+'</td>'+
-            '<td class="om-teacher">'+esc(teacher.name)+'</td>'+cells+'</tr>';
+          return '<tr><td class="om-teacher">'+esc(teacher.name)+'</td>'+cells+'</tr>';
         }).join('');
         output.push('<section class="om-page"><div class="om-sheet-header">'+
           '<div class="om-sheet-right">وزارة التعليم<br>مدرسة أبو دجانة الأنصاري للبنين <bdi dir="ltr">(9-12)</bdi></div>'+
@@ -575,8 +574,7 @@
           '<div class="om-sheet-legend"><span>x₁ = الفترة الأولى (عند وجود فترتين)</span>'+
           '<span>x₂ = الفترة الثانية</span><span>الصفوف المشمولة: 9 • 10 • 11 • 12</span>'+
           '<span>مراقب الدور تكليف مستقل محفوظ بالنظام</span></div>'+
-          '<table class="om-matrix-table"><thead><tr><th class="om-index-head" rowspan="2">م</th>'+
-          '<th class="om-teacher-head" rowspan="2">اسم المعلم</th>'+dayHeaders+
+          '<table class="om-matrix-table"><thead><tr><th class="om-teacher-head" rowspan="2">اسم المعلم</th>'+dayHeaders+
           '</tr><tr>'+subHeaders+'</tr></thead><tbody>'+rows+'</tbody></table>'+
           '<div class="om-sheet-footer"><span>سجل التكليفات الفعلية للمراقبين ومراقبي الدور</span>'+
           '<span>تاريخ الطباعة: '+esc(printDateToday())+'</span><span>صفحة '+pageNumber+' من '+pageTotal+'</span></div></section>');
@@ -1274,13 +1272,12 @@
       '#'+ROOT_ID+' .om-sheet-legend{display:flex;justify-content:space-between;align-items:center;gap:2mm;flex-wrap:wrap;font-size:7.5pt;font-weight:700;margin:0 0 1.5mm;padding:1mm 2mm;border:.6pt solid #000;background:#f7f7f7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-legend-box{display:inline-block;width:3mm;height:3mm;border:.5pt solid #000;vertical-align:middle;margin-left:1mm;}',
       '#'+ROOT_ID+' .om-duty-key{background:#f0f0f0!important;}#'+ROOT_ID+' .om-monitor-key{background:#d4d4d4!important;}',
-      '#'+ROOT_ID+' .om-matrix-table{width:100%;height:100%;flex:1 1 auto;border-collapse:collapse;table-layout:fixed;font-size:7.5pt;}',
+      '#'+ROOT_ID+' .om-matrix-table{width:100%;height:auto;flex:0 0 auto;border-collapse:collapse;table-layout:fixed;font-size:7.5pt;}',
       '#'+ROOT_ID+' .om-matrix-table th,#'+ROOT_ID+' .om-matrix-table td{box-sizing:border-box;border:.7pt solid #000;text-align:center;vertical-align:middle;padding:.55mm .45mm;overflow-wrap:anywhere;word-wrap:break-word;line-height:1.15;white-space:normal;}',
-      '#'+ROOT_ID+' .om-matrix-table thead{display:table-header-group;}#'+ROOT_ID+' .om-matrix-table tbody tr{height:8mm;break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .om-page:last-child{page-break-after:auto;break-after:auto;}',
+      '#'+ROOT_ID+' .om-matrix-table thead{display:table-header-group;}#'+ROOT_ID+' .om-matrix-table tbody tr{height:8mm;max-height:8mm;break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .om-matrix-table tbody td{height:8mm;max-height:8mm;overflow:hidden;}#'+ROOT_ID+' .om-page:last-child{page-break-after:auto;break-after:auto;}',
       '#'+ROOT_ID+' .om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .om-matrix-table thead th{background:#e6e6e6!important;font-size:8.5pt;font-weight:700;padding:1mm .5mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .om-matrix-table .om-index-head,#'+ROOT_ID+' .om-matrix-table .om-index{width:6mm;font-weight:700;}',
-      '#'+ROOT_ID+' .om-matrix-table .om-teacher-head,#'+ROOT_ID+' .om-matrix-table .om-teacher{width:31mm;text-align:right;padding-right:1.2mm;font-size:7.5pt;font-weight:700;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-teacher-head,#'+ROOT_ID+' .om-matrix-table .om-teacher{width:30mm;text-align:right;padding-right:1.2mm;font-size:7pt;font-weight:700;white-space:normal;overflow-wrap:normal;word-break:normal;line-height:1.05;}',
       '#'+ROOT_ID+' .om-matrix-table .day-head{font-size:8pt;line-height:1.15;}',
       '#'+ROOT_ID+' .om-matrix-table .day-head span,#'+ROOT_ID+' .om-matrix-table .day-head bdi,#'+ROOT_ID+' .om-matrix-table .day-head small{display:block;}',
       '#'+ROOT_ID+' .om-matrix-table .day-head small{font-size:6.5pt;font-weight:600;margin-top:.4mm;}',
@@ -1293,7 +1290,7 @@
       '#'+ROOT_ID+' .om-vertical-pair{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:.25mm;direction:rtl;white-space:nowrap;vertical-align:middle;}#'+ROOT_ID+' .om-vertical-label{display:inline-block;writing-mode:vertical-rl;text-orientation:mixed;white-space:nowrap;line-height:.9;font-size:4.4pt;font-weight:800;transform:scale(.9);transform-origin:center center;}',
       '#'+ROOT_ID+' .om-correction-label{color:#14532d!important;font-size:4.8pt!important;}#'+ROOT_ID+' .om-floor-head-label{font-size:4.4pt;}',
       '#'+ROOT_ID+' .om-floor-monitor{display:inline-flex;align-items:center;justify-content:center;margin:0 auto;padding:.1mm 0;font-size:4.4pt;line-height:.9;font-weight:800;}#'+ROOT_ID+' .om-empty-cell{font-size:7pt;}',
-      '#'+ROOT_ID+' .om-sheet-footer{display:flex;justify-content:space-between;gap:2mm;margin-top:1.5mm;padding-top:1mm;border-top:.6pt solid #000;font-size:7.5pt;font-weight:700;}',
+      '#'+ROOT_ID+' .om-sheet-footer{display:flex;justify-content:space-between;gap:2mm;margin-top:auto;padding-top:1mm;border-top:.6pt solid #000;font-size:7.5pt;font-weight:700;}',
       '#'+ROOT_ID+' .os-page{direction:rtl;width:100%;min-height:277mm;}',
       '#'+ROOT_ID+' .os-table{table-layout:fixed;width:100%;margin-bottom:3mm;}',
       '#'+ROOT_ID+' .os-table th{padding:1.5mm 1mm;font-size:11.5pt;}#'+ROOT_ID+' .os-table td{padding:0;font-size:11pt;}',
