@@ -1300,7 +1300,7 @@
           invalidatedPins.length + ')</summary><ul>' + invalidatedPinsHtml + '</ul></details>'
         : '') +
       '<details><summary>أولوية الأعلى عبئاً واستبدال المقعد مع حماية البديل</summary><ul>' +
-      (grade12RecipientsHtml || '<li>لا توجد لجان مدفوعة نشطة للصف الثاني عشر.</li>') +
+      (grade12RecipientsHtml || '<li>لا توجد لجان نشطة للصف الثاني عشر في هذا التوزيع.</li>') +
       '</ul>' +
       (grade12Recipients.length
         ? (grade12BalanceWarningsHtml
