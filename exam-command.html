@@ -283,7 +283,7 @@
         </button>
       </div>
 
-      <div class="rounded-2xl border border-amber-200 bg-amber-50/80 p-3 space-y-2">
+      <div id="dashboard-committee-override-panel" class="rounded-2xl border border-amber-200 bg-amber-50/80 p-3 space-y-2">
         <div class="text-xs font-extrabold text-amber-900">تعديل يدوي لهذه اللجنة فقط — دون تغيير خوارزمية التوزيع</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <label class="text-[11px] font-bold text-slate-700">عدد المراقبين
@@ -3545,7 +3545,7 @@
       const uid = button.dataset.priorityOpen;
       const hasSavedAssignment = (state.assignments || []).some(item => item.uid === uid);
       if (hasSavedAssignment) {
-        openCommitteeModal(uid);
+        openCommitteeModal(uid, 'dashboard');
         return;
       }
       const stageId = button.dataset.priorityStage;
@@ -3774,7 +3774,10 @@
     // verified from the accepted schedule and current workload metrics.
     // This is descriptive evidence, not a claim that one signal alone caused selection.
     // Committee Modal (Safe & Atomic)
-    function openCommitteeModal(uid) {
+    // Manual policy exceptions are available only when the manager enters from the dashboard queue.
+    let activeCommitteeModalSource = 'other';
+    function openCommitteeModal(uid, source = null) {
+      if (source === 'dashboard' || source === 'other') activeCommitteeModalSource = source;
       if (!state.assignments) {
         showToast('لا يوجد توزيع معتمد بعد. افتح إدارة التوزيع، وشغّل المعاينة ثم اعتمدها بصفتك مدير النظام العام.', 'warning');
         return;
@@ -3788,15 +3791,17 @@
       const isLocked = !!state.lockedCommittees[uid];
       const modalReadOnly = examCloudAccess?.canManage !== true;
       const dashboardOverride = c.dashboardManualOverride || null;
+      const dashboardOverrideControlsVisible = activeCommitteeModalSource === 'dashboard';
+      document.getElementById('dashboard-committee-override-panel').classList.toggle('hidden', !dashboardOverrideControlsVisible);
       document.getElementById('modal-comm-required-count').value = String(
         dashboardOverride?.requiredMonitorCount || getRequiredMonitorCount(c)
       );
       document.getElementById('modal-comm-nationality-override').value =
         dashboardOverride?.nationalityOverride === true ? 'ignore' : 'policy';
-      document.getElementById('btn-save-committee-override').disabled = modalReadOnly;
-      document.getElementById('btn-clear-committee-override').disabled = modalReadOnly || !dashboardOverride;
-      document.getElementById('modal-comm-required-count').disabled = modalReadOnly;
-      document.getElementById('modal-comm-nationality-override').disabled = modalReadOnly;
+      document.getElementById('btn-save-committee-override').disabled = modalReadOnly || !dashboardOverrideControlsVisible;
+      document.getElementById('btn-clear-committee-override').disabled = modalReadOnly || !dashboardOverrideControlsVisible || !dashboardOverride;
+      document.getElementById('modal-comm-required-count').disabled = modalReadOnly || !dashboardOverrideControlsVisible;
+      document.getElementById('modal-comm-nationality-override').disabled = modalReadOnly || !dashboardOverrideControlsVisible;
       document.querySelectorAll('#modal-committee button:not(#btn-close-committee)').forEach(button => {
         button.disabled = modalReadOnly;
         button.setAttribute('aria-disabled', String(modalReadOnly));
@@ -4033,9 +4038,14 @@
 
     document.getElementById('btn-close-committee').addEventListener('click', () => {
       state.activeCommitteeUid = null;
+      activeCommitteeModalSource = 'other';
       document.getElementById('modal-committee').classList.add('hidden');
     });
     document.getElementById('btn-save-committee-override').addEventListener('click', async () => {
+      if (activeCommitteeModalSource !== 'dashboard') {
+        showToast('الاستثناءات اليدوية متاحة من لوحة القيادة فقط.', 'warning');
+        return;
+      }
       if (!requireExamManageAccess() || dutyEditSaving) return;
       const uid = state.activeCommitteeUid;
       const committee = (state.assignments || []).find(item => item.uid === uid);
@@ -4077,6 +4087,10 @@
       }
     });
     document.getElementById('btn-clear-committee-override').addEventListener('click', async () => {
+      if (activeCommitteeModalSource !== 'dashboard') {
+        showToast('استعادة السياسة الأصلية متاحة من لوحة القيادة فقط.', 'warning');
+        return;
+      }
       if (!requireExamManageAccess() || dutyEditSaving) return;
       const uid = state.activeCommitteeUid;
       const committee = (state.assignments || []).find(item => item.uid === uid);
@@ -4140,7 +4154,7 @@
     // Grade 11 Checklists & Stage Committee Clicks
     document.getElementById('stage-exams-grid').addEventListener('click', (e) => {
       const commBtn = e.target.closest('[data-open-committee]');
-      if (commBtn) { openCommitteeModal(commBtn.dataset.openCommittee); return; }
+      if (commBtn) { openCommitteeModal(commBtn.dataset.openCommittee, 'other'); return; }
       const toggleBtn = e.target.closest('[data-toggle-checklist]');
       if (toggleBtn) {
         state.openChecklistId = state.openChecklistId === toggleBtn.dataset.toggleChecklist ? null : toggleBtn.dataset.toggleChecklist;
@@ -4621,7 +4635,8 @@
           String(teacher.subject || '').includes('يلزم تحديد التخصص')) {
         issues.push('تصنيف تخصص المعلم يحتاج إلى استكمال.');
       }
-      const dashboardOverride = committee.dashboardManualOverride &&
+      const dashboardOverride = activeCommitteeModalSource === 'dashboard' &&
+        committee.dashboardManualOverride &&
         [1, 2].includes(committee.dashboardManualOverride.requiredMonitorCount)
         ? committee.dashboardManualOverride : null;
       const requiredNationality = dashboardOverride
