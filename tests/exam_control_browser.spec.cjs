@@ -423,6 +423,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       { id: "official-g9-paper", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
         start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5, periodId: "1",
         subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+      { id: "official-g9-second", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+        start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
+        subject: "التربية الإسلامية", subjKeys: ["التربية الإسلامية"] },
       { id: "official-g11-math", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2026/12/20",
         start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
         subject: "الرياضيات", trackOptions: ["الرياضيات المتقدمة"], subjKeys: ["الرياضيات"] },
@@ -431,7 +434,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"] },
       { id: "official-g12-paper", stageId: "grade12", grade: "ثاني عشر", day: "الأحد", date: "2026/12/20",
         start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
-        subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] }
+        subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] },
+      { id: "official-g12-second", stageId: "grade12", grade: "ثاني عشر", day: "الأحد", date: "2026/12/20",
+        start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
+        subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"] }
     ],
     g11Selection: { "official-g11-math": [15, 16], "official-g11-second": [15] },
     g11CommitteeSubjects: {},
@@ -465,10 +471,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     },
     assignments: [
       { uid: "official-g9-paper_c1", inv1Id: "official-print-1", inv2Id: null },
+      { uid: "official-g9-second_c1", inv1Id: "official-print-5", inv2Id: null },
       { uid: "official-g11-math_c15", inv1Id: "official-print-3", inv2Id: null },
       { uid: "official-g11-math_c16", inv1Id: "official-print-2", inv2Id: null },
       { uid: "official-g11-second_c15", inv1Id: "official-print-4", inv2Id: null },
-      { uid: "official-g12-paper_c31", inv1Id: "official-print-12-only", inv2Id: "official-print-12-second" }
+      { uid: "official-g12-paper_c31", inv1Id: "official-print-12-only", inv2Id: "official-print-12-second" },
+      { uid: "official-g12-second_c31", inv1Id: "official-print-12-second", inv2Id: null }
     ],
     grade12DedicatedTeacherIds: ["official-print-12-only"],
     distributionDirty: true,
@@ -529,6 +537,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureHasSchool: signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(9–12)"),
       signatureHasApproval: !signature.includes("مسؤول الكنترول") && !signature.includes("رئيس لجنة الكنترول") && !signature.includes("مدير المدرسة"),
       matrixHasFirstPeriod: matrix.includes("x<sub>1</sub>"),
+      matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x1") === true,
+      matrixGrade9SecondPeriod: matrixModel.duties.get("id:official-print-5|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x2") === true,
+      matrixGrade12FirstPeriod: matrixModel.duties.get("id:official-print-12-only|2026/12/20")?.assignments.some(item => item.stageId === "grade12" && item.periodMark === "x1") === true,
+      matrixGrade12SecondPeriod: matrixModel.duties.get("id:official-print-12-second|2026/12/20")?.assignments.some(item => item.stageId === "grade12" && item.periodMark === "x2") === true,
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
       matrixHasSecondPeriod: matrix.includes("x<sub>2</sub>"),
       matrixIncludesGrade12Committee: matrix.includes("لجنة 31"),
@@ -563,7 +575,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       summaryRowCount: summaryModel.length,
       summaryHasExactMathTracks: summary.includes("الرياضيات المتقدمة") && summary.includes("الرياضيات الأساسية"),
       summaryHasActualCommitteeCount: summary.includes("(1 لجنة)"),
-      summaryHasDateRowspan: summary.includes('rowspan="4"'),
+      summaryHasDateRowspan: summary.includes('rowspan="5"'),
       summaryHasFirstPeriod: summary.includes("الفترة الأولى"),
       summaryHasSecondPeriod: summary.includes("الفترة الثانية"),
       summaryOmitsGrade12: !summary.includes("اللغة الإنجليزية"),
@@ -617,6 +629,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureHasSchool).toBe(true);
   expect(result.signatureHasApproval).toBe(true);
   expect(result.matrixHasFirstPeriod).toBe(true);
+  expect(result.matrixGrade9FirstPeriod).toBe(true);
+  expect(result.matrixGrade9SecondPeriod).toBe(true);
+  expect(result.matrixGrade12FirstPeriod).toBe(true);
+  expect(result.matrixGrade12SecondPeriod).toBe(true);
   expect(result.matrixHasTeachers).toBe(true);
   expect(result.matrixIncludesGrade12DedicatedTeacher).toBe(true);
   expect(result.matrixIncludesGrade12Committee).toBe(true);
@@ -652,7 +668,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.comprehensiveShowsGrade12).toBe(true);
   expect(result.comprehensiveShowsFloorMonitor).toBe(true);
   expect(result.comprehensivePageNumbering).toBe(true);
-  expect(result.summaryRowCount).toBe(4);
+  expect(result.summaryRowCount).toBe(5);
   expect(result.summaryHasExactMathTracks).toBe(true);
   expect(result.summaryHasActualCommitteeCount).toBe(true);
   expect(result.summaryHasDateRowspan).toBe(true);
