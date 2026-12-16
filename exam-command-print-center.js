@@ -454,78 +454,79 @@
     var model = matrixModel(dateFilter);
     if (!model.dates.length || !model.roster.length) return '';
     var teacherPages = [];
+    var datePages = [];
     for (var ti=0;ti<model.roster.length;ti+=10) teacherPages.push(model.roster.slice(ti,ti+10));
+    for (var di=0;di<model.dates.length;di+=5) datePages.push(model.dates.slice(di,di+5));
     if (!teacherPages.length) teacherPages.push([]);
+    if (!datePages.length) datePages.push([]);
     var output = [];
-    var firstDate = model.dates[0], lastDate = model.dates[model.dates.length-1];
-    var periodRange = displayDate(firstDate) + (model.dates.length > 1 ? ' — ' + displayDate(lastDate) : '');
-    var academicStartParts = dateParts(firstDate);
+    var academicStartParts = dateParts(model.dates[0]);
     var academicYear = academicStartParts
-      ? (academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year - 1) + ' / ' +
-        ((academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year - 1) + 1)
-      : '';
+      ? (academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year-1)+' / '+
+        ((academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year-1)+1) : '';
     var semesterLabel = termLabel().split(' • العام الدراسي')[0];
-    teacherPages.forEach(function (teacherPage,pageIndex) {
-      var dayHeaders = model.dates.map(function (date) {
-        var first = model.records.find(function (x) { return x.date === date; });
-        return '<th class="day-head day-group" colspan="5"><span>' + esc(dayName(date,first && first.day)) +
-          '</span><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></th>';
-      }).join('');
-      var stageHeaders = model.dates.map(function () {
-        return '<th class="stage-subhead">9</th><th class="stage-subhead">10</th>' +
-          '<th class="stage-subhead">11</th><th class="stage-subhead">12</th>' +
-          '<th class="stage-subhead">مراقب الدور</th>';
-      }).join('');
-      var rows = teacherPage.map(function (teacher) {
-        var cells = model.dates.map(function (date) {
-          var duty = model.duties.get(personKey(teacher)+'|'+date) ||
-            {assignments:[],floorMonitor:false,floorMonitorLabels:[]};
-          function stageCell(stage) {
-            var items = (duty.assignments || []).filter(function(item) { return item.stageId === stage; });
-            if (!items.length) return '<td class="om-day-cell"><span class="om-empty-cell">-</span></td>';
-            var content = items.map(function(item) {
-              var mark = item.periodMark === 'x1' ? 'x<sub>1</sub>' :
-                item.periodMark === 'x2' ? 'x<sub>2</sub>' : 'x';
-              var number = String(item.committee || '').split('/')[0];
-              return '<span class="om-duty-entry"><b>' + mark + '</b>' +
-                (number ? '<span class="om-duty-committee">لجنة ' + esc(number) + '</span>' : '') +
-                '</span>';
-            }).join('');
-            return '<td class="om-day-cell om-assigned-cell">' + content + '</td>';
-          }
-          var floorCell = duty.floorMonitor
-            ? '<td class="om-day-cell om-monitor-cell"><span class="om-floor-monitor">مراقب الدور' +
-              (duty.floorMonitorLabels.length ? '<small>' + duty.floorMonitorLabels.map(esc).join('، ') + '</small>' : '') +
-              '</span></td>'
-            : '<td class="om-day-cell"><span class="om-empty-cell">-</span></td>';
-          return stageCell('grade9') + stageCell('grade10') + stageCell('grade11') +
-            stageCell('grade12') + floorCell;
+    var pageTotal = teacherPages.length * datePages.length;
+    var pageNumber = 0;
+    datePages.forEach(function(datePage) {
+      var firstDate = datePage[0], lastDate = datePage[datePage.length-1];
+      var periodRange = displayDate(firstDate)+(datePage.length>1?' — '+displayDate(lastDate):'');
+      teacherPages.forEach(function(teacherPage) {
+        pageNumber++;
+        var dayHeaders = datePage.map(function(date) {
+          return '<th class="day-head day-group" colspan="5"><span>'+esc(dayName(date))+
+            '</span><bdi dir="ltr">'+esc(displayDate(date))+'</bdi></th>';
         }).join('');
-        var index = model.roster.indexOf(teacher)+1;
-        return '<tr><td class="om-index">' + index +
-          '</td><td class="om-teacher">' + esc(teacher.name) + '</td>' + cells + '</tr>';
-      }).join('');
-      output.push('<section class="om-page"><div class="om-sheet-header">' +
-        '<div class="om-sheet-right">وزارة التعليم<br>مدرسة أبو دجانة الأنصاري (9-12)</div>' +
-        '<div class="om-sheet-center"><h1>كشف توزيع المراقبين ومراقبي الدور - الاختبارات النهائية</h1>' +
-        '<div class="om-sheet-meta">الفترة: ' + esc(periodRange) + ' | عدد المعلمين: ' + model.roster.length +
-        ' | الصفوف: 9 - 10 - 11 - 12</div></div>' +
-        '<div class="om-sheet-left">الفصل الدراسي: ' + esc(semesterLabel) +
-        '<br>العام الدراسي: ' + esc(academicYear) + '</div></div>' +
-        '<div class="om-sheet-legend"><span><i class="om-legend-box om-duty-key"></i>مراقبة (المادة والصف / اللجنة)</span>' +
-        '<span><i class="om-legend-box om-monitor-key"></i>مراقب الدور</span>' +
-        '<span>الصفوف المشمولة: التاسع • العاشر • الحادي عشر • الثاني عشر</span></div>' +
-        '<table class="om-matrix-table"><thead><tr><th class="om-index-head" rowspan="2">#</th>' +
-        '<th class="om-teacher-head" rowspan="2">اسم المعلم</th>' + dayHeaders +
-        '</tr><tr>' + stageHeaders + '</tr></thead><tbody>' + rows + '</tbody></table>' +
-        '<div class="om-sheet-footer"><span>سجل مراقبة الاختبارات النهائية ومراقبي الدور</span>' +
-        '<span>تاريخ الطباعة: ' + esc(printDateToday()) + '</span>' +
-        '<span>صفحة ' + (pageIndex+1) + ' من ' + teacherPages.length + '</span></div></section>');
+        var subHeaders = datePage.map(function() {
+          return '<th class="stage-subhead">9</th><th class="stage-subhead">10</th>'+
+            '<th class="stage-subhead">11</th><th class="stage-subhead">12</th>'+
+            '<th class="stage-subhead floor-subhead">مراقب الدور</th>';
+        }).join('');
+        function gradeCell(duty,stage) {
+          var items = (duty && duty.assignments || []).filter(function(item){return item.stageId===stage;});
+          if (!items.length) return '<td class="om-day-cell om-empty-grade"><span class="om-empty-cell"></span></td>';
+          var html = items.map(function(item) {
+            var mark = item.periodMark === 'x1' ? 'x<sub>1</sub>' :
+              item.periodMark === 'x2' ? 'x<sub>2</sub>' : 'x';
+            var rawCommittee = val(item.committee);
+            var committeeNumber = rawCommittee.indexOf('/') >= 0 ? rawCommittee.split('/')[0] : rawCommittee;
+            var committee = committeeNumber ? '<small>لجنة '+esc(committeeNumber)+'</small>' : '';
+            return '<span class="om-duty-entry"><strong class="om-duty-mark">'+mark+'</strong>'+committee+'</span>';
+          }).join('');
+          return '<td class="om-day-cell om-assigned-cell">'+html+'</td>';
+        }
+        var rows = teacherPage.map(function(teacher) {
+          var cells = datePage.map(function(date) {
+            var duty = model.duties.get(personKey(teacher)+'|'+date) || {assignments:[],floorMonitor:false,floorMonitorLabels:[]};
+            var floor = duty.floorMonitor
+              ? '<td class="om-day-cell om-monitor-cell"><strong class="om-duty-mark">x</strong><small class="om-floor-monitor">مراقب الدور</small>'+
+                ((duty.floorMonitorLabels || []).length ? '<small>'+duty.floorMonitorLabels.map(esc).join('، ')+'</small>' : '')+'</td>'
+              : '<td class="om-day-cell om-empty-grade"></td>';
+            return gradeCell(duty,'grade9')+gradeCell(duty,'grade10')+
+              gradeCell(duty,'grade11')+gradeCell(duty,'grade12')+floor;
+          }).join('');
+          return '<tr><td class="om-index">'+(model.roster.indexOf(teacher)+1)+'</td>'+
+            '<td class="om-teacher">'+esc(teacher.name)+'</td>'+cells+'</tr>';
+        }).join('');
+        output.push('<section class="om-page"><div class="om-sheet-header">'+
+          '<div class="om-sheet-right">وزارة التعليم<br>مدرسة أبو دجانة الأنصاري للبنين <bdi dir="ltr">(9-12)</bdi></div>'+
+          '<div class="om-sheet-center"><h1>كشف توزيع المراقبين ومراقبي الدور - الاختبارات النهائية</h1>'+
+          '<div class="om-sheet-meta">الفترة: '+esc(periodRange)+' | عدد المعلمين: '+model.roster.length+
+          ' | الصفوف: 9 - 10 - 11 - 12</div></div>'+
+          '<div class="om-sheet-left">الفصل الدراسي: '+esc(semesterLabel)+'<br>العام الدراسي: '+esc(academicYear)+'</div></div>'+
+          '<div class="om-sheet-legend"><span>x = مراقبة</span><span>x₁ = الفترة الأولى</span>'+
+          '<span>x₂ = الفترة الثانية</span><span>الصفوف المشمولة: 9 • 10 • 11 • 12</span>'+
+          '<span>مراقب الدور تكليف مستقل محفوظ بالنظام</span></div>'+
+          '<table class="om-matrix-table"><thead><tr><th class="om-index-head" rowspan="2">م</th>'+
+          '<th class="om-teacher-head" rowspan="2">اسم المعلم</th>'+dayHeaders+
+          '</tr><tr>'+subHeaders+'</tr></thead><tbody>'+rows+'</tbody></table>'+
+          '<div class="om-sheet-footer"><span>سجل التكليفات الفعلية للمراقبين ومراقبي الدور</span>'+
+          '<span>تاريخ الطباعة: '+esc(printDateToday())+'</span><span>صفحة '+pageNumber+' من '+pageTotal+'</span></div></section>');
+      });
     });
     return output.join('');
   }
 
-  function signatureModel(date, scope, periodId) {
+    function signatureModel(date, scope, periodId) {
     var rows = recordsFor(date,scope,periodId), assignments = assignmentMap(), maps = mapsForRoster(false);
     rows.sort(function (a,b) {
       var order = ['grade9','grade10','grade11','grade12'];
