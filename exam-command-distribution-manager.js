@@ -1199,7 +1199,7 @@
       ' • السلامة: ' + Number(metrics.safetyPct || 0) + '%' +
       '</p>' +
       (invalidatedPins.length
-        ? '<details class="edm-invalidated-pins"><summary>تثبيتات 9–11 استُبعدت وأُعيد توزيع مقاعدها (' +
+        ? '<details class="edm-invalidated-pins"><summary>تثبيتات يدوية استُبعدت وأُعيد توزيع مقاعدها (' +
           invalidatedPins.length + ')</summary><ul>' + invalidatedPinsHtml + '</ul></details>'
         : '') +
       '<details><summary>موازنة الثاني عشر المدفوعة — المستوى المستهدف ' +
