@@ -1965,10 +1965,9 @@
             const teacherId = String(committee[role]?.id || '');
             if (!teacherId) return;
             if (role === 'inv2' && getRequiredMonitorCount(committee) !== 2) return;
-            // A Grade 12 swap must never rewrite a manually overridden committee,
-            // an externally supplied seat, or a seat protected by an explicit lock.
-            if (committee.dashboardManualOverride ||
-                committee[role]?.externalManual === true ||
+            // Preserve committee-level manual requirements in place; only an
+            // explicitly locked teacher seat or an external/manual seat is immutable.
+            if (committee[role]?.externalManual === true ||
                 state.lockedCommittees?.[committee.uid]?.[role + 'Id']) return;
             result.push({ committee, role, teacherId });
           });
