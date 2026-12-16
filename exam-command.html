@@ -2020,10 +2020,21 @@
             });
           });
         });
+        const partner = committee.inv1 || committee.inv2;
+        const partnerNat = ['عماني','وافد'].includes(partner?.nat) &&
+          partner?.nationalityNeedsReview !== true ? partner.nat : null;
+        const hasOppositeRecipient = !!partnerNat && candidates.some(item =>
+          ['عماني','وافد'].includes(item.recipient.nat) &&
+          item.recipient.nat !== partnerNat &&
+          item.recipient.nationalityNeedsReview !== true);
+        candidates.forEach(item => {
+          item.mixPenalty = hasOppositeRecipient && item.recipient.nat === partnerNat ? 0.15 : 0;
+        });
         candidates.sort((a,b) =>
           a.durationGap - b.durationGap ||
           a.projectedSpread - b.projectedSpread ||
           a.projectedVariance - b.projectedVariance ||
+          a.mixPenalty - b.mixPenalty ||
           b.priority - a.priority ||
           a.replacementHours - b.replacementHours ||
           String(a.recipient.name || '').localeCompare(String(b.recipient.name || ''), 'ar'));
