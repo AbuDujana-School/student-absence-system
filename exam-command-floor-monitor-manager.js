@@ -73,8 +73,9 @@
               (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
               '<span class="fm-candidate-name">' + esc(person.name) +
               (person.unavailableSaved ? '<small>تكليف محفوظ سابقاً — لم يعد ضمن المرشحين المتاحين</small>' : '') +
-              '</span><span class="fm-candidate-hours">' + esc(person.hours) +
-              (person.hours === '—' ? '' : ' ساعة مراقبة') + '</span></label>';
+              '</span><span class="fm-candidate-hours">' +
+              (person.hours === '—' || person.hours === null ? 'النصاب غير متاح' : esc(person.hours) + ' ساعة مراقبة') +
+              '</span></label>';
           }).join('') : '<p class="fm-no-candidates">لا يوجد مرشح متاح في هذه القائمة.</p>') + '</section>';
       };
       const stages = [...group.grades].join('، ');
