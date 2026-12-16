@@ -58,7 +58,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-stage-scope-hours-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-floor-monitor-3';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-official-release-sheet-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -615,9 +615,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v248['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v249['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v140['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v141['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -852,15 +852,17 @@ assert.ok(html.includes('function openPrintCenter()') &&
   'The admin print-center entry must open the single official print interface without legacy routes');
 assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter.includes('URLSearchParams'),
   'The print center must remain available through its authorized in-page entry');
-assert.doesNotMatch(homeHtml, /examControlHomePrintCenter/,
-  'The home page must not contain a separate print-center shortcut');
-assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-card-only-1'),
+assert.ok(examControlIntegration.includes('HOME_PRINT_CARD_ID') &&
+  examControlIntegration.includes('مركز الطباعة') &&
+  examControlIntegration.includes("openExamControl('viewer', true)"),
+  'The main screen must expose a separate access-controlled print-center shortcut that opens the shared viewer center');
+assert.ok(homeHtml.includes('exam-control-integration.js?v=20261216-home-print-center-1'),
   'The home page must load the updated access-controlled exam integration');
-assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
+assert.ok(sw.includes("'./exam-control-integration.js?v=20261216-home-print-center-1'"),
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v248['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v249['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -937,13 +939,21 @@ assert.doesNotMatch(officialPrintCenter, /مرجع الاحتساب القياس
   'The official hours sheet must not display internal calculation-reference wording');
 
 
+assert.ok(officialPrintCenter.includes('function releaseModel(dateFilter)') &&
+  officialPrintCenter.includes('ConstraintValidator.buildReleaseMap(getActiveCommittees(), teachers)') &&
+  officialPrintCenter.includes('state.gradingReleaseSelections') &&
+  officialPrintCenter.includes('function releaseHtml(dateFilter)') &&
+  officialPrintCenter.includes('data-official-preview-kind="release"') &&
+  officialPrintCenter.includes('data-official-print-kind="release"') &&
+  officialPrintCenter.includes('يوم التفريغ للتصحيح'),
+  'The correction-release sheet must derive each subject/stage exam date and saved release decision from the same persisted correction-release plan used by the control panel');
 assert.ok(officialPrintCenter.includes('function printDatesFromControls()') &&
   officialPrintCenter.includes('كل أيام الاختبارات والمراقبة') &&
   officialPrintCenter.includes('يوم واحد محدد') &&
   officialPrintCenter.includes('من تاريخ إلى تاريخ') &&
   officialPrintCenter.includes('official-print-date-from') &&
   officialPrintCenter.includes('official-print-date-to'),
-  'All five official forms must share all-days, single-day and date-range controls');
+  'All official forms must share all-days, single-day and date-range controls');
 assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
   officialPrintCenter.includes('size:A4 '),
