@@ -11036,7 +11036,9 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     };
     state.g11CommitteeSubjects = {};
     state.assignments = [];
-    state.floorMonitorAssignments = [];
+    state.floorMonitorAssignments = [
+      { date:"2026/12/19", periodId:"99", teacherId:"fm-eng-low" }
+    ];
     state.teachers = {
       omani:[{ id:"fm-eng-low", name:"معلم الإنجليزية الأقل نصاباً", subject:"اللغة الإنجليزية", nat:"عماني", excludedDates:[] }],
       expat:[
@@ -11046,7 +11048,7 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
       ]
     };
     state.coreTeacherStats = [
-      { id:"fm-eng-low", hours:3 }, { id:"fm-eng-high", hours:8 },
+      { id:"fm-eng-low", hours:6 }, { id:"fm-eng-high", hours:8 },
       { id:"fm-math-basic", hours:4 }, { id:"fm-math-advanced", hours:5 }
     ];
     state.teacherStats = state.coreTeacherStats;
