@@ -645,6 +645,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       preferCSSPageSize: true
     });
     expect(fs.statSync(pdfPath).size).toBeGreaterThan(1000);
+    if (kind === "summary") {
+      const pdfBytes = fs.readFileSync(pdfPath).toString("latin1");
+      const printedPages = (pdfBytes.match(/\\/Type\\s+\\/Page\\b/g) || []).length;
+      expect(printedPages).toBe(1);
+    }
     await renderPage.emulateMedia({ media: "screen" });
     await renderPage.evaluate(() => document.fonts.ready);
     await renderPage.screenshot({ path: imagePath, fullPage: true, animations: "disabled" });
