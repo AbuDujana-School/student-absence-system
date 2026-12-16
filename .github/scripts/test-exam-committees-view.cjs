@@ -568,6 +568,14 @@ assert.match(html, /dashboardManualOverride: c\.dashboardManualOverride/, 'Manua
 assert.match(html, /dashboardManualOverride: s\?\.dashboardManualOverride/, 'Manual committee overrides must survive cloud hydration');
 assert.match(html, /hasDashboardNationalityException/, 'Only the manual dashboard candidate path may bypass the nationality policy');
 assert.match(html, /btn-save-committee-override/, 'Manual committee settings must be explicitly saved through the atomic duty-edit path');
+assert.match(html, /btn-clear-committee-override/, 'Managers must be able to restore the original committee policy');
+assert.match(html, /teacher\.nationalityNeedsReview === true/, 'Nationality exceptions must not admit teachers with unverified nationality');
+assert.match(html, /teacher\.classificationNeedsReview === true/, 'Manual candidates must retain subject-classification eligibility checks');
+assert.match(html, /persistDutyEditAtomically\(snapshot\)/, 'Manual committee changes must use atomic local/cloud persistence');
+assert.match(html, /committee\.inv2 = null/, 'Reducing a committee to one seat must clear only its second seat');
+assert.match(html, /dashboardOverride\.requiredMonitorCount === 1/, 'Candidate nationality policy must follow the effective per-committee seat count');
+assert.match(html, /getEffectiveCommitteeRequiredMonitorCount\(committee\)/, 'Daily official reports must use the effective per-committee seat count');
+
 assert.match(html, /committee\.dashboardManualOverride/, 'Committee validation must honor only a committee-scoped dashboard override');
 assert.match(html, /assignment\?\.dashboardManualOverride\?\.requiredMonitorCount/, 'Dashboard status must use the committee-specific effective seat count');
 assert.match(officialPrintCenter, /saved\.dashboardManualOverride/, 'Official signature printouts must reflect the saved committee seat count');
