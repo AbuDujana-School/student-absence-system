@@ -509,9 +509,12 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
 function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
-  if (groupId === 'science-physics') return ['العلوم', 'الفيزياء'];
-  if (groupId === 'science-chemistry') return ['العلوم', 'الكيمياء'];
-  if (groupId === 'science-biology') return ['العلوم', 'الأحياء', 'العلوم البيئية'];
+  // Correction-release matching is subject-specific. Keep the shared "العلوم"
+  // key for combined science papers, without coupling separate Biology and
+  // Environmental Science release dates.
+  if (['science-physics','science-chemistry','science-biology'].includes(groupId)) {
+    return subject ? ['العلوم', subject] : ['العلوم'];
+  }
 
   // Correction release follows the teacher's school department rather than
   // the exact exam-paper label. Social Studies staff share dates across history,
@@ -997,7 +1000,8 @@ const ConstraintValidator = {
             ? 0
             : roster.filter(teacher =>
                 getTeacherGradingReleaseGroupId(teacher) === group.groupId &&
-                teacherServesReleaseStage(teacher, event.stageId)
+                teacherServesReleaseStage(teacher, event.stageId) &&
+                getTeacherGradingReleaseSubjectKeys(teacher).some(key => subjectMatchKeys.includes(key))
               ).length;
 
           let status = decisionStatus;
