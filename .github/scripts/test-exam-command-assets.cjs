@@ -23,6 +23,7 @@ const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8'
 const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+const floorMonitorManager = fs.readFileSync('exam-command-floor-monitor-manager.js', 'utf8');
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
@@ -58,6 +59,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261216-committ
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-grade9-omani-default-1';
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-committee-overrides-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -355,7 +357,7 @@ assert.ok(approvalSource.includes('buildReleaseMap(allActiveCommittees, allTeach
 assert.ok(approvalSource.includes('AllocationEngine has already retained only manual pins') &&
   !approvalSource.includes('const lockViolations = [];') &&
   approvalSource.includes('const missingRosterTeachers = [];') &&
-  approvalSource.includes('getFloorMonitorAssignmentIssues(') && !approvalSource.includes('StandbyAllocator'),
+  !approvalSource.includes('getFloorMonitorAssignmentIssues(') && !approvalSource.includes('StandbyAllocator'),
   'Final approval must trust eligibility-checked manual pins from the allocator, validate roster membership, and recheck only explicit floor-monitor assignments');
 assert.ok(html.includes('let state = {') && html.includes('const StorageManager = {'),
   'Canonical app state and local persistence serializer must remain in the main application');
@@ -625,9 +627,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v252['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v253['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v143['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v144['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -673,6 +675,20 @@ assert.ok(assetsMatch[1].includes(printGatesScriptHref),
   'Service Worker must precache the exact versioned print gate calculator URL');
 assert.ok(assetsMatch[1].includes(distributionManagerScriptHref),
   'Service Worker must precache the exact versioned distribution manager URL');
+assert.ok(html.includes('id="btn-floor-monitor-manager"') &&
+  html.includes('id="modal-floor-monitor-manager"') &&
+  html.includes('src="' + floorMonitorManagerScriptHref + '"'),
+  'The independent floor-monitor manager must be available from the main control header');
+assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
+  'Service Worker must precache the independent floor-monitor manager');
+assert.ok(floorMonitorManager.includes('getContext') &&
+  floorMonitorManager.includes('resolveLegacySelection') &&
+  floorMonitorManager.includes('سجلات مراقبي الدور القديمة'),
+  'The manager must provide subject-aware selection and a legacy-record review panel');
+assert.ok(distributionManager.includes('window.ExamFloorMonitorManagerAPI') &&
+  distributionManager.includes('subjectKey') &&
+  distributionManager.includes('persistDutyEditAtomically(snapshot)'),
+  'Subject-based floor-monitor changes must use the existing atomic persistence path');
 assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
 
@@ -872,7 +888,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v252['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v253['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -940,7 +956,7 @@ assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes('const distance = Math.abs(projected - targetHours)') &&
   html.includes('assignedTeacherIds.has(id)') &&
   html.includes('coreByDate.get(date)?.has(id)') &&
-  html.includes('floorMonitorConflictForBalance(teacher, committee)') &&
+  !html.includes('floorMonitorConflictForBalance(teacher, committee)') &&
   html.includes('Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan })') &&
   html.includes('buildGrade12RebalancePlan()') &&
   html.includes('persistDutyEditAtomically(snapshot)') &&
@@ -1227,4 +1243,8 @@ assert.ok(html.includes('id="edm-floor-monitor-orphans-global"') &&
   css.includes('.edm-floor-monitor-orphans-head'),
   'Removed-period and removed-teacher floor-monitor records must remain globally visible and must not block eligibility');
 
+assert.ok(!allocation.includes('floorMonitorConflict(') &&
+  !html.includes('floorMonitorConflictForBalance') &&
+  !html.includes('ConstraintValidator.isFloorMonitorConflict(teacher, committee'),
+  'Committee allocation and manual committee replacement must not consume the independent floor-monitor records');
 console.log('Exam Control external asset and offline stylesheet tests passed.');
