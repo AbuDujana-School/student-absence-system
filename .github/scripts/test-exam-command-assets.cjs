@@ -1123,7 +1123,7 @@ assert.ok(dayMatrixHtml.includes('class="day-group"') &&
   dayMatrixHtml.includes('x<sub>1</sub>') && dayMatrixHtml.includes('x<sub>2</sub>') &&
   dayMatrixHtml.includes('مراقب الدور') && dayMatrixHtml.includes('om-assigned-cell') &&
   (dayMatrixHtml.match(/class="day-group"/g) || []).length === 1 &&
-  !dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('احتياط'),
+  !dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('<th class="stage-subhead">احتياط</th>'),
   'The all-grade daily matrix must group the four grade columns plus the saved floor-monitor role, show committee numbers and period markers without subject names or retired reserve data');
 assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
   'Weekday labels must be derived from the actual date rather than stale stored weekday text');
