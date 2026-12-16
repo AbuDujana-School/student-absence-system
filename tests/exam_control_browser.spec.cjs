@@ -10442,6 +10442,123 @@ test("75-teacher synthetic maximum-roster audit boots all four grades and enforc
 });
 
 
+test("75-teacher synthetic allocation preserves core and paid Grade 12 invariants without saving", async ({ page }) => {
+  test.setTimeout(120000);
+  const calls = await openExam(page, {
+    role: "admin",
+    payload: buildSynthetic75ExamAuditPayload(),
+    url: APP_URL + "?mode=admin"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(async () => {
+    const directory = [...state.teachers.omani, ...state.teachers.expat];
+    const roster = getCoreDistributionTeacherRoster(directory);
+    const active = getActiveCommittees();
+    const coreSource = active.filter(item => item.stageId !== "grade12");
+    const paidSource = active.filter(item => item.stageId === "grade12");
+    const core = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(coreSource, roster, {});
+    if (!core.ok) return { coreOk: false, error: core.error || "core allocation failed" };
+
+    const paid = ExamDistributionEngine.Grade12Balancer.plan(
+      core.committees, paidSource, roster, {}, core.teacherStats
+    );
+    if (!paid.ok) return {
+      coreOk: true, paidOk: false, error: paid.error || "Grade 12 allocation failed",
+      coreMetrics: core.metrics
+    };
+
+    const combined = [...core.committees, ...paid.committees];
+    const validation = ConstraintValidator.validateSchedule(combined, {});
+    const dutiesByTeacherDate = new Map();
+    const paidCountByTeacher = new Map();
+    const coreIds = new Set();
+    const paidIds = new Set();
+    const subjectConflicts = [];
+    for (const committee of core.committees) {
+      for (const teacher of [committee.inv1, committee.inv2].filter(Boolean)) {
+        coreIds.add(String(teacher.id));
+        const key = String(teacher.id) + "|" + committee.date;
+        dutiesByTeacherDate.set(key, (dutiesByTeacherDate.get(key) || 0) + 1);
+        if (ConstraintValidator.isSubjectConflict(teacher, committee)) {
+          subjectConflicts.push({ id: teacher.id, uid: committee.uid, subject: committee.subject });
+        }
+      }
+    }
+    for (const committee of paid.committees) {
+      for (const teacher of [committee.inv1, committee.inv2].filter(Boolean)) {
+        const id = String(teacher.id);
+        paidIds.add(id);
+        paidCountByTeacher.set(id, (paidCountByTeacher.get(id) || 0) + 1);
+        const key = id + "|" + committee.date;
+        dutiesByTeacherDate.set(key, (dutiesByTeacherDate.get(key) || 0) + 1);
+        if (ConstraintValidator.isSubjectConflict(teacher, committee)) {
+          subjectConflicts.push({ id, uid: committee.uid, subject: committee.subject });
+        }
+      }
+    }
+    const stats = core.teacherStats || [];
+    const coreHours = stats.map(item => Number(item.hours) || 0);
+    const coreDays = stats.map(item => item.daysSet?.size || 0);
+    const excludedDateAssignments = combined.flatMap(committee =>
+      [committee.inv1, committee.inv2].filter(Boolean)
+        .filter(teacher => teacher.id === "synthetic-075" && committee.date === "2026/12/22")
+        .map(teacher => ({ id: teacher.id, date: committee.date }))
+    );
+    return {
+      coreOk: true,
+      paidOk: true,
+      validationOk: validation.ok,
+      validationViolations: validation.violations || [],
+      coreCommitteeCount: core.committees.length,
+      paidCommitteeCount: paid.committees.length,
+      coreTeacherCount: stats.length,
+      coreCoveredTeacherCount: stats.filter(item => (item.slots || []).length > 0).length,
+      paidAssignedTeacherCount: paidIds.size,
+      paidMaxCommitteesPerTeacher: Math.max(0, ...paidCountByTeacher.values()),
+      sameDayDuplicateCount: [...dutiesByTeacherDate.values()].filter(count => count > 1).length,
+      subjectConflictCount: subjectConflicts.length,
+      excludedDateAssignments,
+      coreHoursSpread: coreHours.length ? Math.max(...coreHours) - Math.min(...coreHours) : 0,
+      coreDaysSpread: coreDays.length ? Math.max(...coreDays) - Math.min(...coreDays) : 0,
+      grade12IdsOverlapCore: [...paidIds].filter(id => coreIds.has(id)).length,
+      grade12Diagnostics: paid.diagnostics
+    };
+  });
+
+  expect(result.coreOk, result.error).toBe(true);
+  expect(result.paidOk, result.error).toBe(true);
+  expect(result.validationOk, JSON.stringify(result.validationViolations)).toBe(true);
+  expect(result.coreCommitteeCount).toBeGreaterThan(0);
+  expect(result.paidCommitteeCount).toBeGreaterThan(0);
+  expect(result.coreTeacherCount).toBe(75);
+  expect(result.coreCoveredTeacherCount).toBe(75);
+  expect(result.paidAssignedTeacherCount).toBeGreaterThan(0);
+  expect(result.paidMaxCommitteesPerTeacher).toBeLessThanOrEqual(1);
+  expect(result.sameDayDuplicateCount).toBe(0);
+  expect(result.subjectConflictCount).toBe(0);
+  expect(result.excludedDateAssignments).toEqual([]);
+  expect(result.grade12IdsOverlapCore).toBeGreaterThanOrEqual(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+
+  test.info().annotations.push({
+    type: "synthetic-75-allocation-invariants",
+    description: "Runs core 9–11 and paid Grade 12 allocation on fictional teachers only; checks complete core representation, no same-day duplicates, subject conflicts, Grade 12 paid-seat duplication, and excluded dates. No school-data writes."
+  });
+  console.log("[synthetic-75-allocation-invariants] " + JSON.stringify({
+    coreCommitteeCount: result.coreCommitteeCount,
+    paidCommitteeCount: result.paidCommitteeCount,
+    coreCoveredTeacherCount: result.coreCoveredTeacherCount,
+    paidAssignedTeacherCount: result.paidAssignedTeacherCount,
+    paidMaxCommitteesPerTeacher: result.paidMaxCommitteesPerTeacher,
+    sameDayDuplicateCount: result.sameDayDuplicateCount,
+    subjectConflictCount: result.subjectConflictCount,
+    coreHoursSpread: result.coreHoursSpread,
+    coreDaysSpread: result.coreDaysSpread
+  }));
+});
+
+
 test("a missing second monitor is saved as a repairable vacancy and an external name stays committee-scoped", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
