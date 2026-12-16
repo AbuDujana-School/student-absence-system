@@ -198,6 +198,32 @@ Deno.test("accepts independent floor-monitor assignments for registered teachers
   assert(validExamPayload(payload), "A floor-monitor assignment must be stored separately when it references a teacher in the directory.");
 });
 
+Deno.test("accepts subject-scoped floor-monitor assignments while validating the subject key", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.teachers.omani = [{ id: "floor-subject-teacher", name: "مراقب مادة" }];
+  payload.examSchedule = [{
+    id: "floor-subject-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    subject: "اللغة الإنجليزية",
+    date: "2026/12/20",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    periodId: "1",
+  }];
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "1",
+    subjectKey: "اللغه الانجليزيه",
+    teacherId: "floor-subject-teacher",
+  }];
+  assert(validExamPayload(payload), "A floor-monitor assignment may be scoped to a normalized exam subject.");
+  (payload.floorMonitorAssignments as Array<Record<string, unknown>>)[0].subjectKey = " ";
+  assert(!validExamPayload(payload), "A supplied subject scope must be a non-empty bounded string.");
+});
+
 Deno.test("accepts print-only floor-monitor names without creating teacher-directory entries", () => {
   const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
   payload.teachers.omani = [];
