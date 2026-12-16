@@ -503,15 +503,18 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   return 'subject:' + normalized;
 }
 
-// Correction-release matching has its own subject-family keys. It must not
-// reuse invigilation exclusions: environmental science belongs to the biology
-// correction-release group even though invigilators from science cannot monitor it.
+// Correction-release matching has its own subject-family keys and must not
+// inherit invigilation eligibility rules. Environmental science shares the
+// biology release family while retaining its own subject-specific release date.
+// This grouping does not restrict science teachers from invigilating science exams.
 function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
-  if (groupId === 'science-physics') return ['العلوم', 'الفيزياء'];
-  if (groupId === 'science-chemistry') return ['العلوم', 'الكيمياء'];
-  if (groupId === 'science-biology') return ['العلوم', 'الأحياء', 'العلوم البيئية'];
+  // The shared "العلوم" key still covers a combined science paper, while
+  // named subjects retain independent correction-release dates.
+  if (['science-physics','science-chemistry','science-biology'].includes(groupId)) {
+    return subject ? ['العلوم', subject] : ['العلوم'];
+  }
 
   // Correction release follows the teacher's school department rather than
   // the exact exam-paper label. Social Studies staff share dates across history,
@@ -997,7 +1000,8 @@ const ConstraintValidator = {
             ? 0
             : roster.filter(teacher =>
                 getTeacherGradingReleaseGroupId(teacher) === group.groupId &&
-                teacherServesReleaseStage(teacher, event.stageId)
+                teacherServesReleaseStage(teacher, event.stageId) &&
+                getTeacherGradingReleaseSubjectKeys(teacher).some(key => subjectMatchKeys.includes(key))
               ).length;
 
           let status = decisionStatus;
