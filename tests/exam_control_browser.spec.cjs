@@ -1576,6 +1576,16 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(printOnlyName.teacherCount).toBe(teacherCountBeforePrintOnlyName);
   expect(printOnlyName.signature).toBe(true);
   expect(printOnlyName.matrix).toBe(true);
+  const cloudPrintOnlyRecord = calls.filter(call => call.action === "save_state")
+    .at(-1)?.payload?.floorMonitorAssignments?.find(item =>
+      item.displayName === "مراقب خارجي للطباعة فقط" && item.manualOnly === true
+    );
+  expect(cloudPrintOnlyRecord).toMatchObject({
+    date: "2026/12/20",
+    periodId: "1",
+    displayName: "مراقب خارجي للطباعة فقط",
+    manualOnly: true
+  });
   await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-remove-name]').click();
   await expect(page.locator("#edm-save-status")).toContainText(
     "تم حفظ اسم مراقب الدور للطباعة في النسخة السحابية", { timeout: 15000 }
