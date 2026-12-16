@@ -566,7 +566,7 @@ assert.match(html, /id="modal-comm-required-count"/, 'Committee dashboard must e
 assert.match(html, /id="modal-comm-nationality-override"/, 'Committee dashboard must expose a per-committee nationality exception');
 assert.match(html, /dashboardManualOverride: c\.dashboardManualOverride/, 'Manual committee overrides must be serialized independently on their assignment');
 assert.match(html, /dashboardManualOverride: s\?\.dashboardManualOverride/, 'Manual committee overrides must survive cloud hydration');
-assert.match(html, /hasDashboardNationalityException/, 'Only the manual dashboard candidate path may bypass the nationality policy');
+assert.match(html, /const dashboardOverride = committee\.dashboardManualOverride/, 'Only the manual dashboard candidate path may apply the committee-scoped nationality exception');
 assert.match(html, /btn-save-committee-override/, 'Manual committee settings must be explicitly saved through the atomic duty-edit path');
 assert.match(html, /btn-clear-committee-override/, 'Managers must be able to restore the original committee policy');
 assert.match(html, /teacher\.nationalityNeedsReview === true/, 'Nationality exceptions must not admit teachers with unverified nationality');
