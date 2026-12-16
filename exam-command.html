@@ -1204,7 +1204,7 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261216-all-release-manual-1"></script>
+<script src="./exam-command-rules.js?v=20261216-stage-scope-hours-1"></script>
 <script src="./exam-command-viewer.js?v=20261214-stage-id-normalization-1"></script>
 <script src="./exam-command-reports.js?v=20261215-floor-monitor-2"></script>
 <script src="./exam-command-allocation.js?v=20261216-fairness-yield-1"></script>
@@ -1215,7 +1215,7 @@
 <script src="./exam-command-management-view.js?v=20261214-science-directory-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261215-grade12-single-duty-1"></script>
 <script src="./exam-command-cloud.js?v=20261214-responsive-boot-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261216-grade9-single-monitor-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261216-stage-scope-hours-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-print-center.js?v=20261215-floor-monitor-3"></script>
 <script>
@@ -4323,6 +4323,37 @@
         if (selCb.checked) state.selectedTeacherIds.add(selCb.dataset.selTeacher);
         else state.selectedTeacherIds.delete(selCb.dataset.selTeacher);
         document.getElementById('selected-teachers-count').textContent = state.selectedTeacherIds.size;
+        return;
+      }
+      const stageCheckbox = e.target.closest('[data-teacher-stage][data-stage-id]');
+      if (stageCheckbox) {
+        if (!requireExamManageAccess()) {
+          stageCheckbox.checked = !stageCheckbox.checked;
+          return;
+        }
+        const teacherId = String(stageCheckbox.dataset.teacherStage || '');
+        const stageId = String(stageCheckbox.dataset.stageId || '');
+        const teacher = [...state.teachers.omani, ...state.teachers.expat]
+          .find(item => String(item.id) === teacherId);
+        const validStages = ['grade9', 'grade10', 'grade11', 'grade12'];
+        if (!teacher || !validStages.includes(stageId)) {
+          stageCheckbox.checked = false;
+          showToast('تعذر تحديد المعلم أو المرحلة المطلوبة.', 'error');
+          return;
+        }
+        const currentStages = getTeacherStageIds(teacher);
+        const nextStages = new Set(currentStages);
+        if (stageCheckbox.checked) nextStages.add(stageId);
+        else nextStages.delete(stageId);
+        teacher.stageIds = validStages.filter(id => nextStages.has(id));
+        const saved = markDistributionDirty('تعديل أهلية ' + teacher.name + ' لمراقبة ' + stageCheckbox.nextElementSibling?.textContent);
+        setTeacherDirectorySaveStatus(
+          saved ? 'تم حفظ أهلية مراحل ' + teacher.name + ' محلياً وجارٍ مزامنتها سحابياً.' :
+            'تعذر حفظ أهلية مراحل ' + teacher.name + '؛ راجع حالة التخزين.',
+          saved ? 'pending' : 'bad'
+        );
+        if (saved) showToast('تم حفظ أهلية المراحل للمعلم ' + teacher.name + ' تلقائياً.', 'success');
+        renderTeachers();
         return;
       }
       const nameInput = e.target.closest('[data-row-name]');
