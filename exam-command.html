@@ -1980,16 +1980,36 @@
         return active.length ? Math.max(...active) - Math.min(...active) : 0;
       };
       const totalHours = () => teachers.map(teacher => hours.get(String(teacher.id)) || 0);
-      const reserveSeat = (grade12Committee, grade12Role, recipient, seat, replacement) => {
+      const reserveSeat = (grade12Committee, grade12Role, recipient, seat, replacement, reliefSeat = null, reliefTeacher = null) => {
         const coreDuration = Math.max(0, Number(seat.committee.hours) || 0);
         const grade12Duration = Math.max(0, Number(grade12Committee.hours) || 0);
         const recipientHoursBefore = hours.get(String(recipient.id)) || 0;
         const replacementHoursBefore = hours.get(String(replacement.id)) || 0;
+        let reliefHours = 0;
+        let reliefTeacherHoursBefore = 0;
+        if (reliefSeat && reliefTeacher) {
+          reliefHours = Math.max(0, Number(reliefSeat.committee.hours) || 0);
+          reliefTeacherHoursBefore = hours.get(String(reliefTeacher.id)) || 0;
+          reliefSeat.committee[reliefSeat.role] = { ...reliefTeacher };
+          hours.set(String(replacement.id), Math.max(0, replacementHoursBefore - reliefHours));
+          hours.set(String(reliefTeacher.id), reliefTeacherHoursBefore + reliefHours);
+          swapDetails.push({
+            kind: 'backfill_relief',
+            fromTeacherId: String(replacement.id),
+            toTeacherId: String(reliefTeacher.id),
+            coreCommitteeUid: String(reliefSeat.committee.uid),
+            coreRole: reliefSeat.role,
+            hoursMoved: reliefHours,
+            fromFinalHours: hours.get(String(replacement.id)) || 0,
+            toFinalHours: hours.get(String(reliefTeacher.id)) || 0
+          });
+        }
         seat.committee[seat.role] = { ...replacement };
         grade12Committee[grade12Role] = { ...recipient };
         hours.set(String(recipient.id),
           Math.max(0, recipientHoursBefore - coreDuration + grade12Duration));
-        hours.set(String(replacement.id), replacementHoursBefore + coreDuration);
+        hours.set(String(replacement.id),
+          Math.max(0, replacementHoursBefore - reliefHours + coreDuration));
         assignedGrade12Ids.add(String(recipient.id));
         const date = normalizedDate(grade12Committee.date);
         if (!assignedGrade12DateIds.has(date)) assignedGrade12DateIds.set(date, new Set());
@@ -2007,7 +2027,12 @@
           replacementId: String(replacement.id),
           replacementName: replacement.name || '',
           replacementHoursBefore,
-          replacementFinalHours: hours.get(String(replacement.id)) || 0
+          replacementFinalHours: hours.get(String(replacement.id)) || 0,
+          reliefTeacherId: reliefTeacher ? String(reliefTeacher.id) : '',
+          reliefTeacherName: reliefTeacher?.name || '',
+          reliefHoursMoved: reliefHours,
+          reliefTeacherFinalHours: reliefTeacher
+            ? (hours.get(String(reliefTeacher.id)) || 0) : null
         });
         completedSwapCount++;
       };
@@ -2072,30 +2097,74 @@
             swapDiagnostics.candidatePairs++;
             const recipientHours = hours.get(seat.teacherId) || 0;
             const replacementHours = hours.get(String(replacement.id)) || 0;
-            const projected = totalHours();
-            const recipientIndex = teachers.findIndex(item => String(item.id) === seat.teacherId);
-            const replacementIndex = teachers.findIndex(item => String(item.id) === String(replacement.id));
-            if (recipientIndex >= 0) projected[recipientIndex] =
-              Math.max(0, recipientHours - coreDuration + committeeDuration);
-            if (replacementIndex >= 0) projected[replacementIndex] =
-              replacementHours + coreDuration;
-            const projectedSpread = spread(projected);
-            const projectedVariance = projected.reduce((sum, value) => {
-              const mean = projected.length ? projected.reduce((a,b) => a+b,0) / projected.length : 0;
-              return sum + Math.pow(value - mean, 2);
-            }, 0);
-            const projectedMean = projected.length
-              ? projected.reduce((sum, value) => sum + value, 0) / projected.length : 0;
-            const replacementProjectedHours = replacementHours + coreDuration;
             const recipientProjectedHours = Math.max(0,
               recipientHours - coreDuration + committeeDuration);
-            candidates.push({
-              recipient, seat, replacement, durationGap, projectedSpread, projectedVariance,
-              recipientHours, replacementHours, replacementProjectedHours,
-              recipientProjectedHours,
-              replacementMeanDistance: Math.abs(replacementProjectedHours - projectedMean),
-              priority: recipientHours
-            });
+            const replacementCap = Math.min(recipientHours, recipientProjectedHours);
+            const replacementIndex = teachers.findIndex(item => String(item.id) === String(replacement.id));
+            const recipientIndex = teachers.findIndex(item => String(item.id) === seat.teacherId);
+            const replacementCoreSeats = seats.filter(item =>
+              item.teacherId === String(replacement.id) && item.committee.uid !== seat.committee.uid
+            );
+            const addCandidate = relief => {
+              const projected = totalHours();
+              if (recipientIndex >= 0) projected[recipientIndex] = recipientProjectedHours;
+              const reliefDuration = relief
+                ? Math.max(0, Number(relief.seat.committee.hours) || 0) : 0;
+              const reliefTeacherIndex = relief
+                ? teachers.findIndex(item => String(item.id) === String(relief.teacher.id)) : -1;
+              const replacementProjectedHours = replacementHours - reliefDuration + coreDuration;
+              if (replacementIndex >= 0) projected[replacementIndex] = replacementProjectedHours;
+              if (relief && reliefTeacherIndex >= 0) {
+                projected[reliefTeacherIndex] += reliefDuration;
+              }
+              const projectedSpread = spread(projected);
+              const projectedMean = projected.length
+                ? projected.reduce((sum, value) => sum + value, 0) / projected.length : 0;
+              const projectedVariance = projected.reduce((sum, value) =>
+                sum + Math.pow(value - projectedMean, 2), 0);
+              candidates.push({
+                recipient, seat, replacement, durationGap, projectedSpread, projectedVariance,
+                recipientHours, replacementHours, replacementProjectedHours,
+                recipientProjectedHours, replacementCap,
+                replacementMeanDistance: Math.abs(replacementProjectedHours - projectedMean),
+                priority: recipientHours,
+                reliefSeat: relief?.seat || null,
+                reliefTeacher: relief?.teacher || null,
+                reliefDuration
+              });
+            };
+            // First try the ordinary one-for-one backfill.
+            addCandidate(null);
+            // If that would overload the backfill, look for one safe relief move:
+            // transfer one of the backfill teacher's existing movable core seats
+            // to a qualified lower-loaded teacher, then let the original backfill
+            // take the released seat. Both transfers are evaluated together.
+            if (replacementHours + coreDuration > replacementCap + 0.001) {
+              replacementCoreSeats.forEach(reliefSeat => {
+                const reliefCommittee = reliefSeat.committee;
+                const reliefDuration = Math.max(0, Number(reliefCommittee.hours) || 0);
+                if (!reliefDuration || reliefDuration > replacementHours + 0.001) return;
+                const reliefTeachers = teachers.filter(reliefTeacher => {
+                  const reliefId = String(reliefTeacher.id);
+                  if (!reliefId || reliefId === String(replacement.id) ||
+                      reliefId === seat.teacherId ||
+                      String(reliefSeat.committee.inv1?.id || '') === reliefId ||
+                      String(reliefSeat.committee.inv2?.id || '') === reliefId) return false;
+                  if (dutiesOnDate(reliefId, reliefCommittee.date, reliefCommittee.uid) ||
+                      grade12DutyOnDate(reliefId, reliefCommittee.date)) return false;
+                  if (String(reliefCommittee.stageId || '') === 'grade9' &&
+                      reliefTeacher.nat !== 'عماني') return false;
+                  if (!coreEligible(reliefTeacher, reliefCommittee)) return false;
+                  const reliefHours = hours.get(reliefId) || 0;
+                  // A chain may not create a new high-load backfill: the teacher
+                  // receiving the relief seat stays below the lower of the
+                  // original backfill and the Grade 12 recipient's protected cap.
+                  return reliefHours + reliefDuration <=
+                    Math.min(replacementHours, replacementCap) + 0.001;
+                });
+                reliefTeachers.forEach(teacher => addCandidate({ seat: reliefSeat, teacher }));
+              });
+            }
           });
         });
         const partner = committee.inv1 || committee.inv2;
@@ -2214,7 +2283,8 @@
             teacherId: id, reason: 'no_valid_core_seat_swap' });
           return;
         }
-        reserveSeat(pin.committee, pin.role, pin.teacher, swap.seat, swap.replacement);
+        reserveSeat(pin.committee, pin.role, pin.teacher, swap.seat, swap.replacement,
+          swap.reliefSeat, swap.reliefTeacher);
       });
 
       // Grade 12 is allocated last. Each recipient relinquishes one comparable
@@ -2247,7 +2317,7 @@
         if (!bestSwap || bestIndex < 0) break;
         const [selected] = pendingSeats.splice(bestIndex, 1);
         reserveSeat(selected.committee, selected.role, bestSwap.recipient,
-          bestSwap.seat, bestSwap.replacement);
+          bestSwap.seat, bestSwap.replacement, bestSwap.reliefSeat, bestSwap.reliefTeacher);
       }
 
       const missingSeats = [];
