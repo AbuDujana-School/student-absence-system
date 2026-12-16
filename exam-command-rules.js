@@ -512,16 +512,14 @@ function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   // conflict keys here: those intentionally include every related subject
   // a teacher must avoid supervising, which would incorrectly release (for
   // example) a history teacher on an economic-geography correction date.
-  if (groupId === 'social') {
-    if (subject === 'الدراسات الاجتماعية' ||
-        subject === 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)') {
-      return EXAM_GRADING_RELEASE_GROUP_META.social.matchSubjects;
-    }
-    return subject ? [subject] : [];
-  }
-  if (groupId === 'math' && subject === 'الرياضيات') {
-    return ['الرياضيات', 'الرياضيات الأساسية', 'الرياضيات المتقدمة'];
-  }
+  // Correction release follows the school's teacher department, not the
+  // exact wording of an exam paper. All Social Studies teachers share release
+  // dates for history, economic geography, This Is My Country, and Islamic
+  // Civilization; all Mathematics teachers share basic/advanced mathematics.
+  if (groupId === 'social') return EXAM_GRADING_RELEASE_GROUP_META.social.matchSubjects;
+  if (groupId === 'math') return EXAM_GRADING_RELEASE_GROUP_META.math.matchSubjects;
+  if (groupId === 'activities-sports') return EXAM_GRADING_RELEASE_GROUP_META['activities-sports'].matchSubjects;
+  if (groupId === 'activities-arts') return EXAM_GRADING_RELEASE_GROUP_META['activities-arts'].matchSubjects;
   return subject ? [subject] : [];
 }
 function getTeacherStageIds(teacherObj) {
@@ -991,10 +989,14 @@ const ConstraintValidator = {
           const workingDayOffset = policy.mode === 'manual'
             ? getSchoolWorkingDayOffset(event.examDate, selectedDate) : null;
           const dateIsValid = decisionStatus !== 'release' || validExamDate(selectedDate);
-          const teacherCount = roster.filter(teacher =>
-            getTeacherGradingReleaseGroupId(teacher) === group.groupId &&
-            teacherServesReleaseStage(teacher, event.stageId)
-          ).length;
+          // The school has no dedicated Grade 12 sports-teacher release pool.
+          // Grade 12 sports remains visible in the schedule but must show zero.
+          const teacherCount = group.groupId === 'activities-sports' && event.stageId === 'grade12'
+            ? 0
+            : roster.filter(teacher =>
+                getTeacherGradingReleaseGroupId(teacher) === group.groupId &&
+                teacherServesReleaseStage(teacher, event.stageId)
+              ).length;
 
           let status = decisionStatus;
           let statusLabel = 'لم يحدد المدير قرار التفريغ';
