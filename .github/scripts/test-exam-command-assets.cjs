@@ -1055,7 +1055,7 @@ const demoAssignments = [
   { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:null },
   { uid:'print-g12_c3',inv1:demoTeachers[5],inv2:demoTeachers[6] },
   { uid:'print-g12-p2_c4',inv1:demoTeachers[5],inv2:demoTeachers[6] },
-  { uid:'print-g9-p2_c2',inv1:demoTeachers[0],inv2:demoTeachers[2] }
+  { uid:'print-g9-p2_c2',inv1:demoTeachers[4],inv2:demoTeachers[5] }
 ];
 const demoState = {
   examStages:demoStages,
@@ -1111,10 +1111,10 @@ const t4DayOne = twoPeriodMatrix.duties.get('id:print-t4|'+printDate1);
 assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade11') &&
   t2DayOne.grade11.has('x1') && t2DayOne.grade11.has('x2'),
   'A day explicitly configured with both Grade 11 periods must show x1 and x2');
-const t1DayOne = twoPeriodMatrix.duties.get('id:print-t1|'+printDate1);
+const t5Grade9DayOne = twoPeriodMatrix.duties.get('id:print-t5|'+printDate1);
 assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade9') &&
   t1DayOne.assignments.some(x=>x.stageId==='grade9' && x.periodMark==='x1') &&
-  t1DayOne.assignments.some(x=>x.stageId==='grade9' && x.periodMark==='x2'),
+  t5Grade9DayOne.assignments.some(x=>x.stageId==='grade9' && x.periodMark==='x2'),
   'Grade 9 must show x1 and x2 when both periods are explicitly configured');
 const t6DayOne = twoPeriodMatrix.duties.get('id:print-g12-t2|'+printDate1);
 assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade12') &&
