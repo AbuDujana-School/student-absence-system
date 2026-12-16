@@ -6543,6 +6543,84 @@ function buildDutySwapFixture() {
   };
 }
 
+test("dashboard-only committee overrides persist, bypass only nationality policy and reach official print", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20": 2 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: "duty-swap-teacher-2" },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.evaluate(() => openCommitteeModal("duty-day-one_c1"));
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await page.locator("#modal-comm-required-count").selectOption("1");
+  await page.locator("#modal-comm-nationality-override").selectOption("ignore");
+  await page.locator("#btn-save-committee-override").click();
+
+  await expect.poll(() => calls.some(call => {
+    const assignment = call.payload?.assignments?.find(item => item.uid === "duty-day-one_c1");
+    return call.action === "save_state" && assignment?.dashboardManualOverride?.requiredMonitorCount === 1 &&
+      assignment.dashboardManualOverride.nationalityOverride === true && assignment.inv2Id == null;
+  }), { timeout: 15000 }).toBe(true);
+
+  await page.locator('#modal-committee [data-comm-pick="1"]').click();
+  const expatriateId = await page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const candidate = getMonitorReplacementCandidates(committee, 1).find(item =>
+      item.ok && item.t.nat === "وافد" && item.t.nationalityNeedsReview !== true
+    );
+    return candidate?.t.id || null;
+  });
+  expect(expatriateId).toBeTruthy();
+  const candidateButton = page.locator('#modal-swap-list [data-confirm-swap="' + expatriateId + '"]');
+  await expect(candidateButton).toBeEnabled();
+  await candidateButton.click();
+
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state" && Array.isArray(call.payload?.assignments)).at(-1)?.payload;
+    const assignment = saved?.assignments.find(item => item.uid === "duty-day-one_c1");
+    return assignment?.inv1Id === expatriateId && assignment?.inv2Id == null &&
+      assignment?.dashboardManualOverride?.nationalityOverride === true;
+  }, { timeout: 15000 }).toBe(true);
+
+  const result = await page.evaluate(() => {
+    const first = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const other = state.assignments.find(item => item.uid === "duty-day-two_c1");
+    const globalPolicyCount = getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/20" });
+    const policySnapshot = JSON.stringify(state.monitorCountByStageDate);
+    const saved = StorageManager.serialize();
+    const roundTrip = StorageManager.hydrate(saved);
+    const restored = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const printRow = ExamOfficialPrintCenter.signatureModel("2026/12/20", "core")
+      .find(item => item.uid === "duty-day-one_c1");
+    return {
+      roundTrip,
+      globalPolicyCount,
+      policySnapshot,
+      firstNationality: restored?.inv1?.nat,
+      secondSeat: restored?.inv2 || null,
+      override: restored?.dashboardManualOverride || null,
+      otherCommitteeMonitor: other?.inv1?.id || null,
+      printRequiredCount: printRow?.requiredMonitorCount,
+      printSecondName: printRow?.inv2Name
+    };
+  });
+
+  expect(result.roundTrip).toBe(true);
+  expect(result.globalPolicyCount).toBe(2);
+  expect(result.policySnapshot).toBe(JSON.stringify({ "grade9|2026/12/20": 2 }));
+  expect(result.firstNationality).toBe("وافد");
+  expect(result.secondSeat).toBeNull();
+  expect(result.override).toEqual({ requiredMonitorCount: 1, nationalityOverride: true });
+  expect(result.otherCommitteeMonitor).toBe("duty-swap-teacher-3");
+  expect(result.printRequiredCount).toBe(1);
+  expect(result.printSecondName).toBe("غير مطلوب");
+});
+
 test("dashboard priority queue respects one-monitor committees", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
