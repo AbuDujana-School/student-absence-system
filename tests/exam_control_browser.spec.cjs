@@ -5216,13 +5216,19 @@ test("valid locked committee keeps its assigned monitors through allocation and 
   expect(locked.inv2Id).toBe("locked-teacher-2");
 });
 
-test("invalid locked committee with a duplicate monitor is rejected without saving", async ({ page }) => {
+test("fresh distribution replaces duplicate teacher pins within a committee", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(true) });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("تكرار نفس المعلم");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ), { timeout: 10000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2).at(-1).payload;
+  const repaired = saved.assignments.find(item => item.uid === "locked-exam-one_c1");
+  expect(repaired.inv1Id).not.toBe(repaired.inv2Id);
 });
 
 
@@ -5277,13 +5283,17 @@ function buildLockedSubjectConflictPayload() {
   };
 }
 
-test("locked committee cannot bypass subject-conflict validation", async ({ page }) => {
+test("fresh distribution replaces a pinned teacher who conflicts with the exam subject", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildLockedSubjectConflictPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("تعارض تخصص");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2), { timeout: 10000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2).at(-1).payload;
+  const repaired = saved.assignments.find(item => item.uid === "locked-math-exam_c1");
+  expect(repaired.inv1Id).not.toBe("locked-subject-teacher-1");
 });
 
 
@@ -5366,13 +5376,19 @@ test.skip("standby excludes teachers on subject-correction release and excused d
 });
 
 
-test("locked committees cannot assign the same teacher twice on one day", async ({ page }) => {
+test("fresh distribution releases conflicting same-day pins and assigns unique teachers", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(false, true) });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("تعارض تثبيت يدوي: المعلم معلم لجنة مقفلة 1 مثبت في أكثر من لجنة يوم 2026/12/20.");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2), { timeout: 10000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2).at(-1).payload;
+  const first = saved.assignments.find(item => item.uid === "locked-exam-one_c1");
+  const second = saved.assignments.find(item => item.uid === "locked-exam-two_c1");
+  const ids = [first.inv1Id, first.inv2Id, second.inv1Id, second.inv2Id].filter(Boolean);
+  expect(new Set(ids).size).toBe(ids.length);
 });
 
 
@@ -5612,7 +5628,7 @@ test.skip("subject-family teachers are blocked from their own committees and rem
 });
 
 
-test("locked committee cannot bypass a teacher's explicit excuse date", async ({ page }) => {
+test("fresh distribution replaces a pinned teacher who has an excuse on that date", async ({ page }) => {
   const payload = buildLockedCommitteePayload(false);
   const excusedTeacher = [...payload.teachers.omani, ...payload.teachers.expat]
     .find(teacher => teacher.id === "locked-teacher-1");
@@ -5620,14 +5636,17 @@ test("locked committee cannot bypass a teacher's explicit excuse date", async ({
 
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("تعارض استثناء");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2), { timeout: 10000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2).at(-1).payload;
+  const repaired = saved.assignments.find(item => item.uid === "locked-exam-one_c1");
+  expect(repaired.inv1Id).not.toBe("locked-teacher-1");
 });
 
 
-test("locked committee cannot bypass a teacher's subject-correction release day", async ({ page }) => {
+test("fresh distribution replaces a pinned teacher released for subject correction that day", async ({ page }) => {
   const payload = buildLockedSubjectConflictPayload();
   payload.examSchedule[1].date = "2026/12/24";
   payload.examSchedule[1].day = "الخميس";
@@ -5640,10 +5659,13 @@ test("locked committee cannot bypass a teacher's subject-correction release day"
 
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("يوم تصحيح مادته");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2), { timeout: 10000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2).at(-1).payload;
+  const repaired = saved.assignments.find(item => item.uid === "locked-other-exam_c1");
+  expect(repaired.inv1Id).not.toBe("locked-subject-teacher-1");
 });
 
 
