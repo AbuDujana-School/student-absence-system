@@ -403,10 +403,11 @@ assert.ok(html.includes("function getMonitorReplacementEligibilityIssues(teacher
   html.includes("if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>") &&
   html.includes("لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات."),
   'Manual replacement eligibility must use the shared school directory and respect same-day, floor-monitor and one-paid-duty constraints');
-assert.ok(html.includes("isTeacherAssignedToGrade12OnDate(teacher.id, grade12Committee.date)") &&
-  html.includes("isTeacherAssignedToGrade12OnDate(teacher.id, c.date)") &&
-  html.includes("isTeacherAssignedToAnyGrade12(teacher.id)"),
-  'Grade 12 auto assignment must preserve the one-paid-duty-per-teacher rule while core availability remains date-scoped');
+assert.ok(html.includes("function isTeacherAssignedToGrade12OnDate(teacherId, date)") &&
+  html.includes("function isTeacherAssignedToAnyGrade12(teacherId)") &&
+  html.includes("return isTeacherAssignedToGrade12OnDate(teacher.id, date)") &&
+  html.includes("لا يجوز تكليف المعلم ${teacher?.name || teacherId} بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات."),
+  'Grade 12 must enforce one paid committee per teacher while core availability remains date-scoped');
 assert.ok(html.includes("String(item.uid) !== String(releasedUid || '')") &&
   html.includes("isGrade12CommitteeRecord(item)") &&
   html.includes("لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات."),
