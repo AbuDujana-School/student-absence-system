@@ -2479,7 +2479,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   expect(stageCardAccents.grade10.badgeColor).toBe("rgb(4, 120, 87)");
   expect(stageCardAccents.grade11.badgeColor).toBe("rgb(146, 64, 14)");
   expect(stageCardAccents.grade9.badgeBackground).toBe("rgb(219, 234, 254)");
-  expect(stageCardAccents.grade10.badgeBackground).toBe("rgb(219, 234, 254)");
+  expect(stageCardAccents.grade10.badgeBackground).toBe("rgb(209, 250, 229)");
   expect(stageCardAccents.grade11.badgeBackground).toBe("rgb(254, 243, 199)");
   const desktopWidth = await page.evaluate(() => ({
     viewport: window.innerWidth,
@@ -6292,7 +6292,8 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     inv1: "date-move-teacher-1", inv2: "date-move-teacher-2"
   });
   expect(after.locks).toEqual(before.locks);
-  expect(after.dirty).toBe(false);
+  // Conflicting preserved assignments must remain visible but cannot be treated as ready.
+  expect(after.dirty).toBe(true);
   expect(after.distributionVersion).toBe(before.distributionVersion);
   expect(JSON.stringify(after.violations)).toMatch(/date-move-teacher-1|date-move-teacher-2|نفس اليوم|في اليوم/);
 
@@ -6324,7 +6325,8 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   expect(movedBeyondOriginalRange.floorMonitor).toEqual({ date: "2026/12/31", periodId: "2", teacherId: "date-move-teacher-7" });
   expect(movedBeyondOriginalRange.dateOrderIncludesNewDate).toBe(true);
   expect(movedBeyondOriginalRange.distributionVersion).toBe(before.distributionVersion);
-  expect(movedBeyondOriginalRange.dirty).toBe(false);
+  // Once a preserved allocation has been flagged, it stays unapproved until explicitly resolved.
+  expect(movedBeyondOriginalRange.dirty).toBe(true);
 });
 
 test("Grade 12 manual schedule keeps its exam label while accepting class-specific subject overrides", async ({ page }) => {
