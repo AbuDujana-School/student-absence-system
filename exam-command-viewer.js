@@ -564,7 +564,8 @@ function setupExamViewer() {
     }
     const manageButton = event.target.closest("[data-timeline-manage-committee]");
     if (manageButton) {
-      if (typeof examCloudAccess === "undefined" || examCloudAccess?.canManage !== true) {
+      if (typeof examCloudAccess === "undefined" || examCloudAccess?.canManage !== true ||
+          (typeof EXAM_COMMITTEES_VIEWER_MODE !== "undefined" && EXAM_COMMITTEES_VIEWER_MODE === true)) {
         showToast("إدارة اللجنة متاحة للمخولين فقط.", "warning");
         return;
       }
