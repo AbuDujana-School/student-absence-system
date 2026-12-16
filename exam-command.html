@@ -1972,15 +1972,18 @@
         const date = normalizedDate(grade12Committee.date);
         if (!assignedGrade12DateIds.has(date)) assignedGrade12DateIds.set(date, new Set());
         assignedGrade12DateIds.get(date).add(String(recipient.id));
+        completedSwapCount++;
       };
-      const findSwap = committee => {
+      let completedSwapCount = 0;
+      const findSwap = (committee, preferredRecipient) => {
         const committeeDuration = Math.max(0, Number(committee.hours) || 0);
         const beforeSpread = spread(totalHours());
         const candidates = [];
         const seats = coreSeats();
         seats.forEach(seat => {
           const recipient = rosterById.get(seat.teacherId);
-          if (!recipient || assignedGrade12Ids.has(seat.teacherId) ||
+          if (!recipient || (preferredRecipient && String(preferredRecipient.id) !== seat.teacherId) ||
+              assignedGrade12Ids.has(seat.teacherId) ||
               !grade12Eligible(recipient, committee)) return;
           const coreDuration = Math.max(0, Number(seat.committee.hours) || 0);
           const durationGap = Math.abs(coreDuration - committeeDuration);
@@ -2056,7 +2059,7 @@
             teacherId: id, reason: 'duplicate_grade12_manual_pin' });
           return;
         }
-        const swap = findSwap(pin.committee);
+        const swap = findSwap(pin.committee, pin.teacher);
         if (!swap) {
           invalidatedPins.push({ committeeUid: String(pin.committee.uid), role: pin.role,
             teacherId: id, reason: 'no_valid_core_seat_swap' });
@@ -2112,8 +2115,8 @@
           missingSeats,
           candidateEvaluations,
           onePaidCommitteePerTeacher: true,
-          allGrade12DutiesReplaceCoreSeats: recipients.length ===
-            recipients.reduce((sum, item) => sum + 1, 0)
+          completedSwapCount,
+          allGrade12DutiesReplaceCoreSeats: completedSwapCount === recipients.length
         },
         error: missingSeats.length
           ? 'تعذر إكمال مقاعد الصف الثاني عشر باستبدال صالح من تكليفات 9–11 دون مخالفة الأهلية أو التوازن؛ المقاعد الناقصة: ' +
@@ -2427,7 +2430,7 @@
         if (!silent) showToast(grade12Plan.error, 'error');
         return { ok: false, reason: grade12Plan.error, grade12Diagnostics: grade12Plan.diagnostics };
       }
-      const proposedAllCommittees = [...bestResult.committees, ...grade12Plan.committees];
+      const proposedAllCommittees = [...grade12Plan.coreCommittees, ...grade12Plan.committees];
       const validation = ConstraintValidator.validateSchedule(proposedAllCommittees, releaseMap);
       if (!validation.ok || validation.hasVacancies) {
         const msg = validation.violations.slice(0, 4).join('؛ ') ||
@@ -2452,7 +2455,7 @@
       const inputFingerprint = distributionFingerprint(allActiveCommittees, teacherDirectory);
       state.pendingDistributionProposal = {
         inputFingerprint,
-        committees: bestResult.committees.map(item => ({
+        committees: grade12Plan.coreCommittees.map(item => ({
           ...item,
           inv1: item.inv1 ? { ...item.inv1 } : null,
           inv2: item.inv2 ? { ...item.inv2 } : null
@@ -2472,7 +2475,7 @@
         engineReport,
         optimizationDiagnostics: bestResult.optimizationDiagnostics || null,
         createdAt: SecurityUtils.nowStamp(),
-        scheduleCount: committees.length + grade12Plan.committees.length,
+        scheduleCount: grade12Plan.coreCommittees.length + grade12Plan.committees.length,
         excludedGrade12CommitteeCount: 0
       };
 
