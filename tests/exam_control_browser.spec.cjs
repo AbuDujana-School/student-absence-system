@@ -6455,7 +6455,9 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     date: "2026/12/22", subject: "العلوم", hours: 2,
     periodId: "2", subjKeys: ["العلوم", "علوم بيئية"]
   });
-  expect(after.floorMonitorAssignments).toContainEqual({ date: "2026/12/22", periodId: "2", teacherId: "date-move-teacher-7" });
+  expect(after.floorMonitorAssignments).toContainEqual({
+    date: "2026/12/22", periodId: "2", subjectKey: "العلوم", teacherId: "date-move-teacher-7"
+  });
   expect(after.floorMonitorAssignments).not.toContainEqual({ date: "2026/12/25", periodId: "2", teacherId: "date-move-teacher-7" });
   expect(after.assignments.find(item => item.uid === "date-move-b_c2")).toEqual({
     uid: "date-move-b_c2", date: "2026/12/22",
@@ -6492,7 +6494,9 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     inv1: { id: "date-move-teacher-1" },
     inv2: { id: "date-move-teacher-2" }
   });
-  expect(movedBeyondOriginalRange.floorMonitor).toEqual({ date: "2026/12/31", periodId: "2", teacherId: "date-move-teacher-7" });
+  expect(movedBeyondOriginalRange.floorMonitor).toEqual({
+    date: "2026/12/31", periodId: "2", subjectKey: "العلوم", teacherId: "date-move-teacher-7"
+  });
   expect(movedBeyondOriginalRange.dateOrderIncludesNewDate).toBe(true);
   expect(movedBeyondOriginalRange.distributionVersion).toBe(before.distributionVersion);
   // Once a preserved allocation has been flagged, it stays unapproved until explicitly resolved.
@@ -11068,7 +11072,8 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     assignments: JSON.stringify(state.assignments),
     distributionVersion: state.distributionVersion
   }));
-  await page.locator('input[data-fm-person="fm-eng-low"]').check();
+  await page.locator(".fm-exam-card").filter({ hasText:"اللغة الإنجليزية" })
+    .locator('input[data-fm-person="fm-eng-low"]').check();
   await expect.poll(() => calls.filter(call => call.action === "save_state" &&
     call.payload?.floorMonitorAssignments?.some(item => item.subjectKey === "اللغه الانجليزيه" &&
       item.teacherId === "fm-eng-low")).length, { timeout:15000 }).toBeGreaterThan(0);
