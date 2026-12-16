@@ -916,12 +916,21 @@ assert.ok(officialPrintCenter.includes('function hoursModel('),
   'Actual monitoring hours must use saved committee assignments');
 assert.ok(officialPrintCenter.includes('function summaryModel('),
   'The grade and period summary must use active timetable records');
-assert.ok(officialPrintCenter.includes('ساعات 9–11 الأساسية') &&
-  officialPrintCenter.includes('ساعات الثاني عشر المدفوعة') &&
-  officialPrintCenter.includes('المجموع المكافئ') &&
+assert.ok(officialPrintCenter.includes('ساعات المراقبة (9–11)') &&
+  officialPrintCenter.includes('مراقبة الثاني عشر') &&
+  !officialPrintCenter.includes('ساعات الثاني عشر المدفوعة') &&
+  !officialPrintCenter.includes('الدبلوم العام') &&
+  officialPrintCenter.includes('إجمالي الساعات') &&
   officialPrintCenter.includes('أيام المراقبة (تواريخ فريدة)') &&
+  officialPrintCenter.includes("var grade12Mark = hasGrade12Duty ? '✓' : 'X';") &&
+  officialPrintCenter.includes('class="oh-grade12-mark ') &&
+  officialPrintCenter.includes('classCode:printClassLabel(record)') &&
+  officialPrintCenter.includes('reportDuration(entry.duration)') &&
+  !officialPrintCenter.includes('var durationLabel = duty.hasUnknownDuration') &&
+  officialPrintCenter.includes('coreMinutes + grade12Minutes') &&
+  officialPrintCenter.includes('return b.actualMinutes-a.actualMinutes') &&
   officialPrintCenter.includes('الفترة الثانية') && officialPrintCenter.includes('rowspan='),
-  'The workload report must distinguish core hours, paid Grade 12 hours, equivalent total and unique days while the schedule summary retains period two and merged day cells');
+  'The workload report must show the new Grade 12 yes/no mark, readable per-duty durations and combined descending total while the schedule summary retains period two and merged day cells');
 assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
