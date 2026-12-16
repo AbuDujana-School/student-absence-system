@@ -2055,6 +2055,11 @@
                 grade12DutyOnDate(replacementId, seat.committee.date)) {
               swapDiagnostics.replacementSameDayBlocked++; return false;
             }
+            // Grade 9 core seats may only be backfilled by Omani teachers.
+            // Grade 10/11 continue to use their existing stage eligibility rules.
+            if (String(seat.committee.stageId || '') === 'grade9' && replacement.nat !== 'عماني') {
+              swapDiagnostics.replacementEligibilityBlocked++; return false;
+            }
             if (!coreEligible(replacement, seat.committee)) {
               swapDiagnostics.replacementEligibilityBlocked++; return false;
             }
