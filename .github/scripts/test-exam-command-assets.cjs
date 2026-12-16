@@ -916,12 +916,13 @@ assert.ok(officialPrintCenter.includes('function hoursModel('),
   'Actual monitoring hours must use saved committee assignments');
 assert.ok(officialPrintCenter.includes('function summaryModel('),
   'The grade and period summary must use active timetable records');
-assert.ok(officialPrintCenter.includes('ساعات 9–11 الأساسية') &&
-  officialPrintCenter.includes('ساعات الثاني عشر المدفوعة') &&
-  officialPrintCenter.includes('المجموع المكافئ') &&
+assert.ok(officialPrintCenter.includes('إجمالي ساعات المراقبة لجميع الصفوف') &&
   officialPrintCenter.includes('أيام المراقبة (تواريخ فريدة)') &&
+  officialPrintCenter.includes('hoursModel(\'combined\',dateFilter)') &&
+  !officialPrintCenter.includes('ساعات الثاني عشر المدفوعة') &&
+  !officialPrintCenter.includes('المجموع المكافئ') &&
   officialPrintCenter.includes('الفترة الثانية') && officialPrintCenter.includes('rowspan='),
-  'The workload report must distinguish core hours, paid Grade 12 hours, equivalent total and unique days while the schedule summary retains period two and merged day cells');
+  'The workload report must count Grades 9–12 in one actual total and unique-day count while the schedule summary retains period two and merged day cells');
 assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
