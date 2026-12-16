@@ -434,7 +434,7 @@
       }).join('');
       var subHeaders = model.dates.map(function() {
         return '<th class="om-sub-head">9</th><th class="om-sub-head">10</th>' +
-          '<th class="om-sub-head">11</th><th class="om-sub-head">احتياط</th>';
+          '<th class="om-sub-head">11</th><th class="om-sub-head om-floor-head"><span>مراقب دور</span></th>';
       }).join('');
       var rows = teacherPage.map(function(teacher,rowIndex) {
         var cells = model.dates.map(function(date) {
@@ -447,7 +447,7 @@
           return '<td class="om-duty-cell">' + (duty.grade9 ? 'x' : '') + '</td>' +
             '<td class="om-duty-cell">' + (duty.grade10 ? 'x' : '') + '</td>' +
             '<td class="om-duty-cell">' + g11 + '</td>' +
-            '<td class="om-duty-cell om-reserve-cell"></td>';
+            '<td class="om-duty-cell om-floor-cell">' + (duty.floorMonitor ? 'x' : '') + '</td>';
         }).join('');
         return '<tr class="' + (rowIndex % 2 ? 'om-alt-row' : 'om-white-row') +
           '"><td class="om-index">' + (model.roster.indexOf(teacher)+1) +
@@ -455,17 +455,17 @@
       }).join('');
       output.push('<section class="om-page"><div class="om-sheet-header">' +
         '<div class="om-sheet-right">سلطنة عُمان<br>وزارة التربية والتعليم<br>' + esc(SCHOOL) + '</div>' +
-        '<div class="om-sheet-center"><h1>كشف توزيع المراقبين والاحتياط</h1>' +
+        '<div class="om-sheet-center"><h1>كشف توزيع المراقبين ومراقبي الدور</h1>' +
         '<div class="om-sheet-meta">الفترة: ' + esc(periodRange) + ' | عدد المعلمين: ' +
         model.roster.length + '</div></div><div class="om-sheet-left">الفصل الدراسي: ' +
         esc(semesterLabel) + '<br>العام الدراسي: ' + esc(academicYear) + '</div></div>' +
-        '<div class="om-sheet-legend"><span>(x) مراقبة / احتياط</span>' +
+        '<div class="om-sheet-legend"><span>(x) مراقبة / مراقب دور</span>' +
         '<span>(x₁) الصف الحادي عشر — الفترة الأولى</span>' +
         '<span>(x₂) الصف الحادي عشر — الفترة الثانية</span></div>' +
         '<table class="om-matrix-table"><thead><tr><th class="om-index-head" rowspan="2">م</th>' +
         '<th class="om-teacher-head" rowspan="2">اسم المعلم</th>' + dayHeaders +
         '</tr><tr>' + subHeaders + '</tr></thead><tbody>' + rows + '</tbody></table>' +
-        '<div class="om-sheet-footer"><span>كشف توزيع المراقبين والاحتياط</span>' +
+        '<div class="om-sheet-footer"><span>كشف توزيع المراقبين ومراقبي الدور</span>' +
         '<span>تاريخ الطباعة: ' + esc(printDateToday()) + '</span><span>صفحة ' +
         (pageIndex+1) + ' من ' + teacherPages.length + '</span></div></section>');
     });
@@ -560,7 +560,7 @@
           '<th>التوقيع</th><th>التكليف</th></tr></thead><tbody>' + floorRows + '</tbody></table>' : '';
       var stats = '<div class="os-daily-stats"><span>عدد اللجان: ' + model.rows.length +
         '</span><span>عدد المراقبين: ' + model.monitorCount +
-        '</span><span>عدد الاحتياط: </span></div>';
+        '</span><span>عدد مراقبي الدور: ' + model.floorMonitors.length + '</span></div>';
       return '<section class="os-page"><header class="official-header">' +
         '<div class="header-right" dir="rtl">سلطنة عُمان<br>وزارة التربية والتعليم<br>' +
         esc(SCHOOL) + '</div><div class="header-center"><h1>' + esc(title) +
@@ -1034,7 +1034,11 @@
       '#'+ROOT_ID+' .om-matrix-table .om-day-group{border-left:1.2pt solid #000;border-right:1.2pt solid #000;font-size:7pt;}',
       '#'+ROOT_ID+' .om-matrix-table .om-sub-head{font-size:6.5pt;white-space:nowrap;}',
       '#'+ROOT_ID+' .om-matrix-table .om-duty-cell{font-size:7.5pt;font-weight:700;}',
-      '#'+ROOT_ID+' .om-matrix-table .om-reserve-cell{border-left:1.2pt solid #000;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-floor-head,#'+ROOT_ID+' .om-matrix-table .om-floor-cell{width:3.2%;min-width:3.2%;max-width:3.2%;padding-left:0;padding-right:0;border-left:1.2pt solid #000;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-floor-head span{display:inline-block;writing-mode:vertical-rl;text-orientation:upright;white-space:nowrap;line-height:1.05;font-size:6.5pt;font-weight:700;letter-spacing:0;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-floor-cell{font-size:7pt;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-day-group{border-left:1.2pt solid #000;border-right:1.2pt solid #000;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-sub-head:not(.om-floor-head){width:5.6%;}',
       '#'+ROOT_ID+' .om-matrix-table .om-alt-row td{background:#e8e8e8!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-matrix-table .om-white-row td{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .os-daily-stats{display:flex;justify-content:space-around;gap:4mm;border:1px solid #000;padding:2mm;margin-bottom:2.5mm;font-size:10.5pt;font-weight:700;}',
