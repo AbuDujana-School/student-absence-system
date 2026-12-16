@@ -951,7 +951,7 @@ assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   'Only distribution and supervision-hours forms must print in A4 landscape');
 assert.ok(officialPrintCenter.includes('function hasTwoExplicitGrade11Periods(date, records)') &&
   officialPrintCenter.includes('doublePeriodStageDates') &&
-  officialPrintCenter.includes("var periodAwareStage = committee.stageId === 'grade11' || committee.stageId === 'grade12'") &&
+  officialPrintCenter.includes("var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x'") &&
   officialPrintCenter.includes("duty.grade11.add(periodMark)") &&
   officialPrintCenter.includes("duty.grade12.add(periodMark)") &&
   officialPrintCenter.includes("periodId:getExamPeriodId(periodRecord)") &&
