@@ -400,19 +400,19 @@
       });
     });
     function matrixTeacherGroup(teacher) {
-      var subject = normalizeTeacherExamSubject(teacher && teacher.subject);
-      if (subject === 'اللغة العربية') return 0;
-      if (subject === 'اللغة الإنجليزية') return 1;
-      if (['الدراسات الاجتماعية','التاريخ','الجغرافيا الاقتصادية','هذا وطني','الحضارة الإسلامية'].includes(subject)) return 2;
-      if (subject === 'التربية الإسلامية') return 3;
-      if (subject === 'الرياضيات' || subject === 'الرياضيات الأساسية' || subject === 'الرياضيات المتقدمة') return 4;
-      if (subject === 'الفيزياء') return 5;
-      if (subject === 'الكيمياء') return 6;
-      if (subject === 'الأحياء' || subject === 'العلوم البيئية') return 7;
-      if (subject === 'تقنية المعلومات') return 8;
-      if (subject === 'الرياضة المدرسية') return 9;
-      if (subject === 'الفنون التشكيلية') return 10;
-      if (subject === 'المهارات الحياتية') return 11;
+      var subject = teacherSpecialty(teacher).replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim();
+      if (/اللغة العربية|عربي/.test(subject)) return 0;
+      if (/اللغة الإنجليزية|انجليزي|إنجليزي/.test(subject)) return 1;
+      if (/الدراسات الاجتماعية|التاريخ|الجغرافيا الاقتصادية|هذا وطني|الحضارة الإسلامية/.test(subject)) return 2;
+      if (/التربية الإسلامية|تربية اسلامية/.test(subject)) return 3;
+      if (/رياضيات/.test(subject)) return 4;
+      if (/الفيزياء/.test(subject)) return 5;
+      if (/الكيمياء/.test(subject)) return 6;
+      if (/الأحياء|احياء|العلوم البيئية/.test(subject)) return 7;
+      if (/تقنية المعلومات/.test(subject)) return 8;
+      if (/رياضة|الرياضة المدرسية/.test(subject)) return 9;
+      if (/الفنون التشكيلية/.test(subject)) return 10;
+      if (/المهارات الحياتية/.test(subject)) return 11;
       return 99;
     }
     var roster = Array.from(rosterByKey.values()).sort(function(a,b) {
