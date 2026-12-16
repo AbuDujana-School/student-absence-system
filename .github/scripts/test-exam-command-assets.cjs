@@ -258,6 +258,8 @@ assert.ok(html.includes('src="' + floorMonitorManagerScriptHref + '"') &&
   html.includes('id="btn-floor-monitor-manager"') &&
   html.includes('id="modal-floor-monitor-manager"'),
   'The independent floor monitor entry point and dialog must be present');
+assert.ok(!html.includes('id="edm-floor-monitor-list"'),
+  'Floor monitor selection must not remain embedded in the committee distribution dialog');
 assert.ok(floorMonitorManager.includes('saveSelection') &&
   floorMonitorManager.includes('معلمو المادة') &&
   floorMonitorManager.includes('مرشحون من بقية مواد المدرسة'),
