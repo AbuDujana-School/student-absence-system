@@ -5747,7 +5747,10 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
     expect(restrictedTeacherIds).not.toContain(assignment.inv1Id);
     expect(restrictedTeacherIds).not.toContain(assignment.inv2Id);
   }
-  expect(saved.lastOptimizationDiagnostics?.invalidatedManualPinCount).toBe(15);
+  const invalidatedCount = await page.evaluate(() =>
+    state.lastOptimizationDiagnostics?.invalidatedManualPinCount ?? null
+  );
+  expect(invalidatedCount).toBe(15);
 });
 
 
