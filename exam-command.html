@@ -1857,12 +1857,14 @@
         String(committee.uid),
         teachers.filter(teacher => isPolicyEligible(teacher, committee))
       ]));
+      const eligibleIdsByUid = new Map([...eligibleByUid.entries()].map(([uid, candidates]) =>
+        [uid, new Set(candidates.map(teacher => String(teacher.id)))]
+      ));
       const isEligible = (teacher, committee, role, partner) => {
         const id = String(teacher?.id || '');
         const date = normalizeExamDutyDate(committee.date);
         if (!id || assignedTeacherIds.has(id) || assignedDateIds.get(date)?.has(id)) return false;
-        if (!(eligibleByUid.get(String(committee.uid)) || []).some(candidate => String(candidate.id) === id)) return false;
-        return true;
+        return eligibleIdsByUid.get(String(committee.uid))?.has(id) === true;
       };
       const requiredRoles = committee => getRequiredMonitorCount(committee) === 2
         ? ['inv1','inv2'] : ['inv1'];
