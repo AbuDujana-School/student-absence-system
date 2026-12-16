@@ -644,8 +644,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursPaidGrade12EquivalentMinutes).toBe(120);
   expect(result.hoursGrade12DedicatedTotal).toBe(120);
   // The school-wide directory appears in 9–11 and combined reports; paid Grade 12 minutes remain separately itemized.
-  expect(result.hoursRosterCount).toBe(8);
-  expect(result.hoursGrade12RosterCount).toBe(2);
+  expect(result.hoursRosterCount).toBe(9);
+  expect(result.hoursGrade12RosterCount).toBe(3);
   expect(result.hoursRosterIncludesGrade12Teacher).toBe(true);
   expect(result.hoursFloorOnlyTeacherDays).toBe(1);
   expect(result.hoursFloorOnlyTeacherMinutes).toBe(0);
