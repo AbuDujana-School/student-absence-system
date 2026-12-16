@@ -317,12 +317,12 @@
   }
 
   function matrixModel(dateFilter) {
-    var records = activeRecords(dateFilter);
+    var records = activeRecords(dateFilter).filter(function(record) { return ['grade9','grade10','grade11'].includes(record.stageId); });
     var maps = mapsForRoster(false), assignments = assignmentMap(), dates = uniqueDates(records);
     var doublePeriodDates = new Set(dates.filter(function(date) { return hasTwoExplicitGrade11Periods(date,records); }));
     var duties = new Map();
     var rosterByKey = new Map();
-    teacherRoster(false).forEach(function (teacher) {
+    teacherRoster(true).forEach(function (teacher) {
       rosterByKey.set(personKey(teacher), teacher);
     });
     function ensureRosterPerson(person) {
