@@ -6609,6 +6609,217 @@ function buildDutySwapFixture() {
   };
 }
 
+test("main dashboard selector opens any saved committee for manager-only manual overrides", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const selector = page.locator("#cmd-dashboard-committee-select");
+  await expect(selector).toBeVisible();
+  const optionValues = await selector.locator("option").evaluateAll(options =>
+    options.map(option => option.value).filter(Boolean)
+  );
+  expect(optionValues).toEqual(["duty-day-one_c1", "duty-day-two_c1"]);
+  await selector.selectOption("duty-day-one_c1");
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await page.locator("#btn-dashboard-open-committee").click();
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await expect(page.locator("#dashboard-committee-override-panel")).not.toHaveClass(/hidden/);
+  const active = await page.evaluate(() => state.activeCommitteeUid);
+  expect(active).toBe("duty-day-one_c1");
+  await expect(page.locator("#modal-comm-required-count")).toBeEnabled();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+});
+
+test("dashboard committee override controls cover grades 9, 10, 11 and 12 without changing allocator policy", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {};
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const grades = [
+      { stageId: "grade9", grade: "تاسع", date: "2026/12/20", teacherIndex: 0 },
+      { stageId: "grade10", grade: "عاشر", date: "2026/12/21", teacherIndex: 1 },
+      { stageId: "grade11", grade: "حادي عشر", date: "2026/12/22", teacherIndex: 2 },
+      { stageId: "grade12", grade: "ثاني عشر", date: "2026/12/23", teacherIndex: 3 }
+    ];
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    state.assignments = grades.map((grade, index) => ({
+      uid: "manual-grade-test-" + grade.stageId,
+      stageId: grade.stageId,
+      grade: grade.grade,
+      date: grade.date,
+      day: "يوم الاختبار",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "اختبار عام",
+      subjKeys: ["اختبار عام"],
+      committeeNum: 1,
+      committeeLabel: "لجنة رقم 1",
+      classLabel: grade.grade + " 1",
+      inv1: { ...roster[grade.teacherIndex] },
+      inv2: null,
+      dashboardManualOverride: { requiredMonitorCount: 1, nationalityOverride: true }
+    }));
+    recomputeDerivedState();
+    const validationOk = state.lastValidation?.ok === true;
+    const policyCounts = grades.map(grade => getRequiredMonitorCount({
+      stageId: grade.stageId, grade: grade.grade, date: grade.date
+    }));
+    const controls = grades.map(grade => {
+      const uid = "manual-grade-test-" + grade.stageId;
+      openCommitteeModal(uid, "other");
+      const hiddenOutsideDashboard = document.getElementById("dashboard-committee-override-panel").classList.contains("hidden") &&
+        document.getElementById("btn-save-committee-override").disabled;
+      openCommitteeModal(uid, "dashboard");
+      const count = document.getElementById("modal-comm-required-count");
+      const nationality = document.getElementById("modal-comm-nationality-override");
+      const result = {
+        stageId: grade.stageId,
+        hiddenOutsideDashboard,
+        selectedCount: count?.value || "",
+        options: Array.from(count?.options || []).map(option => option.value),
+        nationality: nationality?.value || ""
+      };
+      document.getElementById("modal-committee").classList.add("hidden");
+      return result;
+    });
+    return { validationOk, policyCounts, controls };
+  });
+  expect(result.validationOk).toBe(true);
+  expect(result.policyCounts).toEqual([1, 2, 2, 2]);
+  expect(result.controls).toHaveLength(4);
+  for (const control of result.controls) {
+    expect(control.hiddenOutsideDashboard).toBe(true);
+    expect(control.selectedCount).toBe("1");
+    expect(control.options).toEqual(["1", "2"]);
+    expect(control.nationality).toBe("ignore");
+  }
+});
+
+test("dashboard-only committee overrides persist, bypass only nationality policy and reach official print", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = { "grade9|2026/12/20": 2 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: "duty-swap-teacher-2" },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.evaluate(() => openCommitteeModal("duty-day-one_c1", "dashboard"));
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await page.locator("#modal-comm-required-count").selectOption("1");
+  await page.locator("#modal-comm-nationality-override").selectOption("ignore");
+  await page.locator("#btn-save-committee-override").click();
+
+  await expect.poll(() => calls.some(call => {
+    const assignment = call.payload?.assignments?.find(item => item.uid === "duty-day-one_c1");
+    return call.action === "save_state" && assignment?.dashboardManualOverride?.requiredMonitorCount === 1 &&
+      assignment.dashboardManualOverride.nationalityOverride === true && assignment.inv2Id == null;
+  }), { timeout: 15000 }).toBe(true);
+
+  await page.locator('#modal-committee [data-comm-pick="1"]').click();
+  const expatriateId = await page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const candidate = getMonitorReplacementCandidates(committee, 1).find(item =>
+      item.ok && item.t.nat === "وافد" && item.t.nationalityNeedsReview !== true
+    );
+    return candidate?.t.id || null;
+  });
+  expect(expatriateId).toBeTruthy();
+  const candidateButton = page.locator('#modal-swap-list [data-confirm-swap="' + expatriateId + '"]');
+  await expect(candidateButton).toBeEnabled();
+  await candidateButton.click();
+
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state" && Array.isArray(call.payload?.assignments)).at(-1)?.payload;
+    const assignment = saved?.assignments.find(item => item.uid === "duty-day-one_c1");
+    return assignment?.inv1Id === expatriateId && assignment?.inv2Id == null &&
+      assignment?.dashboardManualOverride?.nationalityOverride === true;
+  }, { timeout: 15000 }).toBe(true);
+
+  const result = await page.evaluate(() => {
+    const first = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const other = state.assignments.find(item => item.uid === "duty-day-two_c1");
+    const globalPolicyCount = getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/20" });
+    const policySnapshot = JSON.stringify(state.monitorCountByStageDate);
+    const saved = StorageManager.serialize();
+    const roundTrip = StorageManager.hydrate(saved);
+    const restored = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const printRow = ExamOfficialPrintCenter.signatureModel("2026/12/20", "core")
+      .rows.find(item => item.uid === "duty-day-one_c1");
+    return {
+      roundTrip,
+      globalPolicyCount,
+      policySnapshot,
+      firstNationality: restored?.inv1?.nat,
+      secondSeat: restored?.inv2 || null,
+      override: restored?.dashboardManualOverride || null,
+      otherCommitteeMonitor: other?.inv1?.id || null,
+      printRequiredCount: printRow?.requiredMonitorCount,
+      printSecondName: printRow?.inv2Name
+    };
+  });
+
+  expect(result.roundTrip).toBe(true);
+  expect(result.globalPolicyCount).toBe(2);
+  expect(result.policySnapshot).toBe(JSON.stringify({ "grade9|2026/12/20": 2 }));
+  expect(result.firstNationality).toBe("وافد");
+  expect(result.secondSeat).toBeNull();
+  expect(result.override).toEqual({ requiredMonitorCount: 1, nationalityOverride: true });
+  expect(result.otherCommitteeMonitor).toBe("duty-swap-teacher-3");
+  expect(result.printRequiredCount).toBe(1);
+  expect(result.printSecondName).toBe("غير مطلوب");
+
+  await page.locator("#btn-clear-committee-override").click();
+  await expect.poll(() => calls.some(call => {
+    const assignment = call.payload?.assignments?.find(item => item.uid === "duty-day-one_c1");
+    return call.action === "save_state" && assignment && assignment.dashboardManualOverride == null;
+  }), { timeout: 15000 }).toBe(true);
+  const restoredPolicy = await page.evaluate(() => ({
+    manualOverride: state.assignments.find(item => item.uid === "duty-day-one_c1")?.dashboardManualOverride || null,
+    requiredCount: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/20" })
+  }));
+  expect(restoredPolicy).toEqual({ manualOverride: null, requiredCount: 2 });
+
+  await page.evaluate(() => openCommitteeModal("duty-day-one_c1", "dashboard"));
+  const secondSeatButton = page.locator('#modal-committee [data-comm-pick="2"]');
+  await expect(secondSeatButton).toBeEnabled();
+  await expect(secondSeatButton).toHaveText("تعيين مراقب مؤهل");
+  await secondSeatButton.click();
+  const secondCandidateId = await page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    return getMonitorReplacementCandidates(committee, 2).find(item => item.ok)?.t.id || null;
+  });
+  expect(secondCandidateId).toBeTruthy();
+  const secondCandidateButton = page.locator('#modal-swap-list [data-confirm-swap="' + secondCandidateId + '"]');
+  await expect(secondCandidateButton).toBeEnabled();
+  await secondCandidateButton.click();
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state" && Array.isArray(call.payload?.assignments)).at(-1)?.payload;
+    return !!saved?.assignments.find(item =>
+      item.uid === "duty-day-one_c1" && item.inv2Id === secondCandidateId
+    );
+  }, { timeout: 15000 }).toBe(true);
+});
+
 test("dashboard priority queue respects one-monitor committees", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -6670,11 +6881,15 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
       date: "2026/12/21"
     }),
     firstDaySecondMonitor: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv2?.id || null,
+    firstDayMonitorNationality: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.nat || null,
+    firstDayNationalityPolicy: state.monitorNationalityByStageDate?.["grade9|2026/12/20"] || null,
     validationOk: state.lastValidation?.ok === true
   })), { timeout: 15000 }).toMatchObject({
     count: 1,
     otherDate: 2,
     firstDaySecondMonitor: null,
+    firstDayMonitorNationality: "عماني",
+    firstDayNationalityPolicy: "عماني",
     validationOk: true
   });
 
@@ -6727,6 +6942,46 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
   expect(restoredSeat.secondId).not.toBe(restoredSeat.firstId);
   expect(restoredSeat.dirty).toBe(false);
   expect(restoredSeat.validationOk).toBe(true);
+});
+
+test("Grade 9 Omani policy leaves a refill vacancy rather than keeping two expatriates", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await runDistributionThroughManager(page);
+
+  await page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    committee.inv1 = { ...state.teachers.expat[0] };
+    committee.inv2 = { ...state.teachers.expat[1] };
+    recomputeDerivedState();
+  });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+  const seatPolicy = page.locator('#edm-seat-policy-list select[data-edm-seat-count][data-edm-stage-id="grade9"]');
+  await expect(seatPolicy).toHaveValue("2");
+  await seatPolicy.selectOption("1");
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+
+  await expect.poll(() => page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    return {
+      count: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/20" }),
+      nationality: getRequiredMonitorNationality({ stageId: "grade9", date: "2026/12/20" }),
+      inv1: committee?.inv1?.id || null,
+      inv2: committee?.inv2?.id || null,
+      dirty: state.distributionDirty,
+      violations: state.lastValidation?.violations || []
+    };
+  }), { timeout: 15000 }).toMatchObject({
+    count: 1, nationality: "عماني", inv1: null, inv2: null, dirty: true
+  });
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.monitorNationalityByStageDate?.["grade9|2026/12/20"] === "عماني"
+  ), { timeout: 15000 }).toBe(true);
 });
 
 test("teacher stage scope controls invigilation eligibility while legacy teachers default to all four stages", async ({ page }) => {
@@ -8692,6 +8947,7 @@ test("committees viewer hosts the daily timeline, displays only scheduled dates 
   await firstSlotButton.click();
   await expect(page.locator("#cmd-live-slot-modal")).toBeVisible();
   await expect(page.locator("#cmd-live-slot-list article")).toHaveCount(expectedSlotCommitteeCount);
+  await expect(page.locator("#cmd-live-slot-list [data-timeline-manage-committee]")).toHaveCount(0);
   const detailButton = page.locator("#cmd-live-slot-list [data-timeline-open-committee]").first();
   await expect(detailButton).toBeVisible();
   await detailButton.click();
