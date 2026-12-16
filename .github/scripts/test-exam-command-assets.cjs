@@ -313,7 +313,10 @@ assert.ok(html.includes('let lastDurableExamSnapshot = null;') &&
   'Rollback baseline must follow validated cloud hydration and must not be overwritten by an uncommitted backup import');
 const approvalStart = html.indexOf('async function approveExamDistributionProposal()');
 const approvalSource = html.slice(approvalStart, approvalStart + 14000);
-assert.ok(approvalSource.includes('localSaved = StorageManager.save();') &&
+assert.ok(approvalSource.includes('buildReleaseMap(allActiveCommittees, allTeachers') &&
+  approvalSource.includes('validateSchedule(') &&
+  approvalSource.includes('freshReleasePlan.releaseMap') &&
+  approvalSource.includes('localSaved = StorageManager.save();') &&
   approvalSource.includes('if (localSaved !== true)') &&
   approvalSource.includes('لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم'),
   'Distribution approval must roll back when local recovery persistence fails');
