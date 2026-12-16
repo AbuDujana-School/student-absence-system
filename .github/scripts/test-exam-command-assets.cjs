@@ -58,7 +58,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-floor-monitor-release-click-4';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-signature-subject-groups-3';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-four-grade-duty-matrix-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -615,9 +615,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v250['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v251['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v141['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v142['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -860,7 +860,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v250['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v251['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -890,18 +890,22 @@ assert.ok(officialPrintCenter.includes('ساعات 9–11 الأساسية') &&
 assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
-assert.ok(officialPrintCenter.includes('var dayHeaders = model.dates.map(function (date)') &&
+assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(date)') &&
   officialPrintCenter.includes('class="om-matrix-table"') &&
-  officialPrintCenter.includes('class="om-teacher-head">اسم المعلم') &&
-  officialPrintCenter.includes('لجان 12: ') &&
-  officialPrintCenter.includes('om-duty-subject') &&
+  officialPrintCenter.includes('class="om-teacher-head" rowspan="2">اسم المعلم') &&
+  officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
+  officialPrintCenter.includes('class="stage-subhead">9</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">12</th>') &&
+  officialPrintCenter.includes('om-duty-mark') &&
   officialPrintCenter.includes('om-floor-monitor') &&
   officialPrintCenter.includes('width:31mm') &&
   officialPrintCenter.includes('font-size:7.5pt') &&
   officialPrintCenter.includes('background:#fff2b3') &&
-  officialPrintCenter.includes('writing-mode:vertical-rl') &&
+  officialPrintCenter.includes('writing-mode:horizontal-tb') &&
+  officialPrintCenter.includes('white-space:normal') &&
+  !officialPrintCenter.includes('writing-mode:vertical-rl') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
-  'The all-grade duty matrix must use live assignments, grade 12 committees, yellow duty cells and compact vertical floor-monitor labels on A4 landscape');
+  'The all-grade duty matrix must render five subcolumns per day, four grade markers, yellow duty cells and compact floor-monitor labels on A4 landscape');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}"),
   'The committee timetable and teacher matrix must repeat headers and keep rows intact across printed pages');
@@ -948,10 +952,15 @@ assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
   officialPrintCenter.includes('size:A4 '),
   'Only distribution and supervision-hours forms must print in A4 landscape');
-assert.ok(officialPrintCenter.includes('function hasTwoExplicitGrade11Periods(date, records)') &&
-  officialPrintCenter.includes("doublePeriodDates.has(committee.date) && (period === 1 || period === 2) ? 'x' + period : 'x'") &&
-  officialPrintCenter.includes("duty.grade11.add("),
-  'The matrix model must retain explicit Grade 11 period metadata while displaying each saved subject and committee assignment');
+assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date, stage, records)') &&
+  officialPrintCenter.includes("['grade9','grade10','grade11','grade12'].forEach(function(stage)") &&
+  officialPrintCenter.includes("var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x'") &&
+  officialPrintCenter.includes("duty.grade12.add(periodMark)") &&
+  officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
+  officialPrintCenter.includes('class="stage-subhead">9</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">12</th>') &&
+  !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-duty-subject'),
+  'The duty matrix must show four grade columns, stage-specific x1/x2 markers and committee numbers without subject names');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
   'Preview and direct printing must apply the daily signature approval gate to signature and comprehensive reports for every selected date');
@@ -1015,10 +1024,10 @@ const demoTeachers = [
   { id:'print-g12-t2', name:'مراقب ثاني عشر ثانٍ' }
 ];
 const demoStages = [
-  { id:'grade9', label:'تاسع', committeeNumbers:[1] },
+  { id:'grade9', label:'تاسع', committeeNumbers:[1,2] },
   { id:'grade10', label:'عاشر', committeeNumbers:[7] },
   { id:'grade11', label:'حادي عشر', committeeNumbers:[15,16,17] },
-  { id:'grade12', label:'ثاني عشر', committeeNumbers:[3] }
+  { id:'grade12', label:'ثاني عشر', committeeNumbers:[3,4] }
 ];
 const demoExams = [
   { id:'print-g9',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأربعاء',subject:'الرياضيات',start:'08:00',end:'09:30',periodId:'1' },
@@ -1026,7 +1035,9 @@ const demoExams = [
   { id:'print-g11-p1',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات المتقدمة',start:'12:00',end:'13:00',periodId:'1' },
   { id:'print-g11-p2',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات الأساسية',start:'14:00',end:'15:30',periodId:'2' },
   { id:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1' },
-  { id:'print-g12',stageId:'grade12',grade:'ثاني عشر',date:printDate1,day:'الأحد',subject:'الفيزياء',start:'08:00',end:'10:00',periodId:'1' }
+  { id:'print-g12',stageId:'grade12',grade:'ثاني عشر',date:printDate1,day:'الأحد',subject:'الفيزياء',start:'08:00',end:'10:00',periodId:'1' },
+  { id:'print-g12-p2',stageId:'grade12',grade:'ثاني عشر',date:printDate1,day:'الأحد',subject:'الكيمياء',start:'10:30',end:'12:00',periodId:'2' },
+  { id:'print-g9-p2',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأحد',subject:'التربية الإسلامية',start:'10:30',end:'12:00',periodId:'2' }
 ];
 const demoCommittees = [
   { uid:'print-g9_c1',examId:'print-g9',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأحد',subject:'الرياضيات',start:'08:00',end:'09:30',periodId:'1',committeeNum:1 },
@@ -1034,7 +1045,9 @@ const demoCommittees = [
   { uid:'print-g11-p1_c15',examId:'print-g11-p1',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات المتقدمة',start:'12:00',end:'13:00',periodId:'1',committeeNum:15 },
   { uid:'print-g11-p2_c16',examId:'print-g11-p2',stageId:'grade11',grade:'حادي عشر',date:printDate1,day:'الأحد',subject:'الرياضيات الأساسية',start:'14:00',end:'15:30',periodId:'2',committeeNum:16 },
   { uid:'print-g11-single_c17',examId:'print-g11-single',stageId:'grade11',grade:'حادي عشر',date:printDate2,day:'الاثنين',subject:'الفنون التشكيلية',start:'08:00',end:'09:30',periodId:'1',committeeNum:17 },
-  { uid:'print-g12_c3',examId:'print-g12',stageId:'grade12',grade:'ثاني عشر',date:printDate1,day:'الأحد',subject:'الفيزياء',start:'08:00',end:'10:00',periodId:'1',committeeNum:3 }
+  { uid:'print-g12_c3',examId:'print-g12',stageId:'grade12',grade:'ثاني عشر',date:printDate1,day:'الأحد',subject:'الفيزياء',start:'08:00',end:'10:00',periodId:'1',committeeNum:3 },
+  { uid:'print-g12-p2_c4',examId:'print-g12-p2',stageId:'grade12',grade:'ثاني عشر',date:printDate1,day:'الأحد',subject:'الكيمياء',start:'10:30',end:'12:00',periodId:'2',committeeNum:4 },
+  { uid:'print-g9-p2_c2',examId:'print-g9-p2',stageId:'grade9',grade:'تاسع',date:printDate1,day:'الأحد',subject:'التربية الإسلامية',start:'10:30',end:'12:00',periodId:'2',committeeNum:2 }
 ];
 const demoAssignments = [
   { uid:'print-g9_c1',inv1:demoTeachers[0],inv2:demoTeachers[1] },
@@ -1042,7 +1055,9 @@ const demoAssignments = [
   { uid:'print-g11-p1_c15',inv1:demoTeachers[1],inv2:demoTeachers[2] },
   { uid:'print-g11-p2_c16',inv1:demoTeachers[1],inv2:demoTeachers[2] },
   { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:null },
-  { uid:'print-g12_c3',inv1:demoTeachers[5],inv2:demoTeachers[6] }
+  { uid:'print-g12_c3',inv1:demoTeachers[5],inv2:demoTeachers[6] },
+  { uid:'print-g12-p2_c4',inv1:demoTeachers[5],inv2:demoTeachers[6] },
+  { uid:'print-g9-p2_c2',inv1:demoTeachers[4],inv2:demoTeachers[5] }
 ];
 const demoState = {
   examStages:demoStages,
@@ -1095,9 +1110,20 @@ assert.ok(printApi,'The official print center must expose its read-only report m
 const twoPeriodMatrix = printApi.matrixModel([printDate1]);
 const t2DayOne = twoPeriodMatrix.duties.get('id:print-t2|'+printDate1);
 const t4DayOne = twoPeriodMatrix.duties.get('id:print-t4|'+printDate1);
-assert.ok(twoPeriodMatrix.doublePeriodDates.has(printDate1) &&
+assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade11') &&
   t2DayOne.grade11.has('x1') && t2DayOne.grade11.has('x2'),
   'A day explicitly configured with both Grade 11 periods must show x1 and x2');
+const t1DayOne = twoPeriodMatrix.duties.get('id:print-t1|'+printDate1);
+const t5Grade9DayOne = twoPeriodMatrix.duties.get('id:print-t5|'+printDate1);
+assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade9') &&
+  t1DayOne.assignments.some(x=>x.stageId==='grade9' && x.periodMark==='x1') &&
+  t5Grade9DayOne.assignments.some(x=>x.stageId==='grade9' && x.periodMark==='x2'),
+  'Grade 9 must show x1 and x2 when both periods are explicitly configured');
+const t6DayOne = twoPeriodMatrix.duties.get('id:print-g12-t2|'+printDate1);
+assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade12') &&
+  t6DayOne.assignments.some(x=>x.stageId==='grade12' && x.periodMark==='x1') &&
+  t6DayOne.assignments.some(x=>x.stageId==='grade12' && x.periodMark==='x2'),
+  'Grade 12 must show x1 and x2 when both periods are explicitly configured');
 const t5DayOne = twoPeriodMatrix.duties.get('id:print-t5|'+printDate1);
 assert.ok(!t4DayOne && t5DayOne && t5DayOne.floorMonitor,
   'The matrix must ignore orphaned floor-monitor periods and show only separately saved assignments linked to active periods');
@@ -1107,12 +1133,16 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
-assert.ok(dayMatrixHtml.includes('الفيزياء') && dayMatrixHtml.includes('3/12') &&
-  dayMatrixHtml.includes('لجان 12: 3') && dayMatrixHtml.includes('مراقب الدور') &&
-  dayMatrixHtml.includes('om-assigned-cell') &&
-  (dayMatrixHtml.match(/class="day-head"/g) || []).length === 1 &&
+assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('الكيمياء') &&
+  dayMatrixHtml.includes('لجنة 3') && dayMatrixHtml.includes('لجنة 4') &&
+  dayMatrixHtml.includes('مراقب الدور') && dayMatrixHtml.includes('x<sub>1</sub>') &&
+  dayMatrixHtml.includes('x<sub>2</sub>') && dayMatrixHtml.includes('om-assigned-cell') &&
+  dayMatrixHtml.includes('class="day-head day-group" colspan="5"') &&
+  dayMatrixHtml.includes('class="stage-subhead">9</th>') &&
+  dayMatrixHtml.includes('class="stage-subhead">12</th>') &&
+  !dayMatrixHtml.includes('om-duty-subject') &&
   !/>\\s*ال?احتياط\\s*</.test(dayMatrixHtml),
-  'The daily matrix must show the actual Grade 12 subject and committee, one selected day, yellow duty cells and only the floor-monitor label');
+  'The daily matrix must show grade columns, committee numbers and period markers without subject names or legacy reserve labels');
 assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
   'Weekday labels must be derived from the actual date rather than stale stored weekday text');
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
