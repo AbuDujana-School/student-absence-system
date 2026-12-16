@@ -2012,30 +2012,55 @@
         completedSwapCount++;
       };
       let completedSwapCount = 0;
+      const swapDiagnostics = {
+        attempts: 0, coreSeatsSeen: 0, recipientStageOrSubjectOrReleaseBlocked: 0,
+        recipientAlreadyUsed: 0, recipientSameDayBlocked: 0,
+        replacementPoolSize: 0, replacementSameDayBlocked: 0,
+        replacementEligibilityBlocked: 0, candidatePairs: 0,
+        rejectedForSpread: 0, rejectedReplacementNotLower: 0,
+        rejectedReplacementWouldOutrankRecipient: 0, acceptedCandidates: 0
+      };
       const findSwap = (committee, preferredRecipient) => {
+        swapDiagnostics.attempts++;
         const committeeDuration = Math.max(0, Number(committee.hours) || 0);
         const beforeSpread = spread(totalHours());
         const candidates = [];
         const seats = coreSeats();
         seats.forEach(seat => {
+          swapDiagnostics.coreSeatsSeen++;
           const recipient = rosterById.get(seat.teacherId);
-          if (!recipient || (preferredRecipient && String(preferredRecipient.id) !== seat.teacherId) ||
-              assignedGrade12Ids.has(seat.teacherId) ||
-              !grade12Eligible(recipient, committee)) return;
+          if (!recipient || (preferredRecipient && String(preferredRecipient.id) !== seat.teacherId)) return;
+          if (assignedGrade12Ids.has(seat.teacherId)) {
+            swapDiagnostics.recipientAlreadyUsed++; return;
+          }
+          if (!grade12Eligible(recipient, committee)) {
+            swapDiagnostics.recipientStageOrSubjectOrReleaseBlocked++; return;
+          }
           const coreDuration = Math.max(0, Number(seat.committee.hours) || 0);
           const durationGap = Math.abs(coreDuration - committeeDuration);
-          if (dutiesOnDate(seat.teacherId, committee.date, seat.committee.uid)) return;
-          if (grade12DutyOnDate(seat.teacherId, committee.date)) return;
+          if (dutiesOnDate(seat.teacherId, committee.date, seat.committee.uid)) {
+            swapDiagnostics.recipientSameDayBlocked++; return;
+          }
+          if (grade12DutyOnDate(seat.teacherId, committee.date)) {
+            swapDiagnostics.recipientAlreadyUsed++; return;
+          }
           const replacements = teachers.filter(replacement => {
             const replacementId = String(replacement.id);
             if (!replacementId || replacementId === seat.teacherId) return false;
             if (String(seat.committee.inv1?.id || '') === replacementId ||
                 String(seat.committee.inv2?.id || '') === replacementId) return false;
+            swapDiagnostics.replacementPoolSize++;
             if (dutiesOnDate(replacementId, seat.committee.date, seat.committee.uid) ||
-                grade12DutyOnDate(replacementId, seat.committee.date)) return false;
-            return coreEligible(replacement, seat.committee);
+                grade12DutyOnDate(replacementId, seat.committee.date)) {
+              swapDiagnostics.replacementSameDayBlocked++; return false;
+            }
+            if (!coreEligible(replacement, seat.committee)) {
+              swapDiagnostics.replacementEligibilityBlocked++; return false;
+            }
+            return true;
           });
           replacements.forEach(replacement => {
+            swapDiagnostics.candidatePairs++;
             const recipientHours = hours.get(seat.teacherId) || 0;
             const replacementHours = hours.get(String(replacement.id)) || 0;
             const projected = totalHours();
@@ -2078,10 +2103,19 @@
         // swaps, Grade 12's paid reward goes first to the highest-loaded eligible
         // core teacher; then prefer a similar released duration and the gentlest
         // backfill so the replacement does not become the new workload outlier.
-        const safeCandidates = candidates.filter(item =>
-          item.projectedSpread <= beforeSpread + 0.001 &&
-          item.replacementHours < item.recipientHours &&
-          item.replacementProjectedHours <= item.recipientProjectedHours + 0.001);
+        const safeCandidates = candidates.filter(item => {
+          if (item.projectedSpread > beforeSpread + 0.001) {
+            swapDiagnostics.rejectedForSpread++; return false;
+          }
+          if (item.replacementHours >= item.recipientHours) {
+            swapDiagnostics.rejectedReplacementNotLower++; return false;
+          }
+          if (item.replacementProjectedHours > item.recipientProjectedHours + 0.001) {
+            swapDiagnostics.rejectedReplacementWouldOutrankRecipient++; return false;
+          }
+          swapDiagnostics.acceptedCandidates++;
+          return true;
+        });
         safeCandidates.sort((a,b) =>
           b.priority - a.priority ||
           a.durationGap - b.durationGap ||
@@ -2219,6 +2253,7 @@
           invalidatedManualPinCount: invalidatedPins.length,
           missingSeats,
           candidateEvaluations,
+          swapDiagnostics,
           onePaidCommitteePerTeacher: true,
           completedSwapCount,
           teacherHours: Object.fromEntries([...hours.entries()]),
