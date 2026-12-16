@@ -603,39 +603,10 @@ function getSchoolWorkingDayDate(examDate, offset = 3) {
 }
 
 function getCorrectionReleasePolicy(stageId, groupId, subjectMatchKeys, scheduleSource = state.examSchedule) {
-  const stage = String(stageId || '').trim();
-  const keys = [...new Set((Array.isArray(subjectMatchKeys) ? subjectMatchKeys : [])
-    .map(value => normalizeTeacherExamSubject(value).replace(/\s+/g, ' ').trim())
-    .filter(Boolean))];
-  const noRelease = (reason) => ({ mode: 'fixed-none', reason });
-  if (groupId === 'activities-arts') return noRelease('الفنون التشكيلية لا تُفرّغ للتصحيح');
-  if (groupId === 'activities-it') return noRelease('تقنية المعلومات لا تُفرّغ للتصحيح');
-  if (groupId === 'science-biology' && stage === 'grade11') {
-    return noRelease('معلمو الأحياء لا يُفرّغون للصف الحادي عشر');
-  }
-  const protectedSocialSubjects = new Set(['التاريخ', 'الجغرافيا', 'الجغرافيا الاقتصادية', 'الحضارة الإسلامية']);
-  if (groupId === 'social' && keys.some(value => protectedSocialSubjects.has(value))) {
-    return noRelease('التاريخ والجغرافيا لا يُفرّغان للتصحيح');
-  }
-  if (groupId === 'science-biology' && ['grade9', 'grade10'].includes(stage) &&
-      keys.some(value => value === 'الأحياء' || value === 'العلوم البيئية')) {
-    const chemistryExam = (Array.isArray(scheduleSource) ? scheduleSource : []).find(exam => {
-      if (String(exam?.stageId || '') !== stage) return false;
-      const chemistryKeys = [
-        ...(Array.isArray(exam?.subjKeys) ? exam.subjKeys : []),
-        exam?.subject || ''
-      ].map(value => normalizeTeacherExamSubject(value));
-      return chemistryKeys.includes('الكيمياء');
-    });
-    const chemistryDate = String(chemistryExam?.date || '').trim().replace(/-/g, '/');
-    return {
-      mode: 'fixed-release',
-      date: chemistryDate,
-      reason: chemistryDate
-        ? 'يُفرّغ معلمو الأحياء للصفين التاسع والعاشر في يوم اختبار الكيمياء للمرحلة نفسها'
-        : 'لم يُعثر على تاريخ اختبار الكيمياء لهذه المرحلة'
-    };
-  }
+  // Every subject/stage pair is a manager-controlled decision. No subject,
+  // department, or grade is hard-locked to "no release" or a fixed date.
+  // Keep the signature stable for existing callers while deliberately
+  // avoiding automatic policy overrides.
   return { mode: 'manual', reason: '' };
 }
 
