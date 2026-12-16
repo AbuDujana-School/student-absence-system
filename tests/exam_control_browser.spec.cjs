@@ -818,7 +818,20 @@ async function runDistributionThroughManager(page) {
   await expect(page.locator("#modal-confirm")).toBeVisible();
   await page.locator("#btn-confirm-ok").click();
   await expect.poll(async () => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
-    .toMatch(/^(good|warn)$/);
+    .not.toBe("busy");
+  const approvalTone = await page.locator("#edm-save-status").getAttribute("data-tone");
+  if (!/^(good|warn)$/.test(String(approvalTone || ""))) {
+    const diagnostic = await page.evaluate(() => ({
+      status: document.getElementById("edm-save-status")?.textContent || "",
+      toast: document.getElementById("toast-container")?.innerText || "",
+      cloudStatus: document.getElementById("exam-cloud-status")?.textContent || "",
+      cloudTone: document.getElementById("exam-cloud-status")?.dataset.tone || "",
+      pending: !!window.examCloudPendingPayload,
+      conflict: !!window.examCloudConflict
+    }));
+    console.error("DISTRIBUTION_APPROVAL_FAILURE " + JSON.stringify(diagnostic));
+  }
+  expect(approvalTone).toMatch(/^(good|warn)$/);
   await page.locator("#edm-close").click();
 }
 
