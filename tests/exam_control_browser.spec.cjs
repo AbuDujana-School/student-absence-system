@@ -6842,7 +6842,25 @@ test("correction release is chosen independently for each subject and stage", as
     const arabic9 = { id: "arabic-9", name: "معلم عربي تاسع", subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"] };
     const social11 = { id: "social-11", name: "معلم دراسات", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social", stageIds: ["grade11"] };
     const math11 = { id: "math-11", name: "معلم رياضيات", subject: "الرياضيات", directoryGroup: "math", stageIds: ["grade11"] };
-    const roster = [science9a, science9b, science10, science11, arts11, it12, arabic9, social11, math11];
+    const socialHistory = { id: "social-history", name: "معلم تاريخ", subject: "التاريخ", directoryGroup: "social", stageIds: ["grade11"] };
+    const socialGeography = { id: "social-geography", name: "معلم جغرافيا اقتصادية", subject: "الجغرافيا الاقتصادية", directoryGroup: "social", stageIds: ["grade11"] };
+    const socialNational = { id: "social-national", name: "معلم هذا وطني", subject: "هذا وطني", directoryGroup: "social", stageIds: ["grade11"] };
+    const socialCivilization = { id: "social-civilization", name: "معلم حضارة إسلامية", subject: "الحضارة الإسلامية", directoryGroup: "social", stageIds: ["grade11"] };
+    const mathTeachers = Array.from({ length: 8 }, (_, index) => ({
+      id: "math-extra-" + index, name: "معلم رياضيات إضافي " + index,
+      subject: index % 2 ? "الرياضيات الأساسية" : "الرياضيات المتقدمة",
+      directoryGroup: "math", stageIds: ["grade11"]
+    }));
+    const it12Second = { id: "it-12-second", name: "معلم تقنية معلومات ثاني عشر 2", subject: "تقنية المعلومات 27", directoryGroup: "activities-it", stageIds: ["grade12"] };
+    const sportsTeachers = [
+      { id: "sports-1", name: "معلم رياضة 1", subject: "الرياضة المدرسية", directoryGroup: "activities-sports", stageIds: ["grade9"] },
+      { id: "sports-2", name: "معلم رياضة 2", subject: "رياضة 11/7، 11/3", directoryGroup: "activities-sports", stageIds: ["grade10"] },
+      { id: "sports-3", name: "معلم رياضة 3", subject: "الرياضة المدرسية 26", directoryGroup: "activities-sports", stageIds: ["grade11"] }
+    ];
+    const roster = [science9a, science9b, science10, science11, arts11, it12, it12Second,
+      arabic9, social11, socialHistory, socialGeography, socialNational, socialCivilization,
+      math11, ...mathTeachers, ...sportsTeachers];
+    source.push(committee("sports-g12", "grade12", "2032/05/06", "الرياضة المدرسية", ["الرياضة المدرسية"]));
 
     const noDecision = ConstraintValidator.buildReleaseMap(source, roster);
     const findRow = (stageId, examId, subjectLabel) =>
@@ -6878,6 +6896,12 @@ test("correction release is chosen independently for each subject and stage", as
       gradeElevenBiologyIsEditable: biology11?.policyLocked === false && biology11.status === "pending",
       environmentalScienceIsEditable: environmental9?.policyLocked === false && environmental9.status === "pending",
       socialStudiesHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }).some(item => item.groupId === "social"),
+      socialDepartmentReleaseKeysShared: ["التاريخ", "الجغرافيا الاقتصادية", "هذا وطني", "الحضارة الإسلامية"].every(key =>
+        ConstraintValidator.getTeacherGradingReleaseSubjectKeys(socialHistory).includes(key)),
+      mathBasicAdvancedReleaseKeysShared: ["الرياضيات", "الرياضيات الأساسية", "الرياضيات المتقدمة"].every(key =>
+        ConstraintValidator.getTeacherGradingReleaseSubjectKeys(mathTeachers[0]).includes(key)),
+      sportsAliasesResolveToSameGroup: sportsTeachers.every(teacher =>
+        ConstraintValidator.getTeacherGradingReleaseGroupId(teacher) === "activities-sports"),
       scienceCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(science9a, source.find(item => item.examId === "biology-g9")),
       biologyCanInvigilateChemistry: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الكيمياء"] }),
       biologyCanInvigilatePhysics: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الفيزياء"] }),
@@ -7047,6 +7071,10 @@ test("correction release is chosen independently for each subject and stage", as
         biology9.key !== biology10.key && biology10.key !== biology11.key,
       separateMathTracks: !!mathBasic && !!mathAdvanced && mathBasic.key !== mathAdvanced.key,
       historyRowIsIndependent: !!history && history.stageId === "grade11",
+      geographyTeacherCountIsFive: geography?.teacherCount === 5,
+      mathTeacherCountIsNine: mathBasic?.teacherCount === 9,
+      informationTechnologyGrade12TeacherCountIsTwo: it?.teacherCount === 2,
+      grade12SportsTeacherCountIsZero: noDecision.scheduleRows.find(row => row.examId === "sports-g12")?.teacherCount === 0,
       coverageOptimization,
       compatibility,
       selected: {
@@ -7091,6 +7119,13 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.compatibility.informationTechnologyIsEditable).toBe(true);
   expect(result.compatibility.gradeElevenBiologyIsEditable).toBe(true);
   expect(result.compatibility.environmentalScienceIsEditable).toBe(true);
+  expect(result.compatibility.socialDepartmentReleaseKeysShared).toBe(true);
+  expect(result.compatibility.mathBasicAdvancedReleaseKeysShared).toBe(true);
+  expect(result.compatibility.sportsAliasesResolveToSameGroup).toBe(true);
+  expect(result.geographyTeacherCountIsFive).toBe(true);
+  expect(result.mathTeacherCountIsNine).toBe(true);
+  expect(result.informationTechnologyGrade12TeacherCountIsTwo).toBe(true);
+  expect(result.grade12SportsTeacherCountIsZero).toBe(true);
   expect(result.separateArabicStages).toBe(true);
   await expect(page.locator("#nav-exam-grading-release")).toBeVisible();
   await page.locator("#nav-exam-grading-release").click();
