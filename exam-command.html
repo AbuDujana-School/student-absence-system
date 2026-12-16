@@ -2179,14 +2179,21 @@
       }
 
       const proposedByUid = new Map((proposal.committees || []).map(item => [String(item.uid), item]));
+      const currentRosterIds = new Set(allTeachers.map(teacher => String(teacher.id)));
       const lockViolations = [];
       Object.entries(state.lockedCommittees || {}).forEach(([uid, lock]) => {
         const proposed = proposedByUid.get(String(uid));
         if (!proposed) return;
-        if (lock?.inv1Id && String(proposed.inv1?.id || '') !== String(lock.inv1Id)) {
+        // A lock for a removed teacher is stale and must not veto a fresh
+        // allocation. Likewise, a second-seat pin is irrelevant when the
+        // manager currently requires only one monitor for this committee.
+        if (lock?.inv1Id && currentRosterIds.has(String(lock.inv1Id)) &&
+            String(proposed.inv1?.id || '') !== String(lock.inv1Id)) {
           lockViolations.push('لم يحافظ المقترح على المراقب الأول المثبت للجنة ' + (proposed.committeeLabel || uid));
         }
-        if (lock?.inv2Id && String(proposed.inv2?.id || '') !== String(lock.inv2Id)) {
+        if (getRequiredMonitorCount(proposed) === 2 && lock?.inv2Id &&
+            currentRosterIds.has(String(lock.inv2Id)) &&
+            String(proposed.inv2?.id || '') !== String(lock.inv2Id)) {
           lockViolations.push('لم يحافظ المقترح على المراقب الثاني المثبت للجنة ' + (proposed.committeeLabel || uid));
         }
       });
