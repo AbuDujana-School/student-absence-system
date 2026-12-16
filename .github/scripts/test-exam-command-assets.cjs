@@ -950,9 +950,13 @@ assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   officialPrintCenter.includes('size:A4 '),
   'Only distribution and supervision-hours forms must print in A4 landscape');
 assert.ok(officialPrintCenter.includes('function hasTwoExplicitGrade11Periods(date, records)') &&
-  officialPrintCenter.includes("doublePeriodDates.has(committee.date) && (period === 1 || period === 2) ? 'x' + period : 'x'") &&
-  officialPrintCenter.includes("duty.grade11.add("),
-  'The matrix model must retain explicit Grade 11 period metadata while displaying each saved subject and committee assignment');
+  officialPrintCenter.includes('doublePeriodStageDates') &&
+  officialPrintCenter.includes("var periodAwareStage = committee.stageId === 'grade11' || committee.stageId === 'grade12'") &&
+  officialPrintCenter.includes("duty.grade11.add(periodMark)") &&
+  officialPrintCenter.includes("duty.grade12.add(periodMark)") &&
+  officialPrintCenter.includes("periodId:getExamPeriodId(periodRecord)") &&
+  !officialPrintCenter.includes("item.subject ? '<span class=\"om-duty-subject\">"),
+  'The matrix must derive x1/x2 from each grade\'s explicit schedule periods, include Grade 12, and show committee numbers without subject names');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
   'Preview and direct printing must apply the daily signature approval gate to signature and comprehensive reports for every selected date');
