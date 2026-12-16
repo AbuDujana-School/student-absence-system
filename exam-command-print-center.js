@@ -957,22 +957,15 @@
             return model.duties.get(personKey(teacher) + '|' + date);
           }).filter(Boolean);
           var actual = duties.filter(function (duty) { return duty.entries.length > 0 || duty.floorMonitor; });
-          var unknownCore = actual.some(function (duty) { return duty.hasUnknownCoreDuration; });
-          var unknownGrade12 = actual.some(function (duty) { return duty.hasUnknownGrade12Duration; });
-          var unknown = unknownCore || unknownGrade12;
-          var coreMinutes = actual.reduce(function (sum,duty) { return sum + (duty.coreMinutes || 0); },0);
-          var grade12Minutes = actual.reduce(function (sum,duty) { return sum + (duty.grade12Minutes || 0); },0);
-          var coreTotal = unknownCore ? 'غير مكتمل' : formatDuration(coreMinutes);
-          var grade12Total = unknownGrade12 ? 'غير مكتمل' : formatDuration(grade12Minutes);
-          var equivalentTotal = unknown ? 'غير مكتمل' : formatDuration(coreMinutes + grade12Minutes);
+          var unknown = actual.some(function (duty) { return duty.hasUnknownDuration; });
+          var totalMinutes = actual.reduce(function (sum,duty) { return sum + (duty.totalMinutes || 0); },0);
+          var total = unknown ? 'غير مكتمل' : formatDuration(totalMinutes);
           return '<tr><td class="oh-index">' + (model.roster.indexOf(teacher)+1) +
             '</td><td class="oh-teacher"><strong class="oh-teacher-name">' + esc(teacher.name) +
             '</strong><small class="oh-specialty">' + esc(teacher.specialty || teacherSpecialty(teacher)) +
             '</small></td>' + cells +
             '<td class="oh-days">' + actual.length + '</td>' +
-            '<td class="oh-core-total">' + esc(coreTotal) + '</td>' +
-            '<td class="oh-grade12-total">' + esc(grade12Total) + '</td>' +
-            '<td class="oh-total">' + esc(equivalentTotal) + '</td></tr>';
+            '<td class="oh-total">' + esc(total) + '</td></tr>';
         }).join('');
 
         var range = model.dates.length
@@ -982,9 +975,7 @@
           'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())
         ) + '<table class="oh-table"><thead><tr><th class="oh-index-head">م</th><th class="oh-teacher-head">اسم المعلم</th>' +
           headers + '<th class="oh-days-head">أيام المراقبة (تواريخ فريدة)</th>' +
-          '<th class="oh-core-head">ساعات 9–11 الأساسية</th>' +
-          '<th class="oh-grade12-head">ساعات الثاني عشر المدفوعة</th>' +
-          '<th class="oh-total-head">المجموع المكافئ</th></tr></thead><tbody>' +
+          '<th class="oh-total-head">إجمالي ساعات المراقبة لجميع الصفوف</th></tr></thead><tbody>' +
           rows + '</tbody></table><div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
           '<div>رئيس لجنة الكنترول: ........................................</div>' +
           '<div>اعتماد مدير المدرسة: ........................................</div></div></section>';
