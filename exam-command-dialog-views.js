@@ -10,17 +10,19 @@
       if (!c) return;
       const q = document.getElementById('modal-swap-search').value.trim().toLocaleLowerCase('ar');
       const evaluated = getMonitorReplacementCandidates(c, role, q).filter(item => item.ok);
+      const outgoing = Number(role) === 1 ? c.inv1 : c.inv2;
+      const actionLabel = outgoing ? 'استبدال' : 'تعيين';
 
       document.getElementById('modal-swap-list').innerHTML = evaluated.length ? evaluated.map(({ t, pairingPreferred }) => {
         const nationalityNote = pairingPreferred ? ' • يحقق مزج الجنسية' : '';
         return `
-          <div class="flex items-center justify-between gap-3 p-2.5 ${ok ? 'hover:bg-slate-50' : 'bg-rose-50/40'} text-xs">
+          <div class="flex items-center justify-between gap-3 p-2.5 hover:bg-slate-50 text-xs">
             <div class="min-w-0">
               <div class="font-extrabold text-slate-800">${SecurityUtils.escapeHtml(t.name)} <span class="text-[10px] text-slate-500">(${Number(t.hours || 0)} س • ${SecurityUtils.escapeHtml(t.subject || 'عام')})</span></div>
-              <div class="text-[10px] ${ok ? 'text-emerald-700 font-bold' : 'text-rose-600 font-bold'}">${ok ? '✅ بديل متاح وفق شروط اللجنة' + nationalityNote : `⛔ ${issues.join(' • ')}`}</div>
+              <div class="text-[10px] text-emerald-700 font-bold">✅ مرشح مؤهل وفق جميع شروط اللجنة${nationalityNote}</div>
             </div>
-            <button data-confirm-swap="${SecurityUtils.escapeHtml(t.id)}" ${ok ? '' : 'disabled'} class="${ok ? 'bg-teal-700 hover:bg-teal-800 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} px-3 py-1 rounded-lg font-bold shrink-0">
-              ${ok ? 'استبدال' : 'محظور'}
+            <button data-confirm-swap="${SecurityUtils.escapeHtml(t.id)}" class="bg-teal-700 hover:bg-teal-800 text-white cursor-pointer px-3 py-1 rounded-lg font-bold shrink-0">
+              ${actionLabel}
             </button>
           </div>
         `;
