@@ -11007,7 +11007,7 @@ test("Grade 12 is distributed last through one-for-one core committee swaps with
   expect(result.missing).toEqual([]);
 });
 
-test("Grade 12 paid-duration difference is the only allowed workload-spread increase", async ({ page }) => {
+test("Grade 12 may replace a shorter 1.5-hour core seat without overloading backfill", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -11028,8 +11028,8 @@ test("Grade 12 paid-duration difference is the only allowed workload-spread incr
     ];
     state.examSchedule = [{
       id: "duration-paid-exam", stageId: "grade12", grade: "ثاني عشر",
-      date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:30",
-      startMin: 480, endMin: 630, hours: 2.5, subject: "اختبار عام",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اختبار عام",
       subjKeys: ["اختبار عام"], periodId: "1"
     }];
     state.assignments = [];
@@ -11039,7 +11039,7 @@ test("Grade 12 paid-duration difference is the only allowed workload-spread incr
     state.monitorNationalityByStageDate = {};
     const core = [{
       uid: "duration-core-seat", stageId: "grade9", date: "2035/12/10",
-      hours: 2, start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      hours: 1.5, start: "08:00", end: "09:30", startMin: 480, endMin: 570,
       subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: high, inv2: null
     }];
     const stats = [
@@ -11064,11 +11064,11 @@ test("Grade 12 paid-duration difference is the only allowed workload-spread incr
   expect(result.missing).toEqual([]);
   expect(result.swap).toMatchObject({
     recipientHoursBefore: 12,
-    coreHours: 2,
-    grade12Hours: 2.5,
+    coreHours: 1.5,
+    grade12Hours: 2,
     recipientFinalHours: 12.5,
     replacementHoursBefore: 10,
-    replacementFinalHours: 12
+    replacementFinalHours: 11.5
   });
   expect(result.replacementDoesNotReachPriorRecipientLoad).toBe(true);
 });
