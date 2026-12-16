@@ -10395,3 +10395,82 @@ test("paid Grade 12 committee closes the core-hour gap by assigning the lower 10
   expect(result.missingSeats).toEqual([]);
   expect(result.evaluations).toBeLessThanOrEqual(6);
 });
+
+
+test("full distribution previews and approves paid Grade 12 after the 9-11 core allocation", async ({ page }) => {
+  const teachers = Array.from({ length: 6 }, (_, index) => ({
+    id: "full-grade12-shared-" + (index + 1),
+    name: "معلم مشترك " + (index + 1),
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي", directoryGroup: "specialists",
+    excludedDates: [], stageIds: ["grade9", "grade10", "grade11", "grade12"]
+  }));
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 7,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 2, committeeNumbers: [1, 2], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ],
+    examSchedule: [
+      { id: "shared-core-exam", stageId: "grade9", grade: "تاسع",
+        day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اختبار عام", subjKeys: ["اختبار عام"] },
+      { id: "shared-paid-exam", stageId: "grade12", grade: "ثاني عشر",
+        day: "الاثنين", date: "2026/12/21", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"] }
+    ],
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    assignments: null,
+    lockedCommittees: {},
+    monitorCountByStageDate: { "grade12|2026/12/21": 1 },
+    monitorNationalityByStageDate: {},
+    floorMonitorAssignments: [],
+    gradingReleaseDecisions: {},
+    distributionDirty: true,
+    distributionVersion: 0,
+    lastDistributedAt: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-auto-run").click();
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
+
+  const preview = await page.evaluate(() => ({
+    coreCount: state.pendingDistributionProposal?.committees?.length || 0,
+    paidCount: state.pendingDistributionProposal?.grade12Committees?.length || 0,
+    diagnostics: state.pendingDistributionProposal?.grade12Diagnostics || null,
+    untouched: state.assignments === null,
+    version: state.distributionVersion
+  }));
+  expect(preview.coreCount).toBe(2);
+  expect(preview.paidCount).toBe(1);
+  expect(preview.diagnostics?.recipients).toHaveLength(1);
+  expect(preview.diagnostics.recipients[0].coreHours).toBe(0);
+  expect(preview.diagnostics.recipients[0].paidHours).toBe(2);
+  expect(preview.untouched).toBe(true);
+  expect(preview.version).toBe(0);
+
+  await page.locator("#edm-proposal-approve").click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.assignments?.some(item =>
+      item.uid === "shared-paid-exam_c22" && !!item.inv1Id
+    )
+  ), { timeout: 30000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state" && call.payload?.assignments).at(-1).payload;
+  expect(saved.assignments).toHaveLength(3);
+  expect(saved.assignments.find(item => item.uid === "shared-paid-exam_c22")?.inv1Id)
+    .toBe(preview.diagnostics.recipients[0].id);
+  expect(new Set(saved.assignments.filter(item => item.date === "2026/12/21")
+    .flatMap(item => [item.inv1Id, item.inv2Id].filter(Boolean))).size).toBe(1);
+});
