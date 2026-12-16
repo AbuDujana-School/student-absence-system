@@ -966,21 +966,18 @@ assert.ok(officialPrintCenter.includes('document.body.appendChild(modal)'),
 assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex','important')") &&
   officialPrintCenter.includes("modal.style.removeProperty('display')"),
   'Viewer mode must override its body-child display lockdown and reset the override on close/print');
-assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)') &&
+assert.ok(
+  html.includes('function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)') &&
   html.includes('const findSwap = (committee, preferredRecipient) =>') &&
-  html.includes('const durationGap = Math.abs(coreDuration - committeeDuration)') &&
-  html.includes('const recipientHoursBefore = hours.get(String(recipient.id)) || 0') &&
-  html.includes('Math.max(0, recipientHoursBefore - coreDuration + grade12Duration)') &&
-  html.includes('let completedSwapCount = 0;') &&
-  html.includes('swapDetails.push({') &&
-  html.includes('replacementFinalHours: hours.get(String(replacement.id)) || 0') &&
-  html.includes('replacementMeanDistance: Math.abs(replacementProjectedHours - projectedMean)') &&
-  html.includes('item.replacementHours >= item.recipientHours') &&
-  html.includes('const paidDurationDelta = committeeDuration -') &&
-  html.includes('const allowedPaidDurationIncrease = Math.abs(paidDurationDelta)') &&
-  html.includes('item.replacementProjectedHours > Math.min(item.recipientHours, item.recipientProjectedHours) + 0.001') &&
-  html.includes("String(seat.committee.stageId || '') === 'grade9' && replacement.nat !== 'عماني'") &&
-  html.includes('combinedTeacherStats = [...combinedStatsById.values()]') &&
+  html.includes('const reserveSeat = (grade12Committee, grade12Role, recipient, seat, replacement,') &&
+  html.includes('addDelta(recipient.id, -coreDuration + grade12Duration)') &&
+  html.includes('const replacementCap = Math.min(recipientHours, recipientProjectedHours)') &&
+  html.includes('replacementProjectedHours <= recipientCap + 0.001') &&
+  html.includes('const findReliefChains = (replacement, incomingDuration, replacementCap,') &&
+  html.includes('number of levels is not hard-coded to one or two') &&
+  html.includes('const finalUpperEnvelope = Math.max(baselineMaximum, recipientProjectedHours)') &&
+  html.includes('const withinGlobalEnvelope = projected.every(value =>') &&
+  html.includes('reliefChain: reliefChain.map(edge =>') &&
   html.includes('allGrade12DutiesReplaceCoreSeats: completedSwapCount === recipients.length') &&
   html.includes('assignedGrade12Ids.has(seat.teacherId)') &&
   html.includes('ConstraintValidator.isSubjectConflict(teacher, committee)') &&
@@ -989,16 +986,19 @@ assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes('!hasActiveFloorMonitorDutyOnDate(teacher.id, committee.date)') &&
   html.includes('b.priority - a.priority') &&
   html.includes('a.replacementMeanDistance - b.replacementMeanDistance') &&
-  html.includes('availableSwapCount: safeCandidates.length') &&
+  html.includes('availableSwapCount: candidates.length') &&
   html.includes('fewest valid swaps first') &&
   html.includes('swap.availableSwapCount < bestSwap.availableSwapCount') &&
   html.includes('swapDiagnostics.rejectedReplacementWouldOutrankRecipient') &&
   html.includes('buildGrade12RebalancePlan()') &&
   html.includes('...(plan.coreCommittees || [])') &&
   html.includes('persistDutyEditAtomically(snapshot)') &&
+  !html.includes('const secondReliefCap = Math.max(replacementCap, recipientProjectedHours)') &&
+  !html.includes('if (!passesSpread)') &&
   !html.includes('targetHours[q3Index]') &&
   !html.includes('Q3 paid-duty balancing'),
-  'Grade 12 must be allocated by replacing a comparable 9–11 seat, retaining the released seat coverage, one Grade 12 committee per teacher, current conflict checks and atomic save safeguards');
+  'Grade 12 must use an arbitrary-depth relief chain within a global fairness envelope, keep each donor under the protected cap, enforce grade/day/subject constraints, and preserve atomic save safeguards'
+);
 assert.ok(officialPrintCenter.includes('var dutyList = model.floorMonitors.length') &&
   officialPrintCenter.includes("var floorRows = model.floorMonitors.map"),
   'The daily signature sheet must add a floor-monitor table only when saved floor-monitor assignments exist');
