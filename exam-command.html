@@ -2155,10 +2155,14 @@
         const availableCoreTeachersFor = committee => {
           const key = String(committee.uid || '');
           if (!availableCoreTeacherCache.has(key)) {
-            availableCoreTeacherCache.set(key, coreEligibleTeachersFor(committee).filter(teacher =>
-              !hasDutyOnDate(teacher.id, committee.date, committee.uid) &&
-              !grade12DutyOnDate(teacher.id, committee.date)
-            ));
+            availableCoreTeacherCache.set(key, coreEligibleTeachersFor(committee).filter(teacher => {
+              const teacherId = String(teacher.id || '');
+              const alreadyInCommittee = [committee.inv1?.id, committee.inv2?.id]
+                .some(id => String(id || '') === teacherId);
+              return !alreadyInCommittee &&
+                !hasDutyOnDate(teacherId, committee.date, committee.uid) &&
+                !grade12DutyOnDate(teacherId, committee.date);
+            }));
           }
           return availableCoreTeacherCache.get(key);
         };
