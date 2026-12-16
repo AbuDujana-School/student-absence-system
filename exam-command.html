@@ -3801,6 +3801,15 @@
         button.disabled = modalReadOnly;
         button.setAttribute('aria-disabled', String(modalReadOnly));
       });
+      const effectiveRequiredCount = dashboardOverride?.requiredMonitorCount || getRequiredMonitorCount(c);
+      const secondSeatPick = document.querySelector('#modal-committee [data-comm-pick="2"]');
+      const secondSeatExchange = document.querySelector('#modal-committee [data-day-exchange-pick="2"]');
+      [secondSeatPick, secondSeatExchange].filter(Boolean).forEach(button => {
+        button.disabled = modalReadOnly || effectiveRequiredCount === 1;
+        button.setAttribute('aria-disabled', String(button.disabled));
+      });
+      if (secondSeatPick) secondSeatPick.textContent = c.inv2
+        ? 'استبدال بمراقب مؤهل' : 'تعيين مراقب مؤهل';
       document.getElementById('modal-comm-badge').innerHTML = `لجنة ${c.committeeNum} • ${examClassCodeMarkup(c.grade, c.committeeNum)}`;
       document.getElementById('modal-comm-lock-badge').classList.toggle('hidden', !isLocked);
       document.getElementById('btn-comm-toggle-lock').textContent = isLocked ? '🔒 إلغاء تثبيت اللجنة' : '🔓 تثبيت اللجنة عند إعادة التوزيع';
@@ -3829,9 +3838,13 @@
         inv2Meta.textContent = `${c.inv2.subject || 'عام'}${tm2 ? ` • ${tm2.hours} س (${tm2.daysSet.size} أيام)` : ''}`;
         const selectionReason = getMonitorSelectionReason(tm2, c, state.teacherStats, state.releaseMap);
         document.getElementById('modal-comm-inv2-reason').textContent = 'مؤشرات التكليف: ' + selectionReason;
+      } else if (effectiveRequiredCount === 1) {
+        inv2El.textContent = 'غير مطلوب';
+        inv2Meta.textContent = 'هذه اللجنة معتمدة بمقعد مراقبة واحد.';
+        document.getElementById('modal-comm-inv2-reason').textContent = 'المقعد الثاني معطل لهذه اللجنة فقط وفق الإعداد اليدوي الحالي.';
       } else {
         inv2El.textContent = 'لم يتم التعيين بعد';
-        inv2Meta.textContent = 'اضغط تبديل أو تعيين آلي';
+        inv2Meta.textContent = 'اضغط تعيين مراقب مؤهل لإكمال المقعد الثاني';
         document.getElementById('modal-comm-inv2-reason').textContent = 'لا يوجد مراقب معين لهذا المقعد بعد.';
       }
 
