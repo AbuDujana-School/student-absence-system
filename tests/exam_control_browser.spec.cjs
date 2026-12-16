@@ -4479,7 +4479,13 @@ test("all science-department specializations are blocked from every science subj
   for (const group of ["physics", "chemistry", "biology", "environmental"]) {
     expect(Object.values(result.matrix[group]).every(Boolean)).toBe(true);
   }
-  expect(Object.values(result.fallback).every(Boolean)).toBe(true);
+  expect(result.fallback).toEqual({
+    chemistryToPhysics: true,
+    biologyToChemistry: true,
+    physicsToBiology: true,
+    environmentalToPhysics: false,
+    physicsToEnvironmental: false
+  });
 });
 
 test.skip("manual reserve pins are never drawn automatically into committee seats", async ({ page }) => {
