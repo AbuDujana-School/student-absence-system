@@ -1822,20 +1822,29 @@
       const targetValues = teachers.map(teacher => hours.get(String(teacher.id)) || 0).sort((a,b) => a-b);
       const q3Index = targetValues.length ? Math.max(0, Math.ceil(targetValues.length * 0.75) - 1) : 0;
       const targetHours = targetValues[q3Index] || 0;
-      const floorConflict = committee => teacher =>
-        ConstraintValidator.isFloorMonitorConflict(teacher, committee, getActiveCommittees());
+      const activeCommitteesForBalance = getActiveCommittees();
+      const floorMonitorConflictForBalance =
+        ConstraintValidator.createFloorMonitorConflictChecker(activeCommitteesForBalance);
+      const activePeriodKeysForBalance = new Set(getExamPeriodGroups(activeCommitteesForBalance).map(group =>
+        normalizeExamDutyDate(group.date) + '|' + String(group.periodId || '')
+      ));
+      const floorDutyTeacherDates = new Set((state.floorMonitorAssignments || [])
+        .filter(item => activePeriodKeysForBalance.has(
+          normalizeExamDutyDate(item.date) + '|' + String(item.periodId || '')
+        ))
+        .map(item => normalizeExamDutyDate(item.date) + '|' + String(item.teacherId || '')));
       const isEligible = (teacher, committee, role, partner) => {
         if (!teacher || !teacher.id) return false;
         const id = String(teacher.id);
         const date = normalizeExamDutyDate(committee.date);
         if (assignedTeacherIds.has(id) || (assignedDateIds.get(date)?.has(id))) return false;
         if (coreByDate.get(date)?.has(id)) return false;
-        if (hasFloorDutyOnPaidDate(id, committee.date)) return false;
+        if (floorDutyTeacherDates.has(date + '|' + id)) return false;
         if (!teacherCanMonitorExamStage(teacher, 'grade12')) return false;
         if (ConstraintValidator.isExcused(teacher, committee.date) ||
             ConstraintValidator.isSubjectConflict(teacher, committee) ||
             ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap) ||
-            floorConflict(committee)(teacher)) return false;
+            floorMonitorConflictForBalance(teacher, committee)) return false;
         const requiredNationality = getRequiredMonitorNationality(committee);
         if (requiredNationality && (teacher.nat !== requiredNationality ||
             teacher.nationalityNeedsReview === true)) return false;
@@ -1972,7 +1981,7 @@
           invalidatedManualPins: invalidatedPins,
           invalidatedManualPinCount: invalidatedPins.length,
           missingSeats,
-          candidateEvaluations: paid.length * teachers.length,
+          boundedCandidateScanEstimate: paid.length * teachers.length * 2,
           onePaidCommitteePerTeacher: true
         },
         error: missingSeats.length
