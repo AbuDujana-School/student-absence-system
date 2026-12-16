@@ -660,8 +660,12 @@ assert.match(allocation, /!lowRole \|\| isMonitorSeatPinned\(cLow, lowRole\)/,
   'Pass 3B must not exchange the exact manually pinned seat on the lower-workload teacher');
 assert.match(allocation, /!highRole \|\| isMonitorSeatPinned\(cHigh, highRole\)/,
   'Pass 3B must not exchange the exact manually pinned seat on the higher-workload teacher');
-assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\S]*?return !!pinnedId/,
-  'Only the manually selected monitor seat must remain pinned during allocation');
+assert.match(allocation, /const acceptedMonitorSeatPins = new Set\(\)/,
+  'Only pins accepted by the current eligibility pass may protect a monitor seat');
+assert.match(allocation, /acceptedMonitorSeatPins\.add\(monitorSeatPinKey\(committee, role, teacher\.id\)\)/,
+  'Accepted manual pins must be recorded explicitly after current eligibility and same-day conflict checks');
+assert.match(allocation, /acceptedMonitorSeatPins\.has\(monitorSeatPinKey\(committee, role, committee\[role\]\.id\)\)/,
+  'Fairness passes must not treat stale raw locks as active pins merely because the allocator chose the same teacher');
 assert.doesNotMatch(allocation, /isTemporallyFrozen|temporalFrozenDates|frozenIds/,
   'The allocator must not freeze any committee solely because of its exam date');
 const refinementStart = allocation.indexOf('Pass 5 (final 2-Opt-style / Pass 3B local refinement)');
