@@ -6583,7 +6583,7 @@ test("dashboard committee override controls cover grades 9, 10, 11 and 12 withou
       stageId: grade.stageId, grade: grade.grade, date: grade.date
     }));
     const controls = grades.map(grade => {
-      openCommitteeModal("manual-grade-test-" + grade.stageId);
+      openCommitteeModal("manual-grade-test-" + grade.stageId, "dashboard");
       const count = document.getElementById("modal-comm-required-count");
       const nationality = document.getElementById("modal-comm-nationality-override");
       const result = {
@@ -6619,7 +6619,7 @@ test("dashboard-only committee overrides persist, bypass only nationality policy
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.evaluate(() => openCommitteeModal("duty-day-one_c1"));
+  await page.evaluate(() => openCommitteeModal("duty-day-one_c1", "dashboard"));
   await expect(page.locator("#modal-committee")).toBeVisible();
   await page.locator("#modal-comm-required-count").selectOption("1");
   await page.locator("#modal-comm-nationality-override").selectOption("ignore");
@@ -6695,7 +6695,7 @@ test("dashboard-only committee overrides persist, bypass only nationality policy
   }));
   expect(restoredPolicy).toEqual({ manualOverride: null, requiredCount: 2 });
 
-  await page.evaluate(() => openCommitteeModal("duty-day-one_c1"));
+  await page.evaluate(() => openCommitteeModal("duty-day-one_c1", "dashboard"));
   const secondSeatButton = page.locator('#modal-committee [data-comm-pick="2"]');
   await expect(secondSeatButton).toBeEnabled();
   await expect(secondSeatButton).toHaveText("تعيين مراقب مؤهل");
