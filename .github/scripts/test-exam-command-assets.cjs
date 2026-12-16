@@ -972,8 +972,11 @@ assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
 assert.ok(officialPrintCenter.includes("var order = ['grade9','grade10','grade11','grade12']") &&
   officialPrintCenter.includes("if (committee.stageId === 'grade9') duty.grade9 = true") &&
   officialPrintCenter.includes("if (committee.stageId === 'grade10') duty.grade10 = true") &&
-  officialPrintCenter.includes("if (committee.stageId === 'grade11')") &&
-  officialPrintCenter.includes("duty.grade11.add(doublePeriodDates.has(committee.date)") &&
+  officialPrintCenter.includes("function hasTwoExplicitStagePeriods(date, stage, records)") &&
+  officialPrintCenter.includes("['grade9','grade10','grade11','grade12'].forEach(function(stage)") &&
+  officialPrintCenter.includes("var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x'") &&
+  officialPrintCenter.includes("if (committee.stageId === 'grade11') duty.grade11.add(periodMark)") &&
+  officialPrintCenter.includes("periodMark:periodMark") &&
   officialPrintCenter.includes("if (committee.stageId === 'grade12') duty.grade12 = true") &&
   officialPrintCenter.includes('class="day-head"') &&
   officialPrintCenter.includes('class="om-duty-committee"') &&
