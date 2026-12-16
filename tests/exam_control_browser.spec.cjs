@@ -6619,6 +6619,17 @@ test("dashboard-only committee overrides persist, bypass only nationality policy
   expect(result.otherCommitteeMonitor).toBe("duty-swap-teacher-3");
   expect(result.printRequiredCount).toBe(1);
   expect(result.printSecondName).toBe("غير مطلوب");
+
+  await page.locator("#btn-clear-committee-override").click();
+  await expect.poll(() => calls.some(call => {
+    const assignment = call.payload?.assignments?.find(item => item.uid === "duty-day-one_c1");
+    return call.action === "save_state" && assignment && assignment.dashboardManualOverride == null;
+  }), { timeout: 15000 }).toBe(true);
+  const restoredPolicy = await page.evaluate(() => ({
+    manualOverride: state.assignments.find(item => item.uid === "duty-day-one_c1")?.dashboardManualOverride || null,
+    requiredCount: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/20" })
+  }));
+  expect(restoredPolicy).toEqual({ manualOverride: null, requiredCount: 2 });
 });
 
 test("dashboard priority queue respects one-monitor committees", async ({ page }) => {
