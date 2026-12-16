@@ -4804,10 +4804,10 @@ test("Grade 12 paid duties raise lower core workloads without transferring their
   const teachers = [
     { id: "paid-top-omani", name: "مراقب أعلى ساعات عماني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
     { id: "paid-second-expat", name: "مراقب ثاني أعلى ساعات وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
-    { id: "paid-top-partner", name: "شريك المراقب الأول", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11"], excludedDates: [] },
-    { id: "paid-second-partner", name: "شريك المراقب الثاني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11"], excludedDates: [] },
-    { id: "paid-low-one", name: "بديل منخفض النصاب الأول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11"], excludedDates: [] },
-    { id: "paid-low-two", name: "بديل منخفض النصاب الثاني", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11"], excludedDates: [] }
+    { id: "paid-top-partner", name: "شريك المراقب الأول", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "paid-second-partner", name: "شريك المراقب الثاني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "paid-low-one", name: "بديل منخفض النصاب الأول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "paid-low-two", name: "بديل منخفض النصاب الثاني", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] }
   ];
   const coreRows = [];
   for (let index = 0; index < 6; index++) {
@@ -5664,6 +5664,24 @@ test("fresh distribution replaces a pinned teacher released for subject correcti
 
 test("all subject-specific teachers, including life-skills, are blocked from locked committees on their correction-release day", async ({ page }) => {
   const payload = buildEverySubjectKeyEligibilityPayload();
+  // The administrator explicitly chooses "لا تفريغ" for these five subjects;
+  // their manual pins must remain valid without any hard-coded subject policy.
+  const manualNoRelease = [
+    [5, "التاريخ", "social"],
+    [6, "الجغرافيا الاقتصادية", "social"],
+    [8, "الحضارة الإسلامية", "social"],
+    [11, "تقنية المعلومات", "activities-it"],
+    [13, "الفنون التشكيلية", "activities-arts"]
+  ];
+  for (const [index, subject, group] of manualNoRelease) {
+    const key = JSON.stringify([
+      "subject-key-stage-" + index,
+      "subject-key-exam-" + index,
+      subject,
+      group
+    ]);
+    payload.gradingReleaseDecisions[key] = { status: "none" };
+  }
   // Keep release-day committee numbers separate from the subject fixtures (1–15).
   const releaseCommitteeNumbers = [16, 17, 18, 19, 20, 21, 22, 23];
   payload.examStages.push({
@@ -5718,9 +5736,8 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   );
   const releaseAssignments = saved.assignments.filter(item => releaseCommitteeUids.includes(item.uid));
   expect(releaseAssignments).toHaveLength(8);
-  // Nine subject groups have an active release decision here. The school
-  // policy deliberately fixes IT, plastic arts and the listed social subjects
-  // to "no release"; their manual pins must therefore remain valid.
+  // Ten subject groups are explicitly released by the administrator; the
+  // five manual no-release decisions above preserve their corresponding pins.
   const releasedTeacherIds = [
     "subject-key-teacher-1", "subject-key-teacher-2",
     "subject-key-teacher-3", "subject-key-teacher-4",
@@ -7084,7 +7101,7 @@ test("correction release is chosen independently for each subject and stage", as
   await expect(biologyNinthRow.locator("[data-edm-release-date]")).toBeEnabled();
   await expect(biologyNinthRow.locator("[data-edm-release-save]")).toBeEnabled();
   await expect(biologyNinthRow.locator("[data-edm-release-none]")).toBeEnabled();
-  await expect(biologyNinthRow.locator(".edm-release-status")).toContainText("لم يحدد المدير قرار التفريغ");
+  await expect(biologyNinthRow.locator(".edm-release-status")).toContainText("تفريغ معتمد في التاريخ الذي حدده المدير");
   for (const [subject, stage] of [
     ["الجغرافيا الاقتصادية", "حادي عشر"],
     ["الفنون التشكيلية", "حادي عشر"],
@@ -7227,6 +7244,8 @@ test("Grade 12 monitor replacement accepts eligible Grade 12 staff but preserves
     const partner = teacher("g12-partner2", "زميل اللجنة");
     const alreadyPaid = teacher("g12-already-paid", "معلم كلف بالثاني عشر");
     const available = teacher("g12-available", "بديل الثاني عشر المتاح");
+    // This teacher's stage controls explicitly include the core grades as well.
+    available.stageIds = ["grade9", "grade10", "grade11", "grade12"];
     const stages = [{ id: "grade12", label: "ثاني عشر", sections: 2,
       committeeNumbers: [22, 23], sortOrder: 12 }];
     state.examStages = stages;
