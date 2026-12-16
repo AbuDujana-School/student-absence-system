@@ -1833,7 +1833,9 @@
           normalizeExamDutyDate(item.date) + '|' + String(item.periodId || '')
         ))
         .map(item => normalizeExamDutyDate(item.date) + '|' + String(item.teacherId || '')));
+      let candidateEvaluations = 0;
       const isEligible = (teacher, committee, role, partner) => {
+        candidateEvaluations++;
         if (!teacher || !teacher.id) return false;
         const id = String(teacher.id);
         const date = normalizeExamDutyDate(committee.date);
@@ -1946,7 +1948,7 @@
         if (!assignedDateIds.has(date)) assignedDateIds.set(date, new Set());
         for (const role of requiredRoles(committee)) {
           if (committee[role]) continue;
-          const partner = role === 'inv2' ? committee.inv1 : null;
+          const partner = role === 'inv1' ? committee.inv2 : committee.inv1;
           const teacher = choose(committee, role, partner);
           if (!teacher) continue;
           committee[role] = { ...teacher };
@@ -1981,7 +1983,7 @@
           invalidatedManualPins: invalidatedPins,
           invalidatedManualPinCount: invalidatedPins.length,
           missingSeats,
-          boundedCandidateScanEstimate: paid.length * teachers.length * 2,
+          candidateEvaluations,
           onePaidCommitteePerTeacher: true
         },
         error: missingSeats.length
