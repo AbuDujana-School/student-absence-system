@@ -2019,8 +2019,10 @@
         replacementEligibilityBlocked: 0, candidatePairs: 0,
         rejectedForSpread: 0, rejectedReplacementNotLower: 0,
         rejectedReplacementWouldOutrankRecipient: 0, acceptedCandidates: 0,
-        spreadEligibleCandidates: 0, bestSpreadEligibleAudit: null,
-        bestSpreadAudit: null
+        spreadEligibleCandidates: 0, replacementLowerCandidates: 0,
+        replacementCapEligibleCandidates: 0, passesSpreadAndReplacementCap: 0,
+        failsBothSpreadAndReplacementCap: 0,
+        bestSpreadEligibleAudit: null, bestSpreadAudit: null
       };
       const findSwap = (committee, preferredRecipient) => {
         swapDiagnostics.attempts++;
@@ -2116,6 +2118,15 @@
           const allowedPaidDurationIncrease = Math.abs(paidDurationDelta);
           const spreadIncrease = item.projectedSpread - beforeSpread;
           const excessSpreadIncrease = spreadIncrease - allowedPaidDurationIncrease;
+          const passesSpread = spreadIncrease <= allowedPaidDurationIncrease + 0.001;
+          const replacementCap = Math.min(item.recipientHours, item.recipientProjectedHours);
+          const capMargin = replacementCap - item.replacementProjectedHours;
+          const passesReplacementCap = capMargin >= -0.001;
+          const passesReplacementLower = item.replacementHours < item.recipientHours;
+          if (passesReplacementCap) swapDiagnostics.replacementCapEligibleCandidates++;
+          if (passesReplacementLower) swapDiagnostics.replacementLowerCandidates++;
+          if (passesSpread && passesReplacementCap) swapDiagnostics.passesSpreadAndReplacementCap++;
+          if (!passesSpread && !passesReplacementCap) swapDiagnostics.failsBothSpreadAndReplacementCap++;
           if (!swapDiagnostics.bestSpreadAudit ||
               excessSpreadIncrease < swapDiagnostics.bestSpreadAudit.excessSpreadIncrease) {
             swapDiagnostics.bestSpreadAudit = {
@@ -2129,12 +2140,10 @@
               replacementProjectedHours: item.replacementProjectedHours
             };
           }
-          if (spreadIncrease > allowedPaidDurationIncrease + 0.001) {
+          if (!passesSpread) {
             swapDiagnostics.rejectedForSpread++; return false;
           }
           swapDiagnostics.spreadEligibleCandidates++;
-          const replacementCap = Math.min(item.recipientHours, item.recipientProjectedHours);
-          const capMargin = replacementCap - item.replacementProjectedHours;
           if (!swapDiagnostics.bestSpreadEligibleAudit ||
               capMargin > swapDiagnostics.bestSpreadEligibleAudit.capMargin) {
             swapDiagnostics.bestSpreadEligibleAudit = {
