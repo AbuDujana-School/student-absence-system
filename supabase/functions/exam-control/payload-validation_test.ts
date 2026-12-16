@@ -91,10 +91,10 @@ Deno.test("rejects zero sections for every stage except Grade 12", () => {
   assert(!validExamPayload(payload), "Grade 9 must not inherit the Grade 12 zero-section exception.");
 });
 
-Deno.test("rejects an exam attached to Grade 12 while it has no committees", () => {
+Deno.test("accepts the separate Grade 12 exam schedule without core committee allocation", () => {
   const payload = basePayload();
   payload.examSchedule = [{
-    id: "g12_unconfigured_exam",
+    id: "g12_separate_exam",
     stageId: "grade12",
     grade: "ثاني عشر",
     subject: "الأحياء",
@@ -104,7 +104,24 @@ Deno.test("rejects an exam attached to Grade 12 while it has no committees", () 
     startMin: 480,
     endMin: 600,
   }];
-  assert(!validExamPayload(payload), "An unconfigured stage cannot own an exam record.");
+  assert(validExamPayload(payload), "Grade 12 schedule records are independent from the Grade 9-11 core committee registry.");
+});
+
+Deno.test("still rejects an exam attached to an unconfigured core stage", () => {
+  const payload = basePayload();
+  payload.examStages[0] = { id: "grade9", label: "تاسع", sections: 0, committeeNumbers: [] };
+  payload.examSchedule = [{
+    id: "g9_unconfigured_exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    subject: "الرياضيات",
+    date: "2027/01/06",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+  }];
+  assert(!validExamPayload(payload), "Core stages must retain their committee allocation requirement.");
 });
 
 Deno.test("accepts configured Grade 12 committees and an isolated exam record", () => {
