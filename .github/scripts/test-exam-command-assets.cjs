@@ -985,8 +985,8 @@ const signatureHtmlStart = officialPrintCenter.indexOf('function signatureHtml('
 const signatureHtmlEnd = officialPrintCenter.indexOf('function comprehensiveReportHtml(', signatureHtmlStart);
 const signatureHtmlSource = officialPrintCenter.slice(signatureHtmlStart, signatureHtmlEnd);
 assert.ok(signatureFloorPageSource.includes('if (!pages.length && model.floorMonitors.length) pages.push([]);') &&
-  signatureHtmlSource.includes('core.rows.length || core.floorMonitors.length'),
-  'A saved floor monitor must produce an official signature page even when no core committee row exists in that scope');
+  signatureHtmlSource.includes('if (modelWithoutPeriods.floorMonitors.length)'),
+  'A saved floor monitor must produce an official signature page even when no committee rows exist in that scope');
 assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
   officialPrintCenter.includes('class="floor-duty-title"') &&
   officialPrintCenter.includes('class="os-table floor-duty-table"') &&
