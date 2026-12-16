@@ -2018,7 +2018,8 @@
         replacementPoolSize: 0, replacementSameDayBlocked: 0,
         replacementEligibilityBlocked: 0, candidatePairs: 0,
         rejectedForSpread: 0, rejectedReplacementNotLower: 0,
-        rejectedReplacementWouldOutrankRecipient: 0, acceptedCandidates: 0
+        rejectedReplacementWouldOutrankRecipient: 0, acceptedCandidates: 0,
+        bestSpreadAudit: null
       };
       const findSwap = (committee, preferredRecipient) => {
         swapDiagnostics.attempts++;
@@ -2104,9 +2105,25 @@
         // global range; the backfill itself must not reach the recipient's
         // pre-swap workload, so it cannot create a new high-load outlier.
         const safeCandidates = candidates.filter(item => {
-          const allowedPaidDurationIncrease = Math.max(0, committeeDuration -
-            Math.max(0, Number(item.seat.committee.hours) || 0));
-          if (item.projectedSpread > beforeSpread + allowedPaidDurationIncrease + 0.001) {
+          const paidDurationDelta = committeeDuration -
+            Math.max(0, Number(item.seat.committee.hours) || 0);
+          const allowedPaidDurationIncrease = Math.abs(paidDurationDelta);
+          const spreadIncrease = item.projectedSpread - beforeSpread;
+          const excessSpreadIncrease = spreadIncrease - allowedPaidDurationIncrease;
+          if (!swapDiagnostics.bestSpreadAudit ||
+              excessSpreadIncrease < swapDiagnostics.bestSpreadAudit.excessSpreadIncrease) {
+            swapDiagnostics.bestSpreadAudit = {
+              beforeSpread, projectedSpread: item.projectedSpread, spreadIncrease,
+              coreDuration: Math.max(0, Number(item.seat.committee.hours) || 0),
+              grade12Duration: committeeDuration, paidDurationDelta,
+              allowedPaidDurationIncrease, excessSpreadIncrease,
+              recipientHours: item.recipientHours,
+              recipientProjectedHours: item.recipientProjectedHours,
+              replacementHours: item.replacementHours,
+              replacementProjectedHours: item.replacementProjectedHours
+            };
+          }
+          if (spreadIncrease > allowedPaidDurationIncrease + 0.001) {
             swapDiagnostics.rejectedForSpread++; return false;
           }
           if (item.replacementHours >= item.recipientHours) {
