@@ -6544,7 +6544,10 @@ function buildDutySwapFixture() {
 }
 
 test("dashboard committee override controls cover grades 9, 10, 11 and 12 without changing allocator policy", async ({ page }) => {
-  await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {};
+  payload.monitorNationalityByStageDate = {};
+  await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
     const grades = [
