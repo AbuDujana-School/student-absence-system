@@ -245,7 +245,7 @@ assert.ok(distributionManager.includes('StorageManager.save()') &&
   distributionManager.includes('flushExamCloudSave()') &&
   distributionManager.includes('runDistribution(true)'),
   'Manual and automatic allocation changes must use the existing cloud-save and authorized distribution paths');
-assert.ok(distributionManager.includes('ConstraintValidator.validateSchedule(list') &&
+assert.ok(/ConstraintValidator\.validateSchedule\(\s*list/.test(distributionManager) &&
   distributionManager.includes('violations.length === 0'),
   'A day must not show complete when its assignments contain same-day or eligibility violations');
 assert.doesNotMatch(distributionManager, /indexedDB|localStorage|examControlRequest\s*\(/,
