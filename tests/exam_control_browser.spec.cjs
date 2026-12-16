@@ -11007,6 +11007,72 @@ test("Grade 12 is distributed last through one-for-one core committee swaps with
   expect(result.missing).toEqual([]);
 });
 
+test("Grade 12 paid-duration difference is the only allowed workload-spread increase", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const high = {
+      id: "duration-paid-high", name: "المعلم الأعلى نصاباً", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9","grade12"], excludedDates: []
+    };
+    const low = {
+      id: "duration-paid-low", name: "البديل الأقل نصاباً", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9"], excludedDates: []
+    };
+    state.teachers = { omani: [high, low], expat: [] };
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ];
+    state.examSchedule = [{
+      id: "duration-paid-exam", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:30",
+      startMin: 480, endMin: 630, hours: 2.5, subject: "اختبار عام",
+      subjKeys: ["اختبار عام"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.monitorCountByStageDate = { "grade12|2035/12/20": 1 };
+    state.monitorNationalityByStageDate = {};
+    const core = [{
+      uid: "duration-core-seat", stageId: "grade9", date: "2035/12/10",
+      hours: 2, start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: high, inv2: null
+    }];
+    const stats = [
+      { ...high, hours: 12, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
+      { ...low, hours: 10, daysSet: new Set(), slots: [] }
+    ];
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      core, getActiveCommittees().filter(isGrade12CommitteeRecord), [high,low], {}, stats
+    );
+    return {
+      ok: plan.ok,
+      swap: plan.diagnostics.swapDetails[0] || null,
+      completed: plan.diagnostics.completedSwapCount,
+      missing: plan.diagnostics.missingSeats,
+      replacementDoesNotReachPriorRecipientLoad:
+        (plan.diagnostics.swapDetails[0]?.replacementFinalHours ?? Infinity) <=
+        (plan.diagnostics.swapDetails[0]?.recipientHoursBefore ?? -Infinity)
+    };
+  });
+  expect(result.ok, JSON.stringify(result)).toBe(true);
+  expect(result.completed).toBe(1);
+  expect(result.missing).toEqual([]);
+  expect(result.swap).toMatchObject({
+    recipientHoursBefore: 12,
+    coreHours: 2,
+    grade12Hours: 2.5,
+    recipientFinalHours: 12.5,
+    replacementHoursBefore: 10,
+    replacementFinalHours: 12
+  });
+  expect(result.replacementDoesNotReachPriorRecipientLoad).toBe(true);
+});
+
 test("valid manual Grade 12 pin is retained only through a valid core-seat replacement", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
