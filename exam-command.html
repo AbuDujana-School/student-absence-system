@@ -1916,6 +1916,22 @@
       const assignedGrade12DateIds = new Map();
       let candidateEvaluations = 0;
       const normalizedDate = value => normalizeExamDutyDate(value);
+      // The independent floor-monitor feature remains separate from ordinary
+      // committee allocation. Only this Grade 12 replacement planner checks
+      // active floor duties so neither recipient nor backfill is double-booked.
+      const hasActiveFloorMonitorDutyOnDate = (teacherId, date) => {
+        const targetDate = normalizedDate(date);
+        if (!targetDate) return false;
+        const activePeriodKeys = new Set([...core, ...paid].map(item =>
+          normalizedDate(item.date) + '|' + String(item.periodId || getExamPeriodId(item) || '')
+        ));
+        return (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).some(item => {
+          const itemDate = normalizedDate(item?.date);
+          const periodKey = itemDate + '|' + String(item?.periodId || '');
+          return String(item?.teacherId || '') === String(teacherId) &&
+            itemDate === targetDate && activePeriodKeys.has(periodKey);
+        });
+      };
       const dutiesOnDate = (teacherId, date, exceptUid) => core.some(item =>
         String(item.uid) !== String(exceptUid || '') &&
         normalizedDate(item.date) === normalizedDate(date) &&
@@ -1928,17 +1944,18 @@
         if (!teacher || !teacher.id || !teacherCanMonitorExamStage(teacher, stageId)) return false;
         if (ConstraintValidator.isExcused(teacher, committee.date) ||
             ConstraintValidator.isSubjectConflict(teacher, committee) ||
-            ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap) ||
-            ConstraintValidator.isFloorMonitorConflict(teacher, committee, [...core, ...paid])) return false;
+            ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)) return false;
         const requiredNationality = getRequiredMonitorNationality(committee);
         if (requiredNationality && (teacher.nat !== requiredNationality ||
             teacher.nationalityNeedsReview === true)) return false;
         return true;
       };
       const grade12Eligible = (teacher, committee) =>
-        eligibleFor(teacher, committee, 'grade12');
+        eligibleFor(teacher, committee, 'grade12') &&
+        !hasActiveFloorMonitorDutyOnDate(teacher.id, committee.date);
       const coreEligible = (teacher, committee) =>
-        eligibleFor(teacher, committee, String(committee.stageId || ''));
+        eligibleFor(teacher, committee, String(committee.stageId || '')) &&
+        !hasActiveFloorMonitorDutyOnDate(teacher.id, committee.date);
       const requiredRoles = committee => getRequiredMonitorCount(committee) === 2
         ? ['inv1','inv2'] : ['inv1'];
       const coreSeats = () => {
