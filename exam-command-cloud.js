@@ -26,10 +26,10 @@ function readExamLocalCache() {
     const raw = localStorage.getItem(EXAM_CONTROL_LOCAL_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed?.cacheVersion === 1 && [5, 6].includes(parsed.payload?.schemaVersion) &&
+    if (parsed?.cacheVersion === 1 && [5, 6, 7].includes(parsed.payload?.schemaVersion) &&
         Number.isSafeInteger(parsed.baseRevision) && parsed.baseRevision >= 0) return parsed;
     // Older local recovery snapshots are preserved, but never auto-promoted.
-    if ([5, 6].includes(parsed?.schemaVersion)) return { cacheVersion: 0, payload: parsed, baseRevision: null };
+    if ([5, 6, 7].includes(parsed?.schemaVersion)) return { cacheVersion: 0, payload: parsed, baseRevision: null };
   } catch (error) {}
   return null;
 }
@@ -386,12 +386,19 @@ function flushExamCloudSave() {
         examCloudPendingPayload = null;
         // The recovery remains downloadable; never retry it automatically over newer cloud state.
         if (recoveryPayload) {
-          examCloudLocalBackup = {
+          const backup = {
             cacheVersion: 1,
             baseRevision: examCloudRevision,
             savedAt: new Date().toISOString(),
             payload: recoveryPayload
           };
+          examCloudLocalBackup = backup;
+          // Persist the conflicted snapshot for reload/download recovery; never queue it again.
+          const localSaved = writeExamLocalCache(recoveryPayload, examCloudRevision);
+          preserveExamLocalBackup(backup);
+          if (!localSaved) {
+            setExamCloudStatus('تعارض نسخة • تعذر حفظ الاسترداد محلياً', 'bad');
+          }
           document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
         }
         attemptedSnapshot = null;
@@ -506,7 +513,7 @@ async function bootExamCloud() {
         const legacyRaw = localStorage.getItem(StorageManager.KEY);
         if (legacyRaw) {
           const legacyPayload = JSON.parse(legacyRaw);
-          const legacyIsValid = [5, 6].includes(legacyPayload?.schemaVersion) &&
+          const legacyIsValid = [5, 6, 7].includes(legacyPayload?.schemaVersion) &&
             Array.isArray(legacyPayload?.teachers?.omani) &&
             Array.isArray(legacyPayload?.teachers?.expat);
           if (legacyIsValid && window.confirm(
@@ -529,7 +536,7 @@ async function bootExamCloud() {
     // Upgrade a legacy cloud snapshot in place only after it has been fully
     // hydrated and assignments have been reconstructed by their unchanged UIDs.
     if (examCloudAccess.canManage === true && cloud.payload &&
-        Number(cloud.payload.schemaVersion) < 6 && !examCloudPendingPayload) {
+        Number(cloud.payload.schemaVersion) < 7 && !examCloudPendingPayload) {
       examCloudPendingPayload = StorageManager.serialize();
       writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
       showToast('تم تجهيز ترقية جدول الاختبارات إلى المصدر الرسمي الجديد مع الحفاظ على تكليفات اللجان.', 'info');
@@ -709,11 +716,11 @@ async function executeExamControlReset(kind) {
       action: 'reset_exam_schedule',
       phrase: 'تصفير جدول الاختبارات',
       title: 'تصفير جدول الاختبارات لجميع الصفوف',
-      message: 'سيتم إفراغ جدول المراحل والاختبارات وتكليفات اللجان والأقفال والاحتياط المرتبط بها. ستبقى قائمة المراقبين وتعريفات المراحل ودليل معلمي المدرسة كما هي.'
+      message: 'سيتم إفراغ جدول المراحل والاختبارات وتكليفات اللجان والأقفال والتكليفات المرتبطة بها. ستبقى قائمة المراقبين وتعريفات المراحل ودليل معلمي المدرسة كما هي.'
     },
     observers: {
       title: 'تصفير قائمة مراقبي الاختبارات النهائية',
-      message: 'سيتم حذف أسماء المراقبين من قائمة الكنترول وتكليفاتهم وأقفالهم واحتياطهم فقط. سيبقى دليل معلمي المدرسة وجدول الاختبارات وجميع سجلات تطبيق المدرسة كما هي.'
+      message: 'سيتم حذف أسماء المراقبين من قائمة الكنترول وتكليفاتهم وأقفالهم وتكليفات مراقب الدور فقط. سيبقى دليل معلمي المدرسة وجدول الاختبارات وجميع سجلات تطبيق المدرسة كما هي.'
     }
   };
   const item = actions[kind];

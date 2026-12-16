@@ -11,6 +11,10 @@ function commandTimelineDateKey(value) {
     String(parts[2]).padStart(2, '0');
 }
 
+function dayKey(value) {
+  return commandTimelineDateKey(value);
+}
+
 function commandTimelineTodayKey() {
   const parts = new Intl.DateTimeFormat('en', {
     timeZone: 'Asia/Muscat',

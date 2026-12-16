@@ -128,6 +128,22 @@ function getScheduleConfigurationIssues(options = {}) {
   return issues;
 }
 
+function getMonitorSeatPolicyKey(stageId, date) {
+  return String(stageId || '') + '|' + String(date || '');
+}
+
+function getRequiredMonitorCount(committee) {
+  const key = getMonitorSeatPolicyKey(committee?.stageId || committee?.grade, committee?.date);
+  return Number(state.monitorCountByStageDate?.[key]) === 1 ? 1 : 2;
+}
+
+function getRequiredMonitorNationality(committee) {
+  if (getRequiredMonitorCount(committee) !== 1) return '';
+  const key = getMonitorSeatPolicyKey(committee?.stageId || committee?.grade, committee?.date);
+  const nationality = state.monitorNationalityByStageDate?.[key];
+  return nationality === 'عماني' || nationality === 'وافد' ? nationality : '';
+}
+
 function getActiveCommittees() {
   const list = [];
   const stages = Array.isArray(state.examStages) ? state.examStages : ExamConfig.getDefaultStages();
@@ -140,6 +156,7 @@ function getActiveCommittees() {
         numbers.forEach(num => {
           const cls = stage.label + ' ' + (numbers.indexOf(num) + 1);
           list.push({ ...ex, stageId: ex.stageId || stage.id, subject: ex.subject, subjKeys: ex.subjKeys || [ex.subject],
+            requiredMonitorCount: getRequiredMonitorCount({ stageId: stage.id, date: ex.date }),
             uid: `${ex.id}_c${num}`, examId: ex.id,
             committeeNum: num, classLabel: cls, committeeLabel: `لجنة ${num} (${cls})` });
         });
@@ -161,6 +178,7 @@ function getActiveCommittees() {
         const common = {
           ...ex,
           stageId: ex.stageId || stage.id,
+          requiredMonitorCount: getRequiredMonitorCount({ stageId: stage.id, date: ex.date }),
           start,
           end,
           startMin: Number.isFinite(startMin) ? startMin : ex.startMin,
@@ -259,27 +277,57 @@ function getGrade12DedicatedTeacherIds(assignments = state.assignments) {
     .map(String))];
 }
 
+function teacherCanMonitorExamStage(teacherObj, stageId) {
+  // All teachers already registered in the school directory are shared across
+  // invigilation stages. Teaching-stage metadata remains relevant to grading
+  // release only; it must not isolate monitoring staff.
+  return !!teacherObj && !!String(teacherObj.id || teacherObj.name || '').trim();
+}
+
 function getCoreDistributionTeacherRoster(teachers) {
-  const source = Array.isArray(teachers) ? teachers : [];
-  if (state.gradingReleasePolicy?.allowGrade12TeachersInCore === true) return source.slice();
-  // A normal Grade 12 assignment does not make a shared-roster teacher
-  // permanently unavailable to Grades 9–11; only an explicit admin protection does.
-  const protectedIds = new Set((state.grade12DedicatedTeacherIds || []).map(String));
-  return source.filter(teacher =>
-    !protectedIds.has(String(teacher.id)) && !isGrade12OnlyTeacher(teacher)
-  );
+  // The whole school teacher directory is the single monitoring pool for 9–12.
+  // Legacy protection flags stay serialized for compatibility but no longer
+  // exclude a registered teacher from exam supervision.
+  return Array.isArray(teachers) ? teachers.slice() : [];
+}
+
+function normalizeExamDutyDate(value) {
+  return String(value || '').slice(0, 10).replace(/-/g, '/');
 }
 
 function isTeacherAssignedToGrade12OnDate(teacherId, date) {
-  return (Array.isArray(state.assignments) ? state.assignments : []).some(item =>
-    isGrade12CommitteeRecord(item) && String(item.date || '') === String(date || '') &&
+  const targetDate = normalizeExamDutyDate(date);
+  return !!targetDate && (Array.isArray(state.assignments) ? state.assignments : []).some(item =>
+    isGrade12CommitteeRecord(item) && normalizeExamDutyDate(item.date) === targetDate &&
     (String(item.inv1?.id || '') === String(teacherId) || String(item.inv2?.id || '') === String(teacherId))
   );
 }
 
+function examDutyTimeRange(record) {
+  if (!record || typeof record !== 'object') return null;
+  const parse = value => {
+    const match = /^(\\d{1,2}):(\\d{2})/.exec(String(value || '').trim());
+    return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+  };
+  const start = Number.isFinite(Number(record.startMin))
+    ? Number(record.startMin) : parse(record.start);
+  const end = Number.isFinite(Number(record.endMin))
+    ? Number(record.endMin) : parse(record.end);
+  return Number.isFinite(start) && Number.isFinite(end) && end > start
+    ? { start, end } : null;
+}
+
+function examDutyTimesOverlap(a, b) {
+  const left = examDutyTimeRange(a);
+  const right = examDutyTimeRange(b);
+  // Fail closed when either schedule has an unknown time range.
+  return !left || !right || left.start < right.end && right.start < left.end;
+}
+
 function isCoreTeacherUnavailableOnDate(teacher, date) {
   if (!teacher) return true;
-  if (state.gradingReleasePolicy?.allowGrade12TeachersInCore !== true && isGrade12OnlyTeacher(teacher)) return true;
+  // Stage labels do not create separate teacher pools. Only a real Grade 12
+  // assignment on this date blocks another monitoring duty.
   return isTeacherAssignedToGrade12OnDate(teacher.id, date);
 }
 
@@ -318,7 +366,7 @@ function getExamPeriodLabel(record) {
   return start && end ? 'الفترة ' + start + '–' + end : (start ? 'الفترة ' + start : 'الفترة');
 }
 
-function getStandbyPeriodGroups(committees) {
+function getExamPeriodGroups(committees) {
   const groups = new Map();
   (committees || []).forEach(c => {
     const key = getExamPeriodKey(c);
@@ -329,12 +377,19 @@ function getStandbyPeriodGroups(committees) {
         periodId: getExamPeriodId(c),
         label: getExamPeriodLabel(c),
         startMin: Number(c.startMin) || 0,
+        endMin: Number(c.endMin) || 0,
         committees: [],
         stageIds: new Set(),
         stageLabels: new Map()
       });
     }
     const group = groups.get(key);
+    const rowStartMin = Number(c.startMin);
+    const rowEndMin = Number(c.endMin);
+    if (Number.isFinite(rowStartMin) && (group.startMin === 0 || rowStartMin < group.startMin)) {
+      group.startMin = rowStartMin;
+    }
+    if (Number.isFinite(rowEndMin) && rowEndMin > group.endMin) group.endMin = rowEndMin;
     group.committees.push(c);
     const stage = (state.examStages || []).find(item => item.id === c.stageId || item.label === c.grade);
     const stageId = String(stage?.id || c.stageId || c.grade || 'unknown');
@@ -346,221 +401,27 @@ function getStandbyPeriodGroups(committees) {
     ...group,
     stageIds: [...group.stageIds].sort(),
     stageLabels: Object.fromEntries(group.stageLabels),
-    requiredStandby: Math.min(4, Math.max(2, Math.ceil(group.committees.length / 7)))
   })).sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.periodId.localeCompare(b.periodId));
 }
 
-// Rebuilt once with the current schedule; hot allocation loops only read this Set.
-let activeStandbyPeriodKeysForAllocation = new Set();
-
-function refreshActiveStandbyPeriodKeys(committees) {
-  activeStandbyPeriodKeysForAllocation = new Set(
-    getStandbyPeriodGroups(committees || []).map(group => group.key)
-  );
-}
-
-function isTeacherPinnedAsStandbyOnDate(teacherId, date) {
-  const prefix = String(date || '') + '|';
-  const id = String(teacherId);
-  return Object.entries(state.standbyManualByPeriod || {}).some(([key, ids]) =>
-    key.startsWith(prefix) && activeStandbyPeriodKeysForAllocation.has(key) &&
-    Array.isArray(ids) && ids.some(value => String(value) === id)
-  );
-}
-
 function computeDailyStaffRequirement(committees) {
-  const groups = getStandbyPeriodGroups(committees || []);
   const byDate = new Map();
-  groups.forEach(group => {
-    if (!byDate.has(group.date)) byDate.set(group.date, { date: group.date, committeeCount: 0, requiredStandby: 0, periods: [] });
-    const row = byDate.get(group.date);
-    row.committeeCount += group.committees.length;
-    row.requiredStandby += group.requiredStandby;
-    row.periods.push({ key: group.key, label: group.label, required: group.requiredStandby, committeeCount: group.committees.length, stageIds: group.stageIds.slice() });
+  (committees || []).forEach(committee => {
+    const date = String(committee.date || '');
+    if (!byDate.has(date)) byDate.set(date, {
+      date, committeeCount: 0, requiredSeats: 0, periods: []
+    });
+    const row = byDate.get(date);
+    row.committeeCount++;
+    row.requiredSeats += getRequiredMonitorCount(committee);
   });
   const details = [...byDate.values()].map(row => ({
     ...row,
-    minimumTeachers: row.committeeCount * 2 + row.requiredStandby
+    minimumTeachers: row.requiredSeats
   })).sort((a,b) => a.date.localeCompare(b.date));
   return details.reduce((best, row) => row.minimumTeachers > best.peak
     ? { peak: row.minimumTeachers, peakDate: row.date, details }
     : best, { peak: 0, peakDate: '', details });
-}
-
-function buildStandbyPlan(committees, teacherStats, releaseMap) {
-  const groups = getStandbyPeriodGroups(committees || []);
-  const teacherById = new Map((teacherStats || []).filter(t => t && t.id).map(t => [String(t.id), t]));
-  const assignedByDate = new Map();
-  (committees || []).forEach(c => {
-    if (!assignedByDate.has(c.date)) assignedByDate.set(c.date, new Set());
-    [c.inv1?.id, c.inv2?.id].filter(Boolean).forEach(id => assignedByDate.get(c.date).add(String(id)));
-  });
-  const byPeriod = {}, byDate = {}, requirementByDate = {}, shortages = [];
-  const subjectKeys = group => [...new Set(group.committees.flatMap(c =>
-    (Array.isArray(c.subjKeys) && c.subjKeys.length ? c.subjKeys : [c.subject || ''])
-      .map(normalizeTeacherExamSubject).filter(Boolean)))];
-  const subjectGroups = group => new Set(group.committees.flatMap(c =>
-    ConstraintValidator.getGradingGroupsForExam({
-      subject: c.subject,
-      subjKeys: Array.isArray(c.subjKeys) && c.subjKeys.length ? c.subjKeys : [c.subject || '']
-    }).map(item => item.groupId)
-  ));
-  const standbyRank = (a,b) =>
-    (Number(a.standbyDates?.length || 0) - Number(b.standbyDates?.length || 0)) ||
-    (Number(a.standbyPeriods?.length || 0) - Number(b.standbyPeriods?.length || 0)) ||
-    (Number(a.hours) || 0) - (Number(b.hours) || 0) ||
-    ((a.daysSet?.size || 0) - (b.daysSet?.size || 0)) ||
-    String(a.id).localeCompare(String(b.id));
-  const periodStates = groups.map(group => {
-    const assignedIds = assignedByDate.get(group.date) || new Set();
-    const eligible = [...teacherById.values()].filter(t =>
-      !assignedIds.has(String(t.id)) &&
-      group.stageIds.some(stageId => teacherServesReleaseStage(t, stageId)) &&
-      !ConstraintValidator.isExcused(t, group.date) &&
-      !isCoreTeacherUnavailableOnDate(t, group.date) &&
-      !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap)
-    );
-    const pinnedIds = [...new Set((state.standbyManualByPeriod?.[group.key] || []).map(String))];
-    return { group, eligible, eligibleById: new Map(eligible.map(t => [String(t.id),t])), pinnedIds, chosen: [], issues: [] };
-  });
-  const statesByDate = new Map();
-  periodStates.forEach(item => {
-    if (!statesByDate.has(item.group.date)) statesByDate.set(item.group.date, []);
-    statesByDate.get(item.group.date).push(item);
-  });
-  const usedStandbyByDate = new Map();
-  statesByDate.forEach((dailyStates, date) => {
-    const usedStandby = new Set();
-    const pinnedOwnerByTeacher = new Map();
-    dailyStates.forEach(item => item.pinnedIds.forEach(id => {
-      if (!pinnedOwnerByTeacher.has(id)) pinnedOwnerByTeacher.set(id, item.group.key);
-    }));
-    dailyStates.sort((a,b) => {
-      const aSlots = Math.max(0, a.group.requiredStandby - a.pinnedIds.length);
-      const bSlots = Math.max(0, b.group.requiredStandby - b.pinnedIds.length);
-      const aSlack = a.eligible.length - a.pinnedIds.length - aSlots;
-      const bSlack = b.eligible.length - b.pinnedIds.length - bSlots;
-      return aSlack - bSlack || a.group.startMin - b.group.startMin ||
-        a.group.periodId.localeCompare(b.group.periodId);
-    });
-    dailyStates.forEach(periodState => {
-      const { group, eligible, eligibleById, pinnedIds, chosen, issues } = periodState;
-      const required = group.requiredStandby;
-      const assignedIds = assignedByDate.get(group.date) || new Set();
-      const remainingPinnedIds = pinnedIds.filter(id => !assignedIds.has(id));
-      if (remainingPinnedIds.length > required) issues.push('عدد الاحتياط المثبت يدويًا المتبقي يتجاوز المطلوب لهذه الفترة');
-      const assign = (teacher, pinned = false) => {
-        chosen.push(teacher);
-        usedStandby.add(String(teacher.id));
-        if (!Array.isArray(teacher.standbyPeriods)) teacher.standbyPeriods = [];
-        if (!teacher.standbyPeriods.includes(group.key)) teacher.standbyPeriods.push(group.key);
-        if (!Array.isArray(teacher.standbyDates)) teacher.standbyDates = [];
-        if (!teacher.standbyDates.includes(group.date)) teacher.standbyDates.push(group.date);
-      };
-      remainingPinnedIds.forEach(id => {
-        const teacher = eligibleById.get(id);
-        if (!teacher) {
-          // A manually reserved teacher may be drawn into a missing monitor seat
-          // by the allocator; do not report that deliberate draw as a broken pin.
-          if (assignedIds.has(id)) return;
-          issues.push('معلم الاحتياط المثبت غير متاح أو لديه تعارض: ' + (teacherById.get(id)?.name || id));
-          return;
-        }
-        if (usedStandby.has(id) || chosen.some(item => String(item.id) === id)) {
-          issues.push('المعلم مثبت احتياطًا في فترة أخرى من اليوم نفسه: ' + teacher.name);
-          return;
-        }
-        assign(teacher, true);
-      });
-      const periodSubjects = subjectKeys(group);
-      const periodSubjectGroups = subjectGroups(group);
-      const teachesExam = teacher => {
-        const normalizedSubject = normalizeTeacherExamSubject(teacher.subject);
-        const teacherGroupId = getTeacherGradingReleaseGroupId(teacher);
-        const directoryGroup = String(teacher.directoryGroup || '').trim();
-        const isBroadScienceTeacher =
-          ['science','science-unclassified'].includes(directoryGroup) ||
-          ['العلوم','العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)'].includes(normalizedSubject);
-        const periodHasScienceSubject = [...periodSubjectGroups].some(groupId =>
-          String(groupId).startsWith('science-')
-        );
-        return periodSubjects.includes(normalizedSubject) ||
-          periodSubjectGroups.has(teacherGroupId) ||
-          (isBroadScienceTeacher && periodHasScienceSubject);
-      };
-      const remaining = Math.max(0, required - chosen.length);
-      const candidates = eligible.filter(t =>
-        !usedStandby.has(String(t.id)) &&
-        !chosen.some(item => String(item.id) === String(t.id)) &&
-        (!pinnedOwnerByTeacher.has(String(t.id)) || pinnedOwnerByTeacher.get(String(t.id)) === group.key)
-      ).sort((a,b) => {
-        const teachesExamA = teachesExam(a) ? 0 : 1;
-        const teachesExamB = teachesExam(b) ? 0 : 1;
-        return teachesExamA - teachesExamB || standbyRank(a,b);
-      });
-      candidates.slice(0, remaining).forEach(t => assign(t));
-      const entry = {
-        key: group.key, date: group.date, periodId: group.periodId, label: group.label, startMin: group.startMin,
-        required, stageIds: group.stageIds.slice(), committeeCount: group.committees.length,
-        teachers: chosen.map(t => ({ id:t.id, name:t.name, nat:t.nat, subject:t.subject })),
-        stageAssignments: chosen.map(t => {
-          const stageId = group.stageIds.find(id => teacherServesReleaseStage(t,id)) || group.stageIds[0] || '';
-          return { stageId, stageLabel: group.stageLabels[stageId] || stageId,
-            teacher: { id:t.id, name:t.name, nat:t.nat, subject:t.subject } };
-        })
-      };
-      byPeriod[group.key] = entry;
-      byDate[group.date] = byDate[group.date] || [];
-      byDate[group.date].push(...entry.teachers);
-      requirementByDate[group.date] = (requirementByDate[group.date] || 0) + required;
-      if (issues.length || chosen.length < required) shortages.push({
-        date:group.date, periodId:group.periodId, label:group.label,
-        required, assigned:chosen.length, missing:Math.max(0,required-chosen.length), issues
-      });
-    });
-    usedStandbyByDate.set(date, new Set(usedStandby));
-  });
-  const additionalByPeriod = {}, additionalByDate = {};
-  statesByDate.forEach((dailyStates,date) => {
-    const bounds = row => ({
-      start: Math.min(...row.group.committees.map(c => Number(c.startMin)||0)),
-      end: Math.max(...row.group.committees.map(c => Number(c.endMin)||0))
-    });
-    const overlaps = (left,right) => {
-      const a=bounds(left), b=bounds(right);
-      if (!a.start || !a.end || !b.start || !b.end) return true;
-      return a.start < b.end && b.start < a.end;
-    };
-    const dateAdditional = new Map();
-    const additionalUsed = new Set(usedStandbyByDate.get(date) || []);
-    dailyStates.forEach(item => {
-      const own = new Set(item.chosen.map(t=>String(t.id)));
-      const overlapping = new Set(dailyStates.filter(other=>other!==item&&overlaps(other,item))
-        .flatMap(other=>other.chosen.map(t=>String(t.id))));
-      const extras = item.eligible.filter(t =>
-        !own.has(String(t.id)) &&
-        !overlapping.has(String(t.id)) &&
-        !additionalUsed.has(String(t.id))
-      ).sort(standbyRank).map(t=>({id:t.id,name:t.name,nat:t.nat,subject:t.subject}));
-      extras.forEach(t => additionalUsed.add(String(t.id)));
-      byPeriod[item.group.key].additionalTeachers = extras;
-      additionalByPeriod[item.group.key] = extras;
-      extras.forEach(t=>{
-        const id=String(t.id);
-        if(!dateAdditional.has(id)) dateAdditional.set(id,{...t,availablePeriods:[]});
-        dateAdditional.get(id).availablePeriods.push({key:item.group.key,periodId:item.group.periodId,label:item.group.label});
-      });
-    });
-    additionalByDate[date]=[...dateAdditional.values()];
-  });
-  return {
-    byPeriod, byDate, requirementByDate, shortages, additionalByPeriod, additionalByDate,
-    // Keep strict completeness separate from operational acceptability. A numeric
-    // reserve shortage (including zero available) is a warning, not a committee
-    // allocation blocker; invalid or conflicting manual reserve pins remain blocking.
-    ok: shortages.length === 0,
-    acceptable: shortages.every(item => !(item.issues || []).length)
-  };
 }
 
 function computePeakDailyCommitteeCount(committees) {
@@ -927,6 +788,45 @@ const ConstraintValidator = {
   isExcused(teacherObj, date) {
     return Array.isArray(teacherObj.excludedDates) && teacherObj.excludedDates.includes(date);
   },
+  createFloorMonitorConflictChecker(scheduleRecords) {
+    // A saved floor-monitor duty blocks the teacher's whole date only while
+    // its referenced exam period still exists in the active schedule. Keep
+    // obsolete records persisted for manager review, but never let them
+    // silently remove a teacher from allocation or replacement candidates.
+    const normalizeDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
+    const activeRecords = Array.isArray(scheduleRecords)
+      ? scheduleRecords
+      : (typeof getActiveCommittees === 'function'
+          ? getActiveCommittees()
+          : (Array.isArray(state.assignments) ? state.assignments : []));
+    const activePeriodKeys = new Set(activeRecords
+      .filter(record => record && typeof record === 'object')
+      .map(record => normalizeDate(record.date) + '|' + getExamPeriodId(record))
+      .filter(key => !key.startsWith('|')));
+    const rosterIds = new Set([
+      ...(state.teachers?.omani || []),
+      ...(state.teachers?.expat || [])
+    ].map(teacher => String(teacher?.id || '')).filter(Boolean));
+    const floorDutiesByTeacherDate = new Set();
+    (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(item => {
+      const id = String(item?.teacherId || '');
+      const date = normalizeDate(item?.date);
+      const periodKey = date + '|' + String(item?.periodId || '').trim();
+      // A deleted teacher's saved record remains available for manager review,
+      // but cannot silently block another teacher's allocation.
+      if (id && rosterIds.has(id) && date && activePeriodKeys.has(periodKey)) {
+        floorDutiesByTeacherDate.add(id + '|' + date);
+      }
+    });
+    return function (teacherObj, committee) {
+      const id = String(teacherObj?.id || '');
+      const date = normalizeDate(committee?.date);
+      return !!id && !!date && floorDutiesByTeacherDate.has(id + '|' + date);
+    };
+  },
+  isFloorMonitorConflict(teacherObj, committee, scheduleRecords) {
+    return this.createFloorMonitorConflictChecker(scheduleRecords)(teacherObj, committee);
+  },
   isGradingReleaseDay(teacherObj, date, releaseMap) {
     const groupId = getTeacherGradingReleaseGroupId(teacherObj);
     const dayTokens = releaseMap && releaseMap[date];
@@ -1144,11 +1044,7 @@ const ConstraintValidator = {
     });
 
 
-    // Recommend correction-release dates against the real 9–11 committee and
-    // standby demand. This is advisory only: releaseMap above still reflects
-    // the General Admin's saved decisions and is never silently overwritten.
-    const hasManualStandbyPins = Object.values(state.standbyManualByPeriod || {})
-      .some(ids => Array.isArray(ids) && ids.length > 0);
+    // Recommend correction-release dates against the real 9–11 committee demand only.
     const hasManualCommitteeLocks = Object.keys(state.lockedCommittees || {}).length > 0;
     // Release dates are an explicit General Admin decision. The engine may
     // validate dates and expose the earliest permissible date as a blank/default
@@ -1211,8 +1107,6 @@ const ConstraintValidator = {
           daysSet: new Set(),
           maxDayIdx: -1,
           afternoonCount: 0,
-          standbyDates: [],
-          standbyPeriods: [],
           slots: []
         }]));
         let missingMonitors = 0;
@@ -1225,18 +1119,22 @@ const ConstraintValidator = {
           const dayCommittees = workingCommittees.filter(item => String(item.date || '') === date);
           const eligibleByCommittee = dayCommittees.map(committee =>
             roster.filter(teacher =>
-              teacherServesReleaseStage(teacher, committee.stageId || committee.grade) &&
+              teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade) &&
               !isCoreTeacherUnavailableOnDate(teacher, date) &&
               !ConstraintValidator.isExcused(teacher, date) &&
               !ConstraintValidator.isSubjectConflict(teacher, committee) &&
-              !ConstraintValidator.isGradingReleaseDay(teacher, date, map) &&
-              !isTeacherPinnedAsStandbyOnDate(teacher.id, date)
+              !ConstraintValidator.isGradingReleaseDay(teacher, date, map)
             )
           );
 
           // Maximum bipartite matching: one person can occupy only one seat
-          // on a date; each committee contributes exactly two seats.
-          const seatCount = dayCommittees.length * 2;
+          // on a date; each committee contributes the configured one or two seats.
+          const seats = dayCommittees.flatMap((committee, committeeIndex) =>
+            Array.from({ length: getRequiredMonitorCount(committee) }, (_, roleIndex) => ({
+              committeeIndex, role: roleIndex + 1
+            }))
+          );
+          const seatCount = seats.length;
           const seatOwner = Array(seatCount).fill(-1);
           const teacherSeat = Array(roster.length).fill(-1);
           const eligibleIdSets = eligibleByCommittee.map(list =>
@@ -1251,7 +1149,7 @@ const ConstraintValidator = {
           );
           const augment = (teacherIndex, seenSeats) => {
             for (let seat = 0; seat < seatCount; seat++) {
-              const committeeIndex = Math.floor(seat / 2);
+              const committeeIndex = seats[seat].committeeIndex;
               if (!eligibleMatrix[teacherIndex][committeeIndex] || seenSeats.has(seat)) continue;
               seenSeats.add(seat);
               const currentOwner = seatOwner[seat];
@@ -1274,12 +1172,12 @@ const ConstraintValidator = {
 
           seatOwner.forEach((teacherIndex, seat) => {
             if (teacherIndex < 0) return;
-            const committeeIndex = Math.floor(seat / 2);
+            const committeeIndex = seats[seat].committeeIndex;
             const committee = dayCommittees[committeeIndex];
             const originalIndex = workingCommittees.findIndex(item => item.uid === committee.uid);
             const teacher = roster[teacherIndex];
             const assignment = { id: teacher.id, name: teacher.name, nat: teacher.nat, subject: teacher.subject };
-            if (seat % 2 === 0) workingCommittees[originalIndex].inv1 = assignment;
+            if (seats[seat].role === 1) workingCommittees[originalIndex].inv1 = assignment;
             else workingCommittees[originalIndex].inv2 = assignment;
 
             const stats = statById.get(String(teacher.id));
@@ -1293,18 +1191,11 @@ const ConstraintValidator = {
           });
         }
 
-        const standby = buildStandbyPlan(workingCommittees, [...statById.values()], map);
-        const standbyMissing = (standby.shortages || []).reduce((sum, item) =>
-          sum + Math.max(0, Number(item.missing) || 0), 0);
-        const standbyIssues = (standby.shortages || []).reduce((sum, item) =>
-          sum + (Array.isArray(item.issues) ? item.issues.length : 0), 0);
         return {
-          score: missingMonitors * 1000000 + standbyMissing * 10000 + standbyIssues * 1000,
+          score: missingMonitors * 1000000,
           correctionLoadBalance,
           maximumCorrectionLoad,
-          missingMonitors,
-          standbyMissing,
-          standbyIssues
+          missingMonitors
         };
       };
 
@@ -1356,7 +1247,7 @@ const ConstraintValidator = {
             ' أيام عمل لتأمين التغطية؛ التاريخ المقترح ' + date + '، ويعتمده مدير النظام يدوياً.';
         if (current.score > 0) {
           row.recommendationWarning = 'بقي نقص تقديري بعد اختبار أفضل المواعيد: ' +
-            current.missingMonitors + ' مقعد مراقبة و' + current.standbyMissing + ' احتياط.';
+            current.missingMonitors + ' مقعد مراقبة.';
         }
       });
     } else {
@@ -1396,17 +1287,26 @@ const ConstraintValidator = {
     const byTeacherDate = {};
     const missingSecondSeats = [];
     const externalMonitorIds = new Set();
+    const floorMonitorConflict = this.createFloorMonitorConflictChecker(getActiveCommittees());
     const directoryTeacherIds = new Set([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
       .map(teacher => String(teacher?.id || '')).filter(Boolean));
 
     committees.forEach(c => {
+      const requiredMonitorCount = getRequiredMonitorCount(c);
+      const requiredNationality = getRequiredMonitorNationality(c);
       if (!c.inv1) {
         violations.push(`نقص المراقب الأول في ${c.committeeLabel} (${c.subject})`);
         return;
       }
-      if (!c.inv2) {
+      if (requiredNationality &&
+          (c.inv1.externalManual === true || c.inv1.nat !== requiredNationality || c.inv1.nationalityNeedsReview === true)) {
+        violations.push('يجب أن يكون المراقب الوحيد ' + requiredNationality + ' وفق إعداد المرحلة والتاريخ: ' + c.committeeLabel + ' يوم ' + c.date);
+      }
+      if (requiredMonitorCount === 2 && !c.inv2) {
         missingSecondSeats.push({ uid: c.uid, committeeLabel: c.committeeLabel, subject: c.subject, date: c.date });
-        warnings.push(`اللجنة تحتاج استكمال المراقب الثاني: ${c.committeeLabel} (${c.subject}) يوم ${c.date}`);
+        warnings.push(`اللجنة تحتاج المراقب الثاني حسب إعداد ${c.date}: ${c.committeeLabel} (${c.subject})`);
+      } else if (requiredMonitorCount === 1 && c.inv2) {
+        violations.push(`يوجد مراقب ثانٍ غير مطلوب وفق إعداد المقعد الواحد: ${c.committeeLabel} يوم ${c.date}`);
       }
       [c.inv1, c.inv2].filter(inv => inv?.externalManual === true).forEach(inv => {
         const validExternal = typeof inv.id === 'string' &&
@@ -1422,18 +1322,18 @@ const ConstraintValidator = {
       const inv1HasKnownNationality = ['عماني', 'وافد'].includes(c.inv1.nat) && c.inv1.nationalityNeedsReview !== true;
       const inv2HasKnownNationality = !!c.inv2 && ['عماني', 'وافد'].includes(c.inv2.nat) && c.inv2.nationalityNeedsReview !== true;
       const isMixedNationality = inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat !== c.inv2.nat;
-      if (c.inv2 && inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat === c.inv2.nat) {
+      if (requiredMonitorCount === 2 && c.inv2 && inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat === c.inv2.nat) {
         const roster = [...state.teachers.omani, ...state.teachers.expat];
         const eligibleCandidates = roster.filter(t =>
           t.id !== c.inv1.id && t.id !== c.inv2.id &&
           ['عماني', 'وافد'].includes(t.nat) &&
           t.nationalityNeedsReview !== true && t.classificationNeedsReview !== true &&
           t.subject && !String(t.subject).includes('يلزم تحديد التخصص') &&
-          teacherServesReleaseStage(t, c.stageId || c.grade) &&
+          teacherCanMonitorExamStage(t, c.stageId || c.grade) &&
           !isCoreTeacherUnavailableOnDate(t, c.date) &&
           !this.isExcused(t, c.date) && !this.isSubjectConflict(t, c) &&
           !this.isGradingReleaseDay(t, c.date, releaseMap) &&
-          !isTeacherPinnedAsStandbyOnDate(t.id, c.date) &&
+          !floorMonitorConflict(t, c) &&
           !committees.some(other => other.uid !== c.uid && other.date === c.date &&
             (other.inv1?.id === t.id || other.inv2?.id === t.id))
         );
@@ -1449,17 +1349,17 @@ const ConstraintValidator = {
         } else {
           warnings.push(`اللجنة غير مختلطة لعدم توفر مراقب مؤهل من الفئة المقابلة أو لكونها مقفلة: ${c.committeeLabel}`);
         }
-      } else if (c.inv2 && !isMixedNationality) {
+      } else if (requiredMonitorCount === 2 && c.inv2 && !isMixedNationality) {
         // Unconfirmed nationality is not treated as a different category and
         // must not block a teacher from receiving a fair monitoring assignment.
         warnings.push(`تحتاج جنسية أحد مراقبي اللجنة إلى تأكيد قبل اعتماد اختلاطها: ${c.committeeLabel}`);
       }
       [c.inv1, c.inv2].filter(Boolean).filter(inv => inv.externalManual !== true).forEach(inv => {
         if (options.enforceCoreScope === true) {
-          if (!teacherServesReleaseStage(inv, c.stageId || c.grade)) {
-            violations.push('المعلم ' + inv.name + ' غير مرتبط بالمرحلة ' + (c.grade || c.stageId) + '.');
+          if (!teacherCanMonitorExamStage(inv, c.stageId || c.grade)) {
+            violations.push('بيانات أحد المراقبين غير موجودة في دليل المدرسة.');
           }
-          if (isCoreTeacherUnavailableOnDate(inv, c.date)) {
+          if (isCoreTeacherUnavailableOnDate(inv, c.date, c)) {
             violations.push('المعلم ' + inv.name + ' مخصص للثاني عشر أو مكلف فيه في اليوم نفسه.');
           }
         }
@@ -1475,6 +1375,7 @@ const ConstraintValidator = {
         if (this.isSubjectConflict(inv, c)) violations.push(`تعارض تخصص (${inv.name}) في ${c.committeeLabel}`);
         if (this.isExcused(inv, c.date)) violations.push(`تعارض استثناء (${inv.name}) يوم ${c.date}`);
         if (this.isGradingReleaseDay(inv, c.date, releaseMap)) violations.push(`ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته: ${c.date}`);
+        if (floorMonitorConflict(inv, c)) violations.push(`تعارض زمني بين تكليف مراقب الدور ومراقبة اللجنة للمعلم ${inv.name} يوم ${c.date}`);
         const key = `${inv.id}|${c.date}`;
         if (!byTeacherDate[key]) byTeacherDate[key] = [];
         byTeacherDate[key].push(c);

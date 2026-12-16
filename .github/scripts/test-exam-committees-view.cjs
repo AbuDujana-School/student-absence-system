@@ -9,6 +9,7 @@ const integration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const index = fs.readFileSync('index.html', 'utf8');
 const serviceWorker = fs.readFileSync('sw.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+const allocation = fs.readFileSync('exam-command-allocation.js', 'utf8');
 const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
 
 assert.match(html, /mode.{0,12}viewer.{0,100}exam-committees-viewer/, 'Viewer mode must be selected before the document renders');
@@ -32,6 +33,10 @@ assert.match(html, /id="cmd-live-timeline"[^>]*aria-label="الخط الزمني
   'The canonical daily timeline must be present in the committees viewer');
 assert.ok(html.indexOf('id="cmd-live-timeline"') < html.indexOf('id="exam-viewer-period-controls"'),
   'The daily timeline must appear above the exam period controls');
+assert.match(html, /body\.theme-light \.cmd-live-block\s*\{[^}]*background:\s*linear-gradient\(115deg,[\s\S]*?#ffffff[\s\S]*?!important/,
+  'Light-theme timeline blocks must use a light background when their labels use dark text');
+assert.match(html, /body\.theme-light \.cmd-live-block strong \{ color: #172536 !important; \}/,
+  'Light-theme timeline subject labels must retain high-contrast dark text');
 assert.doesNotMatch(html, /استعراض لجان الاختبارات|عرض زمني للمراحل/,
   'The duplicate viewer heading and the obsolete timeline description must be removed');
 assert.match(html, /function examArabicCommitteeCountLabel\(count\)[\s\S]*?total >= 3 && total <= 10[\s\S]*?return total \+ " لجنة"/,
@@ -58,9 +63,21 @@ assert.match(html, /<span class="exam-viewer-class-code">\s*'\s*\+\s*classMarkup
   'Committee class codes must render the shared grade-first LTR markup');
 assert.match(html, /function examClassCodeMarkup\(grade, committeeNum\)[\s\S]*?exam-class-grade[\s\S]*?exam-class-separator[\s\S]*?exam-class-section/,
   'Class code markup must isolate grade, separator and section to protect RTL ordering');
-assert.match(html, /--exam-g9:#0D9488;--exam-g9-soft:#14B8A6;/, 'Grade 9 must use the requested teal identity');
-assert.match(html, /--exam-g10:#2563EB;--exam-g10-soft:#3B82F6;/, 'Grade 10 must use the requested blue identity');
-assert.match(html, /--exam-g11:#7C3AED;--exam-g11-soft:#8B5CF6;/, 'Grade 11 must use the requested violet identity');
+assert.match(html, /--exam-g9:#1D4ED8;--exam-g9-soft:#60A5FA;/, 'Grade 9 must use the requested sapphire identity');
+assert.match(html, /--exam-g10:#047857;--exam-g10-soft:#34D399;/, 'Grade 10 must use the requested emerald identity');
+assert.match(html, /--exam-g11:#B45309;--exam-g11-soft:#FBBF24;/, 'Grade 11 must use the requested amber/bronze identity');
+assert.match(html, /--exam-g12:#0B192C;--exam-g12-soft:#FBBF24;/, 'Grade 12 must use the requested navy and gold identity');
+const finalGradePaletteStart = html.lastIndexOf('/* Final palette enforcement: remove legacy purple grade-11 overrides in every exam surface. */');
+assert.ok(finalGradePaletteStart >= 0, 'The final grade palette override must follow all legacy styles');
+assert.doesNotMatch(html.slice(finalGradePaletteStart), /#7C3AED|#4C1D95|#8B5CF6/,
+  'The final grade palette block must not reintroduce purple into any grade identity');
+assert.match(html, /\/\* Final palette enforcement: remove legacy purple grade-11 overrides in every exam surface\. \*\//,
+  'The final grade palette override must be present after all legacy CSS rules');
+assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade11"\]\{[^}]*linear-gradient\(145deg,#78350F 0%,#251B12 100%\)!important/,
+  'The final dark Grade 11 home card must be bronze, not violet');
+assert.match(html, /html\.exam-committees-viewer body:not\(\.theme-light\) #exam-viewer-root \.exam-viewer-card\[data-grade-tone="grade11"\]\{background:linear-gradient\(145deg,#3F2A17,#211B13\)!important;border-color:#D97706!important\}/,
+  'The final dark Grade 11 viewer cards must be bronze, not violet');
+
 
 const viewerCardStart = html.indexOf('function renderExamViewerCommitteeCard(item, gradeTone)');
 const viewerCardEnd = html.indexOf('function renderExamViewer()', viewerCardStart);
@@ -104,11 +121,11 @@ assert.doesNotMatch(html, /fonts\.googleapis\.com/,
 assert.match(html, /exam-viewer-card \{[\s\S]*?backdrop-filter: none !important/, 'Committee cards must use opaque surfaces without glass blur');
 assert.match(html, /body:not\(\.theme-light\) #tab-teachers \.bg-sky-100\.text-sky-800\{background:#0c4a6e!important;color:#e0f2fe!important\}[\s\S]*?\.bg-emerald-100\.text-emerald-800\{background:#065f46!important;color:#ecfdf5!important\}[\s\S]*?\.bg-amber-100\.text-amber-800\{background:#92400e!important;color:#fffbeb!important\}[\s\S]*?\.bg-slate-100\.text-slate-700\{background:#334155!important;color:#f1f5f9!important\}[\s\S]*?\.bg-rose-100\.text-rose-800\{background:#9f1239!important;color:#fff1f2!important\}/, 'Teacher directory status chips must retain readable dark-theme foreground/background contrast');
 assert.match(html, /\.exam-viewer-card\[data-grade-tone="grade9"\][\s\S]*?--stage-color:var\(--exam-g9\);--stage-color-soft:var\(--exam-g9-soft\)/,
-  'Grade 9 committee cards must bind to the teal grade tokens');
+  'Grade 9 committee cards must bind to the sapphire grade tokens');
 assert.match(html, /\.exam-viewer-card\[data-grade-tone="grade10"\][\s\S]*?--stage-color:var\(--exam-g10\);--stage-color-soft:var\(--exam-g10-soft\)/,
-  'Grade 10 committee cards must bind to the blue grade tokens');
+  'Grade 10 committee cards must bind to the emerald grade tokens');
 assert.match(html, /\.exam-viewer-card\[data-grade-tone="grade11"\][\s\S]*?--stage-color:var\(--exam-g11\);--stage-color-soft:var\(--exam-g11-soft\)/,
-  'Grade 11 committee cards must bind to the violet grade tokens');
+  'Grade 11 committee cards must bind to the bronze grade tokens');
 assert.match(html, /\.exam-viewer-card\[data-grade-tone\] \.exam-viewer-card-accent\{background:linear-gradient\(180deg,var\(--stage-color\),var\(--stage-color-soft\)\)/,
   'Committee card accent bars must follow the selected grade tokens');
 assert.match(html, /body\.theme-light #exam-viewer-root \.exam-viewer-card \{[\s\S]*?background: #FFFFFF !important/, 'Light-mode committee cards must use the specified white surface');
@@ -253,9 +270,106 @@ assert.ok(html.includes('data-row-name='), 'Imported teacher names must be edita
 assert.ok(html.includes('value="غير محدد"'), 'Unknown nationality must be reviewable');
 assert.ok(html.includes("const allTeachers = [...state.teachers.omani, ...state.teachers.expat];"), 'Every retained teacher must enter the workload fairness pool, including provisionally unclassified names');
 assert.ok(html.includes('function computeDailyStaffRequirement(committees)'), 'Staffing needs must be derived from all active committees and distinct stages in each period');
-assert.ok(html.includes('requiredStandby: Math.min(4, Math.max(2, Math.ceil(group.committees.length / 7)))'), 'Every exam period must target at least two standby teachers when staffing allows');
-assert.ok(html.includes('const minimumStandbyToPreserve = Math.min(2, Number(currentCount) || 0);'), 'Fairness exchanges must preserve up to two available standby teachers');
-assert.ok(html.includes('const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>') && html.includes('Number(item.committeeCount || 0) * 2') && html.includes('Reserve targets are intentionally excluded from the hard roster check.'), 'The hard roster check must require two unique monitors per committee and must exclude the standby quota');
+assert.ok(
+  html.includes('const actualExamDates = [...new Map((state.examSchedule || [])') &&
+  html.includes("const selectedDates = [...new Set(Array.from(document.querySelectorAll('[data-exc-date]:checked'))") &&
+  html.includes("filter(date => actualDates.has(date))"),
+  'Teacher exceptions must be selected and saved only against actual scheduled exam dates, not a fabricated/static date list'
+);
+
+assert.ok(
+  html.includes('btn-bulk-exclude-monitoring') &&
+  html.includes('استثناء المعلم من المراقبة في أيام محددة') && html.includes('تُضاف الأيام المختارة إلى استثناءات المعلمين المحددين') &&
+  html.includes('state.editingExcuseTeacherIds = selectedIds') &&
+  html.includes('targets.forEach(teacher => {') && html.includes('state.editingExcuseBulk') && html.includes('teacher.excludedDates = state.editingExcuseBulk') &&
+  html.includes('const actualDates=[...new Set((state.examSchedule||[]).map(item=>dayKey(item.date)).filter(Boolean))]'),
+  'Managers must be able to apply the same real-date monitoring exception to multiple selected teachers and see the saved date summary'
+);
+
+assert.ok(!html.includes('requiredStandby') && !html.includes('buildStandbyPlan'), 'Daily staffing requirements must contain committee seats only, with no reserve quota or allocator');
+assert.ok(
+  distributionManager.includes("['grade9', 'grade10', 'grade11', 'grade12']") &&
+  distributionManager.includes('يحدد مدير النظام عدد المراقبين لكل لجنة في الصفوف 9–12'),
+  'Per-date monitor seat settings must be available for grades 9, 10, 11 and 12'
+);
+assert.ok(
+  html.includes('id="edm-pre-distribution-settings"') &&
+  html.includes('data-pre-open-teacher-exceptions') &&
+  distributionManager.includes("document.querySelector('[data-tab=\"teachers\"]')?.click()") &&
+  distributionManager.includes('function stageExamDates(stageId)') &&
+  distributionManager.includes('function renderPreDistributionSettings()') &&
+  distributionManager.includes('async function applyPreDistributionStage(stageId)') &&
+  distributionManager.includes("scope === 'all' ? allDates") &&
+  distributionManager.includes("scope === 'some'"),
+  'Pre-distribution settings must apply one or two monitors to all real exam dates or only manager-selected dates for each grade'
+);
+
+assert.ok(
+  distributionManager.includes('const periodSubjects = new Set((list || [])') &&
+  distributionManager.includes('Number(right.subjectTeacher) - Number(left.subjectTeacher)') &&
+  distributionManager.includes('left.hours - right.hours') &&
+  distributionManager.includes('لا يعيّن النظام أحداً تلقائياً'),
+  'Manual floor-monitor options must rank available subject teachers first and then lower actual workloads without auto-assigning anyone'
+);
+
+assert.ok(
+  officialPrintCenter.includes('font-size:6.2pt') &&
+  officialPrintCenter.includes('om-floor-monitor'),
+  'Printed floor-monitor labels must be visually smaller than primary duty text'
+);
+
+assert.ok(
+  html.includes('monitorNationalityByStageDate') &&
+  html.includes('validMonitorNationalityByStageDate') &&
+  html.includes('function getRequiredMonitorNationality(committee)') &&
+  html.includes('يجب أن يكون المراقب الوحيد') &&
+  allocation.includes('const requiredNationality = getRequiredMonitorNationality(committee)') &&
+  allocation.includes('blockedByNationality: requiredNationality') &&
+  allocation.includes('requiredNationality: requiredNationality || null') &&
+  distributionManager.includes('data-pre-nationality') &&
+  distributionManager.includes('nationalityCounts[\'عماني\']') &&
+  distributionManager.includes('nationalityCounts[\'وافد\']') &&
+  html.includes("nationality === 'عماني' || nationality === 'وافد'"),
+  'A selected Omani/expatriate one-monitor policy must persist, filter allocation candidates and be validated before approval'
+);
+
+assert.ok(
+  distributionManager.includes('const existingMonitors = [item.inv1, item.inv2].filter(Boolean)') &&
+  distributionManager.includes('existingMonitors.find(monitor => monitor.externalManual !== true') &&
+  distributionManager.includes('pendingSeatOnlyViolations'),
+  'Changing a one-monitor nationality policy must retain only a matching confirmed teacher or leave the seat explicitly pending reallocation without approving a mismatched assignment'
+);
+assert.ok(
+  distributionManager.includes('const isSeatVacancyViolation = message =>') &&
+  distributionManager.includes('/^نقص المراقب الأول في /.test(String(message))') &&
+  distributionManager.includes('!isSeatVacancyViolation(message)'),
+  'Removing a monitor must be allowed as an explicit vacancy and mark the distribution incomplete rather than being rolled back as a hard conflict'
+);
+
+
+assert.ok(
+  html.includes('resultingWorkloadGap') &&
+  html.includes('outgoingAfterHours') &&
+  html.includes('incomingAfterHours') &&
+  html.includes('مرتب حسب أقل فارق نصاب بعد التبادل'),
+  'Duty-exchange recommendations must rank eligible swaps by the resulting actual workload gap'
+);
+
+assert.ok(
+  html.includes('const currentDutyHours = Number.isFinite(currentStart) && Number.isFinite(currentEnd) && currentEnd > currentStart') &&
+  html.includes('(currentEnd - currentStart) / 60') &&
+  html.includes('تعذر حساب نصاب الساعات الفعلي') &&
+  !html.includes('Number(current.hours)'),
+  'Swap workload ranking must use the real scheduled duration and must not substitute missing durations with zero'
+);
+
+const refinementStart = allocation.indexOf('Pass 5 (final 2-Opt-style / Pass 3B local refinement)');
+const refinementEnd = allocation.indexOf('// Final nationality repair', refinementStart);
+const refinementSource = allocation.slice(refinementStart, refinementEnd);
+assert.ok(refinementStart >= 0 && refinementEnd > refinementStart &&
+  !/standbyEligibleByPeriod|minimumStandbyToPreserve|standbyCountByPeriod/.test(refinementSource),
+  'Final fairness refinement must optimize core committee seats without making optional reserve coverage a required seat');
+assert.ok(html.includes('const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>') && html.includes('Number(item.minimumTeachers ?? item.requiredSeats ?? 0)') && !html.includes('Number(item.committeeCount || 0) * 2'), 'The hard roster check must use committee monitor seats only');
 assert.ok(html.includes('Coverage pass: if the roster is smaller than the available monitor slots'), 'Every retained teacher must receive a first assignment when enough committee slots exist');
 assert.ok(html.includes('if (unassignedCount) notices.push(unassignedCount + \' معلم لم يحصل على تكليف مراقبة بعد\')') && html.includes('reviewNote.textContent = notices.length ? notices.join'), 'Unassigned retained teachers must remain visible as a review notice rather than being silently omitted');
 assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)") &&
@@ -271,41 +385,47 @@ assert.ok(html.includes('const eligibleCandidates = roster.filter(t =>') &&
   html.includes('oppositeCandidates.map(t => t.name).join(\'، \')') &&
   !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Nationality diagnostics must use the same ordinary/fallback candidate pool as allocation and remain non-blocking');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
-assert.ok(html.includes("const standbyRank = (a,b) =>") &&
-  html.includes("(Number(a.standbyDates?.length || 0) - Number(b.standbyDates?.length || 0))") &&
-  html.includes("(Number(a.standbyPeriods?.length || 0) - Number(b.standbyPeriods?.length || 0))") &&
-  html.includes("(Number(a.hours) || 0) - (Number(b.hours) || 0)"),
-  'Daily standby must rotate teachers fairly, favoring fewer prior standby days and lower monitoring load');
-assert.ok(html.includes("const grade12Hours = teacher => (teacher.slots || [])") &&
-  html.includes("const coreHoursA = Math.max(0, (Number(a.hours) || 0) - grade12Hours(a))") &&
-  html.includes("if (coreHoursA !== coreHoursB) return coreHoursB - coreHoursA;") &&
-  html.includes("const paidHoursA = grade12Hours(a), paidHoursB = grade12Hours(b);"),
-  'Paid Grade 12 auto-assignment must favor teachers with higher 9–11 monitoring hours and spread paid Grade 12 hours');
-assert.ok(html.includes("const stageEligible = t => isGrade12Committee") &&
-  html.includes("teacherServesReleaseStage(t, 'grade12')") &&
-  html.includes("!isCoreTeacherUnavailableOnDate(t, c.date)"),
-  'Manual committee auto-assignment must respect stage eligibility and preserve Grade 12 resource separation');
+assert.ok(!html.includes('standbyRank') && !allocation.includes('standby'), 'Committee fairness must not rank or reserve standby teachers');
+assert.ok(html.includes("function buildGrade12RebalancePlan(grade12Committee, requiredSeats)") &&
+  html.includes("const coreHours:") === false &&
+  html.includes("coreHours: Number(coreStat.hours || 0)") &&
+  html.includes("transferredHours + 0.001 < requiredHours") &&
+  html.includes("Number(after.daysSet?.size || 0) > before.days") &&
+  html.includes("Number(after.hours || 0) > before.hours + 0.001") &&
+  html.includes("await persistDutyEditAtomically(snapshot)"),
+  'Paid Grade 12 must go to the highest core workloads only after backfilling core seats without increasing their hours or unique monitoring days');
+assert.ok(html.includes("if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade))") &&
+  html.includes("if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date))") &&
+  html.includes("!hasFloorDutyOnPaidDate(replacementId, grade12Committee.date)") &&
+  html.includes("hasFloorDutyOnPaidDate(teacher.id, grade12Committee.date)") &&
+  html.includes("if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>"),
+  'Manual replacement eligibility must use the shared school directory and respect whole-day Grade 12 reservation and the one-paid-duty limit');
+assert.ok(html.includes("isTeacherAssignedToGrade12OnDate(teacher.id, grade12Committee.date)") &&
+  html.includes("isTeacherAssignedToGrade12OnDate(teacher.id, c.date)") &&
+  html.includes("isTeacherAssignedToAnyGrade12(teacher.id)"),
+  'Grade 12 auto assignment must preserve the one-paid-duty-per-teacher rule while core availability remains date-scoped');
+assert.ok(html.includes("String(item.uid) !== String(releasedUid || '')") &&
+  html.includes("isGrade12CommitteeRecord(item)") &&
+  html.includes("لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات."),
+  'Grade 12 manual replacement must enforce one paid Grade 12 committee per teacher across the exam period');
 assert.ok(html.includes("!hasSameDay(teacherMap[teacher.id], c)"), 'A teacher must never be assigned to two committees on the same day');
 assert.ok(html.includes("ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه"), 'Independent validation must reject every same-day double assignment');
 assert.ok(html.includes("ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته"), 'Next-day correction release must be a hard assignment constraint');
 assert.ok(html.includes("if (!validation.ok) return { ok: false, error:"), 'The allocator must reject a result that fails independent validation');
 assert.ok(html.includes('if (reviewCount) notices.push(reviewCount + \' ملاحظة تتطلب تأكيد بيانات الجنسية أو التخصص قبل الطباعة\')') && html.includes('if (unassignedCount) notices.push(unassignedCount + \' معلم لم يحصل على تكليف مراقبة بعد\')'), 'Unconfirmed teacher data and unassigned teachers must remain visible as report review notices');
-assert.ok(html.includes("if (standbyShortages) notices.push(standbyShortages + ' فترة لم يكتمل فيها الاحتياط المطلوب حسب عدد اللجان')"), 'Standby shortages must remain visible as report warnings');
+assert.ok(!html.includes('standbyShortages') && !html.includes('نقص احتياط'), 'No reserve shortage metric may remain in distribution reports');
 assert.ok(html.includes('function getPrintGateResults()') && html.includes('Printing is intentionally unconditional') && html.includes('return [];'), 'No report warning or readiness issue may create a print-blocking gate');
 assert.ok(html.includes('state.gradingReleaseDecisions') && html.includes("decision?.status === 'release'") && html.includes("decision?.status === 'none'") && html.includes("String(decision.date || '')"), 'Correction release must follow an explicit per-exam, per-subject, per-stage administrator date or no-release decision');
 assert.doesNotMatch(html, /const assignedIdx = examDayIdx \+ 1;/, 'Correction release must never be auto-assigned to the next exam day');
-assert.ok(html.includes("const aSlack = a.eligible.length - a.pinnedIds.length - aSlots") &&
-  html.includes("const candidates = eligible.filter(t =>") &&
-  html.includes("const usedStandbyByDate = new Map()") &&
-  html.includes("usedStandbyByDate.set(date, new Set(usedStandby))") &&
-  html.includes("new Set(usedStandbyByDate.get(date) || [])") &&
-  html.includes("!usedStandby.has(String(t.id)) &&") &&
-   html.includes("!chosen.some(item => String(item.id) === String(t.id)) &&") &&
-   html.includes("pinnedOwnerByTeacher.get(String(t.id)) === group.key") &&
-   html.includes("additionalUsed.has(String(t.id))") &&
-  html.includes("return teachesExamA - teachesExamB || standbyRank(a,b);") &&
-  html.includes("candidates.slice(0, remaining).forEach(t => assign(t))"),
-  'Standby candidates must prefer tested-subject teachers, rotate fairly, and remain unique across the day');
+assert.ok(!html.includes('usedStandbyByDate') && !html.includes('standbyRank') && !html.includes('buildStandbyPlan'), 'No automatic standby candidate pool or assignment algorithm may remain');
+
+
+
+assert.ok(distributionManager.includes('floorMonitorAssignments') &&
+  distributionManager.includes('data-edm-floor-monitor') &&
+  distributionManager.includes('مراقبو الدور') &&
+  !distributionManager.includes('saveStandbyManualAssignment'),
+  'Floor monitors must be selected manually and persisted only through the independent floor-monitor assignment records');
 assert.ok(html.includes("t.classificationNeedsReview = group.groupId === 'unclassified'"), 'Bulk subject assignment must update the teacher classification gate as well as the displayed subject');
 assert.ok(html.includes("notInLatestSchoolDirectory:true") && html.includes("old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name)))"), 'Previously imported staff must be retained for exam history when absent from a later school import');
 assert.ok(["groupId: 'science-physics'","groupId: 'science-chemistry'","groupId: 'science-biology'","groupId: 'science-unclassified'","groupId: 'activities-life-skills'","groupId: 'activities-it'","groupId: 'specialists'","groupId: 'career'","groupId: 'science-lab-tech'"].every(value => html.includes(value)), 'School science specialties, life-skills, specialists, career guidance and technical staff must be classified');
@@ -329,7 +449,7 @@ assert.ok(integration.includes("getElementById(ADMIN_CARD_ID)?.remove()"), 'The 
 
 
 /* Date-only schedule transfer and live-timeline safeguards. */
-assert.match(html, /schemaVersion: 6/,
+assert.match(html, /schemaVersion: 7/,
   'Removing schedule emergency controls must not force a schema-version migration');
 assert.doesNotMatch(html, /temporalFrozenDates|isExamScheduleDateTemporallyFrozen|isExamCommitteeTemporallyFrozen|hasFrozenScheduleEditorChanges|examEmergency/,
   'Schedule-specific emergency previews and temporal freezes must be fully removed from the Exam Control module');
@@ -339,10 +459,8 @@ assert.match(html, /async function applyDateOnlyScheduleChange\(/,
   'Date-only edits must use a dedicated transfer path without re-running the allocator');
 assert.match(html, /const savedByUid = new Map\(previousAssignments\.map\(item => \[item\.uid, item\]\)\)/,
   'Previously assigned monitors must be carried by stable committee UID when a date moves');
-assert.match(html, /const oldPeriodGroups = getStandbyPeriodGroups\(previousCommittees\)/,
-  'Manually selected standby teachers must move with their actual committee period');
-assert.match(html, /getStandbyPeriodGroups\(nextCommittees\)/,
-  'The new period group must be recalculated from the moved committee schedule');
+assert.ok(html.includes('const oldPeriodGroups = getExamPeriodGroups(previousCommittees)'), 'Date-only transfers must resolve the original exam period');
+assert.ok(html.includes('state.floorMonitorAssignments = migratedFloorAssignments'), 'Manual floor-monitor assignments must move with a date-only schedule change');
 assert.match(html, /isMonitorSeatPinned\(cLow, lowRole\)/,
   'Ordinary allocation must continue preserving the exact manually pinned monitor seat');
 assert.match(html, /isMonitorSeatPinned\(cHigh, highRole\)/,
@@ -404,26 +522,30 @@ assert.match(html, /const showTodayTimers = !examViewerSearchQuery\.trim\(\)/,
   'Today timers must not clutter a teacher/subject search result');
 
 
-assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade9"\] h3\{color:#0D9488/,
-  'Grade 9 home-card titles must use the teal brand tone in the light theme');
-assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade10"\] h3\{color:#2563EB/,
-  'Grade 10 home-card titles must use the blue brand tone in the light theme');
-assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-open-stage="grade11"\] h3\{color:#7C3AED/,
-  'Grade 11 home-card titles must use the violet brand tone in the light theme');
+assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-stage="grade9"\] h3,[\s\S]*?color:#1D4ED8/,
+  'Grade 9 home-card titles must use the sapphire brand tone in the light theme');
+assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-stage="grade10"\] h3,[\s\S]*?color:#047857/,
+  'Grade 10 home-card titles must use the emerald brand tone in the light theme');
+assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-stage="grade11"\] h3,[\s\S]*?color:#92400E/,
+  'Grade 11 home-card titles must use the bronze brand tone in the light theme');
 assert.match(html, /#tab-home \.stage-card\[data-stage="grade12"\]/,
   'Grade 12 must have a dedicated visual tone on the home card');
+assert.match(html, /body\.theme-light #tab-home \.stage-card\[data-stage="grade12"\] h3,[\s\S]*?color:#0B192C/,
+  'Grade 12 must use navy and gold rather than the default blue identity');
+assert.match(html, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage="grade12"\],[\s\S]*?linear-gradient\(145deg,#0B192C/,
+  'Grade 12 dark home card must use navy with gold accents');
 
 
 assert.match(html, /body\.theme-light:not\(\.exam-committees-viewer\)\{[\s\S]*?linear-gradient\(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%\)!important/,
   'The actual light-mode app canvas must use the requested three-color gradient after all legacy overrides');
 assert.match(html, /html\.exam-committees-viewer body\.theme-light\{[\s\S]*?linear-gradient\(120deg,#EAF2FF 0%,#F1EEFF 52%,#EBFBF6 100%\)!important/,
   'The committee viewer light theme must use the same requested canvas gradient');
-assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade9"\][\s\S]*?linear-gradient\(145deg,#134E4A/,
-  'Grade 9 dark home card must use teal rather than the legacy blue palette');
-assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade10"\][\s\S]*?linear-gradient\(145deg,#1E3A8A/,
-  'Grade 10 dark home card must use the blue brand palette');
-assert.match(html, /body:not\(\.theme-light\) #tab-home button\.stage-card\[data-open-stage="grade11"\][\s\S]*?linear-gradient\(145deg,#4C1D95/,
-  'Grade 11 dark home card must use the violet brand palette');
+assert.match(html, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage="grade9"\],[\s\S]*?linear-gradient\(145deg,#1E40AF/,
+  'Grade 9 dark home card must use the sapphire brand palette');
+assert.match(html, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage="grade10"\],[\s\S]*?linear-gradient\(145deg,#065F46/,
+  'Grade 10 dark home card must use the emerald brand palette');
+assert.match(html, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage="grade11"\],[\s\S]*?linear-gradient\(145deg,#78350F/,
+  'Grade 11 dark home card must use the bronze brand palette');
 
 assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDistributionProposal\(\);[\s\S]*?finally\s*\{[\s\S]*?saving = false;[\s\S]*?renderManager\(\);/,
   'Distribution approval must always release its busy state when validation or cloud persistence throws');

@@ -1,5 +1,5 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v226';
+const CACHE_NAME = 'abudujana-app-v242';
 const APP_SHELL = [
   './',
   './index.html',
@@ -22,25 +22,25 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261214-timeline-committee-count-1',
+  './exam-command.css?v=20261216-grade12-palette-2',
   './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261215-grade12-single-duty-1',
+  './exam-command-rules.js?v=20261215-floor-monitor-3',
   './exam-command-viewer.js?v=20261214-stage-id-normalization-1',
-  './exam-command-reports.js?v=20261214-period-whatsapp-3',
-  './exam-command-print-center.js?v=20261215-comprehensive-9-12-v31',
-  './exam-command-allocation.js?v=20261214-cooperative-fairness-1',
+  './exam-command-reports.js?v=20261215-floor-monitor-2',
+  './exam-command-print-center.js?v=20261215-floor-monitor-3',
+  './exam-command-allocation.js?v=20261215-floor-monitor-2',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
-  './exam-command-dashboard.js?v=20261214-standby-warning-2',
-  './exam-command-results-view.js?v=20261214-fair-standby-1',
+  './exam-command-dashboard.js?v=20261216-approved-grade-palette-1',
+  './exam-command-results-view.js?v=20261215-floor-monitor-1',
   './exam-command-management-view.js?v=20261214-science-directory-2',
   './exam-command-dialog-views.js?v=20261215-grade12-single-duty-1',
   './exam-command-cloud.js?v=20261214-responsive-boot-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261214-cooperative-yield-1'
+  './exam-command-distribution-manager.js?v=20261215-floor-monitor-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v122';
+const RUNTIME_CACHE = 'abudujana-static-v135';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);

@@ -20,6 +20,35 @@ const AllocationEngine = {
     return step.value;
   },
   *runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode) {
+    // A teacher ID is the identity key throughout allocation, reporting and
+    // replacement eligibility. Collapse duplicate directory rows before computing
+    // capacity or fairness so a repeated ID cannot inflate the roster denominator.
+    const rosterById = new Map();
+    (Array.isArray(allTeachers) ? allTeachers : []).forEach(teacher => {
+      const id = String(teacher?.id || '').trim();
+      if (!id) return;
+      const current = rosterById.get(id);
+      if (!current) {
+        rosterById.set(id, { ...teacher, id });
+        return;
+      }
+      current.excludedDates = [...new Set([
+        ...(Array.isArray(current.excludedDates) ? current.excludedDates : []),
+        ...(Array.isArray(teacher.excludedDates) ? teacher.excludedDates : [])
+      ])];
+      if (current.nat && teacher.nat && current.nat !== teacher.nat) {
+        current.nat = 'غير محدد';
+        current.nationalityNeedsReview = true;
+      }
+      if (String(current.subject || '') !== String(teacher.subject || '') ||
+          String(current.directoryGroup || '') !== String(teacher.directoryGroup || '')) {
+        current.subject = 'غير محدد (يلزم تحديد التخصص)';
+        current.directoryGroup = 'unclassified';
+        current.classificationNeedsReview = true;
+      }
+      current.duplicateDirectoryId = true;
+    });
+    allTeachers = [...rosterById.values()];
     const committees = baseCommittees.map(c => ({ ...c, inv1: null, inv2: null }));
     const teacherMap = {};
     allTeachers.forEach(t => {
@@ -29,7 +58,7 @@ const AllocationEngine = {
     const isAfternoon = c => c.startMin >= 600;
     const activeDates = [...new Set(baseCommittees.map(c => c.date))].sort();
     const activeDateIndex = new Map(activeDates.map((date, index) => [date, index]));
-    const totalWorkHours = baseCommittees.reduce((sum, c) => sum + (Number(c.hours) || 0) * 2, 0);
+    const totalWorkHours = baseCommittees.reduce((sum, c) => sum + (Number(c.hours) || 0) * getRequiredMonitorCount(c), 0);
     const averageWorkHours = allTeachers.length ? totalWorkHours / allTeachers.length : 0;
     const hasSameDay = (tm, c) => tm.daysSet.has(c.date);
     const hasOverlap = (tm, c) => tm.slots.some(s => s.date === c.date && Math.max(s.startMin, c.startMin) < Math.min(s.endMin, c.endMin));
@@ -71,12 +100,46 @@ const AllocationEngine = {
           : `تعذر احترام التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}: أحد المراقبين المثبتين غير موجود في قائمة المعلمين.`
       };
     }
+
+    // Manual locks are immutable during optimization, but they must still obey
+    // the school-wide one-duty-per-day invariant. Reject conflicting locks before
+    // seeding the allocator so no later pass can inherit an impossible baseline.
+    const lockedTeacherByDate = new Map();
+    for (const committee of committees) {
+      const lock = state.lockedCommittees[committee.uid];
+      if (!lock) continue;
+      const lockedSlots = [
+        ['inv1', lock.inv1Id],
+        ['inv2', getRequiredMonitorCount(committee) === 2 ? lock.inv2Id : null]
+      ];
+      for (const [role, teacherId] of lockedSlots) {
+        if (!teacherId) continue;
+        const key = String(teacherId) + '|' + String(committee.date || '');
+        const previous = lockedTeacherByDate.get(key);
+        if (previous) {
+          const teacher = tById[teacherId];
+          return {
+            ok: false,
+            error: `تعارض تثبيت يدوي: المعلم ${teacher?.name || teacherId} مثبت في أكثر من لجنة يوم ${committee.date}. أزل أحد التثبيتين قبل إعادة التوزيع.`,
+            diagnostics: {
+              type: 'locked-same-day-duty',
+              teacherId: String(teacherId),
+              date: String(committee.date || ''),
+              committees: [previous, { uid: committee.uid, committeeNum: committee.committeeNum, role }]
+            }
+          };
+        }
+        lockedTeacherByDate.set(key, {
+          uid: committee.uid, committeeNum: committee.committeeNum, role
+        });
+      }
+    }
     committees.forEach(committee => {
       const lock = state.lockedCommittees[committee.uid];
       if (lock?.inv1Id) assignSlot(tById[lock.inv1Id], committee, 1);
-      if (lock?.inv2Id) assignSlot(tById[lock.inv2Id], committee, 2);
+      if (lock?.inv2Id && getRequiredMonitorCount(committee) === 2) assignSlot(tById[lock.inv2Id], committee, 2);
     });
-    const unlocked = committees.filter(c => !c.inv1 || !c.inv2);
+    const unlocked = committees.filter(c => !c.inv1 || (getRequiredMonitorCount(c) === 2 && !c.inv2));
     if (sortMode === 'hours_desc') {
       unlocked.sort((a, b) => b.hours - a.hours || a.date.localeCompare(b.date) || a.startMin - b.startMin || a.committeeNum - b.committeeNum);
     } else if (sortMode === 'date_asc') {
@@ -88,22 +151,25 @@ const AllocationEngine = {
     const hasKnownNationality = teacher => ['عماني', 'وافد'].includes(teacher?.nat) && teacher.nationalityNeedsReview !== true;
     // Eligibility rules do not change during one strategy run. Cache only the
     // static constraints; same-day occupancy remains dynamic as assignments are made.
+    const floorMonitorConflict = ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
     const baseEligibilityByTeacher = new Map();
     for (const teacher of allTeachers) {
       const byCommittee = new Map();
       for (const committee of committees) {
+        const requiredNationality = getRequiredMonitorNationality(committee);
         byCommittee.set(committee.uid,
-          teacherServesReleaseStage(teacher, committee.stageId || committee.grade) &&
-          !isCoreTeacherUnavailableOnDate(teacher, committee.date) &&
+          (!requiredNationality || (teacher.nat === requiredNationality && teacher.nationalityNeedsReview !== true)) &&
+          teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade) &&
+          !isCoreTeacherUnavailableOnDate(teacher, committee.date, committee) &&
           !ConstraintValidator.isExcused(teacher, committee.date) &&
           !ConstraintValidator.isSubjectConflict(teacher, committee) &&
           !ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap) &&
-          !isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date));
+          !floorMonitorConflict(teacher, committee));
       }
       baseEligibilityByTeacher.set(teacher.id, byCommittee);
     }
     // Reuse the immutable eligibility matrix in every fairness pass. Subject,
-    // stage, excuse, correction-release and pinned-standby rules do not change
+    // stage, excuse and correction-release eligibility rules do not change
     // during an allocation run; only same-day occupancy changes.
     const isBaseEligibleForCommittee = (teacher, c) =>
       baseEligibilityByTeacher.get(teacher.id)?.get(c.uid) === true;
@@ -130,23 +196,28 @@ const AllocationEngine = {
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
       !hasSameDay(teacherMap[teacher.id], c);
-    const pairMixScore = (teacher, partner) =>
-      hasKnownNationality(teacher) && hasKnownNationality(partner) && teacher.nat !== partner.nat ? 1 : 0;
-    const preservesPairMix = (oldTeacher, newTeacher, partner) =>
-      pairMixScore(newTeacher, partner) >= pairMixScore(oldTeacher, partner);
+    // Nationality is a pairing preference during initial assignment, not a hard
+    // constraint for fairness optimization. Workload and one-duty-per-day rules
+    // take precedence; the final repair pass restores mixed pairs when possible
+    // without worsening the workload spread.
     const diagnoseNoCandidate = (committee, excludeId = null) => {
       const staticEligible = allTeachers.filter(t => isBaseEligibleForCommittee(t, committee));
       const assignedToday = staticEligible.filter(t => hasSameDay(teacherMap[t.id], committee));
+      const requiredNationality = getRequiredMonitorNationality(committee);
       const counts = {
         roster: allTeachers.length,
+        requiredNationality: requiredNationality || null,
+        blockedByNationality: requiredNationality
+          ? allTeachers.filter(t => t.nat !== requiredNationality || t.nationalityNeedsReview === true).length
+          : 0,
         staticEligible: staticEligible.length,
         alreadyAssignedToday: assignedToday.length,
         freeAfterSameDayRule: staticEligible.length - assignedToday.length - Number(staticEligible.some(t => String(t.id) === String(excludeId))),
-        blockedByStage: allTeachers.filter(t => !teacherServesReleaseStage(t, committee.stageId || committee.grade)).length,
+        blockedByStage: allTeachers.filter(t => !teacherCanMonitorExamStage(t, committee.stageId || committee.grade)).length,
         blockedByOwnSubject: allTeachers.filter(t => ConstraintValidator.isSubjectConflict(t, committee)).length,
         blockedByCorrectionRelease: allTeachers.filter(t => ConstraintValidator.isGradingReleaseDay(t, committee.date, releaseMap)).length,
+        blockedByFloorMonitor: allTeachers.filter(t => floorMonitorConflict(t, committee)).length,
         blockedByExcuse: allTeachers.filter(t => ConstraintValidator.isExcused(t, committee.date)).length,
-        blockedByManualStandby: allTeachers.filter(t => isTeacherPinnedAsStandbyOnDate(t.id, committee.date)).length
       };
       return {
         committee: {
@@ -167,7 +238,6 @@ const AllocationEngine = {
       stageDemandCounts.set(stageKey, (stageDemandCounts.get(stageKey) || 0) + 1);
     });
 
-    const reservePulledByPeriod = new Map();
     function pickDeterministic(pool, c, excludeId, pairedTeacher = null) {
       const curDayIdx = (activeDateIndex.get(c.date) ?? -1);
       const aft = isAfternoon(c);
@@ -176,33 +246,6 @@ const AllocationEngine = {
       const eligibleCandidates = pool.filter(t => isEligibleForCommittee(t, c, excludeId));
       const ordinaryCandidates = eligibleCandidates.filter(t => !isExamCrossScienceFallbackCandidate(t, c));
       let candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;
-      const reserveCandidateIds = new Set();
-      // Emergency reserve draw: if no ordinary/cross-science candidate can fill
-      // this seat, draw at most two manually reserved staff from this period,
-      // and only when more than two reserves are pinned so two remain available.
-      if (!candidates.length) {
-        const periodKey = getExamPeriodKey(c);
-        const pinnedIds = [...new Set((state.standbyManualByPeriod?.[periodKey] || []).map(String))];
-        const alreadyPulled = reservePulledByPeriod.get(periodKey) || new Set();
-        const pullLimit = Math.min(2, Math.max(0, pinnedIds.length - 2));
-        if (alreadyPulled.size < pullLimit) {
-          const pinnedSet = new Set(pinnedIds);
-          const reserveCandidates = pool.filter(t =>
-            String(t.id) !== String(excludeId || '') &&
-            pinnedSet.has(String(t.id)) &&
-            !alreadyPulled.has(String(t.id)) &&
-            teacherServesReleaseStage(t, c.stageId || c.grade) &&
-            !isCoreTeacherUnavailableOnDate(t, c.date) &&
-            !ConstraintValidator.isExcused(t, c.date) &&
-            !ConstraintValidator.isSubjectConflict(t, c) &&
-            !ConstraintValidator.isGradingReleaseDay(t, c.date, releaseMap) &&
-            !hasSameDay(teacherMap[t.id], c)
-          );
-          const reserveOrdinary = reserveCandidates.filter(t => !isExamCrossScienceFallbackCandidate(t, c));
-          candidates = reserveOrdinary.length ? reserveOrdinary : reserveCandidates;
-          candidates.forEach(t => reserveCandidateIds.add(String(t.id)));
-        }
-      }
       if (!candidates.length) return null;
       const pairedNationality = hasKnownNationality(pairedTeacher) ? pairedTeacher.nat : null;
 
@@ -250,14 +293,7 @@ const AllocationEngine = {
         if (pairCountA !== pairCountB) return pairCountA - pairCountB;
         return a.id.localeCompare(b.id);
       });
-      const chosen = candidates[0];
-      if (chosen && reserveCandidateIds.has(String(chosen.id))) {
-        const periodKey = getExamPeriodKey(c);
-        const pulled = reservePulledByPeriod.get(periodKey) || new Set();
-        pulled.add(String(chosen.id));
-        reservePulledByPeriod.set(periodKey, pulled);
-      }
-      return chosen;
+      return candidates[0];
     }
 
     for (const c of unlocked) {
@@ -266,11 +302,10 @@ const AllocationEngine = {
         if (!t1) return { ok: false, error: `تعذر توفير مراقب أول للجنة ${c.committeeNum} (${c.subject}) يوم ${c.date}`, diagnostics: diagnoseNoCandidate(c, c.inv2?.id || null) };
         assignSlot(t1, c, 1);
       }
-      if (!c.inv2) {
+      if (getRequiredMonitorCount(c) === 2 && !c.inv2) {
         const t2 = pickDeterministic(allTeachers, c, c.inv1?.id || null, c.inv1 || null);
-        // A missing second monitor is a repairable vacancy, not a reason to
-        // discard the entire period allocation. Keep the first monitor and
-        // continue assigning every other committee.
+        // A missing configured second monitor is repairable and does not discard
+        // the remaining committees in this distribution pass.
         if (t2) assignSlot(t2, c, 2);
         else c.secondMonitorVacancy = {
           status: 'pending',
@@ -292,7 +327,8 @@ const AllocationEngine = {
     // give every retained teacher at least one real committee before repeating a teacher.
     // This keeps provisional records in the distribution too; final print still requires
     // their nationality and subject classification to be confirmed.
-    if (committees.length * 2 >= allTeachers.length) {
+    const totalRequiredSeats = committees.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0);
+    if (totalRequiredSeats >= allTeachers.length) {
       const unassigned = Object.values(teacherMap).filter(t => t.slots.length === 0)
         .sort((a, b) => a.id.localeCompare(b.id));
       for (const candidate of unassigned) {
@@ -305,6 +341,7 @@ const AllocationEngine = {
         for (const c of orderedCommittees) {
           if (!isEligibleForCommittee(candidateRecord, c)) continue;
           for (const role of [1, 2]) {
+            if (role === 2 && getRequiredMonitorCount(c) === 1) continue;
             const slotKey = role === 1 ? 'inv1' : 'inv2';
             const roleName = slotKey;
             if (isMonitorSeatPinned(c, roleName)) continue;
@@ -342,18 +379,17 @@ const AllocationEngine = {
 
       let improved = false;
       for (const cMax of maxT.slots) {
-        if (!cMax.inv1 || !cMax.inv2) continue;
+        if (!cMax.inv1) continue;
         const isInv1Max = cMax.inv1.id === maxT.id;
         const maxRole = isInv1Max ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cMax, maxRole)) continue;
-        if (!teacherServesReleaseStage(minT, cMax.stageId || cMax.grade) || isCoreTeacherUnavailableOnDate(minT, cMax.date) || ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(minT.id, cMax.date)) continue;
+        if (!teacherCanMonitorExamStage(minT, cMax.stageId || cMax.grade) || isCoreTeacherUnavailableOnDate(minT, cMax.date, cMax) || ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap) || floorMonitorConflict(minT, cMax)) continue;
         if (cMax.inv1.id === minT.id || cMax.inv2?.id === minT.id) continue;
         const otherPartner = isInv1Max ? cMax.inv2 : cMax.inv1;
 
         // Never remove a teacher's final monitoring assignment during a fairness transfer.
         // Retained teachers must remain represented in the final monitoring roster.
         if (maxT.slots.length > 1 && !hasSameDay(minT, cMax) &&
-            preservesPairMix(maxT, minT, otherPartner) &&
             (maxT.hours - minT.hours > cMax.hours - 0.01)) {
           maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
           minT.slots.push(cMax);
@@ -364,12 +400,12 @@ const AllocationEngine = {
         }
 
         for (const cMin of minT.slots) {
-          if (!cMin.inv1 || !cMin.inv2) continue;
+          if (!cMin.inv1) continue;
           const isInv1Min = cMin.inv1.id === minT.id;
           const minRole = isInv1Min ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cMin, minRole)) continue;
           if (cMax.hours <= cMin.hours) continue;
-          if (!teacherServesReleaseStage(maxT, cMin.stageId || cMin.grade) || isCoreTeacherUnavailableOnDate(maxT, cMin.date) || ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap) || isTeacherPinnedAsStandbyOnDate(maxT.id, cMin.date)) continue;
+          if (!teacherCanMonitorExamStage(maxT, cMin.stageId || cMin.grade) || isCoreTeacherUnavailableOnDate(maxT, cMin.date, cMin) || ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap) || floorMonitorConflict(maxT, cMin)) continue;
           if (cMin.inv1.id === maxT.id || cMin.inv2?.id === maxT.id) continue;
           const otherForMax = isInv1Max ? cMax.inv2 : cMax.inv1;
           const otherForMin = isInv1Min ? cMin.inv2 : cMin.inv1;
@@ -377,12 +413,6 @@ const AllocationEngine = {
           const maxFreeForMin = !maxT.slots.some(s => s.uid !== cMax.uid && s.date === cMin.date);
           const minFreeForMax = !minT.slots.some(s => s.uid !== cMin.uid && s.date === cMax.date);
           if (!maxFreeForMin || !minFreeForMax) continue;
-          // Preserve the nationality quality of each committee independently.
-          // Comparing only the aggregate score can silently turn one mixed
-          // committee into a same-nationality pair while improving another.
-          if (pairMixScore(minT, otherForMax) < pairMixScore(maxT, otherForMax) ||
-              pairMixScore(maxT, otherForMin) < pairMixScore(minT, otherForMin)) continue;
-
           if (Math.abs((maxT.hours - cMax.hours + cMin.hours) - (minT.hours - cMin.hours + cMax.hours)) < Math.abs(maxT.hours - minT.hours)) {
             maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
             minT.slots = minT.slots.filter(s => s.uid !== cMin.uid);
@@ -408,7 +438,7 @@ const AllocationEngine = {
       if (lateT.maxDayIdx - earlyT.maxDayIdx <= 1) break;
       let swapped = false;
       for (const cLate of lateT.slots) {
-        if (!cLate.inv1 || !cLate.inv2) continue;
+        if (!cLate.inv1) continue;
         const lateIsInv1 = cLate.inv1.id === lateT.id;
         const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cLate, lateRole)) continue;
@@ -416,7 +446,7 @@ const AllocationEngine = {
         if (!isBaseEligibleForCommittee(earlyT, cLate)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2?.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
-          if (!cEarly.inv1 || !cEarly.inv2) continue;
+          if (!cEarly.inv1) continue;
           const earlyIsInv1 = cEarly.inv1.id === earlyT.id;
           const earlyRole = earlyIsInv1 ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
@@ -429,11 +459,6 @@ const AllocationEngine = {
           const otherForEarly = isInv1Early ? cEarly.inv2 : cEarly.inv1;
           if (earlyT.slots.some(x => x.uid !== cEarly.uid && x.date === cLate.date)) continue;
           if (lateT.slots.some(x => x.uid !== cLate.uid && x.date === cEarly.date)) continue;
-          // A day-spread swap may not degrade either affected committee's
-          // mixed-nationality pairing, even when the aggregate score is equal.
-          if (pairMixScore(earlyT, otherForLate) < pairMixScore(lateT, otherForLate) ||
-              pairMixScore(lateT, otherForEarly) < pairMixScore(earlyT, otherForEarly)) continue;
-
           earlyT.slots = earlyT.slots.filter(x => x.uid !== cEarly.uid);
           lateT.slots = lateT.slots.filter(x => x.uid !== cLate.uid);
           earlyT.slots.push(cLate); lateT.slots.push(cEarly);
@@ -451,26 +476,7 @@ const AllocationEngine = {
     // This searches balanced pairwise assignment exchanges beyond the current max/min
     // teacher extremes. Candidate moves must not worsen hour, afternoon, unique-day,
     // or day-span spread, and are checked against manual locks, temporal freezes,
-    // subject rules, excuses, correction releases, and per-period standby eligibility.
-    const exchangeStats = Object.values(teacherMap);
     const exchangeTeacherRecords = Object.fromEntries(allTeachers.map(t => [t.id, t]));
-    const standbyEligibleByPeriod = new Map();
-    const standbyCountByPeriod = new Map();
-    const standbyGroupsForExchange = getStandbyPeriodGroups(committees);
-    for (const group of standbyGroupsForExchange) {
-      const assignedIds = new Set(committees.filter(c => c.date === group.date)
-        .flatMap(c => [c.inv1?.id, c.inv2?.id]).filter(Boolean));
-      const pinnedInThisPeriod = new Set((state.standbyManualByPeriod?.[group.key] || []).map(String));
-      const eligibleIds = new Set(exchangeStats.filter(t =>
-        !ConstraintValidator.isExcused(t, group.date) &&
-        !isCoreTeacherUnavailableOnDate(t, group.date) &&
-        !ConstraintValidator.isGradingReleaseDay(t, group.date, releaseMap) &&
-        group.stageIds.some(stageId => teacherServesReleaseStage(t, stageId)) &&
-        (!isTeacherPinnedAsStandbyOnDate(t.id, group.date) || pinnedInThisPeriod.has(String(t.id)))
-      ).map(t => t.id));
-      standbyEligibleByPeriod.set(group.key, eligibleIds);
-      standbyCountByPeriod.set(group.key, [...eligibleIds].filter(id => !assignedIds.has(id)).length);
-    }
 
     const countValues = values => {
       const counts = new Map();
@@ -527,11 +533,11 @@ const AllocationEngine = {
           const highT = list[j];
           if (highT.hours < lowT.hours + 0.01) continue;
           for (const cLow of lowT.slots) {
-            if (!cLow.inv1 || !cLow.inv2) continue;
+            if (!cLow.inv1) continue;
             const lowRole = cLow.inv1?.id === lowT.id ? 'inv1' : (cLow.inv2?.id === lowT.id ? 'inv2' : null);
             if (!lowRole || isMonitorSeatPinned(cLow, lowRole)) continue;
             for (const cHigh of highT.slots) {
-              if (!cHigh.inv1 || !cHigh.inv2) continue;
+              if (!cHigh.inv1) continue;
               exchangeEvaluations++;
               if (cLow.uid === cHigh.uid) continue;
               const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
@@ -543,12 +549,6 @@ const AllocationEngine = {
                   !isBaseEligibleForCommittee(lowT, cHigh)) continue;
               const otherForLow = lowRole === 'inv1' ? cLow.inv2 : cLow.inv1;
               const otherForHigh = highRole === 'inv1' ? cHigh.inv2 : cHigh.inv1;
-              // Keep each committee's nationality mix intact during 2-Opt.
-              // An aggregate-only comparison can trade away a mixed pair in one
-              // committee for another and leave avoidable same-nationality pairs.
-              if (pairMixScore(highT, otherForLow) < pairMixScore(lowT, otherForLow) ||
-                  pairMixScore(lowT, otherForHigh) < pairMixScore(highT, otherForHigh)) continue;
-
               const nextLowHours = lowT.hours - cLow.hours + cHigh.hours;
               const nextHighHours = highT.hours - cHigh.hours + cLow.hours;
               const hourDelta = nextLowHours * nextLowHours + nextHighHours * nextHighHours -
@@ -592,29 +592,8 @@ const AllocationEngine = {
                   (nextDayCountSpread > 1 && nextDayCountSpread >= currentDayCountSpread) ||
                   nextDayEndSpread > currentDayEndSpread) continue;
 
-              const nextStandbyCounts = [];
-              let preservesStandby = true;
-              if (cLow.date !== cHigh.date) {
-                for (const group of standbyGroupsForExchange) {
-                  if (group.date !== cLow.date && group.date !== cHigh.date) continue;
-                  const eligibleIds = standbyEligibleByPeriod.get(group.key);
-                  const currentCount = standbyCountByPeriod.get(group.key);
-                  const delta = group.date === cLow.date
-                    ? Number(eligibleIds.has(lowT.id)) - Number(eligibleIds.has(highT.id))
-                    : Number(eligibleIds.has(highT.id)) - Number(eligibleIds.has(lowT.id));
-                  const nextCount = currentCount + delta;
-                  // Preserve two eligible reserves where two are available.
-                  // If fewer exist, preserve the actual available count and keep
-                  // a numeric shortage as a warning rather than blocking allocation.
-                  const minimumStandbyToPreserve = Math.min(2, Number(currentCount) || 0);
-                  if (nextCount < minimumStandbyToPreserve) { preservesStandby = false; break; }
-                  nextStandbyCounts.push([group.key, nextCount]);
-                }
-              }
-              if (!preservesStandby) continue;
-
               bestExchange = {
-                lowT, highT, cLow, cHigh, lowRole, highRole, nextStandbyCounts
+                lowT, highT, cLow, cHigh, lowRole, highRole
               };
               bestDelta = combinedDelta;
             }
@@ -627,7 +606,7 @@ const AllocationEngine = {
       lastAcceptedExchangeType = bestExchange.cLow.date === bestExchange.cHigh.date
         ? 'تبادل تكليفين بين لجنتين في اليوم نفسه'
         : 'تبادل تكليفين بين يومين مختلفين';
-      const { lowT, highT, cLow, cHigh, lowRole, highRole, nextStandbyCounts } = bestExchange;
+      const { lowT, highT, cLow, cHigh, lowRole, highRole } = bestExchange;
       const lowRecord = exchangeTeacherRecords[lowT.id];
       const highRecord = exchangeTeacherRecords[highT.id];
       if (lowRole === 'inv1') cLow.inv1 = { ...highRecord };
@@ -642,13 +621,12 @@ const AllocationEngine = {
       recomputeOne(lowT.id);
       recomputeOne(highT.id);
 
-      (nextStandbyCounts || []).forEach(([key, count]) => standbyCountByPeriod.set(key, count));
     }
 
     // Final nationality repair: fairness swaps above may leave a same-nationality
     // pair even when an eligible opposite-nationality teacher exists. Repair each
-    // unlocked seat independently, without weakening subject, date, stage, reserve,
-    // manual-pin, or retained-roster constraints.
+    // unlocked seat independently without weakening subject, date, stage, excuse,
+    // release, or retained-roster constraints.
     let nationalityRepairCount = 0;
     for (const c of committees) {
       if (state.lockedCommittees?.[c.uid]) continue;
@@ -670,8 +648,7 @@ const AllocationEngine = {
           if (candidate.id === current.id || candidate.id === partner.id ||
               !hasKnownNationality(candidate) || candidate.nat === partner.nat ||
               !isBaseEligibleForCommittee(candidate, c) ||
-              hasSameDay(teacherMap[candidate.id], c) ||
-              isTeacherPinnedAsStandbyOnDate(candidate.id, c.date)) return false;
+              hasSameDay(teacherMap[candidate.id], c)) return false;
           const candidateStats = teacherMap[candidate.id];
           if (!candidateStats) return false;
           // Nationality repair must never worsen the workload spread. Moving a
@@ -718,23 +695,10 @@ const AllocationEngine = {
     // the retained roster, every retained teacher must still have a real assignment.
     // This independently catches regressions in any later fairness/day-spread pass.
     const unassignedRetainedTeachers = Object.values(teacherMap).filter(t => t.slots.length === 0);
-    if (committees.length * 2 >= allTeachers.length && unassignedRetainedTeachers.length) {
+    if (totalRequiredSeats >= allTeachers.length && unassignedRetainedTeachers.length) {
       return {
         ok: false,
         error: `تعذر اعتماد التوزيع: ${unassignedRetainedTeachers.length} معلم من القائمة بلا تكليف رغم كفاية خانات المراقبة.`
-      };
-    }
-
-    // Independently build the per-period standby plan. Keep at least two reserves
-    // per period where staffing allows, with no teacher repeated on the same date.
-    const standbyPlan = buildStandbyPlan(committees, Object.values(teacherMap), releaseMap);
-    if (!standbyPlan.acceptable) {
-      const shortage = standbyPlan.shortages[0];
-      return {
-        ok: false,
-        error: shortage
-          ? `يوجد تعارض في تعيين الاحتياط يوم ${shortage.date} (${shortage.label}): ${(shortage.issues || []).join('؛ ') || 'تعذر اعتماد تثبيت يدوي للاحتياط'}`
-          : 'تعذر التحقق من سلامة تعيينات الاحتياط المثبتة.'
       };
     }
 
@@ -748,8 +712,8 @@ const AllocationEngine = {
       exchangeIterations,
       exchangeEvaluations,
       lastAcceptedExchangeType,
-      acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، ويحافظ على احتياطيين إذا كانا متاحين أصلاً، ويقبل فرق يوم مراقبة واحداً عند تعذر المساواة؛ ونقص العدد المستهدف يبقى تنبيهاً.'
+      acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، وويقبل فرق يوم مراقبة واحداً عند تعذر المساواة؛ ونقص العدد المستهدف يبقى تنبيهاً.'
     };
-    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, standbyPlan, teacherStats: Object.values(teacherMap) };
+    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, teacherStats: Object.values(teacherMap) };
   }
 };

@@ -179,7 +179,7 @@ function renderCommandTimeline(committees) {
   axisRoot.dataset.timelineEnd = String(timelineEnd);
 
   const stages = Array.isArray(state.examStages) ? state.examStages : [];
-  const stageColors = { grade9: '#0D9488', grade10: '#2563EB', grade11: '#7C3AED', grade12: '#1D4ED8' };
+  const stageColors = { grade9: '#1D4ED8', grade10: '#047857', grade11: '#B45309', grade12: '#0B192C' };
   let slotSequence = 0;
   const stageRows = stages.map(stage => {
     const stageRecords = selectedRecords.filter(item =>
@@ -273,6 +273,7 @@ function renderCommandPriorityQueue(committees) {
     const inv1 = assignment?.inv1 || null;
     const inv2 = assignment?.inv2 || null;
     const assignedCount = Number(!!inv1) + Number(!!inv2);
+    const requiredCount = getRequiredMonitorCount(committee);
     const duplicateObserver = !!(inv1 && inv2 && inv1.id === inv2.id);
     const label = String(committee.committeeLabel || ('لجنة ' + committee.committeeNum));
     const hasViolation = violations.some(message => String(message || '').includes(label));
@@ -289,9 +290,11 @@ function renderCommandPriorityQueue(committees) {
       stateKey = 'blocked';
       stateLabel = duplicateObserver ? 'تكرار مراقب في اللجنة' : 'مخالفة تمنع الاعتماد';
       priority = 1;
-    } else if (assignedCount < 2) {
+    } else if (assignedCount < requiredCount) {
       stateKey = 'missing';
-      stateLabel = assignedCount === 0 ? 'مقعدا المراقبة شاغران' : 'مقعد مراقبة شاغر';
+      stateLabel = assignedCount === 0
+        ? (requiredCount === 1 ? 'مقعد المراقبة شاغر' : 'مقعدا المراقبة شاغران')
+        : 'مقعد مراقبة شاغر';
       priority = 2;
     } else if (needsReview) {
       stateKey = 'review';
@@ -308,6 +311,7 @@ function renderCommandPriorityQueue(committees) {
       committee,
       assignment,
       assignedCount,
+      requiredCount,
       duplicateObserver,
       stateKey,
       stateLabel,
@@ -337,7 +341,7 @@ function renderCommandPriorityQueue(committees) {
   root.innerHTML = visibleRows.map(row => {
     const committee = row.committee;
     const actionLabel = row.assignment ? 'فتح تفاصيل اللجنة' : 'فتح المرحلة';
-    const seatText = row.assignedCount + ' من 2 مراقبين';
+    const seatText = row.assignedCount + ' من ' + row.requiredCount + ' مراقبين';
     const subject = String(committee.subject || 'المادة غير محددة');
     const stageLabel = String(committee.grade || committee.stageId || 'مرحلة غير محددة');
     const dateLabel = commandTimelineDateLabel(committee.date);
@@ -378,7 +382,12 @@ function renderDashboard() {
   const totalT = state.teachers.omani.length + state.teachers.expat.length;
   const { peak, peakDate } = computePeakConcurrent(committees);
   const dailyRequirement = computeDailyStaffRequirement(committees);
-  const assigned = (state.assignments || []).filter(c => c.inv1 && c.inv2).length;
+  const assigned = committees.filter(committee => {
+    const required = getRequiredMonitorCount(committee);
+    if (!committee.inv1) return false;
+    if (required === 1) return !committee.inv2;
+    return !!committee.inv2 && String(committee.inv1.id) !== String(committee.inv2.id);
+  }).length;
   const pct = committees.length ? Math.round((assigned / committees.length) * 100) : 0;
 
   setCommandKpiNumber('cmd-kpi-teachers', totalT);
@@ -393,9 +402,10 @@ function renderDashboard() {
   renderCommandPriorityQueue(committees);
 
   if (state.assignments && !state.distributionDirty) {
-    const avgFair = Math.round((state.fairnessMetrics.hoursPct + state.fairnessMetrics.daysPct + state.fairnessMetrics.afternoonPct) / 3);
+    const combinedFairness = state.fairnessMetrics;
+    const avgFair = Math.round((combinedFairness.hoursPct + combinedFairness.daysPct + combinedFairness.afternoonPct) / 3);
     setCommandKpiNumber('cmd-kpi-fairness', avgFair, '%');
-    setCommandKpiNumber('cmd-kpi-safety', state.fairnessMetrics.safetyPct, '%');
+    setCommandKpiNumber('cmd-kpi-safety', combinedFairness.safetyPct, '%');
     document.getElementById('cmd-kpi-version').textContent = `إصدار #${state.distributionVersion}`;
   } else {
     document.getElementById('cmd-kpi-fairness').textContent = '—';
@@ -408,17 +418,14 @@ function renderDashboard() {
   if (state.isDemoMode) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: '⚠️ النظام يعمل حالياً ببيانات تجريبية — أدخل أسماء المعلمين الفعليين قبل الطباعة الرسمية.' });
   if (state.distributionDirty) alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: '🔄 تم تعديل البيانات؛ اضغط «توزيع المراقبة» لتحديث النتائج.' });
   const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>
-    Number(item.committeeCount || 0) * 2
+    Number(item.minimumTeachers ?? item.requiredSeats ?? 0)
   ));
   if (totalT < minimumDailyMonitorStaff) {
     const peakInfo = dailyRequirement.details.find(item =>
-      Number(item.committeeCount || 0) * 2 === minimumDailyMonitorStaff
+      Number(item.minimumTeachers ?? item.requiredSeats ?? 0) === minimumDailyMonitorStaff
     );
     alerts.push({ cls: 'bg-rose-500/25 border-rose-400/50 text-rose-100', text: `❗ عدد المعلمين (${totalT}) لا يكفي لتغطية مقاعد مراقبي اللجان يوم ${peakInfo?.date || dailyRequirement.peakDate}: المطلوب ${minimumDailyMonitorStaff} مراقباً.` });
   }
-  Object.values(state.standbyByPeriod || {}).forEach(period => {
-    if (period.teachers.length < period.required) alerts.push({ cls: 'bg-amber-500/20 border-amber-400/40 text-amber-100', text: `🛡️ احتياط ${period.date} — ${period.label}: ${period.teachers.length}/${period.required} فقط` });
-  });
   if (alerts.length === 0) alerts.push({ cls: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-100', text: '✅ جميع المؤشرات سليمة وجاهزة للاعتماد والطباعة.' });
   document.getElementById('cmd-alerts-count').textContent = `${alerts.length} حالة`;
   document.getElementById('cmd-alerts-list').innerHTML = alerts.map(a => `<span class="border px-3 py-1 rounded-xl font-bold ${a.cls}">${SecurityUtils.escapeHtml(a.text)}</span>`).join('');

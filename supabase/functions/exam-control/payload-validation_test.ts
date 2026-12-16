@@ -19,7 +19,7 @@ type ExamPayloadFixture = {
 
 function basePayload(): ExamPayloadFixture {
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     examSchedule: [],
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1] },
@@ -32,8 +32,57 @@ function basePayload(): ExamPayloadFixture {
   };
 }
 
-Deno.test("accepts the intentionally unconfigured Grade 12 stage", () => {
-  assert(validExamPayload(basePayload()), "A zero-section Grade 12 stage must be accepted before school configuration.");
+Deno.test("accepts schema v7 and the intentionally unconfigured Grade 12 stage", () => {
+  assert(validExamPayload(basePayload()), "A schema v7 zero-section Grade 12 stage must be accepted before school configuration.");
+});
+
+Deno.test("accepts valid per-stage and per-date monitor seat policies", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade10|2026/12/21": 2,
+    "grade11|2026/12/22": 1,
+  };
+  assert(validExamPayload(payload), "Only explicit one-or-two seat decisions for valid dates should be accepted.");
+});
+
+Deno.test("accepts and rejects per-date nationality preferences using the actual two school categories", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.monitorNationalityByStageDate = {
+    "grade9|2026/12/20": "عماني",
+    "grade12|2026/12/21": "وافد",
+  };
+  assert(validExamPayload(payload), "Confirmed Omani and expatriate preferences must be accepted for valid stage dates.");
+  payload.monitorNationalityByStageDate = { "grade9|2026/12/20": "غير محدد" };
+  assert(!validExamPayload(payload), "Unknown or invented nationality categories must be rejected.");
+  payload.monitorNationalityByStageDate = { "grade9|2026/02/31": "عماني" };
+  assert(!validExamPayload(payload), "Nationality preferences must use real calendar dates.");
+});
+
+Deno.test("rejects invalid monitor seat counts and malformed dates", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.monitorCountByStageDate = { "grade9|2026/12/20": 3 };
+  assert(!validExamPayload(payload), "A committee may require one or two monitors only.");
+  payload.monitorCountByStageDate = { "grade9|2026/02/31": 1 };
+  assert(!validExamPayload(payload), "Seat policies must use real calendar dates.");
+  payload.monitorCountByStageDate = { "grade9|2026/12/20": "1" };
+  assert(!validExamPayload(payload), "Seat counts must be numeric values, not numeric strings.");
+});
+
+Deno.test("rejects malformed seat policy keys and oversized maps", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.monitorCountByStageDate = { "grade 9|2026/12/20": 1 };
+  assert(!validExamPayload(payload), "Stage identifiers must use the stable key format.");
+  payload.monitorCountByStageDate = Object.fromEntries(
+    Array.from({ length: 2501 }, (_, index) => ["grade9|2026/12/" + String(index + 1).padStart(2, "0"), 1])
+  );
+  assert(!validExamPayload(payload), "Seat policy maps must remain bounded.");
+});
+
+Deno.test("rejects v6 writes while the client retains the v6 read and migration path", () => {
+  const payload = basePayload();
+  payload.schemaVersion = 6;
+  assert(!validExamPayload(payload), "New cloud writes must use schema v7; v6 compatibility is read-only.");
 });
 
 Deno.test("rejects zero sections for every stage except Grade 12", () => {
@@ -123,4 +172,154 @@ Deno.test("rejects extra fields in explicit no-release decisions", () => {
     '["grade9","math-exam","الرياضيات","math"]': { status: "none", date: "2026/12/21" },
   };
   assert(!validExamPayload(payload), "A no-release choice must not carry a hidden date.");
+});
+
+
+Deno.test("accepts independent floor-monitor assignments for registered teachers and scheduled periods", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.teachers.omani = [{ id: "floor-teacher-1", name: "مراقب الدور" }];
+  payload.examSchedule = [{
+    id: "g9-floor-duty-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    subject: "الرياضيات",
+    date: "2026/12/20",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+  }];
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: "floor-teacher-1",
+  }];
+  assert(validExamPayload(payload), "A floor-monitor assignment must be stored separately when it references a teacher in the directory.");
+});
+
+Deno.test("preserves floor-monitor records whose teacher is no longer in the directory", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.teachers.omani = [{ id: "current-floor-teacher", name: "مراقب دور حالي" }];
+  payload.examSchedule = [{
+    id: "g9-floor-dangling-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    subject: "الرياضيات",
+    date: "2026/12/20",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+  }];
+  payload.floorMonitorAssignments = [
+    { date: "2026/12/20", periodId: "1", teacherId: "deleted-directory-teacher" },
+    { date: "2026/12/20", periodId: "1", teacherId: "current-floor-teacher" },
+  ];
+  assert(validExamPayload(payload), "A dangling teacher reference must be retained for review and must not block a current teacher's active floor duty.");
+});
+
+Deno.test("accepts floor-monitor assignments for automatically keyed periods derived from exam start time", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.teachers.omani = [{ id: "floor-auto-period-teacher", name: "مراقب فترة تلقائية" }];
+  payload.examSchedule = [{
+    id: "g9-floor-auto-period-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    subject: "الرياضيات",
+    date: "2026/12/20",
+    periodId: "",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+  }];
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "start-480",
+    teacherId: "floor-auto-period-teacher",
+  }];
+  assert(validExamPayload(payload), "The payload validator must use the same start-derived period key as the Exam Control scheduler.");
+});
+
+Deno.test("rejects invalid floor-monitor teachers, dates, periods and duplicate assignments", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.teachers.expat = [{ id: "floor-teacher-1", name: "مراقب الدور" }];
+  payload.examSchedule = [{
+    id: "g9-floor-duty-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    subject: "الرياضيات",
+    date: "2026/12/20",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+  }];
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: "unknown-teacher",
+  }];
+  assert(validExamPayload(payload), "A structurally valid reference to a removed directory teacher must remain available for manager review.");
+
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "1",
+    teacherId: " ",
+  }];
+  assert(!validExamPayload(payload), "A floor-monitor assignment must contain a non-empty teacher reference.");
+
+  payload.floorMonitorAssignments = [{
+    date: "2026/02/31",
+    periodId: "1",
+    teacherId: "floor-teacher-1",
+  }];
+  assert(!validExamPayload(payload), "A floor-monitor assignment must use a real calendar date.");
+
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "99",
+    teacherId: "floor-teacher-1",
+  }];
+  assert(validExamPayload(payload), "A structurally valid floor-monitor record for a deleted period must be preserved for manager review.");
+
+  payload.examSchedule.push({
+    id: "g10-floor-duty-exam",
+    stageId: "grade10",
+    grade: "عاشر",
+    subject: "اللغة العربية",
+    date: "2026/12/20",
+    periodId: "2",
+    start: "10:30",
+    end: "12:00",
+    startMin: 630,
+    endMin: 720,
+  });
+  payload.floorMonitorAssignments = [
+    { date: "2026/12/20", periodId: "99", teacherId: "floor-teacher-1" },
+    { date: "2026/12/20", periodId: "2", teacherId: "floor-teacher-1" },
+  ];
+  assert(validExamPayload(payload), "An orphaned record must not block one active floor-monitor duty on the same date.");
+
+  payload.floorMonitorAssignments = [
+    { date: "2026/12/20", periodId: "1", teacherId: "floor-teacher-1" },
+    { date: "2026/12/20", periodId: "2", teacherId: "floor-teacher-1" },
+  ];
+  assert(!validExamPayload(payload), "A teacher must not receive two active floor-monitor duties on one day, even in different periods.");
+
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: " ",
+    teacherId: "floor-teacher-1",
+  }];
+  assert(!validExamPayload(payload), "A floor-monitor assignment must identify a period.");
+
+  payload.floorMonitorAssignments = [
+    { date: "2026/12/20", periodId: "1", teacherId: "floor-teacher-1" },
+    { date: "2026/12/20", periodId: "1", teacherId: "floor-teacher-1" },
+  ];
+  assert(!validExamPayload(payload), "The same teacher must not be duplicated for the same floor-monitor period.");
 });

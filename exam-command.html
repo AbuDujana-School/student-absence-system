@@ -10,7 +10,7 @@
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
   </style>
-    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261214-timeline-committee-count-1" />
+    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261216-grade12-palette-2" />
 
   
 
@@ -211,12 +211,13 @@
     <div class="glass-light rounded-3xl max-w-md w-full p-5 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
-          <h3 class="font-black text-slate-900 text-base">أيام الاستثناء / الأعذار</h3>
+          <h3 class="font-black text-slate-900 text-base">استثناء المعلم من المراقبة في أيام محددة</h3>
           <p id="modal-excuse-teacher-name" class="text-xs font-bold text-teal-700"></p>
+          <p class="text-[11px] text-slate-600">في التعديل الفردي، تستبدل الاختيارات قائمة أيام المعلم ويمكن إزالة الأيام السابقة. في الاستثناء الجماعي، تُضاف الأيام المختارة إلى استثناءات المعلمين المحددين مع الحفاظ على استثناءاتهم السابقة. بقية المعلمين يظلون مؤهلين، ولا يُسجل إلا تاريخ اختبار فعلي من الجدول.</p>
         </div>
         <button id="btn-close-excuse" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer">إغلاق</button>
       </div>
-      <p class="text-xs text-slate-600">اختر الأيام التي يُعفى فيها المعلم من المراقبة والاحتياط (سيتم تمييز التوزيع لإعادة الاحتساب تلقائياً):</p>
+      <p class="text-xs text-slate-600">اختر الأيام التي يُعفى فيها المعلم من المراقبة (سيتم تمييز التوزيع لإعادة الاحتساب تلقائياً):</p>
       <div id="modal-excuse-days" class="grid grid-cols-2 gap-2"></div>
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
         <button id="btn-clear-excuse" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">مسح الكل</button>
@@ -291,7 +292,7 @@
             <div id="modal-comm-inv1-reason" class="mt-1 max-w-[23rem] text-[10px] leading-5 text-emerald-800"></div>
           </div>
           <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
-            <button data-comm-pick="1" class="bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">🛡️ استبدال باحتياط الفترة</button>
+            <button data-comm-pick="1" class="bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">استبدال بمراقب مؤهل</button>
             <button data-day-exchange-pick="1" class="bg-sky-700 hover:bg-sky-800 text-white px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer">⇄ تبادل يوم آخر</button>
           </div>
         </div>
@@ -304,7 +305,7 @@
             <div id="modal-comm-inv2-reason" class="mt-1 max-w-[23rem] text-[10px] leading-5 text-sky-800"></div>
           </div>
           <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
-            <button data-comm-pick="2" class="bg-white hover:bg-sky-100 border border-sky-300 text-sky-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">🛡️ استبدال باحتياط الفترة</button>
+            <button data-comm-pick="2" class="bg-white hover:bg-sky-100 border border-sky-300 text-sky-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">استبدال بمراقب مؤهل</button>
             <button data-day-exchange-pick="2" class="bg-sky-700 hover:bg-sky-800 text-white px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer">⇄ تبادل يوم آخر</button>
           </div>
         </div>
@@ -317,13 +318,13 @@
     <div class="glass-light rounded-3xl max-w-lg w-full p-5 space-y-3">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
-          <h3 class="font-black text-slate-900 text-base">استبدال المراقب باحتياط الفترة</h3>
+          <h3 class="font-black text-slate-900 text-base">استبدال المراقب</h3>
           <p id="modal-swap-info" class="text-xs font-bold text-teal-700"></p>
         </div>
         <button id="btn-close-swap" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer">إغلاق</button>
       </div>
-      <p class="text-[11px] text-slate-600">يعرض النظام معلمي الاحتياط المخصصين لهذه الفترة فقط. عند الاستبدال يُنقل المراقب السابق إلى الاحتياط ويُحفظ التبديل، بعد التحقق من التخصص والتصحيح وعدم تكرار التكليف.</p>
-      <input id="modal-swap-search" type="text" placeholder="ابحث عن معلم الاحتياط..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-teal-600" />
+      <p class="text-[11px] text-slate-600">اختر معلماً بديلاً من دليل المدرسة. يتحقق النظام من التخصص والتصحيح والأعذار وتعارض التكليفات قبل الحفظ.</p>
+      <input id="modal-swap-search" type="text" placeholder="ابحث عن معلم بديل..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-teal-600" />
       <div id="modal-swap-list" class="max-h-72 overflow-y-auto custom-scroll divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white"></div>
     </div>
   </div>
@@ -337,7 +338,7 @@
         </div>
         <button id="btn-close-duty-exchange" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold">إغلاق</button>
       </div>
-      <p class="text-[11px] text-slate-600 leading-5">اختر تكليف معلم في يوم آخر لتبادل الموقعين بين المعلمين. سيعيد النظام فحص اليومين والتخصص وأيام التصحيح والاعتذارات والاحتياط قبل الحفظ.</p>
+      <p class="text-[11px] text-slate-600 leading-5">اختر تكليف معلم في يوم آخر لتبادل الموقعين بين المعلمين. سيعيد النظام فحص اليومين والتخصص وأيام التصحيح والاعتذارات وتعارض التكليفات قبل الحفظ.</p>
       <input id="modal-duty-exchange-search" type="search" placeholder="ابحث باسم المعلم أو المادة أو التاريخ..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white" />
       <div id="modal-duty-exchange-list" class="min-h-0 flex-1 max-h-[55vh] overflow-y-auto custom-scroll divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white"></div>
     </div>
@@ -494,7 +495,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <article class="glass-panel rounded-2xl border border-amber-300/35 p-5 space-y-3">
           <h3 class="font-black text-amber-100 text-sm">تصفير جدول الاختبارات</h3>
-          <p class="text-xs leading-6 text-slate-300">يفرغ جدول المراحل والاختبارات وتكليفات اللجان والأقفال والاحتياط المرتبط بها. تبقى قائمة المراقبين وتعريفات المراحل ودليل معلمي المدرسة كما هي.</p>
+          <p class="text-xs leading-6 text-slate-300">يفرغ جدول المراحل والاختبارات وتكليفات اللجان والأقفال المرتبطة بها. تبقى قائمة المراقبين وتعريفات المراحل ودليل معلمي المدرسة كما هي.</p>
           <button id="btn-exam-reset-schedule" type="button" class="w-full rounded-xl bg-amber-700 hover:bg-amber-800 px-4 py-3 text-xs font-black text-white">تصفير جدول الاختبارات لجميع الصفوف</button>
         </article>
         <article class="glass-panel rounded-2xl border border-rose-300/35 p-5 space-y-3">
@@ -868,10 +869,10 @@
           <select id="t-filter-subject" aria-label="فرز حسب التخصص" title="فرز حسب التخصص" class="teacher-filter-control">
             <option value="all">كل التخصصات</option>
           </select>
-          <select id="t-filter-excuse" aria-label="فرز حسب أيام الاعتذار" title="فرز حسب أيام الاعتذار" class="teacher-filter-control">
-            <option value="all">كل أيام الاعتذار</option>
-            <option value="has">لديهم أيام اعتذار</option>
-            <option value="none">بدون أيام اعتذار</option>
+          <select id="t-filter-excuse" aria-label="فرز حسب أيام الاستثناء من المراقبة" title="فرز حسب أيام الاستثناء من المراقبة" class="teacher-filter-control">
+            <option value="all">كل أيام الاستثناء</option>
+            <option value="has">لديهم أيام استثناء</option>
+            <option value="none">بدون استثناءات</option>
           </select>
           <input id="t-filter-search" type="text" placeholder="ابحث باسم المعلم..." aria-label="البحث باسم المعلم" class="teacher-filter-control teacher-filter-search" />
           <div class="flex-1"></div>
@@ -887,6 +888,7 @@
           <button id="btn-apply-bulk-subject" class="bg-teal-700 hover:bg-teal-800 text-white px-4 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer">تطبيق المادة على المحددين</button>
           <button id="btn-apply-bulk-omani" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">تحويل لعماني</button>
           <button id="btn-apply-bulk-expat" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">تحويل لوافد</button>
+          <button id="btn-bulk-exclude-monitoring" class="bg-rose-700 hover:bg-rose-800 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">استثناء المحددين من المراقبة</button>
           <button id="btn-delete-selected-teachers" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer mr-auto">🗑️ حذف المحددين</button>
         </div>
 
@@ -921,6 +923,7 @@
       </div>
 
       <div id="results-content" class="hidden space-y-5">
+        <p id="results-scope-note" class="rounded-xl border border-teal-200/20 bg-teal-500/5 px-3 py-2 text-xs text-slate-200">مؤشر الساعات وأعلى/أقل نصاب يجمع تكليفات المراحل كلها. أيام المراقبة تُحسب كتاريخ فريد، ويُعاد إسناد مقعد أساسي إلى بديل قبل تكليف المعلم بالثاني عشر حتى لا يزيد يومه أو ساعاته.</p>
         <section id="results-fairness-actionbar" class="exam-results-actionbar" aria-label="مؤشر فجوة العدالة">
           <div><span>فجوة الساعات</span><strong id="results-gap-hours">—</strong></div>
           <div><span>فجوة الأيام</span><strong id="results-gap-days">—</strong></div>
@@ -984,13 +987,12 @@
 
         <section id="allocation-policy-overview" class="glass-light rounded-3xl p-4 sm:p-5 space-y-3 border border-slate-300/80 shadow-lg">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-            <div><h3 class="text-sm font-black text-slate-900">ميزان التوزيع والراحة</h3><p class="text-[11px] text-slate-600 mt-1">قراءة مباشرة لامتداد التكليف، اختلاط اللجان، واحتياط كل فترة بحسب عدد اللجان الفعلي.</p></div>
+            <div><h3 class="text-sm font-black text-slate-900">ميزان التوزيع والراحة</h3><p class="text-[11px] text-slate-600 mt-1">قراءة مباشرة لامتداد التكليف واختلاط اللجان وتوازن الأنصبة.</p></div>
             <span class="rounded-full bg-slate-900 text-white px-3 py-1 text-[10px] font-extrabold">قواعد التوزيع المعتمدة</span>
           </div>
-          <div class="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <article class="rounded-2xl p-3 bg-gradient-to-br from-sky-100 to-white border border-sky-300"><span class="block text-[10px] font-extrabold text-sky-900">داخل ميزان العدالة</span><strong id="policy-roster-count" class="block text-2xl font-black text-sky-950 mt-1">0</strong><span id="policy-minimum-staff" class="block text-[10px] text-sky-800 mt-1">جميع الأسماء في القائمة</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-teal-100 to-white border border-teal-300"><span class="block text-[10px] font-extrabold text-teal-900">اللجان المختلطة</span><strong id="policy-mixed-count" class="block text-2xl font-black text-teal-950 mt-1">0 / 0</strong><span class="block text-[10px] text-teal-800 mt-1">عماني + وافد متى أمكن</span></article>
-            <article class="rounded-2xl p-3 bg-gradient-to-br from-amber-100 to-white border border-amber-300"><span class="block text-[10px] font-extrabold text-amber-900">الاحتياط حسب الفترات</span><strong id="policy-standby-count" class="block text-2xl font-black text-amber-950 mt-1">0 / 0</strong><span class="block text-[10px] text-amber-800 mt-1">فترات اكتمل فيها عدد الاحتياط المطلوب حسب اللجان</span></article>
             <article class="rounded-2xl p-3 bg-gradient-to-br from-sky-100 to-white border border-sky-300"><span class="block text-[10px] font-extrabold text-sky-900">امتداد التكليف للنهاية</span><strong id="policy-spread-count" class="block text-2xl font-black text-sky-950 mt-1">0 / 0</strong><span class="block text-[10px] text-sky-800 mt-1">معلمون لهم تكليف في آخر يومين</span></article>
           </div>
           <p id="policy-review-note" role="status" class="rounded-xl border border-slate-300 bg-slate-100 text-slate-800 px-3 py-2 text-xs font-bold">لم يُنفذ التوزيع بعد.</p>
@@ -1000,7 +1002,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div class="glass-light rounded-3xl p-4 space-y-3">
             <div class="flex items-center justify-between border-b border-slate-200 pb-2">
-              <h3 class="font-black text-slate-900 text-sm">📅 الملخص اليومي والاحتياط الفعلي</h3>
+              <h3 class="font-black text-slate-900 text-sm">📅 الملخص اليومي ومراقبو الدور</h3>
               <span class="text-xs font-bold text-teal-700" id="stat-total-summary">0 لجنة • 0 س</span>
             </div>
             <div id="daily-summary-list" class="max-h-60 overflow-y-auto custom-scroll space-y-2 text-xs"></div>
@@ -1078,7 +1080,6 @@
                   <th class="p-2.5 border border-slate-200">التخصص</th>
                   <th class="p-2.5 border border-slate-200 text-center">الأيام</th>
                   <th class="p-2.5 border border-slate-200 text-center">الساعات</th>
-                  <th class="p-2.5 border border-slate-200 text-center">الاحتياط</th>
                   <th class="p-2.5 border border-slate-200">التكليفات التفصيلية</th>
                   <th class="p-2.5 border border-slate-200 text-center">واتساب</th>
                 </tr>
@@ -1131,7 +1132,7 @@
         <div>
           <p class="edm-eyebrow">كنترول الاختبارات النهائية</p>
           <h1 id="edm-main-title">إدارة توزيع المراقبة</h1>
-          <p>توزيع الصفوف 9–11؛ الصف الثاني عشر يبقى في مسار مستقل ما لم يُسمح صراحة بمشاركة موارده.</p>
+          <p>المراقبة مشتركة لجميع معلمي المدرسة من دليل المعلمين للصفوف 9–12؛ ويظل احتساب ساعات ومكافآت الصف الثاني عشر منفصلاً.</p>
         </div>
         <div class="edm-header-actions">
           <span id="edm-save-status" data-tone="neutral" role="status" aria-live="polite">بيانات الكنترول الحالية</span>
@@ -1140,19 +1141,21 @@
         </div>
       </header>
       <section id="edm-proposal-notice" class="edm-proposal-notice hidden" aria-live="polite"></section>
+      <section id="edm-floor-monitor-orphans-global" class="edm-policy-box edm-floor-monitor-orphans hidden" aria-label="تكليفات مراقب الدور القديمة" aria-live="polite"></section>
 
-      <section class="edm-policy-box edm-grade12-policy" aria-label="سياسة موارد الصف الثاني عشر">
-        <div><strong>موارد الصف الثاني عشر — مسار مستقل</strong><p>تكليفات الثاني عشر ومكافآته تبقى مستقلة. لا تدخل أسماء مراقبيه في توزيع 9–11 إلا بتفعيل المشاركة أدناه.</p></div>
-        <label><input id="edm-policy-share-grade12" type="checkbox"> السماح بمشاركة موارد معلمي الثاني عشر في توزيع 9–11</label>
-        <details class="edm-grade12-protection">
-          <summary>إدارة قائمة المعلمين المحميين من توزيع 9–11</summary>
-          <div class="edm-grade12-add-row">
-            <select id="edm-grade12-teacher-select"><option value="">تحميل دليل المعلمين...</option></select>
-            <button id="edm-grade12-teacher-add" type="button" disabled>إضافة إلى القائمة المحمية</button>
-          </div>
-          <div id="edm-grade12-dedicated-list"></div>
-          <div id="edm-grade12-auto-list"></div>
-        </details>
+      <section class="edm-policy-box" aria-label="إعدادات المراقبين قبل التوزيع">
+        <h3>إعدادات ما قبل التوزيع — الصفوف 9–12</h3>
+        <p class="edm-policy-hint">القيمة الافتراضية مراقبان لكل لجنة. اختر «جميع الأيام» لتطبيق العدد على كل تواريخ اختبارات الصف، أو «بعض الأيام» وحدد التواريخ الفعلية. الأيام غير المحددة تحتفظ بإعدادها السابق، والافتراضي فيها مراقبان. تُحفظ الإعدادات في مصدر البيانات نفسه الذي يستخدمه محرك التوزيع والطباعة.</p>
+        <button type="button" class="edm-pre-exception-link" data-pre-open-teacher-exceptions="true">إدارة استثناءات المعلمين قبل التوزيع</button>
+        <p class="edm-policy-hint">يفتح سجل المعلمين مع البحث السريع، والاستثناء الفردي أو الجماعي لتواريخ الاختبارات الفعلية، مع ملخص الاستثناءات وإمكانية تعديلها أو إزالتها.</p>
+        <div id="edm-pre-distribution-settings"></div>
+      </section>
+
+      <section class="edm-policy-box edm-grade12-policy" aria-label="المراقبة المشتركة لجميع صفوف المدرسة">
+        <div><strong>دليل المراقبين الموحد — الصفوف 9–12</strong>
+          <p id="edm-shared-roster-note">جميع المعلمين المسجلين في دليل المدرسة مؤهلون للمراقبة في جميع الصفوف. لا تُنشأ أسماء جديدة ولا تُعزل قائمة معلمي الصف الثاني عشر عن بقية المدرسة.</p>
+          <p>يُمنع إسناد أكثر من تكليف مراقبة واحد للمعلم في التاريخ نفسه، مهما اختلف الصف أو الفترة أو نوع التكليف. وتبقى ساعات ومكافآت الصف الثاني عشر منفصلة في التقارير فقط.</p>
+        </div>
       </section>
       <div id="edm-dates-panel">
         <section class="edm-intro">
@@ -1174,43 +1177,47 @@
             <span><i class="edm-dot edm-dot-warn"></i> مقعد شاغر</span>
           </div>
         </div>
-        <section class="edm-standby-box">
-          <h3>ملخص الاحتياط حسب الفترة وعدد اللجان</h3>
-          <div id="edm-standby-summary"></div>
+        <section class="edm-policy-box">
+          <h3>إعداد عدد مقاعد المراقبة</h3>
+          <div id="edm-seat-policy-list"></div>
+        </section>
+        <section class="edm-policy-box">
+          <h3>مراقبو الدور حسب الفترة</h3>
+          <div id="edm-floor-monitor-list"></div>
         </section>
         <div class="edm-table-scroll">
           <table class="edm-committee-table">
             <thead>
               <tr>
                 <th>اللجنة</th><th>المادة / وقت الاختبار</th>
-                <th>المراقب الأول</th><th>أيام مراقبته</th><th>أيام احتياطه</th>
-                <th>المراقب الثاني</th><th>أيام مراقبته</th><th>أيام احتياطه</th><th>حالة اللجنة</th>
+                <th>المراقب الأول</th><th>أيام مراقبته</th>
+                <th>المراقب الثاني</th><th>أيام مراقبته</th><th>حالة اللجنة</th>
               </tr>
             </thead>
             <tbody id="edm-committee-body"></tbody>
           </table>
         </div>
-        <p class="edm-footnote">أعداد أيام المراقبة والاحتياط محسوبة على كامل فترة الاختبارات، وليست على اليوم المحدد فقط. التعديلات اليدوية تحفظ تلقائياً بعد التحقق من القيود.</p>
+        <p class="edm-footnote">أعداد أيام المراقبة محسوبة على كامل فترة الاختبارات، وليست على اليوم المحدد فقط. التعديلات اليدوية تحفظ تلقائياً بعد التحقق من القيود.</p>
       </div>
     </div>
   </section>
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261215-grade12-single-duty-1"></script>
+<script src="./exam-command-rules.js?v=20261215-floor-monitor-3"></script>
 <script src="./exam-command-viewer.js?v=20261214-stage-id-normalization-1"></script>
-<script src="./exam-command-reports.js?v=20261214-period-whatsapp-3"></script>
-<script src="./exam-command-allocation.js?v=20261214-cooperative-fairness-1"></script>
+<script src="./exam-command-reports.js?v=20261215-floor-monitor-2"></script>
+<script src="./exam-command-allocation.js?v=20261215-floor-monitor-2"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
-<script src="./exam-command-dashboard.js?v=20261214-standby-warning-2"></script>
-<script src="./exam-command-results-view.js?v=20261214-fair-standby-1"></script>
+<script src="./exam-command-dashboard.js?v=20261216-approved-grade-palette-1"></script>
+<script src="./exam-command-results-view.js?v=20261215-floor-monitor-1"></script>
 <script src="./exam-command-management-view.js?v=20261214-science-directory-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261215-grade12-single-duty-1"></script>
 <script src="./exam-command-cloud.js?v=20261214-responsive-boot-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261214-cooperative-yield-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261215-floor-monitor-2"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-print-center.js?v=20261215-comprehensive-9-12-v31"></script>
+<script src="./exam-command-print-center.js?v=20261215-floor-monitor-3"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -1230,11 +1237,6 @@
       selectedTeacherIds: new Set(),
       assignments: null,
       teacherStats: null,
-      standbyByDate: {},
-      standbyPlan: { byPeriod: {}, byDate: {}, requirementByDate: {}, shortages: [], ok: true },
-      standbyByPeriod: {},
-      standbyRequirementByDate: {},
-      standbyManualByPeriod: {},
       g11ClassSettings: {},
       releaseMap: {},
       gradingReleaseSchedule: [],
@@ -1242,16 +1244,18 @@
       gradingReleaseUnresolved: [],
       gradingReleasePolicy: { allowGrade12TeachersInCore: false },
       gradingReleaseDecisions: {},
+      monitorCountByStageDate: {},
+      monitorNationalityByStageDate: {},
+      floorMonitorAssignments: [],
       grade12DedicatedTeacherIds: [],
       coreReleaseMap: {},
       coreGradingReleaseSchedule: [],
       coreGradingReleasePlanOk: true,
       coreGradingReleaseUnresolved: [],
       coreTeacherStats: [],
-      coreStandbyPlan: { byPeriod: {}, byDate: {}, shortages: [], ok: true },
+      coreLastValidation: { ok: true, violations: [], warnings: [], requiresReview: [] },
+      coreFairnessMetrics: { hoursPct: 0, daysPct: 0, afternoonPct: 0, safetyPct: 100, hoursVariance: 0, daysVariance: 0, afternoonVariance: 0 },
       pendingDistributionProposal: null,
-      additionalStandbyByPeriod: {},
-      additionalStandbyByDate: {},
       lockedCommittees: {},
       auditLog: [],
       distributionDirty: false,
@@ -1281,13 +1285,15 @@
       KEY: 'exam_invigilation_v5',
       serialize() {
         return {
-          schemaVersion: 6,
+          schemaVersion: 7,
           examSchedule: state.examSchedule,
           examStages: state.examStages,
+          monitorCountByStageDate: state.monitorCountByStageDate,
+          monitorNationalityByStageDate: state.monitorNationalityByStageDate,
+          floorMonitorAssignments: state.floorMonitorAssignments,
           g11Selection: state.g11Selection,
           g11CommitteeSubjects: state.g11CommitteeSubjects,
           g11ClassSettings: state.g11ClassSettings,
-          standbyManualByPeriod: state.standbyManualByPeriod,
           teachers: state.teachers,
           teacherDirectorySubjectOverrides: state.teacherDirectorySubjectOverrides,
           enableGradingRelease: state.enableGradingRelease,
@@ -1343,7 +1349,8 @@
         return true;
       },
       hydrate(parsed, options = {}) {
-        if (!parsed || !parsed.teachers || !Array.isArray(parsed.teachers.omani) || !Array.isArray(parsed.teachers.expat)) {
+        if (!parsed || ![5, 6, 7].includes(Number(parsed.schemaVersion)) ||
+            !parsed.teachers || !Array.isArray(parsed.teachers.omani) || !Array.isArray(parsed.teachers.expat)) {
           return false;
         }
         // Validate and stage every teacher before mutating any live state. A malformed
@@ -1403,6 +1410,63 @@
           .map(teacher => String(teacher.id || '')).filter(Boolean));
         if (new Set(externalIds).size !== externalIds.length ||
             externalIds.some(id => directoryIds.has(id))) return false;
+        const validFloorMonitorAssignments = parsed.floorMonitorAssignments == null ||
+          (Array.isArray(parsed.floorMonitorAssignments) && parsed.floorMonitorAssignments.length <= 2000 &&
+            (() => {
+              const activePeriods = new Set();
+              (Array.isArray(parsed.examSchedule) ? parsed.examSchedule : []).forEach(exam => {
+                if (!exam || typeof exam !== 'object' || Array.isArray(exam) || typeof exam.date !== 'string') return;
+                const periodValue = getExamPeriodId(exam);
+                if (!periodValue) return;
+                activePeriods.add(exam.date.slice(0, 10).replace(/-/g, '/') + '|' + String(periodValue));
+              });
+              const seen = new Set();
+              const seenActiveTeacherDays = new Set();
+              // Preserve removed-period records for review. Only active assignments
+              // consume the teacher's one-monitor-per-day allowance.
+              return parsed.floorMonitorAssignments.every(item => {
+                if (!item || typeof item !== 'object' || Array.isArray(item) ||
+                    typeof item.date !== 'string' || !/^\d{4}\/\d{2}\/\d{2}$/.test(item.date) ||
+                    typeof item.periodId !== 'string' || !item.periodId.trim() || item.periodId.length > 64 ||
+                    typeof item.teacherId !== 'string' || !item.teacherId.trim() || item.teacherId.length > 256) return false;
+                const [year, month, day] = item.date.split('/').map(Number);
+                const parsedDate = new Date(Date.UTC(year, month - 1, day));
+                if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 ||
+                    parsedDate.getUTCDate() !== day) return false;
+                const key = item.date + '|' + item.periodId + '|' + item.teacherId;
+                const teacherDay = item.date + '|' + item.teacherId;
+                const isActivePeriod = activePeriods.has(item.date + '|' + item.periodId);
+                const isActiveRosterDuty = isActivePeriod && directoryIds.has(item.teacherId);
+                if (seen.has(key) || (isActiveRosterDuty && seenActiveTeacherDays.has(teacherDay))) return false;
+                seen.add(key);
+                if (isActiveRosterDuty) seenActiveTeacherDays.add(teacherDay);
+                return true;
+              });
+            })());
+        if (!validFloorMonitorAssignments) return false;
+        const validMonitorCountByStageDate = parsed.monitorCountByStageDate == null ||
+          (typeof parsed.monitorCountByStageDate === 'object' && !Array.isArray(parsed.monitorCountByStageDate) &&
+            Object.keys(parsed.monitorCountByStageDate).length <= 2500 &&
+            Object.entries(parsed.monitorCountByStageDate).every(([key, count]) =>
+              /^[-A-Za-z0-9_]{1,128}\|\d{4}\/\d{2}\/\d{2}$/.test(key) &&
+              (count === 1 || count === 2) &&
+              (() => {
+                const date = key.split('|')[1];
+                const [year, month, day] = date.split('/').map(Number);
+                const parsedDate = new Date(Date.UTC(year, month - 1, day));
+                return parsedDate.getUTCFullYear() === year &&
+                  parsedDate.getUTCMonth() === month - 1 &&
+                  parsedDate.getUTCDate() === day;
+              })()));
+        if (!validMonitorCountByStageDate) return false;
+        const validMonitorNationalityByStageDate = parsed.monitorNationalityByStageDate == null ||
+          (typeof parsed.monitorNationalityByStageDate === 'object' && !Array.isArray(parsed.monitorNationalityByStageDate) &&
+            Object.keys(parsed.monitorNationalityByStageDate).length <= 2500 &&
+            Object.entries(parsed.monitorNationalityByStageDate).every(([key, nationality]) =>
+              /^[-A-Za-z0-9_]{1,128}\|\d{4}\/\d{2}\/\d{2}$/.test(key) &&
+              ['عماني', 'وافد'].includes(nationality) &&
+              (() => { const date = key.split('|')[1]; const [year, month, day] = date.split('/').map(Number); const parsedDate = new Date(Date.UTC(year, month - 1, day)); return parsedDate.getUTCFullYear() === year && parsedDate.getUTCMonth() === month - 1 && parsedDate.getUTCDate() === day; })()));
+        if (!validMonitorNationalityByStageDate) return false;
         const validGradingReleaseDecisions = parsed.gradingReleaseDecisions == null ||
           (typeof parsed.gradingReleaseDecisions === 'object' && !Array.isArray(parsed.gradingReleaseDecisions) &&
             Object.keys(parsed.gradingReleaseDecisions).length <= 2500 &&
@@ -1507,9 +1571,6 @@
         if (parsed.g11ClassSettings && typeof parsed.g11ClassSettings === 'object' && !Array.isArray(parsed.g11ClassSettings)) {
           state.g11ClassSettings = normalizeG11ClassSettings(parsed.g11ClassSettings);
         }
-        if (parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' && !Array.isArray(parsed.standbyManualByPeriod)) {
-          state.standbyManualByPeriod = parsed.standbyManualByPeriod;
-        }
         state.enableGradingRelease = true; // Subject conflicts remain mandatory; correction release is administrator-selected.
         state.gradingReleaseDecisions = parsed.gradingReleaseDecisions &&
           typeof parsed.gradingReleaseDecisions === 'object' && !Array.isArray(parsed.gradingReleaseDecisions)
@@ -1519,6 +1580,56 @@
                 : { status: 'release', date: String(decision.date).replace(/-/g, '/') }
             ]))
           : {};
+        state.monitorCountByStageDate = parsed.monitorCountByStageDate &&
+          typeof parsed.monitorCountByStageDate === 'object' && !Array.isArray(parsed.monitorCountByStageDate)
+          ? { ...parsed.monitorCountByStageDate }
+          : {};
+        state.monitorNationalityByStageDate = parsed.monitorNationalityByStageDate &&
+          typeof parsed.monitorNationalityByStageDate === 'object' && !Array.isArray(parsed.monitorNationalityByStageDate)
+          ? { ...parsed.monitorNationalityByStageDate }
+          : {};
+        state.floorMonitorAssignments = Array.isArray(parsed.floorMonitorAssignments)
+          ? parsed.floorMonitorAssignments.map(item => ({ date: item.date, periodId: item.periodId, teacherId: item.teacherId }))
+          : [];
+        // Migrate legacy manual period pins to the sole floor-monitor assignment record.
+        const legacyDirectoryIds = new Set([...importedTeachers.omani, ...importedTeachers.expat].map(item => String(item.id)));
+        const legacyFloorMonitorPins = parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' &&
+          !Array.isArray(parsed.standbyManualByPeriod) ? parsed.standbyManualByPeriod : {};
+        // Legacy manual pins are migrated even when their old period is no
+        // longer in the schedule. They become visible in the global orphan review.
+        const existingFloorKeys = new Set(state.floorMonitorAssignments.map(item =>
+          [String(item.date || '').replace(/-/g, '/'), String(item.periodId || ''), String(item.teacherId || '')].join('|')
+        ));
+        const activeFloorPeriods = new Set((Array.isArray(parsed.examSchedule) ? parsed.examSchedule : [])
+          .filter(exam => exam && typeof exam === 'object' && typeof exam.date === 'string')
+          .map(exam => {
+            const periodValue = getExamPeriodId(exam);
+            return periodValue
+              ? exam.date.replace(/-/g, '/') + '|' + String(periodValue)
+              : '';
+          }).filter(Boolean));
+        const existingActiveFloorDays = new Set(state.floorMonitorAssignments
+          .filter(item => activeFloorPeriods.has(String(item.date || '').replace(/-/g, '/') + '|' + String(item.periodId || '')) &&
+            legacyDirectoryIds.has(String(item.teacherId || '')))
+          .map(item => [String(item.date || '').replace(/-/g, '/'), String(item.teacherId || '')].join('|')));
+        Object.entries(legacyFloorMonitorPins).forEach(([key, ids]) => {
+          const splitAt = key.lastIndexOf('|');
+          if (splitAt <= 0 || !Array.isArray(ids)) return;
+          const date = key.slice(0, splitAt).replace(/-/g, '/');
+          const periodId = key.slice(splitAt + 1);
+          if (!/^\d{4}\/\d{2}\/\d{2}$/.test(date) || !periodId || periodId.length > 64) return;
+          ids.forEach(value => {
+            const teacherId = typeof value === 'string' ? value : '';
+            const recordKey = [date, periodId, teacherId].join('|');
+            const teacherDayKey = [date, teacherId].join('|');
+            if (!teacherId || teacherId.length > 256 || existingFloorKeys.has(recordKey)) return;
+            const isActiveRosterDuty = activeFloorPeriods.has(date + '|' + periodId) && legacyDirectoryIds.has(teacherId);
+            if (isActiveRosterDuty && existingActiveFloorDays.has(teacherDayKey)) return;
+            state.floorMonitorAssignments.push({ date, periodId, teacherId });
+            existingFloorKeys.add(recordKey);
+            if (isActiveRosterDuty) existingActiveFloorDays.add(teacherDayKey);
+          });
+        });
         state.gradingReleasePolicy = {
           allowGrade12TeachersInCore: parsed.gradingReleasePolicy?.allowGrade12TeachersInCore === true
         };
@@ -1573,13 +1684,12 @@
     lastDurableExamSnapshot = JSON.parse(JSON.stringify(StorageManager.serialize()));
 
     // =========================================================================
-    // MODULE 5: Derived State & Standby Manager
+    // MODULE 5: Derived State
     // =========================================================================
     let deferredReleaseOptimizationPending = false;
     function recomputeDerivedState(options = {}) {
       deferredReleaseOptimizationPending = options.skipReleaseOptimization === true;
       const committees = state.assignments || [];
-      refreshActiveStandbyPeriodKeys(committees.length ? committees : getActiveCommittees());
       const releasePlan = ConstraintValidator.buildReleaseMap(committees.length ? committees : getActiveCommittees());
       const releaseMap = releasePlan.releaseMap;
       state.releaseMap = releaseMap;
@@ -1590,7 +1700,7 @@
       const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
       const tMap = {};
       allTeachers.forEach(t => {
-        tMap[t.id] = { ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1, afternoonCount: 0, standbyDates: [], standbyPeriods: [], slots: [] };
+        tMap[t.id] = { ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1, afternoonCount: 0, slots: [] };
       });
 
       committees.forEach(c => {
@@ -1607,14 +1717,7 @@
       });
 
       const stats = Object.values(tMap);
-      const standbyPlan = buildStandbyPlan(committees, stats, releaseMap);
       state.teacherStats = stats;
-      state.standbyByPeriod = standbyPlan.byPeriod;
-      state.standbyByDate = standbyPlan.byDate;
-      state.standbyRequirementByDate = standbyPlan.requirementByDate;
-      state.additionalStandbyByPeriod = standbyPlan.additionalByPeriod || {};
-      state.additionalStandbyByDate = standbyPlan.additionalByDate || {};
-      state.standbyPlan = standbyPlan;
       state.lastValidation = ConstraintValidator.validateSchedule(committees, releaseMap);
       state.fairnessMetrics = computeFairnessMetrics(state.teacherStats, committees, state.lastValidation);
 
@@ -1653,7 +1756,7 @@
       coreRoster.forEach(teacher => {
         coreTeacherMap[teacher.id] = {
           ...teacher, hours: 0, daysSet: new Set(), maxDayIdx: -1,
-          afternoonCount: 0, standbyDates: [], standbyPeriods: [], slots: []
+          afternoonCount: 0, slots: []
         };
       });
       coreCommittees.forEach(committee => {
@@ -1668,46 +1771,25 @@
         });
       });
       state.coreTeacherStats = Object.values(coreTeacherMap);
+      // Grades 9–11 fairness is computed only from core committees and the
+      // core-eligible roster. Paid Grade 12 duties stay outside these metrics.
+      state.coreLastValidation = ConstraintValidator.validateSchedule(
+        coreCommittees,
+        state.coreReleaseMap,
+        { enforceCoreScope: true }
+      );
+      state.coreFairnessMetrics = computeFairnessMetrics(
+        state.coreTeacherStats,
+        coreCommittees,
+        state.coreLastValidation
+      );
 
-      const fullManualStandby = state.standbyManualByPeriod || {};
-      const coreRosterIds = new Set(coreRoster.map(teacher => String(teacher.id)));
-      const corePeriodKeys = new Set(getStandbyPeriodGroups(coreCommittees).map(group => group.key));
-      const coreManualStandby = {};
-      Object.entries(fullManualStandby).forEach(([key, ids]) => {
-        if (!corePeriodKeys.has(key) || !Array.isArray(ids)) return;
-        coreManualStandby[key] = ids.filter(id => coreRosterIds.has(String(id)));
-      });
-      try {
-        state.standbyManualByPeriod = coreManualStandby;
-        refreshActiveStandbyPeriodKeys(coreCommittees);
-        state.coreStandbyPlan = buildStandbyPlan(coreCommittees, state.coreTeacherStats, state.coreReleaseMap);
-      } finally {
-        state.standbyManualByPeriod = fullManualStandby;
-        refreshActiveStandbyPeriodKeys(activeSource);
-      }
     }
+
+    // AllocationEngine is loaded    }
 
     // AllocationEngine is loaded from exam-command-allocation.js.
     // The automatic allocator creates a proposal only; it never persists it.
-    function buildCoreStandbyPlan(committees, teacherStats, releaseMap) {
-      const originalManual = state.standbyManualByPeriod || {};
-      const coreRosterIds = new Set((teacherStats || []).map(item => String(item.id)));
-      const corePeriodKeys = new Set(getStandbyPeriodGroups(committees || []).map(group => group.key));
-      const coreManual = {};
-      Object.entries(originalManual).forEach(([key, ids]) => {
-        if (!corePeriodKeys.has(key) || !Array.isArray(ids)) return;
-        coreManual[key] = ids.filter(id => coreRosterIds.has(String(id)));
-      });
-      try {
-        state.standbyManualByPeriod = coreManual;
-        refreshActiveStandbyPeriodKeys(committees || []);
-        return buildStandbyPlan(committees, teacherStats, releaseMap);
-      } finally {
-        state.standbyManualByPeriod = originalManual;
-        refreshActiveStandbyPeriodKeys(getActiveCommittees());
-      }
-    }
-
     // One public façade for the general, date-agnostic distribution engine.
     // It composes the existing allocation/fairness modules rather than replacing them.
     const ExamDistributionEngine = Object.freeze({
@@ -1715,7 +1797,7 @@
         analyze(committees) {
           const source = Array.isArray(committees) ? committees.slice() : [];
           const dailyRequirement = computeDailyStaffRequirement(source);
-          const periodGroups = getStandbyPeriodGroups(source);
+          const periodGroups = getExamPeriodGroups(source);
           return {
             dates: [...new Set(source.map(item => String(item.date || '').trim()).filter(Boolean))].sort(),
             committees: source,
@@ -1729,7 +1811,7 @@
         canInvigilate(teacher, committee) {
           return !!teacher && !!committee && !ConstraintValidator.isSubjectConflict(teacher, committee);
         },
-        servesStage: (teacher, stageId) => teacherServesReleaseStage(teacher, stageId),
+        servesStage: (teacher, stageId) => teacherCanMonitorExamStage(teacher, stageId),
         releaseGroup: teacher => getTeacherGradingReleaseGroupId(teacher),
         gradingGroupsForExam: exam => ConstraintValidator.getGradingGroupsForExam(exam)
       }),
@@ -1762,10 +1844,6 @@
           return best ? { ...best, ok: true } : { ok: false, error: lastError };
         }
       }),
-      StandbyAllocator: Object.freeze({
-        plan: (committees, teacherStats, releaseMap) =>
-          buildCoreStandbyPlan(committees, teacherStats, releaseMap)
-      }),
       FairnessOptimizer: Object.freeze({
         // These are the existing, approved weights; keep them in one place for reporting.
         score(metrics) {
@@ -1780,7 +1858,7 @@
           ConstraintValidator.validateSchedule(committees, releaseMap, { enforceCoreScope: true })
       }),
       DistributionReporter: Object.freeze({
-        build({ analysis, releasePlan, allocation, validation, standbyPlan }) {
+        build({ analysis, releasePlan, allocation, validation }) {
           return {
             dates: analysis.dates,
             committeeCount: analysis.committees.length,
@@ -1796,12 +1874,8 @@
             vacancies: validation.missingSecondSeats || [],
             hasVacancies: validation.hasVacancies === true,
             complete: validation.complete === true,
-            standbyShortages: standbyPlan.shortages || [],
-            // Reserve shortages and a missing second seat are operationally
-            // repairable; they remain visible and never imply a complete plan.
             ok: releasePlan.ok === true && allocation.ok === true &&
               validation.ok === true,
-            standbyComplete: standbyPlan.ok === true
           };
         }
       })
@@ -1833,7 +1907,15 @@
           teachingStages:item.teachingStages,allowedStages:item.allowedStages,gradeIds:item.gradeIds,grades:item.grades
         })),
         locks: state.lockedCommittees || {},
-        standbyPins: state.standbyManualByPeriod || {},
+        monitorCountByStageDate: state.monitorCountByStageDate || {},
+        monitorNationalityByStageDate: state.monitorNationalityByStageDate || {},
+        floorMonitorAssignments: (state.floorMonitorAssignments || []).map(item => ({
+          date: String(item.date || '').slice(0, 10).replace(/-/g, '/'),
+          periodId: String(item.periodId || ''),
+          teacherId: String(item.teacherId || '')
+        })).sort((a, b) =>
+          a.date.localeCompare(b.date) || a.periodId.localeCompare(b.periodId) || a.teacherId.localeCompare(b.teacherId)
+        ),
         releasePolicy: state.gradingReleasePolicy || {},
         gradingReleaseDecisions: state.gradingReleaseDecisions || {},
         grade12DedicatedTeacherIds: (state.grade12DedicatedTeacherIds || []).map(String).sort(),
@@ -1851,6 +1933,73 @@
       return (hash >>> 0).toString(16) + ':' + raw.length;
     }
 
+    function getFloorMonitorAssignmentIssues(committees, releaseMap = null, options = {}) {
+      const normalizeFloorMonitorDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
+      const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
+      const byId = new Map(roster.map(teacher => [String(teacher.id), teacher]));
+      const activePeriods = new Map();
+      const issues = [];
+      const activeCommittees = Array.isArray(committees) ? committees : [];
+
+      // Floor-monitor duty is optional and manager-selected. Validate only
+      // assignments that actually exist; never demand a monitor for every period.
+      getExamPeriodGroups(activeCommittees).forEach(group => {
+        const date = normalizeFloorMonitorDate(group.date);
+        const periodId = String(group.periodId || '').trim();
+        const startMin = Number(group.startMin), endMin = Number(group.endMin);
+        if (!date || !periodId || !Number.isFinite(startMin) ||
+            !Number.isFinite(endMin) || endMin <= startMin) return;
+        activePeriods.set(date + '|' + periodId, {
+          date, periodId
+        });
+      });
+
+      const usedTeacherDates = new Set();
+      const floorAssignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+      activePeriods.forEach(period => {
+        const selected = floorAssignments.filter(item =>
+          normalizeFloorMonitorDate(item.date) === period.date &&
+          String(item.periodId || '').trim() === period.periodId
+        );
+        // An empty selection is valid: the administrator assigns a floor
+        // monitor only when needed.
+        selected.forEach(item => {
+          const teacherId = String(item.teacherId || '');
+          const teacher = byId.get(teacherId);
+          if (!teacher) {
+            // The global manager review panel exposes this dangling reference.
+            // It must not block a valid distribution after the teacher is removed.
+            return;
+          }
+          const teacherDateKey = teacherId + '|' + period.date;
+          if (usedTeacherDates.has(teacherDateKey)) {
+            issues.push('المعلم ' + teacher.name + ' لديه أكثر من تكليف مراقبة في اليوم ' + period.date + '.');
+          } else {
+            usedTeacherDates.add(teacherDateKey);
+          }
+          if (ConstraintValidator.isExcused(teacher, period.date)) {
+            issues.push('المعلم ' + teacher.name + ' لديه عذر أو استثناء في يوم مراقبة الدور ' + period.date + '.');
+          }
+          if (releaseMap && ConstraintValidator.isGradingReleaseDay(teacher, period.date, releaseMap)) {
+            issues.push('المعلم ' + teacher.name + ' مفرغ للتصحيح في يوم مراقبة الدور ' + period.date + '.');
+          }
+          if (isCoreTeacherUnavailableOnDate(teacher, period.date)) {
+            issues.push('المعلم ' + teacher.name + ' مكلف بمراقبة الصف الثاني عشر في يوم مراقبة الدور ' + period.date + '.');
+          }
+          if (options.checkProposedCommitteeConflicts === true) {
+            const committeeConflict = (options.proposedCommittees || []).some(item =>
+              normalizeFloorMonitorDate(item.date) === period.date && !isGrade12CommitteeRecord(item) &&
+              [item.inv1?.id, item.inv2?.id].some(id => String(id || '') === teacherId)
+            );
+            if (committeeConflict) {
+              issues.push('المعلم ' + teacher.name + ' يجمع بين مراقبة لجنة ومراقبة الدور في اليوم ' + period.date + '.');
+            }
+          }
+        });
+      });
+      return [...new Set(issues)];
+    }
+
     async function runDistribution(silent = false) {
       if (!requireExamManageAccess()) return { ok: false, reason: 'no_manage_access' };
       state.pendingDistributionProposal = null;
@@ -1866,27 +2015,26 @@
         return { ok: false, reason: 'no_core_committees' };
       }
 
-      // Grade 12 remains a separate paid assignment track. Its dedicated staff
-      // are excluded unless the General Admin explicitly enables shared resources.
+      // Grade 12 remains a separate paid accounting track, not a separate teacher pool.
+      // Every registered school teacher can supervise Grades 9–12; an actual duty on
+      // the same date prevents any second monitoring assignment.
       const teacherDirectory = [...state.teachers.omani, ...state.teachers.expat];
       const allTeachers = getCoreDistributionTeacherRoster(teacherDirectory);
       const totalCount = allTeachers.length;
       const analysis = ExamDistributionEngine.ScheduleAnalyzer.analyze(committees);
       const dailyRequirement = analysis.dailyRequirement;
-      // Reserve targets are intentionally excluded from the hard roster check.
-      // The allocator fills any eligible reserve it can; a shortfall is reported
-      // separately and never blocks a complete, valid set of committee seats.
+      // Only actual committee-monitor seats determine the hard daily roster requirement.
       const minimumDailyMonitorStaff = Math.max(0, ...dailyRequirement.details.map(item =>
-        Number(item.committeeCount || 0) * 2
+        Number(item.minimumTeachers ?? item.requiredSeats ?? 0)
       ));
       const peakDateInfo = dailyRequirement.details.find(item =>
-        Number(item.committeeCount || 0) * 2 === minimumDailyMonitorStaff
+        Number(item.minimumTeachers ?? item.requiredSeats ?? 0) === minimumDailyMonitorStaff
       );
       if (totalCount < minimumDailyMonitorStaff) {
-        const requiredMonitorSeats = Number(peakDateInfo?.committeeCount || 0) * 2;
+        const requiredMonitorSeats = Number(peakDateInfo?.minimumTeachers ?? peakDateInfo?.requiredSeats ?? 0);
         const msg = 'إجمالي المعلمين (' + totalCount + ') لا يكفي لتغطية مقاعد مراقبي اللجان يوم ' +
           (peakDateInfo?.date || dailyRequirement.peakDate) + ': المطلوب ' + requiredMonitorSeats +
-          ' مراقباً. نقص الاحتياط لا يمنع التوزيع، وسيظهر تنبيهاً منفصلاً إذا تعذر توفيره.';
+          ' مراقباً لتغطية مقاعد اللجان.';
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
       }
@@ -1905,6 +2053,14 @@
         return { ok: false, reason: msg, releasePlan };
       }
       const releaseMap = releasePlan.releaseMap;
+      const floorMonitorIssues = getFloorMonitorAssignmentIssues(allActiveCommittees, releaseMap);
+      if (floorMonitorIssues.length) {
+        const reason = 'لا يمكن إجراء التوزيع بسبب تكليفات مراقب الدور اليدوية غير الصالحة أو المتعارضة: ' +
+          floorMonitorIssues.slice(0, 4).join('؛ ');
+        if (!silent) showToast(reason, 'error');
+        state.pendingDistributionProposal = null;
+        return { ok: false, reason, floorMonitorIssues };
+      }
       const allocationResult = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap);
       if (!allocationResult.ok) {
         if (!silent) showToast(allocationResult.error, 'error');
@@ -1930,27 +2086,11 @@
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg };
       }
-      const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(bestResult.committees, bestResult.teacherStats, releaseMap);
-      if (!standbyPlan || !Array.isArray(standbyPlan.shortages)) {
-        const msg = 'تعذر حساب الاحتياط؛ لم يتأثر جدول اللجان ولم يتم إنشاء المقترح.';
-        if (!silent) showToast(msg, 'error');
-        return { ok: false, reason: msg };
-      }
-      if (!standbyPlan.ok && !silent) {
-        const shortage = standbyPlan.shortages[0];
-        showToast(shortage
-          ? 'تنبيه: نقص الاحتياط يوم ' + shortage.date + ' (' + shortage.label +
-            ')؛ المطلوب ' + shortage.required + ' والمتاح ' + shortage.assigned +
-            '. يمكنك متابعة توزيع اللجان واعتمادها، وسيبقى النقص ظاهراً للمدير.'
-          : 'تنبيه: يوجد نقص في الاحتياط. يمكنك متابعة اعتماد اللجان.', 'warning');
-      }
-
       const engineReport = ExamDistributionEngine.DistributionReporter.build({
         analysis,
         releasePlan,
         allocation: bestResult,
-        validation,
-        standbyPlan
+        validation
       });
       const expectedFairnessScore = ExamDistributionEngine.FairnessOptimizer.score(bestResult.metrics);
       if (Math.abs(expectedFairnessScore - bestResult.compositeScore) > 0.000001) {
@@ -1970,7 +2110,6 @@
         releaseMap,
         releasePlan,
         validation,
-        standbyPlan,
         teacherStats: bestResult.teacherStats,
         metrics: bestResult.metrics,
         compositeScore: bestResult.compositeScore,
@@ -2019,6 +2158,18 @@
         showToast(reason, 'error');
         return { ok: false, reason };
       }
+      const floorMonitorApprovalIssues = getFloorMonitorAssignmentIssues(
+        allActiveCommittees,
+        freshReleasePlan.releaseMap,
+        { checkProposedCommitteeConflicts: true, proposedCommittees: proposal.committees }
+      );
+      if (floorMonitorApprovalIssues.length) {
+        const reason = 'توقف اعتماد التوزيع بسبب تعارض في تكليف مراقب الدور اليدوي: ' +
+          floorMonitorApprovalIssues.slice(0, 4).join('؛ ');
+        showToast(reason, 'error');
+        return { ok: false, reason, floorMonitorApprovalIssues };
+      }
+
       const expectedUids = new Set(currentCommittees.map(item => item.uid));
       const proposedUids = new Set((proposal.committees || []).map(item => item.uid));
       if (expectedUids.size !== proposedUids.size || [...expectedUids].some(uid => !proposedUids.has(uid))) {
@@ -2073,26 +2224,6 @@
         showToast(reason, 'error');
         return { ok: false, reason };
       }
-      const freshTeacherStats = (proposal.teacherStats || []).map(item => ({
-        ...item,
-        standbyPeriods: [],
-        standbyDates: []
-      }));
-      const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(proposal.committees, freshTeacherStats, freshReleasePlan.releaseMap);
-      if (!standbyPlan || !Array.isArray(standbyPlan.shortages)) {
-        const reason = 'تعذر التحقق من بيانات الاحتياط؛ لم يتم اعتماد المقترح.';
-        showToast(reason, 'error');
-        return { ok: false, reason };
-      }
-      if (!standbyPlan.ok) {
-        const shortage = standbyPlan.shortages[0];
-        showToast(shortage
-          ? 'سيُعتمد جدول اللجان مع تسجيل نقص الاحتياط يوم ' + shortage.date +
-            ' (' + shortage.label + ')؛ المطلوب ' + shortage.required +
-            ' والمتاح ' + shortage.assigned + '.'
-          : 'سيُعتمد جدول اللجان مع تسجيل نقص الاحتياط للمراجعة.', 'warning');
-      }
-
       const previousApprovalState = {
         assignments: Array.isArray(state.assignments) ? state.assignments.map(item => ({
           ...item,
@@ -2139,7 +2270,7 @@
       state.pendingDistributionProposal = null;
       recomputeDerivedState();
       logAudit('اعتماد توزيع المراقبة الآلي', 'اعتمد مدير النظام العام ' +
-        state.assignments.length + ' لجنة بعد فحص التخصصات والتفريغ والاحتياط والعدالة.');
+        state.assignments.length + ' لجنة بعد فحص التخصصات والتفريغ والعدالة.');
       let localSaved = false;
       let localSaveError = null;
       try {
@@ -2647,37 +2778,47 @@
         });
       }
 
-      // Move manually selected standby teachers with their actual period group.
-      // Only a complete old group that maps to exactly one new group is re-keyed.
-      const oldPeriodGroups = getStandbyPeriodGroups(previousCommittees);
-      const newPeriodGroups = getStandbyPeriodGroups(nextCommittees);
+      // Carry manually assigned floor monitors with a date-only schedule move.
+      // Move a saved period assignment only when every committee in its old group
+      // maps to exactly one new period group; ambiguous splits remain untouched.
+      const oldPeriodGroups = getExamPeriodGroups(previousCommittees);
+      const newPeriodGroups = getExamPeriodGroups(nextCommittees);
       const nextGroupByCommitteeUid = new Map();
       newPeriodGroups.forEach(group => group.committees.forEach(committee => {
-        nextGroupByCommitteeUid.set(committee.uid, group);
+        nextGroupByCommitteeUid.set(String(committee.uid), group);
       }));
-      state.standbyManualByPeriod = { ...(state.standbyManualByPeriod || {}) };
-      Object.entries({ ...state.standbyManualByPeriod }).forEach(([oldKey, teacherIds]) => {
+      const migratedFloorAssignments = (Array.isArray(state.floorMonitorAssignments)
+        ? state.floorMonitorAssignments : []).map(assignment => {
+        const oldKey = String(assignment.date || '').replace(/-/g, '/') + '|' + String(assignment.periodId || '');
         const oldGroup = oldPeriodGroups.find(group => group.key === oldKey);
-        if (!oldGroup || !oldGroup.committees.length) return;
+        if (!oldGroup || !oldGroup.committees.length) return assignment;
         const targetGroups = new Set(oldGroup.committees.map(committee =>
-          nextGroupByCommitteeUid.get(committee.uid)?.key || ''
+          nextGroupByCommitteeUid.get(String(committee.uid))?.key || ''
         ).filter(Boolean));
         if (targetGroups.size !== 1 || oldGroup.committees.some(committee =>
-          !nextGroupByCommitteeUid.has(committee.uid)
-        )) return;
-        const targetKey = [...targetGroups][0];
-        if (targetKey === oldKey) return;
-        const existing = Array.isArray(state.standbyManualByPeriod[targetKey])
-          ? state.standbyManualByPeriod[targetKey] : [];
-        const moved = Array.isArray(teacherIds) ? teacherIds : [];
-        state.standbyManualByPeriod[targetKey] = [...new Set([...existing, ...moved].map(String))];
-        delete state.standbyManualByPeriod[oldKey];
+          !nextGroupByCommitteeUid.has(String(committee.uid))
+        )) return assignment;
+        const target = newPeriodGroups.find(group => group.key === [...targetGroups][0]);
+        return target ? { ...assignment, date: target.date, periodId: target.periodId } : assignment;
+      });
+      const seenFloorAssignments = new Set();
+      state.floorMonitorAssignments = migratedFloorAssignments.filter(assignment => {
+        const key = [String(assignment.date || '').replace(/-/g, '/'),
+          String(assignment.periodId || ''), String(assignment.teacherId || '')].join('|');
+        if (seenFloorAssignments.has(key)) return false;
+        seenFloorAssignments.add(key);
+        return true;
       });
 
       recomputeDerivedState();
-      state.distributionDirty = previousDirty;
+      // A date-only move must preserve assignments, but it must never leave an
+      // invalid allocation marked ready for approval or printing. Keep the
+      // prior dirty state and raise it when the moved duties now violate a rule.
+      const movedAssignmentsNeedReview = state.lastValidation?.ok !== true ||
+        (Array.isArray(state.lastValidation?.requiresReview) && state.lastValidation.requiresReview.length > 0);
+      state.distributionDirty = previousDirty || movedAssignmentsNeedReview;
       state.lockedCommittees = previousLocks;
-      logAudit('تغيير تاريخ اختبار', 'تم نقل موعد الاختبار مع إبقاء معرفات اللجان ومراقبيها وإعدادات الشعب والاحتياط دون إعادة توزيع آلي.');
+      logAudit('تغيير تاريخ اختبار', 'تم نقل موعد الاختبار مع إبقاء معرفات اللجان ومراقبيها وإعدادات الشعب دون إعادة توزيع آلي.');
       if (!StorageManager.save()) return false;
       scheduleEditorBaseline = JSON.stringify({
         examSchedule: state.examSchedule,
@@ -2689,12 +2830,10 @@
       renderDashboard();
 
       const violations = Array.isArray(state.lastValidation?.violations) ? state.lastValidation.violations : [];
-      const shortages = Array.isArray(state.standbyPlan?.shortages) ? state.standbyPlan.shortages : [];
       const describe = issue => typeof issue === 'string' ? issue :
         (issue?.message || issue?.reason || issue?.label || JSON.stringify(issue));
       const conflictMessages = [
-        ...violations.map(describe),
-        ...shortages.map(item => 'نقص احتياط ' + (item.label || '') + ' يوم ' + (item.date || ''))
+        ...violations.map(describe)
       ].filter(Boolean);
       const status = document.getElementById('schedule-save-status');
       if (conflictMessages.length && status) {
@@ -3349,121 +3488,374 @@
       document.getElementById('modal-committee').classList.remove('hidden');
     }
 
-    // Atomic Single-Committee Auto-Assign (only commits if BOTH invigilators are found!)
-    function autoAssignSingleCommittee(uid) {
+    // Shared helper: only an assignment tied to a currently active period
+    // consumes the teacher's Grade 12 paid-day availability. Orphaned records
+    // remain saved for manager review and must not silently block a new duty.
+    const hasFloorDutyOnPaidDate = (teacherId, date) => {
+      const targetDate = normalizeExamDutyDate(date);
+      if (!targetDate) return false;
+      const activePeriodKeys = new Set(getExamPeriodGroups(getActiveCommittees()).map(group =>
+        normalizeExamDutyDate(group.date) + '|' + String(group.periodId || '')
+      ));
+      return (state.floorMonitorAssignments || []).some(item =>
+        String(item.teacherId || '') === String(teacherId) &&
+        normalizeExamDutyDate(item.date) === targetDate &&
+        activePeriodKeys.has(targetDate + '|' + String(item.periodId || ''))
+      );
+    };
+
+    // Atomic Single-Committee Auto-Assign.
+    function buildGrade12RebalancePlan(grade12Committee, requiredSeats) {
+      const fullStatsById = new Map((state.teacherStats || []).map(item => [String(item.id), item]));
+      const reservedTeacherIds = new Set([
+        String(grade12Committee.inv1?.id || ''),
+        String(grade12Committee.inv2?.id || '')
+      ].filter(Boolean));
+      const reservedCommitteeUids = new Set();
+      const selectedPlans = [];
+      const requiredHours = Math.max(0, Number(grade12Committee.hours) || 0);
+      const coreStats = (state.coreTeacherStats || [])
+        .filter(item => item?.id && Array.isArray(item.slots) && item.slots.length)
+        .slice()
+        .sort((a,b) =>
+          (Number(b.hours) || 0) - (Number(a.hours) || 0) ||
+          (Number(b.daysSet?.size || 0) - Number(a.daysSet?.size || 0)) ||
+          (b.slots.length - a.slots.length) ||
+          String(a.name || '').localeCompare(String(b.name || ''), 'ar')
+        );
+
+      const createTransfer = (teacher, slot) => {
+        const committee = (state.assignments || []).find(item => String(item.uid) === String(slot.uid));
+        if (!committee || isGrade12CommitteeRecord(committee)) return null;
+        const role = String(committee.inv1?.id || '') === String(teacher.id) ? 1 :
+          String(committee.inv2?.id || '') === String(teacher.id) ? 2 : 0;
+        if (!role) return null;
+        const roleKey = role === 1 ? 'inv1' : 'inv2';
+        const lock = state.lockedCommittees?.[committee.uid];
+        const pinnedId = role === 1 ? lock?.inv1Id : lock?.inv2Id;
+        if (pinnedId && String(pinnedId) === String(teacher.id)) return null;
+        const partner = role === 1 ? committee.inv2 : committee.inv1;
+        const replacementOptions = getMonitorReplacementCandidates(committee, role)
+          .filter(item => item.ok && item.t?.id)
+          .filter(item => {
+            const replacementId = String(item.t.id);
+            if (reservedTeacherIds.has(replacementId) || replacementId === String(teacher.id)) return false;
+            // A replacement must remain free on the paid Grade 12 date too.
+            const alreadyWorkingOnPaidDate = (state.assignments || []).some(other =>
+              normalizeExamDutyDate(other.date) === normalizeExamDutyDate(grade12Committee.date) &&
+              (String(other.inv1?.id || '') === replacementId ||
+                String(other.inv2?.id || '') === replacementId)
+            );
+            return !alreadyWorkingOnPaidDate &&
+              !isTeacherAssignedToAnyGrade12(replacementId) &&
+              !isTeacherAssignedToGrade12OnDate(replacementId, grade12Committee.date) &&
+              !hasFloorDutyOnPaidDate(replacementId, grade12Committee.date) &&
+              !ConstraintValidator.isExcused(item.t, grade12Committee.date) &&
+              !ConstraintValidator.isGradingReleaseDay(item.t, grade12Committee.date, state.releaseMap) &&
+              !ConstraintValidator.isFloorMonitorConflict(item.t, grade12Committee, getActiveCommittees());
+          })
+          .sort((a,b) =>
+            (Number(a.t.hours) || 0) - (Number(b.t.hours) || 0) ||
+            (Number(a.t.daysSet?.size || 0) - Number(b.t.daysSet?.size || 0)) ||
+            Number(b.pairingPreferred) - Number(a.pairingPreferred) ||
+            String(a.t.name || '').localeCompare(String(b.t.name || ''), 'ar')
+          );
+        const chosen = replacementOptions[0];
+        if (!chosen) return null;
+        const outgoing = role === 1 ? committee.inv1 : committee.inv2;
+        return {
+          committee,
+          role,
+          roleKey,
+          outgoing: { ...outgoing },
+          replacement: chosen.t,
+          partner: partner ? { ...partner } : null,
+          replacedHours: Math.max(0, Number(committee.hours) || 0)
+        };
+      };
+
+      for (const coreStat of coreStats) {
+        if (selectedPlans.length >= requiredSeats) break;
+        const teacher = fullStatsById.get(String(coreStat.id));
+        if (!teacher || reservedTeacherIds.has(String(teacher.id))) continue;
+        if (!teacherCanMonitorExamStage(teacher, 'grade12') ||
+            isTeacherAssignedToAnyGrade12(teacher.id) ||
+            isTeacherAssignedToGrade12OnDate(teacher.id, grade12Committee.date) ||
+            isCoreTeacherUnavailableOnDate(teacher, grade12Committee.date) ||
+            ConstraintValidator.isExcused(teacher, grade12Committee.date) ||
+            ConstraintValidator.isSubjectConflict(teacher, grade12Committee) ||
+            ConstraintValidator.isGradingReleaseDay(teacher, grade12Committee.date, state.releaseMap) ||
+            ConstraintValidator.isFloorMonitorConflict(teacher, grade12Committee, getActiveCommittees()) ||
+            hasFloorDutyOnPaidDate(teacher.id, grade12Committee.date)) continue;
+
+        const coreSlots = (coreStat.slots || [])
+          .filter(slot => !isGrade12CommitteeRecord(slot))
+          .slice();
+        const samePaidDateSlots = coreSlots.filter(slot =>
+          normalizeExamDutyDate(slot.date) === normalizeExamDutyDate(grade12Committee.date)
+        );
+        // If the teacher currently has a core duty on the Grade 12 date, that
+        // exact seat must be backfilled first. They cannot keep it and monitor 12.
+        if (samePaidDateSlots.length > 1) continue;
+        const otherSlots = coreSlots
+          .filter(slot => normalizeExamDutyDate(slot.date) !== normalizeExamDutyDate(grade12Committee.date))
+          .sort((a,b) =>
+            Math.abs((Number(a.hours) || 0) - requiredHours) -
+              Math.abs((Number(b.hours) || 0) - requiredHours) ||
+            (Number(b.hours) || 0) - (Number(a.hours) || 0) ||
+            String(a.date || '').localeCompare(String(b.date || ''))
+          );
+        const orderedSlots = samePaidDateSlots.concat(otherSlots);
+        const localTransfers = [];
+        const localReservedUids = new Set();
+        const localReservedTeachers = new Set();
+        let transferredHours = 0;
+        let valid = true;
+
+        for (const slot of orderedSlots) {
+          if (transferredHours >= requiredHours && (!samePaidDateSlots.length ||
+              localTransfers.some(item => item.committee.uid === samePaidDateSlots[0].uid))) break;
+          if (localReservedUids.has(String(slot.uid)) || reservedCommitteeUids.has(String(slot.uid))) continue;
+          const transfer = createTransfer(teacher, slot);
+          if (!transfer) {
+            if (samePaidDateSlots.length && String(slot.uid) === String(samePaidDateSlots[0].uid)) {
+              valid = false;
+              break;
+            }
+            continue;
+          }
+          const replacementId = String(transfer.replacement.id);
+          if (localReservedTeachers.has(replacementId)) continue;
+          localTransfers.push(transfer);
+          localReservedUids.add(String(transfer.committee.uid));
+          localReservedTeachers.add(replacementId);
+          transferredHours += transfer.replacedHours;
+        }
+
+        if (!valid || !localTransfers.length || transferredHours + 0.001 < requiredHours) continue;
+        if (samePaidDateSlots.length &&
+            !localTransfers.some(item => String(item.committee.uid) === String(samePaidDateSlots[0].uid))) continue;
+
+        const before = fullStatsById.get(String(teacher.id));
+        selectedPlans.push({
+          teacher,
+          transfers: localTransfers,
+          beforeDays: Number(before.daysSet?.size || 0),
+          beforeHours: Number(before.hours || 0),
+          coreHours: Number(coreStat.hours || 0),
+          coreDays: Number(coreStat.daysSet?.size || 0)
+        });
+        reservedTeacherIds.add(String(teacher.id));
+        localReservedTeachers.forEach(id => reservedTeacherIds.add(id));
+        localReservedUids.forEach(id => reservedCommitteeUids.add(id));
+      }
+
+      return selectedPlans.length === requiredSeats ? selectedPlans : null;
+    }
+
+    async function autoAssignSingleCommittee(uid) {
       if (!requireExamManageAccess()) return;
+      if (dutyEditSaving) return;
       if (!state.assignments || !state.teacherStats) return;
       const c = state.assignments.find(x => x.uid === uid);
       if (!c) return;
+      const requiredSeats = getRequiredMonitorCount(c);
+      const isGrade12Duty = isGrade12CommitteeRecord(c);
+      const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) &&
+        t.nationalityNeedsReview !== true;
 
-      const hasConfirmedNationality = t => ['عماني', 'وافد'].includes(t?.nat) && t.nationalityNeedsReview !== true;
-      const pickDry = (pool, excludeId, pairedTeacher = null) => {
-        const isGrade12Committee = isGrade12CommitteeRecord(c);
-        const isFree = t => {
-          const otherSlots = (t.slots || []).filter(s => s.uid !== c.uid);
-          const alreadyUsedInGrade12 = isGrade12Committee && (state.assignments || []).some(item =>
-            item.uid !== c.uid && isGrade12CommitteeRecord(item) &&
-            (String(item.inv1?.id || '') === String(t.id) || String(item.inv2?.id || '') === String(t.id))
+      if (isGrade12Duty) {
+        const plans = buildGrade12RebalancePlan(c, requiredSeats);
+        if (!plans) {
+          showToast(
+            'لا يوجد حالياً عدد كافٍ من معلمي المدرسة ذوي التكليفات الأساسية القابلة للنقل لتغطية مراقبة الثاني عشر دون زيادة ساعاتهم أو أيامهم. لم يتغير أي تكليف.',
+            'warning'
           );
-          return !alreadyUsedInGrade12 && !otherSlots.some(s => s.date === c.date);
-        };
-        const stageEligible = t => isGrade12Committee
-          ? teacherServesReleaseStage(t, 'grade12')
-          : teacherServesReleaseStage(t, c.stageId || c.grade) &&
-              !isCoreTeacherUnavailableOnDate(t, c.date);
-        const cand = pool.filter(t =>
-          t.id !== excludeId && stageEligible(t) &&
-          !ConstraintValidator.isExcused(t, c.date) &&
-          !ConstraintValidator.isSubjectConflict(t, c) &&
-          !ConstraintValidator.isGradingReleaseDay(t, c.date, state.releaseMap) &&
-          isFree(t)
-        );
-        if (!cand.length) return null;
-        const pairedNat = hasConfirmedNationality(pairedTeacher) ? pairedTeacher.nat : null;
-        const activeDates = [...new Set((state.assignments || []).map(item => item.date))].sort();
-        const activeDayIndex = activeDates.indexOf(c.date);
-        const currentDayIndex = ExamConfig.EXAM_DATES_ORDER.indexOf(c.date);
-        const progress = activeDates.length ? (activeDayIndex + 1) / activeDates.length : 1;
-        const averageWorkHours = state.teacherStats.reduce((sum, teacher) => sum + teacher.hours, 0) / Math.max(state.teacherStats.length, 1);
-        const targetHours = averageWorkHours * progress;
-        const afternoon = c.startMin >= 600;
-        const pairedStats = pairedTeacher?.id
-          ? state.teacherStats.find(item => String(item.id) === String(pairedTeacher.id))
-          : null;
-        const grade12Hours = teacher => (teacher.slots || [])
-          .filter(slot => isGrade12CommitteeRecord(slot))
-          .reduce((sum, slot) => sum + (Number(slot.hours) || 0), 0);
-        cand.sort((a, b) => {
-          const grade12Duty = isGrade12CommitteeRecord(c);
-          if (grade12Duty) {
-            // Paid Grade 12 priority is based on the number of actual 9–11
-            // committee duties, not teaching load or monitoring-hour duration.
-            // Hours are a secondary tie-breaker only.
-            const coreDutyCount = teacher => (teacher.slots || [])
-              .filter(slot => !isGrade12CommitteeRecord(slot)).length;
-            const countA = coreDutyCount(a), countB = coreDutyCount(b);
-            if (countA !== countB) return countB - countA;
-            const coreHoursA = Math.max(0, (Number(a.hours) || 0) - grade12Hours(a));
-            const coreHoursB = Math.max(0, (Number(b.hours) || 0) - grade12Hours(b));
-            if (coreHoursA !== coreHoursB) return coreHoursB - coreHoursA;
-            const paidHoursA = grade12Hours(a), paidHoursB = grade12Hours(b);
-            if (paidHoursA !== paidHoursB) return paidHoursA - paidHoursB;
+          return;
+        }
+
+        const snapshot = captureDutyEditSnapshot();
+        const beforeStats = new Map(plans.map(plan => [
+          String(plan.teacher.id),
+          { days: plan.beforeDays, hours: plan.beforeHours }
+        ]));
+        const auditChanges = [];
+
+        for (const plan of plans) {
+          // Final eligibility recheck immediately before the atomic change.
+          const teacher = (state.teacherStats || []).find(item =>
+            String(item.id) === String(plan.teacher.id)
+          );
+          if (!teacher ||
+              !teacherCanMonitorExamStage(teacher, 'grade12') ||
+              isTeacherAssignedToAnyGrade12(teacher.id) ||
+              isTeacherAssignedToGrade12OnDate(teacher.id, c.date) ||
+              isCoreTeacherUnavailableOnDate(teacher, c.date) ||
+              ConstraintValidator.isExcused(teacher, c.date) ||
+              ConstraintValidator.isSubjectConflict(teacher, c) ||
+              ConstraintValidator.isGradingReleaseDay(teacher, c.date, state.releaseMap) ||
+              ConstraintValidator.isFloorMonitorConflict(teacher, c, getActiveCommittees()) ||
+              hasFloorDutyOnPaidDate(teacher.id, c.date)) {
+            restoreDutyEditSnapshot(snapshot);
+            showToast('تغيرت أهلية أحد المرشحين قبل الحفظ؛ أُلغي التعديل بالكامل.', 'warning');
+            return;
           }
-          // A confirmed mixed-nationality pair is a tie-breaker; it must never
-          // displace a teacher with a higher actual 9–11 committee count in Grade 12.
+          for (const transfer of plan.transfers) {
+            const currentCommittee = (state.assignments || []).find(item =>
+              String(item.uid) === String(transfer.committee.uid)
+            );
+            if (!currentCommittee) {
+              restoreDutyEditSnapshot(snapshot);
+              showToast('تعذر العثور على لجنة أساسية لإعادة الموازنة؛ أُلغي التعديل بالكامل.', 'error');
+              return;
+            }
+            const currentTeacher = transfer.role === 1 ? currentCommittee.inv1 : currentCommittee.inv2;
+            if (String(currentTeacher?.id || '') !== String(plan.teacher.id)) {
+              restoreDutyEditSnapshot(snapshot);
+              showToast('تغير مقعد المراقب الأساسي أثناء إعداد الموازنة؛ أُلغي التعديل بالكامل.', 'warning');
+              return;
+            }
+            const partner = transfer.role === 1 ? currentCommittee.inv2 : currentCommittee.inv1;
+            const issues = getMonitorReplacementEligibilityIssues(
+              transfer.replacement,
+              currentCommittee,
+              null,
+              partner
+            );
+            const replacementOnPaidDate = (state.assignments || []).some(item =>
+              normalizeExamDutyDate(item.date) === normalizeExamDutyDate(c.date) &&
+              (String(item.inv1?.id || '') === String(transfer.replacement.id) ||
+                String(item.inv2?.id || '') === String(transfer.replacement.id))
+            );
+            const replacementFloorDutyOnPaidDate = hasFloorDutyOnPaidDate(transfer.replacement.id, c.date);
+            if (issues.length || replacementOnPaidDate || replacementFloorDutyOnPaidDate) {
+              restoreDutyEditSnapshot(snapshot);
+              showToast('فشل التحقق النهائي من بديل إحدى اللجان الأساسية؛ أُلغي التعديل بالكامل.', 'error');
+              return;
+            }
+            if (transfer.role === 1) currentCommittee.inv1 = toTeacherAssignmentRecord(transfer.replacement);
+            else currentCommittee.inv2 = toTeacherAssignmentRecord(transfer.replacement);
+            state.lockedCommittees[currentCommittee.uid] = {
+              inv1Id: currentCommittee.inv1?.id || null,
+              inv2Id: currentCommittee.inv2?.id || null
+            };
+            auditChanges.push(
+              currentCommittee.committeeLabel + ': ' + plan.teacher.name +
+              ' ← ' + transfer.replacement.name
+            );
+          }
+        }
+
+        const selectedTeachers = plans.map(plan => plan.teacher);
+        c.inv1 = selectedTeachers[0] ? toTeacherAssignmentRecord(selectedTeachers[0]) : null;
+        c.inv2 = requiredSeats === 2 && selectedTeachers[1]
+          ? toTeacherAssignmentRecord(selectedTeachers[1])
+          : null;
+        state.lockedCommittees[uid] = {
+          inv1Id: c.inv1?.id || null,
+          inv2Id: c.inv2?.id || null
+        };
+        recomputeDerivedState();
+
+        const balanceFailure = plans.find(plan => {
+          const after = (state.teacherStats || []).find(item =>
+            String(item.id) === String(plan.teacher.id)
+          );
+          const before = beforeStats.get(String(plan.teacher.id));
+          return !after || Number(after.daysSet?.size || 0) > before.days ||
+            Number(after.hours || 0) > before.hours + 0.001;
+        });
+        if (!state.lastValidation?.ok || balanceFailure) {
+          restoreDutyEditSnapshot(snapshot);
+          renderAll();
+          showToast(
+            balanceFailure
+              ? 'لم تتحقق الموازنة: سيزيد عدد أيام المعلم أو مجموع ساعاته؛ أُعيدت جميع التكليفات كما كانت.'
+              : 'تعذر اعتماد الموازنة بعد التحقق النهائي من المقاعد والتعارضات؛ أُعيدت جميع التكليفات.',
+            'error'
+          );
+          return;
+        }
+
+        logAudit(
+          'موازنة مراقبة الصف الثاني عشر المدفوعة',
+          plans.map(plan => plan.teacher.name + ' (' +
+            plan.coreHours + ' ساعة أساسية) ← لجنة الثاني عشر؛ ' +
+            plan.transfers.map(item => item.committee.committeeLabel + ': ' +
+              item.replacement.name).join('، ')
+          ).concat(auditChanges).join(' | ')
+        );
+        if (await persistDutyEditAtomically(snapshot)) {
+          openCommitteeModal(uid);
+          renderAll();
+          showToast(
+            'تم إسناد مراقبة الثاني عشر من المعلمين الأعلى نصاباً في المدرسة بعد نقل تكليفاتهم الأساسية إلى بدلاء مؤهلين. لم يزد عدد أيامهم أو مجموع ساعاتهم ولم يجمعوا تكليفين في اليوم.',
+            'success'
+          );
+        }
+        return;
+      }
+
+      const pickCoreTeacher = (excludeId, pairedTeacher = null) => {
+        const pairedNat = hasConfirmedNationality(pairedTeacher) ? pairedTeacher.nat : null;
+        const candidates = (state.teacherStats || []).filter(teacher =>
+          String(teacher.id) !== String(excludeId || '') &&
+          teacherCanMonitorExamStage(teacher, c.stageId || c.grade) &&
+          !isCoreTeacherUnavailableOnDate(teacher, c.date) &&
+          !ConstraintValidator.isExcused(teacher, c.date) &&
+          !ConstraintValidator.isSubjectConflict(teacher, c) &&
+          !ConstraintValidator.isGradingReleaseDay(teacher, c.date, state.releaseMap) &&
+          !ConstraintValidator.isFloorMonitorConflict(teacher, c, getActiveCommittees()) &&
+          !(teacher.slots || []).some(slot => String(slot.date) === String(c.date))
+        );
+        candidates.sort((a,b) => {
           if (pairedNat) {
             const oppositeA = hasConfirmedNationality(a) && a.nat !== pairedNat;
             const oppositeB = hasConfirmedNationality(b) && b.nat !== pairedNat;
             if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;
           }
-          if (!grade12Duty) {
-            const deficitA = targetHours - a.hours;
-            const deficitB = targetHours - b.hours;
-            if (Math.abs(deficitA - deficitB) > 0.25) return deficitB - deficitA;
-            if (a.hours !== b.hours) return a.hours - b.hours;
-          }
-          if (afternoon && a.afternoonCount !== b.afternoonCount) return a.afternoonCount - b.afternoonCount;
-          if (a.daysSet.size !== b.daysSet.size) return a.daysSet.size - b.daysSet.size;
-          const gapA = currentDayIndex - a.maxDayIdx;
-          const gapB = currentDayIndex - b.maxDayIdx;
-          const restedA = gapA >= 2, restedB = gapB >= 2;
-          if (restedA !== restedB) return restedA ? -1 : 1;
-          if (gapA !== gapB) return gapB - gapA;
-          const currentStageId = String(c.stageId || c.grade || '');
-          const stageCountA = (a.slots || []).filter(slot =>
-            String(slot.stageId || slot.grade || '') === currentStageId
-          ).length;
-          const stageCountB = (b.slots || []).filter(slot =>
-            String(slot.stageId || slot.grade || '') === currentStageId
-          ).length;
-          if (stageCountA !== stageCountB) return stageCountA - stageCountB;
-          const pairCountA = pairedStats ? (pairedStats.slots || []).filter(slot =>
-            slot.inv1?.id === a.id || slot.inv2?.id === a.id
-          ).length : 0;
-          const pairCountB = pairedStats ? (pairedStats.slots || []).filter(slot =>
-            slot.inv1?.id === b.id || slot.inv2?.id === b.id
-          ).length : 0;
-          if (pairCountA !== pairCountB) return pairCountA - pairCountB;
-          return a.id.localeCompare(b.id);
+          return (Number(a.hours) || 0) - (Number(b.hours) || 0) ||
+            (Number(a.daysSet?.size || 0) - Number(b.daysSet?.size || 0)) ||
+            String(a.id).localeCompare(String(b.id));
         });
-        return cand[0];
+        return candidates[0] || null;
       };
 
-      const t1 = pickDry(state.teacherStats, null);
-      if (!t1) { showToast('لا يوجد مرشح متاح للمراقب الأول دون تعارض — لم يتم تعديل اللجنة', 'error'); return; }
-      const t2 = pickDry(state.teacherStats, t1.id, t1);
-      if (!t2) { showToast('لا يوجد مرشح متاح للمراقب الثاني دون تعارض — لم يتم تعديل اللجنة', 'error'); return; }
+      const t1 = pickCoreTeacher(null);
+      if (!t1) {
+        showToast('لا يوجد مرشح متاح للمراقب الأول دون تعارض — لم يتم تعديل اللجنة', 'error');
+        return;
+      }
+      const t2 = requiredSeats === 2 ? pickCoreTeacher(t1.id, t1) : null;
+      if (requiredSeats === 2 && !t2) {
+        showToast('لا يوجد مرشح متاح للمراقب الثاني دون تعارض — لم يتم تعديل اللجنة', 'error');
+        return;
+      }
 
-      // Atomic commit
-      c.inv1 = { id: t1.id, name: t1.name, nat: t1.nat, subject: t1.subject };
-      c.inv2 = { id: t2.id, name: t2.name, nat: t2.nat, subject: t2.subject };
-      state.lockedCommittees[uid] = { inv1Id: t1.id, inv2Id: t2.id };
-      logAudit('تعيين آلي للجنة', `${c.committeeLabel} (${c.subject}): ${t1.name} و ${t2.name}`);
+      const snapshot = captureDutyEditSnapshot();
+      c.inv1 = toTeacherAssignmentRecord(t1);
+      c.inv2 = requiredSeats === 2 ? toTeacherAssignmentRecord(t2) : null;
+      state.lockedCommittees[uid] = {
+        inv1Id: c.inv1?.id || null,
+        inv2Id: c.inv2?.id || null
+      };
       recomputeDerivedState();
-      if (!StorageManager.save()) return;
-      openCommitteeModal(uid);
-      renderAll();
-      showToast(`تم التعيين الآلي وتثبيت اللجنة ${c.committeeNum}`, 'success');
+      if (!state.lastValidation?.ok) {
+        restoreDutyEditSnapshot(snapshot);
+        renderAll();
+        showToast('تعذر اعتماد التعيين بعد التحقق النهائي؛ أُعيدت اللجنة كما كانت.', 'error');
+        return;
+      }
+      logAudit(
+        'تعيين آلي للجنة',
+        c.committeeLabel + ' (' + c.subject + '): ' +
+          t1.name + (t2 ? ' و ' + t2.name : '')
+      );
+      if (await persistDutyEditAtomically(snapshot)) {
+        openCommitteeModal(uid);
+        renderAll();
+        showToast('تم التعيين الآلي بعد التحقق والحفظ المحلي والسحابي.', 'success');
+      }
     }
 
     document.getElementById('btn-close-committee').addEventListener('click', () => {
@@ -3717,6 +4109,40 @@
     }
     document.getElementById('btn-apply-bulk-omani').addEventListener('click', () => moveSelectedToNat('عماني'));
     document.getElementById('btn-apply-bulk-expat').addEventListener('click', () => moveSelectedToNat('وافد'));
+    document.getElementById('btn-bulk-exclude-monitoring').addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
+      const selectedIds = [...state.selectedTeacherIds].filter(id =>
+        [...state.teachers.omani, ...state.teachers.expat].some(teacher => String(teacher.id) === String(id))
+      );
+      if (!selectedIds.length) {
+        showToast('حدد معلماً واحداً أو أكثر من القائمة أولاً.', 'warning');
+        return;
+      }
+      state.editingExcuseTeacherId = null;
+      state.editingExcuseTeacherIds = selectedIds;
+      state.editingExcuseBulk = true;
+      const selectedNames = [...state.teachers.omani, ...state.teachers.expat]
+        .filter(teacher => selectedIds.includes(teacher.id)).map(teacher => teacher.name);
+      document.getElementById('modal-excuse-teacher-name').textContent =
+        'تطبيق الاستثناء على ' + selectedNames.length + ' معلماً: ' + selectedNames.join('، ');
+      const actualExamDates = [...new Map((state.examSchedule || [])
+        .filter(item => item && item.date)
+        .map(item => {
+          const date = dayKey(item.date);
+          return [date, { date, day: String(item.day || ''), label: (item.day ? item.day + ' • ' : '') + date }];
+        })
+        .filter(([date]) => /^\d{4}\/\d{2}\/\d{2}$/.test(date))).values()]
+        .sort((a, b) => a.date.localeCompare(b.date));
+      document.getElementById('modal-excuse-days').innerHTML = actualExamDates.length
+        ? actualExamDates.map(item => `
+          <label class="flex items-center gap-2 border border-slate-200 rounded-xl p-2 text-xs font-bold cursor-pointer hover:bg-slate-50">
+            <input type="checkbox" data-exc-date="${item.date}" class="accent-rose-600 w-4 h-4" />
+            <span>${SecurityUtils.escapeHtml(item.label)}</span>
+          </label>
+        `).join('')
+        : '<p class="text-xs text-slate-500">لا توجد تواريخ اختبارات فعلية مسجلة؛ لا يمكن إنشاء استثناء بتاريخ غير موجود.</p>';
+      document.getElementById('modal-excuse').classList.remove('hidden');
+    });
 
     // Excuse Modal & Row Handlers
     document.getElementById('tbody-manage-teachers').addEventListener('click', (e) => {
@@ -3726,14 +4152,26 @@
         const t = [...state.teachers.omani, ...state.teachers.expat].find(x => x.id === id);
         if (!t) return;
         state.editingExcuseTeacherId = id;
+        state.editingExcuseTeacherIds = [id];
+        state.editingExcuseBulk = false;
         document.getElementById('modal-excuse-teacher-name').textContent = t.name;
-        const exc = t.excludedDates || [];
-        document.getElementById('modal-excuse-days').innerHTML = ExamConfig.EXAM_DATES_ORDER.map(d => `
-          <label class="flex items-center gap-2 border border-slate-200 rounded-xl p-2 text-xs font-bold cursor-pointer hover:bg-slate-50">
-            <input type="checkbox" data-exc-date="${d}" ${exc.includes(d) ? 'checked' : ''} class="accent-rose-600 w-4 h-4" />
-            <span>${ExamConfig.EXAM_DATES_LABELS[d]}</span>
-          </label>
-        `).join('');
+        const exc = Array.isArray(t.excludedDates) ? t.excludedDates : [];
+        const actualExamDates = [...new Map((state.examSchedule || [])
+          .filter(item => item && item.date)
+          .map(item => {
+            const date = dayKey(item.date);
+            return [date, { date, day: String(item.day || ''), label: (item.day ? item.day + ' • ' : '') + date }];
+          })
+          .filter(([date]) => /^\d{4}\/\d{2}\/\d{2}$/.test(date))).values()]
+          .sort((a, b) => a.date.localeCompare(b.date));
+        document.getElementById('modal-excuse-days').innerHTML = actualExamDates.length
+          ? actualExamDates.map(item => `
+            <label class="flex items-center gap-2 border border-slate-200 rounded-xl p-2 text-xs font-bold cursor-pointer hover:bg-slate-50">
+              <input type="checkbox" data-exc-date="${item.date}" ${exc.includes(item.date) ? 'checked' : ''} class="accent-rose-600 w-4 h-4" />
+              <span>${SecurityUtils.escapeHtml(item.label)}</span>
+            </label>
+          `).join('')
+          : '<p class="text-xs text-slate-500">لا توجد تواريخ اختبارات فعلية مسجلة؛ لا يمكن إنشاء استثناء بتاريخ غير موجود.</p>';
         document.getElementById('modal-excuse').classList.remove('hidden');
         return;
       }
@@ -3788,12 +4226,22 @@
     });
     document.getElementById('btn-save-excuse').addEventListener('click', () => {
       if (!requireExamManageAccess()) return;
-      const t = [...state.teachers.omani, ...state.teachers.expat].find(x => x.id === state.editingExcuseTeacherId);
-      if (t) {
-        t.excludedDates = Array.from(document.querySelectorAll('[data-exc-date]:checked')).map(cb => cb.dataset.excDate);
-        markDistributionDirty(`تحديث استثناءات ${t.name}`);
+      const roster = [...state.teachers.omani, ...state.teachers.expat];
+      const targetIds = Array.isArray(state.editingExcuseTeacherIds) && state.editingExcuseTeacherIds.length
+        ? state.editingExcuseTeacherIds : [state.editingExcuseTeacherId].filter(Boolean);
+      const targets = roster.filter(teacher => targetIds.includes(teacher.id));
+      const actualDates = new Set((state.examSchedule || []).map(item => dayKey(item.date)).filter(Boolean));
+      const selectedDates = [...new Set(Array.from(document.querySelectorAll('[data-exc-date]:checked'))
+        .map(cb => dayKey(cb.dataset.excDate)).filter(date => actualDates.has(date)))].sort();
+      targets.forEach(teacher => {
+        teacher.excludedDates = state.editingExcuseBulk
+          ? [...new Set([...(Array.isArray(teacher.excludedDates) ? teacher.excludedDates : []), ...selectedDates])].filter(date => actualDates.has(date)).sort()
+          : selectedDates.slice();
+      });
+      if (targets.length) {
+        markDistributionDirty('تحديث استثناءات المراقبة لـ ' + targets.length + ' معلماً');
         renderTeachers();
-        showToast(`تم حفظ أيام الاستثناء لـ ${t.name}`, 'success');
+        showToast('تم حفظ استثناءات المراقبة لـ ' + targets.length + ' معلماً وفق التواريخ الفعلية المحددة.', 'success');
       }
       document.getElementById('modal-excuse').classList.add('hidden');
     });
@@ -3846,19 +4294,21 @@
       showToast('تم تصدير ملف Excel (CSV) بنجاح', 'success');
     });
 
-    // Safe same-period standby replacement. The outgoing monitor becomes a pinned standby.
+    // Serialize replacement/exchange commits so the atomic rollback path cannot overlap.
+    let dutyEditSaving = false;
+
+    // Replacement candidates are drawn from the live teacher directory and
+    // revalidated against current eligibility and conflicts at commit time.
     function openSwapModal(uid, role) {
       const c = (state.assignments || []).find(x => x.uid === uid);
       if (!c || ![1,2].includes(Number(role))) return;
-      const period = state.standbyByPeriod?.[getExamPeriodKey(c)];
-      const availableBasic = period?.teachers || [];
-      const availableAdditional = period?.additionalTeachers || [];
-      if (!period || (!availableBasic.length && !availableAdditional.length)) {
-        showToast('لا يوجد احتياط مؤهل لهذه الفترة. راجع الاحتياط الأساسي والإضافي.', 'warning');
-        return;
+      const candidates = getMonitorReplacementCandidates(c, role);
+      if (!candidates.some(item => item.ok)) {
+        showToast('لا يوجد بديل يستوفي شروط الأهلية والتعارض لهذه اللجنة حالياً.', 'warning');
       }
       state.swapTarget = { uid, role: Number(role) };
-      document.getElementById('modal-swap-info').textContent = `${c.subject} • ${c.day} ${c.date} • ${period.label} • أساسي ${availableBasic.length}/${period.required} • إضافي ${availableAdditional.length}`;
+      document.getElementById('modal-swap-info').textContent =
+        `${c.subject} • ${c.day} ${c.date} • ${c.committeeLabel} • المرشحون من سجل المعلمين الفعلي`;
       document.getElementById('modal-swap-search').value = '';
       renderSwapCandidates();
       document.getElementById('modal-swap').classList.remove('hidden');
@@ -3880,99 +4330,210 @@
       }));
     }
 
-    function cloneStandbyPins() {
-      return Object.fromEntries(Object.entries(state.standbyManualByPeriod || {}).map(([key, ids]) => [key, Array.isArray(ids) ? ids.slice() : []]));
-    }
-
     function captureDutyEditSnapshot() {
       return {
         assignments: cloneAssignmentSnapshot(),
         lockedCommittees: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
-        standbyManualByPeriod: cloneStandbyPins()
+        monitorCountByStageDate: JSON.parse(JSON.stringify(state.monitorCountByStageDate || {})),
+        monitorNationalityByStageDate: JSON.parse(JSON.stringify(state.monitorNationalityByStageDate || {})),
+        floorMonitorAssignments: JSON.parse(JSON.stringify(state.floorMonitorAssignments || [])),
+        auditLog: JSON.parse(JSON.stringify(state.auditLog || [])),
+        distributionDirty: state.distributionDirty === true,
+        dirtyReason: state.dirtyReason || '',
+        distributionVersion: Number(state.distributionVersion || 0),
+        lastDistributedAt: state.lastDistributedAt || null,
+        pendingDistributionProposal: state.pendingDistributionProposal,
+        lastOptimizationDiagnostics: state.lastOptimizationDiagnostics
       };
     }
 
     function restoreDutyEditSnapshot(snapshot) {
       state.assignments = snapshot.assignments;
       state.lockedCommittees = snapshot.lockedCommittees;
-      state.standbyManualByPeriod = snapshot.standbyManualByPeriod;
+      state.monitorCountByStageDate = snapshot.monitorCountByStageDate;
+      state.monitorNationalityByStageDate = snapshot.monitorNationalityByStageDate;
+      state.floorMonitorAssignments = snapshot.floorMonitorAssignments;
+      state.auditLog = snapshot.auditLog;
+      state.distributionDirty = snapshot.distributionDirty;
+      state.dirtyReason = snapshot.dirtyReason;
+      state.distributionVersion = snapshot.distributionVersion;
+      state.lastDistributedAt = snapshot.lastDistributedAt;
+      state.pendingDistributionProposal = snapshot.pendingDistributionProposal;
+      state.lastOptimizationDiagnostics = snapshot.lastOptimizationDiagnostics;
       recomputeDerivedState();
+    }
+
+    function getMonitorReplacementEligibilityIssues(teacher, committee, releasedUid = null, partner = null) {
+      const issues = [];
+      if (!teacher || !teacher.id) return ['بيانات المعلم البديل غير متاحة.'];
+      if (partner && String(teacher.id) === String(partner.id)) issues.push('لا يجوز تكرار المراقب نفسه في اللجنة.');
+      if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
+        issues.push('بيانات المعلم غير موجودة في دليل المدرسة.');
+      }
+      const requiredNationality = getRequiredMonitorNationality(committee);
+      if (requiredNationality && (teacher.nat !== requiredNationality || teacher.nationalityNeedsReview === true)) {
+        issues.push('إعداد هذه اللجنة يتطلب مراقباً واحداً من فئة ' + requiredNationality + '.');
+      }
+      if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date)) {
+        issues.push('المعلم مخصص للصف الثاني عشر أو مكلف فيه في اليوم نفسه.');
+      }
+      if (ConstraintValidator.isSubjectConflict(teacher, committee)) issues.push('تعارض تخصص مع مادة الاختبار.');
+      if (ConstraintValidator.isExcused(teacher, committee.date)) issues.push('المعلم معتذر في هذا اليوم.');
+      if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) {
+        issues.push('هذا يوم تفريغ تصحيح مادة المعلم.');
+      }
+      if (ConstraintValidator.isFloorMonitorConflict(teacher, committee, getActiveCommittees())) {
+        issues.push('لدى المعلم تكليف مراقب دور في فترة متداخلة زمنياً.');
+      }
+      if ((teacher.slots || []).some(slot =>
+        String(slot.uid) !== String(releasedUid || '') &&
+        String(slot.uid) !== String(committee.uid) &&
+        String(slot.date) === String(committee.date)
+      )) issues.push('لدى المعلم تكليف مراقبة آخر في اليوم نفسه.');
+      if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>
+        String(item.uid) !== String(committee.uid) &&
+        String(item.uid) !== String(releasedUid || '') &&
+        isGrade12CommitteeRecord(item) &&
+        (String(item.inv1?.id || '') === String(teacher.id) || String(item.inv2?.id || '') === String(teacher.id))
+      )) issues.push('لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.');
+      return [...new Set(issues)];
+    }
+
+    function getMonitorReplacementCandidates(committee, role, query = '') {
+      if (!committee || ![1, 2].includes(Number(role))) return [];
+      const outgoing = Number(role) === 1 ? committee.inv1 : committee.inv2;
+      const partner = Number(role) === 1 ? committee.inv2 : committee.inv1;
+      const search = String(query || '').trim().toLocaleLowerCase('ar');
+      const hasKnownNationality = teacher =>
+        ['عماني', 'وافد'].includes(teacher?.nat) && teacher.nationalityNeedsReview !== true;
+      return (state.teacherStats || [])
+        .filter(teacher => teacher?.id && String(teacher.id) !== String(outgoing?.id || '') &&
+          String(teacher.id) !== String(partner?.id || '') &&
+          (!search || String(teacher.name || '').toLocaleLowerCase('ar').includes(search)))
+        .map(teacher => {
+          const issues = getMonitorReplacementEligibilityIssues(teacher, committee, null, partner);
+          const pairingPreferred = hasKnownNationality(partner) && hasKnownNationality(teacher) &&
+            teacher.nat !== partner.nat;
+          return { t: teacher, issues, ok: issues.length === 0, pairingPreferred };
+        })
+        .sort((a, b) =>
+          Number(b.ok) - Number(a.ok) ||
+          Number(b.pairingPreferred) - Number(a.pairingPreferred) ||
+          Number(a.t.hours || 0) - Number(b.t.hours || 0) ||
+          (committee.startMin >= 600
+            ? Number(a.t.afternoonCount || 0) - Number(b.t.afternoonCount || 0)
+            : 0) ||
+          ((a.t.daysSet?.size || 0) - (b.t.daysSet?.size || 0)) ||
+          String(a.t.name || '').localeCompare(String(b.t.name || ''), 'ar')
+        );
+    }
+
+    async function persistDutyEditAtomically(snapshot) {
+      if (dutyEditSaving) return false;
+      dutyEditSaving = true;
+      try {
+      if (!StorageManager.save()) {
+        restoreDutyEditSnapshot(snapshot);
+        renderAll();
+        showToast('تعذر حفظ نسخة الاسترداد المحلية؛ أُعيدت التكليفات السابقة دون إرسال التغيير.', 'error');
+        return false;
+      }
+
+      const cloudResult = await flushExamCloudSave();
+      if (cloudResult?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
+        return true;
+      }
+
+      const failure = cloudResult?.error || 'لم يؤكد الخادم حفظ التعديل.';
+      restoreDutyEditSnapshot(snapshot);
+      const restoredPayload = StorageManager.serialize();
+      let rollbackConfirmed = false;
+
+      if (examCloudConflict) {
+        const localRestored = writeExamLocalCache(restoredPayload, examCloudRevision);
+        const backup = {
+          cacheVersion: 1,
+          baseRevision: examCloudRevision,
+          savedAt: new Date().toISOString(),
+          payload: restoredPayload
+        };
+        examCloudLocalBackup = backup;
+        preserveExamLocalBackup(backup);
+        document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
+        if (!localRestored) {
+          setExamCloudStatus('تعذر حفظ نسخة الاسترداد بعد تعارض النسخة السحابية.', 'bad');
+        }
+      } else if (StorageManager.save()) {
+        const rollbackResult = await flushExamCloudSave();
+        rollbackConfirmed = rollbackResult?.ok === true && !examCloudPendingPayload && !examCloudConflict;
+      } else {
+        writeExamLocalCache(restoredPayload, examCloudRevision);
+      }
+
+      renderAll();
+      if (rollbackConfirmed) {
+        showToast('فشل حفظ التغيير؛ أُعيدت التكليفات السابقة محلياً وسحابياً. السبب: ' + failure, 'error');
+      } else if (examCloudConflict) {
+        showToast('فشل حفظ التغيير؛ أُعيدت التكليفات محلياً، لكن تعارض نسخة الخادم منع تأكيد التراجع السحابي. حُفظت نسخة استرداد للمراجعة.', 'error');
+      } else {
+        showToast('فشل حفظ التغيير؛ أُعيدت التكليفات محلياً، ولم يتأكد التراجع السحابي بعد. ستبقى نسخة الاسترداد متاحة. السبب: ' + failure, 'error');
+      }
+      return false;
+      } finally {
+        dutyEditSaving = false;
+      }
     }
 
 
 
-    document.getElementById('modal-swap-list').addEventListener('click', (e) => {
+    document.getElementById('modal-swap-list').addEventListener('click', async (e) => {
       if (!requireExamManageAccess()) return;
+      if (dutyEditSaving) return;
       const btn = e.target.closest('[data-confirm-swap]');
       if (!btn || btn.disabled || !state.swapTarget) return;
       const newTId = btn.dataset.confirmSwap;
       const { uid, role } = state.swapTarget;
-      const c = state.assignments.find(x => x.uid === uid);
-      const newTM = state.teacherStats.find(t => t.id === newTId);
+      const c = (state.assignments || []).find(x => x.uid === uid);
+      const newTM = (state.teacherStats || []).find(t => String(t.id) === String(newTId));
       if (!c || !newTM) return;
 
-      const periodKey = getExamPeriodKey(c);
-      const period = state.standbyByPeriod?.[periodKey];
-      const currentStandbyIds = new Set([
-        ...(period?.teachers || []).map(t => t.id),
-        ...(period?.additionalTeachers || []).map(t => t.id)
-      ]);
-      if (!currentStandbyIds.has(newTId)) {
-        showToast('تغيرت قائمة الاحتياط لهذه الفترة. أغلق النافذة وأعد المحاولة.', 'warning');
+      const previousMonitor = Number(role) === 1 ? c.inv1 : c.inv2;
+      const partner = Number(role) === 1 ? c.inv2 : c.inv1;
+      if (!previousMonitor || String(previousMonitor.id) === String(newTId)) return;
+      const currentIssues = getMonitorReplacementEligibilityIssues(newTM, c, null, partner);
+      if (currentIssues.length) {
+        showToast('تغيرت أهلية البديل قبل التنفيذ: ' + currentIssues.join('؛ '), 'warning');
+        renderSwapCandidates();
         return;
       }
-      const previousMonitor = role === 1 ? c.inv1 : c.inv2;
-      if (!previousMonitor || previousMonitor.id === newTId) return;
-      const snapshot = captureDutyEditSnapshot();
 
-      if (role === 1) c.inv1 = toTeacherAssignmentRecord(newTM);
+      const snapshot = captureDutyEditSnapshot();
+      if (Number(role) === 1) c.inv1 = toTeacherAssignmentRecord(newTM);
       else c.inv2 = toTeacherAssignmentRecord(newTM);
       if (c.inv1 && c.inv2) {
         state.lockedCommittees[c.uid] = { inv1Id: c.inv1.id, inv2Id: c.inv2.id };
       }
 
-      const pinned = new Set((state.standbyManualByPeriod[periodKey] || []).map(String));
-      const wasBasicStandby = (period?.teachers || []).some(t => String(t.id) === String(newTId));
-      if (wasBasicStandby) {
-        // Replace the basic standby seat with the outgoing monitor. An additional
-        // standby does not consume that mandatory seat; it remains mobile.
-        pinned.delete(String(newTId));
-        pinned.add(String(previousMonitor.id));
-      }
-      state.standbyManualByPeriod[periodKey] = [...pinned];
-
       recomputeDerivedState();
-      const refreshedPeriod = state.standbyByPeriod?.[periodKey];
-      const formerMonitorIsStandby =
-        (refreshedPeriod?.teachers || []).some(t => String(t.id) === String(previousMonitor.id)) ||
-        (refreshedPeriod?.additionalTeachers || []).some(t => String(t.id) === String(previousMonitor.id));
-      if (!state.lastValidation?.ok || !state.standbyPlan?.ok || !formerMonitorIsStandby) {
-        const reason = state.standbyPlan?.shortages?.[0];
+      if (!state.lastValidation?.ok) {
         restoreDutyEditSnapshot(snapshot);
-        showToast(reason
-          ? 'تعذر التبديل: احتياط ' + reason.label + ' يوم ' + reason.date + ' لا يكتمل بعد التغيير.'
-          : 'تعذر التبديل بسبب تعارض في الجدول. أُعيدت التكليفات كما كانت.', 'error');
+        renderAll();
+        showToast('تعذر الاستبدال بعد إعادة التحقق من أهلية اللجنة والتعارضات والنصاب؛ أُعيدت التكليفات كما كانت.', 'error');
         return;
       }
 
-      logAudit('تبديل مراقب مع احتياط الفترة',
-        `${c.committeeLabel} (${c.subject}): ${previousMonitor.name} ← ${newTM.name}؛ أصبح ${previousMonitor.name} احتياطًا في ${period.label}`);
-
-      if (!StorageManager.save()) return;
-      document.getElementById('modal-swap').classList.add('hidden');
-      if (state.activeCommitteeUid === c.uid) openCommitteeModal(c.uid);
-      renderAll();
-      showToast(`تم إحلال ${newTM.name} محل ${previousMonitor.name} ونقل المراقب السابق إلى احتياط الفترة.`, 'success');
+      logAudit('استبدال مراقب ببديل مؤهل',
+        `${c.committeeLabel} (${c.subject}) يوم ${c.date}: ${previousMonitor.name} ← ${newTM.name}`);
+      if (await persistDutyEditAtomically(snapshot)) {
+        document.getElementById('modal-swap').classList.add('hidden');
+        if (state.activeCommitteeUid === c.uid) openCommitteeModal(c.uid);
+        renderAll();
+        showToast(`تم استبدال ${previousMonitor.name} بـ ${newTM.name} بعد التحقق والحفظ المحلي والسحابي.`, 'success');
+      }
     });
 
-    function getDutyExchangeEligibilityError(teacher, committee, releasedUid) {
-      if (!teacher) return 'بيانات أحد المعلمين غير متاحة.';
-      if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تعارض تخصص مع مادة الاختبار.';
-      if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم معتذر في هذا اليوم.';
-      if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) return 'هذا يوم تصحيح مادة المعلم.';
-      if (isTeacherPinnedAsStandbyOnDate(teacher.id, committee.date)) return 'المعلم مثبت احتياطًا في هذا اليوم.';
-      if ((teacher.slots || []).some(slot => slot.uid !== releasedUid && slot.date === committee.date)) return 'لدى المعلم تكليف آخر في اليوم نفسه.';
-      return '';
+    function getDutyExchangeEligibilityError(teacher, committee, releasedUid, partner = null) {
+      return getMonitorReplacementEligibilityIssues(teacher, committee, releasedUid, partner).join('؛ ');
     }
 
     function openDutyExchangeModal(uid, role) {
@@ -3991,53 +4552,57 @@
       document.getElementById('modal-duty-exchange').classList.remove('hidden');
     }
 
-    function commitDutyExchange(otherUid, otherRole) {
+    async function commitDutyExchange(otherUid, otherRole) {
       if (!requireExamManageAccess()) return;
+      if (dutyEditSaving) return;
       if (!state.dutyExchangeTarget) return;
       const { uid, role } = state.dutyExchangeTarget;
       const current = (state.assignments || []).find(c => c.uid === uid);
       const other = (state.assignments || []).find(c => c.uid === otherUid);
-      if (!current || !other || current.date === other.date) {
-        showToast('اختر تكليفًا صحيحًا في يوم مختلف.', 'warning');
+      if (!current || !other || current.date === other.date || ![1,2].includes(Number(role)) || ![1,2].includes(Number(otherRole))) {
+        showToast('اختر تكليفين صحيحين في يومين مختلفين ومقعدين صالحين.', 'warning');
         return;
       }
-      const currentTeacherId = (role === 1 ? current.inv1 : current.inv2)?.id;
-      const otherTeacherId = (otherRole === 1 ? other.inv1 : other.inv2)?.id;
-      const currentTeacher = state.teacherStats.find(t => t.id === currentTeacherId);
-      const otherTeacher = state.teacherStats.find(t => t.id === otherTeacherId);
-      const issueA = getDutyExchangeEligibilityError(otherTeacher, current, other.uid);
-      const issueB = getDutyExchangeEligibilityError(currentTeacher, other, current.uid);
+      const currentTeacher = (state.teacherStats || []).find(t =>
+        String(t.id) === String((Number(role) === 1 ? current.inv1 : current.inv2)?.id || '')
+      );
+      const otherTeacher = (state.teacherStats || []).find(t =>
+        String(t.id) === String((Number(otherRole) === 1 ? other.inv1 : other.inv2)?.id || '')
+      );
+      const currentPartner = Number(role) === 1 ? current.inv2 : current.inv1;
+      const otherPartner = Number(otherRole) === 1 ? other.inv2 : other.inv1;
+      const issueA = getDutyExchangeEligibilityError(otherTeacher, current, other.uid, currentPartner);
+      const issueB = getDutyExchangeEligibilityError(currentTeacher, other, current.uid, otherPartner);
       if (issueA || issueB) {
-        showToast('تعذر التبادل: ' + [issueA, issueB].filter(Boolean).join('؛ '), 'error');
+        showToast('تعذر التبادل بعد إعادة فحص الأهلية: ' + [issueA, issueB].filter(Boolean).join('؛ '), 'error');
         renderDutyExchangeCandidates();
         return;
       }
 
       const snapshot = captureDutyEditSnapshot();
-      if (role === 1) current.inv1 = toTeacherAssignmentRecord(otherTeacher);
+      if (Number(role) === 1) current.inv1 = toTeacherAssignmentRecord(otherTeacher);
       else current.inv2 = toTeacherAssignmentRecord(otherTeacher);
-      if (otherRole === 1) other.inv1 = toTeacherAssignmentRecord(currentTeacher);
+      if (Number(otherRole) === 1) other.inv1 = toTeacherAssignmentRecord(currentTeacher);
       else other.inv2 = toTeacherAssignmentRecord(currentTeacher);
-      state.lockedCommittees[current.uid] = { inv1Id: current.inv1.id, inv2Id: current.inv2.id };
-      state.lockedCommittees[other.uid] = { inv1Id: other.inv1.id, inv2Id: other.inv2.id };
+      state.lockedCommittees[current.uid] = { inv1Id: current.inv1?.id || null, inv2Id: current.inv2?.id || null };
+      state.lockedCommittees[other.uid] = { inv1Id: other.inv1?.id || null, inv2Id: other.inv2?.id || null };
 
       recomputeDerivedState();
-      if (!state.lastValidation?.ok || !state.standbyPlan?.ok) {
-        const shortage = state.standbyPlan?.shortages?.[0];
+      if (!state.lastValidation?.ok) {
         restoreDutyEditSnapshot(snapshot);
-        showToast(shortage
-          ? 'تعذر التبادل: نقص احتياط ' + shortage.label + ' يوم ' + shortage.date + ' (' + shortage.assigned + '/' + shortage.required + ').'
-          : 'تعذر التبادل لأن أحد شروط المراقبة لم يعد متحققًا. لم تتغير التكليفات.', 'error');
+        renderAll();
+        showToast('تعذر التبادل: فشل التحقق النهائي من التداخل والتخصص والاستثناءات والنصاب؛ لم تتغير التكليفات.', 'error');
         return;
       }
 
-      logAudit('تبادل تكليف مراقبة بين يومين',
-        `${current.day} ${current.date} — ${current.committeeLabel}: ${currentTeacher.name} ⇄ ${otherTeacher.name} ⇄ ${other.day} ${other.date} — ${other.committeeLabel}`);
-      if (!StorageManager.save()) return;
-      document.getElementById('modal-duty-exchange').classList.add('hidden');
-      document.getElementById('modal-committee').classList.add('hidden');
-      renderAll();
-      showToast('تم تبادل التكليفين في اليومين، واعتماد المراقبين والاحتياط بعد التحقق.', 'success');
+      logAudit('تبادل متبادل لتكليفَي مراقبة',
+        `${current.day} ${current.date} — ${current.committeeLabel}: ${currentTeacher?.name || 'المراقب'} ⇄ ${otherTeacher?.name || 'المراقب'} ⇄ ${other.day} ${other.date} — ${other.committeeLabel}`);
+      if (await persistDutyEditAtomically(snapshot)) {
+        document.getElementById('modal-duty-exchange').classList.add('hidden');
+        document.getElementById('modal-committee').classList.add('hidden');
+        renderAll();
+        showToast('تم تبادل التكليفين بعد إعادة فحص الأهلية والتعارض والنصاب وتأكيد الحفظ المحلي والسحابي.', 'success');
+      }
     }
 
     document.getElementById('modal-duty-exchange-search').addEventListener('input', renderDutyExchangeCandidates);
@@ -4062,7 +4627,6 @@
         `---`,
         ...sortedSlots.map((s, i) => `${i + 1}. ${s.day} ${s.date} (${s.start}-${s.end}): *${s.subject}* | ${s.committeeLabel}`)
       ];
-      if (t.standbyDates.length) lines.push(`🛡️ أيام الاحتياط: ${t.standbyDates.join('، ')}`);
       copyTextSafe(lines.join('\n'));
     });
 
@@ -4083,7 +4647,6 @@
           state.isDemoMode = false;
           state.assignments = null;
           state.teacherStats = null;
-          state.standbyByDate = {};
           state.lockedCommittees = {};
           state.validationIssues = [];
           state.lastDistributionMeta = null;
@@ -4224,13 +4787,6 @@
         };
       });
       const validation = ConstraintValidator.validateSchedule(scopedAssignments, state.releaseMap || {});
-      const standbySource = state.standbyByPeriod || state.standbyPlan?.byPeriod || {};
-      const standbyPeriods = Object.values(standbySource).filter(period =>
-        !dateSet || dateSet.has(normalizePrintDate(period.date))
-      );
-      const standbyShortages = (state.standbyPlan?.shortages || []).filter(shortage =>
-        !dateSet || dateSet.has(normalizePrintDate(shortage.date))
-      );
       return {
         action,
         dates: dates || null,
@@ -4238,27 +4794,17 @@
         assignments: scopedAssignments,
         cloudSynced: !examCloudPendingPayload && !examCloudSaving && !examCloudConflict && !examCloudLastError,
         validation,
-        standbyPeriods,
-        standbyShortages
       };
     }
 
     function checkPrintAllowed() {
-      // No readiness, reserve, synchronization, validation or completeness
+      // No readiness, synchronization, validation or completeness
       // gate is allowed to block printing.
       return true;
     }
 
     // The external legacy report renderer still reads this shared date mode for the isolated Grade 12 route.
     var printDateMode = 'range';
-
-    function executePrint(mode, dailyDate = null) {
-      const gateAction = mode === 'daily' ? 'daily' : mode;
-      if (!checkPrintAllowed(gateAction, dailyDate ? [dailyDate] : null)) return;
-      const totalHours = state.assignments.reduce((sum, committee) => sum + committee.hours, 0);
-      renderPrintArea(state.assignments, state.teacherStats, totalHours, mode, dailyDate);
-      window.print();
-    }
 
     // Official print center: the legacy card-based actions are intentionally removed.
     // The shared official print-center module owns the five document controls and their date filters.
