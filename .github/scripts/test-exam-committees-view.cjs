@@ -392,10 +392,14 @@ assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes("const distance = Math.abs(projected - targetHours)") &&
   html.includes("eligibleIdsByUid") &&
   html.includes("candidateCounts") &&
+  html.includes("belowTargetRecipients") &&
+  html.includes("aboveTargetRecipients") &&
+  html.includes("balanceWarnings") &&
   html.includes("Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan })") &&
   html.includes("buildGrade12RebalancePlan()") &&
-  html.includes("await persistDutyEditAtomically(snapshot)"),
-  'Paid Grade 12 must be allocated last toward the upper-quartile core-hours target using cached eligibility and no core-seat transfers');
+  html.includes("await persistDutyEditAtomically(snapshot)") &&
+  distributionManager.includes("grade12BalanceWarningsHtml"),
+  'Paid Grade 12 must be allocated last toward the upper-quartile core-hours target using cached eligibility, with visible target deviations and no core-seat transfers');
 assert.ok(html.includes("function getMonitorReplacementEligibilityIssues(teacher, committee, releasedUid = null, partner = null)") &&
   html.includes("if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade))") &&
   html.includes("if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date))") &&
