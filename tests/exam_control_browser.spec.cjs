@@ -9709,10 +9709,15 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   expect(saved,"The isolated approval path must issue a mocked save").toBeTruthy();
   const savedAssignments=saved.payload?.assignments||saved.payload?.state?.assignments;
   expect(Array.isArray(savedAssignments)).toBe(true);
-  const coreSaved=savedAssignments.filter(item=>item.stageId!=="grade12");
+  const grade12Uids = await page.evaluate(() =>
+    new Set(getActiveCommittees().filter(isGrade12CommitteeRecord).map(item => String(item.uid)))
+  );
+  const grade12Saved = savedAssignments.filter(item => grade12Uids.has(String(item.uid)));
+  expect(grade12Saved).toHaveLength(grade12Uids.size);
+  const coreSaved=savedAssignments.filter(item=>!grade12Uids.has(String(item.uid)));
   // The school snapshot also carries unassigned manual placeholders. They must
   // remain in the saved payload, but they are not monitoring seats and must not
-  // inflate or invalidate the 168 fully assigned committees.
+  // inflate or invalidate the 168 fully assigned core committees.
   const assignedCoreSaved=coreSaved.filter(item=>item.inv1Id&&item.inv2Id);
   const unassignedCoreSaved=coreSaved.filter(item=>!item.inv1Id&&!item.inv2Id);
   const partialCoreSaved=coreSaved.filter(item=>Boolean(item.inv1Id)!==Boolean(item.inv2Id));
@@ -10284,7 +10289,7 @@ test("paid Grade 12 distribution is applied last to lower core workloads with bo
       })),
       recipients: plan.diagnostics.recipients,
       missingSeats: plan.diagnostics.missingSeats,
-      evaluations: plan.diagnostics.boundedCandidateScanEstimate
+      evaluations: plan.diagnostics.candidateEvaluations
     };
   });
 
