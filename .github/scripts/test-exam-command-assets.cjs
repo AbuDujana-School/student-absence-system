@@ -893,18 +893,18 @@ assert.ok(officialPrintCenter.includes('document.body.appendChild(modal)'),
 assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex','important')") &&
   officialPrintCenter.includes("modal.style.removeProperty('display')"),
   'Viewer mode must override its body-child display lockdown and reset the override on close/print');
-assert.ok(html.includes('function buildGrade12RebalancePlan(grade12Committee, requiredSeats)') &&
-  html.includes('Number(b.hours) || 0') &&
-  html.includes('isTeacherAssignedToGrade12OnDate(teacher.id, grade12Committee.date)') &&
-  html.includes('isTeacherAssignedToGrade12OnDate(teacher.id, c.date)') &&
-  html.includes('isTeacherAssignedToAnyGrade12(teacher.id)') &&
-  html.includes('transferredHours + 0.001 < requiredHours') &&
-  html.includes('Number(after.daysSet?.size || 0) > before.days') &&
-  html.includes('Number(after.hours || 0) > before.hours + 0.001') &&
-  html.includes('hasFloorDutyOnPaidDate(teacher.id, grade12Committee.date)') &&
-  !html.includes('isTeacherPinnedAsStandbyOnDate') &&
-  html.includes('hasFloorDutyOnPaidDate(teacher.id, grade12Committee.date)'),
-  'Grade 12 auto assignment must rebalance the highest core workloads without increasing hours or unique days, preserving the one-paid-duty and floor-monitor conflict rules');
+assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)') &&
+  html.includes('const targetHours = targetValues[q3Index] || 0') &&
+  html.includes('const projected = baseHours + Math.max(0, Number(committee.hours) || 0)') &&
+  html.includes('const distance = Math.abs(projected - targetHours)') &&
+  html.includes('assignedTeacherIds.has(id)') &&
+  html.includes('coreByDate.get(date)?.has(id)') &&
+  html.includes('floorMonitorConflictForBalance(teacher, committee)') &&
+  html.includes('Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan })') &&
+  html.includes('buildGrade12RebalancePlan()') &&
+  html.includes('persistDutyEditAtomically(snapshot)') &&
+  !html.includes('isTeacherPinnedAsStandbyOnDate'),
+  'Grade 12 paid allocation must balance lower core workloads toward the upper-quartile target, use the shared roster and retain day, subject, floor-monitor and atomic-save safeguards');
 assert.ok(officialPrintCenter.includes('var dutyList = model.floorMonitors.length') &&
   officialPrintCenter.includes("var floorRows = model.floorMonitors.map"),
   'The daily signature sheet must add a floor-monitor table only when saved floor-monitor assignments exist');
