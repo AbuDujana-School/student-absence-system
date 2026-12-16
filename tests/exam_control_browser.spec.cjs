@@ -818,7 +818,20 @@ async function runDistributionThroughManager(page) {
   await expect(page.locator("#modal-confirm")).toBeVisible();
   await page.locator("#btn-confirm-ok").click();
   await expect.poll(async () => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
-    .toMatch(/^(good|warn)$/);
+    .not.toBe("busy");
+  const approvalTone = await page.locator("#edm-save-status").getAttribute("data-tone");
+  if (!/^(good|warn)$/.test(String(approvalTone || ""))) {
+    const diagnostic = await page.evaluate(() => ({
+      status: document.getElementById("edm-save-status")?.textContent || "",
+      toast: document.getElementById("toast-container")?.innerText || "",
+      cloudStatus: document.getElementById("exam-cloud-status")?.textContent || "",
+      cloudTone: document.getElementById("exam-cloud-status")?.dataset.tone || "",
+      pending: !!window.examCloudPendingPayload,
+      conflict: !!window.examCloudConflict
+    }));
+    console.error("DISTRIBUTION_APPROVAL_FAILURE " + JSON.stringify(diagnostic));
+  }
+  expect(approvalTone).toMatch(/^(good|warn)$/);
   await page.locator("#edm-close").click();
 }
 
@@ -4776,7 +4789,7 @@ test("Grade 12 is one paid committee per teacher across dates and blocks every s
 });
 
 
-test("Grade 12 compensates the highest core workloads by transferring core seats without increasing their hours or days", async ({ page }) => {
+test("Grade 12 paid duties raise lower core workloads without transferring their existing core seats", async ({ page }) => {
   const teachers = [
     { id: "paid-top-omani", name: "مراقب أعلى ساعات عماني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
     { id: "paid-second-expat", name: "مراقب ثاني أعلى ساعات وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
@@ -4833,12 +4846,8 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
       })),
       { uid: grade12Uid, inv1Id: null, inv2Id: null }
     ],
-    // This obsolete period was removed from the schedule. It must not block
-    // the Grade 12 rebalance plan for this same date.
     floorMonitorAssignments: [{
-      date: "2026/12/30",
-      periodId: "99",
-      teacherId: "paid-top-omani"
+      date: "2026/12/30", periodId: "99", teacherId: "paid-top-omani"
     }],
     gradingReleasePolicy: { allowGrade12TeachersInCore: false },
     distributionDirty: false,
@@ -4848,36 +4857,23 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  const before = await page.evaluate(() => ({
-    top: {
-      hours: state.teacherStats.find(item => item.id === "paid-top-omani")?.hours,
-      days: state.teacherStats.find(item => item.id === "paid-top-omani")?.daysSet.size
-    },
-    second: {
-      hours: state.teacherStats.find(item => item.id === "paid-second-expat")?.hours,
-      days: state.teacherStats.find(item => item.id === "paid-second-expat")?.daysSet.size
-    },
-    eligiblePlan: buildGrade12RebalancePlan(
-      state.assignments.find(item => item.uid === "grade12-paid-priority_c22"), 2
-    )?.map(plan => ({
-      teacherId: plan.teacher.id,
-      coreHours: plan.coreHours,
-      coreDays: plan.coreDays,
-      coreSlotCount: plan.teacher.slots.length,
-      transferHours: plan.transfers.reduce((sum, item) => sum + item.replacedHours, 0),
-      transferUids: plan.transfers.map(item => item.committee.uid),
-      transferDates: [...new Set(plan.transfers.map(item => item.committee.date))],
-      transferSeats: plan.transfers.map(item => ({
-        uid: item.committee.uid, role: item.role, replacementId: item.replacement.id
-      }))
-    }))
-  }));
-  expect(before.top.hours).toBe(12);
-  expect(before.top.days).toBe(6);
-  expect(before.second.hours).toBe(10);
-  expect(before.second.days).toBe(5);
-  expect(before.eligiblePlan?.map(item => item.coreHours)).toEqual([12, 10]);
-  expect(before.eligiblePlan.every(item => item.transferHours >= 2)).toBe(true);
+  const before = await page.evaluate(() => {
+    const plan = buildGrade12RebalancePlan();
+    return {
+      ok: plan.ok,
+      target: plan.diagnostics.targetCoreHours,
+      recipients: plan.diagnostics.recipients.map(item => ({
+        id: item.id, coreHours: item.coreHours, paidHours: item.paidHours,
+        projectedHours: item.projectedHours
+      })),
+      coreSeatIds: state.coreTeacherStats.flatMap(item =>
+        item.slots.map(slot => ({ uid: slot.uid, teacherId: item.id }))
+      )
+    };
+  });
+  expect(before.ok).toBe(true);
+  expect(before.recipients.map(item => item.id)).toEqual(["paid-low-one", "paid-low-two"]);
+  expect(before.recipients.every(item => item.coreHours === 0 && item.paidHours === 2 && item.projectedHours === 2)).toBe(true);
 
   await page.locator('[data-open-stage="grade12"]').first().click();
   await page.locator('[data-open-committee="' + grade12Uid + '"]').click();
@@ -4888,49 +4884,32 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
     call.action === "save_state" &&
     call.payload?.assignments?.some(item =>
       item.uid === grade12Uid &&
-      item.inv1Id === before.eligiblePlan[0].teacherId &&
-      item.inv2Id === before.eligiblePlan[1].teacherId
+      item.inv1Id === "paid-low-one" &&
+      item.inv2Id === "paid-low-two"
     )
   ), { timeout: 15000 }).toBe(true);
 
   const saved = calls.filter(call => call.action === "save_state" && call.payload?.assignments).at(-1).payload;
-  const coreTop = saved.assignments.filter(item => item.uid.startsWith("paid-top-core-"));
-  const coreSecond = saved.assignments.filter(item => item.uid.startsWith("paid-second-core-"));
-  const selectedTeacherIds = before.eligiblePlan.map(item => item.teacherId);
-  const expectedTransferSeats = before.eligiblePlan.flatMap(item => item.transferSeats);
-  const after = await page.evaluate(({ ids, transfers }) => ({
-    selected: ids.map(id => {
-      const teacher = state.coreTeacherStats.find(item => item.id === id);
-      return { id, hours: teacher?.hours, days: teacher?.daysSet.size };
-    }),
+  const after = await page.evaluate(() => ({
     validation: state.lastValidation,
-    sameDateDutyIds: state.assignments.filter(item => item.date === "2026/12/30")
-      .flatMap(item => [item.inv1?.id, item.inv2?.id].filter(Boolean)),
-    remainingCoreSeats: ids.map(id => state.coreTeacherStats.find(item => item.id === id)?.slots.length || 0),
-    transferredSeats: transfers.map(transfer => {
-      const committee = state.assignments.find(item => item.uid === transfer.uid);
-      const actualId = transfer.role === 1 ? committee?.inv1?.id : committee?.inv2?.id;
-      return { uid: transfer.uid, actualId, replacementId: transfer.replacementId };
-    })
-  }), { ids: selectedTeacherIds, transfers: expectedTransferSeats });
+    paid: state.teacherStats.filter(item => ["paid-low-one", "paid-low-two"].includes(item.id))
+      .map(item => ({ id: item.id, totalHours: item.hours, days: item.daysSet.size })),
+    core: state.coreTeacherStats.filter(item => ["paid-low-one", "paid-low-two"].includes(item.id))
+      .map(item => ({ id: item.id, hours: item.hours, slots: item.slots.length }))
+  }));
   expect(saved.assignments.find(item => item.uid === grade12Uid)).toMatchObject({
-    inv1Id: before.eligiblePlan[0].teacherId,
-    inv2Id: before.eligiblePlan[1].teacherId
+    inv1Id: "paid-low-one", inv2Id: "paid-low-two"
   });
-  expect(before.eligiblePlan.every(item => item.transferUids.length > 0)).toBe(true);
-  expect(after.selected).toEqual(before.eligiblePlan.map(item => ({
-    id: item.teacherId,
-    hours: item.coreHours - item.transferHours,
-    days: item.coreDays - item.transferDates.length
-  })));
   expect(after.validation.violations).toEqual([]);
-  expect(after.sameDateDutyIds.filter(id => selectedTeacherIds.includes(id))).toHaveLength(2);
-  expect(after.remainingCoreSeats).toEqual(before.eligiblePlan.map(item =>
-    item.coreSlotCount - item.transferUids.length
-  ));
-  expect(after.transferredSeats).toEqual(expectedTransferSeats.map(item => ({
-    uid: item.uid, actualId: item.replacementId, replacementId: item.replacementId
-  })));
+  expect(after.paid).toEqual([
+    { id: "paid-low-one", totalHours: 2, days: 1 },
+    { id: "paid-low-two", totalHours: 2, days: 1 }
+  ]);
+  expect(after.core).toEqual([
+    { id: "paid-low-one", hours: 0, slots: 0 },
+    { id: "paid-low-two", hours: 0, slots: 0 }
+  ]);
+  expect(before.coreSeatIds).toHaveLength(22);
 });
 
 function buildInsufficientMonitorRosterPayload() {
@@ -5216,13 +5195,19 @@ test("valid locked committee keeps its assigned monitors through allocation and 
   expect(locked.inv2Id).toBe("locked-teacher-2");
 });
 
-test("invalid locked committee with a duplicate monitor is rejected without saving", async ({ page }) => {
+test("fresh distribution replaces duplicate teacher pins within a committee", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(true) });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("تكرار نفس المعلم");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ), { timeout: 10000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2).at(-1).payload;
+  const repaired = saved.assignments.find(item => item.uid === "locked-exam-one_c1");
+  expect(repaired.inv1Id).not.toBe(repaired.inv2Id);
 });
 
 
@@ -5277,13 +5262,17 @@ function buildLockedSubjectConflictPayload() {
   };
 }
 
-test("locked committee cannot bypass subject-conflict validation", async ({ page }) => {
+test("fresh distribution replaces a pinned teacher who conflicts with the exam subject", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildLockedSubjectConflictPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("تعارض تخصص");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2), { timeout: 10000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2).at(-1).payload;
+  const repaired = saved.assignments.find(item => item.uid === "locked-math-exam_c1");
+  expect(repaired.inv1Id).not.toBe("locked-subject-teacher-1");
 });
 
 
@@ -5366,23 +5355,42 @@ test.skip("standby excludes teachers on subject-correction release and excused d
 });
 
 
-test("locked committees cannot assign the same teacher twice on one day", async ({ page }) => {
+test("fresh distribution releases conflicting same-day pins and assigns unique teachers", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(false, true) });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("تعارض تثبيت يدوي: المعلم معلم لجنة مقفلة 1 مثبت في أكثر من لجنة يوم 2026/12/20.");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2), { timeout: 10000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2).at(-1).payload;
+  const first = saved.assignments.find(item => item.uid === "locked-exam-one_c1");
+  const second = saved.assignments.find(item => item.uid === "locked-exam-two_c1");
+  const ids = [first.inv1Id, first.inv2Id, second.inv1Id, second.inv2Id].filter(Boolean);
+  expect(new Set(ids).size).toBe(ids.length);
 });
 
 
-test("locked committee with a removed teacher is not silently reassigned", async ({ page }) => {
+test("fresh distribution replaces a removed teacher in a manually pinned committee", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(false, false, true) });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("أحد المراقبين المثبتين غير موجود");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ), { timeout: 10000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ).at(-1).payload;
+  const repaired = saved.assignments.find(assignment => assignment.uid === "locked-exam-one_c1");
+  expect(repaired).toBeTruthy();
+  expect(repaired.inv1Id).toBe("locked-teacher-1");
+  expect(repaired.inv2Id).toBeTruthy();
+  expect(repaired.inv2Id).not.toBe("teacher-removed-from-roster");
+  expect(saved.lockedCommittees?.["locked-exam-one_c1"]?.inv2Id || null).not.toBe("teacher-removed-from-roster");
 });
 
 function buildGradeElevenTrackStandbyPayload() {
@@ -5473,10 +5481,10 @@ test.skip("grade eleven selected-track teachers remain barred from their own com
 
 function buildEverySubjectKeyEligibilityPayload() {
   const cases = [
-    { key: "الفيزياء", group: "science", family: "science", name: "معلم الفيزياء" },
-    { key: "الكيمياء", group: "science", family: "science", name: "معلم الكيمياء" },
-    { key: "الأحياء", group: "science", family: "science", name: "معلم الأحياء" },
-    { key: "العلوم البيئية", group: "science", family: "science", name: "معلم العلوم البيئية" },
+    { key: "الفيزياء", group: "science-physics", family: "science", name: "معلم الفيزياء" },
+    { key: "الكيمياء", group: "science-chemistry", family: "science", name: "معلم الكيمياء" },
+    { key: "الأحياء", group: "science-biology", family: "science", name: "معلم الأحياء" },
+    { key: "العلوم البيئية", group: "science-biology", family: "science", name: "معلم العلوم البيئية" },
     { key: "التاريخ", group: "social", family: "social", name: "معلم التاريخ" },
     { key: "الجغرافيا الاقتصادية", group: "social", family: "social", name: "معلم الجغرافيا" },
     { key: "هذا وطني", group: "social", family: "social", name: "معلم هذا وطني" },
@@ -5599,7 +5607,7 @@ test.skip("subject-family teachers are blocked from their own committees and rem
 });
 
 
-test("locked committee cannot bypass a teacher's explicit excuse date", async ({ page }) => {
+test("fresh distribution replaces a pinned teacher who has an excuse on that date", async ({ page }) => {
   const payload = buildLockedCommitteePayload(false);
   const excusedTeacher = [...payload.teachers.omani, ...payload.teachers.expat]
     .find(teacher => teacher.id === "locked-teacher-1");
@@ -5607,14 +5615,17 @@ test("locked committee cannot bypass a teacher's explicit excuse date", async ({
 
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("تعارض استثناء");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2), { timeout: 10000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2).at(-1).payload;
+  const repaired = saved.assignments.find(item => item.uid === "locked-exam-one_c1");
+  expect(repaired.inv1Id).not.toBe("locked-teacher-1");
 });
 
 
-test("locked committee cannot bypass a teacher's subject-correction release day", async ({ page }) => {
+test("fresh distribution replaces a pinned teacher released for subject correction that day", async ({ page }) => {
   const payload = buildLockedSubjectConflictPayload();
   payload.examSchedule[1].date = "2026/12/24";
   payload.examSchedule[1].day = "الخميس";
@@ -5627,10 +5638,13 @@ test("locked committee cannot bypass a teacher's subject-correction release day"
 
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("يوم تصحيح مادته");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2), { timeout: 10000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2).at(-1).payload;
+  const repaired = saved.assignments.find(item => item.uid === "locked-other-exam_c1");
+  expect(repaired.inv1Id).not.toBe("locked-subject-teacher-1");
 });
 
 
@@ -5676,8 +5690,77 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("يوم تصحيح مادته");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length >= 8
+  ), { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length >= 8
+  ).at(-1).payload;
+  const releaseCommitteeUids = releaseCommitteeNumbers.map(number =>
+    "subject-key-release-exam_c" + number
+  );
+  const releaseAssignments = saved.assignments.filter(item => releaseCommitteeUids.includes(item.uid));
+  expect(releaseAssignments).toHaveLength(8);
+  // Nine subject groups have an active release decision here. The school
+  // policy deliberately fixes IT, plastic arts and the listed social subjects
+  // to "no release"; their manual pins must therefore remain valid.
+  const releasedTeacherIds = [
+    "subject-key-teacher-1", "subject-key-teacher-2",
+    "subject-key-teacher-3", "subject-key-teacher-4",
+    "subject-key-teacher-7",
+    "subject-key-teacher-9", "subject-key-teacher-10",
+    "subject-key-teacher-12", "subject-key-teacher-14",
+    "subject-key-teacher-15"
+  ];
+  const fixedNoReleasePins = [
+    ["subject-key-release-exam_c18", "subject-key-teacher-5", "subject-key-teacher-6"],
+    ["subject-key-release-exam_c19", null, "subject-key-teacher-8"],
+    ["subject-key-release-exam_c21", "subject-key-teacher-11"],
+    ["subject-key-release-exam_c22", "subject-key-teacher-13"]
+  ];
+  for (const assignment of releaseAssignments) {
+    expect(assignment.inv1Id, assignment.uid + " first monitor").toBeTruthy();
+    expect(assignment.inv2Id, assignment.uid + " second monitor").toBeTruthy();
+    expect(releasedTeacherIds).not.toContain(assignment.inv1Id);
+    expect(releasedTeacherIds).not.toContain(assignment.inv2Id);
+  }
+  const fixedPinDiagnostics = await page.evaluate(pins => pins.map(([uid, firstId]) => {
+    const committee = state.assignments?.find(item => item.uid === uid);
+    const teacher = [...state.teachers.omani, ...state.teachers.expat].find(item => item.id === firstId);
+    const rawLock = state.lockedCommittees?.[uid];
+    return {
+      uid, firstId, actual: committee?.inv1?.id || null,
+      lock: rawLock || null,
+      invalidated: (state.lastOptimizationDiagnostics?.invalidatedManualPins || [])
+        .filter(item => item.committeeUid === uid),
+      checks: teacher && committee ? {
+        count: getRequiredMonitorCount(committee),
+        nationality: getRequiredMonitorNationality(committee),
+        subjectConflict: ConstraintValidator.isSubjectConflict(teacher, committee),
+        excused: ConstraintValidator.isExcused(teacher, committee.date),
+        releaseDay: ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap),
+        floorConflict: ConstraintValidator.isFloorMonitorConflict(teacher, committee, getActiveCommittees()),
+        unavailable: isCoreTeacherUnavailableOnDate(teacher, committee.date)
+      } : null
+    };
+  }), fixedNoReleasePins);
+  for (const [uid, firstId, secondId] of fixedNoReleasePins) {
+    const assignment = releaseAssignments.find(item => item.uid === uid);
+    const detail = JSON.stringify(fixedPinDiagnostics.find(item => item.uid === uid));
+    if (firstId) {
+      expect(assignment?.inv1Id, uid + " fixed no-release first pin " + detail).toBe(firstId);
+    }
+    if (secondId) {
+      expect(assignment?.inv2Id, uid + " fixed no-release second pin").toBe(secondId);
+    }
+  }
+  const invalidatedCount = await page.evaluate(() =>
+    state.lastOptimizationDiagnostics?.invalidatedManualPinCount ?? null
+  );
+  expect(invalidatedCount).toBe(10);
 });
 
 
@@ -6538,6 +6621,27 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload?.monitorCountByStageDate?.["grade9|2026/12/20"] === 2
   ), { timeout: 15000 }).toBe(true);
+
+  // Complete the second half of the policy transition: a fresh allocation must
+  // fill the newly required seat, keep both teachers distinct, and validate.
+  await page.locator("#edm-close").click();
+  await runDistributionThroughManager(page);
+  const restoredSeat = await page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    return {
+      required: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/20" }),
+      firstId: committee?.inv1?.id || null,
+      secondId: committee?.inv2?.id || null,
+      dirty: state.distributionDirty,
+      validationOk: state.lastValidation?.ok === true
+    };
+  });
+  expect(restoredSeat.required).toBe(2);
+  expect(restoredSeat.firstId).toBeTruthy();
+  expect(restoredSeat.secondId).toBeTruthy();
+  expect(restoredSeat.secondId).not.toBe(restoredSeat.firstId);
+  expect(restoredSeat.dirty).toBe(false);
+  expect(restoredSeat.validationOk).toBe(true);
 });
 
 test("all Grade 9–12 teachers share invigilation while correction-release scope stays stage-specific", async ({ page }) => {
@@ -8548,7 +8652,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v242'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v243'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -8633,23 +8737,10 @@ test("distribution action opens date summaries and does not allocate or write st
 
 test("manual monitor changes are validated, partially pinned and cloud-saved automatically", async ({ page }) => {
   test.setTimeout(60000);
-  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
-  // Use the legacy v5 fixture so StorageManager upgrades the canonical built-in schedule.
-  payload.assignments = null;
-  payload.teachers = {
-    omani: Array.from({ length: 80 }, (_, index) => ({
-      id: "manager-monitor-" + (index + 1),
-      name: "مراقب تجريبي " + (index + 1),
-      nat: "عماني",
-      subject: "أخصائي",
-      directoryGroup: "specialists",
-      directoryGroupLabel: "أخصائيون",
-      classificationNeedsReview: false,
-      nationalityNeedsReview: false,
-      excludedDates: []
-    })),
-    expat: []
-  };
+  // Keep this focused manual-pin regression on a small, realistic two-day
+  // roster fixture. The canonical 191-committee schedule is covered by the
+  // dedicated full-period and synthetic maximum-roster audits.
+  const payload = buildDutySwapFixture();
 
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -8779,16 +8870,122 @@ test("a partial manual monitor pin remains compatible during ordinary allocation
       originalFirst,
       originalSecond,
       retainedFirst: retained?.inv1?.id || null,
-      retainedSecond: retained?.inv2?.id || null
+      retainedSecond: retained?.inv2?.id || null,
+      invalidatedManualPinCount: repeated.optimizationDiagnostics?.invalidatedManualPinCount
     };
   });
 
   expect(result.ok, result.error || "The ordinary allocation with a partial manual lock must remain valid").toBe(true);
+  expect(result.invalidatedManualPinCount).toBe(0);
   expect(result.retainedFirst).toBe(result.originalFirst);
   expect(result.retainedSecond).not.toBeNull();
   expect(result.retainedSecond).not.toBe(result.retainedFirst);
 });
 
+
+test("fresh allocation ignores stale manual pins for teachers removed from the live directory", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.assignments = null;
+  payload.teachers = {
+    omani: Array.from({ length: 80 }, (_, index) => ({
+      id: "stale-pin-live-teacher-" + (index + 1),
+      name: "معلم حي " + (index + 1),
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      classificationNeedsReview: false,
+      nationalityNeedsReview: false,
+      excludedDates: []
+    })),
+    expat: []
+  };
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const roster = getCoreDistributionTeacherRoster([...(state.teachers.omani || []), ...(state.teachers.expat || [])]);
+    const committees = getCoreDistributionCommittees(getActiveCommittees());
+    const release = ConstraintValidator.buildReleaseMap(committees, roster);
+    if (!release.ok) return { ok: false, error: "release-plan-invalid" };
+    const target = committees[0];
+    state.lockedCommittees[target.uid] = {
+      inv1Id: "teacher-removed-from-directory",
+      inv2Id: "another-removed-teacher"
+    };
+    const allocation = AllocationEngine.runStrategy(committees, roster, release.releaseMap, "hours_desc");
+    const proposed = allocation.ok ? allocation.committees.find(item => item.uid === target.uid) : null;
+    return {
+      ok: allocation.ok,
+      error: allocation.error || null,
+      firstId: proposed?.inv1?.id || null,
+      secondId: proposed?.inv2?.id || null,
+      liveRosterIds: roster.map(teacher => teacher.id),
+      invalidatedManualPinCount: allocation.optimizationDiagnostics?.invalidatedManualPinCount,
+      invalidatedManualPins: allocation.optimizationDiagnostics?.invalidatedManualPins || []
+    };
+  });
+  expect(result.ok, result.error || "A removed teacher's old manual pin must not block allocation").toBe(true);
+  expect(result.invalidatedManualPinCount).toBe(2);
+  expect(result.invalidatedManualPins.map(item => item.reason)).toEqual([
+    "teacher_not_in_current_roster",
+    "teacher_not_in_current_roster"
+  ]);
+  expect(result.firstId).toBeTruthy();
+  expect(result.firstId).not.toBe("teacher-removed-from-directory");
+  expect(result.secondId).not.toBe("another-removed-teacher");
+  expect(result.liveRosterIds).toContain(result.firstId);
+});
+
+test("fresh allocation releases a manual pin when nationality and seat-count policies change", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.assignments = null;
+  payload.teachers = {
+    omani: Array.from({ length: 5 }, (_, index) => ({
+      id: "policy-omani-" + (index + 1), name: "عماني " + (index + 1),
+      nat: "عماني", subject: "أخصائي", directoryGroup: "specialists",
+      nationalityNeedsReview: false, classificationNeedsReview: false, excludedDates: []
+    })),
+    expat: Array.from({ length: 5 }, (_, index) => ({
+      id: "policy-expat-" + (index + 1), name: "وافد " + (index + 1),
+      nat: "وافد", subject: "أخصائي", directoryGroup: "specialists",
+      nationalityNeedsReview: false, classificationNeedsReview: false, excludedDates: []
+    }))
+  };
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const roster = getCoreDistributionTeacherRoster([...(state.teachers.omani || []), ...(state.teachers.expat || [])]);
+    const committees = getCoreDistributionCommittees(getActiveCommittees());
+    const target = committees.find(item => item.date === "2026/12/20");
+    const removedSeatTeacher = roster.find(teacher => teacher.nat === "عماني");
+    if (!target || !removedSeatTeacher) return { ok: false, error: "fixture-incomplete" };
+
+    state.monitorCountByStageDate = { "grade9|2026/12/20": 1 };
+    state.monitorNationalityByStageDate = { "grade9|2026/12/20": "وافد" };
+    state.lockedCommittees[target.uid] = {
+      inv1Id: removedSeatTeacher.id,
+      inv2Id: removedSeatTeacher.id
+    };
+    const release = ConstraintValidator.buildReleaseMap(committees, roster);
+    if (!release.ok) return { ok: false, error: "release-plan-invalid" };
+    const allocation = AllocationEngine.runStrategy(committees, roster, release.releaseMap, "hours_desc");
+    const proposed = allocation.ok ? allocation.committees.find(item => item.uid === target.uid) : null;
+    return {
+      ok: allocation.ok, error: allocation.error || null,
+      firstNationality: proposed?.inv1?.nat || null,
+      secondId: proposed?.inv2?.id || null,
+      invalidated: allocation.optimizationDiagnostics?.invalidatedManualPins || []
+    };
+  });
+  expect(result.ok, result.error || "Current nationality and seat-count policies must override obsolete pins").toBe(true);
+  expect(result.firstNationality).toBe("وافد");
+  expect(result.secondId).toBeNull();
+  expect(result.invalidated.map(item => item.reason)).toEqual([
+    "seat_no_longer_required",
+    "ineligible_under_current_policy"
+  ]);
+});
 
 test.skip("subject teachers may be standby for their own exam period but cannot monitor their own subject", async ({ page }) => {
   const teachers = Array.from({ length: 8 }, (_, index) => ({
@@ -9512,10 +9709,15 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   expect(saved,"The isolated approval path must issue a mocked save").toBeTruthy();
   const savedAssignments=saved.payload?.assignments||saved.payload?.state?.assignments;
   expect(Array.isArray(savedAssignments)).toBe(true);
-  const coreSaved=savedAssignments.filter(item=>item.stageId!=="grade12");
+  const grade12Uids = new Set(await page.evaluate(() =>
+    getActiveCommittees().filter(isGrade12CommitteeRecord).map(item => String(item.uid))
+  ));
+  const grade12Saved = savedAssignments.filter(item => grade12Uids.has(String(item.uid)));
+  expect(grade12Saved).toHaveLength(grade12Uids.size);
+  const coreSaved=savedAssignments.filter(item=>!grade12Uids.has(String(item.uid)));
   // The school snapshot also carries unassigned manual placeholders. They must
   // remain in the saved payload, but they are not monitoring seats and must not
-  // inflate or invalidate the 168 fully assigned committees.
+  // inflate or invalidate the 168 fully assigned core committees.
   const assignedCoreSaved=coreSaved.filter(item=>item.inv1Id&&item.inv2Id);
   const unassignedCoreSaved=coreSaved.filter(item=>!item.inv1Id&&!item.inv2Id);
   const partialCoreSaved=coreSaved.filter(item=>Boolean(item.inv1Id)!==Boolean(item.inv2Id));
@@ -9929,16 +10131,30 @@ test("pre-distribution controls apply one-monitor nationality only to selected r
   await card.locator('[data-pre-date="2026/12/20"]').check();
   await card.locator('[data-pre-count]').selectOption("1");
   await card.locator('[data-pre-nationality]').selectOption("عماني");
+
+  // Existing automatic assignments are display state, not manual pins. A
+  // policy edit must not silently promote their IDs into lockedCommittees.
+  await page.evaluate(() => {
+    const directory = [...state.teachers.omani, ...state.teachers.expat];
+    const omani = directory.find(teacher => teacher.nat === "عماني");
+    const expat = directory.find(teacher => teacher.nat === "وافد");
+    state.assignments = getActiveCommittees().map(committee => ({
+      ...committee, inv1: { ...omani }, inv2: { ...expat }
+    }));
+    state.lockedCommittees = {};
+  });
   await card.locator('[data-pre-apply="grade9"]').click();
 
   await expect.poll(() => page.evaluate(() => ({
     selectedCount: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/20" }),
     untouchedCount: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/21" }),
-    nationality: getRequiredMonitorNationality({ stageId: "grade9", date: "2026/12/20" })
-  })), { timeout: 15000 }).toEqual({
+    nationality: getRequiredMonitorNationality({ stageId: "grade9", date: "2026/12/20" }),
+    locks: state.lockedCommittees
+  })), { timeout: 15000 }).toMatchObject({
     selectedCount: 1,
     untouchedCount: 2,
-    nationality: "عماني"
+    nationality: "عماني",
+    locks: {}
   });
 
   await expect.poll(() => calls.some(call =>
@@ -10014,4 +10230,300 @@ test("manual monitor removal persists an explicit committee vacancy without over
     .at(-1)?.payload;
   expect(saved?.assignments?.find(item => item.uid === "duty-day-one_c1")?.inv1Id ?? null).toBeNull();
   expect(saved?.assignments?.find(item => item.uid === "duty-day-two_c1")?.inv1Id).toBeTruthy();
+});
+
+
+test("paid Grade 12 distribution is applied last to lower core workloads with bounded shared-roster balancing", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const teacher = (id, name, nat = "عماني") => ({
+      id, name, nat, subject: "أخصائي", directoryGroup: "specialists",
+      excludedDates: [], classificationNeedsReview: false, nationalityNeedsReview: false
+    });
+    const ahmed = teacher("paid-balance-ahmed", "أحمد");
+    const salem = teacher("paid-balance-salem", "سالم", "وافد");
+    const mustafa = teacher("paid-balance-mustafa", "مصطفى");
+    state.teachers = { omani: [ahmed, mustafa], expat: [salem] };
+    state.examStages = [{ id: "grade12", label: "ثاني عشر", sections: 1,
+      committeeNumbers: [22], sortOrder: 12 }];
+    state.examSchedule = [
+      { id: "paid-balance-day-one", stageId: "grade12", grade: "ثاني عشر",
+        date: "2035/12/20", day: "الخميس", start: "08:00", end: "11:00",
+        startMin: 480, endMin: 660, hours: 3, subject: "اللغة العربية",
+        subjKeys: ["اللغة العربية"], periodId: "1" },
+      { id: "paid-balance-day-two", stageId: "grade12", grade: "ثاني عشر",
+        date: "2035/12/21", day: "الجمعة", start: "08:00", end: "11:00",
+        startMin: 480, endMin: 660, hours: 3, subject: "اللغة العربية",
+        subjKeys: ["اللغة العربية"], periodId: "1" }
+    ];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.monitorCountByStageDate = {
+      "grade12|2035/12/20": 1,
+      "grade12|2035/12/21": 1
+    };
+    state.monitorNationalityByStageDate = {};
+    const core = [
+      { uid: "core-ahmed", date: "2035/12/10", hours: 12, inv1: ahmed, inv2: null },
+      { uid: "core-salem", date: "2035/12/11", hours: 11, inv1: salem, inv2: null },
+      { uid: "core-mustafa", date: "2035/12/12", hours: 10, inv1: mustafa, inv2: null }
+    ];
+    const stats = [
+      { ...ahmed, hours: 12, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
+      { ...salem, hours: 11, daysSet: new Set(["2035/12/11"]), slots: [core[1]] },
+      { ...mustafa, hours: 10, daysSet: new Set(["2035/12/12"]), slots: [core[2]] }
+    ];
+    const paid = getActiveCommittees().filter(item => item.stageId === "grade12");
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      core, paid, [ahmed, salem, mustafa], {}, stats
+    );
+    return {
+      ok: plan.ok,
+      target: plan.diagnostics.targetCoreHours,
+      assignments: plan.committees.map(item => ({
+        uid: item.uid, inv1Id: item.inv1?.id || null,
+        hours: item.hours
+      })),
+      recipients: plan.diagnostics.recipients,
+      missingSeats: plan.diagnostics.missingSeats,
+      evaluations: plan.diagnostics.candidateEvaluations
+    };
+  });
+
+  expect(result.ok).toBe(true);
+  expect(result.target).toBe(12);
+  expect(result.assignments).toHaveLength(2);
+  expect(result.assignments[0].inv1Id).toBe("paid-balance-mustafa");
+  expect(result.assignments[1].inv1Id).toBe("paid-balance-salem");
+  expect(new Set(result.assignments.map(item => item.inv1Id)).size).toBe(2);
+  expect(result.missingSeats).toEqual([]);
+  expect(result.evaluations).toBeLessThanOrEqual(12);
+});
+
+test("paid Grade 12 balancing preserves valid manual pins and reports obsolete ones", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const teachers = [
+      { id: "paid-pin-high", name: "معلم مثبت", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] },
+      { id: "paid-pin-low", name: "معلم أقل نصاباً", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] }
+    ];
+    state.teachers = { omani: [teachers[0]], expat: [teachers[1]] };
+    state.examStages = [{ id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }];
+    state.examSchedule = [{
+      id: "paid-pin-exam", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {
+      "paid-pin-exam_c22": { inv1Id: "paid-pin-high", inv2Id: "removed-paid-teacher" }
+    };
+    state.monitorCountByStageDate = { "grade12|2035/12/20": 1 };
+    state.monitorNationalityByStageDate = {};
+    const paid = getActiveCommittees().filter(item => item.stageId === "grade12");
+    const plan = ExamDistributionEngine.Grade12Balancer.plan([], paid, teachers, {}, [
+      { ...teachers[0], hours: 12, daysSet: new Set(), slots: [] },
+      { ...teachers[1], hours: 8, daysSet: new Set(), slots: [] }
+    ]);
+    return {
+      ok: plan.ok,
+      selected: plan.committees[0]?.inv1?.id || null,
+      invalidated: plan.diagnostics.invalidatedManualPins
+    };
+  });
+
+  expect(result.ok).toBe(true);
+  expect(result.selected).toBe("paid-pin-high");
+  expect(result.invalidated).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      teacherId: "removed-paid-teacher",
+      reason: "seat_no_longer_required"
+    })
+  ]));
+});
+
+
+test("paid Grade 12 committee closes the core-hour gap by assigning the lower 10-hour teacher a 3-hour paid duty", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const makeTeacher = (id, name, nat) => ({
+      id, name, nat, subject: "أخصائي", directoryGroup: "specialists",
+      excludedDates: [], classificationNeedsReview: false, nationalityNeedsReview: false
+    });
+    const ahmed = makeTeacher("q3-ahmed", "أحمد", "عماني");
+    const salem = makeTeacher("q3-salem", "سالم", "وافد");
+    const mustafa = makeTeacher("q3-mustafa", "مصطفى", "عماني");
+    state.teachers = { omani: [ahmed, mustafa], expat: [salem] };
+    state.examStages = [{ id: "grade12", label: "ثاني عشر", sections: 1,
+      committeeNumbers: [22], sortOrder: 12 }];
+    state.examSchedule = [{
+      id: "q3-grade12-exam", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "11:00",
+      startMin: 480, endMin: 660, hours: 3, subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.monitorCountByStageDate = { "grade12|2035/12/20": 1 };
+    state.monitorNationalityByStageDate = {};
+    const stats = [
+      { ...ahmed, hours: 12, daysSet: new Set(["2035/12/10"]), slots: [] },
+      { ...salem, hours: 11, daysSet: new Set(["2035/12/11"]), slots: [] },
+      { ...mustafa, hours: 10, daysSet: new Set(["2035/12/12"]), slots: [] }
+    ];
+    const paid = getActiveCommittees().filter(isGrade12CommitteeRecord);
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      [], paid, [ahmed, salem, mustafa], {}, stats
+    );
+    return {
+      ok: plan.ok,
+      target: plan.diagnostics.targetCoreHours,
+      recipient: plan.diagnostics.recipients[0],
+      missingSeats: plan.diagnostics.missingSeats,
+      evaluations: plan.diagnostics.candidateEvaluations
+    };
+  });
+  expect(result.ok).toBe(true);
+  expect(result.target).toBe(12);
+  expect(result.recipient).toMatchObject({
+    id: "q3-mustafa", coreHours: 10, paidHours: 3, projectedHours: 13
+  });
+  expect(result.missingSeats).toEqual([]);
+  expect(result.evaluations).toBeLessThanOrEqual(6);
+});
+
+
+test("full distribution previews and approves paid Grade 12 after the 9-11 core allocation", async ({ page }) => {
+  const teachers = Array.from({ length: 6 }, (_, index) => ({
+    id: "full-grade12-shared-" + (index + 1),
+    name: "معلم مشترك " + (index + 1),
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي", directoryGroup: "specialists",
+    excludedDates: [], stageIds: ["grade9", "grade10", "grade11", "grade12"]
+  }));
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 7,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 2, committeeNumbers: [1, 2], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ],
+    examSchedule: [
+      { id: "shared-core-exam", stageId: "grade9", grade: "تاسع",
+        day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اختبار عام", subjKeys: ["اختبار عام"] },
+      { id: "shared-paid-exam", stageId: "grade12", grade: "ثاني عشر",
+        day: "الاثنين", date: "2026/12/21", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"] }
+    ],
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    assignments: null,
+    lockedCommittees: {},
+    monitorCountByStageDate: { "grade12|2026/12/21": 1 },
+    monitorNationalityByStageDate: {},
+    floorMonitorAssignments: [],
+    gradingReleaseDecisions: {},
+    distributionDirty: true,
+    distributionVersion: 0,
+    lastDistributedAt: null
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-auto-run").click();
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
+
+  const preview = await page.evaluate(() => ({
+    coreCount: state.pendingDistributionProposal?.committees?.length || 0,
+    paidCount: state.pendingDistributionProposal?.grade12Committees?.length || 0,
+    diagnostics: state.pendingDistributionProposal?.grade12Diagnostics || null,
+    untouched: state.assignments === null,
+    version: state.distributionVersion
+  }));
+  expect(preview.coreCount).toBe(2);
+  expect(preview.paidCount).toBe(1);
+  expect(preview.diagnostics?.recipients).toHaveLength(1);
+  expect(preview.diagnostics.recipients[0].coreHours).toBe(0);
+  expect(preview.diagnostics.recipients[0].paidHours).toBe(2);
+  expect(preview.untouched).toBe(true);
+  expect(preview.version).toBe(0);
+
+  await page.locator("#edm-proposal-approve").click();
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.assignments?.some(item =>
+      item.uid === "shared-paid-exam_c22" && !!item.inv1Id
+    )
+  ), { timeout: 30000 }).toBe(true);
+  const saved = calls.filter(call => call.action === "save_state" && call.payload?.assignments).at(-1).payload;
+  expect(saved.assignments).toHaveLength(3);
+  expect(saved.assignments.find(item => item.uid === "shared-paid-exam_c22")?.inv1Id)
+    .toBe(preview.diagnostics.recipients[0].id);
+});
+
+
+test("Grade 12 nationality mixing remains a soft preference behind workload fairness", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const teacher = (id, name, nat) => ({
+      id, name, nat, subject: "أخصائي", directoryGroup: "specialists",
+      excludedDates: [], nationalityNeedsReview: false, classificationNeedsReview: false
+    });
+    const partner = teacher("soft-mix-partner", "المراقب المثبت", "عماني");
+    const higherExpat = teacher("soft-mix-expat", "مرشح وافد أعلى نصاباً", "وافد");
+    const lowerOmani = teacher("soft-mix-omani", "مرشح عماني أقل نصاباً", "عماني");
+    state.teachers = { omani: [partner, lowerOmani], expat: [higherExpat] };
+    state.examStages = [{ id: "grade12", label: "ثاني عشر", sections: 1,
+      committeeNumbers: [22], sortOrder: 12 }];
+    state.examSchedule = [{
+      id: "soft-mix-exam", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = { "soft-mix-exam_c22": { inv1Id: partner.id } };
+    state.monitorCountByStageDate = {};
+    state.monitorNationalityByStageDate = {};
+    const stats = [
+      { ...partner, hours: 12, daysSet: new Set(["2035/12/10"]), slots: [] },
+      { ...higherExpat, hours: 12, daysSet: new Set(["2035/12/11"]), slots: [] },
+      { ...lowerOmani, hours: 10, daysSet: new Set(["2035/12/12"]), slots: [] }
+    ];
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      [], getActiveCommittees().filter(isGrade12CommitteeRecord),
+      [partner, higherExpat, lowerOmani], {}, stats
+    );
+    return {
+      ok: plan.ok,
+      inv1: plan.committees[0]?.inv1?.id,
+      inv2: plan.committees[0]?.inv2?.id,
+      recipient: plan.diagnostics.recipients.find(item => item.id !== partner.id)
+    };
+  });
+  expect(result.ok).toBe(true);
+  expect(result.inv1).toBe("soft-mix-partner");
+  expect(result.inv2).toBe("soft-mix-omani");
+  expect(result.recipient).toMatchObject({
+    id: "soft-mix-omani", coreHours: 10, paidHours: 2, projectedHours: 12
+  });
 });

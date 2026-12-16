@@ -386,24 +386,35 @@ assert.ok(html.includes('const eligibleCandidates = roster.filter(t =>') &&
   !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Nationality diagnostics must use the same ordinary/fallback candidate pool as allocation and remain non-blocking');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
 assert.ok(!html.includes('standbyRank') && !allocation.includes('standby'), 'Committee fairness must not rank or reserve standby teachers');
-assert.ok(html.includes("function buildGrade12RebalancePlan(grade12Committee, requiredSeats)") &&
-  html.includes("const coreHours:") === false &&
-  html.includes("coreHours: Number(coreStat.hours || 0)") &&
-  html.includes("transferredHours + 0.001 < requiredHours") &&
-  html.includes("Number(after.daysSet?.size || 0) > before.days") &&
-  html.includes("Number(after.hours || 0) > before.hours + 0.001") &&
-  html.includes("await persistDutyEditAtomically(snapshot)"),
-  'Paid Grade 12 must go to the highest core workloads only after backfilling core seats without increasing their hours or unique monitoring days');
-assert.ok(html.includes("if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade))") &&
+assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)") &&
+  html.includes("const targetHours = targetValues[q3Index] || 0") &&
+  html.includes("const projected = baseHours + Math.max(0, Number(committee.hours) || 0)") &&
+  html.includes("const distance = Math.abs(projected - targetHours)") &&
+  html.includes("eligibleIdsByUid") &&
+  html.includes("candidateCounts") &&
+  html.includes("belowTargetRecipients") &&
+  html.includes("aboveTargetRecipients") &&
+  html.includes("balanceWarnings") &&
+  html.includes("Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan })") &&
+  html.includes("buildGrade12RebalancePlan()") &&
+  html.includes("const grade12ReleasePlan = grade12Source.length") &&
+  html.includes("? ConstraintValidator.buildReleaseMap(") &&
+  html.includes("grade12ReleasePlan.releaseMap || releaseMap") &&
+  html.includes("await persistDutyEditAtomically(snapshot)") &&
+  distributionManager.includes("grade12BalanceWarningsHtml"),
+  'Paid Grade 12 must be allocated last toward the upper-quartile core-hours target using cached eligibility, with visible target deviations and no core-seat transfers');
+assert.ok(html.includes("function getMonitorReplacementEligibilityIssues(teacher, committee, releasedUid = null, partner = null)") &&
+  html.includes("if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade))") &&
   html.includes("if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date))") &&
-  html.includes("!hasFloorDutyOnPaidDate(replacementId, grade12Committee.date)") &&
-  html.includes("hasFloorDutyOnPaidDate(teacher.id, grade12Committee.date)") &&
-  html.includes("if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>"),
-  'Manual replacement eligibility must use the shared school directory and respect whole-day Grade 12 reservation and the one-paid-duty limit');
-assert.ok(html.includes("isTeacherAssignedToGrade12OnDate(teacher.id, grade12Committee.date)") &&
-  html.includes("isTeacherAssignedToGrade12OnDate(teacher.id, c.date)") &&
-  html.includes("isTeacherAssignedToAnyGrade12(teacher.id)"),
-  'Grade 12 auto assignment must preserve the one-paid-duty-per-teacher rule while core availability remains date-scoped');
+  html.includes("ConstraintValidator.isFloorMonitorConflict(teacher, committee, getActiveCommittees())") &&
+  html.includes("if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>") &&
+  html.includes("لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات."),
+  'Manual replacement eligibility must use the shared school directory and respect same-day, floor-monitor and one-paid-duty constraints');
+assert.ok(html.includes("function isTeacherAssignedToGrade12OnDate(teacherId, date)") &&
+  html.includes("function isTeacherAssignedToAnyGrade12(teacherId)") &&
+  html.includes("return isTeacherAssignedToGrade12OnDate(teacher.id, date)") &&
+  html.includes("لا يجوز تكليف المعلم ${teacher?.name || teacherId} بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات."),
+  'Grade 12 must enforce one paid committee per teacher while core availability remains date-scoped');
 assert.ok(html.includes("String(item.uid) !== String(releasedUid || '')") &&
   html.includes("isGrade12CommitteeRecord(item)") &&
   html.includes("لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات."),
@@ -503,9 +514,10 @@ assert.match(html, /const byDays = stats\.slice\(\)\.sort/,
   'Workload day rankings must derive from actual teacher duty-day sets');
 assert.ok(html.includes("state.pendingDistributionProposal = {") &&
   html.includes("optimizationDiagnostics: bestResult.optimizationDiagnostics || null") &&
-  html.includes("state.lastOptimizationDiagnostics = proposal.optimizationDiagnostics || null;") &&
+  html.includes("grade12Diagnostics: grade12Plan.diagnostics") &&
+  html.includes("grade12Balance: proposal.grade12Diagnostics || null") &&
   html.includes("No assignment, version, audit log, official schedule or storage write is"),
-  'The preview must retain optimizer diagnostics in a pending proposal and apply them only after explicit approval');
+  'The preview must retain core and paid Grade 12 diagnostics in a pending proposal and apply them only after explicit approval');
 assert.match(html, /acceptedExchangeCount/,
   'Pass 5 must report the actual number of accepted pairwise exchanges');
 assert.match(html, /lastAcceptedExchangeType/,

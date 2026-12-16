@@ -45,10 +45,10 @@ assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
 const stylesheetHref = './exam-command.css?v=20261216-grade12-palette-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261215-floor-monitor-3';
+const rulesScriptHref = './exam-command-rules.js?v=20261216-grade12-release-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261215-floor-monitor-2';
-const allocationScriptHref = './exam-command-allocation.js?v=20261215-floor-monitor-2';
+const allocationScriptHref = './exam-command-allocation.js?v=20261216-fairness-yield-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-approved-grade-palette-1';
@@ -57,7 +57,7 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261214-s
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12-single-duty-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261215-floor-monitor-2';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-paid-grade12-balance-2';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-floor-monitor-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -313,15 +313,18 @@ assert.ok(html.includes('let lastDurableExamSnapshot = null;') &&
   'Rollback baseline must follow validated cloud hydration and must not be overwritten by an uncommitted backup import');
 const approvalStart = html.indexOf('async function approveExamDistributionProposal()');
 const approvalSource = html.slice(approvalStart, approvalStart + 14000);
-assert.ok(approvalSource.includes('localSaved = StorageManager.save();') &&
+assert.ok(approvalSource.includes('buildReleaseMap(allActiveCommittees, allTeachers') &&
+  approvalSource.includes('validateSchedule(') &&
+  approvalSource.includes('freshReleasePlan.releaseMap') &&
+  approvalSource.includes('localSaved = StorageManager.save();') &&
   approvalSource.includes('if (localSaved !== true)') &&
   approvalSource.includes('لم يُعتمد التوزيع ولم يُرسل أي تغيير إلى الخادم'),
   'Distribution approval must roll back when local recovery persistence fails');
-assert.ok(approvalSource.includes('const lockViolations = [];') &&
-  approvalSource.includes('لم يحافظ المقترح على المراقب') &&
+assert.ok(approvalSource.includes('AllocationEngine has already retained only manual pins') &&
+  !approvalSource.includes('const lockViolations = [];') &&
   approvalSource.includes('const missingRosterTeachers = [];') &&
   approvalSource.includes('getFloorMonitorAssignmentIssues(') && !approvalSource.includes('StandbyAllocator'),
-  'Final distribution approval must preserve manual locks, validate teacher roster membership, and recheck only explicit floor-monitor assignments');
+  'Final approval must trust eligibility-checked manual pins from the allocator, validate roster membership, and recheck only explicit floor-monitor assignments');
 assert.ok(html.includes('let state = {') && html.includes('const StorageManager = {'),
   'Canonical app state and local persistence serializer must remain in the main application');
 assert.ok(html.includes('bootExamCloud();'),
@@ -529,14 +532,28 @@ assert.match(allocation, /const AllocationEngine = \{/,
   'The external allocation module must retain the deterministic allocation engine');
 assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>/,
   'Manual committee locks must remain the sole monitor-seat pinning mechanism');
-assert.match(allocation, /if \(lock\?\.inv1Id\) assignSlot\(tById\[lock\.inv1Id\], committee, 1\)/,
-  'A manually selected first monitor must remain assigned');
-assert.match(allocation, /if \(lock\?\.inv2Id && getRequiredMonitorCount\(committee\) === 2\) assignSlot\(tById\[lock\.inv2Id\], committee, 2\)/,
-  'A manually selected second monitor must remain assigned when the committee is configured for two seats');
+assert.match(allocation, /const lockCandidates = \[\]/,
+  'Manual locks must be evaluated as candidates rather than blindly assigned');
+assert.match(allocation, /!isBaseEligibleForCommittee\(teacher, committee\)/,
+  'A saved manual pin must be retained only while it satisfies all current eligibility rules');
+assert.match(allocation, /getRequiredMonitorCount\(committee\) === 2 \? lock\.inv2Id : null/,
+  'A second-seat pin must be ignored whenever the current committee policy requires one monitor');
+assert.match(allocation, /conflictingLockKeys = new Set\([\s\S]*?uses\.length > 1/,
+  'Conflicting same-day manual pins must be released together for a fresh allocation');
+assert.match(allocation, /duplicateWithinCommittee/,
+  'Duplicate teacher pins within one committee must be discarded before allocation');
+assert.match(allocation, /const invalidatedManualPins = \[\]/,
+  'Invalid manual pins must be reported rather than silently discarded');
+assert.match(allocation, /invalidatedManualPinCount: invalidatedManualPins\.length/,
+  'The allocation diagnostics must expose the count of invalidated manual pins');
+assert.match(allocation, /reason: 'teacher_not_in_current_roster'|reason: 'ineligible_under_current_policy'|reason: 'same_day_duplicate_manual_pin'/,
+  'Manual-pin diagnostics must distinguish removed teachers, changed eligibility and same-day conflicts');
+assert.match(distributionManager, /invalidatedPins = proposal\.optimizationDiagnostics\?\.invalidatedManualPins \|\| \[\]/,
+  'The proposal UI must read invalidated manual pins from allocator diagnostics');
+assert.match(distributionManager, /تثبيتات يدوية استُبعدت وأُعيد توزيع مقاعدها/,
+  'The proposal UI must explain when obsolete manual pins were released and replaced');
 assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\| \(getRequiredMonitorCount\(c\) === 2 && !c\.inv2\)\)/,
-  'A partial manual lock must leave every policy-required committee seat available to the allocator');
-assert.match(allocation, /lock\.inv1Id && lock\.inv1Id === lock\.inv2Id/,
-  'The allocator must reject assigning the same teacher to both seats of one committee');
+  'Every unpinned policy-required committee seat must remain available to the allocator');
 assert.doesNotMatch(allocation, /temporalFrozenDates|isTemporallyFrozen|frozenIds/,
   'Schedule-specific date freezing must not remain inside the allocation algorithm');
 assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode\)/,
@@ -576,9 +593,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v242['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v243['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v135['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v136['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -656,8 +673,12 @@ assert.match(allocation, /!lowRole \|\| isMonitorSeatPinned\(cLow, lowRole\)/,
   'Pass 3B must not exchange the exact manually pinned seat on the lower-workload teacher');
 assert.match(allocation, /!highRole \|\| isMonitorSeatPinned\(cHigh, highRole\)/,
   'Pass 3B must not exchange the exact manually pinned seat on the higher-workload teacher');
-assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>[\s\S]*?return !!pinnedId/,
-  'Only the manually selected monitor seat must remain pinned during allocation');
+assert.match(allocation, /const acceptedMonitorSeatPins = new Set\(\)/,
+  'Only pins accepted by the current eligibility pass may protect a monitor seat');
+assert.match(allocation, /acceptedMonitorSeatPins\.add\(monitorSeatPinKey\(committee, role, teacher\.id\)\)/,
+  'Accepted manual pins must be recorded explicitly after current eligibility and same-day conflict checks');
+assert.match(allocation, /acceptedMonitorSeatPins\.has\(monitorSeatPinKey\(committee, role, committee\[role\]\.id\)\)/,
+  'Fairness passes must not treat stale raw locks as active pins merely because the allocator chose the same teacher');
 assert.doesNotMatch(allocation, /isTemporallyFrozen|temporalFrozenDates|frozenIds/,
   'The allocator must not freeze any committee solely because of its exam date');
 const refinementStart = allocation.indexOf('Pass 5 (final 2-Opt-style / Pass 3B local refinement)');
@@ -817,7 +838,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v242['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v243['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -875,18 +896,18 @@ assert.ok(officialPrintCenter.includes('document.body.appendChild(modal)'),
 assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex','important')") &&
   officialPrintCenter.includes("modal.style.removeProperty('display')"),
   'Viewer mode must override its body-child display lockdown and reset the override on close/print');
-assert.ok(html.includes('function buildGrade12RebalancePlan(grade12Committee, requiredSeats)') &&
-  html.includes('Number(b.hours) || 0') &&
-  html.includes('isTeacherAssignedToGrade12OnDate(teacher.id, grade12Committee.date)') &&
-  html.includes('isTeacherAssignedToGrade12OnDate(teacher.id, c.date)') &&
-  html.includes('isTeacherAssignedToAnyGrade12(teacher.id)') &&
-  html.includes('transferredHours + 0.001 < requiredHours') &&
-  html.includes('Number(after.daysSet?.size || 0) > before.days') &&
-  html.includes('Number(after.hours || 0) > before.hours + 0.001') &&
-  html.includes('hasFloorDutyOnPaidDate(teacher.id, grade12Committee.date)') &&
-  !html.includes('isTeacherPinnedAsStandbyOnDate') &&
-  html.includes('hasFloorDutyOnPaidDate(teacher.id, grade12Committee.date)'),
-  'Grade 12 auto assignment must rebalance the highest core workloads without increasing hours or unique days, preserving the one-paid-duty and floor-monitor conflict rules');
+assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)') &&
+  html.includes('const targetHours = targetValues[q3Index] || 0') &&
+  html.includes('const projected = baseHours + Math.max(0, Number(committee.hours) || 0)') &&
+  html.includes('const distance = Math.abs(projected - targetHours)') &&
+  html.includes('assignedTeacherIds.has(id)') &&
+  html.includes('coreByDate.get(date)?.has(id)') &&
+  html.includes('floorMonitorConflictForBalance(teacher, committee)') &&
+  html.includes('Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan })') &&
+  html.includes('buildGrade12RebalancePlan()') &&
+  html.includes('persistDutyEditAtomically(snapshot)') &&
+  !html.includes('isTeacherPinnedAsStandbyOnDate'),
+  'Grade 12 paid allocation must balance lower core workloads toward the upper-quartile target, use the shared roster and retain day, subject, floor-monitor and atomic-save safeguards');
 assert.ok(officialPrintCenter.includes('var dutyList = model.floorMonitors.length') &&
   officialPrintCenter.includes("var floorRows = model.floorMonitors.map"),
   'The daily signature sheet must add a floor-monitor table only when saved floor-monitor assignments exist');

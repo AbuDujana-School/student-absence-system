@@ -74,71 +74,16 @@ const AllocationEngine = {
       tm.slots.push(c);
     }
 
-    // Manual committee locks are the only allocation pinning mechanism.
-    // Schedule date changes keep their stable committee IDs; they do not freeze dates.
-    const isMonitorSeatPinned = (committee, role) => {
-      const lock = state.lockedCommittees[committee.uid];
-      if (!lock) return false;
-      const pinnedId = role === 'inv1' ? lock.inv1Id : lock.inv2Id;
-      return !!pinnedId && committee[role]?.id === pinnedId;
-    };
+    // Only pins accepted by the current eligibility pass may protect a seat
+    // from fairness swaps. A stale raw lock must not become active merely because
+    // the allocator independently selected the same teacher ID.
+    const acceptedMonitorSeatPins = new Set();
+    const monitorSeatPinKey = (committee, role, id) =>
+      JSON.stringify([String(committee.uid), role, String(id)]);
+    const isMonitorSeatPinned = (committee, role) =>
+      !!committee[role]?.id &&
+      acceptedMonitorSeatPins.has(monitorSeatPinKey(committee, role, committee[role].id));
     const tById = Object.fromEntries(allTeachers.map(t => [t.id, t]));
-    const invalidPinnedCommittee = committees.find(committee => {
-      const lock = state.lockedCommittees[committee.uid];
-      if (lock && !lock.inv1Id && !lock.inv2Id) return true;
-      return !!(lock && ((lock.inv1Id && !tById[lock.inv1Id]) ||
-        (lock.inv2Id && !tById[lock.inv2Id]) ||
-        (lock.inv1Id && lock.inv1Id === lock.inv2Id)));
-    });
-    if (invalidPinnedCommittee) {
-      const lock = state.lockedCommittees[invalidPinnedCommittee.uid];
-      const duplicate = !!(lock?.inv1Id && lock.inv1Id === lock.inv2Id);
-      return {
-        ok: false,
-        error: duplicate
-          ? `تكرار نفس المعلم في التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}.`
-          : `تعذر احترام التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}: أحد المراقبين المثبتين غير موجود في قائمة المعلمين.`
-      };
-    }
-
-    // Manual locks are immutable during optimization, but they must still obey
-    // the school-wide one-duty-per-day invariant. Reject conflicting locks before
-    // seeding the allocator so no later pass can inherit an impossible baseline.
-    const lockedTeacherByDate = new Map();
-    for (const committee of committees) {
-      const lock = state.lockedCommittees[committee.uid];
-      if (!lock) continue;
-      const lockedSlots = [
-        ['inv1', lock.inv1Id],
-        ['inv2', getRequiredMonitorCount(committee) === 2 ? lock.inv2Id : null]
-      ];
-      for (const [role, teacherId] of lockedSlots) {
-        if (!teacherId) continue;
-        const key = String(teacherId) + '|' + String(committee.date || '');
-        const previous = lockedTeacherByDate.get(key);
-        if (previous) {
-          const teacher = tById[teacherId];
-          return {
-            ok: false,
-            error: `تعارض تثبيت يدوي: المعلم ${teacher?.name || teacherId} مثبت في أكثر من لجنة يوم ${committee.date}. أزل أحد التثبيتين قبل إعادة التوزيع.`,
-            diagnostics: {
-              type: 'locked-same-day-duty',
-              teacherId: String(teacherId),
-              date: String(committee.date || ''),
-              committees: [previous, { uid: committee.uid, committeeNum: committee.committeeNum, role }]
-            }
-          };
-        }
-        lockedTeacherByDate.set(key, {
-          uid: committee.uid, committeeNum: committee.committeeNum, role
-        });
-      }
-    }
-    committees.forEach(committee => {
-      const lock = state.lockedCommittees[committee.uid];
-      if (lock?.inv1Id) assignSlot(tById[lock.inv1Id], committee, 1);
-      if (lock?.inv2Id && getRequiredMonitorCount(committee) === 2) assignSlot(tById[lock.inv2Id], committee, 2);
-    });
     const unlocked = committees.filter(c => !c.inv1 || (getRequiredMonitorCount(c) === 2 && !c.inv2));
     if (sortMode === 'hours_desc') {
       unlocked.sort((a, b) => b.hours - a.hours || a.date.localeCompare(b.date) || a.startMin - b.startMin || a.committeeNum - b.committeeNum);
@@ -173,6 +118,67 @@ const AllocationEngine = {
     // during an allocation run; only same-day occupancy changes.
     const isBaseEligibleForCommittee = (teacher, c) =>
       baseEligibilityByTeacher.get(teacher.id)?.get(c.uid) === true;
+
+    // Keep a manual pin only if it still satisfies every current eligibility
+    // rule. Removed teachers, changed nationality/subject eligibility, excuses,
+    // grading-release dates and obsolete seats are reallocated automatically.
+    const lockCandidates = [];
+    const invalidatedManualPins = [];
+    const lockUsageByTeacherDate = new Map();
+    for (const committee of committees) {
+      const lock = state.lockedCommittees[committee.uid];
+      if (!lock) continue;
+      if (getRequiredMonitorCount(committee) !== 2 && lock.inv2Id) {
+        invalidatedManualPins.push({
+          committeeUid: String(committee.uid), role: 'inv2',
+          teacherId: String(lock.inv2Id), reason: 'seat_no_longer_required'
+        });
+      }
+      const roles = [
+        ['inv1', lock.inv1Id],
+        ['inv2', getRequiredMonitorCount(committee) === 2 ? lock.inv2Id : null]
+      ];
+      const sameCommitteeIds = roles.map(([, id]) => id).filter(Boolean).map(String);
+      const duplicateWithinCommittee = new Set(sameCommitteeIds).size !== sameCommitteeIds.length;
+      for (const [role, rawId] of roles) {
+        const id = String(rawId || '');
+        if (!id) continue;
+        const teacher = tById[id];
+        if (duplicateWithinCommittee) {
+          invalidatedManualPins.push({ committeeUid: String(committee.uid), role, teacherId: id, reason: 'duplicate_within_committee' });
+          continue;
+        }
+        if (!teacher) {
+          invalidatedManualPins.push({ committeeUid: String(committee.uid), role, teacherId: id, reason: 'teacher_not_in_current_roster' });
+          continue;
+        }
+        if (!isBaseEligibleForCommittee(teacher, committee)) {
+          invalidatedManualPins.push({ committeeUid: String(committee.uid), role, teacherId: id, reason: 'ineligible_under_current_policy' });
+          continue;
+        }
+        const key = id + '|' + String(committee.date || '');
+        const list = lockUsageByTeacherDate.get(key) || [];
+        list.push({ committee, role, teacher });
+        lockUsageByTeacherDate.set(key, list);
+        lockCandidates.push({ committee, role, teacher, key });
+      }
+    }
+    // A teacher pinned into more than one committee on the same day invalidates
+    // all of those pins; neither old assignment wins by array order.
+    const conflictingLockKeys = new Set(
+      [...lockUsageByTeacherDate.entries()].filter(([, uses]) => uses.length > 1).map(([key]) => key)
+    );
+    lockCandidates.forEach(({ committee, role, teacher, key }) => {
+      if (conflictingLockKeys.has(key)) {
+        invalidatedManualPins.push({
+          committeeUid: String(committee.uid), role, teacherId: String(teacher.id),
+          reason: 'same_day_duplicate_manual_pin'
+        });
+        return;
+      }
+      assignSlot(teacher, committee, role === 'inv1' ? 1 : 2);
+      acceptedMonitorSeatPins.add(monitorSeatPinKey(committee, role, teacher.id));
+    });
     // Schedule the most constrained committees first. In particular, do not
     // consume ordinary staff on flexible committees before scarce subjects have
     // received their seats; science cross-cover remains a last-resort pool.
@@ -504,7 +510,9 @@ const AllocationEngine = {
     // monopolizes the browser or sacrifices workload balance.
     const MAX_EXCHANGE_ITERATIONS = 120;
     for (let iter = 0; iter < MAX_EXCHANGE_ITERATIONS; iter++) {
-      if (iter % 8 === 0) yield;
+      // Yield after every bounded local-search sweep so even dense rosters
+      // never monopolize the main thread while evaluating pair exchanges.
+      yield;
       exchangeIterations++;
       const list = Object.values(teacherMap).filter(t => t.slots.length > 0)
         .sort((a, b) => a.hours - b.hours || a.id.localeCompare(b.id));
@@ -712,6 +720,8 @@ const AllocationEngine = {
       exchangeIterations,
       exchangeEvaluations,
       lastAcceptedExchangeType,
+      invalidatedManualPinCount: invalidatedManualPins.length,
+      invalidatedManualPins,
       acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، وويقبل فرق يوم مراقبة واحداً عند تعذر المساواة؛ ونقص العدد المستهدف يبقى تنبيهاً.'
     };
     return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, teacherStats: Object.values(teacherMap) };
