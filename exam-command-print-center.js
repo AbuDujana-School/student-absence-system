@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  var SCHOOL = 'مدرسة أبو دجانة الأنصاري للبنين (9–12)';
+  var SCHOOL = 'مدرسة أبو دجانة الأنصاري (9–12)';
   function termLabel() {
     var subtitle = val(document.getElementById('exam-command-subtitle') &&
       document.getElementById('exam-command-subtitle').textContent);
