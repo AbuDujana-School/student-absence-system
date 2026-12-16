@@ -11137,6 +11137,97 @@ test("Grade 12 may replace a 2-hour core seat with a 1.5-hour paid duty without 
   expect(result.replacementWithinProtectedCap).toBe(true);
 });
 
+test("Grade 12 relief chain may raise a third teacher only up to the recipient's protected cap", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const high = {
+      id: "relief-chain-high", name: "المعلم الأعلى نصاباً", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9","grade12"], excludedDates: []
+    };
+    const replacement = {
+      id: "relief-chain-replacement", name: "البديل الأساسي", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9"], excludedDates: []
+    };
+    const relief = {
+      id: "relief-chain-third", name: "بديل التعويض", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9"], excludedDates: []
+    };
+    state.teachers = { omani: [high, replacement, relief], expat: [] };
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1,2,3], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ];
+    state.examSchedule = [{
+      id: "relief-chain-paid-exam", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اختبار عام",
+      subjKeys: ["اختبار عام"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.monitorCountByStageDate = { "grade12|2035/12/20": 1 };
+    state.monitorNationalityByStageDate = {};
+    const core = [
+      {
+        uid: "relief-chain-primary-seat", stageId: "grade9", date: "2035/12/10",
+        hours: 1.5, start: "08:00", end: "09:30", startMin: 480, endMin: 570,
+        subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: high, inv2: null
+      },
+      {
+        uid: "relief-chain-third-blocker", stageId: "grade9", date: "2035/12/10",
+        hours: 1.5, start: "10:00", end: "11:30", startMin: 600, endMin: 690,
+        subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: relief, inv2: null
+      },
+      {
+        uid: "relief-chain-relief-seat", stageId: "grade9", date: "2035/12/11",
+        hours: 1.5, start: "08:00", end: "09:30", startMin: 480, endMin: 570,
+        subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: replacement, inv2: null
+      }
+    ];
+    const stats = [
+      { ...high, hours: 10, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
+      { ...replacement, hours: 9, daysSet: new Set(["2035/12/11"]), slots: [core[2]] },
+      { ...relief, hours: 8.5, daysSet: new Set(["2035/12/10"]), slots: [core[1]] }
+    ];
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      core, getActiveCommittees().filter(isGrade12CommitteeRecord),
+      [high, replacement, relief], {}, stats
+    );
+    return {
+      ok: plan.ok,
+      missing: plan.diagnostics.missingSeats,
+      swaps: plan.diagnostics.swapDetails,
+      relief: plan.diagnostics.swapDetails.find(item => item.kind === "backfill_relief") || null
+    };
+  });
+  expect(result.ok, JSON.stringify(result)).toBe(true);
+  expect(result.missing).toEqual([]);
+  expect(result.relief).toMatchObject({
+    fromTeacherId: "relief-chain-replacement",
+    toTeacherId: "relief-chain-third",
+    hoursMoved: 1.5,
+    toFinalHours: 10
+  });
+  const mainSwap = result.swaps.find(item => item.recipientId === "relief-chain-high");
+  expect(mainSwap).toMatchObject({
+    recipientHoursBefore: 10,
+    recipientFinalHours: 10.5,
+    replacementHoursBefore: 9,
+    replacementFinalHours: 9,
+    reliefHoursMoved: 1.5,
+    reliefTeacherFinalHours: 10
+  });
+  expect(mainSwap.replacementFinalHours)
+    .toBeLessThanOrEqual(Math.min(mainSwap.recipientHoursBefore, mainSwap.recipientFinalHours));
+  expect(result.relief.toFinalHours)
+    .toBeLessThanOrEqual(Math.min(mainSwap.recipientHoursBefore, mainSwap.recipientFinalHours));
+});
+
 test("Grade 9 backfill never assigns the released seat to an expatriate teacher", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
