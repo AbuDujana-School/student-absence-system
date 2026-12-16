@@ -8926,8 +8926,8 @@ test("fresh allocation releases a manual pin when nationality and seat-count pol
   expect(result.firstNationality).toBe("وافد");
   expect(result.secondId).toBeNull();
   expect(result.invalidated.map(item => item.reason)).toEqual([
-    "ineligible_under_current_policy",
-    "seat_no_longer_required"
+    "seat_no_longer_required",
+    "ineligible_under_current_policy"
   ]);
 });
 
