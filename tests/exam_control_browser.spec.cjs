@@ -5515,10 +5515,10 @@ test.skip("grade eleven selected-track teachers remain barred from their own com
 
 function buildEverySubjectKeyEligibilityPayload() {
   const cases = [
-    { key: "الفيزياء", group: "science", family: "science", name: "معلم الفيزياء" },
-    { key: "الكيمياء", group: "science", family: "science", name: "معلم الكيمياء" },
-    { key: "الأحياء", group: "science", family: "science", name: "معلم الأحياء" },
-    { key: "العلوم البيئية", group: "science", family: "science", name: "معلم العلوم البيئية" },
+    { key: "الفيزياء", group: "science-physics", family: "science", name: "معلم الفيزياء" },
+    { key: "الكيمياء", group: "science-chemistry", family: "science", name: "معلم الكيمياء" },
+    { key: "الأحياء", group: "science-biology", family: "science", name: "معلم الأحياء" },
+    { key: "العلوم البيئية", group: "science-biology", family: "science", name: "معلم العلوم البيئية" },
     { key: "التاريخ", group: "social", family: "social", name: "معلم التاريخ" },
     { key: "الجغرافيا الاقتصادية", group: "social", family: "social", name: "معلم الجغرافيا" },
     { key: "هذا وطني", group: "social", family: "social", name: "معلم هذا وطني" },
