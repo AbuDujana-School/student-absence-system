@@ -12,10 +12,8 @@
     Object.entries(source).forEach(([key, selection]) => {
       if (!selection || typeof selection !== 'object' || Array.isArray(selection)) return;
       if (selection.mode === 'none') copy[key] = { mode: 'none' };
-      else if (selection.mode === 'date') {
-        const releaseDate = String(selection.releaseDate || '');
-        copy[key] = { mode: 'date', releaseDate:
-          /^\d{4}\/\d{2}\/\d{2}$/.test(releaseDate) ? releaseDate : '' };
+      else if (selection.mode === 'date' && /^\d{4}\/\d{2}\/\d{2}$/.test(String(selection.releaseDate || ''))) {
+        copy[key] = { mode: 'date', releaseDate: String(selection.releaseDate) };
       }
     });
     return copy;
@@ -108,14 +106,19 @@
         '<div class="text-[11px] leading-5 text-slate-500">' +
         esc(item.subject) + ' — ' + esc(dateLabel(item.date)) + '</div>'
       ).join('');
-      const selectedDate = row.mode === 'date' ? String(row.releaseDate || '') : '';
-      const dateInputValue = selectedDate.replace(/\//g, '-');
-      const options = [
-        '<option value="__none__"' + (row.mode === 'none' ? ' selected' : '') +
-          '>لا تفريغ — متاح للمراقبة</option>',
-        '<option value="__date__"' + (row.mode === 'date' ? ' selected' : '') +
-          '>يفرغ للتصحيح في التاريخ الذي أحدده</option>'
-      ];
+      const options = [];
+      options.push('<option value="__none__"' + (row.mode === 'none' ? ' selected' : '') +
+        '>لا يحتاج إلى تفريغ — متاح للمراقبة</option>');
+      (row.allowedDates || []).forEach(date => {
+        options.push('<option value="' + esc(date) + '"' +
+          (row.mode === 'date' && row.releaseDate === date ? ' selected' : '') + '>' +
+          esc(dateLabel(date)) + '</option>');
+      });
+      if (row.mode === 'date' && row.releaseDate &&
+          !(row.allowedDates || []).includes(row.releaseDate)) {
+        options.push('<option value="' + esc(row.releaseDate) + '" selected>' +
+          esc(dateLabel(row.releaseDate)) + ' — يحتاج مراجعة</option>');
+      }
       const statusLabel = row.mode === 'none'
         ? '<span class="inline-flex rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">لا تفريغ</span>'
         : row.mode === 'date'
@@ -127,14 +130,10 @@
         '<td class="p-3 whitespace-nowrap font-bold text-slate-700">' + esc(row.stageLabel) + '</td>' +
         '<td class="p-3 min-w-[190px]">' + details + '</td>' +
         '<td class="p-3">' + statusLabel + '</td>' +
-        '<td class="p-3 min-w-[240px] space-y-2"><select data-grm-selection="' + esc(row.key) +
+        '<td class="p-3 min-w-[220px]"><select data-grm-selection="' + esc(row.key) +
         '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-teal-600 focus:outline-none"' +
         (!canManage() || saving ? ' disabled' : '') + '>' + options.join('') +
-        '</select><input type="date" data-grm-date="' + esc(row.key) + '" value="' + esc(dateInputValue) +
-        '" aria-label="تاريخ تفريغ ' + esc(row.subjectLabel || row.groupLabel) + ' — ' + esc(row.stageLabel) +
-        '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800"' +
-        (row.mode !== 'date' || !canManage() || saving ? ' disabled' : '') +
-        '><span class="block text-[10px] text-slate-500">يمكن اختيار أي تاريخ تقويمي، ثم معاينة التغطية قبل الاعتماد.</span></td></tr>';
+        '</select></td></tr>';
     }).join('');
   }
 
@@ -317,25 +316,15 @@
       return;
     }
     const select = event.target.closest('select[data-grm-selection]');
-    const dateInput = event.target.closest('input[data-grm-date]');
-    if ((!select && !dateInput) || !canManage() || saving) return;
-    const key = String((select || dateInput).dataset.grmSelection ||
-      (dateInput && dateInput.dataset.grmDate) || '');
+    if (!select || !canManage() || saving) return;
+    const key = String(select.dataset.grmSelection || '');
     if (!key) return;
+    const value = select.value;
     ensureDraft();
-    if (select) {
-      if (select.value === '__none__') draft[key] = { mode: 'none' };
-      else if (select.value === '__date__') {
-        const current = draft[key]?.mode === 'date' ? String(draft[key].releaseDate || '') : '';
-        draft[key] = { mode: 'date', releaseDate: current };
-      }
-    } else {
-      const value = String(dateInput.value || '').trim();
-      if (!value) {
-        draft[key] = { mode: 'date', releaseDate: '' };
-      } else if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-        draft[key] = { mode: 'date', releaseDate: value.replace(/-/g, '/') };
-      }
+    if (value === '__none__') {
+      draft[key] = { mode: 'none' };
+    } else if (/^\d{4}\/\d{2}\/\d{2}$/.test(value)) {
+      draft[key] = { mode: 'date', releaseDate: value };
     }
     dirty = JSON.stringify(draft) !== JSON.stringify(cloneSelections(state.gradingReleaseSelections));
     render();
