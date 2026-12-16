@@ -58,7 +58,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-floor-monitor-release-click-4';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-signature-subject-groups-3';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-grade12-matrix-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -615,9 +615,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v250['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v251['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v141['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v142['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -860,7 +860,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v250['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v251['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -890,18 +890,23 @@ assert.ok(officialPrintCenter.includes('ساعات 9–11 الأساسية') &&
 assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
-assert.ok(officialPrintCenter.includes('var dayHeaders = model.dates.map(function (date)') &&
-  officialPrintCenter.includes('class="om-matrix-table"') &&
-  officialPrintCenter.includes('class="om-teacher-head">اسم المعلم') &&
-  officialPrintCenter.includes('لجان 12: ') &&
-  officialPrintCenter.includes('om-duty-subject') &&
-  officialPrintCenter.includes('om-floor-monitor') &&
+assert.ok(officialPrintCenter.includes('function matrixModel(') &&
+  officialPrintCenter.includes('function matrixHtml(') &&
+  officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
+  officialPrintCenter.includes('class="stage-subhead">9</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">10</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">11</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">12</th>') &&
+  officialPrintCenter.includes('class="stage-subhead floor-subhead">مراقب الدور</th>') &&
+  officialPrintCenter.includes("item.periodMark === 'x1'") &&
+  officialPrintCenter.includes("item.periodMark === 'x2'") &&
+  officialPrintCenter.includes('om-duty-mark') &&
+  officialPrintCenter.includes('om-monitor-cell') &&
   officialPrintCenter.includes('width:31mm') &&
-  officialPrintCenter.includes('font-size:7.5pt') &&
   officialPrintCenter.includes('background:#fff2b3') &&
-  officialPrintCenter.includes('writing-mode:vertical-rl') &&
+  officialPrintCenter.includes('day-group') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
-  'The all-grade duty matrix must use live assignments, grade 12 committees, yellow duty cells and compact vertical floor-monitor labels on A4 landscape');
+  'The official matrix must show four grade columns and a separate floor-monitor column per day, with explicit period markers and no subject labels');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}"),
   'The committee timetable and teacher matrix must repeat headers and keep rows intact across printed pages');
@@ -948,10 +953,12 @@ assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
   officialPrintCenter.includes('size:A4 '),
   'Only distribution and supervision-hours forms must print in A4 landscape');
-assert.ok(officialPrintCenter.includes('function hasTwoExplicitGrade11Periods(date, records)') &&
-  officialPrintCenter.includes("doublePeriodDates.has(committee.date) && (period === 1 || period === 2) ? 'x' + period : 'x'") &&
-  officialPrintCenter.includes("duty.grade11.add("),
-  'The matrix model must retain explicit Grade 11 period metadata while displaying each saved subject and committee assignment');
+assert.ok(officialPrintCenter.includes("['grade9','grade10','grade11','grade12'].forEach(function(date)") === false &&
+  officialPrintCenter.includes("['grade9','grade10','grade11','grade12'].forEach(function(stage)") &&
+  officialPrintCenter.includes("var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x'") &&
+  officialPrintCenter.includes('doublePeriodStageDates.has(committee.date+\'|\'+committee.stageId)') &&
+  officialPrintCenter.includes('duty.grade12.add(periodMark)'),
+  'The matrix must derive x1/x2 from explicit periods independently for each grade from 9 through 12');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
   'Preview and direct printing must apply the daily signature approval gate to signature and comprehensive reports for every selected date');
