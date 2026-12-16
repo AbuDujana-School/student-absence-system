@@ -558,8 +558,9 @@
           '</td><td class="sig-grade" dir="ltr"><bdi dir="ltr">' + esc(classCode(x)) + '</bdi></td>' +
           '<td class="sig-subject">' + esc(x.subject) + '</td>' +
           '<td class="sig-invigilators" aria-label="المراقب الأول: ' + esc(x.inv1Name) +
-          '؛ المراقب الثاني: ' + esc(x.inv2Name || '—') + '"><div class="split-row">' + esc(x.inv1Name || '—') +
-          '</div><div class="split-row">' + esc(x.inv2Name || '—') + '</div></td>' +
+          '؛ المراقب الثاني: ' + esc(x.requiredMonitorCount === 1 ? '—' : (x.inv2Name || '—')) +
+          '"><div class="split-row">' + esc(x.inv1Name || '—') +
+          '</div><div class="split-row">' + esc(x.requiredMonitorCount === 1 ? '—' : (x.inv2Name || '—')) + '</div></td>' +
           '<td class="sig-signatures"><div class="split-row"></div><div class="split-row">' +
           (x.requiredMonitorCount === 1 ? '—' : '') + '</div></td></tr>';
       }).join('');
