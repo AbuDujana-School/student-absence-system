@@ -2099,18 +2099,20 @@
         candidates.forEach(item => {
           item.mixPenalty = hasOppositeRecipient && item.recipient.nat === partnerNat ? 0.15 : 0;
         });
-        // Reject any swap that widens the existing workload range. Among safe
-        // swaps, Grade 12's paid reward goes first to the highest-loaded eligible
-        // core teacher; then prefer a similar released duration and the gentlest
-        // backfill so the replacement does not become the new workload outlier.
+        // A paid Grade 12 committee may be slightly longer than the released
+        // core seat. Permit only that unavoidable duration difference in the
+        // global range; the backfill itself must not reach the recipient's
+        // pre-swap workload, so it cannot create a new high-load outlier.
         const safeCandidates = candidates.filter(item => {
-          if (item.projectedSpread > beforeSpread + 0.001) {
+          const allowedPaidDurationIncrease = Math.max(0, committeeDuration -
+            Math.max(0, Number(item.seat.committee.hours) || 0));
+          if (item.projectedSpread > beforeSpread + allowedPaidDurationIncrease + 0.001) {
             swapDiagnostics.rejectedForSpread++; return false;
           }
           if (item.replacementHours >= item.recipientHours) {
             swapDiagnostics.rejectedReplacementNotLower++; return false;
           }
-          if (item.replacementProjectedHours > item.recipientProjectedHours + 0.001) {
+          if (item.replacementProjectedHours > item.recipientHours + 0.001) {
             swapDiagnostics.rejectedReplacementWouldOutrankRecipient++; return false;
           }
           swapDiagnostics.acceptedCandidates++;
