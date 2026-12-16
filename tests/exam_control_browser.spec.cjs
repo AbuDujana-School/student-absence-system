@@ -2708,8 +2708,10 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
 function buildPrintCenterPayload() {
   const teachers = Array.from({ length: 112 }, (_, index) => ({
     id: `print-teacher-${index + 1}`,
-    name: index === 0 ? "المعلم الأول للاختبار"
-      : index === 1 ? "المعلم الثاني للاختبار"
+    name: index === 0 ? "إبراهيم منسي شمس الدين"
+      : index === 1 ? "صالح خميس البكاري"
+      : index === 2 ? "عبد العزيز علي البلوشي"
+      : index === 3 ? "مصطفى محمد الزقيلي"
       : `معلم اختبار ${index + 1}`,
     nat: index % 2 === 0 ? "عماني" : "وافد",
     subject: "أخصائي",
@@ -2830,6 +2832,29 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await expect(secondDateSheet.locator("thead .day-head")).toHaveCount(5);
   await expect(secondDateSheet).toContainText("26/12/2026");
   await expect(secondDateSheet).toContainText("30/12/2026");
+  // The final teacher page contains only twelve rows; they must stay at the
+  // fixed 8mm row height instead of stretching vertically to fill the A4 sheet.
+  const shortTeacherPage = fullRangePreview.locator(".om-page").nth(5);
+  await expect(shortTeacherPage.locator(".om-matrix-table tbody tr")).toHaveCount(12);
+  await expect(firstDateSheet.locator(".om-index, .om-index-head")).toHaveCount(0);
+  for (const longName of ["إبراهيم منسي شمس الدين", "صالح خميس البكاري", "عبد العزيز علي البلوشي", "مصطفى محمد الزقيلي"]) {
+    await expect(firstDateSheet).toContainText(longName);
+  }
+  const matrixGeometry = await shortTeacherPage.evaluate(page => {
+    const rows = [...page.querySelectorAll(".om-matrix-table tbody tr")];
+    const nameHeader = page.querySelector(".om-teacher-head");
+    return {
+      rowHeights: rows.map(row => row.getBoundingClientRect().height),
+      nameColumnWidth: nameHeader.getBoundingClientRect().width,
+      tableHeight: page.querySelector(".om-matrix-table").getBoundingClientRect().height
+    };
+  });
+  expect(Math.max(...matrixGeometry.rowHeights)).toBeLessThan(34);
+  expect(Math.min(...matrixGeometry.rowHeights)).toBeGreaterThan(25);
+  expect(Math.max(...matrixGeometry.rowHeights) - Math.min(...matrixGeometry.rowHeights)).toBeLessThan(1);
+  expect(matrixGeometry.nameColumnWidth).toBeGreaterThan(100);
+  expect(matrixGeometry.nameColumnWidth).toBeLessThan(120);
+  expect(matrixGeometry.tableHeight).toBeLessThan(450);
   await expect.poll(() => firstDateSheet.locator(".om-floor-head-label .om-vertical-label").first().evaluate(element => getComputedStyle(element).writingMode)).toBe("vertical-rl");
   await page.locator("[data-preview-close]").click();
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
