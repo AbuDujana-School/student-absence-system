@@ -80,7 +80,11 @@ function validFloorMonitorAssignments(
   return value.every(item => {
     if (!isPlainObject(item) || !validCalendarDate(item.date) ||
         typeof item.periodId !== "string" || !item.periodId.trim() || item.periodId.length > 64 ||
-        typeof item.teacherId !== "string" || !item.teacherId.trim() || item.teacherId.length > 256) return false;
+        typeof item.teacherId !== "string" || !item.teacherId.trim() || item.teacherId.length > 256 ||
+        (item.manualOnly === true && (typeof item.displayName !== "string" ||
+          !item.displayName.trim() || item.displayName.trim().length > 160 ||
+          !item.teacherId.startsWith("manual-floor:"))) ||
+        (item.manualOnly !== true && item.displayName !== undefined)) return false;
     const key = item.date + "|" + item.periodId + "|" + item.teacherId;
     const teacherDay = item.date + "|" + item.teacherId;
     const isActivePeriod = scheduledPeriods.has(item.date + "|" + item.periodId);
