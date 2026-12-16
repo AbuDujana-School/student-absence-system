@@ -27,6 +27,23 @@ function normalizeTeacherExamSubject(value) {
   if (token.includes('كيميا')) return 'الكيمياء';
   if (token.includes('احياء')) return 'الأحياء';
   if (token.includes('تقن') || token.includes('حاسوب')) return 'تقنية المعلومات';
+  if (token.includes('رياضيات')) {
+    if (token.includes('اساسي')) return 'الرياضيات الأساسية';
+    if (token.includes('متقدم')) return 'الرياضيات المتقدمة';
+    return 'الرياضيات';
+  }
+  if (token.includes('انجليز')) return 'اللغة الإنجليزية';
+  if (token.includes('عربي')) return 'اللغة العربية';
+  if (token.includes('اسلام')) return 'التربية الإسلامية';
+  if (token.includes('رياضة')) return 'الرياضة المدرسية';
+  if (token.includes('فنون')) return 'الفنون التشكيلية';
+  if (token.includes('موسيق')) return 'المهارات الموسيقية';
+  if (token.includes('مهارات') && token.includes('حياتي')) return 'المهارات الحياتية';
+  if (token.includes('جغراف') && token.includes('اقتصاد')) return 'الجغرافيا الاقتصادية';
+  if (token.includes('تاريخ')) return 'التاريخ';
+  if (token.includes('وطني')) return 'هذا وطني';
+  if (token.includes('حضار')) return 'الحضارة الإسلامية';
+  if (token.includes('دراس') && token.includes('اجتماع')) return 'الدراسات الاجتماعية';
   if (token === 'علوم' || token === 'العلوم') return 'العلوم';
   return raw.replace(/\s+/g, ' ').trim();
 }
@@ -974,12 +991,10 @@ const ConstraintValidator = {
           const workingDayOffset = policy.mode === 'manual'
             ? getSchoolWorkingDayOffset(event.examDate, selectedDate) : null;
           const dateIsValid = decisionStatus !== 'release' || validExamDate(selectedDate);
-          const teacherCount = roster.filter(teacher => {
-            if (getTeacherGradingReleaseGroupId(teacher) !== group.groupId) return false;
-            if (!teacherServesReleaseStage(teacher, event.stageId)) return false;
-            const blockedKeys = getTeacherGradingReleaseSubjectKeys(teacher).map(normalizeKey);
-            return subjectMatchKeys.some(matchKey => blockedKeys.includes(matchKey));
-          }).length;
+          const teacherCount = roster.filter(teacher =>
+            getTeacherGradingReleaseGroupId(teacher) === group.groupId &&
+            teacherServesReleaseStage(teacher, event.stageId)
+          ).length;
 
           let status = decisionStatus;
           let statusLabel = 'لم يحدد المدير قرار التفريغ';
