@@ -387,6 +387,7 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
   await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
+  await expect(page.locator("[data-official-grade12-print]")).toHaveCount(0);
   await expect(page.locator('[data-official-print-kind="release"]').locator("xpath=../..")).toContainText("كشف تفريغ المواد للتصحيح");
   await expect(page.locator('[data-official-print-kind="hours"]').locator("xpath=../..")).toContainText("كشف رصد ساعات المراقبة الفعلية للمعلمين");
   await expect(page.locator('[data-official-print-kind="summary"]').locator("xpath=../..")).toContainText("ملخص جدول الاختبارات واللجان");
@@ -2778,7 +2779,7 @@ function buildAllocationPolicyPayload() {
   };
 }
 
-test("official Print Center exposes six official documents and separate Grade 12 action", async ({ page }) => {
+test("official Print Center keeps Grade 12 inside the unified daily monitoring matrix", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -2791,7 +2792,7 @@ test("official Print Center exposes six official documents and separate Grade 12
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
-  await expect(page.locator("[data-official-grade12-print]")).toBeVisible();
+  await expect(page.locator("[data-official-grade12-print]")).toHaveCount(0);
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
     await expect(page.locator("[data-official-print-kind=" + JSON.stringify(kind) + "]")).toBeVisible();
   }
@@ -2803,10 +2804,15 @@ test("official Print Center exposes six official documents and separate Grade 12
   await page.locator("#official-print-date-to").selectOption("2026/12/21");
   await page.locator("[data-official-print-kind=matrix]").click();
   await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(1);
-  await expect(page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root")).toContainText("كشف توزيع المراقبين");
+  const printedMatrix = page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root");
+  await expect(printedMatrix).toContainText("كشف توزيع المراقبين");
+  await expect(printedMatrix.locator("th.stage-subhead:not(.floor-subhead)")).toHaveCount(8);
+  await expect(printedMatrix.locator(".om-page")).toContainText("الصفوف: 9 - 10 - 11 - 12");
+  await expect(printedMatrix.locator("tbody tr").first().locator("td:nth-child(6)")).toHaveClass(/om-empty-grade/);
+  await expect(printedMatrix.locator("tbody tr").first().locator("td:nth-child(11)")).toHaveClass(/om-empty-grade/);
 });
 
-test("legacy general reports are removed while all six official print outputs remain available", async ({ page }) => {
+test("legacy general reports and separate Grade 12 print action are absent while official outputs remain available", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
