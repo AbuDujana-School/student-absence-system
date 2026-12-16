@@ -82,7 +82,11 @@ function openCommandTimelineSlot(slot) {
     const assignment = assignments.get(committee.uid);
     const first = assignment?.inv1?.name || 'لم يعيّن';
     const second = assignment?.inv2?.name || 'لم يعيّن';
-    const complete = !!(assignment?.inv1 && assignment?.inv2 && assignment.inv1.id !== assignment.inv2.id);
+    const requiredCount = assignment?.dashboardManualOverride?.requiredMonitorCount === 1 ||
+      assignment?.dashboardManualOverride?.requiredMonitorCount === 2
+      ? assignment.dashboardManualOverride.requiredMonitorCount : getRequiredMonitorCount(committee);
+    const complete = !!(assignment?.inv1 && (requiredCount === 1 ||
+      (assignment?.inv2 && assignment.inv1.id !== assignment.inv2.id)));
     const locked = !!state.lockedCommittees?.[committee.uid];
     return '<article class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">' +
       '<div class="min-w-0"><div class="flex flex-wrap items-center gap-2">' +
@@ -273,7 +277,9 @@ function renderCommandPriorityQueue(committees) {
     const inv1 = assignment?.inv1 || null;
     const inv2 = assignment?.inv2 || null;
     const assignedCount = Number(!!inv1) + Number(!!inv2);
-    const requiredCount = getRequiredMonitorCount(committee);
+    const manualCount = assignment?.dashboardManualOverride?.requiredMonitorCount;
+    const requiredCount = manualCount === 1 || manualCount === 2
+      ? manualCount : getRequiredMonitorCount(committee);
     const duplicateObserver = !!(inv1 && inv2 && inv1.id === inv2.id);
     const label = String(committee.committeeLabel || ('لجنة ' + committee.committeeNum));
     const hasViolation = violations.some(message => String(message || '').includes(label));
@@ -382,11 +388,15 @@ function renderDashboard() {
   const totalT = state.teachers.omani.length + state.teachers.expat.length;
   const { peak, peakDate } = computePeakConcurrent(committees);
   const dailyRequirement = computeDailyStaffRequirement(committees);
+  const assignedByUid = new Map((state.assignments || []).map(item => [item.uid, item]));
   const assigned = committees.filter(committee => {
-    const required = getRequiredMonitorCount(committee);
-    if (!committee.inv1) return false;
-    if (required === 1) return !committee.inv2;
-    return !!committee.inv2 && String(committee.inv1.id) !== String(committee.inv2.id);
+    const assignment = assignedByUid.get(committee.uid);
+    const required = assignment?.dashboardManualOverride?.requiredMonitorCount === 1 ||
+      assignment?.dashboardManualOverride?.requiredMonitorCount === 2
+      ? assignment.dashboardManualOverride.requiredMonitorCount : getRequiredMonitorCount(committee);
+    if (!assignment?.inv1) return false;
+    if (required === 1) return !assignment.inv2;
+    return !!assignment.inv2 && String(assignment.inv1.id) !== String(assignment.inv2.id);
   }).length;
   const pct = committees.length ? Math.round((assigned / committees.length) * 100) : 0;
 
