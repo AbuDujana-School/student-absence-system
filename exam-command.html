@@ -2126,7 +2126,7 @@
           a.mixPenalty - b.mixPenalty ||
           String(a.recipient.name || '').localeCompare(String(b.recipient.name || ''), 'ar'));
         if (!safeCandidates.length) return null;
-        return safeCandidates[0];
+        return { ...safeCandidates[0], availableSwapCount: safeCandidates.length };
       };
 
       const manualPins = [];
@@ -2171,19 +2171,34 @@
       // 9–11 seat, covered by a lower-loaded eligible teacher. The backfill must
       // remain no heavier than the recipient after the swap and should move
       // closer to the current workload mean; otherwise the transfer is rejected.
+      // Use a minimum-remaining-values pass: solve the Grade 12 seats with the
+      // fewest valid swaps first, so a flexible committee cannot consume the
+      // only suitable backfill teacher for a more constrained committee.
       const originalOrder = new Map(paid.map((committee, index) => [String(committee.uid), index]));
-      const processingOrder = paid.slice().sort((a,b) =>
-        String(a.date || '').localeCompare(String(b.date || '')) ||
-        Number(a.startMin || 0) - Number(b.startMin || 0) ||
-        Number(a.committeeNum || 0) - Number(b.committeeNum || 0));
-      processingOrder.forEach(committee => {
-        for (const role of requiredRoles(committee)) {
-          if (committee[role]) continue;
-          const swap = findSwap(committee);
+      const pendingSeats = paid.flatMap(committee => requiredRoles(committee)
+        .filter(role => !committee[role])
+        .map(role => ({ committee, role, order: originalOrder.get(String(committee.uid)) || 0 })));
+      while (pendingSeats.length) {
+        let bestIndex = -1;
+        let bestSwap = null;
+        for (let index = 0; index < pendingSeats.length; index++) {
+          const slot = pendingSeats[index];
+          const swap = findSwap(slot.committee);
           if (!swap) continue;
-          reserveSeat(committee, role, swap.recipient, swap.seat, swap.replacement);
+          if (!bestSwap ||
+              swap.availableSwapCount < bestSwap.availableSwapCount ||
+              (swap.availableSwapCount === bestSwap.availableSwapCount &&
+                (swap.priority > bestSwap.priority ||
+                  (swap.priority === bestSwap.priority && slot.order < pendingSeats[bestIndex].order)))) {
+            bestIndex = index;
+            bestSwap = { ...swap, committee: slot.committee, role: slot.role };
+          }
         }
-      });
+        if (!bestSwap || bestIndex < 0) break;
+        const [selected] = pendingSeats.splice(bestIndex, 1);
+        reserveSeat(selected.committee, selected.role, bestSwap.recipient,
+          bestSwap.seat, bestSwap.replacement);
+      }
 
       const missingSeats = [];
       paid.forEach(committee => {
