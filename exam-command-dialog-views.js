@@ -9,9 +9,9 @@
       const c = (state.assignments || []).find(x => x.uid === uid);
       if (!c) return;
       const q = document.getElementById('modal-swap-search').value.trim().toLocaleLowerCase('ar');
-      const evaluated = getMonitorReplacementCandidates(c, role, q);
+      const evaluated = getMonitorReplacementCandidates(c, role, q).filter(item => item.ok);
 
-      document.getElementById('modal-swap-list').innerHTML = evaluated.length ? evaluated.map(({ t, issues, ok, pairingPreferred }) => {
+      document.getElementById('modal-swap-list').innerHTML = evaluated.length ? evaluated.map(({ t, pairingPreferred }) => {
         const nationalityNote = pairingPreferred ? ' • يحقق مزج الجنسية' : '';
         return `
           <div class="flex items-center justify-between gap-3 p-2.5 ${ok ? 'hover:bg-slate-50' : 'bg-rose-50/40'} text-xs">
@@ -24,7 +24,7 @@
             </button>
           </div>
         `;
-      }).join('') : '<p class="p-4 text-xs font-bold text-amber-800">لا يوجد معلم بديل يستوفي شروط هذه اللجنة حالياً.</p>';
+      }).join('') : '<p class="p-4 text-xs font-bold text-amber-800">لا يوجد حالياً مرشح مؤهل يستوفي جميع شروط هذه اللجنة.</p>';
     }
 
     function renderDutyExchangeCandidates() {
