@@ -1110,7 +1110,7 @@
       '#'+ROOT_ID+' .os-table .sig-committee{width:17mm;font-weight:700;}#'+ROOT_ID+' .os-table .sig-grade{width:22mm;font-weight:700;}',
       '#'+ROOT_ID+' .os-table .sig-subject{width:34mm;font-weight:700;}#'+ROOT_ID+' .os-table .sig-invigilators{width:58mm;text-align:right;}',
       '#'+ROOT_ID+' .os-table .sig-signatures{width:42mm;}','#'+ROOT_ID+' .os-table tbody tr{height:17mm;}','#'+ROOT_ID+' .os-table td{font-size:11.5pt;}','#'+ROOT_ID+' .os-table th{background:#dce6ef!important;}',
-      '#'+ROOT_ID+' .split-row{height:8mm;line-height:8mm;padding:0 2mm;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;}',
+      '#'+ROOT_ID+' .split-row{height:auto;min-height:8mm;line-height:1.25;padding:1mm 2mm;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;word-break:break-word;display:flex;align-items:center;text-align:right;}',
       '#'+ROOT_ID+' .sig-invigilators .split-row:first-child,#'+ROOT_ID+' .sig-signatures .split-row:first-child{border-bottom:1px solid #000;}',
       '#'+ROOT_ID+' .sig-invigilators .split-row:last-child,#'+ROOT_ID+' .sig-signatures .split-row:last-child{border-bottom:0;}',
       '#'+ROOT_ID+' .section-title{font-size:12pt;font-weight:700;margin:2.5mm 0 1mm;background:#ececec!important;border:1px solid #000;padding:1.2mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
