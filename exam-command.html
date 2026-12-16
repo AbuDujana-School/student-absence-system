@@ -4567,6 +4567,13 @@
       if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
         issues.push('بيانات المعلم غير موجودة في دليل المدرسة.');
       }
+      if (!['عماني', 'وافد'].includes(teacher.nat) || teacher.nationalityNeedsReview === true) {
+        issues.push('جنسية المعلم غير مؤكدة في دليل المدرسة.');
+      }
+      if (teacher.classificationNeedsReview === true ||
+          String(teacher.subject || '').includes('يلزم تحديد التخصص')) {
+        issues.push('تصنيف تخصص المعلم يحتاج إلى استكمال.');
+      }
       const hasDashboardNationalityException = committee.dashboardManualOverride?.nationalityOverride === true;
       const requiredNationality = hasDashboardNationalityException ? '' : getRequiredMonitorNationality(committee);
       if (requiredNationality && (teacher.nat !== requiredNationality || teacher.nationalityNeedsReview === true)) {
