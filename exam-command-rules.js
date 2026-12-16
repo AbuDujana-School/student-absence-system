@@ -305,22 +305,16 @@ function getGrade12DedicatedTeacherIds(assignments = state.assignments) {
 }
 
 function teacherCanMonitorExamStage(teacherObj, stageId) {
-  // Teacher stageIds describe correction-release eligibility, not invigilation.
-  // Grades 9–12 share the school monitoring roster; a teacher's existing
-  // Grade 12 duty blocks only the conflicting date through
-  // isCoreTeacherUnavailableOnDate, without excluding that teacher on other days.
-  const teacherId = String(teacherObj?.id || teacherObj?.name || '').trim();
-  const stage = String(stageId || '').trim().toLocaleLowerCase('ar');
-  const compactStage = stage.replace(/[\\s_-]/g, '');
-  const supportedStage = /^(?:(?:grade|stage)?(?:9|10|11|12)|9|10|11|12)$/.test(compactStage) ||
-    /^(?:تاسع|التاسع|الصفالتاسع|عاشر|العاشر|الصفالعاشر|حاديعشر|الحاديعشر|الصفالحاديعشر|ثانيعشر|الثانيعشر|الصفالثانيعشر)$/.test(compactStage);
-  return !!teacherObj && !!teacherId && supportedStage;
+  // Invigilation stage checkboxes are independent from Grade 12 paid-duty
+  // reservations used by correction-release planning.
+  return !!teacherObj && !!String(teacherObj.id || teacherObj.name || '').trim() &&
+    teacherStageScopeIncludes(teacherObj, stageId);
 }
 
 function getCoreDistributionTeacherRoster(teachers) {
   // The school directory is the single source of monitoring candidates for 9–12.
-  // stageIds are reserved for correction-release scope; invigilation eligibility
-  // is independent and same-day Grade 12 conflicts are checked separately.
+  // Per-teacher stage checkboxes are applied by teacherCanMonitorExamStage;
+  // legacy records without a saved scope default to all four stages.
   return Array.isArray(teachers) ? teachers.slice() : [];
 }
 
