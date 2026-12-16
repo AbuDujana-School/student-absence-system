@@ -1,5 +1,5 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v248';
+const CACHE_NAME = 'abudujana-app-v249';
 const APP_SHELL = [
   './',
   './index.html',
@@ -28,7 +28,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-rules.js?v=20261216-stage-scope-hours-2',
   './exam-command-viewer.js?v=20261214-stage-id-normalization-1',
   './exam-command-reports.js?v=20261215-floor-monitor-2',
-  './exam-command-print-center.js?v=20261215-floor-monitor-3',
+  './exam-command-print-center.js?v=20261216-grade12-period-columns-1',
   './exam-command-allocation.js?v=20261216-fairness-yield-1',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
@@ -40,7 +40,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261216-stage-scope-hours-1'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v140';
+const RUNTIME_CACHE = 'abudujana-static-v141';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
