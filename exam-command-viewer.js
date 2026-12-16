@@ -562,6 +562,20 @@ function setupExamViewer() {
       event.currentTarget.classList.add("hidden");
       return;
     }
+    const manageButton = event.target.closest("[data-timeline-manage-committee]");
+    if (manageButton) {
+      if (typeof examCloudAccess === "undefined" || examCloudAccess?.canManage !== true) {
+        showToast("إدارة اللجنة متاحة للمخولين فقط.", "warning");
+        return;
+      }
+      document.getElementById("cmd-live-slot-modal")?.classList.add("hidden");
+      if (typeof openCommitteeModal === "function") {
+        openCommitteeModal(manageButton.dataset.timelineManageCommittee, "dashboard");
+      } else {
+        showToast("تعذر فتح إدارة اللجنة؛ أعد تحميل غرفة العمليات.", "warning");
+      }
+      return;
+    }
     const button = event.target.closest("[data-timeline-open-committee]");
     if (!button) return;
     document.getElementById("cmd-live-slot-modal")?.classList.add("hidden");
