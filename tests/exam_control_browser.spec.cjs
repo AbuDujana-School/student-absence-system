@@ -440,7 +440,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] },
       { id: "official-g12-second", stageId: "grade12", grade: "ثاني عشر", day: "الأحد", date: "2026/12/20",
         start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
-        subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"] }
+        subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"] },
+      { id: "official-g12-sunday-27", stageId: "grade12", grade: "ثاني عشر", day: "الأحد", date: "2026/12/27",
+        start: "09:30", end: "08:00", startMin: 570, endMin: 480, hours: 1.5, periodId: "1",
+        subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] },
+      { id: "official-g12-tuesday-29", stageId: "grade12", grade: "ثاني عشر", day: "الثلاثاء", date: "2026/12/29",
+        start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5, periodId: "1",
+        subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] }
     ],
     g11Selection: { "official-g11-math": [15, 16], "official-g11-second": [15] },
     g11CommitteeSubjects: {},
@@ -595,6 +601,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       comprehensivePageNumbering: printDocuments.comprehensive.includes("صفحة 1 من"),
       hoursNoStandardReference: !hours.includes("مرجع الاحتساب القياسي"),
       summaryRowCount: summaryModel.length,
+      summaryGrade12Dates: summaryModel.filter(row => row.stageId === "grade12").map(row => row.date).sort(),
+      summaryGrade12OnlyOnOfficialDays: summaryModel.filter(row => row.stageId === "grade12").every(row => ["2026/12/27", "2026/12/29"].includes(row.date)),
+      summaryGrade12OmitsOtherDays: !summaryModel.some(row => row.stageId === "grade12" && row.date === "2026/12/20"),
+      summaryHasChronologicalTime: summary.includes("08:00 - 09:30"),
+      summaryUsesRtlDate: summary.includes('<bdi dir="rtl">'),
+      summaryPrintsLandscapeSinglePage: printDocuments.summary.includes('@page{size:A4 landscape') &&
+        printDocuments.summary.includes('zoom:.75;width:133.333%'),
       summaryHasExactMathTracks: summary.includes("الرياضيات المتقدمة") && summary.includes("الرياضيات الأساسية"),
       summaryHasActualCommitteeCount: summary.includes("(1 لجنة)"),
       summaryHasDateRowspan: summary.includes('rowspan="5"'),
@@ -620,7 +633,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     await renderPage.setViewportSize({ width: 1440, height: 1100 });
     await renderPage.setContent(html, { waitUntil: "load" });
     await renderPage.locator("#official-exam-print-root").waitFor();
-    const landscape = kind === "matrix" || kind === "hours";
+    const landscape = kind === "matrix" || kind === "hours" || kind === "summary";
     const baseName = "official-print-" + kind;
     const pdfPath = path.join(printOutput, baseName + ".pdf");
     const imagePath = path.join(printOutput, baseName + ".png");
@@ -632,6 +645,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       preferCSSPageSize: true
     });
     expect(fs.statSync(pdfPath).size).toBeGreaterThan(1000);
+    if (kind === "summary") {
+      const pdfBytes = fs.readFileSync(pdfPath).toString("latin1");
+      const printedPages = (pdfBytes.match(/\/Type\s+\/Page\b/g) || []).length;
+      expect(printedPages).toBe(1);
+    }
     await renderPage.emulateMedia({ media: "screen" });
     await renderPage.evaluate(() => document.fonts.ready);
     await renderPage.screenshot({ path: imagePath, fullPage: true, animations: "disabled" });
@@ -698,13 +716,19 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.comprehensiveShowsGrade12).toBe(true);
   expect(result.comprehensiveShowsFloorMonitor).toBe(true);
   expect(result.comprehensivePageNumbering).toBe(true);
-  expect(result.summaryRowCount).toBe(5);
+  expect(result.summaryRowCount).toBe(7);
+  expect(result.summaryGrade12Dates).toEqual(["2026/12/27", "2026/12/29"]);
+  expect(result.summaryGrade12OnlyOnOfficialDays).toBe(true);
+  expect(result.summaryGrade12OmitsOtherDays).toBe(true);
+  expect(result.summaryHasChronologicalTime).toBe(true);
+  expect(result.summaryUsesRtlDate).toBe(true);
+  expect(result.summaryPrintsLandscapeSinglePage).toBe(true);
   expect(result.summaryHasExactMathTracks).toBe(true);
   expect(result.summaryHasActualCommitteeCount).toBe(true);
   expect(result.summaryHasDateRowspan).toBe(true);
   expect(result.summaryHasFirstPeriod).toBe(true);
   expect(result.summaryHasSecondPeriod).toBe(true);
-  expect(result.summaryOmitsGrade12).toBe(true);
+  expect(result.summaryOmitsGrade12).toBe(false);
   expect(result.releaseRowsAreIndependent).toBe(true);
   expect(result.releaseHtmlShowsChosenDate).toBe(true);
   expect(result.releaseHtmlShowsNoRelease).toBe(true);

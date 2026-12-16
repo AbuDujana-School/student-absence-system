@@ -960,7 +960,7 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('om-vertical-pair') &&
   officialPrintCenter.includes('calendarDateSpan(scheduledDates)') &&
   officialPrintCenter.includes('di+=6') &&
-  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
+  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours' || kind === 'summary';"),
   'The all-grade duty matrix must include the full calendar span, six date columns per landscape sheet, four grade markers, yellow duty cells and vertical correction / committee / floor-monitor labels');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}"),
@@ -1005,9 +1005,9 @@ assert.ok(officialPrintCenter.includes('function printDatesFromControls()') &&
   officialPrintCenter.includes('official-print-date-to'),
   'All five official forms must share all-days, single-day and date-range controls');
 assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
-  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
+  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours' || kind === 'summary';") &&
   officialPrintCenter.includes('size:A4 '),
-  'Only distribution and supervision-hours forms must print in A4 landscape');
+  'Distribution, supervision-hours and the one-page exam summary must print in A4 landscape');
 assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date, stage, records)') &&
   officialPrintCenter.includes("['grade9','grade10','grade11','grade12'].forEach(function(stage)") &&
   officialPrintCenter.includes("var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x'") &&

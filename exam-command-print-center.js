@@ -1121,8 +1121,12 @@
   }
 
   function summaryModel(dateFilter) {
+    // Grade 12 appears in this combined summary only on its two official exam days.
+    // Its separate monitoring reports and all other grade-specific reports stay unchanged.
+    var grade12SummaryDates = new Set(['2026/12/27','2026/12/29']);
     var records = activeRecords(dateFilter).filter(function (item) {
-      return ['grade9','grade10','grade11'].includes(item.stageId);
+      return ['grade9','grade10','grade11'].includes(item.stageId) ||
+        (item.stageId === 'grade12' && grade12SummaryDates.has(item.date));
     });
     var byDate = new Map();
     records.forEach(function (record) {
@@ -1155,7 +1159,7 @@
       group.committeeCount = group.committees.length;
       return group;
     }).sort(function (a,b) {
-      var order = ['grade9','grade10','grade11'];
+      var order = ['grade9','grade10','grade11','grade12'];
       return a.date.localeCompare(b.date) || order.indexOf(a.stageId)-order.indexOf(b.stageId) ||
         a.periodNumber-b.periodNumber || a.start.localeCompare(b.start) ||
         a.subject.localeCompare(b.subject,'ar');
@@ -1182,8 +1186,17 @@
           : item.periodNumber === 1 ? 'period-badge period-first' : 'period-badge';
         var committees = committeeRangeLabel(item.committees);
         var startTime = item.start, endTime = item.end;
-        var startMinutes = timeMinutes(startTime), endMinutes = timeMinutes(endTime);
-        // Display chronological order even if a legacy schedule record stored the bounds reversed.
+        function summaryMinuteValue(value) {
+          var normalized = val(value).replace(/[٠-٩]/g,function (digit) {
+            return String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit));
+          });
+          var match = normalized.match(/(\d{1,2})\s*:\s*(\d{2})/);
+          if (match) return Number(match[1]) * 60 + Number(match[2]);
+          var fallback = timeMinutes(value);
+          return fallback === null || !Number.isFinite(Number(fallback)) ? null : Number(fallback);
+        }
+        var startMinutes = summaryMinuteValue(startTime), endMinutes = summaryMinuteValue(endTime);
+        // Normalize the displayed range by clock time, even when legacy data stores reversed bounds.
         if (startMinutes !== null && endMinutes !== null && startMinutes > endMinutes) {
           var swapTime = startTime; startTime = endTime; endTime = swapTime;
         }
@@ -1192,7 +1205,7 @@
           : 'غير مسجل';
         return '<tr>' + (index === 0
           ? '<td class="summary-date" rowspan="' + groups.length + '"><strong>' + esc(item.day) +
-            '</strong><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></td>' : '') +
+            '</strong><bdi dir="rtl">' + esc(displayDate(date)) + '</bdi></td>' : '') +
           '<td class="summary-grade">' + esc(item.grade) + '</td>' +
           '<td class="summary-period"><span class="' + periodClass + '">' + esc(periodText) +
             '</span></td><td class="summary-subject">' + subject + '</td>' +
@@ -1354,10 +1367,11 @@
       '#'+ROOT_ID+' .release-table tbody tr{break-inside:avoid;page-break-inside:avoid;height:12mm;}',
       '#'+ROOT_ID+' .summary-range{text-align:center;font-size:9pt;font-weight:700;margin:1mm 0 2mm;}',
       '#'+ROOT_ID+' .summary-table{table-layout:fixed;width:100%;}',
-      '#'+ROOT_ID+' .summary-table th,#'+ROOT_ID+' .summary-table td{border:1px solid #000;padding:1.5mm 1mm;font-size:10.5pt;vertical-align:middle;}',
-      '#'+ROOT_ID+' .summary-table th{background:#dce6ef!important;font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .summary-table th,#'+ROOT_ID+' .summary-table td{border:1px solid #000;padding:.65mm .7mm;font-size:8.2pt;line-height:1.05;vertical-align:middle;}',
+      '#'+ROOT_ID+' .summary-table th{background:#dce6ef!important;font-size:8.8pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .summary-date{font-weight:700;background:#f9f9f9!important;width:25mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .summary-date strong,#'+ROOT_ID+' .summary-date bdi{display:block;}',
+      '#'+ROOT_ID+' .summary-date bdi{direction:rtl;unicode-bidi:plaintext;text-align:right;}',
       '#'+ROOT_ID+' .summary-grade{font-weight:700;width:24mm;}#'+ROOT_ID+' .summary-grade small{display:block;font-size:7.5pt;font-weight:400;}',
       '#'+ROOT_ID+' .summary-period{width:29mm;}#'+ROOT_ID+' .period-badge{display:inline-block;border:1px solid #000;padding:.3mm 1mm;font-size:9.5pt;font-weight:700;background:#efefef!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .summary-period .period-first{background:#e4f4e8!important;border-color:#78ad86!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
@@ -1368,7 +1382,8 @@
       '#'+ROOT_ID+' .summary-subject{text-align:right;font-weight:700;padding-right:2mm;}',
       '#'+ROOT_ID+' .summary-committees{width:34mm;font-weight:700;}#'+ROOT_ID+' .summary-committees small{display:block;font-size:7.5pt;}',
       '#'+ROOT_ID+' .summary-time{width:28mm;white-space:nowrap;}',
-      '#'+ROOT_ID+' .summary-day-group,#'+ROOT_ID+' .summary-day-group tr{break-inside:avoid;page-break-inside:avoid;}','#'+ROOT_ID+' .summary-table tbody tr{height:13mm;}',
+      '#'+ROOT_ID+' .summary-day-group,#'+ROOT_ID+' .summary-day-group tr{break-inside:avoid;page-break-inside:avoid;}','#'+ROOT_ID+' .summary-table tbody tr{height:7.2mm;}',
+      '@media print{#'+ROOT_ID+' .summary-page{zoom:.75;width:133.333%;}}',
       '@media print{body.exam-official-print-mode>*:not(#'+ROOT_ID+'){display:none!important;}#'+ROOT_ID+'{display:block!important;}',
       '#'+ROOT_ID+' .op-table thead,#'+ROOT_ID+' .om-table thead,#'+ROOT_ID+' .os-table thead,#'+ROOT_ID+' .oh-table thead,#'+ROOT_ID+' .summary-table thead{display:table-header-group;}',
       '#'+ROOT_ID+' .op-table tr,#'+ROOT_ID+' .om-table tr,#'+ROOT_ID+' .os-table tr,#'+ROOT_ID+' .oh-table tr,#'+ROOT_ID+' .summary-table tr{break-inside:avoid;page-break-inside:avoid;}',
@@ -1463,10 +1478,10 @@
       : 'اختر تاريخاً صحيحاً أو نطاقاً يحتوي أيام اختبارات مسجلة.';
   }
   function paperIsLandscape(kind) {
-    return kind === 'matrix' || kind === 'hours';
+    return kind === 'matrix' || kind === 'hours' || kind === 'summary';
   }
   function pageMarginFor(kind) {
-    return kind === 'matrix' || kind === 'hours' ? '8mm' : '10mm';
+    return kind === 'matrix' || kind === 'hours' ? '8mm' : kind === 'summary' ? '6mm' : '10mm';
   }
 
   function canPrintSignatureDates(dates) {
