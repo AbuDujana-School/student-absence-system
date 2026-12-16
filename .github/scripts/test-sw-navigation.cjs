@@ -106,7 +106,7 @@ async function navigate(path) {
   const cssUrl = scope + 'exam-command.css?v=20261216-grade12-palette-2';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + './exam-command-rules.js?v=20261216-stage-scope-hours-1';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261216-stage-scope-hours-2';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261215-floor-monitor-2';
   const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261215-floor-monitor-3';
@@ -115,7 +115,7 @@ async function navigate(path) {
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
   const dashboardUrl = scope + './exam-command-dashboard.js?v=20261216-approved-grade-palette-1';
   const resultsViewUrl = scope + './exam-command-results-view.js?v=20261215-floor-monitor-1';
-  const managementViewUrl = scope + './exam-command-management-view.js?v=20261214-science-directory-2';
+  const managementViewUrl = scope + './exam-command-management-view.js?v=20261216-stage-scope-hours-2';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261215-grade12-single-duty-1';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261214-responsive-boot-1';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
