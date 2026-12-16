@@ -8894,7 +8894,7 @@ test("fresh allocation ignores stale manual pins for teachers removed from the l
 });
 
 test("fresh allocation releases a manual pin when nationality and seat-count policies change", async ({ page }) => {
-  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  const payload = buildDutySwapFixture();
   payload.assignments = null;
   payload.teachers = {
     omani: Array.from({ length: 5 }, (_, index) => ({
