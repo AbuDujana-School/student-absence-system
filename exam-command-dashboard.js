@@ -101,7 +101,8 @@ function openCommandTimelineSlot(slot) {
       '<div class="flex shrink-0 flex-wrap gap-2">' +
       '<button type="button" data-timeline-open-committee="' + SecurityUtils.escapeHtml(committee.uid) +
         '" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100">عرض التفاصيل ←</button>' +
-      (assignment && typeof examCloudAccess !== 'undefined' && examCloudAccess?.canManage === true
+      (assignment && typeof examCloudAccess !== 'undefined' && examCloudAccess?.canManage === true &&
+        (typeof EXAM_COMMITTEES_VIEWER_MODE === 'undefined' || EXAM_COMMITTEES_VIEWER_MODE !== true)
         ? '<button type="button" data-timeline-manage-committee="' + SecurityUtils.escapeHtml(committee.uid) +
           '" class="rounded-xl border border-amber-300 bg-amber-100 px-3 py-2 text-xs font-extrabold text-amber-900 hover:bg-amber-200">إدارة اللجنة</button>'
         : '') +
