@@ -11418,3 +11418,88 @@ test("correction-release decisions remain independent by subject and stage with 
   expect(result.combinedPaperKeepsAllScienceGroups).toBe(true);
   expect(result.combinedTeachersShareApprovedDate).toBe(true);
 });
+
+
+test("all Grade 9–12 teachers share invigilation while correction-release scope stays stage-specific", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sortOrder: 12 }
+    ];
+    const committee = (uid, stageId, grade) => ({
+      uid, stageId, grade, date: "2035/12/20", subject: "اللغة العربية", subjKeys: ["اللغة العربية"]
+    });
+    const coreCommittee = committee("core-9", "grade9", "تاسع");
+    const grade12Committee = committee("paid-12", "grade12", "ثاني عشر");
+    const manualDedicated = { id: "manual-g12", name: "معلم محمي", subject: "أخصائي", directoryGroup: "specialists" };
+    const stageDedicated = {
+      id: "stage-g12", name: "معلم ثاني عشر", subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade12"]
+    };
+    const assignedGrade12 = { id: "assigned-g12", name: "مراقب مكلف في الثاني عشر", subject: "أخصائي", directoryGroup: "specialists" };
+    const ordinary = { id: "ordinary-9-11", name: "معلم 9–11", subject: "أخصائي", directoryGroup: "specialists" };
+
+    state.grade12DedicatedTeacherIds = [manualDedicated.id, assignedGrade12.id];
+    state.assignments = [{
+      ...grade12Committee,
+      inv1: { id: assignedGrade12.id, name: assignedGrade12.name, subject: assignedGrade12.subject, directoryGroup: "specialists" },
+      inv2: null
+    }];
+    state.gradingReleasePolicy = {
+      allowGrade12TeachersInCore: false
+    };
+
+    const filteredCommittees = getCoreDistributionCommittees([coreCommittee, grade12Committee]);
+    const defaultRoster = getCoreDistributionTeacherRoster([
+      manualDedicated, stageDedicated, assignedGrade12, ordinary
+    ]);
+    const defaultAllowedStage = teacherServesReleaseStage(stageDedicated, "grade9");
+    const monitoringStageAllowed = teacherCanMonitorExamStage(stageDedicated, "grade9");
+
+    state.gradingReleasePolicy.allowGrade12TeachersInCore = true;
+    const sharedRoster = getCoreDistributionTeacherRoster([
+      manualDedicated, stageDedicated, assignedGrade12, ordinary
+    ]);
+    const sharedAllowedStage = teacherServesReleaseStage(stageDedicated, "grade9");
+    const assignedSameDayUnavailable = isCoreTeacherUnavailableOnDate(assignedGrade12, "2035/12/20");
+    const assignedOtherDayAvailable = !isCoreTeacherUnavailableOnDate(assignedGrade12, "2035/12/21");
+    const savedDate = state.assignments[0].date;
+    state.assignments[0].date = "2035-12-20";
+    const mixedDateFormatSameDayUnavailable = isCoreTeacherUnavailableOnDate(assignedGrade12, "2035/12/20");
+    state.assignments[0].date = savedDate;
+
+    return {
+      coreCommitteeIds: filteredCommittees.map(item => item.uid),
+      defaultRosterIds: defaultRoster.map(item => item.id),
+      defaultAllowedStage,
+      monitoringStageAllowed,
+      sharedRosterIds: sharedRoster.map(item => item.id),
+      sharedAllowedStage,
+      assignedSameDayUnavailable,
+      assignedOtherDayAvailable,
+      mixedDateFormatSameDayUnavailable,
+      manualIdsPersistable: Array.isArray(StorageManager.serialize().grade12DedicatedTeacherIds)
+    };
+  });
+
+  expect(result.coreCommitteeIds).toEqual(["core-9"]);
+  expect(result.defaultRosterIds).toEqual(expect.arrayContaining([
+    "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
+  ]));
+  expect(result.defaultAllowedStage).toBe(false);
+  // Explicit Grade 12 stage scope remains enforced for invigilation; shared roster does not bypass it.
+  expect(result.monitoringStageAllowed).toBe(false);
+  expect(result.sharedRosterIds).toEqual(expect.arrayContaining([
+    "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
+  ]));
+  // The Grade 12 release opt-in does not override a teacher's explicit stage scope.
+  expect(result.sharedAllowedStage).toBe(false);
+  expect(result.assignedSameDayUnavailable).toBe(true);
+  expect(result.assignedOtherDayAvailable).toBe(true);
+  expect(result.mixedDateFormatSameDayUnavailable).toBe(true);
+  expect(result.manualIdsPersistable).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
