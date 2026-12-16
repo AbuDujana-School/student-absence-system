@@ -531,6 +531,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixHasFirstPeriod: matrix.includes("x<sub>1</sub>") && matrix.includes("لجنة 15") && matrix.includes("لجنة 16"),
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
       matrixHasSecondPeriod: matrix.includes("x<sub>2</sub>") && matrix.includes("لجنة 15"),
+      matrixPeriodAudit: {
+        records: matrixModel.records.filter(item => item.stageId === "grade11").map(item => ({ uid: item.uid, periodId: item.periodId, committeeNum: item.committeeNum, examId: item.examId })),
+        assigned: [...matrixModel.duties.entries()].filter(([key]) => ["id:official-print-3|2026/12/20", "id:official-print-4|2026/12/20"].includes(key)).map(([key, duty]) => ({ key, assignments: duty.assignments.map(item => ({ uid: item.uid, periodId: item.periodId, periodMark: item.periodMark, committee: item.committee })) }))
+      },
       hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2026/12/20")?.totalMinutes,
       hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2026/12/20")?.totalMinutes,
       hoursFloorOnlyTeacherDays: hoursCore.roster.find(teacher => teacher.id === "official-print-6")?.actualDutyCount,
@@ -596,6 +600,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   }
   expect(Object.keys(result.printDocuments).sort()).toEqual(["comprehensive", "hours", "matrix", "signature", "summary", "timetable"]);
 
+  console.log("[matrix-period-audit]", JSON.stringify(result.matrixPeriodAudit));
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
   expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
