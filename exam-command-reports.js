@@ -71,7 +71,7 @@ function buildGradePrintSection(gradeName, gradeLabel, committees, isFirst) {
               ${examSpans[idx] > 0 ? `<td rowspan="${examSpans[idx]}" class="text-center font-bold align-middle">${c.start} - ${c.end}</td>` : ''}
               <td class="split-cell font-semibold">
                 <div class="split-top">${c.inv1 ? SecurityUtils.escapeHtml(c.inv1.name) : '—'}</div>
-                <div class="split-bottom">${getRequiredMonitorCount(c) === 1 ? 'غير مطلوب' : (c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل')}</div>
+                <div class="split-bottom">${(c.dashboardManualOverride?.requiredMonitorCount === 1 || c.dashboardManualOverride?.requiredMonitorCount === 2 ? c.dashboardManualOverride.requiredMonitorCount : getRequiredMonitorCount(c)) === 1 ? 'غير مطلوب' : (c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل')}</div>
               </td>
               <td class="split-cell">
                 <div class="split-top"></div>
@@ -394,7 +394,7 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
                 ${examSpans[idx] > 0 ? `<td rowspan="${examSpans[idx]}" class="text-center font-bold align-middle">${c.start} - ${c.end}</td>` : ''}
                 <td class="split-cell font-semibold">
                   <div class="split-top">${c.inv1 ? SecurityUtils.escapeHtml(c.inv1.name) : '—'}</div>
-                  <div class="split-bottom">${getRequiredMonitorCount(c) === 1 ? 'غير مطلوب' : (c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل')}</div>
+                  <div class="split-bottom">${(c.dashboardManualOverride?.requiredMonitorCount === 1 || c.dashboardManualOverride?.requiredMonitorCount === 2 ? c.dashboardManualOverride.requiredMonitorCount : getRequiredMonitorCount(c)) === 1 ? 'غير مطلوب' : (c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل')}</div>
                 </td>
                 <td class="split-cell">
                   <div class="split-top"></div>
