@@ -801,7 +801,7 @@
       var dutyKey = key + '|' + date;
       if (!duties.has(dutyKey)) duties.set(dutyKey,{
         entries:[],seenUids:new Set(),totalMinutes:0,coreMinutes:0,grade12Minutes:0,
-        hasUnknownDuration:false,hasUnknownCoreDuration:false,hasUnknownGrade12Duration:false,floorMonitor:false
+        hasUnknownDuration:false,hasUnknownCoreDuration:false,hasUnknownGrade12Duration:false,floorMonitor:false,floorMonitorLabels:[]
       });
       return duties.get(dutyKey);
     }
@@ -841,7 +841,8 @@
       if (!dates.includes(date)) return;
       var periodId = val(assignment.periodId);
       var periodRecords = activeRecords(date).filter(function (record) {
-        return record.date === date && getExamPeriodId(record) === periodId;
+        return record.date === date && getExamPeriodId(record) === periodId &&
+          (!assignment.subjectKey || floorPrintSubjectKey(preciseSubject(record)) === floorPrintSubjectKey(assignment.subjectKey));
       });
       var hasCore = periodRecords.some(function (record) {
         return ['grade9','grade10','grade11'].includes(record.stageId);
@@ -854,7 +855,14 @@
         : maps.byId.get(String(assignment.teacherId || ''));
       if (!person) return;
       var duty = ensureDuty(person,date);
-      if (duty) duty.floorMonitor = true;
+      if (duty) {
+        duty.floorMonitor = true;
+        var subjectLabel = assignment.subjectKey && periodRecords.length ? preciseSubject(periodRecords[0]) : '';
+        var periodLabel = periodRecords.length && typeof getExamPeriodLabel === 'function'
+          ? val(getExamPeriodLabel(periodRecords[0])) : ('الفترة ' + periodId);
+        var label = (periodLabel || ('الفترة ' + periodId)) + (subjectLabel ? ' — ' + subjectLabel : '');
+        if (!duty.floorMonitorLabels.includes(label)) duty.floorMonitorLabels.push(label);
+      }
     });
 
     // Rank teachers by actual assigned supervision time, highest first.
@@ -914,7 +922,10 @@
           var cells = model.dates.map(function (date) {
             var duty = model.duties.get(personKey(teacher) + '|' + date);
             if (!duty) return '<td>-</td>';
-            if (!duty.entries.length) return '<td>' + (duty.floorMonitor ? '<strong class="oh-floor-monitor">مراقب الدور</strong>' : '') + '</td>';
+            if (!duty.entries.length) return '<td>' + (duty.floorMonitor
+              ? '<strong class="oh-floor-monitor">مراقب الدور' +
+                (duty.floorMonitorLabels.length ? '<small>' + duty.floorMonitorLabels.map(esc).join('، ') + '</small>' : '') +
+                '</strong>' : '') + '</td>';
             var labels = duty.entries.map(function (entry) {
               var label = (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
                 (entry.classCode ? ' (' + esc(entry.classCode) + ')' : '');
@@ -925,7 +936,8 @@
             var durationLabel = duty.hasUnknownDuration
               ? 'المدة غير مكتملة' : formatDuration(duty.totalMinutes);
             return '<td><div class="oh-duty"><strong>' + labels + '</strong><small>' +
-              esc(durationLabel) + '</small>' + (duty.floorMonitor ? '<small class="oh-floor-monitor">مراقب الدور (تكليف مستقل)</small>' : '') + '</div></td>';
+              esc(durationLabel) + '</small>' + (duty.floorMonitor ? '<small class="oh-floor-monitor">مراقب الدور (تكليف مستقل)' +
+              (duty.floorMonitorLabels.length ? ' — ' + duty.floorMonitorLabels.map(esc).join('، ') : '') + '</small>' : '') + '</div></td>';
           }).join('');
 
           var duties = model.dates.map(function (date) {
