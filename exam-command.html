@@ -1928,8 +1928,7 @@
         if (!teacher || !teacher.id || !teacherCanMonitorExamStage(teacher, stageId)) return false;
         if (ConstraintValidator.isExcused(teacher, committee.date) ||
             ConstraintValidator.isSubjectConflict(teacher, committee) ||
-            ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap) ||
-            ConstraintValidator.isFloorMonitorConflict(teacher, committee, [...core, ...paid])) return false;
+            ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)) return false;
         const requiredNationality = getRequiredMonitorNationality(committee);
         if (requiredNationality && (teacher.nat !== requiredNationality ||
             teacher.nationalityNeedsReview === true)) return false;
