@@ -683,8 +683,8 @@ assert.ok(releaseDecisionStart >= 0 && releaseDecisionEnd > releaseDecisionStart
   'Individual correction-release decisions must let newer local snapshots queue while the cloud writer serializes revisions');
 assert.match(css, /body:not\(\.theme-light\) \.stage-switch-btn\[data-stage="grade10"\][\s\S]*?background:#1E3A8A[\s\S]*?color:#DBEAFE/,
   'Grade switch controls must have a readable blue treatment in dark mode');
-assert.match(css, /body:not\(\.theme-light\) #tab-stage button\[data-grade-tone="grade11"\][\s\S]*?background:#4C1D95[\s\S]*?color:#EDE9FE/,
-  'Grade 11 committee controls must retain readable violet contrast in dark mode');
+assert.match(css, /body:not\(\.theme-light\) #tab-stage button\[data-grade-tone="grade11"\][\s\S]*?background:#78350F[\s\S]*?border-color:#FBBF24[\s\S]*?color:#FEF3C7/,
+  'Grade 11 committee controls must retain readable amber/bronze contrast in dark mode');
 
 
 assert.match(allocation, /const dayCountCounts = countValues\(list\.map\(t => t\.daysSet\.size\)\)/,
