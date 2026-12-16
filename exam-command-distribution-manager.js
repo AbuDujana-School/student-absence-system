@@ -144,7 +144,9 @@
   }
 
   function statsMap() {
-    const stats = activeProposal()?.teacherStats || state.coreTeacherStats || [];
+    const proposal = activeProposal();
+    const stats = proposal?.combinedTeacherStats || proposal?.teacherStats ||
+      state.teacherStats || state.coreTeacherStats || [];
     return new Map(stats.map(item => [item.id, item]));
   }
   function monitorDays(id, stats) {
@@ -1266,10 +1268,14 @@
       esc(pinReasonLabels[pin.reason] || 'التثبيت لا يطابق القيود الحالية') + '</li>'
     ).join('');
     const grade12RecipientsHtml = grade12Recipients.map(item =>
-      '<li><strong>' + esc(item.name || item.id) + '</strong> — النصاب الأساسي ' +
-      Number(item.coreHours || 0).toFixed(1) + ' س + مدفوع ' +
-      Number(item.paidHours || 0).toFixed(1) + ' س = ' +
-      Number(item.projectedHours || 0).toFixed(1) + ' س</li>'
+      '<li><strong>' + esc(item.name || item.id) + '</strong> — قبل الاستبدال: ' +
+      Number(item.coreHoursBefore || 0).toFixed(1) + ' س؛ أُزيلت لجنة أساسية ' +
+      Number(item.releasedCoreHours || 0).toFixed(1) + ' س، وأُضيفت لجنة الثاني عشر ' +
+      Number(item.grade12Hours || 0).toFixed(1) + ' س؛ النصاب النهائي: <strong>' +
+      Number(item.finalHours || 0).toFixed(1) + ' س</strong>. البديل: ' +
+      esc(item.replacementName || '—') + '، ونصابه بعد استلام المقعد: ' +
+      (Number.isFinite(Number(item.replacementFinalHours))
+        ? Number(item.replacementFinalHours).toFixed(1) + ' س' : 'غير متاح') + '</li>'
     ).join('');
     const grade12BalanceWarningsHtml = (grade12Diagnostics.balanceWarnings || []).map(warning =>
       '<li>' + esc(warning) + '</li>'
@@ -1293,14 +1299,13 @@
         ? '<details class="edm-invalidated-pins"><summary>تثبيتات يدوية استُبعدت وأُعيد توزيع مقاعدها (' +
           invalidatedPins.length + ')</summary><ul>' + invalidatedPinsHtml + '</ul></details>'
         : '') +
-      '<details><summary>موازنة الثاني عشر المدفوعة — المستوى المستهدف ' +
-      Number(grade12Diagnostics.targetCoreHours || 0).toFixed(1) + ' ساعة</summary><ul>' +
+      '<details><summary>أولوية الأعلى عبئاً واستبدال المقعد مع حماية البديل</summary><ul>' +
       (grade12RecipientsHtml || '<li>لا توجد لجان مدفوعة نشطة للصف الثاني عشر.</li>') +
       '</ul>' +
       (grade12Recipients.length
         ? (grade12BalanceWarningsHtml
           ? '<p>ملاحظات موازنة النصاب:</p><ul>' + grade12BalanceWarningsHtml + '</ul>'
-          : '<p>اكتمل مستوى الموازنة المستهدف ضمن هامش الزيادة المقبول.</p>')
+          : '<p>اكتمل الاستبدال، وأُعيدت تغطية المقاعد المخلاة، وحُسب النصاب النهائي للمستفيد والبديل.</p>')
         : '') +
       (grade12InvalidatedPins.length
         ? '<p>تثبيتات الثاني عشر المستبعدة:</p><ul>' + grade12InvalidatedHtml + '</ul>'
