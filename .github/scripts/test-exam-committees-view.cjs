@@ -386,14 +386,16 @@ assert.ok(html.includes('const eligibleCandidates = roster.filter(t =>') &&
   !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Nationality diagnostics must use the same ordinary/fallback candidate pool as allocation and remain non-blocking');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
 assert.ok(!html.includes('standbyRank') && !allocation.includes('standby'), 'Committee fairness must not rank or reserve standby teachers');
-assert.ok(html.includes("function buildGrade12RebalancePlan(grade12Committee, requiredSeats)") &&
-  html.includes("const coreHours:") === false &&
-  html.includes("coreHours: Number(coreStat.hours || 0)") &&
-  html.includes("transferredHours + 0.001 < requiredHours") &&
-  html.includes("Number(after.daysSet?.size || 0) > before.days") &&
-  html.includes("Number(after.hours || 0) > before.hours + 0.001") &&
+assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)") &&
+  html.includes("const targetHours = targetValues[q3Index] || 0") &&
+  html.includes("const projected = baseHours + Math.max(0, Number(committee.hours) || 0)") &&
+  html.includes("const distance = Math.abs(projected - targetHours)") &&
+  html.includes("eligibleIdsByUid") &&
+  html.includes("candidateCounts") &&
+  html.includes("Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan })") &&
+  html.includes("buildGrade12RebalancePlan()") &&
   html.includes("await persistDutyEditAtomically(snapshot)"),
-  'Paid Grade 12 must go to the highest core workloads only after backfilling core seats without increasing their hours or unique monitoring days');
+  'Paid Grade 12 must be allocated last toward the upper-quartile core-hours target using cached eligibility and no core-seat transfers');
 assert.ok(html.includes("if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade))") &&
   html.includes("if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date))") &&
   html.includes("!hasFloorDutyOnPaidDate(replacementId, grade12Committee.date)") &&
