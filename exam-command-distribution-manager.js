@@ -1936,7 +1936,9 @@
     state.floorMonitorAssignments = [...retained, ...recordsToAdd];
     logAudit('تحديث مراقبي الدور حسب المادة', 'اليوم ' + keyDate + '، الفترة ' + keyPeriod +
       '، المادة ' + String(matchingExams[0].subject || '') + '، عدد المراقبين ' + recordsToAdd.length + '.');
-    recomputeDerivedState();
+    // Floor-duty edits do not change committee allocation or the correction
+    // release recommendation; defer that expensive pass until its panel opens.
+    recomputeDerivedState({ skipReleaseOptimization: true });
     saving = true;
     try {
       const saved = await persistDutyEditAtomically(snapshot);
