@@ -1019,8 +1019,12 @@ assert.ok(officialPrintCenter.includes("var schedulePeriodLabel = typeof getExam
   officialPrintCenter.includes("'الفترة غير محددة في الجدول'"),
   'Auto-timed summary rows must use the schedule period label instead of guessing first or second period');
 assert.ok(officialPrintCenter.includes("code = printClassLabel(x)") &&
-  officialPrintCenter.includes("ordinal[Number(match[1])]"),
-  'Printed Grade 11 class details must use the saved section list and readable Arabic section labels');
+  officialPrintCenter.includes("return '11/' + match[1]") &&
+  officialPrintCenter.includes("periodNumber:periodNumber(record)") &&
+  officialPrintCenter.includes("entry.periodNumber === 2") &&
+  officialPrintCenter.includes('class="oh-period-mark"') &&
+  officialPrintCenter.includes("hours <= 10 ? hours + ' ساعات' : hours + ' ساعة'"),
+  'The hours report must print numeric grade/section codes, source-backed second-period marks and correct Arabic hour grammar');
 const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
 const signatureMarkupEnd = officialPrintCenter.indexOf('function approvalHtml(', signatureMarkupStart);
 const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
