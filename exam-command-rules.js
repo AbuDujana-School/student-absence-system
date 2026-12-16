@@ -973,7 +973,9 @@ const ConstraintValidator = {
               Array.isArray(record.subjKeys) && record.subjKeys.length ? record.subjKeys : [record.subject || subjectLabel]
             );
         const subjectMatchKeys = [...new Set((rawSubjectKeys.length ? rawSubjectKeys : [subjectLabel])
-          .map(normalizeKey).filter(Boolean))];
+          .map(normalizeKey)
+          .filter(Boolean)
+          .flatMap(key => key === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)' ? ['العلوم'] : [key]))];
         const groups = this.getGradingGroupsForExam({
           subject: subjectLabel,
           subjKeys: subjectMatchKeys
