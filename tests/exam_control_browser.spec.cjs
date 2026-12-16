@@ -6663,7 +6663,7 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
   expect(restoredSeat.validationOk).toBe(true);
 });
 
-test("all Grade 9–12 teachers share invigilation while correction-release scope stays stage-specific", async ({ page }) => {
+test("teacher stage scope controls invigilation eligibility while legacy teachers default to all four stages", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
@@ -6683,7 +6683,7 @@ test("all Grade 9–12 teachers share invigilation while correction-release scop
       stageIds: ["grade12"]
     };
     const assignedGrade12 = { id: "assigned-g12", name: "مراقب مكلف في الثاني عشر", subject: "أخصائي", directoryGroup: "specialists" };
-    const ordinary = { id: "ordinary-9-11", name: "معلم 9–11", subject: "أخصائي", directoryGroup: "specialists" };
+    const ordinary = { id: "ordinary-legacy", name: "معلم قديم بلا نطاق", subject: "أخصائي", directoryGroup: "specialists" };
 
     state.grade12DedicatedTeacherIds = [manualDedicated.id, assignedGrade12.id];
     state.assignments = [{
@@ -6701,6 +6701,8 @@ test("all Grade 9–12 teachers share invigilation while correction-release scop
     ]);
     const defaultAllowedStage = teacherServesReleaseStage(stageDedicated, "grade9");
     const monitoringStageAllowed = teacherCanMonitorExamStage(stageDedicated, "grade9");
+    const legacyAllowsAllFour = ["grade9", "grade10", "grade11", "grade12"]
+      .every(stageId => teacherCanMonitorExamStage(ordinary, stageId));
 
     state.gradingReleasePolicy.allowGrade12TeachersInCore = true;
     const sharedRoster = getCoreDistributionTeacherRoster([
@@ -6719,6 +6721,7 @@ test("all Grade 9–12 teachers share invigilation while correction-release scop
       defaultRosterIds: defaultRoster.map(item => item.id),
       defaultAllowedStage,
       monitoringStageAllowed,
+      legacyAllowsAllFour,
       sharedRosterIds: sharedRoster.map(item => item.id),
       sharedAllowedStage,
       assignedSameDayUnavailable,
@@ -6733,11 +6736,12 @@ test("all Grade 9–12 teachers share invigilation while correction-release scop
     "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
   ]));
   expect(result.defaultAllowedStage).toBe(false);
-  expect(result.monitoringStageAllowed).toBe(true);
+  expect(result.monitoringStageAllowed).toBe(false);
+  expect(result.legacyAllowsAllFour).toBe(true);
   expect(result.sharedRosterIds).toEqual(expect.arrayContaining([
     "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
   ]));
-  expect(result.sharedAllowedStage).toBe(true);
+  expect(result.sharedAllowedStage).toBe(false);
   expect(result.assignedSameDayUnavailable).toBe(true);
   expect(result.assignedOtherDayAvailable).toBe(true);
   expect(result.mixedDateFormatSameDayUnavailable).toBe(true);
