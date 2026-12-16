@@ -10544,14 +10544,14 @@ test("75-teacher synthetic allocation preserves core and paid Grade 12 invariant
       coreMetrics: core.metrics
     };
 
-    const combined = [...core.committees, ...paid.committees];
+    const combined = [...paid.coreCommittees, ...paid.committees];
     const validation = ConstraintValidator.validateSchedule(combined, {});
     const dutiesByTeacherDate = new Map();
     const paidCountByTeacher = new Map();
     const coreIds = new Set();
     const paidIds = new Set();
     const subjectConflicts = [];
-    for (const committee of core.committees) {
+    for (const committee of paid.coreCommittees) {
       for (const teacher of [committee.inv1, committee.inv2].filter(Boolean)) {
         coreIds.add(String(teacher.id));
         const key = String(teacher.id) + "|" + committee.date;
@@ -10573,7 +10573,7 @@ test("75-teacher synthetic allocation preserves core and paid Grade 12 invariant
         }
       }
     }
-    const stats = core.teacherStats || [];
+    const stats = paid.diagnostics.combinedTeacherStats || core.teacherStats || [];
     const coreHours = stats.map(item => Number(item.hours) || 0);
     const coreDays = stats.map(item => item.daysSet?.size || 0);
     const excludedDateAssignments = combined.flatMap(committee =>
