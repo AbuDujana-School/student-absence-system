@@ -33,6 +33,10 @@ assert.match(html, /id="cmd-live-timeline"[^>]*aria-label="الخط الزمني
   'The canonical daily timeline must be present in the committees viewer');
 assert.ok(html.indexOf('id="cmd-live-timeline"') < html.indexOf('id="exam-viewer-period-controls"'),
   'The daily timeline must appear above the exam period controls');
+assert.match(html, /body\\.theme-light \\.cmd-live-block\\s*\\{[^}]*background:\\s*linear-gradient\\(115deg,[\\s\\S]*?#ffffff[\\s\\S]*?!important/,
+  'Light-theme timeline blocks must use a light background when their labels use dark text');
+assert.match(html, /body\\.theme-light \\.cmd-live-block strong \\{ color: #172536 !important; \\}/,
+  'Light-theme timeline subject labels must retain high-contrast dark text');
 assert.doesNotMatch(html, /استعراض لجان الاختبارات|عرض زمني للمراحل/,
   'The duplicate viewer heading and the obsolete timeline description must be removed');
 assert.match(html, /function examArabicCommitteeCountLabel\(count\)[\s\S]*?total >= 3 && total <= 10[\s\S]*?return total \+ " لجنة"/,
