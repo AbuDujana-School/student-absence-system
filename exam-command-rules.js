@@ -743,34 +743,16 @@ const ConstraintValidator = {
     const normalizedSubjectToken = normalizeArabicExamToken(subject);
     const isMathTeacher = group === 'math' || normalizedSubjectToken.includes('رياضيات');
     const scienceKeys = ['العلوم','الفيزياء','الكيمياء','الأحياء','العلوم البيئية'];
-    const scienceSubjectByGroup = {
-      'science-physics': 'الفيزياء',
-      'science-chemistry': 'الكيمياء',
-      'science-biology': 'الأحياء',
-      'science-environmental': 'العلوم البيئية'
-    };
     const scienceGroups = new Set([
       'science','science-unclassified','science-environmental',
       'science-physics','science-chemistry','science-biology'
     ]);
-    const ownScienceSubject = scienceSubjectByGroup[group] ||
-      (scienceKeys.slice(1).includes(normalizedSubject) ? normalizedSubject : '');
-    const isBroadScienceTeacher = ['science','science-unclassified'].includes(group) ||
-      normalizedSubject === 'العلوم' ||
+    // School policy: every science-department teacher is excluded from every
+    // science exam subject, not merely their own specialty.
+    const isScienceTeacher = scienceGroups.has(group) ||
+      scienceKeys.includes(normalizedSubject) ||
       normalizedSubject === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
-    // Named physics/chemistry/biology teachers may cross-cover the other two
-    // named subjects, but never their own subject or Environmental Science.
-    // Environmental-science teachers may cover the other named sciences, but
-    // not their own subject; broad/unclassified science teachers remain excluded.
-    const isNamedCrossScienceTeacher = ['science-physics','science-chemistry','science-biology'].includes(group) && !!ownScienceSubject;
-    const isScienceTeacher = scienceGroups.has(group) || isBroadScienceTeacher || !!ownScienceSubject;
-    const isEnvironmentalScienceTeacher = group === 'science-environmental';
-    const scienceBlockedKeys = !isScienceTeacher ? null
-      : isNamedCrossScienceTeacher
-        ? ['العلوم', ownScienceSubject, 'العلوم البيئية']
-        : isEnvironmentalScienceTeacher
-          ? ['العلوم', 'العلوم البيئية']
-          : scienceKeys;
+    const scienceBlockedKeys = isScienceTeacher ? scienceKeys : null;
     const custom = state.distributionPolicy?.subjectCompatibility?.[group];
     if (custom && Array.isArray(custom.blockedSubjects)) {
       const customKeys = custom.blockedSubjects.map(value => normalizeTeacherExamSubject(value));

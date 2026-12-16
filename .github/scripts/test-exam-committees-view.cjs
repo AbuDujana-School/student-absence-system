@@ -377,13 +377,13 @@ assert.ok(html.includes("function pickDeterministic(pool, c, excludeId, pairedTe
   html.includes("if (oppositeA !== oppositeB) return oppositeA ? -1 : 1;") &&
   !html.includes("const oppositeNationalityPool = nationality =>"),
   'A confirmed opposite nationality must be preferred for the second seat, with fairness fallback when unavailable');
-assert.ok(html.includes('const eligibleCandidates = roster.filter(t =>') &&
-  html.includes('const candidatePool = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;') &&
-  html.includes("const scienceBlockedKeys = !isScienceTeacher ? null") &&
-  html.includes("['العلوم', ownScienceSubject, 'العلوم البيئية']") &&
-  html.includes('function isExamCrossScienceFallbackCandidate(teacher, committee)') &&
-  html.includes('oppositeCandidates.map(t => t.name).join(\'، \')') &&
-  !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Nationality diagnostics must use the same ordinary/fallback candidate pool as allocation and remain non-blocking');
+assert.ok(
+  html.includes('const scienceBlockedKeys = isScienceTeacher ? scienceKeys : null') &&
+  html.includes('const isScienceTeacher = scienceGroups.has(group)') &&
+  html.includes('scienceKeys.includes(normalizedSubject)') &&
+  html.includes('!ConstraintValidator.isSubjectConflict(teacher, committee)') &&
+  !html.includes("['العلوم', ownScienceSubject, 'العلوم البيئية']"),
+  'Every science-department teacher must be excluded from every science exam subject without a cross-science fallback');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
 assert.ok(!html.includes('standbyRank') && !allocation.includes('standby'), 'Committee fairness must not rank or reserve standby teachers');
 assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)") &&

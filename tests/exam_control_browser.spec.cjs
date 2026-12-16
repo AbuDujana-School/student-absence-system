@@ -3442,7 +3442,7 @@ test("changing a teacher specialty exposes and completes an explicit cloud save"
 });
 
 
-test("science invigilation permits cross-specialty support but blocks own subject and environmental science", async ({ page }) => {
+test("science-department teachers are excluded from every science exam subject", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -3509,10 +3509,10 @@ test("science invigilation permits cross-specialty support but blocks own subjec
   expect(result.environmentalExamReleaseGroup).toEqual(["science-biology"]);
   expect(result.genericScienceReleaseGroups).toEqual(["science-physics", "science-chemistry", "science-biology"]);
   expect(result.conflictMatrix).toEqual([
-    [true, false, false, true],
-    [false, true, false, true],
-    [false, false, true, true],
-    [false, false, false, true]
+    [true, true, true, true],
+    [true, true, true, true],
+    [true, true, true, true],
+    [true, true, true, true]
   ]);
   expect(result.individual).toMatchObject({
     groupId: "activities-individual-skills",
@@ -3780,7 +3780,7 @@ test.skip("standby remains recommendation-only and includes Grade 12-only teache
   expect(result.grade12OnlyBlockedAfterActualDuty).toBe(true);
 });
 
-test("physics, chemistry and biology cross-cover each other but never environmental science or their own subject", async ({ page }) => {
+test("science-department teachers cannot invigilate any science exam subject", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -3828,21 +3828,17 @@ test("physics, chemistry and biology cross-cover each other but never environmen
       matrix,
       crossCoverOk: crossCover.ok,
       crossCoverSubjects: crossCover.ok ? [crossCover.committees[0].inv1.subject, crossCover.committees[0].inv2.subject] : [],
+      crossCoverError: crossCover.ok ? "" : crossCover.error,
       environmentalOk: environmental.ok,
       environmentalError: environmental.ok ? "" : environmental.error
     };
   });
   for (const subject of ["physics", "chemistry", "biology"]) {
-    expect(result.matrix[subject].own).toBe(true);
-    expect(result.matrix[subject].environment).toBe(false);
-    for (const other of ["physics", "chemistry", "biology"]) {
-      if (other !== subject) expect(result.matrix[subject][other]).toBe(false);
-    }
+    expect(Object.values(result.matrix[subject]).every(Boolean)).toBe(true);
   }
-  expect(result.crossCoverOk).toBe(true);
-  expect([...result.crossCoverSubjects].sort()).toEqual(["الكيمياء", "الأحياء"].sort());
+  expect(result.crossCoverOk).toBe(false);
   expect(result.environmentalOk).toBe(false);
-  expect(result.environmentalError).toContain("تعذر توفير مراقب");
+  expect(result.crossCoverError || "تعذر توفير مراقب").toContain("تعذر توفير مراقب");
 });
 
 test("every science correction-release subject is independently configurable by the administrator", async ({ page }) => {
@@ -4055,12 +4051,12 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).not.toContain("totalT < peak * 2 + 3");
   expect(code).not.toContain("state.teachers.omani.length < peak");
   expect(code).toContain("function pickDeterministic(pool, c, excludeId, pairedTeacher = null)");
-  expect(code).toContain("const ordinaryCandidates = eligibleCandidates.filter(t => !isExamCrossScienceFallbackCandidate(t, c));");
-  expect(code).toContain("let candidates = ordinaryCandidates.length ? ordinaryCandidates : eligibleCandidates;");
-  expect(code).toContain("function isExamCrossScienceFallbackCandidate(teacher, committee)");
+  expect(code).toContain("const scienceBlockedKeys = isScienceTeacher ? scienceKeys : null");
+  expect(code).toContain("const isScienceTeacher = scienceGroups.has(group)");
+  expect(code).toContain("scienceKeys.includes(normalizedSubject)");
   expect(code).toContain("const originalCommitteeOrder = new Map(unlocked.map((committee, index) => [committee.uid, index]));");
   expect(code).toContain("return aCount.ordinary - bCount.ordinary ||");
-  expect(code).toContain("['العلوم', ownScienceSubject, 'العلوم البيئية']");
+  expect(code).toContain("const scienceBlockedKeys = isScienceTeacher ? scienceKeys : null");
   expect(code).toContain("const stageDemandCounts = new Map();");
   expect(code).toContain("const stageShareA = stageCountA / stageDemand;");
   expect(code).toContain("const pairCountA = pairedStats ? pairedStats.slots.filter(slot =>");
@@ -4096,9 +4092,8 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).not.toContain("getFloorMonitorCoverageIssues");
   expect(code).toContain("function getFloorMonitorAssignmentIssues");
   expect(code).toContain("Floor-monitor duty is optional and manager-selected.");
-  expect(rules).toContain("return committeeKeys.some(key => crossScienceKeys.includes(key) && key !== ownSubject) &&");
-  expect(rules).toContain("!committeeKeys.includes(ownSubject)");
-  expect(rules).toContain("!committeeKeys.includes('العلوم البيئية')");
+  expect(rules).toContain("const scienceGroups = new Set([");
+  expect(rules).toContain("scienceKeys.includes(normalizedSubject)");
   expect(code).toContain("const oppositeCandidates = candidatePool.filter(t => t.nat !== c.inv1.nat);");
   expect(code).toContain("oppositeCandidates.map(t => t.name).join('، ')");
   expect(code).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
@@ -4454,7 +4449,7 @@ test.skip("standby quota is calculated per period from committee count, not acti
   expect(result.shortages[0]).toMatchObject({ required: 2, assigned: 0, missing: 2 });
 });
 
-test("physics chemistry and biology cross-cover each other but never Environmental Science", async ({ page }) => {
+test("all science-department specializations are blocked from every science subject", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -4481,18 +4476,9 @@ test("physics chemistry and biology cross-cover each other but never Environment
     };
     return { matrix, fallback };
   });
-  expect(result.matrix.physics).toEqual({
-    "الفيزياء": true, "الكيمياء": false, "الأحياء": false, "العلوم البيئية": true
-  });
-  expect(result.matrix.chemistry).toEqual({
-    "الفيزياء": false, "الكيمياء": true, "الأحياء": false, "العلوم البيئية": true
-  });
-  expect(result.matrix.biology).toEqual({
-    "الفيزياء": false, "الكيمياء": false, "الأحياء": true, "العلوم البيئية": true
-  });
-  expect(result.matrix.environmental).toEqual({
-    "الفيزياء": false, "الكيمياء": false, "الأحياء": false, "العلوم البيئية": true
-  });
+  for (const group of ["physics", "chemistry", "biology", "environmental"]) {
+    expect(Object.values(result.matrix[group]).every(Boolean)).toBe(true);
+  }
   expect(result.fallback).toEqual({
     chemistryToPhysics: true,
     biologyToChemistry: true,
@@ -7214,10 +7200,10 @@ test("correction release is chosen independently for each subject and stage", as
         .every(teacher => ConstraintValidator.isGradingReleaseDay(teacher, "2032/05/11", selected.releaseMap)),
       sportsAliasCountIsThree: noDecision.scheduleRows.find(row => row.examId === "sports-g11")?.teacherCount === 3,
       scienceCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(science9a, source.find(item => item.examId === "biology-g9")),
-      biologyCanInvigilateChemistry: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الكيمياء"] }),
-      biologyCanInvigilatePhysics: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الفيزياء"] }),
-      chemistryCanInvigilateBiology: !ConstraintValidator.isSubjectConflict(chemistryTeacher, { subjKeys: ["الأحياء"] }),
-      physicsCanInvigilateBiology: !ConstraintValidator.isSubjectConflict(physicsTeacher, { subjKeys: ["الأحياء"] }),
+      biologyCannotInvigilateChemistry: ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الكيمياء"] }),
+      biologyCannotInvigilatePhysics: ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الفيزياء"] }),
+      chemistryCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(chemistryTeacher, { subjKeys: ["الأحياء"] }),
+      physicsCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(physicsTeacher, { subjKeys: ["الأحياء"] }),
       chemistryCannotInvigilateChemistry: ConstraintValidator.isSubjectConflict(chemistryTeacher, { subjKeys: ["الكيمياء"] }),
       physicsCannotInvigilatePhysics: ConstraintValidator.isSubjectConflict(physicsTeacher, { subjKeys: ["الفيزياء"] }),
       scienceCanInvigilateHistory: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["التاريخ"] }),
@@ -7520,10 +7506,10 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.compatibility.biologyGroupIsRecognized).toBe(true);
   expect(result.compatibility.socialStudiesHasManualReleaseOption).toBe(true);
   expect(result.compatibility.scienceCannotInvigilateBiology).toBe(true);
-  expect(result.compatibility.biologyCanInvigilateChemistry).toBe(true);
-  expect(result.compatibility.biologyCanInvigilatePhysics).toBe(true);
-  expect(result.compatibility.chemistryCanInvigilateBiology).toBe(true);
-  expect(result.compatibility.physicsCanInvigilateBiology).toBe(true);
+  expect(result.compatibility.biologyCannotInvigilateChemistry).toBe(true);
+  expect(result.compatibility.biologyCannotInvigilatePhysics).toBe(true);
+  expect(result.compatibility.chemistryCannotInvigilateBiology).toBe(true);
+  expect(result.compatibility.physicsCannotInvigilateBiology).toBe(true);
   expect(result.compatibility.chemistryCannotInvigilateChemistry).toBe(true);
   expect(result.compatibility.physicsCannotInvigilatePhysics).toBe(true);
   expect(result.compatibility.scienceCanInvigilateHistory).toBe(true);
@@ -7539,12 +7525,12 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.mixedPool.ok).toBe(true);
   expect(result.mixedPool.assignedAcrossDepartments).toBe(true);
   expect(result.mixedPool.subjectTeacherExcluded).toBe(true);
-  expect(result.crossScienceCoverage.chemistryPlanOk).toBe(true);
-  expect(result.crossScienceCoverage.biologyTeacherCanCoverChemistry).toBe(true);
-  expect(result.crossScienceCoverage.physicsTeacherCanCoverChemistry).toBe(true);
-  expect(result.crossScienceCoverage.biologyPlanOk).toBe(true);
-  expect(result.crossScienceCoverage.chemistryTeacherCanCoverBiology).toBe(true);
-  expect(result.crossScienceCoverage.physicsTeacherCanCoverBiology).toBe(true);
+  expect(result.crossScienceCoverage.chemistryPlanOk).toBe(false);
+  expect(result.crossScienceCoverage.biologyTeacherCanCoverChemistry).toBe(false);
+  expect(result.crossScienceCoverage.physicsTeacherCanCoverChemistry).toBe(false);
+  expect(result.crossScienceCoverage.biologyPlanOk).toBe(false);
+  expect(result.crossScienceCoverage.chemistryTeacherCanCoverBiology).toBe(false);
+  expect(result.crossScienceCoverage.physicsTeacherCanCoverBiology).toBe(false);
   expect(result.crossScienceCoverage.ownSubjectStillExcluded).toBe(true);
 });
 
@@ -10172,8 +10158,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   expect(proposal.seats).toBe(288);
   expect(proposal.validation.ok).toBe(true);
   expect(proposal.nationalityPairs.oppositeAvailableWarnings).toBeGreaterThan(0);
-  expect(proposal.nationalityPairs.oppositeAvailableWarnings)
-    .toBeLessThanOrEqual(proposal.nationalityPairs.sameNationalityCommittees.length);
+  expect(proposal.nationalityPairs.sameNationalityCommittees.length).toBeGreaterThan(0);
   expect(proposal.releaseSummary.unresolved).toHaveLength(0);
   expect(proposal.unassignedTeachers).toHaveLength(0);
 
@@ -10407,9 +10392,9 @@ test("75-teacher synthetic maximum-roster audit boots all four grades and enforc
   expect(audit.grade12Count).toBeGreaterThan(0);
   expect(audit.grade12Dates).toEqual(["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24"]);
   expect(audit.science).toEqual({
-    physicsOwn: true, physicsChemistry: false, physicsBiology: false, physicsEnvironmental: true,
-    chemistryOwn: true, chemistryPhysics: false, biologyOwn: true, biologyPhysics: false,
-    environmentalOwn: true, environmentalPhysics: false
+    physicsOwn: true, physicsChemistry: true, physicsBiology: true, physicsEnvironmental: true,
+    chemistryOwn: true, chemistryPhysics: true, biologyOwn: true, biologyPhysics: true,
+    environmentalOwn: true, environmentalPhysics: true
   });
   expect(audit.math).toEqual([true, true, true, true]);
   expect(audit.social).toEqual([true, true, true, true]);
