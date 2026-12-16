@@ -435,10 +435,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       { id: "official-g11-second", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2026/12/20",
         start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
         subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"] },
-      { id: "official-g12-paper", stageId: "grade12", grade: "ثاني عشر", day: "الأحد", date: "2026/12/20",
+      { id: "official-g12-paper", stageId: "grade12", grade: "ثاني عشر", day: "الأحد", date: "2026/12/27",
         start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
         subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] },
-      { id: "official-g12-second", stageId: "grade12", grade: "ثاني عشر", day: "الأحد", date: "2026/12/20",
+      { id: "official-g12-second", stageId: "grade12", grade: "ثاني عشر", day: "الثلاثاء", date: "2026/12/29",
         start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
         subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"] }
     ],
@@ -470,7 +470,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     monitorCountByStageDate: {
       "grade9|2026/12/20": 1,
       "grade11|2026/12/20": 1,
-      "grade12|2026/12/20": 2
+      "grade12|2026/12/27": 2,
+      "grade12|2026/12/29": 2
     },
     assignments: [
       { uid: "official-g9-paper_c1", inv1Id: "official-print-1", inv2Id: null },
@@ -600,7 +601,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       summaryHasDateRowspan: summary.includes('rowspan="5"'),
       summaryHasFirstPeriod: summary.includes("الفترة الأولى"),
       summaryHasSecondPeriod: summary.includes("الفترة الثانية"),
-      summaryOmitsGrade12: !summary.includes("اللغة الإنجليزية"),
+      summaryGrade12Dates: [...new Set(summaryModel.filter(row => row.stageId === "grade12").map(row => row.date))].sort(),
+      summaryOmitsGrade12OnOtherDates: !summaryModel.some(row => row.stageId === "grade12" && row.date === "2026/12/20"),
       releaseRowsAreIndependent: releaseRows.some(row => row.stageId === "grade9" && row.subject === "اللغة العربية" && row.status === "release" && row.releaseDate === "2026/12/23") &&
         releaseRows.some(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject) && row.status === "none"),
       releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ المواد للتصحيح"),
@@ -698,13 +700,14 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.comprehensiveShowsGrade12).toBe(true);
   expect(result.comprehensiveShowsFloorMonitor).toBe(true);
   expect(result.comprehensivePageNumbering).toBe(true);
-  expect(result.summaryRowCount).toBe(5);
+  expect(result.summaryRowCount).toBe(7);
   expect(result.summaryHasExactMathTracks).toBe(true);
   expect(result.summaryHasActualCommitteeCount).toBe(true);
   expect(result.summaryHasDateRowspan).toBe(true);
   expect(result.summaryHasFirstPeriod).toBe(true);
   expect(result.summaryHasSecondPeriod).toBe(true);
-  expect(result.summaryOmitsGrade12).toBe(true);
+  expect(result.summaryGrade12Dates).toEqual(["2026/12/27", "2026/12/29"]);
+  expect(result.summaryOmitsGrade12OnOtherDates).toBe(true);
   expect(result.releaseRowsAreIndependent).toBe(true);
   expect(result.releaseHtmlShowsChosenDate).toBe(true);
   expect(result.releaseHtmlShowsNoRelease).toBe(true);
