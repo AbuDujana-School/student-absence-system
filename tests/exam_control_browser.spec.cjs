@@ -11073,6 +11073,70 @@ test("Grade 12 may replace a shorter 1.5-hour core seat without overloading back
   expect(result.replacementDoesNotReachPriorRecipientLoad).toBe(true);
 });
 
+test("Grade 12 may replace a 2-hour core seat with a 1.5-hour paid duty without overloading backfill", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const high = {
+      id: "duration-short-paid-high", name: "المعلم الأعلى نصاباً", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9","grade12"], excludedDates: []
+    };
+    const low = {
+      id: "duration-short-paid-low", name: "البديل الأقل نصاباً", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9"], excludedDates: []
+    };
+    state.teachers = { omani: [high, low], expat: [] };
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ];
+    state.examSchedule = [{
+      id: "duration-short-paid-exam", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "09:30",
+      startMin: 480, endMin: 570, hours: 1.5, subject: "اختبار عام",
+      subjKeys: ["اختبار عام"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.monitorCountByStageDate = { "grade12|2035/12/20": 1 };
+    state.monitorNationalityByStageDate = {};
+    const core = [{
+      uid: "duration-short-core-seat", stageId: "grade9", date: "2035/12/10",
+      hours: 2, start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: high, inv2: null
+    }];
+    const stats = [
+      { ...high, hours: 12, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
+      { ...low, hours: 9.5, daysSet: new Set(), slots: [] }
+    ];
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      core, getActiveCommittees().filter(isGrade12CommitteeRecord), [high,low], {}, stats
+    );
+    const swap = plan.diagnostics.swapDetails[0] || null;
+    return {
+      ok: plan.ok, swap, completed: plan.diagnostics.completedSwapCount,
+      missing: plan.diagnostics.missingSeats,
+      replacementWithinProtectedCap: !!swap &&
+        swap.replacementFinalHours <= Math.min(swap.recipientHoursBefore, swap.recipientFinalHours)
+    };
+  });
+  expect(result.ok, JSON.stringify(result)).toBe(true);
+  expect(result.completed).toBe(1);
+  expect(result.missing).toEqual([]);
+  expect(result.swap).toMatchObject({
+    recipientHoursBefore: 12,
+    coreHours: 2,
+    grade12Hours: 1.5,
+    recipientFinalHours: 11.5,
+    replacementHoursBefore: 9.5,
+    replacementFinalHours: 11.5
+  });
+  expect(result.replacementWithinProtectedCap).toBe(true);
+});
+
 test("Grade 9 backfill never assigns the released seat to an expatriate teacher", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
