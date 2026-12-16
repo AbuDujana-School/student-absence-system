@@ -11314,3 +11314,66 @@ test("Pass 5 2-Opt never worsens the unique monitoring-day spread", async () => 
   expect(allocation).toContain("nextDayCountSpread > currentDayCountSpread");
   expect(allocation).not.toContain("(nextDayCountSpread > 1 && nextDayCountSpread >= currentDayCountSpread)");
 });
+
+
+test("correction-release decisions remain independent by subject and stage with no automatic legacy date rules", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    state.examStages = [{ id: "grade9", label: "تاسع", sortOrder: 9 }];
+    state.gradingReleaseDecisions = {};
+    const subjects = ["الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية"];
+    const dates = ["2033/06/07", "2033/06/08", "2033/06/09", "2033/06/12"];
+    const records = subjects.map((subject, index) => ({
+      uid: "science-release-" + index,
+      examId: "science-release-" + index,
+      stageId: "grade9",
+      grade: "تاسع",
+      date: ["2033/06/01", "2033/06/02", "2033/06/03", "2033/06/04"][index],
+      day: ["الأربعاء", "الخميس", "الجمعة", "السبت"][index],
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject,
+      subjKeys: [subject]
+    }));
+    const teachers = [
+      { id: "physics-teacher", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"] },
+      { id: "chemistry-teacher", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"] },
+      { id: "biology-teacher", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] },
+      { id: "environment-teacher", subject: "العلوم البيئية", directoryGroup: "science-biology", stageIds: ["grade9"] }
+    ];
+    const initial = ConstraintValidator.buildReleaseMap(records, teachers);
+    const initialRows = subjects.map(subject =>
+      initial.scheduleRows.find(item => item.subjectLabel === subject)
+    );
+    if (initialRows.some(row => !row)) return { allRowsFound: false };
+    state.gradingReleaseDecisions = Object.fromEntries(initialRows.map((row, index) =>
+      [row.key, { status: "release", date: dates[index] }]
+    ));
+    const plan = ConstraintValidator.buildReleaseMap(records, teachers);
+    const rows = subjects.map(subject =>
+      plan.scheduleRows.find(item => item.subjectLabel === subject)
+    );
+    const eachDecisionIsIndependent = rows.every((row, index) =>
+      row && row.policyLocked === false && row.status === "released" &&
+      row.releaseDate === dates[index]
+    );
+    const eachTeacherBlockedOnlyOnTheirApprovedDate = teachers.every((teacher, index) =>
+      ConstraintValidator.isGradingReleaseDay(teacher, dates[index], plan.releaseMap) &&
+      dates.every((date, otherIndex) => otherIndex === index ||
+        !ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap))
+    );
+    const teacherCountsAreSubjectSpecific = rows.every(row => row.teacherCount === 1);
+    return {
+      allRowsFound: rows.every(Boolean),
+      eachDecisionIsIndependent,
+      eachTeacherBlockedOnlyOnTheirApprovedDate,
+      teacherCountsAreSubjectSpecific
+    };
+  });
+  expect(result.allRowsFound).toBe(true);
+  expect(result.eachDecisionIsIndependent).toBe(true);
+  expect(result.eachTeacherBlockedOnlyOnTheirApprovedDate).toBe(true);
+  expect(result.teacherCountsAreSubjectSpecific).toBe(true);
+});
