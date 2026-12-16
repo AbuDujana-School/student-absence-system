@@ -2431,7 +2431,7 @@
         return { ok: false, reason: grade12Plan.error, grade12Diagnostics: grade12Plan.diagnostics };
       }
       const proposedAllCommittees = [...grade12Plan.coreCommittees, ...grade12Plan.committees];
-      const validation = ConstraintValidator.validateSchedule(proposedAllCommittees, releaseMap);
+      const validation = ConstraintValidator.validateSchedule(proposedAllCommittees, grade12ReleasePlan.releaseMap || releaseMap);
       if (!validation.ok || validation.hasVacancies) {
         const msg = validation.violations.slice(0, 4).join('؛ ') ||
           (validation.missingSecondSeats || []).slice(0, 4).map(item => 'مقعد ثانٍ ناقص في ' + item.committeeLabel).join('؛ ') ||
@@ -3913,11 +3913,18 @@
       const roster = getCoreDistributionTeacherRoster([
         ...(state.teachers?.omani || []), ...(state.teachers?.expat || [])
       ]);
-      return ExamDistributionEngine.Grade12Balancer.plan(
+      const releasePlan = ConstraintValidator.buildReleaseMap(
+        getActiveCommittees(), roster, { skipRecommendationOptimization: true }
+      );
+      if (!releasePlan.ok) {
+        return { ok: false, error: 'تعذر التحقق من تفريغ الصف الثاني عشر قبل الاستبدال؛ لم يتغير أي تكليف.' };
+      }
+      const plan = ExamDistributionEngine.Grade12Balancer.plan(
         coreCommittees, paidCommittees, roster,
-        state.releaseMap || state.coreReleaseMap || {},
+        releasePlan.releaseMap || state.releaseMap || {},
         state.coreTeacherStats || []
       );
+      return { ...plan, releaseMap: releasePlan.releaseMap || state.releaseMap || {} };
     }
 
     async function autoAssignSingleCommittee(uid) {
@@ -3942,57 +3949,54 @@
         }
 
         const snapshot = captureDutyEditSnapshot();
-        const coreAssignments = (state.assignments || []).filter(item => !isGrade12CommitteeRecord(item));
         const nextLocks = { ...(state.lockedCommittees || {}) };
-        const planByUid = new Map(plan.committees.map(item => [String(item.uid), item]));
-        plan.committees.forEach(item => {
-          const lock = nextLocks[item.uid];
-          const keepFirst = !!lock?.inv1Id && String(item.inv1?.id || '') === String(lock.inv1Id);
-          const keepSecond = getRequiredMonitorCount(item) === 2 && !!lock?.inv2Id &&
-            String(item.inv2?.id || '') === String(lock.inv2Id);
+        const proposed = [...(plan.coreCommittees || []), ...(plan.committees || [])];
+        const approvedByUid = new Map(proposed.map(item => [String(item.uid), item]));
+        Object.entries(nextLocks).forEach(([lockUid, lock]) => {
+          const approved = approvedByUid.get(String(lockUid));
+          if (!approved) { delete nextLocks[lockUid]; return; }
+          const keepFirst = !!lock?.inv1Id && String(approved.inv1?.id || '') === String(lock.inv1Id);
+          const keepSecond = getRequiredMonitorCount(approved) === 2 && !!lock?.inv2Id &&
+            String(approved.inv2?.id || '') === String(lock.inv2Id);
           if (keepFirst || keepSecond) {
-            nextLocks[item.uid] = {
+            nextLocks[lockUid] = {
               inv1Id: keepFirst ? String(lock.inv1Id) : null,
               inv2Id: keepSecond ? String(lock.inv2Id) : null
             };
           } else {
-            delete nextLocks[item.uid];
+            delete nextLocks[lockUid];
           }
         });
-        state.assignments = [
-          ...coreAssignments,
-          ...plan.committees.map(item => ({
-            ...item,
-            inv1: item.inv1 ? toTeacherAssignmentRecord(item.inv1) : null,
-            inv2: item.inv2 ? toTeacherAssignmentRecord(item.inv2) : null
-          }))
-        ];
+        state.assignments = proposed.map(item => ({
+          ...item,
+          inv1: item.inv1 ? toTeacherAssignmentRecord(item.inv1) : null,
+          inv2: item.inv2 ? toTeacherAssignmentRecord(item.inv2) : null
+        }));
         state.lockedCommittees = nextLocks;
         recomputeDerivedState();
 
         const paidValidation = ConstraintValidator.validateSchedule(
-          state.assignments || [], state.releaseMap || {}
+          state.assignments || [], plan.releaseMap || state.releaseMap || {}
         );
         if (!paidValidation.ok || paidValidation.hasVacancies) {
           restoreDutyEditSnapshot(snapshot);
           renderAll();
           showToast(
             paidValidation.violations?.slice(0, 3).join('؛ ') ||
-              'بقي مقعد غير مكتمل في لجان الثاني عشر؛ أُعيدت الحالة السابقة دون حفظ.',
+              'بقي مقعد غير مكتمل بعد استبدال التكليفات؛ أُعيدت الحالة السابقة دون حفظ.',
             'error'
           );
           return;
         }
 
         const recipientSummary = (plan.diagnostics.recipients || []).map(item =>
-          item.name + ' (' + Number(item.coreHours || 0).toFixed(1) + ' أساسي + ' +
-          Number(item.paidHours || 0).toFixed(1) + ' مدفوع)'
+          item.name + ' (أُزيلت لجنة ' + Number(item.releasedCoreHours || 0).toFixed(1) +
+          ' ساعة واستُبدلت بلجنة ثاني عشر ' + Number(item.grade12Hours || 0).toFixed(1) + ' ساعة)'
         ).join('، ');
         logAudit(
-          'موازنة مراقبة الصف الثاني عشر المدفوعة',
-          'أُعيد احتساب جميع لجان الثاني عشر من دليل المدرسة المشترك وفق مستوى مستهدف ' +
-          Number(plan.diagnostics.targetCoreHours || 0).toFixed(1) +
-          ' ساعة. المستفيدون: ' + recipientSummary +
+          'استبدال تكليفات 9–11 بلجان الصف الثاني عشر',
+          'أُعيد توزيع المقاعد بعد تغطية جميع لجان الصفوف الأربعة، مع احتساب النصاب الموحد. المستفيدون: ' +
+          recipientSummary +
           (plan.diagnostics.invalidatedManualPinCount
             ? '؛ تثبيتات مستبعدة: ' + plan.diagnostics.invalidatedManualPinCount
             : '')
@@ -4001,7 +4005,7 @@
           openCommitteeModal(uid);
           renderAll();
           showToast(
-            'تمت موازنة لجان الثاني عشر المدفوعة على أصحاب الأنصبة الأساسية الأقل، مع الحفاظ على قيود اليوم الواحد والتخصص والتفريغ والتثبيتات اليدوية الصالحة.',
+            'تم استبدال تكليفات من الصفوف 9–11 بلجان ثاني عشر بمدد مقاربة، مع إعادة تغطية اللجان والتحقق من التعارضات والنصاب الموحد.',
             'success'
           );
         }
