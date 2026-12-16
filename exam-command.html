@@ -1965,16 +1965,18 @@
           (days.get(String(teacher.id)) || 0) * 0.01;
       };
       const choose = (committee, role, partner) => {
-        let candidates = teachers.filter(teacher =>
+        const candidates = teachers.filter(teacher =>
           isEligible(teacher, committee, role, partner));
         if (!candidates.length) return null;
-        const opposite = partner && ['عماني','وافد'].includes(partner.nat)
-          ? candidates.filter(teacher => ['عماني','وافد'].includes(teacher.nat) &&
-              teacher.nat !== partner.nat && teacher.nationalityNeedsReview !== true)
-          : [];
-        if (opposite.length) candidates = opposite;
+        const hasOpposite = !!partner && ['عماني','وافد'].includes(partner.nat) &&
+          candidates.some(teacher => ['عماني','وافد'].includes(teacher.nat) &&
+            teacher.nat !== partner.nat && teacher.nationalityNeedsReview !== true);
+        const balanceScore = teacher => scoreTeacher(teacher, committee) +
+          // Nationality mix strengthens a pair but never overrides a meaningful
+          // workload-balance improvement; it is only a small tie-break preference.
+          (hasOpposite && teacher.nat === partner.nat ? 0.15 : 0);
         candidates.sort((a,b) =>
-          scoreTeacher(a, committee) - scoreTeacher(b, committee) ||
+          balanceScore(a) - balanceScore(b) ||
           (hours.get(String(a.id)) || 0) - (hours.get(String(b.id)) || 0) ||
           String(a.name || '').localeCompare(String(b.name || ''), 'ar') ||
           String(a.id).localeCompare(String(b.id)));
