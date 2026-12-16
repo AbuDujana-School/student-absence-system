@@ -447,14 +447,47 @@
         a.name.localeCompare(b.name,'ar') ||
         Number(a.order || 0)-Number(b.order || 0);
     });
-    return {roster:roster,dates:dates,duties:duties,records:records,doublePeriodDates:doublePeriodDates,doublePeriodStageDates:doublePeriodStageDates};
+    // Derive correction days from the exact, approved grading-release decisions
+    // used by the control panel; do not infer them from rest days or absences.
+    var releasePlan = null;
+    try {
+      if (typeof ConstraintValidator !== 'undefined' &&
+          typeof ConstraintValidator.buildReleaseMap === 'function') {
+        releasePlan = ConstraintValidator.buildReleaseMap(records, roster.map(function(person) {
+          return person.source || person;
+        }), { skipRecommendationOptimization:true });
+      }
+    } catch (_) { releasePlan = null; }
+    var releaseMap = releasePlan && releasePlan.releaseMap || {};
+    function hasCorrectionRelease(teacher, date, stage) {
+      var source = teacher && (teacher.source || teacher);
+      var tokens = releaseMap[date];
+      if (!source || !tokens || !(tokens instanceof Set) ||
+          typeof getTeacherGradingReleaseGroupId !== 'function' ||
+          typeof getTeacherGradingReleaseSubjectKeys !== 'function') return false;
+      var groupId = getTeacherGradingReleaseGroupId(source);
+      if (!groupId) return false;
+      var keys = getTeacherGradingReleaseSubjectKeys(source).map(function(value) {
+        return typeof normalizeTeacherExamSubject === 'function'
+          ? normalizeTeacherExamSubject(value) : String(value || '');
+      });
+      var prefix = '__release__:' + groupId + '|' + stage + '|';
+      return Array.from(tokens).some(function(token) {
+        var value = String(token);
+        return value.indexOf(prefix) === 0 && keys.includes(value.slice(prefix.length));
+      });
+    }
+    return {roster:roster,dates:dates,duties:duties,records:records,
+      releaseMap:releaseMap,hasCorrectionRelease:hasCorrectionRelease,
+      doublePeriodDates:doublePeriodDates,doublePeriodStageDates:doublePeriodStageDates};
   }
 
   function matrixHtml(dateFilter) {
     var model = matrixModel(dateFilter);
     if (!model.dates.length || !model.roster.length) return '';
     var teacherPages = [];
-    for (var ti=0;ti<model.roster.length;ti+=10) teacherPages.push(model.roster.slice(ti,ti+10));
+    // Fit up to twenty teachers on each landscape A4 page to avoid half-empty sheets.
+    for (var ti=0;ti<model.roster.length;ti+=20) teacherPages.push(model.roster.slice(ti,ti+20));
     var datePages = [];
     for (var di=0;di<model.dates.length;di+=5) datePages.push(model.dates.slice(di,di+5));
     if (!teacherPages.length) teacherPages.push([]);
@@ -484,10 +517,16 @@
         }).join('');
         function gradeCell(duty,stage) {
           var items = (duty && duty.assignments || []).filter(function(item){return item.stageId===stage;});
-          if (!items.length) return '<td class="om-day-cell om-empty-grade"><span class="om-empty-cell"></span></td>';
+          if (!items.length) {
+            if (duty && duty.teacher && model.hasCorrectionRelease(duty.teacher, duty.date, stage)) {
+              return '<td class="om-day-cell om-correction-cell"><strong>تصحيح</strong></td>';
+            }
+            return '<td class="om-day-cell om-empty-grade"><span class="om-empty-cell"></span></td>';
+          }
           var html = items.map(function(item) {
+            // Ordinary single-period duty is shown by the shaded cell only.
             var mark = item.periodMark === 'x1' ? 'x<sub>1</sub>' :
-              item.periodMark === 'x2' ? 'x<sub>2</sub>' : 'x';
+              item.periodMark === 'x2' ? 'x<sub>2</sub>' : '';
             var committee = item.committeeNumber ? '<small>لجنة '+esc(item.committeeNumber)+'</small>' : '';
             return '<span class="om-duty-entry"><strong class="om-duty-mark">'+mark+'</strong>'+committee+'</span>';
           }).join('');
@@ -496,8 +535,10 @@
         var rows = teacherPage.map(function(teacher) {
           var cells = datePage.map(function(date) {
             var duty = model.duties.get(personKey(teacher)+'|'+date) || {assignments:[],floorMonitor:false};
+            duty.teacher = teacher;
+            duty.date = date;
             var floor = duty.floorMonitor
-              ? '<td class="om-day-cell om-monitor-cell"><strong class="om-duty-mark">x</strong><small class="om-floor-monitor">مراقب الدور</small></td>'
+              ? '<td class="om-day-cell om-monitor-cell"><small class="om-floor-monitor">مراقب الدور</small></td>'
               : '<td class="om-day-cell om-empty-grade"></td>';
             return gradeCell(duty,'grade9')+gradeCell(duty,'grade10')+
               gradeCell(duty,'grade11')+gradeCell(duty,'grade12')+floor;
@@ -511,7 +552,7 @@
           '<div class="om-sheet-meta">الفترة: '+esc(periodRange)+' | عدد المعلمين: '+model.roster.length+
           ' | الصفوف: 9 - 10 - 11 - 12</div></div>'+
           '<div class="om-sheet-left">الفصل الدراسي: '+esc(semesterLabel)+'<br>العام الدراسي: '+esc(academicYear)+'</div></div>'+
-          '<div class="om-sheet-legend"><span>x = مراقبة</span><span>x₁ = الفترة الأولى</span>'+
+          '<div class="om-sheet-legend"><span>x₁ = الفترة الأولى (عند وجود فترتين)</span>'+
           '<span>x₂ = الفترة الثانية</span><span>الصفوف المشمولة: 9 • 10 • 11 • 12</span>'+
           '<span>مراقب الدور تكليف مستقل محفوظ بالنظام</span></div>'+
           '<table class="om-matrix-table"><thead><tr><th class="om-index-head" rowspan="2">م</th>'+
@@ -1203,7 +1244,7 @@
       '#'+ROOT_ID+' .op-table tbody tr{break-inside:avoid;page-break-inside:avoid;}','#'+ROOT_ID+' .op-table tbody tr{height:12mm;}','#'+ROOT_ID+' .grade-block{margin-bottom:6mm;}',
       '#'+ROOT_ID+' .op-footer,#'+ROOT_ID+' .footer-sign{display:flex;justify-content:space-between;gap:2mm;margin-top:4mm;font-size:11pt;font-weight:700;}',
       '#'+ROOT_ID+' .footer-sign{padding:0 5mm;}#'+ROOT_ID+' .om-page .footer-sign,#'+ROOT_ID+' .oh-page .footer-sign{margin-top:2.65mm;}',
-      '#'+ROOT_ID+' .om-page{direction:rtl;width:100%;min-height:190mm;page-break-after:always;break-after:page;color:#000;background:#fff;}',
+      '#'+ROOT_ID+' .om-page{direction:rtl;width:100%;min-height:190mm;display:flex;flex-direction:column;page-break-after:always;break-after:page;color:#000;background:#fff;}',
       '#'+ROOT_ID+' .om-sheet-header{display:flex;justify-content:space-between;align-items:center;gap:2mm;border-bottom:1.5pt solid #000;padding:0 0 1.5mm;margin-bottom:1.5mm;}',
       '#'+ROOT_ID+' .om-sheet-right{width:25%;font-size:9pt;font-weight:700;line-height:1.3;text-align:right;white-space:nowrap;}',
       '#'+ROOT_ID+' .om-sheet-center{flex:1;min-width:0;text-align:center;}',
@@ -1213,9 +1254,10 @@
       '#'+ROOT_ID+' .om-sheet-legend{display:flex;justify-content:space-between;align-items:center;gap:2mm;flex-wrap:wrap;font-size:7.5pt;font-weight:700;margin:0 0 1.5mm;padding:1mm 2mm;border:.6pt solid #000;background:#f7f7f7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-legend-box{display:inline-block;width:3mm;height:3mm;border:.5pt solid #000;vertical-align:middle;margin-left:1mm;}',
       '#'+ROOT_ID+' .om-duty-key{background:#f0f0f0!important;}#'+ROOT_ID+' .om-monitor-key{background:#d4d4d4!important;}',
-      '#'+ROOT_ID+' .om-matrix-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7.5pt;}',
+      '#'+ROOT_ID+' .om-matrix-table{width:100%;height:100%;flex:1 1 auto;border-collapse:collapse;table-layout:fixed;font-size:7.5pt;}',
       '#'+ROOT_ID+' .om-matrix-table th,#'+ROOT_ID+' .om-matrix-table td{box-sizing:border-box;border:.7pt solid #000;text-align:center;vertical-align:middle;padding:.55mm .45mm;overflow-wrap:anywhere;word-wrap:break-word;line-height:1.15;white-space:normal;}',
-      '#'+ROOT_ID+' .om-matrix-table thead{display:table-header-group;}#'+ROOT_ID+' .om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .om-page:last-child{page-break-after:auto;break-after:auto;}',
+      '#'+ROOT_ID+' .om-matrix-table thead{display:table-header-group;}#'+ROOT_ID+' .om-matrix-table tbody tr{height:8mm;break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .om-page:last-child{page-break-after:auto;break-after:auto;}',
+      '#'+ROOT_ID+' .om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .om-matrix-table thead th{background:#e6e6e6!important;font-size:8.5pt;font-weight:700;padding:1mm .5mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-matrix-table .om-index-head,#'+ROOT_ID+' .om-matrix-table .om-index{width:6mm;font-weight:700;}',
       '#'+ROOT_ID+' .om-matrix-table .om-teacher-head,#'+ROOT_ID+' .om-matrix-table .om-teacher{width:31mm;text-align:right;padding-right:1.2mm;font-size:7.5pt;font-weight:700;}',
@@ -1225,6 +1267,7 @@
       '#'+ROOT_ID+' .om-matrix-table .om-day-cell{min-height:22px;height:auto;font-size:7.2pt;line-height:1.15;border-left:1pt solid #000;border-right:1pt solid #000;}',
       '#'+ROOT_ID+' .om-matrix-table .om-assigned-cell{background:#fff2b3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:700;}',
       '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{background:#dedede!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-correction-cell{background:#b9e8c5!important;color:#14532d!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-duty-entry{display:block;padding:.35mm 0;border-bottom:.35pt dotted #777;}#'+ROOT_ID+' .om-duty-entry:last-child{border-bottom:0;}',
       '#'+ROOT_ID+' .om-duty-subject{display:block;font-size:7.2pt;font-weight:700;}#'+ROOT_ID+' .om-duty-committee{display:block;font-size:6.6pt;font-weight:600;}',
       '#'+ROOT_ID+' .om-floor-monitor{display:block;writing-mode:horizontal-tb;text-orientation:mixed;white-space:normal;text-align:center;margin:0 auto;font-size:6.2pt;line-height:1.2;font-weight:700;padding:.7mm 0;}#'+ROOT_ID+' .om-empty-cell{font-size:7pt;}',
