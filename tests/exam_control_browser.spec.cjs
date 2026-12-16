@@ -9135,7 +9135,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v254'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v255'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -11313,4 +11313,108 @@ test("Pass 5 2-Opt never worsens the unique monitoring-day spread", async () => 
   const allocation = fs.readFileSync(path.join(REPO_ROOT, "exam-command-allocation.js"), "utf8");
   expect(allocation).toContain("nextDayCountSpread > currentDayCountSpread");
   expect(allocation).not.toContain("(nextDayCountSpread > 1 && nextDayCountSpread >= currentDayCountSpread)");
+});
+
+
+test("correction-release decisions remain independent by subject and stage with no automatic legacy date rules", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    state.examStages = [{ id: "grade9", label: "تاسع", sortOrder: 9 }];
+    state.gradingReleaseDecisions = {};
+    const subjects = ["الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية"];
+    const dates = ["2033/06/07", "2033/06/08", "2033/06/09", "2033/06/12"];
+    const records = subjects.map((subject, index) => ({
+      uid: "science-release-" + index,
+      examId: "science-release-" + index,
+      stageId: "grade9",
+      grade: "تاسع",
+      date: ["2033/06/01", "2033/06/02", "2033/06/03", "2033/06/04"][index],
+      day: ["الأربعاء", "الخميس", "الجمعة", "السبت"][index],
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject,
+      subjKeys: [subject]
+    }));
+    const teachers = [
+      { id: "physics-teacher", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"] },
+      { id: "chemistry-teacher", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"] },
+      { id: "biology-teacher", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] },
+      { id: "environment-teacher", subject: "العلوم البيئية", directoryGroup: "science-biology", stageIds: ["grade9"] }
+    ];
+    const initial = ConstraintValidator.buildReleaseMap(records, teachers);
+    const initialRows = subjects.map(subject =>
+      initial.scheduleRows.find(item => item.subjectLabel === subject)
+    );
+    if (initialRows.some(row => !row)) return { allRowsFound: false };
+    state.gradingReleaseDecisions = Object.fromEntries(initialRows.map((row, index) =>
+      [row.key, { status: "release", date: dates[index] }]
+    ));
+    const plan = ConstraintValidator.buildReleaseMap(records, teachers);
+    const rows = subjects.map(subject =>
+      plan.scheduleRows.find(item => item.subjectLabel === subject)
+    );
+    const eachDecisionIsIndependent = rows.every((row, index) =>
+      row && row.policyLocked === false && row.status === "released" &&
+      row.releaseDate === dates[index]
+    );
+    const eachTeacherBlockedOnlyOnTheirApprovedDate = teachers.every((teacher, index) =>
+      ConstraintValidator.isGradingReleaseDay(teacher, dates[index], plan.releaseMap) &&
+      dates.every((date, otherIndex) => otherIndex === index ||
+        !ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap))
+    );
+    const teacherCountsAreSubjectSpecific = rows.every(row => row.teacherCount === 1);
+
+    // A combined science paper keeps the shared science release key so each
+    // named science group remains represented and blocked on its approved day.
+    const combinedSubject = "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)";
+    const combinedRecord = {
+      uid: "combined-science-release",
+      examId: "combined-science-release",
+      stageId: "grade9",
+      grade: "تاسع",
+      date: "2033/06/05",
+      day: "الأحد",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: combinedSubject,
+      subjKeys: [combinedSubject]
+    };
+    const combinedInitial = ConstraintValidator.buildReleaseMap([combinedRecord], teachers);
+    const combinedRows = combinedInitial.scheduleRows;
+    const combinedTeacherCounts = {
+      physics: combinedRows.find(row => row.groupId === "science-physics")?.teacherCount,
+      chemistry: combinedRows.find(row => row.groupId === "science-chemistry")?.teacherCount,
+      biology: combinedRows.find(row => row.groupId === "science-biology")?.teacherCount
+    };
+    const combinedDate = "2033/06/13";
+    state.gradingReleaseDecisions = Object.fromEntries(combinedRows.map(row =>
+      [row.key, { status: "release", date: combinedDate }]
+    ));
+    const combinedPlan = ConstraintValidator.buildReleaseMap([combinedRecord], teachers);
+    const combinedTeachersShareApprovedDate = teachers.every(teacher =>
+      ConstraintValidator.isGradingReleaseDay(teacher, combinedDate, combinedPlan.releaseMap)
+    );
+    const combinedPaperKeepsAllScienceGroups =
+      combinedTeacherCounts.physics === 1 &&
+      combinedTeacherCounts.chemistry === 1 &&
+      combinedTeacherCounts.biology === 2;
+
+    return {
+      allRowsFound: rows.every(Boolean),
+      eachDecisionIsIndependent,
+      eachTeacherBlockedOnlyOnTheirApprovedDate,
+      teacherCountsAreSubjectSpecific,
+      combinedPaperKeepsAllScienceGroups,
+      combinedTeachersShareApprovedDate
+    };
+  });
+  expect(result.allRowsFound).toBe(true);
+  expect(result.eachDecisionIsIndependent).toBe(true);
+  expect(result.eachTeacherBlockedOnlyOnTheirApprovedDate).toBe(true);
+  expect(result.teacherCountsAreSubjectSpecific).toBe(true);
+  expect(result.combinedPaperKeepsAllScienceGroups).toBe(true);
+  expect(result.combinedTeachersShareApprovedDate).toBe(true);
 });
