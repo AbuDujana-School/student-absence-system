@@ -1907,9 +1907,11 @@
     }
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : []).map(String).filter(Boolean))];
-    const matchingExams = getIndependentFloorMonitorContext().exams.filter(exam =>
+    const floorContext = getIndependentFloorMonitorContext();
+    const matchingExams = floorContext.exams.filter(exam =>
       exam.date === keyDate && exam.periodId === keyPeriod && exam.subjectKey === keySubject
     );
+    const activeFloorPeriodKeys = new Set(floorContext.exams.map(exam => exam.date + '|' + exam.periodId));
     if (!matchingExams.length || !keySubject) {
       showToast('لم يعد هذا الاختبار موجوداً في الجدول؛ حدّث الصفحة وراجع الجدول.', 'error');
       return false;
@@ -1926,12 +1928,13 @@
       showToast('أحد المعلمين المختارين لم يعد موجوداً في دليل المعلمين.', 'error');
       return false;
     }
-    const otherAssignments = existing.filter(item => !(
-      dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
-      floorSubjectKey(item.subjectKey || '') === keySubject
-    ));
+    const otherAssignments = existing.filter(item =>
+      activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || '')) && !(
+        dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
+        floorSubjectKey(item.subjectKey || '') === keySubject
+      ));
     const releaseMap = activeProposal()?.releaseMap || state.releaseMap || state.coreReleaseMap || {};
-    const currentStats = getIndependentFloorMonitorContext().teachers;
+    const currentStats = floorContext.teachers;
     const hasKnownHours = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
     const highestHours = currentStats.reduce((max, item) => hasKnownHours(item.hours) ? Math.max(max, Number(item.hours)) : max, 0);
     for (let index = 0; index < selected.length; index++) {
@@ -1941,8 +1944,10 @@
       if (!teacher) continue;
       const rawTeacherHours = currentStats.find(item => item.id === id)?.hours;
       const teacherHours = hasKnownHours(rawTeacherHours) ? Number(rawTeacherHours) : Infinity;
-      const previousFloorDays = new Set(existing.filter(item => String(item.teacherId || '') === id)
-        .map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
+      const previousFloorDays = new Set(existing.filter(item =>
+        String(item.teacherId || '') === id &&
+        activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
+      ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
       if (previousFloorDays.size && teacherHours > highestHours - 5) {
         showToast('لا يمكن تكرار اختيار ' + teacher.name + ' في يوم آخر؛ نصابه لم يعد منخفضاً بما يكفي مقارنة بأعلى نصاب.', 'warning'); return false;
       }
@@ -2041,9 +2046,11 @@
     const exams = context.exams.filter(exam => exam.date === keyDate && exam.periodId === keyPeriod && exam.subjectKey === keySubject);
     if (!exams.length) return { subject:[], other:[] };
     const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const activeFloorPeriodKeys = new Set(context.exams.map(exam => exam.date + '|' + exam.periodId));
     const coreIds = new Set((state.assignments || []).filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean).map(String));
     const assignedElsewhere = new Set(existing.filter(item => dayKey(item.date) === keyDate &&
+      activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || '')) &&
       !(String(item.periodId || '') === keyPeriod && floorSubjectKey(item.subjectKey || '') === keySubject))
       .map(item => String(item.teacherId || '')));
     const releaseMap = activeProposal()?.releaseMap || state.releaseMap || state.coreReleaseMap || {};
@@ -2052,8 +2059,10 @@
     const available = context.teachers.filter(teacher => {
       const source = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
         .find(item => String(item.id) === teacher.id);
-      const previousFloorDays = new Set(existing.filter(item => String(item.teacherId || '') === teacher.id)
-        .map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
+      const previousFloorDays = new Set(existing.filter(item =>
+        String(item.teacherId || '') === teacher.id &&
+        activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
+      ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
       const repeatAllowed = !previousFloorDays.size ||
         (hasKnownHours(teacher.hours) && Number(teacher.hours) <= highestHours - 5);
       return source && repeatAllowed && !coreIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
