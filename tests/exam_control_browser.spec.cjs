@@ -9709,9 +9709,9 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   expect(saved,"The isolated approval path must issue a mocked save").toBeTruthy();
   const savedAssignments=saved.payload?.assignments||saved.payload?.state?.assignments;
   expect(Array.isArray(savedAssignments)).toBe(true);
-  const grade12Uids = await page.evaluate(() =>
-    new Set(getActiveCommittees().filter(isGrade12CommitteeRecord).map(item => String(item.uid)))
-  );
+  const grade12Uids = new Set(await page.evaluate(() =>
+    getActiveCommittees().filter(isGrade12CommitteeRecord).map(item => String(item.uid))
+  ));
   const grade12Saved = savedAssignments.filter(item => grade12Uids.has(String(item.uid)));
   expect(grade12Saved).toHaveLength(grade12Uids.size);
   const coreSaved=savedAssignments.filter(item=>!grade12Uids.has(String(item.uid)));
