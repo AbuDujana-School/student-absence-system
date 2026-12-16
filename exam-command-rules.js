@@ -283,10 +283,10 @@ function getGrade12DedicatedTeacherIds(assignments = state.assignments) {
 }
 
 function teacherCanMonitorExamStage(teacherObj, stageId) {
-  // The teacher's four stage checkboxes are authoritative for invigilation.
-  // Legacy records without an explicit scope default to all four stages.
+  // Invigilation stage checkboxes are independent from Grade 12 paid-duty
+  // reservations used by correction-release planning.
   return !!teacherObj && !!String(teacherObj.id || teacherObj.name || '').trim() &&
-    teacherServesReleaseStage(teacherObj, stageId);
+    teacherStageScopeIncludes(teacherObj, stageId);
 }
 
 function getCoreDistributionTeacherRoster(teachers) {
@@ -529,13 +529,7 @@ function getTeacherStageIds(teacherObj) {
   return ['grade9','grade10','grade11','grade12'];
 }
 
-function teacherServesReleaseStage(teacherObj, stageId) {
-  const hasExplicitStageScope = ['stageIds','stages','teachingStages','allowedStages','gradeIds','grades']
-    .some(field => teacherObj && Object.prototype.hasOwnProperty.call(teacherObj, field));
-  if (!hasExplicitStageScope && isGrade12OnlyTeacher(teacherObj)) {
-    if (isGrade12CommitteeRecord({ stageId })) return true;
-    return state.gradingReleasePolicy?.allowGrade12TeachersInCore === true;
-  }
+function teacherStageScopeIncludes(teacherObj, stageId) {
   const values = getTeacherStageIds(teacherObj);
   const stage = (state.examStages || []).find(item =>
     String(item.id) === String(stageId) || String(item.label) === String(stageId));
@@ -554,6 +548,16 @@ function teacherServesReleaseStage(teacherObj, stageId) {
     const match = normalized.match(/^(?:grade|stage|الصف)?\s*(9|10|11|12)$/i);
     return !!match && aliases.has(match[1]);
   });
+}
+
+function teacherServesReleaseStage(teacherObj, stageId) {
+  const hasExplicitStageScope = ['stageIds','stages','teachingStages','allowedStages','gradeIds','grades']
+    .some(field => teacherObj && Object.prototype.hasOwnProperty.call(teacherObj, field));
+  if (!hasExplicitStageScope && isGrade12OnlyTeacher(teacherObj)) {
+    if (isGrade12CommitteeRecord({ stageId })) return true;
+    return state.gradingReleasePolicy?.allowGrade12TeachersInCore === true;
+  }
+  return teacherStageScopeIncludes(teacherObj, stageId);
 }
 // School correction releases may be scheduled only on working days (Sunday–Thursday).
 // Offset counts complete working days strictly after the exam and before the release date.
