@@ -529,10 +529,12 @@ assert.match(allocation, /const AllocationEngine = \{/,
   'The external allocation module must retain the deterministic allocation engine');
 assert.match(allocation, /const isMonitorSeatPinned = \(committee, role\) =>/,
   'Manual committee locks must remain the sole monitor-seat pinning mechanism');
-assert.match(allocation, /if \(lock\?\.inv1Id\) assignSlot\(tById\[lock\.inv1Id\], committee, 1\)/,
-  'A manually selected first monitor must remain assigned');
-assert.match(allocation, /if \(lock\?\.inv2Id && getRequiredMonitorCount\(committee\) === 2\) assignSlot\(tById\[lock\.inv2Id\], committee, 2\)/,
-  'A manually selected second monitor must remain assigned when the committee is configured for two seats');
+assert.match(allocation, /if \(lock\?\.inv1Id && tById\[lock\.inv1Id\]\) assignSlot\(tById\[lock\.inv1Id\], committee, 1\)/,
+  'A manually selected first monitor must remain assigned while still present in the current teacher directory');
+assert.match(allocation, /if \(lock\?\.inv2Id && getRequiredMonitorCount\(committee\) === 2 && tById\[lock\.inv2Id\]\)/,
+  'A manually selected second monitor must remain assigned only when its teacher still exists and the committee requires two seats');
+assert.match(allocation, /Missing roster identities and seats removed by the current seat policy are stale pins/,
+  'Stale pins for removed teachers or removed seats must be ignored during fresh allocation');
 assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\| \(getRequiredMonitorCount\(c\) === 2 && !c\.inv2\)\)/,
   'A partial manual lock must leave every policy-required committee seat available to the allocator');
 assert.match(allocation, /lock\.inv1Id && lock\.inv1Id === lock\.inv2Id/,
