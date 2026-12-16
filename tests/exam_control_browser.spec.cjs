@@ -537,11 +537,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       uniformMathSubjects,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true,
-      matrixHasFloorMonitorCell: matrix.includes('<small class="om-floor-monitor">مراقب الدور</small>'),
+      matrixHasFloorMonitorCell: matrix.includes('<small class="om-floor-monitor om-vertical-pair"><span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span></small>'),
       matrixHasYellowDuty: printDocuments.matrix.includes("#fff2b3"),
       matrixHasReadableFloorMonitor: printDocuments.matrix.includes("writing-mode:vertical-rl") && printDocuments.matrix.includes("white-space:nowrap"),
       matrixHasVerticalCorrectionStyle: printDocuments.matrix.includes('.om-correction-label') && printDocuments.matrix.includes('om-vertical-label'),
-      matrixHasVerticalCommittee: printDocuments.matrix.includes('class="om-duty-committee om-vertical-label"'),
+      matrixHasVerticalCommittee: printDocuments.matrix.includes('class="om-duty-committee om-vertical-pair"') && printDocuments.matrix.includes('<span class="om-vertical-label">لجنة</span>'),
       matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري"),
       matrixHasGrade12Subject: matrix.includes("اللغة الإنجليزية"),
       matrixGradeOrder: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.map(item => item.stageId),
@@ -2830,7 +2830,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await expect(secondDateSheet.locator("thead .day-head")).toHaveCount(5);
   await expect(secondDateSheet).toContainText("26/12/2026");
   await expect(secondDateSheet).toContainText("30/12/2026");
-  await expect.poll(() => firstDateSheet.locator(".om-floor-head-label").first().evaluate(element => getComputedStyle(element).writingMode)).toBe("vertical-rl");
+  await expect.poll(() => firstDateSheet.locator(".om-floor-head-label .om-vertical-label").first().evaluate(element => getComputedStyle(element).writingMode)).toBe("vertical-rl");
   await page.locator("[data-preview-close]").click();
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
     await expect(page.locator("[data-official-print-kind=" + JSON.stringify(kind) + "]")).toBeVisible();
