@@ -10464,8 +10464,6 @@ test("independent floor monitor manager groups unified subjects, ranks subject t
   await expect(page.locator("#floor-monitor-manager-content .fm-exam-card")).toHaveCount(3);
   await expect(page.locator("#floor-monitor-manager-content .fm-exam-card header strong"))
     .toContainText(["اللغة الإنجليزية", "الرياضيات الأساسية", "الرياضيات المتقدمة"]);
-  await expect(page.locator("#floor-monitor-manager-content .fm-exam-card header strong"))
-    .toHaveText("اللغة الإنجليزية");
   const firstCandidate = await page.locator(".fm-candidate-group").first()
     .locator(".fm-candidate-name").first().textContent();
   expect(firstCandidate).toBe("معلم إنجليزي أقل نصاباً");
