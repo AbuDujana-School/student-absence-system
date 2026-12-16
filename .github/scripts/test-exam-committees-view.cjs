@@ -571,7 +571,7 @@ assert.match(html, /dashboardManualOverride: c\.dashboardManualOverride/, 'Manua
 assert.match(html, /dashboardManualOverride: s\?\.dashboardManualOverride/, 'Manual committee overrides must survive cloud hydration');
 assert.match(html, /requiredMonitorCount: assignment\?\.dashboardManualOverride/, 'The read-only committee viewer must show the effective manual seat count');
 
-assert.match(html, /const dashboardOverride = committee\.dashboardManualOverride/, 'Only the manual dashboard candidate path may apply the committee-scoped nationality exception');
+assert.match(html, /activeCommitteeModalSource === 'dashboard' &&[\s\S]*?committee\.dashboardManualOverride/, 'Only the manual dashboard candidate path may apply the committee-scoped nationality exception');
 assert.match(html, /btn-save-committee-override/, 'Manual committee settings must be explicitly saved through the atomic duty-edit path');
 assert.match(html, /btn-clear-committee-override/, 'Managers must be able to restore the original committee policy');
 assert.match(html, /teacher\.nationalityNeedsReview === true/, 'Nationality exceptions must not admit teachers with unverified nationality');
