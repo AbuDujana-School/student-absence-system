@@ -402,13 +402,19 @@
     });
     // Only assignments tied to a period in the active committee schedule
     // count in the duty matrix. Orphaned records remain in storage for review.
-    var activeFloorPeriodKeys = new Set(records.map(function (record) {
-      return dateKey(record.date) + '|' + getExamPeriodId(record);
-    }));
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function (assignment) {
       var date = dateKey(assignment && assignment.date);
-      if (!dates.includes(date) ||
-          !activeFloorPeriodKeys.has(date + '|' + val(assignment.periodId))) return;
+      var periodId = val(assignment.periodId);
+      if (!dates.includes(date)) return;
+      // A subject-scoped floor monitor belongs only to matching exams in this period.
+      // Legacy records without subjectKey retain their period-wide behavior.
+      var periodRecords = records.filter(function (record) {
+        return dateKey(record.date) === date && getExamPeriodId(record) === periodId &&
+          (!assignment.subjectKey || preciseSubjects(record).some(function (subject) {
+            return floorPrintSubjectKey(subject) === floorPrintSubjectKey(assignment.subjectKey);
+          }));
+      });
+      if (!periodRecords.length) return;
       var person = assignment.displayName
         ? { id:'manual-floor:' + String(assignment.displayName).trim().toLocaleLowerCase('ar'), name:String(assignment.displayName).trim() }
         : maps.byId.get(String(assignment.teacherId || ''));
@@ -866,7 +872,10 @@
       if (!dates.includes(date)) return;
       var periodId = val(assignment.periodId);
       var periodRecords = activeRecords(date).filter(function (record) {
-        return record.date === date && getExamPeriodId(record) === periodId;
+        return record.date === date && getExamPeriodId(record) === periodId &&
+          (!assignment.subjectKey || preciseSubjects(record).some(function (subject) {
+            return floorPrintSubjectKey(subject) === floorPrintSubjectKey(assignment.subjectKey);
+          }));
       });
       var hasCore = periodRecords.some(function (record) {
         return ['grade9','grade10','grade11'].includes(record.stageId);
