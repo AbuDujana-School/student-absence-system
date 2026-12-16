@@ -117,18 +117,27 @@ function openCommandTimelineSlot(slot) {
 // The timeline exists in both admin and read-only viewer layouts. Keep the manager
 // action here so it is wired in admin mode even when the read-only viewer module is not initialized.
 document.getElementById('cmd-live-slot-modal')?.addEventListener('click', event => {
-  const button = event.target.closest('[data-timeline-manage-committee]');
-  if (!button) return;
-  if (typeof examCloudAccess === 'undefined' || examCloudAccess?.canManage !== true ||
-      (typeof EXAM_COMMITTEES_VIEWER_MODE !== 'undefined' && EXAM_COMMITTEES_VIEWER_MODE === true)) {
-    showToast('إدارة اللجنة متاحة للمخولين من لوحة القيادة فقط.', 'warning');
+  const manageButton = event.target.closest('[data-timeline-manage-committee]');
+  if (manageButton) {
+    if (typeof examCloudAccess === 'undefined' || examCloudAccess?.canManage !== true ||
+        (typeof EXAM_COMMITTEES_VIEWER_MODE !== 'undefined' && EXAM_COMMITTEES_VIEWER_MODE === true)) {
+      showToast('إدارة اللجنة متاحة للمخولين من لوحة القيادة فقط.', 'warning');
+      return;
+    }
+    document.getElementById('cmd-live-slot-modal')?.classList.add('hidden');
+    if (typeof openCommitteeModal === 'function') {
+      openCommitteeModal(manageButton.dataset.timelineManageCommittee, 'dashboard');
+    } else {
+      showToast('تعذر فتح إدارة اللجنة؛ أعد تحميل غرفة العمليات.', 'warning');
+    }
     return;
   }
+
+  const viewButton = event.target.closest('[data-timeline-open-committee]');
+  if (!viewButton || (typeof EXAM_COMMITTEES_VIEWER_MODE !== 'undefined' && EXAM_COMMITTEES_VIEWER_MODE === true)) return;
   document.getElementById('cmd-live-slot-modal')?.classList.add('hidden');
-  if (typeof openCommitteeModal === 'function') {
-    openCommitteeModal(button.dataset.timelineManageCommittee, 'dashboard');
-  } else {
-    showToast('تعذر فتح إدارة اللجنة؛ أعد تحميل غرفة العمليات.', 'warning');
+  if (typeof openExamViewerCommittee === 'function') {
+    openExamViewerCommittee(viewButton.dataset.timelineOpenCommittee);
   }
 });
 
