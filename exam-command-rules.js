@@ -530,7 +530,9 @@ function getTeacherStageIds(teacherObj) {
 }
 
 function teacherServesReleaseStage(teacherObj, stageId) {
-  if (isGrade12OnlyTeacher(teacherObj)) {
+  const hasExplicitStageScope = ['stageIds','stages','teachingStages','allowedStages','gradeIds','grades']
+    .some(field => teacherObj && Object.prototype.hasOwnProperty.call(teacherObj, field));
+  if (!hasExplicitStageScope && isGrade12OnlyTeacher(teacherObj)) {
     if (isGrade12CommitteeRecord({ stageId })) return true;
     return state.gradingReleasePolicy?.allowGrade12TeachersInCore === true;
   }
