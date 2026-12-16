@@ -283,16 +283,16 @@ function getGrade12DedicatedTeacherIds(assignments = state.assignments) {
 }
 
 function teacherCanMonitorExamStage(teacherObj, stageId) {
-  // All teachers already registered in the school directory are shared across
-  // invigilation stages. Teaching-stage metadata remains relevant to grading
-  // release only; it must not isolate monitoring staff.
-  return !!teacherObj && !!String(teacherObj.id || teacherObj.name || '').trim();
+  // Invigilation stage checkboxes are independent from Grade 12 paid-duty
+  // reservations used by correction-release planning.
+  return !!teacherObj && !!String(teacherObj.id || teacherObj.name || '').trim() &&
+    teacherStageScopeIncludes(teacherObj, stageId);
 }
 
 function getCoreDistributionTeacherRoster(teachers) {
-  // The whole school teacher directory is the single monitoring pool for 9–12.
-  // Legacy protection flags stay serialized for compatibility but no longer
-  // exclude a registered teacher from exam supervision.
+  // The school directory is the single source of monitoring candidates for 9–12.
+  // Per-teacher stage checkboxes are applied by teacherCanMonitorExamStage;
+  // legacy records without a saved scope default to all four stages.
   return Array.isArray(teachers) ? teachers.slice() : [];
 }
 
@@ -523,16 +523,13 @@ function getTeacherStageIds(teacherObj) {
       return [];
     }
   }
-  // Legacy roster records have no stage metadata. Preserve their historical
-  // participation in grades 9–11, while Grade 12 requires explicit opt-in.
-  return ['grade9','grade10','grade11'];
+  // Legacy roster records have no saved scope. Default them to every stage;
+  // once an administrator changes a checkbox, the explicit stageIds array is
+  // persisted and becomes the sole source of truth.
+  return ['grade9','grade10','grade11','grade12'];
 }
 
-function teacherServesReleaseStage(teacherObj, stageId) {
-  if (isGrade12OnlyTeacher(teacherObj)) {
-    if (isGrade12CommitteeRecord({ stageId })) return true;
-    return state.gradingReleasePolicy?.allowGrade12TeachersInCore === true;
-  }
+function teacherStageScopeIncludes(teacherObj, stageId) {
   const values = getTeacherStageIds(teacherObj);
   const stage = (state.examStages || []).find(item =>
     String(item.id) === String(stageId) || String(item.label) === String(stageId));
@@ -551,6 +548,16 @@ function teacherServesReleaseStage(teacherObj, stageId) {
     const match = normalized.match(/^(?:grade|stage|الصف)?\s*(9|10|11|12)$/i);
     return !!match && aliases.has(match[1]);
   });
+}
+
+function teacherServesReleaseStage(teacherObj, stageId) {
+  const hasExplicitStageScope = ['stageIds','stages','teachingStages','allowedStages','gradeIds','grades']
+    .some(field => teacherObj && Object.prototype.hasOwnProperty.call(teacherObj, field));
+  if (!hasExplicitStageScope && isGrade12OnlyTeacher(teacherObj)) {
+    if (isGrade12CommitteeRecord({ stageId })) return true;
+    return state.gradingReleasePolicy?.allowGrade12TeachersInCore === true;
+  }
+  return teacherStageScopeIncludes(teacherObj, stageId);
 }
 // School correction releases may be scheduled only on working days (Sunday–Thursday).
 // Offset counts complete working days strictly after the exam and before the release date.
@@ -603,39 +610,10 @@ function getSchoolWorkingDayDate(examDate, offset = 3) {
 }
 
 function getCorrectionReleasePolicy(stageId, groupId, subjectMatchKeys, scheduleSource = state.examSchedule) {
-  const stage = String(stageId || '').trim();
-  const keys = [...new Set((Array.isArray(subjectMatchKeys) ? subjectMatchKeys : [])
-    .map(value => normalizeTeacherExamSubject(value).replace(/\s+/g, ' ').trim())
-    .filter(Boolean))];
-  const noRelease = (reason) => ({ mode: 'fixed-none', reason });
-  if (groupId === 'activities-arts') return noRelease('الفنون التشكيلية لا تُفرّغ للتصحيح');
-  if (groupId === 'activities-it') return noRelease('تقنية المعلومات لا تُفرّغ للتصحيح');
-  if (groupId === 'science-biology' && stage === 'grade11') {
-    return noRelease('معلمو الأحياء لا يُفرّغون للصف الحادي عشر');
-  }
-  const protectedSocialSubjects = new Set(['التاريخ', 'الجغرافيا', 'الجغرافيا الاقتصادية', 'الحضارة الإسلامية']);
-  if (groupId === 'social' && keys.some(value => protectedSocialSubjects.has(value))) {
-    return noRelease('التاريخ والجغرافيا لا يُفرّغان للتصحيح');
-  }
-  if (groupId === 'science-biology' && ['grade9', 'grade10'].includes(stage) &&
-      keys.some(value => value === 'الأحياء' || value === 'العلوم البيئية')) {
-    const chemistryExam = (Array.isArray(scheduleSource) ? scheduleSource : []).find(exam => {
-      if (String(exam?.stageId || '') !== stage) return false;
-      const chemistryKeys = [
-        ...(Array.isArray(exam?.subjKeys) ? exam.subjKeys : []),
-        exam?.subject || ''
-      ].map(value => normalizeTeacherExamSubject(value));
-      return chemistryKeys.includes('الكيمياء');
-    });
-    const chemistryDate = String(chemistryExam?.date || '').trim().replace(/-/g, '/');
-    return {
-      mode: 'fixed-release',
-      date: chemistryDate,
-      reason: chemistryDate
-        ? 'يُفرّغ معلمو الأحياء للصفين التاسع والعاشر في يوم اختبار الكيمياء للمرحلة نفسها'
-        : 'لم يُعثر على تاريخ اختبار الكيمياء لهذه المرحلة'
-    };
-  }
+  // Every subject/stage pair is a manager-controlled decision. No subject,
+  // department, or grade is hard-locked to "no release" or a fixed date.
+  // Keep the signature stable for existing callers while deliberately
+  // avoiding automatic policy overrides.
   return { mode: 'manual', reason: '' };
 }
 

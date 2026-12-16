@@ -3796,7 +3796,7 @@ test("physics, chemistry and biology cross-cover each other but never environmen
   expect(result.environmentalError).toContain("تعذر توفير مراقب");
 });
 
-test("environmental science correction release follows the same-stage chemistry date for the biology department only", async ({ page }) => {
+test("every science correction-release subject is independently configurable by the administrator", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -3829,11 +3829,13 @@ test("environmental science correction release follows the same-stage chemistry 
     const biology = row("الأحياء");
     const environmental = row("العلوم البيئية");
 
-    // Physics and Chemistry remain administrator-selected; Biology and Environmental
-    // Science are fixed to the Chemistry exam date and cannot be assigned arbitrary dates.
+    // All science subjects, including Biology and Environmental Science,
+    // must remain fully administrator-controlled with independent decisions.
     state.gradingReleaseDecisions = {
       [physics.key]: { status: "release", date: "2033/06/07" },
-      [chemistry.key]: { status: "release", date: "2033/06/08" }
+      [chemistry.key]: { status: "release", date: "2033/06/08" },
+      [biology.key]: { status: "release", date: "2033/06/09" },
+      [environmental.key]: { status: "none" }
     };
     const selectedPlan = ConstraintValidator.buildReleaseMap(records, teachers);
     const selected = selectedPlan.releaseMap;
@@ -3850,13 +3852,11 @@ test("environmental science correction release follows the same-stage chemistry 
       chemistryDecisionIsIndependent: selectedChemistry?.status === "released" && selectedChemistry.releaseDate === "2033/06/08" &&
         ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/08", selected) &&
         !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/07", selected),
-      biologyUsesChemistryExamDate: selectedBiology?.policyLocked === true && selectedBiology.status === "released" &&
-        selectedBiology.releaseDate === "2033/06/02" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/02", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/03", selected),
-      environmentalUsesChemistryExamDate: selectedEnvironmental?.policyLocked === true && selectedEnvironmental.status === "released" &&
-        selectedEnvironmental.releaseDate === "2033/06/02" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/02", selected) &&
+      biologyDecisionIsIndependent: selectedBiology?.policyLocked === false && selectedBiology.status === "released" &&
+        selectedBiology.releaseDate === "2033/06/09" &&
+        ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/09", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/02", selected),
+      environmentalCanBeSetToNoRelease: selectedEnvironmental?.policyLocked === false && selectedEnvironmental.status === "none" &&
         !ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/04", selected),
       otherDepartmentsUnaffected: !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/02", selected) &&
         !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/02", selected)
@@ -3865,8 +3865,8 @@ test("environmental science correction release follows the same-stage chemistry 
   expect(result.allRowsFound).toBe(true);
   expect(result.physicsDecisionIsIndependent).toBe(true);
   expect(result.chemistryDecisionIsIndependent).toBe(true);
-  expect(result.biologyUsesChemistryExamDate).toBe(true);
-  expect(result.environmentalUsesChemistryExamDate).toBe(true);
+  expect(result.biologyDecisionIsIndependent).toBe(true);
+  expect(result.environmentalCanBeSetToNoRelease).toBe(true);
   expect(result.otherDepartmentsUnaffected).toBe(true);
 });
 
@@ -4804,10 +4804,10 @@ test("Grade 12 paid duties raise lower core workloads without transferring their
   const teachers = [
     { id: "paid-top-omani", name: "مراقب أعلى ساعات عماني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
     { id: "paid-second-expat", name: "مراقب ثاني أعلى ساعات وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
-    { id: "paid-top-partner", name: "شريك المراقب الأول", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11"], excludedDates: [] },
-    { id: "paid-second-partner", name: "شريك المراقب الثاني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11"], excludedDates: [] },
-    { id: "paid-low-one", name: "بديل منخفض النصاب الأول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11"], excludedDates: [] },
-    { id: "paid-low-two", name: "بديل منخفض النصاب الثاني", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11"], excludedDates: [] }
+    { id: "paid-top-partner", name: "شريك المراقب الأول", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "paid-second-partner", name: "شريك المراقب الثاني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "paid-low-one", name: "بديل منخفض النصاب الأول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
+    { id: "paid-low-two", name: "بديل منخفض النصاب الثاني", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] }
   ];
   const coreRows = [];
   for (let index = 0; index < 6; index++) {
@@ -5664,6 +5664,24 @@ test("fresh distribution replaces a pinned teacher released for subject correcti
 
 test("all subject-specific teachers, including life-skills, are blocked from locked committees on their correction-release day", async ({ page }) => {
   const payload = buildEverySubjectKeyEligibilityPayload();
+  // The administrator explicitly chooses "لا تفريغ" for these five subjects;
+  // their manual pins must remain valid without any hard-coded subject policy.
+  const manualNoRelease = [
+    [5, "التاريخ", "social"],
+    [6, "الجغرافيا الاقتصادية", "social"],
+    [8, "الحضارة الإسلامية", "social"],
+    [11, "تقنية المعلومات", "activities-it"],
+    [13, "الفنون التشكيلية", "activities-arts"]
+  ];
+  for (const [index, subject, group] of manualNoRelease) {
+    const key = JSON.stringify([
+      "subject-key-stage-" + index,
+      "subject-key-exam-" + index,
+      subject,
+      group
+    ]);
+    payload.gradingReleaseDecisions[key] = { status: "none" };
+  }
   // Keep release-day committee numbers separate from the subject fixtures (1–15).
   const releaseCommitteeNumbers = [16, 17, 18, 19, 20, 21, 22, 23];
   payload.examStages.push({
@@ -5718,9 +5736,8 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   );
   const releaseAssignments = saved.assignments.filter(item => releaseCommitteeUids.includes(item.uid));
   expect(releaseAssignments).toHaveLength(8);
-  // Nine subject groups have an active release decision here. The school
-  // policy deliberately fixes IT, plastic arts and the listed social subjects
-  // to "no release"; their manual pins must therefore remain valid.
+  // Ten subject groups are explicitly released by the administrator; the
+  // five manual no-release decisions above preserve their corresponding pins.
   const releasedTeacherIds = [
     "subject-key-teacher-1", "subject-key-teacher-2",
     "subject-key-teacher-3", "subject-key-teacher-4",
@@ -6663,7 +6680,7 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
   expect(restoredSeat.validationOk).toBe(true);
 });
 
-test("all Grade 9–12 teachers share invigilation while correction-release scope stays stage-specific", async ({ page }) => {
+test("teacher stage scope controls invigilation eligibility while legacy teachers default to all four stages", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
@@ -6683,7 +6700,7 @@ test("all Grade 9–12 teachers share invigilation while correction-release scop
       stageIds: ["grade12"]
     };
     const assignedGrade12 = { id: "assigned-g12", name: "مراقب مكلف في الثاني عشر", subject: "أخصائي", directoryGroup: "specialists" };
-    const ordinary = { id: "ordinary-9-11", name: "معلم 9–11", subject: "أخصائي", directoryGroup: "specialists" };
+    const ordinary = { id: "ordinary-legacy", name: "معلم قديم بلا نطاق", subject: "أخصائي", directoryGroup: "specialists" };
 
     state.grade12DedicatedTeacherIds = [manualDedicated.id, assignedGrade12.id];
     state.assignments = [{
@@ -6701,6 +6718,11 @@ test("all Grade 9–12 teachers share invigilation while correction-release scop
     ]);
     const defaultAllowedStage = teacherServesReleaseStage(stageDedicated, "grade9");
     const monitoringStageAllowed = teacherCanMonitorExamStage(stageDedicated, "grade9");
+    const legacyAllowsAllFour = ["grade9", "grade10", "grade11", "grade12"]
+      .every(stageId => teacherCanMonitorExamStage(ordinary, stageId));
+    const paidReservationDoesNotOverrideStageCheckboxes =
+      teacherCanMonitorExamStage(manualDedicated, "grade9") &&
+      teacherCanMonitorExamStage(assignedGrade12, "grade10");
 
     state.gradingReleasePolicy.allowGrade12TeachersInCore = true;
     const sharedRoster = getCoreDistributionTeacherRoster([
@@ -6719,6 +6741,8 @@ test("all Grade 9–12 teachers share invigilation while correction-release scop
       defaultRosterIds: defaultRoster.map(item => item.id),
       defaultAllowedStage,
       monitoringStageAllowed,
+      legacyAllowsAllFour,
+      paidReservationDoesNotOverrideStageCheckboxes,
       sharedRosterIds: sharedRoster.map(item => item.id),
       sharedAllowedStage,
       assignedSameDayUnavailable,
@@ -6730,14 +6754,16 @@ test("all Grade 9–12 teachers share invigilation while correction-release scop
 
   expect(result.coreCommitteeIds).toEqual(["core-9"]);
   expect(result.defaultRosterIds).toEqual(expect.arrayContaining([
-    "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
+    "manual-g12","stage-g12","assigned-g12","ordinary-legacy"
   ]));
   expect(result.defaultAllowedStage).toBe(false);
-  expect(result.monitoringStageAllowed).toBe(true);
+  expect(result.monitoringStageAllowed).toBe(false);
+  expect(result.legacyAllowsAllFour).toBe(true);
+  expect(result.paidReservationDoesNotOverrideStageCheckboxes).toBe(true);
   expect(result.sharedRosterIds).toEqual(expect.arrayContaining([
-    "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
+    "manual-g12","stage-g12","assigned-g12","ordinary-legacy"
   ]));
-  expect(result.sharedAllowedStage).toBe(true);
+  expect(result.sharedAllowedStage).toBe(false);
   expect(result.assignedSameDayUnavailable).toBe(true);
   expect(result.assignedOtherDayAvailable).toBe(true);
   expect(result.mixedDateFormatSameDayUnavailable).toBe(true);
@@ -6772,6 +6798,7 @@ test("correction release is chosen independently for each subject and stage", as
       { id: "arabic-g12", stageId: "grade12", grade: "ثاني عشر", day: "الأربعاء", date: "2032/05/02", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
       { id: "biology-g9", stageId: "grade9", grade: "تاسع", day: "الثلاثاء", date: "2032/05/03", subject: "الأحياء", subjKeys: ["الأحياء"] },
       { id: "biology-g10", stageId: "grade10", grade: "عاشر", day: "الأربعاء", date: "2032/05/04", subject: "الأحياء", subjKeys: ["الأحياء"] },
+      { id: "environmental-g9", stageId: "grade9", grade: "تاسع", day: "الأربعاء", date: "2032/05/04", subject: "العلوم البيئية", subjKeys: ["العلوم البيئية"] },
       { id: "chemistry-g9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2032/05/02", subject: "الكيمياء", subjKeys: ["الكيمياء"] },
       { id: "chemistry-g10", stageId: "grade10", grade: "عاشر", day: "الاثنين", date: "2032/05/03", subject: "الكيمياء", subjKeys: ["الكيمياء"] },
       { id: "biology-g11", stageId: "grade11", grade: "حادي عشر", day: "الأربعاء", date: "2032/05/05", subject: "الأحياء", subjKeys: ["الأحياء"] },
@@ -6795,6 +6822,7 @@ test("correction release is chosen independently for each subject and stage", as
       committee("chemistry-g10", "grade10", "2032/05/03", "الكيمياء", ["الكيمياء"]),
       committee("biology-g9", "grade9", "2032/05/03", "الأحياء", ["الأحياء"]),
       committee("biology-g10", "grade10", "2032/05/04", "الأحياء", ["الأحياء"]),
+      committee("environmental-g9", "grade9", "2032/05/04", "العلوم البيئية", ["العلوم البيئية"]),
       committee("biology-g11", "grade11", "2032/05/05", "الأحياء", ["الأحياء"]),
       committee("geography-g11", "grade11", "2032/05/06", "الجغرافيا الاقتصادية", ["الجغرافيا الاقتصادية", "الدراسات الاجتماعية"]),
       committee("arts-g11", "grade11", "2032/05/06", "الفنون التشكيلية", ["الفنون التشكيلية"]),
@@ -6823,6 +6851,7 @@ test("correction release is chosen independently for each subject and stage", as
       );
     const biology9 = findRow("grade9", "biology-g9", "الأحياء");
     const biology10 = findRow("grade10", "biology-g10", "الأحياء");
+    const environmental9 = findRow("grade9", "environmental-g9", "العلوم البيئية");
     const arabic9Row = findRow("grade9", "arabic-g9", "اللغة العربية");
     const mathBasic = findRow("grade11", "math-g11", "الرياضيات الأساسية");
     const mathAdvanced = findRow("grade11", "math-g11", "الرياضيات المتقدمة");
@@ -6834,15 +6863,20 @@ test("correction release is chosen independently for each subject and stage", as
 
     state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date: "2032/05/11" };
     state.gradingReleaseDecisions[arabic9Row.key] = { status: "none" };
+    // The administrator now chooses the two Biology releases explicitly;
+    // the previous automatic Chemistry-date policy no longer exists.
+    state.gradingReleaseDecisions[biology9.key] = { status: "release", date: "2032/05/02" };
+    state.gradingReleaseDecisions[biology10.key] = { status: "release", date: "2032/05/03" };
     const selected = ConstraintValidator.buildReleaseMap(source, roster);
 
     const compatibility = {
       biologyGroupIsRecognized: ConstraintValidator.getGradingGroupsForExam({ subject: "الأحياء", subjKeys: ["الأحياء"] }).some(item => item.groupId === "science-biology"),
-      historyIsProtected: history?.policyLocked === true && history.status === "none",
-      geographyIsProtected: geography?.policyLocked === true && geography.status === "none",
-      artsIsProtected: arts?.policyLocked === true && arts.status === "none",
-      informationTechnologyIsProtected: it?.policyLocked === true && it.status === "none",
-      gradeElevenBiologyIsProtected: biology11?.policyLocked === true && biology11.status === "none",
+      historyIsEditable: history?.policyLocked === false && history.status === "pending",
+      geographyIsEditable: geography?.policyLocked === false && geography.status === "pending",
+      artsIsEditable: arts?.policyLocked === false && arts.status === "pending",
+      informationTechnologyIsEditable: it?.policyLocked === false && it.status === "pending",
+      gradeElevenBiologyIsEditable: biology11?.policyLocked === false && biology11.status === "pending",
+      environmentalScienceIsEditable: environmental9?.policyLocked === false && environmental9.status === "pending",
       socialStudiesHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }).some(item => item.groupId === "social"),
       scienceCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(science9a, source.find(item => item.examId === "biology-g9")),
       biologyCanInvigilateChemistry: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الكيمياء"] }),
@@ -7002,8 +7036,8 @@ test("correction release is chosen independently for each subject and stage", as
         getSchoolWorkingDayDate("2026/12/27", 3) === "2026-12-31" &&
         getSchoolWorkingDayDate("2026/12/28", 3) === "2027-01-03" &&
         !mathBasic?.recommendedReleaseDate,
-      fixedBiologyDates: biology9?.status === "released" && biology9.releaseDate === "2032/05/02" &&
-        biology10?.status === "released" && biology10.releaseDate === "2032/05/03",
+      biologyRowsRemainManual: biology9?.policyLocked === false && biology9.status === "pending" &&
+        biology10?.policyLocked === false && biology10.status === "pending",
       separateArabicStages: !!arabic9Row && [
         ["grade10", "arabic-g10"],
         ["grade11", "arabic-g11"],
@@ -7050,12 +7084,13 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.noStandbyEngine).toBe(true);
   expect(result.noUnselectedManualRelease).toBe(true);
   expect(result.workingDayOffsets).toBe(true);
-  expect(result.fixedBiologyDates).toBe(true);
-  expect(result.compatibility.historyIsProtected).toBe(true);
-  expect(result.compatibility.geographyIsProtected).toBe(true);
-  expect(result.compatibility.artsIsProtected).toBe(true);
-  expect(result.compatibility.informationTechnologyIsProtected).toBe(true);
-  expect(result.compatibility.gradeElevenBiologyIsProtected).toBe(true);
+  expect(result.biologyRowsRemainManual).toBe(true);
+  expect(result.compatibility.historyIsEditable).toBe(true);
+  expect(result.compatibility.geographyIsEditable).toBe(true);
+  expect(result.compatibility.artsIsEditable).toBe(true);
+  expect(result.compatibility.informationTechnologyIsEditable).toBe(true);
+  expect(result.compatibility.gradeElevenBiologyIsEditable).toBe(true);
+  expect(result.compatibility.environmentalScienceIsEditable).toBe(true);
   expect(result.separateArabicStages).toBe(true);
   await expect(page.locator("#nav-exam-grading-release")).toBeVisible();
   await page.locator("#nav-exam-grading-release").click();
@@ -7066,10 +7101,24 @@ test("correction release is chosen independently for each subject and stage", as
     .filter({ hasText: "الأحياء" })
     .filter({ hasText: "تاسع" })
     .first();
-  await expect(biologyNinthRow.locator("[data-edm-release-date]")).toBeDisabled();
-  await expect(biologyNinthRow.locator("[data-edm-release-save]")).toBeDisabled();
-  await expect(biologyNinthRow.locator("[data-edm-release-none]")).toBeDisabled();
-  await expect(biologyNinthRow.locator(".edm-release-status")).toContainText("يوم اختبار الكيمياء");
+  await expect(biologyNinthRow.locator("[data-edm-release-date]")).toBeEnabled();
+  await expect(biologyNinthRow.locator("[data-edm-release-save]")).toBeEnabled();
+  await expect(biologyNinthRow.locator("[data-edm-release-none]")).toBeEnabled();
+  await expect(biologyNinthRow.locator(".edm-release-status")).toContainText("تفريغ معتمد في التاريخ الذي حدده المدير");
+  for (const [subject, stage] of [
+    ["الجغرافيا الاقتصادية", "حادي عشر"],
+    ["الفنون التشكيلية", "حادي عشر"],
+    ["تقنية المعلومات", "ثاني عشر"],
+    ["العلوم البيئية", "تاسع"]
+  ]) {
+    const row = page.locator("#grading-release-control-rows tr")
+      .filter({ hasText: subject })
+      .filter({ hasText: stage })
+      .first();
+    await expect(row.locator("[data-edm-release-date]"), subject + " date must be editable").toBeEnabled();
+    await expect(row.locator("[data-edm-release-save]"), subject + " release action must be enabled").toBeEnabled();
+    await expect(row.locator("[data-edm-release-none]"), subject + " no-release action must be enabled").toBeEnabled();
+  }
 
   const mathBasicRow = page.locator("#grading-release-control-rows tr")
     .filter({ hasText: "الرياضيات الأساسية" })
@@ -7198,6 +7247,8 @@ test("Grade 12 monitor replacement accepts eligible Grade 12 staff but preserves
     const partner = teacher("g12-partner2", "زميل اللجنة");
     const alreadyPaid = teacher("g12-already-paid", "معلم كلف بالثاني عشر");
     const available = teacher("g12-available", "بديل الثاني عشر المتاح");
+    // This teacher's stage controls explicitly include the core grades as well.
+    available.stageIds = ["grade9", "grade10", "grade11", "grade12"];
     const stages = [{ id: "grade12", label: "ثاني عشر", sections: 2,
       committeeNumbers: [22, 23], sortOrder: 12 }];
     state.examStages = stages;
@@ -8675,7 +8726,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v244'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v248'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -8724,6 +8775,48 @@ test("teacher data edits before the first allocation mark the distribution dirty
     .toBeGreaterThan(savesBeforeEdit);
 });
 
+
+test("teacher stage checkboxes save automatically and remain excluded after navigation", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.teachers = {
+    omani: [{
+      id: "stage-scope-persist",
+      name: "معلم نطاق المراحل",
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      excludedDates: []
+    }],
+    expat: []
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator('[data-tab="teachers"]').click();
+
+  const ninth = page.locator('#tbody-manage-teachers [data-teacher-stage="stage-scope-persist"][data-stage-id="grade9"]');
+  const twelfth = page.locator('#tbody-manage-teachers [data-teacher-stage="stage-scope-persist"][data-stage-id="grade12"]');
+  await expect(ninth).toBeChecked();
+  await expect(twelfth).toBeChecked();
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await ninth.uncheck();
+  await expect.poll(() => page.evaluate(() => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "stage-scope-persist");
+    return teacher?.stageIds?.includes("grade9") === false &&
+      teacherCanMonitorExamStage(teacher, "grade9") === false &&
+      teacherCanMonitorExamStage(teacher, "grade12") === true;
+  })).toBe(true);
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(savesBefore);
+
+  await page.locator('[data-tab="home"]').click();
+  await page.locator('[data-tab="teachers"]').click();
+  await expect(page.locator('#tbody-manage-teachers [data-teacher-stage="stage-scope-persist"][data-stage-id="grade9"]'))
+    .not.toBeChecked();
+  await expect(page.locator('#tbody-manage-teachers [data-teacher-stage="stage-scope-persist"][data-stage-id="grade12"]'))
+    .toBeChecked();
+});
 
 test("distribution action opens date summaries and does not allocate or write state", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
@@ -8825,6 +8918,7 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
   console.log("MANUAL_MONITOR_ALLOCATION_DIAGNOSTIC " + JSON.stringify(allocationDiagnostic));
   await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
   await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
+  await expect(page.locator("#edm-committee-body")).toContainText("ساعة");
   expect(calls.filter(call => call.action === "save_state").length).toBe(savesBeforeAllocation);
   await page.locator("#edm-proposal-approve").click();
   await expect(page.locator("#modal-confirm")).toBeVisible();

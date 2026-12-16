@@ -447,7 +447,7 @@
         <div class="edm-release-heading">
           <div>
             <h2 class="text-lg font-black">تفريغ المواد للتصحيح</h2>
-            <p>كل مادة في كل مرحلة لها قرار مستقل. يحدد مدير النظام وحده «يفرغ» أو «لا تفريغ» ويختار تاريخ التفريغ يدوياً دون حد أدنى للأيام أو تقييد بأيام العمل. تطبق السياسات الثابتة تلقائياً: تفريغ الأحياء للتاسع والعاشر في يوم اختبار الكيمياء، وعدم تفريغ الأحياء للحادي عشر أو التاريخ والجغرافيا أو الفنون التشكيلية أو تقنية المعلومات. عند اعتماد التاريخ يُفرّغ معلمو المادة المعنيون بالمرحلة المحددة فقط.</p>
+            <p>كل مادة في كل مرحلة لها قرار مستقل. يحدد مدير النظام وحده «يفرغ» أو «لا تفريغ» ويختار تاريخ التفريغ يدوياً. جميع المواد والمراحل متاحة للاختيار دون استثناءات أو قرارات مفروضة مسبقاً. عند اعتماد التاريخ يُفرّغ معلمو المادة المعنيون بالمرحلة المحددة فقط.</p>
           </div>
           <span class="edm-release-admin-note">مدير النظام فقط</span>
         </div>
@@ -881,6 +881,9 @@
         </div>
 
         <div id="teacher-group-overview" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+        <p class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-900">
+          نطاق المراقبة: جميع المعلمين مؤهلون افتراضياً للصفوف 9 و10 و11 و12. أزل علامة الصف الذي لا تريد تكليف المعلم فيه؛ يُحفظ التغيير تلقائياً ويُطبّق في المعاينة والتوزيع التالي.
+        </p>
         <div id="teacher-import-status" class="hidden rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-bold text-teal-900"></div>
         <div class="flex flex-wrap items-center gap-2 bg-teal-50 border border-teal-200 p-3 rounded-2xl">
           <span class="text-xs font-extrabold text-teal-900">المحدّدون (<strong id="selected-teachers-count">0</strong>):</span>
@@ -901,6 +904,7 @@
                 <th class="p-2.5 border-b border-slate-200">اسم المعلم</th>
                 <th class="p-2.5 border-b border-slate-200 w-24">الفئة</th>
                 <th class="p-2.5 border-b border-slate-200 w-48">المادة / الوظيفة</th>
+                <th class="p-2.5 border-b border-slate-200 w-32 text-center">المراحل المسموحة</th>
                 <th class="p-2.5 border-b border-slate-200 w-28 text-center">الاستثناءات</th>
                 <th class="p-2.5 border-b border-slate-200 w-20 text-center">النصاب</th>
                 <th class="p-2.5 border-b border-slate-200 w-14 text-center">حذف</th>
@@ -1190,8 +1194,8 @@
             <thead>
               <tr>
                 <th>اللجنة</th><th>المادة / وقت الاختبار</th>
-                <th>المراقب الأول</th><th>أيام مراقبته</th>
-                <th>المراقب الثاني</th><th>أيام مراقبته</th><th>حالة اللجنة</th>
+                <th>المراقب الأول</th><th>أيام / ساعات مراقبته</th>
+                <th>المراقب الثاني</th><th>أيام / ساعات مراقبته</th><th>حالة اللجنة</th>
               </tr>
             </thead>
             <tbody id="edm-committee-body"></tbody>
@@ -1204,7 +1208,7 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261216-grade9-single-monitor-1"></script>
+<script src="./exam-command-rules.js?v=20261216-stage-scope-hours-2"></script>
 <script src="./exam-command-viewer.js?v=20261214-stage-id-normalization-1"></script>
 <script src="./exam-command-reports.js?v=20261215-floor-monitor-2"></script>
 <script src="./exam-command-allocation.js?v=20261216-fairness-yield-1"></script>
@@ -1212,10 +1216,10 @@
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
 <script src="./exam-command-dashboard.js?v=20261216-approved-grade-palette-1"></script>
 <script src="./exam-command-results-view.js?v=20261215-floor-monitor-1"></script>
-<script src="./exam-command-management-view.js?v=20261214-science-directory-2"></script>
+<script src="./exam-command-management-view.js?v=20261216-stage-scope-hours-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261215-grade12-single-duty-1"></script>
 <script src="./exam-command-cloud.js?v=20261214-responsive-boot-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261216-grade9-single-monitor-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261216-stage-scope-hours-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-print-center.js?v=20261215-floor-monitor-3"></script>
 <script>
@@ -4323,6 +4327,37 @@
         if (selCb.checked) state.selectedTeacherIds.add(selCb.dataset.selTeacher);
         else state.selectedTeacherIds.delete(selCb.dataset.selTeacher);
         document.getElementById('selected-teachers-count').textContent = state.selectedTeacherIds.size;
+        return;
+      }
+      const stageCheckbox = e.target.closest('[data-teacher-stage][data-stage-id]');
+      if (stageCheckbox) {
+        if (!requireExamManageAccess()) {
+          stageCheckbox.checked = !stageCheckbox.checked;
+          return;
+        }
+        const teacherId = String(stageCheckbox.dataset.teacherStage || '');
+        const stageId = String(stageCheckbox.dataset.stageId || '');
+        const teacher = [...state.teachers.omani, ...state.teachers.expat]
+          .find(item => String(item.id) === teacherId);
+        const validStages = ['grade9', 'grade10', 'grade11', 'grade12'];
+        if (!teacher || !validStages.includes(stageId)) {
+          stageCheckbox.checked = false;
+          showToast('تعذر تحديد المعلم أو المرحلة المطلوبة.', 'error');
+          return;
+        }
+        const currentStages = getTeacherStageIds(teacher);
+        const nextStages = new Set(currentStages);
+        if (stageCheckbox.checked) nextStages.add(stageId);
+        else nextStages.delete(stageId);
+        teacher.stageIds = validStages.filter(id => nextStages.has(id));
+        const saved = markDistributionDirty('تعديل أهلية ' + teacher.name + ' لمراقبة ' + stageCheckbox.nextElementSibling?.textContent);
+        setTeacherDirectorySaveStatus(
+          saved ? 'تم حفظ أهلية مراحل ' + teacher.name + ' محلياً وجارٍ مزامنتها سحابياً.' :
+            'تعذر حفظ أهلية مراحل ' + teacher.name + '؛ راجع حالة التخزين.',
+          saved ? 'pending' : 'bad'
+        );
+        if (saved) showToast('تم حفظ أهلية المراحل للمعلم ' + teacher.name + ' تلقائياً.', 'success');
+        renderTeachers();
         return;
       }
       const nameInput = e.target.closest('[data-row-name]');
