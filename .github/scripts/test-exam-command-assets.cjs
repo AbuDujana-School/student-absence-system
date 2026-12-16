@@ -804,8 +804,8 @@ assert.ok(officialPrintCenter.includes('function matrixModel(') &&
   'Monitor matrix must use saved assignments for all grades and independent persisted floor-monitor records, never reserve pools');
 assert.ok(officialPrintCenter.includes('function signatureModel(') &&
   officialPrintCenter.includes('getRequiredMonitorCount(x)') &&
-  officialPrintCenter.includes("'غير مطلوب'"),
-  'Daily signature report must show غير مطلوب rather than an incomplete second seat for one-monitor committees');
+  officialPrintCenter.includes("x.requiredMonitorCount === 1 ? '—'"),
+  'Daily signature report must show a dash in the unused second monitor slot for one-monitor committees');
 assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
   'Daily signature report must retain the existing print approval gate');
 assert.ok(officialPrintCenter.includes(".header-right{width:30%;font-size:9.5pt;line-height:1.3;white-space:nowrap;}") &&
