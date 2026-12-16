@@ -371,19 +371,33 @@
           '" data-date="' + esc(date) + '" data-period-id="' + esc(periodId) + '"' +
           (disabled ? ' disabled' : '') + '>إزالة</button></div>';
       }).join('');
-      // Manual-only assignment: rank eligible choices for the manager's convenience.
-      // The manager must explicitly select and save; no floor monitor is auto-assigned.
+      // Manual-only assignment: rank eligible subject specialists first, then by
+      // lower recorded workload. The manager must explicitly select and save.
+      const periodSubjects = new Set((list || [])
+        .filter(record => dayKey(record.date) === dayKey(date) &&
+          getExamPeriodId(record) === periodId &&
+          Number(record.startMin) === Number(group.startMin) &&
+          Number(record.endMin) === Number(group.endMin))
+        .flatMap(record => Array.isArray(record.subjKeys) && record.subjKeys.length
+          ? record.subjKeys : [record.subject || ''])
+        .map(normalizeTeacherExamSubject).filter(Boolean));
       const candidates = floorRoster.filter(teacher =>
         !selectedIds.has(String(teacher.id)) &&
         !floorMonitorConflict(teacher.id, date, periodId, group, list || [], groups)
       ).map(teacher => {
         const stats = (state.teacherStats || []).find(item => String(item.id) === String(teacher.id));
         const hours = Number(stats?.hours);
-        return { teacher, hours: Number.isFinite(hours) ? hours : null };
+        const subjectKeys = ConstraintValidator.getBlockedKeys(teacher.subject, teacher.directoryGroup)
+          .map(normalizeTeacherExamSubject).filter(Boolean);
+        return {
+          teacher,
+          subjectTeacher: subjectKeys.length > 0 && subjectKeys.some(key => !periodSubjects.has(key)),
+          hours: Number.isFinite(hours) ? hours : null
+        };
       }).sort((left, right) => {
-        if (left.hours === null && right.hours !== null) return 1;
-        if (left.hours !== null && right.hours === null) return -1;
-        return (left.hours === null ? 0 : left.hours - right.hours) ||
+        return Number(right.subjectTeacher) - Number(left.subjectTeacher) ||
+          (left.hours === null ? (right.hours === null ? 0 : 1) :
+            (right.hours === null ? -1 : left.hours - right.hours)) ||
           String(left.teacher.name || '').localeCompare(String(right.teacher.name || ''), 'ar');
       });
       const options = candidates.map(({ teacher, hours }) =>
