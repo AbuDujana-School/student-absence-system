@@ -463,6 +463,8 @@
       var source = teacher && (teacher.source || teacher);
       var tokens = releaseMap[date];
       if (!source || !tokens || !(tokens instanceof Set) ||
+          typeof teacherServesReleaseStage !== 'function' ||
+          !teacherServesReleaseStage(source, stage) ||
           typeof getTeacherGradingReleaseGroupId !== 'function' ||
           typeof getTeacherGradingReleaseSubjectKeys !== 'function') return false;
       var groupId = getTeacherGradingReleaseGroupId(source);
