@@ -11069,8 +11069,11 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
   expect(preview.coreCount).toBe(2);
   expect(preview.paidCount).toBe(1);
   expect(preview.diagnostics?.recipients).toHaveLength(1);
-  expect(preview.diagnostics.recipients[0].coreHours).toBe(0);
-  expect(preview.diagnostics.recipients[0].paidHours).toBe(2);
+  expect(preview.diagnostics.recipients[0].grade12Hours).toBe(2);
+  expect(preview.diagnostics.recipients[0].releasedCoreHours).toBeGreaterThan(0);
+  expect(preview.diagnostics.recipients[0].finalHours).toBeGreaterThan(0);
+  expect(preview.diagnostics.completedSwapCount).toBe(1);
+  expect(preview.diagnostics.allGrade12DutiesReplaceCoreSeats).toBe(true);
   expect(preview.untouched).toBe(true);
   expect(preview.version).toBe(0);
 
@@ -11090,54 +11093,69 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
 });
 
 
-test("Grade 12 nationality mixing remains a soft preference behind workload fairness", async ({ page }) => {
+test("Grade 12 nationality pairing remains a soft preference after a valid workload swap", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
     const teacher = (id, name, nat) => ({
       id, name, nat, subject: "أخصائي", directoryGroup: "specialists",
-      excludedDates: [], nationalityNeedsReview: false, classificationNeedsReview: false
+      stageIds: ["grade9","grade12"], excludedDates: [],
+      nationalityNeedsReview: false, classificationNeedsReview: false
     });
     const partner = teacher("soft-mix-partner", "المراقب المثبت", "عماني");
     const higherExpat = teacher("soft-mix-expat", "مرشح وافد أعلى نصاباً", "وافد");
     const lowerOmani = teacher("soft-mix-omani", "مرشح عماني أقل نصاباً", "عماني");
     state.teachers = { omani: [partner, lowerOmani], expat: [higherExpat] };
-    state.examStages = [{ id: "grade12", label: "ثاني عشر", sections: 1,
-      committeeNumbers: [22], sortOrder: 12 }];
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1,2,3], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ];
     state.examSchedule = [{
       id: "soft-mix-exam", stageId: "grade12", grade: "ثاني عشر",
       date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:00",
-      startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
-      subjKeys: ["اللغة العربية"], periodId: "1"
+      startMin: 480, endMin: 600, hours: 2, subject: "اختبار عام",
+      subjKeys: ["اختبار عام"], periodId: "1"
     }];
     state.assignments = [];
     state.floorMonitorAssignments = [];
     state.lockedCommittees = { "soft-mix-exam_c22": { inv1Id: partner.id } };
-    state.monitorCountByStageDate = {};
+    state.monitorCountByStageDate = { "grade12|2035/12/20": 2 };
     state.monitorNationalityByStageDate = {};
+    const core = [
+      { uid: "soft-core-partner", stageId: "grade9", date: "2035/12/10", hours: 2,
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+        subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: partner, inv2: null },
+      { uid: "soft-core-expat", stageId: "grade9", date: "2035/12/11", hours: 2,
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+        subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: higherExpat, inv2: null },
+      { uid: "soft-core-omani", stageId: "grade9", date: "2035/12/12", hours: 2,
+        start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+        subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: lowerOmani, inv2: null }
+    ];
     const stats = [
-      { ...partner, hours: 12, daysSet: new Set(["2035/12/10"]), slots: [] },
-      { ...higherExpat, hours: 12, daysSet: new Set(["2035/12/11"]), slots: [] },
-      { ...lowerOmani, hours: 10, daysSet: new Set(["2035/12/12"]), slots: [] }
+      { ...partner, hours: 12, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
+      { ...higherExpat, hours: 12, daysSet: new Set(["2035/12/11"]), slots: [core[1]] },
+      { ...lowerOmani, hours: 10, daysSet: new Set(["2035/12/12"]), slots: [core[2]] }
     ];
     const plan = ExamDistributionEngine.Grade12Balancer.plan(
-      [], getActiveCommittees().filter(isGrade12CommitteeRecord),
-      [partner, higherExpat, lowerOmani], {}, stats
+      core, getActiveCommittees().filter(isGrade12CommitteeRecord),
+      [partner,higherExpat,lowerOmani], {}, stats
     );
     return {
       ok: plan.ok,
       inv1: plan.committees[0]?.inv1?.id,
       inv2: plan.committees[0]?.inv2?.id,
-      recipient: plan.diagnostics.recipients.find(item => item.id !== partner.id)
+      recipients: plan.diagnostics.recipients.map(item => item.id),
+      swaps: plan.diagnostics.completedSwapCount
     };
   });
   expect(result.ok).toBe(true);
   expect(result.inv1).toBe("soft-mix-partner");
-  expect(result.inv2).toBe("soft-mix-omani");
-  expect(result.recipient).toMatchObject({
-    id: "soft-mix-omani", coreHours: 10, paidHours: 2, projectedHours: 12
-  });
+  expect(result.inv2).toBe("soft-mix-expat");
+  expect(new Set(result.recipients).size).toBe(2);
+  expect(result.swaps).toBe(2);
 });
+
 
 
 test("independent floor-monitor manager groups shared subjects and Grade 11 class subjects without touching committee assignments", async ({ page }) => {
