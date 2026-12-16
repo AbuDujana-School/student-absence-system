@@ -561,7 +561,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixGrade12SecondPeriod: matrixModel.duties.get("id:official-print-12-second|2026/12/20")?.assignments.some(item => item.stageId === "grade12" && item.periodMark === "x2") === true,
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
       matrixHasSecondPeriod: matrix.includes("x<sub>2</sub>"),
-      matrixIncludesGrade12Committee: matrix.includes("لجنة 31"),
+      matrixIncludesGrade12Committee: matrix.includes('<small class="om-duty-committee om-vertical-pair"><span class="om-vertical-label">لجنة</span><span class="om-vertical-label">31</span></small>'),
       matrixOmitsSubjectNames: !matrix.includes("الرياضيات المتقدمة") &&
         !matrix.includes("الرياضيات الأساسية") && !matrix.includes("المهارات الحياتية") &&
         !matrix.includes("اللغة الإنجليزية"),
