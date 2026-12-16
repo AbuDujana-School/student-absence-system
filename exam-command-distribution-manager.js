@@ -372,11 +372,15 @@
       const selectedIds = new Set(selected.map(item => String(item.teacherId)));
       const selectedHtml = selected.map(item => {
         const teacher = floorRoster.find(record => String(record.id) === String(item.teacherId));
-        const conflict = floorMonitorConflict(item.teacherId, date, periodId, group, list || [], groups);
-        return '<div class="edm-floor-monitor-chip"><span><strong>' + esc(teacher?.name || 'معلم غير موجود في الدليل') +
-          '</strong>' + (conflict ? '<small class="edm-floor-monitor-warning">' + esc(conflict) + '</small>' : '') +
-          '</span><button type="button" data-edm-floor-monitor-remove="' + esc(item.teacherId) +
-          '" data-date="' + esc(date) + '" data-period-id="' + esc(periodId) + '"' +
+        const conflict = item.displayName ? '' : floorMonitorConflict(item.teacherId, date, periodId, group, list || [], groups);
+        const displayName = String(item.displayName || teacher?.name || 'معلم غير موجود في الدليل');
+        return '<div class="edm-floor-monitor-chip"><span><strong>' + esc(displayName) +
+          '</strong>' + (item.displayName ? '<small>اسم للطباعة فقط — ليس ضمن دليل المعلمين</small>' :
+            (conflict ? '<small class="edm-floor-monitor-warning">' + esc(conflict) + '</small>' : '')) +
+          '</span><button type="button" ' + (item.displayName
+            ? 'data-edm-floor-monitor-remove-name="' + esc(item.displayName) + '"'
+            : 'data-edm-floor-monitor-remove="' + esc(item.teacherId) + '"') +
+          ' data-date="' + esc(date) + '" data-period-id="' + esc(periodId) + '"' +
           (disabled ? ' disabled' : '') + '>إزالة</button></div>';
       }).join('');
       // Manual-only assignment: rank eligible subject specialists first, then by
@@ -399,7 +403,7 @@
           .map(normalizeTeacherExamSubject).filter(Boolean);
         return {
           teacher,
-          subjectTeacher: subjectKeys.length > 0 && subjectKeys.some(key => !periodSubjects.has(key)),
+          subjectTeacher: subjectKeys.length > 0 && subjectKeys.some(key => periodSubjects.has(key)),
           hours: Number.isFinite(hours) ? hours : null
         };
       }).sort((left, right) => {
@@ -417,13 +421,69 @@
         '<div class="edm-floor-monitor-period-head"><strong>' + esc(group.label || 'الفترة') +
         '</strong><span>' + selected.length + ' مراقب دور</span></div>' +
         (selectedHtml || '<p class="edm-policy-hint">لم يُكلّف مراقب دور لهذه الفترة.</p>') +
-        '<label class="edm-floor-monitor-add"><span>اختيار مراقب الدور يدوياً من دليل معلمي المدرسة</span>' +
+        '<label class="edm-floor-monitor-add"><span>اختيار مراقب الدور من دليل معلمي المدرسة — تظهر التخصصات المطابقة أولاً ثم الأقل نصاباً</span>' +
         '<select data-edm-floor-monitor-add="true" data-date="' + esc(date) +
         '" data-period-id="' + esc(periodId) + '"' + (disabled || !options ? ' disabled' : '') + '>' +
-        '<option value="">' + (options ? 'اختر المعلم المتاح يدوياً' : 'لا يوجد معلم متاح لهذه الفترة') + '</option>' +
-        options + '</select></label></article>';
+        '<option value="">' + (options ? 'اختر المعلم المتاح' : 'لا يوجد معلم متاح لهذه الفترة') + '</option>' +
+        options + '</select></label>' +
+        '<div class="edm-floor-monitor-add edm-floor-monitor-manual"><label><span>إضافة اسم للطباعة فقط (ليس في دليل المعلمين)</span>' +
+        '<input type="text" maxlength="160" data-edm-floor-monitor-name data-date="' + esc(date) +
+        '" data-period-id="' + esc(periodId) + '" placeholder="اكتب اسم المراقب الخارجي"' +
+        (disabled ? ' disabled' : '') + '></label><button type="button" data-edm-floor-monitor-add-name data-date="' +
+        esc(date) + '" data-period-id="' + esc(periodId) + '"' + (disabled ? ' disabled' : '') +
+        '>إضافة إلى الكشف</button></div></article>';
     }).join('') +
       '<p class="edm-policy-hint">تعيين مراقب الدور اختياري ويعتمده المدير يدوياً فقط. يُستبعد معلمو مادة الاختبار من الفترة نفسها، وتُرتب بقية الأسماء تصاعدياً حسب ساعات المراقبة الفعلية المسجلة. لا يعيّن النظام أحداً تلقائياً ولا يحتسب مراقب الدور ضمن مقاعد اللجان. يُمنع جمعه مع أي تكليف مراقبة آخر للمعلم في التاريخ نفسه مهما اختلفت الفترة.</p>';
+  }
+
+  async function saveManualFloorMonitorName(date, periodId, rawName, remove = false) {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
+      showToast('إضافة اسم مراقب دور للطباعة متاحة لمدير النظام العام فقط.', 'warning');
+      return false;
+    }
+    const name = String(rawName || '').trim().replace(/\\s+/g, ' ');
+    if (!name || name.length > 160) {
+      showToast('أدخل اسماً صحيحاً لا يتجاوز 160 حرفاً.', 'warning');
+      return false;
+    }
+    const keyDate = dayKey(date);
+    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const exists = existing.some(item => dayKey(item.date) === keyDate &&
+      String(item.periodId || '') === String(periodId || '') &&
+      String(item.displayName || '').trim() === name);
+    if (remove && !exists) return false;
+    if (!remove && exists) {
+      showToast('هذا الاسم موجود بالفعل في سجل مراقبي الدور لهذه الفترة.', 'info');
+      return false;
+    }
+    const snapshot = captureDutyEditSnapshot();
+    state.floorMonitorAssignments = remove
+      ? existing.filter(item => !(dayKey(item.date) === keyDate &&
+          String(item.periodId || '') === String(periodId || '') &&
+          String(item.displayName || '').trim() === name))
+      : [...existing, { date:keyDate, periodId:String(periodId || ''), teacherId:null,
+          displayName:name, manualOnly:true }];
+    logAudit(remove ? 'إزالة اسم مراقب دور للطباعة' : 'إضافة اسم مراقب دور للطباعة',
+      (remove ? 'إزالة ' : 'إضافة ') + name + ' للفترة ' + periodId + ' يوم ' + keyDate +
+      ' دون إنشاء سجل معلم في الدليل.');
+    recomputeDerivedState();
+    saving = true;
+    renderDetails(activeDate);
+    setStatus('جارٍ حفظ اسم مراقب الدور للطباعة...', 'busy');
+    try {
+      const saved = await persistDutyEditAtomically(snapshot);
+      if (saved) {
+        renderDates();
+        renderDetails(activeDate);
+        setStatus('تم حفظ اسم مراقب الدور للطباعة في النسخة السحابية.', 'good');
+        showToast(remove ? 'تمت إزالة الاسم من الكشف.' : 'تمت إضافة الاسم إلى كشف الطباعة فقط.', 'success');
+      }
+      return saved;
+    } finally {
+      saving = false;
+      renderGlobalFloorMonitorOrphans();
+      if (activeDate) renderDetails(activeDate);
+    }
   }
 
   async function saveFloorMonitorAssignment(date, periodId, teacherId, remove = false) {
@@ -1665,6 +1725,20 @@
       );
     });
     byId('edm-floor-monitor-list')?.addEventListener('click', event => {
+      const addName = event.target.closest('[data-edm-floor-monitor-add-name]');
+      if (addName && !addName.disabled) {
+        const wrap = addName.closest('.edm-floor-monitor-period');
+        const input = wrap?.querySelector('[data-edm-floor-monitor-name]');
+        saveManualFloorMonitorName(dayKey(addName.dataset.date),
+          String(addName.dataset.periodId || ''), String(input?.value || ''), false);
+        return;
+      }
+      const removeName = event.target.closest('[data-edm-floor-monitor-remove-name]');
+      if (removeName && !removeName.disabled) {
+        saveManualFloorMonitorName(dayKey(removeName.dataset.date),
+          String(removeName.dataset.periodId || ''), String(removeName.dataset.edmFloorMonitorRemoveName || ''), true);
+        return;
+      }
       const button = event.target.closest('[data-edm-floor-monitor-remove]');
       if (!button || button.disabled) return;
       saveFloorMonitorAssignment(
