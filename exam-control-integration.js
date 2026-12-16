@@ -8,6 +8,7 @@
   const API_KEY = 'sb_publishable_xHm5_31UUMAQwpegIxhOTg_iiGdFLW5';
   const HOME_CARD_ID = 'examControlDashboardCard';
   const ADMIN_CARD_ID = 'examControlAdminCard';
+  const HOME_PRINT_CARD_ID = 'examControlPrintCenterCard';
   let accessCache = null;
   let accessPromise = null;
   let permissionSyncPromise = null;
@@ -239,12 +240,35 @@
     return card;
   }
 
+  function installHomePrintCard(grid, afterCard) {
+    if (!grid) return;
+    let card = document.getElementById(HOME_PRINT_CARD_ID);
+    if (!card) {
+      card = document.createElement('button');
+      card.type = 'button';
+      card.id = HOME_PRINT_CARD_ID;
+      card.className = 'hero-card relative overflow-hidden rounded-[2.5rem] p-7 text-right text-white shadow-xl border cursor-pointer group flex flex-col justify-between min-h-[190px]';
+      card.style.cssText = 'background:linear-gradient(135deg,#12394b 0%,#075985 55%,#0f766e 100%);border-color:rgba(125,211,252,.45);font-family:"IBM Plex Sans Arabic",Arial,sans-serif';
+      card.innerHTML = '<span class="flex items-center justify-between gap-3"><span class="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/20 text-2xl" style="background:rgba(255,255,255,.14)"><i class="fa-solid fa-print"></i></span><span class="rounded-xl border border-white/20 px-3 py-2 text-sm font-bold" style="background:rgba(255,255,255,.10)">الاختبارات النهائية</span></span>' +
+        '<span class="mt-5 block"><span class="block text-2xl font-black text-white">مركز الطباعة</span><span class="mt-1 block text-sm font-semibold" style="color:#e1f2f3">معاينة وطباعة الكشوف الرسمية</span></span>' +
+        '<span class="mt-4 flex items-center justify-between border-t border-white/15 pt-3 text-sm font-bold" style="color:#e1f5ef"><span>فتح مركز الطباعة</span><i class="fa-solid fa-arrow-left"></i></span>';
+      card.addEventListener('click', () => openExamControl('viewer', true));
+    }
+    if (!grid.contains(card)) {
+      if (afterCard && afterCard.parentElement === grid) afterCard.insertAdjacentElement('afterend', card);
+      else grid.appendChild(card);
+    }
+  }
+
   function installHomeCard() {
     const dashboard = document.getElementById('dashboardSelectionView');
     if (!dashboard) return;
     const existingCards = [...document.querySelectorAll('[id="' + HOME_CARD_ID + '"]')];
     if (existingCards.length > 1) existingCards.slice(1).forEach(card => card.remove());
-    if (existingCards.length === 1 && dashboard.contains(existingCards[0])) return;
+    if (existingCards.length === 1 && dashboard.contains(existingCards[0])) {
+      installHomePrintCard(existingCards[0].parentElement, existingCards[0]);
+      return;
+    }
     existingCards.forEach(card => card.remove());
     const grid = dashboard.querySelector('.grid.grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-3') || dashboard.querySelector('.grid');
     if (!grid) return;
@@ -256,6 +280,7 @@
     const substitutionCard = document.getElementById('substitutionDashboardCard');
     if (substitutionCard && substitutionCard.parentElement === grid) substitutionCard.insertAdjacentElement('afterend', card);
     else grid.appendChild(card);
+    installHomePrintCard(grid, card);
   }
 
   function adminPanelIsOpen(id) {
@@ -367,6 +392,8 @@
         const dashboard = document.getElementById('dashboardSelectionView');
         if (dashboard && !dashboard.classList.contains('hidden')) {
           document.getElementById(HOME_CARD_ID)?.remove();
+        document.getElementById(HOME_PRINT_CARD_ID)?.remove();
+          document.getElementById(HOME_PRINT_CARD_ID)?.remove();
         }
       }
     } catch (error) {
