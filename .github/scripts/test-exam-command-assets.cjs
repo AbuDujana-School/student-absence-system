@@ -72,7 +72,7 @@ assert.ok(distributionManager.includes('getRequiredMonitorCount({ stageId, date 
 const seatPolicySource = rules.match(/function getRequiredMonitorCount\(committee\) \{[\s\S]*?\n\}/);
 assert.ok(seatPolicySource, 'The shared seat-count policy function must remain available');
 const seatPolicySandbox = {
-  state: { monitorCountByStageDate: {} },
+  state: { monitorCountByStageDate: {}, monitorNationalityByStageDate: {} },
   getMonitorSeatPolicyKey(stageId, date) { return String(stageId || '') + '|' + String(date || ''); }
 };
 vm.runInNewContext(seatPolicySource[0] + '\nthis.getRequiredMonitorCount = getRequiredMonitorCount;', seatPolicySandbox);
@@ -80,13 +80,16 @@ assert.equal(seatPolicySandbox.getRequiredMonitorCount({ stageId: 'grade9', date
   'Grade 9 must allocate one seat by default when no per-date override is saved');
 assert.equal(seatPolicySandbox.getRequiredMonitorCount({ stageId: 'grade10', date: '2026/12/24' }), 2,
   'Grade 10 must retain the two-seat default');
-const nationalityPolicySource = rules.match(/function getRequiredMonitorNationality\\(committee\\) \\{[\\s\\S]*?\\n\\}/);
+const nationalityPolicySource = rules.match(/function getRequiredMonitorNationality\(committee\) \{[\s\S]*?\n\}/);
 assert.ok(nationalityPolicySource, 'The shared one-monitor nationality policy must remain available');
-vm.runInNewContext(nationalityPolicySource[0] + '\\nthis.getRequiredMonitorNationality = getRequiredMonitorNationality;', seatPolicySandbox);
+vm.runInNewContext(nationalityPolicySource[0] + '\nthis.getRequiredMonitorNationality = getRequiredMonitorNationality;', seatPolicySandbox);
 assert.equal(seatPolicySandbox.getRequiredMonitorNationality({ stageId: 'grade9', date: '2026/12/24' }), 'عماني',
   'Grade 9 must default its single monitor to Omani');
 assert.equal(seatPolicySandbox.getRequiredMonitorNationality({ stageId: 'grade10', date: '2026/12/24' }), '',
   'Other stages must not inherit Grade 9 nationality defaults');
+seatPolicySandbox.state.monitorNationalityByStageDate['grade9|2026/12/24'] = 'وافد';
+assert.equal(seatPolicySandbox.getRequiredMonitorNationality({ stageId: 'grade9', date: '2026/12/24' }), 'وافد',
+  'An explicit per-date nationality override must remain authoritative');
 seatPolicySandbox.state.monitorCountByStageDate['grade9|2026/12/24'] = 2;
 assert.equal(seatPolicySandbox.getRequiredMonitorCount({ stageId: 'grade9', date: '2026/12/24' }), 2,
   'An explicit per-date two-monitor override must remain supported');
