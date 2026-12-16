@@ -10465,4 +10465,9 @@ test("independent floor monitor manager groups unified subjects, ranks subject t
   expect(saved).toContainEqual({
     date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه", teacherId:"floor-eng-low"
   });
+  const printed = await page.evaluate(() => ExamOfficialPrintCenter.signatureModel(
+    "2026/12/20", "core", "1"
+  ).floorMonitors);
+  expect(printed.some(item => item.name === "معلم إنجليزي أقل نصاباً" &&
+    item.periodLabel.includes("اللغة الإنجليزية"))).toBe(true);
 });
