@@ -957,6 +957,7 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('white-space:nowrap') &&
   officialPrintCenter.includes('om-correction-label') &&
   officialPrintCenter.includes('om-duty-committee') &&
+  officialPrintCenter.includes('om-vertical-pair') &&
   officialPrintCenter.includes('calendarDateSpan(scheduledDates)') &&
   officialPrintCenter.includes('di+=6') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
