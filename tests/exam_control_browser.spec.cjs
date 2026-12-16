@@ -6667,6 +6667,50 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
   expect(restoredSeat.validationOk).toBe(true);
 });
 
+test("Grade 9 Omani policy leaves a refill vacancy rather than keeping two expatriates", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await runDistributionThroughManager(page);
+
+  await page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    committee.inv1 = { ...state.teachers.expat[0] };
+    committee.inv2 = { ...state.teachers.expat[1] };
+    recomputeDerivedState();
+  });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+  const seatPolicy = page.locator('#edm-seat-policy-list select[data-edm-seat-count][data-edm-stage-id="grade9"]');
+  await expect(seatPolicy).toHaveValue("2");
+  await seatPolicy.selectOption("1");
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+
+  await expect.poll(() => page.evaluate(() => {
+    const committee = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    return {
+      count: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/20" }),
+      nationality: getRequiredMonitorNationality({ stageId: "grade9", date: "2026/12/20" }),
+      inv1: committee?.inv1?.id || null,
+      inv2: committee?.inv2?.id || null,
+      dirty: state.distributionDirty,
+      violations: state.lastValidation?.violations || []
+    };
+  }), { timeout: 15000 }).toMatchObject({
+    count: 1,
+    nationality: "عماني",
+    inv1: null,
+    inv2: null,
+    dirty: true
+  });
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.monitorNationalityByStageDate?.["grade9|2026/12/20"] === "عماني"
+  ), { timeout: 15000 }).toBe(true);
+});
+
 test("all Grade 9–12 teachers share invigilation while correction-release scope stays stage-specific", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
