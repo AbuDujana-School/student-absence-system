@@ -10948,7 +10948,7 @@ test("Grade 12 is distributed last through one-for-one core committee swaps with
     state.teachers = { omani: [ahmed, mustafa, lowReserve], expat: [salem] };
     state.examStages = [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1,2,3], sortOrder: 9 },
-      { id: "grade12", label: "ثاني عشر", sections: 2, committeeNumbers: [22,23], sortOrder: 12 }
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
     ];
     state.examSchedule = [
       { id: "swap-paid-one", stageId: "grade12", grade: "ثاني عشر", date: "2035/12/20",
