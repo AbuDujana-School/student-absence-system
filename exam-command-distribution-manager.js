@@ -1892,7 +1892,7 @@
       dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
       floorSubjectKey(item.subjectKey || '') === keySubject
     ));
-    const releaseMap = state.coreReleaseMap || state.releaseMap || {};
+    const releaseMap = activeProposal()?.releaseMap || state.releaseMap || state.coreReleaseMap || {};
     const currentStats = getIndependentFloorMonitorContext().teachers;
     const highestHours = currentStats.reduce((max, item) => Number.isFinite(Number(item.hours)) ? Math.max(max, Number(item.hours)) : max, 0);
     for (let index = 0; index < selected.length; index++) {
@@ -1962,7 +1962,7 @@
     const assignedElsewhere = new Set(existing.filter(item => dayKey(item.date) === keyDate &&
       !(String(item.periodId || '') === keyPeriod && floorSubjectKey(item.subjectKey || '') === keySubject))
       .map(item => String(item.teacherId || '')));
-    const releaseMap = state.coreReleaseMap || state.releaseMap || {};
+    const releaseMap = activeProposal()?.releaseMap || state.releaseMap || state.coreReleaseMap || {};
     const highestHours = context.teachers.reduce((max, item) => Number.isFinite(Number(item.hours)) ? Math.max(max, Number(item.hours)) : max, 0);
     const available = context.teachers.filter(teacher => {
       const source = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
