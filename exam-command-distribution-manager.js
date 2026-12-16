@@ -535,7 +535,12 @@
         }
         item.inv2 = null;
         const previousLock = state.lockedCommittees?.[item.uid] || {};
-        const firstId = item.inv1?.externalManual === true ? null : (item.inv1?.id || previousLock.inv1Id || null);
+        // A policy edit must never promote an automatic assignment into a
+        // manual pin. Preserve only an already-pinned teacher that remains in
+        // the retained seat; otherwise let the next fresh allocation choose.
+        const retainedId = item.inv1?.externalManual === true ? null : String(item.inv1?.id || '');
+        const firstId = retainedId && [previousLock.inv1Id, previousLock.inv2Id]
+          .some(id => String(id || '') === retainedId) ? retainedId : null;
         if (firstId) state.lockedCommittees[item.uid] = { inv1Id: firstId, inv2Id: null };
         else delete state.lockedCommittees[item.uid];
       });
@@ -777,7 +782,12 @@
         item.inv1 = retained ? { ...retained } : null;
         item.inv2 = null;
         const previousLock = state.lockedCommittees?.[item.uid] || {};
-        const firstId = item.inv1?.externalManual === true ? null : (item.inv1?.id || previousLock.inv1Id || null);
+        // A policy edit must never promote an automatic assignment into a
+        // manual pin. Preserve only an already-pinned teacher that remains in
+        // the retained seat; otherwise let the next fresh allocation choose.
+        const retainedId = item.inv1?.externalManual === true ? null : String(item.inv1?.id || '');
+        const firstId = retainedId && [previousLock.inv1Id, previousLock.inv2Id]
+          .some(id => String(id || '') === retainedId) ? retainedId : null;
         if (firstId) state.lockedCommittees[item.uid] = { inv1Id: firstId, inv2Id: null };
         else delete state.lockedCommittees[item.uid];
       });
