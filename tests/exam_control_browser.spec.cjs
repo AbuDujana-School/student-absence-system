@@ -23,7 +23,14 @@ const EMPTY_EXAM_PAYLOAD = {
   schemaVersion: 7,
   examSchedule: DEFAULT_EXAM_SCHEDULE,
   examStages: DEFAULT_EXAM_STAGES,
-  monitorCountByStageDate: {},
+  // Legacy two-seat fixture baseline: tests that exercise a second seat must
+  // opt into it explicitly now that Grade 9 defaults to one monitor.
+  monitorCountByStageDate: Object.fromEntries([...new Set(
+    DEFAULT_EXAM_SCHEDULE
+      .filter(exam => String(exam.stageId || '') === 'grade9')
+      .map(exam => String(exam.date || '').replace(/-/g, '/'))
+      .filter(Boolean)
+  )].map(date => ['grade9|' + date, 2])),
   floorMonitorAssignments: [],
   g11Selection: { g11_1: [15], g11_3: [16] },
   g11CommitteeSubjects: {
@@ -4645,7 +4652,10 @@ test("Grade 12 paid duties are excluded from Grades 9-11 fairness and workload r
     state.teachers = { omani: [first, third, paidOne], expat: [second, paidTwo] };
     state.grade12DedicatedTeacherIds = ["fair-paid-1", "fair-paid-2"];
     state.gradingReleasePolicy = { ...(state.gradingReleasePolicy || {}), allowGrade12TeachersInCore: false };
-    state.monitorCountByStageDate = {};
+    state.monitorCountByStageDate = {
+      "grade9|2026/12/20": 2,
+      "grade9|2026/12/21": 2
+    };
     state.floorMonitorAssignments = [];
     state.lockedCommittees = {};
     state.gradingReleaseDecisions = {};
@@ -9693,7 +9703,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
 
   expect(proposal,"Hypothetical corrected-date run must produce a proposal; status: "+status).toBeTruthy();
   expect(proposal.committees).toBe(168);
-  expect(proposal.seats).toBe(336);
+  expect(proposal.seats).toBe(288);
   expect(proposal.validation.ok).toBe(true);
   expect(proposal.nationalityPairs.oppositeAvailableWarnings).toBeGreaterThan(0);
   expect(proposal.nationalityPairs.oppositeAvailableWarnings)
@@ -9716,12 +9726,14 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   expect(grade12Saved).toHaveLength(grade12Uids.size);
   const coreSaved=savedAssignments.filter(item=>!grade12Uids.has(String(item.uid)));
   // The school snapshot also carries unassigned manual placeholders. They must
-  // remain in the saved payload, but they are not monitoring seats and must not
-  // inflate or invalidate the 168 fully assigned core committees.
+  // remain in the saved payload, but they are not monitoring seats. Grade 9
+  // now has 48 one-seat committees; Grades 10–11 retain 120 two-seat committees.
   const assignedCoreSaved=coreSaved.filter(item=>item.inv1Id&&item.inv2Id);
+  const singleSeatCoreSaved=coreSaved.filter(item=>item.inv1Id&&!item.inv2Id);
   const unassignedCoreSaved=coreSaved.filter(item=>!item.inv1Id&&!item.inv2Id);
   const partialCoreSaved=coreSaved.filter(item=>Boolean(item.inv1Id)!==Boolean(item.inv2Id));
-  expect(assignedCoreSaved).toHaveLength(168);
+  expect(assignedCoreSaved).toHaveLength(120);
+  expect(singleSeatCoreSaved).toHaveLength(48);
   expect(assignedCoreSaved.every(item=>item.inv1Id!==item.inv2Id)).toBe(true);
   expect(partialCoreSaved).toHaveLength(0);
   expect(unassignedCoreSaved.every(item=>String(item.uid||"").startsWith("manual_"))).toBe(true);
