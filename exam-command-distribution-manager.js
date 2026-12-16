@@ -1156,9 +1156,13 @@
     const metrics = proposal.metrics || {};
     const releaseRows = proposal.releasePlan?.scheduleRows || [];
     const invalidatedPins = proposal.optimizationDiagnostics?.invalidatedManualPins || [];
+    const grade12Diagnostics = proposal.grade12Diagnostics || {};
+    const grade12Recipients = grade12Diagnostics.recipients || [];
+    const grade12InvalidatedPins = grade12Diagnostics.invalidatedManualPins || [];
     const pinReasonLabels = {
       seat_no_longer_required: 'المقعد الثاني لم يعد مطلوباً وفق الإعداد الحالي',
       duplicate_within_committee: 'المعلم مثبت مرتين داخل اللجنة نفسها',
+      duplicate_grade12_manual_pin: 'المعلم مثبت في أكثر من لجنة للصف الثاني عشر',
       teacher_not_in_current_roster: 'المعلم لم يعد موجوداً في دليل المعلمين الحالي',
       ineligible_under_current_policy: 'المعلم غير مؤهل وفق جنسية اليوم أو المادة أو الاستثناءات أو التفريغ',
       same_day_duplicate_manual_pin: 'المعلم مثبت في أكثر من لجنة في اليوم نفسه'
@@ -1167,6 +1171,17 @@
       '<li>اللجنة ' + esc(pin.committeeUid || '') + ' — ' +
       (pin.role === 'inv2' ? 'المقعد الثاني' : 'المقعد الأول') + ': ' +
       esc(pinReasonLabels[pin.reason] || 'التثبيت لا يطابق القيود الحالية') + '</li>'
+    ).join('');
+    const grade12InvalidatedHtml = grade12InvalidatedPins.map(pin =>
+      '<li>لجنة الثاني عشر ' + esc(pin.committeeUid || '') + ' — ' +
+      (pin.role === 'inv2' ? 'المقعد الثاني' : 'المقعد الأول') + ': ' +
+      esc(pinReasonLabels[pin.reason] || 'التثبيت لا يطابق القيود الحالية') + '</li>'
+    ).join('');
+    const grade12RecipientsHtml = grade12Recipients.map(item =>
+      '<li><strong>' + esc(item.name || item.id) + '</strong> — النصاب الأساسي ' +
+      Number(item.coreHours || 0).toFixed(1) + ' س + مدفوع ' +
+      Number(item.paidHours || 0).toFixed(1) + ' س = ' +
+      Number(item.projectedHours || 0).toFixed(1) + ' س</li>'
     ).join('');
     const releaseHtml = releaseRows.map(row =>
       '<li><strong>' + esc(row.subjectLabel || row.groupLabel) + '</strong> — ' +
@@ -1184,9 +1199,16 @@
       ' • السلامة: ' + Number(metrics.safetyPct || 0) + '%' +
       '</p>' +
       (invalidatedPins.length
-        ? '<details class="edm-invalidated-pins"><summary>تثبيتات يدوية استُبعدت وأُعيد توزيع مقاعدها (' +
+        ? '<details class="edm-invalidated-pins"><summary>تثبيتات 9–11 استُبعدت وأُعيد توزيع مقاعدها (' +
           invalidatedPins.length + ')</summary><ul>' + invalidatedPinsHtml + '</ul></details>'
         : '') +
+      '<details><summary>موازنة الثاني عشر المدفوعة — المستوى المستهدف ' +
+      Number(grade12Diagnostics.targetCoreHours || 0).toFixed(1) + ' ساعة</summary><ul>' +
+      (grade12RecipientsHtml || '<li>لا توجد لجان مدفوعة نشطة للصف الثاني عشر.</li>') +
+      '</ul>' +
+      (grade12InvalidatedPins.length
+        ? '<p>تثبيتات الثاني عشر المستبعدة:</p><ul>' + grade12InvalidatedHtml + '</ul>'
+        : '') + '</details>' +
       '<details><summary>عرض خطة التفريغ المحسوبة من الجدول الحالي</summary><ul>' +
       (releaseHtml || '<li>لا توجد استحقاقات تفريغ حسب مواد الجدول الحالي.</li>') +
       '</ul></details>' +
