@@ -2787,7 +2787,7 @@ test("official Print Center exposes six official documents and separate Grade 12
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
   await expect(page.locator("[data-official-grade12-print]")).toBeVisible();
-  for (const kind of ["timetable", "matrix", "signature", "hours", "summary"]) {
+  for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
     await expect(page.locator("[data-official-print-kind=" + JSON.stringify(kind) + "]")).toBeVisible();
   }
   await expect(page.locator("[data-print-action]")).toHaveCount(0);
@@ -2808,7 +2808,7 @@ test("legacy general reports are removed while all six official print outputs re
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
-  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(6);
+  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary"]) {
     await expect(page.locator(`[data-official-print-kind="${kind}"]`)).toBeVisible();
   }
@@ -9090,7 +9090,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v253'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v254'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
