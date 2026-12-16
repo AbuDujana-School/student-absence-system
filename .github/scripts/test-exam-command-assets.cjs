@@ -676,9 +676,14 @@ assert.ok(assetsMatch[1].includes(printGatesScriptHref),
 assert.ok(assetsMatch[1].includes(distributionManagerScriptHref),
   'Service Worker must precache the exact versioned distribution manager URL');
 assert.ok(html.includes('id="btn-floor-monitor-manager"') &&
+  html.includes('title="مراقبو الدور"') &&
+  html.includes('aria-label="مراقبو الدور"') &&
+  html.includes('w-9 h-9') &&
   html.includes('id="modal-floor-monitor-manager"') &&
   html.includes('src="' + floorMonitorManagerScriptHref + '"'),
-  'The independent floor-monitor manager must be available from the main control header');
+  'The independent floor-monitor manager must be a compact accessible icon beside committee distribution');
+assert.match(html, /id="btn-print-menu" type="button" aria-haspopup="dialog"/,
+  'The print center button must retain valid dialog semantics');
 assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
   'Service Worker must precache the independent floor-monitor manager');
 assert.ok(floorMonitorManager.includes('getContext') &&
