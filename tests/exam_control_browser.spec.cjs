@@ -3442,7 +3442,7 @@ test("changing a teacher specialty exposes and completes an explicit cloud save"
 });
 
 
-test("science invigilation permits cross-specialty support but blocks own subject and environmental science", async ({ page }) => {
+test("science-department teachers are excluded from every science exam subject", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -3509,10 +3509,10 @@ test("science invigilation permits cross-specialty support but blocks own subjec
   expect(result.environmentalExamReleaseGroup).toEqual(["science-biology"]);
   expect(result.genericScienceReleaseGroups).toEqual(["science-physics", "science-chemistry", "science-biology"]);
   expect(result.conflictMatrix).toEqual([
-    [true, false, false, true],
-    [false, true, false, true],
-    [false, false, true, true],
-    [false, false, false, true]
+    [true, true, true, true],
+    [true, true, true, true],
+    [true, true, true, true],
+    [true, true, true, true]
   ]);
   expect(result.individual).toMatchObject({
     groupId: "activities-individual-skills",
@@ -7214,10 +7214,10 @@ test("correction release is chosen independently for each subject and stage", as
         .every(teacher => ConstraintValidator.isGradingReleaseDay(teacher, "2032/05/11", selected.releaseMap)),
       sportsAliasCountIsThree: noDecision.scheduleRows.find(row => row.examId === "sports-g11")?.teacherCount === 3,
       scienceCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(science9a, source.find(item => item.examId === "biology-g9")),
-      biologyCanInvigilateChemistry: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الكيمياء"] }),
-      biologyCanInvigilatePhysics: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الفيزياء"] }),
-      chemistryCanInvigilateBiology: !ConstraintValidator.isSubjectConflict(chemistryTeacher, { subjKeys: ["الأحياء"] }),
-      physicsCanInvigilateBiology: !ConstraintValidator.isSubjectConflict(physicsTeacher, { subjKeys: ["الأحياء"] }),
+      biologyCannotInvigilateChemistry: ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الكيمياء"] }),
+      biologyCannotInvigilatePhysics: ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الفيزياء"] }),
+      chemistryCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(chemistryTeacher, { subjKeys: ["الأحياء"] }),
+      physicsCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(physicsTeacher, { subjKeys: ["الأحياء"] }),
       chemistryCannotInvigilateChemistry: ConstraintValidator.isSubjectConflict(chemistryTeacher, { subjKeys: ["الكيمياء"] }),
       physicsCannotInvigilatePhysics: ConstraintValidator.isSubjectConflict(physicsTeacher, { subjKeys: ["الفيزياء"] }),
       scienceCanInvigilateHistory: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["التاريخ"] }),
@@ -7520,10 +7520,10 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.compatibility.biologyGroupIsRecognized).toBe(true);
   expect(result.compatibility.socialStudiesHasManualReleaseOption).toBe(true);
   expect(result.compatibility.scienceCannotInvigilateBiology).toBe(true);
-  expect(result.compatibility.biologyCanInvigilateChemistry).toBe(true);
-  expect(result.compatibility.biologyCanInvigilatePhysics).toBe(true);
-  expect(result.compatibility.chemistryCanInvigilateBiology).toBe(true);
-  expect(result.compatibility.physicsCanInvigilateBiology).toBe(true);
+  expect(result.compatibility.biologyCannotInvigilateChemistry).toBe(true);
+  expect(result.compatibility.biologyCannotInvigilatePhysics).toBe(true);
+  expect(result.compatibility.chemistryCannotInvigilateBiology).toBe(true);
+  expect(result.compatibility.physicsCannotInvigilateBiology).toBe(true);
   expect(result.compatibility.chemistryCannotInvigilateChemistry).toBe(true);
   expect(result.compatibility.physicsCannotInvigilatePhysics).toBe(true);
   expect(result.compatibility.scienceCanInvigilateHistory).toBe(true);
@@ -7539,12 +7539,12 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.mixedPool.ok).toBe(true);
   expect(result.mixedPool.assignedAcrossDepartments).toBe(true);
   expect(result.mixedPool.subjectTeacherExcluded).toBe(true);
-  expect(result.crossScienceCoverage.chemistryPlanOk).toBe(true);
-  expect(result.crossScienceCoverage.biologyTeacherCanCoverChemistry).toBe(true);
-  expect(result.crossScienceCoverage.physicsTeacherCanCoverChemistry).toBe(true);
-  expect(result.crossScienceCoverage.biologyPlanOk).toBe(true);
-  expect(result.crossScienceCoverage.chemistryTeacherCanCoverBiology).toBe(true);
-  expect(result.crossScienceCoverage.physicsTeacherCanCoverBiology).toBe(true);
+  expect(result.crossScienceCoverage.chemistryPlanOk).toBe(false);
+  expect(result.crossScienceCoverage.biologyTeacherCanCoverChemistry).toBe(false);
+  expect(result.crossScienceCoverage.physicsTeacherCanCoverChemistry).toBe(false);
+  expect(result.crossScienceCoverage.biologyPlanOk).toBe(false);
+  expect(result.crossScienceCoverage.chemistryTeacherCanCoverBiology).toBe(false);
+  expect(result.crossScienceCoverage.physicsTeacherCanCoverBiology).toBe(false);
   expect(result.crossScienceCoverage.ownSubjectStillExcluded).toBe(true);
 });
 
