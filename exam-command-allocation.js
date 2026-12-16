@@ -100,6 +100,40 @@ const AllocationEngine = {
           : `تعذر احترام التثبيت اليدوي للجنة ${invalidPinnedCommittee.committeeLabel}: أحد المراقبين المثبتين غير موجود في قائمة المعلمين.`
       };
     }
+
+    // Manual locks are immutable during optimization, but they must still obey
+    // the school-wide one-duty-per-day invariant. Reject conflicting locks before
+    // seeding the allocator so no later pass can inherit an impossible baseline.
+    const lockedTeacherByDate = new Map();
+    for (const committee of committees) {
+      const lock = state.lockedCommittees[committee.uid];
+      if (!lock) continue;
+      const lockedSlots = [
+        ['inv1', lock.inv1Id],
+        ['inv2', getRequiredMonitorCount(committee) === 2 ? lock.inv2Id : null]
+      ];
+      for (const [role, teacherId] of lockedSlots) {
+        if (!teacherId) continue;
+        const key = String(teacherId) + '|' + String(committee.date || '');
+        const previous = lockedTeacherByDate.get(key);
+        if (previous) {
+          const teacher = tById[teacherId];
+          return {
+            ok: false,
+            error: `تعارض تثبيت يدوي: المعلم ${teacher?.name || teacherId} مثبت في أكثر من لجنة يوم ${committee.date}. أزل أحد التثبيتين قبل إعادة التوزيع.`,
+            diagnostics: {
+              type: 'locked-same-day-duty',
+              teacherId: String(teacherId),
+              date: String(committee.date || ''),
+              committees: [previous, { uid: committee.uid, committeeNum: committee.committeeNum, role }]
+            }
+          };
+        }
+        lockedTeacherByDate.set(key, {
+          uid: committee.uid, committeeNum: committee.committeeNum, role
+        });
+      }
+    }
     committees.forEach(committee => {
       const lock = state.lockedCommittees[committee.uid];
       if (lock?.inv1Id) assignSlot(tById[lock.inv1Id], committee, 1);
