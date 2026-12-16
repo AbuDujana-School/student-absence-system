@@ -74,14 +74,15 @@ const AllocationEngine = {
       tm.slots.push(c);
     }
 
-    // Manual committee locks are the only allocation pinning mechanism.
-    // Schedule date changes keep their stable committee IDs; they do not freeze dates.
-    const isMonitorSeatPinned = (committee, role) => {
-      const lock = state.lockedCommittees[committee.uid];
-      if (!lock) return false;
-      const pinnedId = role === 'inv1' ? lock.inv1Id : lock.inv2Id;
-      return !!pinnedId && committee[role]?.id === pinnedId;
-    };
+    // Only pins accepted by the current eligibility pass may protect a seat
+    // from fairness swaps. A stale raw lock must not become active merely because
+    // the allocator independently selected the same teacher ID.
+    const acceptedMonitorSeatPins = new Set();
+    const monitorSeatPinKey = (committee, role, id) =>
+      JSON.stringify([String(committee.uid), role, String(id)]);
+    const isMonitorSeatPinned = (committee, role) =>
+      !!committee[role]?.id &&
+      acceptedMonitorSeatPins.has(monitorSeatPinKey(committee, role, committee[role].id));
     const tById = Object.fromEntries(allTeachers.map(t => [t.id, t]));
     const unlocked = committees.filter(c => !c.inv1 || (getRequiredMonitorCount(c) === 2 && !c.inv2));
     if (sortMode === 'hours_desc') {
@@ -151,6 +152,7 @@ const AllocationEngine = {
     lockCandidates.forEach(({ committee, role, teacher, key }) => {
       if (conflictingLockKeys.has(key)) return;
       assignSlot(teacher, committee, role === 'inv1' ? 1 : 2);
+      acceptedMonitorSeatPins.add(monitorSeatPinKey(committee, role, teacher.id));
     });
     // Schedule the most constrained committees first. In particular, do not
     // consume ordinary staff on flexible committees before scarce subjects have
