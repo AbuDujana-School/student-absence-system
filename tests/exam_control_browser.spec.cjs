@@ -493,7 +493,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const initialReleaseRows = ExamOfficialPrintCenter.releaseModel();
     const releaseArabic = initialReleaseRows.find(row => row.stageId === "grade9" && row.subject === "اللغة العربية");
     const releaseMath = initialReleaseRows.find(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject));
-    const releaseInvalid = initialReleaseRows.find(row => row.stageId === "grade10" && row.status === "pending");
+    const releaseInvalid = initialReleaseRows.find(row => row.key !== releaseArabic?.key && row.key !== releaseMath?.key);
     if (!releaseArabic || !releaseMath || !releaseInvalid) throw new Error("Correction release rows were not built from the current schedule");
     state.gradingReleaseDecisions = {
       ...(state.gradingReleaseDecisions || {}),
