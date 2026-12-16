@@ -576,7 +576,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursPaidGrade12CoreMinutes: hoursCombined.roster.find(teacher => teacher.id === "official-print-12-only")?.coreMinutes,
       hoursPaidGrade12Minutes: hoursCombined.roster.find(teacher => teacher.id === "official-print-12-only")?.grade12Minutes,
       hoursPaidGrade12EquivalentMinutes: hoursCombined.roster.find(teacher => teacher.id === "official-print-12-only")?.equivalentMinutes,
-      hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2026/12/20")?.totalMinutes,
+      hoursGrade12DedicatedTotal: hoursGrade12.duties.get("id:official-print-12-only|2026/12/27")?.totalMinutes,
       hoursGrade12RosterCount: hoursGrade12.roster.length,
       hoursRosterCount: hoursCore.roster.length,
       hoursRosterIncludesGrade12Teacher: hoursCore.roster.some(teacher => teacher.id === "official-print-12-only"),
