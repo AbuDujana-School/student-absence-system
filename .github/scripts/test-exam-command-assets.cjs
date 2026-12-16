@@ -69,6 +69,24 @@ assert.match(rules, /return stageId === 'grade9' \|\| stageId === 'تاسع' \? 
   'Grade 9 must default to one monitor while other stages retain two unless an explicit date policy overrides it');
 assert.ok(distributionManager.includes('getRequiredMonitorCount({ stageId, date })'),
   'Per-date and pre-distribution controls must use the same effective seat-count policy');
+const seatPolicySource = rules.match(/function getRequiredMonitorCount\(committee\) \{[\s\S]*?\n\}/);
+assert.ok(seatPolicySource, 'The shared seat-count policy function must remain available');
+const seatPolicySandbox = {
+  state: { monitorCountByStageDate: {} },
+  getMonitorSeatPolicyKey(stageId, date) { return String(stageId || '') + '|' + String(date || ''); }
+};
+vm.runInNewContext(seatPolicySource[0] + '\nthis.getRequiredMonitorCount = getRequiredMonitorCount;', seatPolicySandbox);
+assert.equal(seatPolicySandbox.getRequiredMonitorCount({ stageId: 'grade9', date: '2026/12/24' }), 1,
+  'Grade 9 must allocate one seat by default when no per-date override is saved');
+assert.equal(seatPolicySandbox.getRequiredMonitorCount({ stageId: 'grade10', date: '2026/12/24' }), 2,
+  'Grade 10 must retain the two-seat default');
+seatPolicySandbox.state.monitorCountByStageDate['grade9|2026/12/24'] = 2;
+assert.equal(seatPolicySandbox.getRequiredMonitorCount({ stageId: 'grade9', date: '2026/12/24' }), 2,
+  'An explicit per-date two-monitor override must remain supported');
+assert.match(allocation, /const committees = baseCommittees\.map\(c => \(\{ \.\.\.c, inv1: null, inv2: null \}\)\)/,
+  'Every fresh allocation strategy must clear prior automatic invigilators before allocating again');
+assert.ok(html.includes('CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap)'),
+  'The proposal must allocate from fresh schedule committees and the current teacher roster');
 assert.match(rules, /const mayOptimizeRecommendations = false;/,
   'Correction-release dates must remain explicit General Admin decisions; the engine must not optimize them');
 
