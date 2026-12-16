@@ -2379,7 +2379,7 @@
               )
             );
 
-          const addCandidate = reliefChain => {
+          const addCandidateForReplacement = ({ replacement, replacementHours }, reliefChain) => {
             const projected = totalHours();
             const deltas = new Map();
             const addDelta = (id, value) => {
@@ -2388,7 +2388,6 @@
               deltas.set(key, (deltas.get(key) || 0) + value);
             };
             addDelta(recipient.id, -coreDuration + committeeDuration);
-            addDelta(0, 0);
             addDelta(replacement.id, coreDuration);
             reliefChain.forEach(edge => {
               const moved = Math.max(0, Number(edge.seat.committee.hours) || 0);
@@ -2403,7 +2402,8 @@
             const replacementIndex = teacherIndexById.get(String(replacement.id)) ?? -1;
             const recipientIndex = teacherIndexById.get(String(recipient.id)) ?? -1;
             const replacementProjectedHours = replacementIndex >= 0
-              ? projected[replacementIndex] : (hours.get(String(replacement.id)) || 0) + coreDuration;
+              ? projected[replacementIndex]
+              : replacementHours + coreDuration;
             const recipientFinalHours = recipientIndex >= 0
               ? projected[recipientIndex] : recipientProjectedHours;
             const recipientCap = Math.min(recipientHours, recipientProjectedHours);
@@ -2415,8 +2415,8 @@
             let donorEnvelopeValid = true;
             donorIds.forEach(id => {
               const index = teacherIndexById.get(id);
-              const finalHours = index === undefined ? (hours.get(id) || 0) :
-                projected[index];
+              const finalHours = index === undefined
+                ? (hours.get(id) || 0) : projected[index];
               donorCapMargin = Math.min(donorCapMargin, replacementCap - finalHours);
               if (finalHours > replacementCap + 0.001 ||
                   finalHours < baselineMinimum - 0.001) donorEnvelopeValid = false;
@@ -2450,30 +2450,26 @@
             const paidDurationDelta = committeeDuration - coreDuration;
             const spreadIncrease = projectedSpread - beforeSpread;
             const allowedPaidDurationIncrease = Math.abs(paidDurationDelta);
-            swapDiagnostics.reliefPlansEvaluated += reliefChain.length ? 1 : 0;
-            swapDiagnostics.reliefPlansPassCap += reliefChain.length ? 1 : 0;
-            swapDiagnostics.reliefPlansPassBoth += reliefChain.length ? 1 : 0;
+            if (reliefChain.length) {
+              swapDiagnostics.reliefPlansEvaluated++;
+              swapDiagnostics.reliefPlansPassCap++;
+              swapDiagnostics.reliefPlansPassBoth++;
+            }
             swapDiagnostics.acceptedCandidates++;
             swapDiagnostics.replacementCapEligibleCandidates++;
             swapDiagnostics.replacementLowerCandidates++;
             swapDiagnostics.passesSpreadAndReplacementCap++;
             swapDiagnostics.spreadEligibleCandidates++;
             if (spreadIncrease > allowedPaidDurationIncrease + 0.001) {
-              // Spread is audited and scored globally, not used as a per-swap
-              // veto that can strand later Grade 12 seats.
               swapDiagnostics.spreadSoftAccepted++;
             }
+
             const firstEdge = reliefChain[0] || null;
             const secondEdge = reliefChain[1] || null;
             const reliefTeacherIndex = firstEdge
               ? (teacherIndexById.get(String(firstEdge.toTeacher.id)) ?? -1) : -1;
             const secondReliefTeacherIndex = secondEdge
               ? (teacherIndexById.get(String(secondEdge.toTeacher.id)) ?? -1) : -1;
-            const reliefTeacherFinalHours = reliefTeacherIndex >= 0
-              ? projected[reliefTeacherIndex] : null;
-            const secondReliefTeacherFinalHours = secondReliefTeacherIndex >= 0
-              ? projected[secondReliefTeacherIndex] : null;
-
             const audit = {
               recipientId: String(recipient.id),
               replacementId: String(replacement.id),
@@ -2496,8 +2492,10 @@
             }
 
             candidates.push({
-              recipient, seat, replacement, durationGap: Math.abs(coreDuration - committeeDuration),
-              projectedSpread, projectedVariance, recipientHours, replacementHours,
+              recipient, seat, replacement,
+              durationGap: Math.abs(coreDuration - committeeDuration),
+              projectedSpread, projectedVariance,
+              recipientHours, replacementHours,
               replacementProjectedHours, recipientProjectedHours, replacementCap,
               replacementMeanDistance: Math.abs(replacementProjectedHours - projectedMean),
               priority: recipientHours, reliefChain,
@@ -2515,42 +2513,52 @@
             item.replacementHours + coreDuration <= replacementCap + 0.001
           );
           if (directOptions.length) {
-            // Prefer a direct one-seat replacement whenever it already satisfies
-            // the protected cap; do not manufacture a relief chain unnecessarily.
-            directOptions.forEach(item => addCandidate([]));
-            return;
+            // Prefer a direct one-seat replacement whenever it satisfies the
+            // recipient cap; the candidate comparison then chooses the fairer one.
+            directOptions.forEach(item => addCandidateForReplacement(item, []));
+          } else {
+            // Search the most promising primary backfills first. The relief solver
+            // follows a bounded variable-depth path rather than stopping after
+            // a fixed number of compensation levels.
+            const chainStarts = replacementOptions.map(item => {
+              const movableSeats = (seatsByTeacherId.get(String(item.replacement.id)) || [])
+                .filter(candidateSeat =>
+                  String(candidateSeat.committee.uid) !== String(seat.committee.uid)
+                );
+              const maxMove = movableSeats.reduce((best, candidateSeat) =>
+                Math.max(best, Math.max(0, Number(candidateSeat.committee.hours) || 0)), 0);
+              const required = item.replacementHours + coreDuration - replacementCap;
+              const minProjected = item.replacementHours + coreDuration - maxMove;
+              return { ...item, maxMove, required, minProjected };
+            }).filter(item => item.maxMove > 0 &&
+              item.maxMove >= item.required - 0.001 &&
+              item.minProjected >= baselineMinimum - 0.001)
+              .sort((a, b) =>
+                Math.abs(a.minProjected - replacementCap) -
+                  Math.abs(b.minProjected - replacementCap) ||
+                a.replacementHours - b.replacementHours
+              )
+              .slice(0, 4);
+
+            chainStarts.forEach(item => {
+              const chains = findReliefChains(item.replacement, coreDuration,
+                replacementCap, recipientProjectedHours, recipient.id, seat.committee.uid);
+              chains.forEach(chain => addCandidateForReplacement(item, chain));
+            });
           }
 
-          // When no direct backfill can satisfy the cap, explore a small, sorted
-          // set of promising primary replacements. The chain solver handles
-          // arbitrary depth and returns the shortest globally safe paths.
-          const chainStarts = replacementOptions.map(item => {
-            const movableSeats = (seatsByTeacherId.get(String(item.replacement.id)) || [])
-              .filter(candidateSeat =>
-                String(candidateSeat.committee.uid) !== String(seat.committee.uid)
-              );
-            const maxMove = movableSeats.reduce((best, candidateSeat) =>
-              Math.max(best, Math.max(0, Number(candidateSeat.committee.hours) || 0)), 0);
-            const required = item.replacementHours + coreDuration - replacementCap;
-            const minProjected = item.replacementHours + coreDuration - maxMove;
-            return { ...item, movableSeats, maxMove, required, minProjected };
-          }).filter(item => item.maxMove > 0 &&
-            item.maxMove >= item.required - 0.001 &&
-            item.minProjected >= baselineMinimum - 0.001)
-            .sort((a, b) =>
-              Math.abs(a.minProjected - replacementCap) -
-                Math.abs(b.minProjected - replacementCap) ||
-              a.replacementHours - b.replacementHours
-            )
-            .slice(0, 4);
-
-          chainStarts.forEach(item => {
-            const chains = findReliefChains(item.replacement, coreDuration,
-              replacementCap, recipientProjectedHours, recipient.id, seat.committee.uid);
-            chains.forEach(chain => addCandidate(chain));
-          });
         });
 
+        const partner = committee.inv1 || committee.inv2;
+        const partnerNat = ['عماني','وافد'].includes(partner?.nat) &&
+          partner?.nationalityNeedsReview !== true ? partner.nat : null;
+        const hasOppositeRecipient = !!partnerNat && candidates.some(item =>
+          ['عماني','وافد'].includes(item.recipient.nat) &&
+          item.recipient.nat !== partnerNat &&
+          item.recipient.nationalityNeedsReview !== true);
+        candidates.forEach(item => {
+          item.mixPenalty = hasOppositeRecipient && item.recipient.nat === partnerNat ? 0.15 : 0;
+        });
         candidates.sort((a, b) =>
           b.priority - a.priority ||
           a.projectedVariance - b.projectedVariance ||
@@ -2559,6 +2567,7 @@
           a.replacementMeanDistance - b.replacementMeanDistance ||
           a.replacementProjectedHours - b.replacementProjectedHours ||
           a.reliefChain.length - b.reliefChain.length ||
+          a.mixPenalty - b.mixPenalty ||
           String(a.recipient.name || '').localeCompare(String(b.recipient.name || ''), 'ar')
         );
         if (!candidates.length) return null;
