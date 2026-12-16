@@ -570,14 +570,19 @@
       'المرحلة ' + stageId + ' يوم ' + date + ': ' + beforeCount + ' ← ' + count +
       ' مراقب لكل لجنة. ' + (released.length ? 'المقاعد الثانية التي أُزيلت: ' + released.join('، ') : ''));
     recomputeDerivedState();
-    const newlyRequiredSeatsAreMissing = state.lastValidation?.complete !== true;
+    const pendingSeatOnlyViolations = (state.lastValidation?.violations || []).length > 0 &&
+      (state.lastValidation.violations || []).every(issue =>
+        String(issue).includes('نقص المراقب الأول') ||
+        String(issue).includes('يجب أن يكون المراقب الوحيد')
+      );
+    const newlyRequiredSeatsAreMissing = state.lastValidation?.complete !== true || pendingSeatOnlyViolations;
     state.distributionDirty = wasDistributionDirty || newlyRequiredSeatsAreMissing;
     state.dirtyReason = wasDistributionDirty
       ? previousDirtyReason
       : newlyRequiredSeatsAreMissing
         ? 'تغير عدد المراقبين وأصبحت هناك مقاعد جديدة تحتاج إلى استكمال التوزيع.'
         : '';
-    if (!state.lastValidation?.ok) {
+    if (!state.lastValidation?.ok && !pendingSeatOnlyViolations) {
       restoreDutyEditSnapshot(snapshot);
       renderAll();
       setStatus('رُفض إعداد المقاعد لأن الجدول الناتج لا يجتاز التحقق.', 'bad');
