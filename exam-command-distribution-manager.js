@@ -149,7 +149,15 @@
   }
   function monitorDays(id, stats) {
     const days = stats.get(id)?.daysSet;
-    return days instanceof Set ? days.size : 0;
+    return days instanceof Set ? days.size : Array.isArray(days) ? new Set(days).size : 0;
+  }
+  function monitorHours(id, stats) {
+    const hours = Number(stats.get(id)?.hours);
+    if (!Number.isFinite(hours) || hours <= 0) return '0';
+    return hours.toFixed(1).replace(/\\.0$/, '');
+  }
+  function monitorWorkload(id, stats) {
+    return monitorDays(id, stats) + ' أيام • ' + monitorHours(id, stats) + ' ساعة';
   }
   function committeeCode(item) {
     try { return examClassCode(item.grade, item.committeeNum); }
@@ -616,8 +624,8 @@
         '<td><strong class="edm-class-code" dir="ltr"><bdi>' + esc(committeeCode(item)) +
         '</bdi></strong><small>' + esc(item.committeeLabel || '') + '</small>' + lockLabel + '</td>' +
         '<td><strong>' + esc(item.subject || '') + '</strong><small>' + esc(item.start || '') + ' – ' + esc(item.end || '') + '</small></td>' +
-        '<td>' + first + '</td><td class="edm-number">' + (item.inv1 ? monitorDays(item.inv1.id, stats) : '—') +
-        '<td>' + second + '</td><td class="edm-number">' + (item.inv2 ? monitorDays(item.inv2.id, stats) : '—') +
+        '<td>' + first + '</td><td class="edm-number">' + (item.inv1 ? monitorWorkload(item.inv1.id, stats) : '—') +
+        '<td>' + second + '</td><td class="edm-number">' + (item.inv2 ? monitorWorkload(item.inv2.id, stats) : '—') +
         '</td><td>' + pill(item, summary) + '</td></tr>';
     }).join('') || '<tr><td colspan="7" class="edm-empty">لا توجد لجان مسجلة لهذا التاريخ.</td></tr>';
   }
