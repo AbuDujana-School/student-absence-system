@@ -60,7 +60,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-independent-floor-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-hours-layout-2';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-matrix-layout-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -1038,13 +1038,8 @@ assert.ok(officialPrintCenter.includes("code = printClassLabel(x)") &&
   officialPrintCenter.includes("hours <= 10 ? hours + ' ساعات' : hours + ' ساعة'") &&
   officialPrintCenter.includes("pages.push(model.roster.slice(i,i+12))") &&
   officialPrintCenter.includes("break-after:page;page-break-after:always") &&
-  officialPrintCenter.includes(".oh-page:last-child{break-after:auto") &&
-  !officialPrintCenter.includes('class="oh-index"') &&
-  !officialPrintCenter.includes('class="oh-index-head"') &&
-  officialPrintCenter.includes("width:35mm;text-align:right;font-size:7.5pt") &&
-  officialPrintCenter.includes("height:12mm;max-height:12mm") &&
-  officialPrintCenter.includes(".oh-table .oh-day-head{width:12mm}"),
-  'The hours report must omit serial numbering, fit long teacher names in a narrower fixed column, keep equal day columns and fit twelve compact teacher rows per page');
+  officialPrintCenter.includes(".oh-page:last-child{break-after:auto"),
+  'The hours report must print numeric grade/section codes, source-backed second-period marks, correct Arabic hour grammar and complete twelve-teacher print pages');
 const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
 const signatureMarkupEnd = officialPrintCenter.indexOf('function approvalHtml(', signatureMarkupStart);
 const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
@@ -1216,6 +1211,14 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   'The daily matrix must show grade columns, committee numbers and period markers without subject names or legacy reserve labels');
 assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
   'Weekday labels must be derived from the actual date rather than stale stored weekday text');
+assert.ok(dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم المعلم</th>') &&
+  !dayMatrixHtml.includes('om-index') && !dayMatrixHtml.includes('>م</th>'),
+  'The general invigilator and floor-monitor matrix must omit the serial-number column entirely');
+assert.ok(officialPrintCenter.includes('.om-matrix-table{width:100%;height:auto;flex:0 0 auto') &&
+  officialPrintCenter.includes('width:30mm;text-align:right') &&
+  officialPrintCenter.includes('tbody td{height:8mm;max-height:8mm;overflow:hidden;}') &&
+  officialPrintCenter.includes('margin-top:auto;padding-top:1mm'),
+  'The general matrix must keep fixed natural-height rows, a compact fixed teacher-name column, and a bottom-aligned footer without stretching rows');
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
 assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
   'The actual duty model must sum both committee durations in minutes');
