@@ -955,7 +955,7 @@ assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date
   officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
   officialPrintCenter.includes('class="stage-subhead">12</th>') &&
-  !officialPrintCenter.includes('om-duty-subject'),
+  !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-duty-subject'),
   'The duty matrix must show four grade columns, stage-specific x1/x2 markers and committee numbers without subject names');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
