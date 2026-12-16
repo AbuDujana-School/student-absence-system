@@ -495,6 +495,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const matrix = ExamOfficialPrintCenter.matrixHtml();
     const grade12Signature = ExamOfficialPrintCenter.signatureModel("2026/12/20", "grade12");
     const signature = ExamOfficialPrintCenter.signatureHtml("2026/12/20");
+    const grade12SignatureHtml = ExamOfficialPrintCenter.signatureHtml("2026/12/27");
     const hoursCore = ExamOfficialPrintCenter.hoursModel("core");
     const hoursGrade12 = ExamOfficialPrintCenter.hoursModel("grade12");
     const hoursCombined = ExamOfficialPrintCenter.hoursModel("combined");
@@ -552,7 +553,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       timetableHasTimes: timetable.includes("08:00") && timetable.includes("09:30"),
       signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
       signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
-      signatureHasGrade12Separate: signature.includes("الصف الثاني عشر (مستقل)"),
+      signatureHasGrade12Separate: grade12SignatureHtml.includes("الصف الثاني عشر (مستقل)"),
       signatureHasSchool: signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(9–12)"),
       signatureHasApproval: !signature.includes("مسؤول الكنترول") && !signature.includes("رئيس لجنة الكنترول") && !signature.includes("مدير المدرسة"),
       matrixHasFirstPeriod: matrix.includes("x<sub>1</sub>"),
