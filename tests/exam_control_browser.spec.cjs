@@ -10549,12 +10549,20 @@ test("75-teacher synthetic allocation preserves core and paid Grade 12 invariant
     const active = getActiveCommittees();
     const coreSource = active.filter(item => item.stageId !== "grade12");
     const paidSource = active.filter(item => item.stageId === "grade12");
-    const core = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(coreSource, roster, {});
-    if (!core.ok) return { coreOk: false, error: core.error || "core allocation failed" };
+    // The full current-school approval test exercises the production three-strategy
+    // selection path. The 75-teacher stress test isolates one deterministic strategy
+    // so it measures maximum-roster allocation and Grade 12 balancing without
+    // multiplying the same expensive local-search workload three times.
+    const coreStartedAt = performance.now();
+    const core = await AllocationEngine.runStrategyAsync(coreSource, roster, {}, "hours_desc");
+    const coreElapsedMs = Math.round(performance.now() - coreStartedAt);
+    if (!core.ok) return { coreOk: false, error: core.error || "core allocation failed", coreElapsedMs };
 
+    const paidStartedAt = performance.now();
     const paid = ExamDistributionEngine.Grade12Balancer.plan(
       core.committees, paidSource, roster, {}, core.teacherStats
     );
+    const paidElapsedMs = Math.round(performance.now() - paidStartedAt);
     if (!paid.ok) return {
       coreOk: true, paidOk: false, error: paid.error || "Grade 12 allocation failed",
       coreMetrics: core.metrics
@@ -10600,6 +10608,7 @@ test("75-teacher synthetic allocation preserves core and paid Grade 12 invariant
     return {
       coreOk: true,
       paidOk: true,
+      timings: { coreElapsedMs, paidElapsedMs },
       validationOk: validation.ok,
       validationViolations: validation.violations || [],
       coreCommitteeCount: core.committees.length,
@@ -10638,6 +10647,7 @@ test("75-teacher synthetic allocation preserves core and paid Grade 12 invariant
     description: "Runs core 9–11 and paid Grade 12 allocation on fictional teachers only; checks complete core representation, no same-day duplicates, subject conflicts, Grade 12 paid-seat duplication, and excluded dates. No school-data writes."
   });
   console.log("[synthetic-75-allocation-invariants] " + JSON.stringify({
+    timings: result.timings,
     coreCommitteeCount: result.coreCommitteeCount,
     paidCommitteeCount: result.paidCommitteeCount,
     coreCoveredTeacherCount: result.coreCoveredTeacherCount,
@@ -11304,7 +11314,7 @@ test("Grade 12 uses a two-level compensation chain without exceeding any protect
       { ...high, hours: 10, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
       { ...replacement, hours: 9, daysSet: new Set(["2035/12/11"]), slots: [core[4]] },
       { ...relief, hours: 9, daysSet: new Set(["2035/12/10","2035/12/12"]), slots: [core[1],core[5]] },
-      { ...finalRelief, hours: 8.5, daysSet: new Set(["2035/12/10","2035/12/11"]), slots: [core[2],core[3]] }
+      { ...finalRelief, hours: 9, daysSet: new Set(["2035/12/10","2035/12/11"]), slots: [core[2],core[3]] }
     ];
     const plan = ExamDistributionEngine.Grade12Balancer.plan(
       core, getActiveCommittees().filter(isGrade12CommitteeRecord),
@@ -11339,7 +11349,7 @@ test("Grade 12 uses a two-level compensation chain without exceeding any protect
     replacementHoursBefore: 9, replacementFinalHours: 9,
     reliefTeacherFinalHours: 9,
     secondReliefTeacherId: "relief2-final",
-    secondReliefTeacherFinalHours: 10
+    secondReliefTeacherFinalHours: 10.5
   });
   const assignmentsByTeacherDate = new Set();
   for (const item of result.finalCore) {
