@@ -1835,6 +1835,7 @@
         .map(item => normalizeExamDutyDate(item.date) + '|' + String(item.teacherId || '')));
       let candidateEvaluations = 0;
       const isPolicyEligible = (teacher, committee) => {
+        candidateEvaluations++;
         if (!teacher || !teacher.id) return false;
         const id = String(teacher.id);
         const date = normalizeExamDutyDate(committee.date);
