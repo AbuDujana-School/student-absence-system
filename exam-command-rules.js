@@ -290,9 +290,9 @@ function teacherCanMonitorExamStage(teacherObj, stageId) {
 }
 
 function getCoreDistributionTeacherRoster(teachers) {
-  // The whole school teacher directory is the single monitoring pool for 9–12.
-  // Legacy protection flags stay serialized for compatibility but no longer
-  // exclude a registered teacher from exam supervision.
+  // The school directory is the single source of monitoring candidates for 9–12.
+  // Per-teacher stage checkboxes are applied by teacherCanMonitorExamStage;
+  // legacy records without a saved scope default to all four stages.
   return Array.isArray(teachers) ? teachers.slice() : [];
 }
 
