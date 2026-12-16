@@ -81,10 +81,10 @@ function openCommandTimelineSlot(slot) {
   list.innerHTML = committees.map(committee => {
     const assignment = assignments.get(committee.uid);
     const first = assignment?.inv1?.name || 'لم يعيّن';
-    const second = assignment?.inv2?.name || 'لم يعيّن';
     const requiredCount = assignment?.dashboardManualOverride?.requiredMonitorCount === 1 ||
       assignment?.dashboardManualOverride?.requiredMonitorCount === 2
       ? assignment.dashboardManualOverride.requiredMonitorCount : getRequiredMonitorCount(committee);
+    const second = requiredCount === 1 ? 'غير مطلوب' : (assignment?.inv2?.name || 'لم يعيّن');
     const complete = !!(assignment?.inv1 && (requiredCount === 1 ||
       (assignment?.inv2 && assignment.inv1.id !== assignment.inv2.id)));
     const locked = !!state.lockedCommittees?.[committee.uid];
