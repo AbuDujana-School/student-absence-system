@@ -6583,11 +6583,16 @@ test("dashboard committee override controls cover grades 9, 10, 11 and 12 withou
       stageId: grade.stageId, grade: grade.grade, date: grade.date
     }));
     const controls = grades.map(grade => {
-      openCommitteeModal("manual-grade-test-" + grade.stageId, "dashboard");
+      const uid = "manual-grade-test-" + grade.stageId;
+      openCommitteeModal(uid, "other");
+      const hiddenOutsideDashboard = document.getElementById("dashboard-committee-override-panel").classList.contains("hidden") &&
+        document.getElementById("btn-save-committee-override").disabled;
+      openCommitteeModal(uid, "dashboard");
       const count = document.getElementById("modal-comm-required-count");
       const nationality = document.getElementById("modal-comm-nationality-override");
       const result = {
         stageId: grade.stageId,
+        hiddenOutsideDashboard,
         selectedCount: count?.value || "",
         options: Array.from(count?.options || []).map(option => option.value),
         nationality: nationality?.value || ""
@@ -6601,6 +6606,7 @@ test("dashboard committee override controls cover grades 9, 10, 11 and 12 withou
   expect(result.policyCounts).toEqual([1, 2, 2, 2]);
   expect(result.controls).toHaveLength(4);
   for (const control of result.controls) {
+    expect(control.hiddenOutsideDashboard).toBe(true);
     expect(control.selectedCount).toBe("1");
     expect(control.options).toEqual(["1", "2"]);
     expect(control.nationality).toBe("ignore");
