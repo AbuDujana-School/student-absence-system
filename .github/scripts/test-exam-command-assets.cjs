@@ -1198,8 +1198,10 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
 assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('الكيمياء') &&
-  dayMatrixHtml.includes('لجنة 3') && dayMatrixHtml.includes('لجنة 4') &&
-  dayMatrixHtml.includes('مراقب الدور') && dayMatrixHtml.includes('x<sub>1</sub>') &&
+  dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">3</span>') &&
+  dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">4</span>') &&
+  dayMatrixHtml.includes('<span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span>') &&
+  dayMatrixHtml.includes('x<sub>1</sub>') &&
   dayMatrixHtml.includes('x<sub>2</sub>') && dayMatrixHtml.includes('om-assigned-cell') &&
   dayMatrixHtml.includes('class="day-head day-group" colspan="5"') &&
   dayMatrixHtml.includes('class="stage-subhead">9</th>') &&
