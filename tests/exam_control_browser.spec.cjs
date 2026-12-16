@@ -6543,6 +6543,33 @@ function buildDutySwapFixture() {
   };
 }
 
+test("every assigned committee can be managed from the dashboard timeline by an authorized manager", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const firstDate = await page.evaluate(() => [...new Set(getActiveCommittees().map(item => item.date))].sort()[0]);
+  await page.locator('#cmd-live-days [data-live-date="' + firstDate + '"]').click();
+  await page.locator("#cmd-live-lanes [data-live-slot]").first().click();
+  const manageButton = page.locator("#cmd-live-slot-list [data-timeline-manage-committee]").first();
+  await expect(manageButton).toBeVisible();
+  const uid = await manageButton.getAttribute("data-timeline-manage-committee");
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await manageButton.click();
+  await expect(page.locator("#cmd-live-slot-modal")).toBeHidden();
+  await expect(page.locator("#modal-committee")).toBeVisible();
+  await expect(page.locator("#dashboard-committee-override-panel")).not.toHaveClass(/hidden/);
+  const active = await page.evaluate(() => state.activeCommitteeUid);
+  expect(active).toBe(uid);
+  await expect(page.locator("#modal-comm-required-count")).toBeEnabled();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+});
+
 test("dashboard committee override controls cover grades 9, 10, 11 and 12 without changing allocator policy", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {};
@@ -8769,6 +8796,7 @@ test("committees viewer hosts the daily timeline, displays only scheduled dates 
   await firstSlotButton.click();
   await expect(page.locator("#cmd-live-slot-modal")).toBeVisible();
   await expect(page.locator("#cmd-live-slot-list article")).toHaveCount(expectedSlotCommitteeCount);
+  await expect(page.locator("#cmd-live-slot-list [data-timeline-manage-committee]")).toHaveCount(0);
   const detailButton = page.locator("#cmd-live-slot-list [data-timeline-open-committee]").first();
   await expect(detailButton).toBeVisible();
   await detailButton.click();
