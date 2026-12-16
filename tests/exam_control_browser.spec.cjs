@@ -7072,6 +7072,20 @@ test("correction release is chosen independently for each subject and stage", as
   await expect(biologyNinthRow.locator("[data-edm-release-save]")).toBeEnabled();
   await expect(biologyNinthRow.locator("[data-edm-release-none]")).toBeEnabled();
   await expect(biologyNinthRow.locator(".edm-release-status")).toContainText("لم يحدد المدير قرار التفريغ");
+  for (const [subject, stage] of [
+    ["الجغرافيا الاقتصادية", "حادي عشر"],
+    ["الفنون التشكيلية", "حادي عشر"],
+    ["تقنية المعلومات", "ثاني عشر"],
+    ["العلوم البيئية", "تاسع"]
+  ]) {
+    const row = page.locator("#grading-release-control-rows tr")
+      .filter({ hasText: subject })
+      .filter({ hasText: stage })
+      .first();
+    await expect(row.locator("[data-edm-release-date]"), subject + " date must be editable").toBeEnabled();
+    await expect(row.locator("[data-edm-release-save]"), subject + " release action must be enabled").toBeEnabled();
+    await expect(row.locator("[data-edm-release-none]"), subject + " no-release action must be enabled").toBeEnabled();
+  }
 
   const mathBasicRow = page.locator("#grading-release-control-rows tr")
     .filter({ hasText: "الرياضيات الأساسية" })
