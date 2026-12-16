@@ -383,8 +383,14 @@
           ' data-date="' + esc(date) + '" data-period-id="' + esc(periodId) + '"' +
           (disabled ? ' disabled' : '') + '>إزالة</button></div>';
       }).join('');
-      // Manual-only assignment: rank eligible subject specialists first, then by
-      // lower recorded workload. The manager must explicitly select and save.
+      // Manual-only assignment: prefer teachers whose subject matches an exam
+      // in this exact period, then balance by lower recorded workload.
+      // The manager must explicitly select and save; no automatic assignment occurs.
+      const periodSubjects = new Set((list || [])
+        .filter(committee => String(getExamPeriodId(committee)) === periodId)
+        .flatMap(committee => Array.isArray(committee.subjKeys) && committee.subjKeys.length
+          ? committee.subjKeys : [committee.subject || ''])
+        .map(normalizeTeacherExamSubject).filter(Boolean));
       const candidates = floorRoster.filter(teacher =>
         !selectedIds.has(String(teacher.id)) &&
         !floorMonitorConflict(teacher.id, date, periodId, group, list || [], groups)
@@ -395,10 +401,7 @@
           .map(normalizeTeacherExamSubject).filter(Boolean);
         return {
           teacher,
-          // Any classified teaching-subject teacher is preferred over a
-          // non-teaching specialist; same-subject exam conflicts and existing
-          // committee duties have already been filtered above.
-          subjectTeacher: subjectKeys.length > 0,
+          subjectTeacher: subjectKeys.some(key => periodSubjects.has(key)),
           hours: Number.isFinite(hours) ? hours : null
         };
       }).sort((left, right) => {
