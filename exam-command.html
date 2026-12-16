@@ -1607,6 +1607,45 @@
               ...(item.manualOnly === true ? { displayName:String(item.displayName || '').trim(), manualOnly:true } : {})
             }))
           : [];
+        // Safely attach a subject to legacy period-only floor duties only when
+        // the official schedule proves that the period contains exactly one
+        // distinct Grade 9–11 subject. Ambiguous multi-subject records remain
+        // untouched for administrator review; never guess their subject.
+        const normalizeFloorSubjectForMigration = value => String(value || '').normalize('NFKC')
+          .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+          .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+          .replace(/\\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
+        const subjectsByFloorPeriod = new Map();
+        (Array.isArray(parsed.examSchedule) ? parsed.examSchedule : []).forEach(exam => {
+          if (!exam || !['grade9','grade10','grade11'].includes(String(exam.stageId || ''))) return;
+          const date = String(exam.date || '').slice(0, 10).replace(/-/g, '/');
+          const period = String(getExamPeriodId(exam) || '');
+          if (!date || !period) return;
+          const subjectValues = [String(exam.subject || '').trim()];
+          if (String(exam.stageId) === 'grade11') {
+            const examId = String(exam.id || '');
+            const classes = Array.isArray(parsed.g11Selection?.[examId]) ? parsed.g11Selection[examId] : [];
+            classes.forEach(classNo => {
+              const setting = parsed.g11ClassSettings?.[examId]?.[classNo];
+              if (setting?.status === 'single' && setting.subject) subjectValues.push(String(setting.subject).trim());
+              else if (Array.isArray(setting?.groups)) setting.groups.forEach(group => {
+                if (group?.subject) subjectValues.push(String(group.subject).trim());
+              });
+              else if (parsed.g11CommitteeSubjects?.[examId]?.[classNo]) {
+                subjectValues.push(String(parsed.g11CommitteeSubjects[examId][classNo]).trim());
+              }
+            });
+          }
+          const key = date + '|' + period;
+          if (!subjectsByFloorPeriod.has(key)) subjectsByFloorPeriod.set(key, new Set());
+          subjectValues.map(normalizeFloorSubjectForMigration).filter(Boolean)
+            .forEach(subject => subjectsByFloorPeriod.get(key).add(subject));
+        });
+        state.floorMonitorAssignments = state.floorMonitorAssignments.map(item => {
+          if (item.subjectKey) return item;
+          const subjects = subjectsByFloorPeriod.get(String(item.date || '').replace(/-/g, '/') + '|' + String(item.periodId || ''));
+          return subjects?.size === 1 ? { ...item, subjectKey:[...subjects][0] } : item;
+        });
         // Migrate legacy manual period pins to the sole floor-monitor assignment record.
         const legacyDirectoryIds = new Set([...importedTeachers.omani, ...importedTeachers.expat].map(item => String(item.id)));
         const legacyFloorMonitorPins = parsed.standbyManualByPeriod && typeof parsed.standbyManualByPeriod === 'object' &&
