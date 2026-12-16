@@ -415,7 +415,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     ...EMPTY_EXAM_PAYLOAD,
     schemaVersion: 7,
     examStages: [
-      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1, 2], sortOrder: 9, tone: "grade9" },
+      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [7, 8], sortOrder: 10, tone: "grade10" },
       { id: "grade11", label: "حادي عشر", sections: 2, committeeNumbers: [15, 16], sortOrder: 11, tone: "grade11" },
       { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [31], sortOrder: 12, tone: "grade12" }
     ],
@@ -423,6 +424,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       { id: "official-g9-paper", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
         start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5, periodId: "1",
         subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+      { id: "official-g9-second", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+        start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
+        subject: "التربية الإسلامية", subjKeys: ["التربية الإسلامية"] },
       { id: "official-g11-math", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2026/12/20",
         start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
         subject: "الرياضيات", trackOptions: ["الرياضيات المتقدمة"], subjKeys: ["الرياضيات"] },
@@ -463,12 +467,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       { date: "2026/12/20", periodId: "1", teacherId: "official-print-6" }
     ],
     monitorCountByStageDate: {
-      "grade9|2026/12/20": 1,
+      "grade9|2026/12/20": 2,
       "grade11|2026/12/20": 1,
       "grade12|2026/12/20": 2
     },
     assignments: [
       { uid: "official-g9-paper_c1", inv1Id: "official-print-1", inv2Id: null },
+      { uid: "official-g9-second_c2", inv1Id: "official-print-5", inv2Id: null },
       { uid: "official-g11-math_c15", inv1Id: "official-print-3", inv2Id: null },
       { uid: "official-g11-math_c16", inv1Id: "official-print-2", inv2Id: null },
       { uid: "official-g11-second_c15", inv1Id: "official-print-4", inv2Id: null },
@@ -525,6 +530,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixOmitsSubjectNames: !matrix.includes("اللغة الإنجليزية") && !matrix.includes("المهارات الحياتية"),
       matrixGrade12FirstPeriod: matrixModel.duties.get("id:official-print-12-only|2026/12/20")?.assignments.some(item => item.stageId === "grade12" && item.periodMark === "x1") === true,
       matrixGrade12SecondPeriod: matrixModel.duties.get("id:official-print-12-third|2026/12/20")?.assignments.some(item => item.stageId === "grade12" && item.periodMark === "x2") === true,
+      matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x1") === true,
+      matrixGrade9SecondPeriod: matrixModel.duties.get("id:official-print-5|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x2") === true,
+      matrixHasAllGradeHeaders: [9, 10, 11, 12].every(grade => matrix.includes('class="stage-subhead">' + grade + '</th>')),
       matrixHasGrade12CommitteeNumber: matrix.includes("لجنة 31") && matrix.includes("لجنة 32"),
       matrixGradeOrder: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.map(item => item.stageId),
       timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
@@ -626,6 +634,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixOmitsSubjectNames).toBe(true);
   expect(result.matrixGrade12FirstPeriod).toBe(true);
   expect(result.matrixGrade12SecondPeriod).toBe(true);
+  expect(result.matrixGrade9FirstPeriod).toBe(true);
+  expect(result.matrixGrade9SecondPeriod).toBe(true);
+  expect(result.matrixHasAllGradeHeaders).toBe(true);
   expect(result.matrixHasGrade12CommitteeNumber).toBe(true);
   expect(result.matrixHasFloorMonitor).toBe(true);
   expect(result.matrixHasFloorMonitorCell).toBe(true);
