@@ -1031,8 +1031,11 @@ assert.ok(officialPrintCenter.includes("code = printClassLabel(x)") &&
   officialPrintCenter.includes("periodNumber:periodNumber(record)") &&
   officialPrintCenter.includes("entry.periodNumber === 2") &&
   officialPrintCenter.includes('class="oh-period-mark"') &&
-  officialPrintCenter.includes("hours <= 10 ? hours + ' ساعات' : hours + ' ساعة'"),
-  'The hours report must print numeric grade/section codes, source-backed second-period marks and correct Arabic hour grammar');
+  officialPrintCenter.includes("hours <= 10 ? hours + ' ساعات' : hours + ' ساعة'") &&
+  officialPrintCenter.includes("pages.push(model.roster.slice(i,i+12))") &&
+  officialPrintCenter.includes("break-after:page;page-break-after:always") &&
+  officialPrintCenter.includes(".oh-page:last-child{break-after:auto"),
+  'The hours report must print numeric grade/section codes, source-backed second-period marks, correct Arabic hour grammar and complete twelve-teacher print pages');
 const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
 const signatureMarkupEnd = officialPrintCenter.indexOf('function approvalHtml(', signatureMarkupStart);
 const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
