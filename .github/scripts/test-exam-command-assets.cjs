@@ -953,11 +953,14 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('width:31mm') &&
   officialPrintCenter.includes('font-size:7.5pt') &&
   officialPrintCenter.includes('background:#fff2b3') &&
-  officialPrintCenter.includes('writing-mode:horizontal-tb') &&
-  officialPrintCenter.includes('white-space:normal') &&
-  !officialPrintCenter.includes('writing-mode:vertical-rl') &&
+  officialPrintCenter.includes('writing-mode:vertical-rl') &&
+  officialPrintCenter.includes('white-space:nowrap') &&
+  officialPrintCenter.includes('om-correction-label') &&
+  officialPrintCenter.includes('om-duty-committee') &&
+  officialPrintCenter.includes('calendarDateSpan(scheduledDates)') &&
+  officialPrintCenter.includes('di+=6') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
-  'The all-grade duty matrix must render five subcolumns per day, four grade markers, yellow duty cells and compact floor-monitor labels on A4 landscape');
+  'The all-grade duty matrix must include the full calendar span, six date columns per landscape sheet, four grade markers, yellow duty cells and vertical correction / committee / floor-monitor labels');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}"),
   'The committee timetable and teacher matrix must repeat headers and keep rows intact across printed pages');
