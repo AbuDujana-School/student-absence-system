@@ -5713,6 +5713,7 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   const manualNoRelease = [
     [5, "التاريخ", "social"],
     [6, "الجغرافيا الاقتصادية", "social"],
+    [7, "هذا وطني", "social"],
     [8, "الحضارة الإسلامية", "social"],
     [11, "تقنية المعلومات", "activities-it"],
     [13, "الفنون التشكيلية", "activities-arts"]
