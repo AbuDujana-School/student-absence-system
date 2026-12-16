@@ -2342,8 +2342,16 @@
       );
 
       const grade12Source = allActiveCommittees.filter(isGrade12CommitteeRecord);
+      // The core allocator uses a 9–11-only release map. Grade 12 must also
+      // honor explicit correction-release decisions for its own subjects and
+      // dates, so build a cheap full-schedule eligibility map without running
+      // any recommendation search a second time.
+      const grade12ReleasePlan = ConstraintValidator.buildReleaseMap(
+        allActiveCommittees, allTeachers, { skipRecommendationOptimization: true }
+      );
       const grade12Plan = ExamDistributionEngine.Grade12Balancer.plan(
-        bestResult.committees, grade12Source, allTeachers, releaseMap, bestResult.teacherStats
+        bestResult.committees, grade12Source, allTeachers,
+        grade12ReleasePlan.releaseMap || releaseMap, bestResult.teacherStats
       );
       if (!grade12Plan.ok) {
         if (!silent) showToast(grade12Plan.error, 'error');
