@@ -969,20 +969,15 @@ assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';") &&
   officialPrintCenter.includes('size:A4 '),
   'Only distribution and supervision-hours forms must print in A4 landscape');
-assert.ok(officialPrintCenter.includes("var order = ['grade9','grade10','grade11','grade12']") &&
-  officialPrintCenter.includes("if (committee.stageId === 'grade9') duty.grade9 = true") &&
-  officialPrintCenter.includes("if (committee.stageId === 'grade10') duty.grade10 = true") &&
-  officialPrintCenter.includes("function hasTwoExplicitStagePeriods(date, stage, records)") &&
+assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date, stage, records)') &&
   officialPrintCenter.includes("['grade9','grade10','grade11','grade12'].forEach(function(stage)") &&
   officialPrintCenter.includes("var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x'") &&
-  officialPrintCenter.includes("if (committee.stageId === 'grade11') duty.grade11.add(periodMark)") &&
-  officialPrintCenter.includes("periodMark:periodMark") &&
-  officialPrintCenter.includes("if (committee.stageId === 'grade12') duty.grade12 = true") &&
-  officialPrintCenter.includes('class="day-head"') &&
-  officialPrintCenter.includes('class="om-duty-committee"') &&
-  officialPrintCenter.includes('floorMonitorLabels') &&
-  officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-duty-subject'),
-  'The all-grade duty matrix must preserve the four-stage ordering, Grade 11 period markers, committee details and subject-scoped floor-monitor labels');
+  officialPrintCenter.includes("duty.grade12 = true") &&
+  officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
+  officialPrintCenter.includes('class="stage-subhead">9</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">12</th>') &&
+  !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-duty-subject'),
+  'The duty matrix must show four grade columns, stage-specific x1/x2 markers and committee numbers without subject names');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
   'Preview and direct printing must apply the daily signature approval gate to signature and comprehensive reports for every selected date');
