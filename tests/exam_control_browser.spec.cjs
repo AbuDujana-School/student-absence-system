@@ -5724,8 +5724,30 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("يوم تصحيح مادته");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length >= 8
+  ), { timeout: 15000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length >= 8
+  ).at(-1).payload;
+  const releaseCommitteeUids = releaseCommitteeNumbers.map(number =>
+    "subject-key-release-exam_c" + number
+  );
+  const releaseAssignments = saved.assignments.filter(item => releaseCommitteeUids.includes(item.uid));
+  expect(releaseAssignments).toHaveLength(8);
+  const restrictedTeacherIds = Array.from({ length: 15 }, (_, index) =>
+    "subject-key-teacher-" + (index + 1)
+  );
+  for (const assignment of releaseAssignments) {
+    expect(assignment.inv1Id, assignment.uid + " first monitor").toBeTruthy();
+    expect(assignment.inv2Id, assignment.uid + " second monitor").toBeTruthy();
+    expect(restrictedTeacherIds).not.toContain(assignment.inv1Id);
+    expect(restrictedTeacherIds).not.toContain(assignment.inv2Id);
+  }
+  expect(saved.lastOptimizationDiagnostics?.invalidatedManualPinCount).toBe(15);
 });
 
 
