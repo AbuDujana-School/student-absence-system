@@ -8706,23 +8706,10 @@ test("distribution action opens date summaries and does not allocate or write st
 
 test("manual monitor changes are validated, partially pinned and cloud-saved automatically", async ({ page }) => {
   test.setTimeout(60000);
-  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
-  // Use the legacy v5 fixture so StorageManager upgrades the canonical built-in schedule.
-  payload.assignments = null;
-  payload.teachers = {
-    omani: Array.from({ length: 80 }, (_, index) => ({
-      id: "manager-monitor-" + (index + 1),
-      name: "مراقب تجريبي " + (index + 1),
-      nat: "عماني",
-      subject: "أخصائي",
-      directoryGroup: "specialists",
-      directoryGroupLabel: "أخصائيون",
-      classificationNeedsReview: false,
-      nationalityNeedsReview: false,
-      excludedDates: []
-    })),
-    expat: []
-  };
+  // Keep this focused manual-pin regression on a small, realistic two-day
+  // roster fixture. The canonical 191-committee schedule is covered by the
+  // dedicated full-period and synthetic maximum-roster audits.
+  const payload = buildDutySwapFixture();
 
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
