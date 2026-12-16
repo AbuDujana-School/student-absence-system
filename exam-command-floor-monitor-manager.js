@@ -22,6 +22,10 @@
       return;
     }
     const context = service.getContext();
+    if (!context.canOpen) {
+      target.innerHTML = '<p class="fm-readonly">إدارة مراقبي الدور متاحة لمدير النظام العام فقط.</p>';
+      return;
+    }
     const exams = context.exams.slice().sort((a,b) =>
       a.date.localeCompare(b.date) || a.startMin-b.startMin ||
       a.subject.localeCompare(b.subject,'ar') || a.stageId.localeCompare(b.stageId));
