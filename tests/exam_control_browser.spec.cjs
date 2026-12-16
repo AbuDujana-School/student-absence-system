@@ -8787,6 +8787,48 @@ test("teacher stage checkboxes save automatically and remain excluded after navi
     .toBeChecked();
 });
 
+test("teacher stage checkboxes save automatically and remain excluded after navigation", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.teachers = {
+    omani: [{
+      id: "stage-scope-persist",
+      name: "معلم نطاق المراحل",
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      excludedDates: []
+    }],
+    expat: []
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator('[data-tab="teachers"]').click();
+
+  const ninth = page.locator('#tbody-manage-teachers [data-teacher-stage="stage-scope-persist"][data-stage-id="grade9"]');
+  const twelfth = page.locator('#tbody-manage-teachers [data-teacher-stage="stage-scope-persist"][data-stage-id="grade12"]');
+  await expect(ninth).toBeChecked();
+  await expect(twelfth).toBeChecked();
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await ninth.uncheck();
+  await expect.poll(() => page.evaluate(() => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "stage-scope-persist");
+    return teacher?.stageIds?.includes("grade9") === false &&
+      teacherCanMonitorExamStage(teacher, "grade9") === false &&
+      teacherCanMonitorExamStage(teacher, "grade12") === true;
+  })).toBe(true);
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(savesBefore);
+
+  await page.locator('[data-tab="home"]').click();
+  await page.locator('[data-tab="teachers"]').click();
+  await expect(page.locator('#tbody-manage-teachers [data-teacher-stage="stage-scope-persist"][data-stage-id="grade9"]'))
+    .not.toBeChecked();
+  await expect(page.locator('#tbody-manage-teachers [data-teacher-stage="stage-scope-persist"][data-stage-id="grade12"]'))
+    .toBeChecked();
+});
+
 test("distribution action opens date summaries and does not allocate or write state", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   // Use the legacy v5 fixture so StorageManager upgrades the canonical built-in schedule.
@@ -8887,6 +8929,7 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
   console.log("MANUAL_MONITOR_ALLOCATION_DIAGNOSTIC " + JSON.stringify(allocationDiagnostic));
   await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
   await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
+  await expect(page.locator("#edm-committee-body")).toContainText("ساعة");
   expect(calls.filter(call => call.action === "save_state").length).toBe(savesBeforeAllocation);
   await page.locator("#edm-proposal-approve").click();
   await expect(page.locator("#modal-confirm")).toBeVisible();
