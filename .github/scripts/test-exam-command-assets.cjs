@@ -978,7 +978,7 @@ assert.ok(officialPrintCenter.includes("var order = ['grade9','grade10','grade11
   officialPrintCenter.includes('class="day-head"') &&
   officialPrintCenter.includes('class="om-duty-committee"') &&
   officialPrintCenter.includes('floorMonitorLabels') &&
-  !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-duty-subject') === false,
+  officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-duty-subject'),
   'The all-grade duty matrix must preserve the four-stage ordering, Grade 11 period markers, committee details and subject-scoped floor-monitor labels');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
