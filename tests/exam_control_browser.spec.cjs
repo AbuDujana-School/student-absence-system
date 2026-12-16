@@ -6798,6 +6798,7 @@ test("correction release is chosen independently for each subject and stage", as
       { id: "arabic-g12", stageId: "grade12", grade: "ثاني عشر", day: "الأربعاء", date: "2032/05/02", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
       { id: "biology-g9", stageId: "grade9", grade: "تاسع", day: "الثلاثاء", date: "2032/05/03", subject: "الأحياء", subjKeys: ["الأحياء"] },
       { id: "biology-g10", stageId: "grade10", grade: "عاشر", day: "الأربعاء", date: "2032/05/04", subject: "الأحياء", subjKeys: ["الأحياء"] },
+      { id: "environmental-g9", stageId: "grade9", grade: "تاسع", day: "الأربعاء", date: "2032/05/04", subject: "العلوم البيئية", subjKeys: ["العلوم البيئية"] },
       { id: "chemistry-g9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2032/05/02", subject: "الكيمياء", subjKeys: ["الكيمياء"] },
       { id: "chemistry-g10", stageId: "grade10", grade: "عاشر", day: "الاثنين", date: "2032/05/03", subject: "الكيمياء", subjKeys: ["الكيمياء"] },
       { id: "biology-g11", stageId: "grade11", grade: "حادي عشر", day: "الأربعاء", date: "2032/05/05", subject: "الأحياء", subjKeys: ["الأحياء"] },
@@ -6821,6 +6822,7 @@ test("correction release is chosen independently for each subject and stage", as
       committee("chemistry-g10", "grade10", "2032/05/03", "الكيمياء", ["الكيمياء"]),
       committee("biology-g9", "grade9", "2032/05/03", "الأحياء", ["الأحياء"]),
       committee("biology-g10", "grade10", "2032/05/04", "الأحياء", ["الأحياء"]),
+      committee("environmental-g9", "grade9", "2032/05/04", "العلوم البيئية", ["العلوم البيئية"]),
       committee("biology-g11", "grade11", "2032/05/05", "الأحياء", ["الأحياء"]),
       committee("geography-g11", "grade11", "2032/05/06", "الجغرافيا الاقتصادية", ["الجغرافيا الاقتصادية", "الدراسات الاجتماعية"]),
       committee("arts-g11", "grade11", "2032/05/06", "الفنون التشكيلية", ["الفنون التشكيلية"]),
@@ -6849,6 +6851,7 @@ test("correction release is chosen independently for each subject and stage", as
       );
     const biology9 = findRow("grade9", "biology-g9", "الأحياء");
     const biology10 = findRow("grade10", "biology-g10", "الأحياء");
+    const environmental9 = findRow("grade9", "environmental-g9", "العلوم البيئية");
     const arabic9Row = findRow("grade9", "arabic-g9", "اللغة العربية");
     const mathBasic = findRow("grade11", "math-g11", "الرياضيات الأساسية");
     const mathAdvanced = findRow("grade11", "math-g11", "الرياضيات المتقدمة");
@@ -6873,7 +6876,7 @@ test("correction release is chosen independently for each subject and stage", as
       artsIsEditable: arts?.policyLocked === false && arts.status === "pending",
       informationTechnologyIsEditable: it?.policyLocked === false && it.status === "pending",
       gradeElevenBiologyIsEditable: biology11?.policyLocked === false && biology11.status === "pending",
-      environmentalScienceIsEditable: biology9?.policyLocked === false && biology9.status === "pending",
+      environmentalScienceIsEditable: environmental9?.policyLocked === false && environmental9.status === "pending",
       socialStudiesHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }).some(item => item.groupId === "social"),
       scienceCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(science9a, source.find(item => item.examId === "biology-g9")),
       biologyCanInvigilateChemistry: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الكيمياء"] }),
