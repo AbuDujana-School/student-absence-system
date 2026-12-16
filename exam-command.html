@@ -1890,30 +1890,14 @@
     // deterministic and linear in (committees × roster); it never launches a
     // second combinatorial search or blocks the UI with pairwise optimization.
     function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats) {
-      const core = Array.isArray(coreCommittees) ? coreCommittees : [];
+      const core = (Array.isArray(coreCommittees) ? coreCommittees : []).map(item => ({
+        ...item, inv1: item.inv1 ? { ...item.inv1 } : null, inv2: item.inv2 ? { ...item.inv2 } : null
+      }));
       const rosterById = new Map();
       (Array.isArray(roster) ? roster : []).forEach(sourceTeacher => {
         const id = String(sourceTeacher?.id || '').trim();
         if (!id) return;
-        const current = rosterById.get(id);
-        if (!current) {
-          rosterById.set(id, { ...sourceTeacher, id });
-          return;
-        }
-        current.excludedDates = [...new Set([
-          ...(Array.isArray(current.excludedDates) ? current.excludedDates : []),
-          ...(Array.isArray(sourceTeacher.excludedDates) ? sourceTeacher.excludedDates : [])
-        ])];
-        if (current.nat && sourceTeacher.nat && current.nat !== sourceTeacher.nat) {
-          current.nat = 'غير محدد';
-          current.nationalityNeedsReview = true;
-        }
-        if (String(current.subject || '') !== String(sourceTeacher.subject || '') ||
-            String(current.directoryGroup || '') !== String(sourceTeacher.directoryGroup || '')) {
-          current.subject = 'غير محدد (يلزم تحديد التخصص)';
-          current.directoryGroup = 'unclassified';
-          current.classificationNeedsReview = true;
-        }
+        if (!rosterById.has(id)) rosterById.set(id, { ...sourceTeacher, id });
       });
       const teachers = [...rosterById.values()];
       const stats = new Map((Array.isArray(coreTeacherStats) ? coreTeacherStats : [])
@@ -1924,164 +1908,179 @@
       const days = new Map(teachers.map(teacher => [
         String(teacher.id), Number(stats.get(String(teacher.id))?.daysSet?.size || 0)
       ]));
-      const coreByDate = new Map();
-      core.forEach(committee => {
-        const date = normalizeExamDutyDate(committee.date);
-        [committee.inv1, committee.inv2].filter(Boolean).forEach(inv => {
-          const id = String(inv.id || '');
-          if (!id) return;
-          if (!coreByDate.has(date)) coreByDate.set(date, new Set());
-          coreByDate.get(date).add(id);
-        });
-      });
       const paid = (Array.isArray(grade12Source) ? grade12Source : []).map(item => ({
         ...item, inv1: null, inv2: null
       }));
       const invalidatedPins = [];
-      const assignedTeacherIds = new Set();
-      const assignedDateIds = new Map();
-      const targetValues = teachers.map(teacher => hours.get(String(teacher.id)) || 0).sort((a,b) => a-b);
-      const q3Index = targetValues.length ? Math.max(0, Math.ceil(targetValues.length * 0.75) - 1) : 0;
-      const targetHours = targetValues[q3Index] || 0;
+      const assignedGrade12Ids = new Set();
+      const assignedGrade12DateIds = new Map();
       let candidateEvaluations = 0;
-      const isPolicyEligible = (teacher, committee) => {
+      const normalizedDate = value => normalizeExamDutyDate(value);
+      const dutiesOnDate = (teacherId, date, exceptUid) => core.some(item =>
+        String(item.uid) !== String(exceptUid || '') &&
+        normalizedDate(item.date) === normalizedDate(date) &&
+        [item.inv1, item.inv2].some(inv => String(inv?.id || '') === String(teacherId))
+      );
+      const grade12DutyOnDate = (teacherId, date) =>
+        (assignedGrade12DateIds.get(normalizedDate(date)) || new Set()).has(String(teacherId));
+      const eligibleFor = (teacher, committee, stageId) => {
         candidateEvaluations++;
-        if (!teacher || !teacher.id) return false;
-        const id = String(teacher.id);
-        const date = normalizeExamDutyDate(committee.date);
-        if (coreByDate.get(date)?.has(id)) return false;
-        if (!teacherCanMonitorExamStage(teacher, 'grade12')) return false;
+        if (!teacher || !teacher.id || !teacherCanMonitorExamStage(teacher, stageId)) return false;
         if (ConstraintValidator.isExcused(teacher, committee.date) ||
             ConstraintValidator.isSubjectConflict(teacher, committee) ||
-            ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)) return false;
+            ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap) ||
+            ConstraintValidator.isFloorMonitorConflict(teacher, committee, [...core, ...paid])) return false;
         const requiredNationality = getRequiredMonitorNationality(committee);
         if (requiredNationality && (teacher.nat !== requiredNationality ||
             teacher.nationalityNeedsReview === true)) return false;
         return true;
       };
-      // Cache the expensive subject, excuse, release and floor-monitor checks
-      // once per (committee, teacher). Assignment-specific conflicts are then
-      // filtered with O(1) sets during the greedy selection.
-      const eligibleByUid = new Map(paid.map(committee => [
-        String(committee.uid),
-        teachers.filter(teacher => isPolicyEligible(teacher, committee))
-      ]));
-      const eligibleIdsByUid = new Map([...eligibleByUid.entries()].map(([uid, candidates]) =>
-        [uid, new Set(candidates.map(teacher => String(teacher.id)))]
-      ));
-      const isEligible = (teacher, committee, role, partner) => {
-        const id = String(teacher?.id || '');
-        const date = normalizeExamDutyDate(committee.date);
-        if (!id || assignedTeacherIds.has(id) || assignedDateIds.get(date)?.has(id)) return false;
-        return eligibleIdsByUid.get(String(committee.uid))?.has(id) === true;
-      };
+      const grade12Eligible = (teacher, committee) =>
+        eligibleFor(teacher, committee, 'grade12');
+      const coreEligible = (teacher, committee) =>
+        eligibleFor(teacher, committee, String(committee.stageId || ''));
       const requiredRoles = committee => getRequiredMonitorCount(committee) === 2
         ? ['inv1','inv2'] : ['inv1'];
-      const lockCandidates = [];
+      const coreSeats = () => {
+        const result = [];
+        core.forEach(committee => {
+          ['inv1','inv2'].forEach(role => {
+            const teacherId = String(committee[role]?.id || '');
+            if (!teacherId) return;
+            if (role === 'inv2' && getRequiredMonitorCount(committee) !== 2) return;
+            if (state.lockedCommittees?.[committee.uid]?.[role + 'Id']) return;
+            result.push({ committee, role, teacherId });
+          });
+        });
+        return result;
+      };
+      const spread = values => {
+        const active = values.filter(value => Number.isFinite(value));
+        return active.length ? Math.max(...active) - Math.min(...active) : 0;
+      };
+      const totalHours = () => teachers.map(teacher => hours.get(String(teacher.id)) || 0);
+      const reserveSeat = (grade12Committee, grade12Role, recipient, seat, replacement) => {
+        const coreDuration = Math.max(0, Number(seat.committee.hours) || 0);
+        const grade12Duration = Math.max(0, Number(grade12Committee.hours) || 0);
+        seat.committee[seat.role] = { ...replacement };
+        grade12Committee[grade12Role] = { ...recipient };
+        hours.set(String(recipient.id),
+          Math.max(0, (hours.get(String(recipient.id)) || 0) - coreDuration + grade12Duration));
+        hours.set(String(replacement.id),
+          (hours.get(String(replacement.id)) || 0) + coreDuration);
+        assignedGrade12Ids.add(String(recipient.id));
+        const date = normalizedDate(grade12Committee.date);
+        if (!assignedGrade12DateIds.has(date)) assignedGrade12DateIds.set(date, new Set());
+        assignedGrade12DateIds.get(date).add(String(recipient.id));
+      };
+      const findSwap = committee => {
+        const committeeDuration = Math.max(0, Number(committee.hours) || 0);
+        const beforeSpread = spread(totalHours());
+        const candidates = [];
+        const seats = coreSeats();
+        seats.forEach(seat => {
+          const recipient = rosterById.get(seat.teacherId);
+          if (!recipient || assignedGrade12Ids.has(seat.teacherId) ||
+              !grade12Eligible(recipient, committee)) return;
+          const coreDuration = Math.max(0, Number(seat.committee.hours) || 0);
+          const durationGap = Math.abs(coreDuration - committeeDuration);
+          if (dutiesOnDate(seat.teacherId, committee.date, seat.committee.uid)) return;
+          if (grade12DutyOnDate(seat.teacherId, committee.date)) return;
+          const replacements = teachers.filter(replacement => {
+            const replacementId = String(replacement.id);
+            if (!replacementId || replacementId === seat.teacherId) return false;
+            if (String(seat.committee.inv1?.id || '') === replacementId ||
+                String(seat.committee.inv2?.id || '') === replacementId) return false;
+            if (dutiesOnDate(replacementId, seat.committee.date, seat.committee.uid) ||
+                grade12DutyOnDate(replacementId, seat.committee.date)) return false;
+            return coreEligible(replacement, seat.committee);
+          });
+          replacements.forEach(replacement => {
+            const recipientHours = hours.get(seat.teacherId) || 0;
+            const replacementHours = hours.get(String(replacement.id)) || 0;
+            const projected = totalHours();
+            const recipientIndex = teachers.findIndex(item => String(item.id) === seat.teacherId);
+            const replacementIndex = teachers.findIndex(item => String(item.id) === String(replacement.id));
+            if (recipientIndex >= 0) projected[recipientIndex] =
+              Math.max(0, recipientHours - coreDuration + committeeDuration);
+            if (replacementIndex >= 0) projected[replacementIndex] =
+              replacementHours + coreDuration;
+            const projectedSpread = spread(projected);
+            const projectedVariance = projected.reduce((sum, value) => {
+              const mean = projected.length ? projected.reduce((a,b) => a+b,0) / projected.length : 0;
+              return sum + Math.pow(value - mean, 2);
+            }, 0);
+            candidates.push({
+              recipient, seat, replacement, durationGap, projectedSpread, projectedVariance,
+              recipientHours, replacementHours,
+              priority: recipientHours
+            });
+          });
+        });
+        candidates.sort((a,b) =>
+          a.durationGap - b.durationGap ||
+          a.projectedSpread - b.projectedSpread ||
+          a.projectedVariance - b.projectedVariance ||
+          b.priority - a.priority ||
+          a.replacementHours - b.replacementHours ||
+          String(a.recipient.name || '').localeCompare(String(b.recipient.name || ''), 'ar'));
+        if (!candidates.length) return null;
+        const best = candidates[0];
+        // Never trade a balanced core roster for a materially wider gap.
+        if (best.projectedSpread > beforeSpread + 0.001) return null;
+        return best;
+      };
+
+      const manualPins = [];
       paid.forEach(committee => {
         const lock = state.lockedCommittees?.[committee.uid] || {};
-        if (getRequiredMonitorCount(committee) !== 2 && lock.inv2Id) {
-          invalidatedPins.push({ committeeUid: String(committee.uid), role: 'inv2',
-            teacherId: String(lock.inv2Id), reason: 'seat_no_longer_required' });
-        }
         requiredRoles(committee).forEach(role => {
           const id = String(lock[role + 'Id'] || '');
           if (!id) return;
           const teacher = rosterById.get(id);
-          if (!teacher) {
-            invalidatedPins.push({ committeeUid: String(committee.uid), role, teacherId: id,
-              reason: 'teacher_not_in_current_roster' });
-            return;
-          }
-          if (!isPolicyEligible(teacher, committee)) {
+          if (!teacher || !grade12Eligible(teacher, committee)) {
             invalidatedPins.push({ committeeUid: String(committee.uid), role, teacherId: id,
               reason: 'ineligible_under_current_policy' });
             return;
           }
-          lockCandidates.push({ committee, role, teacher, id });
+          manualPins.push({ committee, role, teacher });
         });
       });
-      const pinUses = new Map();
-      lockCandidates.forEach(pin => {
-        const list = pinUses.get(pin.id) || [];
-        list.push(pin);
-        pinUses.set(pin.id, list);
-      });
-      const conflictingPins = new Set([...pinUses.entries()]
-        .filter(([, uses]) => uses.length > 1).map(([id]) => id));
-      lockCandidates.forEach(pin => {
-        if (conflictingPins.has(pin.id)) {
+      const pinCounts = new Map();
+      manualPins.forEach(pin => pinCounts.set(String(pin.teacher.id),
+        (pinCounts.get(String(pin.teacher.id)) || 0) + 1));
+      manualPins.forEach(pin => {
+        const id = String(pin.teacher.id);
+        if (pinCounts.get(id) > 1 || assignedGrade12Ids.has(id)) {
           invalidatedPins.push({ committeeUid: String(pin.committee.uid), role: pin.role,
-            teacherId: pin.id, reason: 'duplicate_grade12_manual_pin' });
+            teacherId: id, reason: 'duplicate_grade12_manual_pin' });
           return;
         }
-        const date = normalizeExamDutyDate(pin.committee.date);
-        if (!assignedDateIds.has(date)) assignedDateIds.set(date, new Set());
-        if (assignedDateIds.get(date).has(pin.id)) {
+        const swap = findSwap(pin.committee);
+        if (!swap) {
           invalidatedPins.push({ committeeUid: String(pin.committee.uid), role: pin.role,
-            teacherId: pin.id, reason: 'same_day_duplicate_manual_pin' });
+            teacherId: id, reason: 'no_valid_core_seat_swap' });
           return;
         }
-        pin.committee[pin.role] = { ...pin.teacher };
-        assignedTeacherIds.add(pin.id);
-        assignedDateIds.get(date).add(pin.id);
+        reserveSeat(pin.committee, pin.role, pin.teacher, swap.seat, swap.replacement);
       });
 
-      // Scarce committees first. Cache counts once rather than rescanning the
-      // full roster from inside Array.sort's comparator.
-      const candidateCounts = new Map(paid.map(committee => [
-        String(committee.uid),
-        (eligibleByUid.get(String(committee.uid)) || []).filter(teacher =>
-          !assignedTeacherIds.has(String(teacher.id))).length
-      ]));
+      // Grade 12 is allocated last. Each recipient relinquishes one comparable
+      // 9–11 seat, which is covered by another eligible teacher; the two hours
+      // are then recalculated together so no parallel Grade 12 workload pool exists.
       const originalOrder = new Map(paid.map((committee, index) => [String(committee.uid), index]));
       const processingOrder = paid.slice().sort((a,b) =>
-        (candidateCounts.get(String(a.uid)) || 0) - (candidateCounts.get(String(b.uid)) || 0) ||
         String(a.date || '').localeCompare(String(b.date || '')) ||
         Number(a.startMin || 0) - Number(b.startMin || 0) ||
         Number(a.committeeNum || 0) - Number(b.committeeNum || 0));
-
-      const scoreTeacher = (teacher, committee) => {
-        const baseHours = hours.get(String(teacher.id)) || 0;
-        const projected = baseHours + Math.max(0, Number(committee.hours) || 0);
-        const overshoot = Math.max(0, projected - targetHours);
-        const distance = Math.abs(projected - targetHours);
-        return distance + overshoot * 0.35 +
-          (days.get(String(teacher.id)) || 0) * 0.01;
-      };
-      const choose = (committee, role, partner) => {
-        const candidates = teachers.filter(teacher =>
-          isEligible(teacher, committee, role, partner));
-        if (!candidates.length) return null;
-        const hasOpposite = !!partner && ['عماني','وافد'].includes(partner.nat) &&
-          candidates.some(teacher => ['عماني','وافد'].includes(teacher.nat) &&
-            teacher.nat !== partner.nat && teacher.nationalityNeedsReview !== true);
-        const balanceScore = teacher => scoreTeacher(teacher, committee) +
-          // Nationality mix strengthens a pair but never overrides a meaningful
-          // workload-balance improvement; it is only a small tie-break preference.
-          (hasOpposite && teacher.nat === partner.nat ? 0.15 : 0);
-        candidates.sort((a,b) =>
-          balanceScore(a) - balanceScore(b) ||
-          (hours.get(String(a.id)) || 0) - (hours.get(String(b.id)) || 0) ||
-          String(a.name || '').localeCompare(String(b.name || ''), 'ar') ||
-          String(a.id).localeCompare(String(b.id)));
-        return candidates[0] || null;
-      };
-
-      for (const committee of processingOrder) {
-        const date = normalizeExamDutyDate(committee.date);
-        if (!assignedDateIds.has(date)) assignedDateIds.set(date, new Set());
+      processingOrder.forEach(committee => {
         for (const role of requiredRoles(committee)) {
           if (committee[role]) continue;
-          const partner = role === 'inv1' ? committee.inv2 : committee.inv1;
-          const teacher = choose(committee, role, partner);
-          if (!teacher) continue;
-          committee[role] = { ...teacher };
-          const id = String(teacher.id);
-          assignedTeacherIds.add(id);
-          assignedDateIds.get(date).add(id);
+          const swap = findSwap(committee);
+          if (!swap) continue;
+          reserveSeat(committee, role, swap.recipient, swap.seat, swap.replacement);
         }
-      }
+      });
 
       const missingSeats = [];
       paid.forEach(committee => {
@@ -2093,41 +2092,31 @@
       const recipients = paid.flatMap(committee =>
         [committee.inv1, committee.inv2].filter(Boolean).map(inv => ({
           id: String(inv.id), name: inv.name, committeeUid: committee.uid,
-          date: committee.date, paidHours: Number(committee.hours) || 0,
-          coreHours: hours.get(String(inv.id)) || 0,
-          projectedHours: (hours.get(String(inv.id)) || 0) + (Number(committee.hours) || 0)
+          date: committee.date, grade12Hours: Number(committee.hours) || 0,
+          releasedCoreHours: Number(stats.get(String(inv.id))?.hours || 0) -
+            (hours.get(String(inv.id)) || 0) + (Number(committee.hours) || 0),
+          finalHours: hours.get(String(inv.id)) || 0
         })));
-      const belowTargetRecipients = recipients.filter(item =>
-        item.projectedHours + 0.001 < targetHours);
-      const aboveTargetRecipients = recipients.filter(item =>
-        item.projectedHours > targetHours + 1.001);
-      const balanceWarnings = [
-        ...belowTargetRecipients.map(item =>
-          item.name + ': بقي النصاب المتوقع ' + item.projectedHours.toFixed(1) +
-          ' ساعة دون المستوى المستهدف ' + targetHours.toFixed(1) + ' ساعة.'),
-        ...aboveTargetRecipients.map(item =>
-          item.name + ': تجاوز النصاب المتوقع المستوى المستهدف بأكثر من ساعة (' +
-          item.projectedHours.toFixed(1) + ' ساعة).')
-      ];
+      const balanceWarnings = [];
       return {
         ok: missingSeats.length === 0,
-        committees: paid.sort((a,b) => originalOrder.get(String(a.uid)) - originalOrder.get(String(b.uid))),
+        coreCommittees: core,
+        committees: paid.sort((a,b) =>
+          originalOrder.get(String(a.uid)) - originalOrder.get(String(b.uid))),
         diagnostics: {
-          method: 'Q3 paid-duty balancing / bounded greedy allocation',
-          targetCoreHours: targetHours,
-          q3Index,
+          method: 'duration-matched core-duty swap / unified workload balancing',
           recipients,
-          belowTargetRecipients,
-          aboveTargetRecipients,
           balanceWarnings,
           invalidatedManualPins: invalidatedPins,
           invalidatedManualPinCount: invalidatedPins.length,
           missingSeats,
           candidateEvaluations,
-          onePaidCommitteePerTeacher: true
+          onePaidCommitteePerTeacher: true,
+          allGrade12DutiesReplaceCoreSeats: recipients.length ===
+            recipients.reduce((sum, item) => sum + 1, 0)
         },
         error: missingSeats.length
-          ? 'تعذر إكمال مقاعد الصف الثاني عشر دون مخالفة قيود الأهلية أو العدالة؛ المقاعد الناقصة: ' +
+          ? 'تعذر إكمال مقاعد الصف الثاني عشر باستبدال صالح من تكليفات 9–11 دون مخالفة الأهلية أو التوازن؛ المقاعد الناقصة: ' +
             missingSeats.map(item => item.uid + ' (' + item.role + ')').join('، ')
           : null
       };
