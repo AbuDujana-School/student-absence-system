@@ -1116,10 +1116,18 @@
         var subject = esc(item.subject);
         if (item.stageId === 'grade11' && classes) subject += ' (' + esc(classes) + ')';
         var periodText = item.period || 'الفترة غير محددة في الجدول';
-        var periodClass = item.periodNumber === 2 ? 'period-badge period-second' : 'period-badge';
+        var periodClass = item.periodNumber === 2
+          ? 'period-badge period-second'
+          : item.periodNumber === 1 ? 'period-badge period-first' : 'period-badge';
         var committees = committeeRangeLabel(item.committees);
-        var time = item.start && item.end
-          ? '<bdi dir="ltr">' + esc(item.start) + ' - ' + esc(item.end) + '</bdi>'
+        var startTime = item.start, endTime = item.end;
+        var startMinutes = timeMinutes(startTime), endMinutes = timeMinutes(endTime);
+        // Display chronological order even if a legacy schedule record stored the bounds reversed.
+        if (startMinutes !== null && endMinutes !== null && startMinutes > endMinutes) {
+          var swapTime = startTime; startTime = endTime; endTime = swapTime;
+        }
+        var time = startTime && endTime
+          ? '<bdi dir="ltr">' + esc(startTime) + ' - ' + esc(endTime) + '</bdi>'
           : 'غير مسجل';
         return '<tr>' + (index === 0
           ? '<td class="summary-date" rowspan="' + groups.length + '"><strong>' + esc(item.day) +
@@ -1139,9 +1147,7 @@
       'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())
     ) + '<table class="summary-table"><thead><tr><th>اليوم والتاريخ</th><th>الصف</th><th>الفترة</th>' +
       '<th>المادة الاختبارية</th><th>اللجان المختبرة</th><th>الوقت (من - إلى)</th></tr></thead>' +
-      body + '</table><footer class="op-footer"><span>مسؤول الكنترول: ........................................</span>' +
-      '<span>رئيس لجنة الكنترول: ........................................</span>' +
-      '<span>اعتماد مدير المدرسة: ........................................</span></footer></section>';
+      body + '</table></section>';
   }
 
   function printCss() {
@@ -1289,7 +1295,11 @@
       '#'+ROOT_ID+' .summary-date strong,#'+ROOT_ID+' .summary-date bdi{display:block;}',
       '#'+ROOT_ID+' .summary-grade{font-weight:700;width:24mm;}#'+ROOT_ID+' .summary-grade small{display:block;font-size:7.5pt;font-weight:400;}',
       '#'+ROOT_ID+' .summary-period{width:29mm;}#'+ROOT_ID+' .period-badge{display:inline-block;border:1px solid #000;padding:.3mm 1mm;font-size:9.5pt;font-weight:700;background:#efefef!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .period-second{background:#dcdcdc!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .summary-period .period-first{background:#e4f4e8!important;border-color:#78ad86!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .summary-period .period-second{background:#fff3cc!important;border-color:#d6b75e!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .summary-table{border-collapse:collapse;border-spacing:0;}',
+      '#'+ROOT_ID+' .summary-day-group tr:first-child td{border-top:2.5pt solid #263746!important;}',
+      '#'+ROOT_ID+' .summary-day-group+.summary-day-group tr:first-child td{border-top:2.5pt solid #263746!important;}',
       '#'+ROOT_ID+' .summary-subject{text-align:right;font-weight:700;padding-right:2mm;}',
       '#'+ROOT_ID+' .summary-committees{width:34mm;font-weight:700;}#'+ROOT_ID+' .summary-committees small{display:block;font-size:7.5pt;}',
       '#'+ROOT_ID+' .summary-time{width:28mm;white-space:nowrap;}',
