@@ -978,6 +978,9 @@ assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes('!hasActiveFloorMonitorDutyOnDate(teacher.id, committee.date)') &&
   html.includes('b.priority - a.priority') &&
   html.includes('a.replacementMeanDistance - b.replacementMeanDistance') &&
+  html.includes('availableSwapCount: safeCandidates.length') &&
+  html.includes('fewest valid swaps first') &&
+  html.includes('swap.availableSwapCount < bestSwap.availableSwapCount') &&
   html.includes('swapDiagnostics.rejectedReplacementWouldOutrankRecipient') &&
   html.includes('buildGrade12RebalancePlan()') &&
   html.includes('...(plan.coreCommittees || [])') &&
