@@ -45,7 +45,7 @@ assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
 const stylesheetHref = './exam-command.css?v=20261216-grade12-palette-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261216-grade12-release-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261216-grade9-single-monitor-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261215-floor-monitor-2';
 const allocationScriptHref = './exam-command-allocation.js?v=20261216-fairness-yield-1';
@@ -57,7 +57,7 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261214-s
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12-single-duty-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-paid-grade12-balance-2';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-grade9-single-monitor-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-floor-monitor-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -65,6 +65,10 @@ assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skip
   'Derived-state hydration must support a lightweight startup path');
 assert.match(cloud, /recomputeDerivedState\(\{ skipReleaseOptimization: true \}\)/,
   'Initial cloud boot must skip the expensive correction-release coverage search');
+assert.match(rules, /return stageId === 'grade9' \|\| stageId === 'تاسع' \? 1 : 2/,
+  'Grade 9 must default to one monitor while other stages retain two unless an explicit date policy overrides it');
+assert.ok(distributionManager.includes('getRequiredMonitorCount({ stageId, date })'),
+  'Per-date and pre-distribution controls must use the same effective seat-count policy');
 assert.match(rules, /const mayOptimizeRecommendations = false;/,
   'Correction-release dates must remain explicit General Admin decisions; the engine must not optimize them');
 
@@ -593,9 +597,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v243['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v244['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v136['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v137['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
