@@ -1943,17 +1943,6 @@
       const targetValues = teachers.map(teacher => hours.get(String(teacher.id)) || 0).sort((a,b) => a-b);
       const q3Index = targetValues.length ? Math.max(0, Math.ceil(targetValues.length * 0.75) - 1) : 0;
       const targetHours = targetValues[q3Index] || 0;
-      const activeCommitteesForBalance = getActiveCommittees();
-      const floorMonitorConflictForBalance =
-        ConstraintValidator.createFloorMonitorConflictChecker(activeCommitteesForBalance);
-      const activePeriodKeysForBalance = new Set(getExamPeriodGroups(activeCommitteesForBalance).map(group =>
-        normalizeExamDutyDate(group.date) + '|' + String(group.periodId || '')
-      ));
-      const floorDutyTeacherDates = new Set((state.floorMonitorAssignments || [])
-        .filter(item => activePeriodKeysForBalance.has(
-          normalizeExamDutyDate(item.date) + '|' + String(item.periodId || '')
-        ))
-        .map(item => normalizeExamDutyDate(item.date) + '|' + String(item.teacherId || '')));
       let candidateEvaluations = 0;
       const isPolicyEligible = (teacher, committee) => {
         candidateEvaluations++;
@@ -1961,12 +1950,10 @@
         const id = String(teacher.id);
         const date = normalizeExamDutyDate(committee.date);
         if (coreByDate.get(date)?.has(id)) return false;
-        if (floorDutyTeacherDates.has(date + '|' + id)) return false;
         if (!teacherCanMonitorExamStage(teacher, 'grade12')) return false;
         if (ConstraintValidator.isExcused(teacher, committee.date) ||
             ConstraintValidator.isSubjectConflict(teacher, committee) ||
-            ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap) ||
-            floorMonitorConflictForBalance(teacher, committee)) return false;
+            ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)) return false;
         const requiredNationality = getRequiredMonitorNationality(committee);
         if (requiredNationality && (teacher.nat !== requiredNationality ||
             teacher.nationalityNeedsReview === true)) return false;
@@ -2268,18 +2255,6 @@
         locks: state.lockedCommittees || {},
         monitorCountByStageDate: state.monitorCountByStageDate || {},
         monitorNationalityByStageDate: state.monitorNationalityByStageDate || {},
-        floorMonitorAssignments: (state.floorMonitorAssignments || []).map(item => ({
-          date: String(item.date || '').slice(0, 10).replace(/-/g, '/'),
-          periodId: String(item.periodId || ''),
-          teacherId: String(item.teacherId || ''),
-          ...(item.manualOnly === true ? {
-            displayName:String(item.displayName || '').trim(),
-            manualOnly:true
-          } : {})
-        })).sort((a, b) =>
-          a.date.localeCompare(b.date) || a.periodId.localeCompare(b.periodId) ||
-          a.teacherId.localeCompare(b.teacherId) || String(a.displayName || '').localeCompare(String(b.displayName || ''),'ar')
-        ),
         releasePolicy: state.gradingReleasePolicy || {},
         gradingReleaseDecisions: state.gradingReleaseDecisions || {},
         grade12DedicatedTeacherIds: (state.grade12DedicatedTeacherIds || []).map(String).sort(),
@@ -2417,14 +2392,6 @@
         return { ok: false, reason: msg, releasePlan };
       }
       const releaseMap = releasePlan.releaseMap;
-      const floorMonitorIssues = getFloorMonitorAssignmentIssues(allActiveCommittees, releaseMap);
-      if (floorMonitorIssues.length) {
-        const reason = 'لا يمكن إجراء التوزيع بسبب تكليفات مراقب الدور اليدوية غير الصالحة أو المتعارضة: ' +
-          floorMonitorIssues.slice(0, 4).join('؛ ');
-        if (!silent) showToast(reason, 'error');
-        state.pendingDistributionProposal = null;
-        return { ok: false, reason, floorMonitorIssues };
-      }
       const allocationResult = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap);
       if (!allocationResult.ok) {
         if (!silent) showToast(allocationResult.error, 'error');
@@ -2559,20 +2526,6 @@
         showToast(reason, 'error');
         return { ok: false, reason };
       }
-      const floorMonitorApprovalIssues = getFloorMonitorAssignmentIssues(
-        allActiveCommittees,
-        freshReleasePlan.releaseMap,
-        { checkProposedCommitteeConflicts: true, proposedCommittees: [
-          ...(proposal.committees || []), ...(proposal.grade12Committees || [])
-        ] }
-      );
-      if (floorMonitorApprovalIssues.length) {
-        const reason = 'توقف اعتماد التوزيع بسبب تعارض في تكليف مراقب الدور اليدوي: ' +
-          floorMonitorApprovalIssues.slice(0, 4).join('؛ ');
-        showToast(reason, 'error');
-        return { ok: false, reason, floorMonitorApprovalIssues };
-      }
-
       const expectedUids = new Set(currentCommittees.map(item => item.uid));
       const proposedUids = new Set((proposal.committees || []).map(item => item.uid));
       const expectedGrade12Uids = new Set(allActiveCommittees.filter(isGrade12CommitteeRecord).map(item => item.uid));
@@ -4072,7 +4025,6 @@
           !ConstraintValidator.isExcused(teacher, c.date) &&
           !ConstraintValidator.isSubjectConflict(teacher, c) &&
           !ConstraintValidator.isGradingReleaseDay(teacher, c.date, state.releaseMap) &&
-          !ConstraintValidator.isFloorMonitorConflict(teacher, c, getActiveCommittees()) &&
           !(teacher.slots || []).some(slot => String(slot.date) === String(c.date))
         );
         candidates.sort((a,b) => {
@@ -4783,9 +4735,6 @@
       if (ConstraintValidator.isExcused(teacher, committee.date)) issues.push('المعلم معتذر في هذا اليوم.');
       if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) {
         issues.push('هذا يوم تفريغ تصحيح مادة المعلم.');
-      }
-      if (ConstraintValidator.isFloorMonitorConflict(teacher, committee, getActiveCommittees())) {
-        issues.push('لدى المعلم تكليف مراقب دور في فترة متداخلة زمنياً.');
       }
       if ((teacher.slots || []).some(slot =>
         String(slot.uid) !== String(releasedUid || '') &&
