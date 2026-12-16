@@ -303,10 +303,10 @@
       '<span>اعتماد مدير المدرسة: ........................................</span></footer></section>';
   }
 
-  function hasTwoExplicitGrade11Periods(date, records) {
+  function hasTwoExplicitStagePeriods(date, stage, records) {
     var ids = new Set();
     (records || activeRecords()).forEach(function (record) {
-      if (!record || record.date !== date || record.stageId !== 'grade11') return;
+      if (!record || dateKey(record.date) !== date || record.stageId !== stage) return;
       var number = periodNumber(record);
       if (number === 1 || number === 2) ids.add(number);
     });
@@ -316,7 +316,15 @@
   function matrixModel(dateFilter) {
     var records = activeRecords(dateFilter);
     var maps = mapsForRoster(false), assignments = assignmentMap(), dates = uniqueDates(records);
-    var doublePeriodDates = new Set(dates.filter(function(date) { return hasTwoExplicitGrade11Periods(date,records); }));
+    var doublePeriodStageDates = new Set();
+    dates.forEach(function(date) {
+      ['grade9','grade10','grade11','grade12'].forEach(function(stage) {
+        if (hasTwoExplicitStagePeriods(date,stage,records)) doublePeriodStageDates.add(date+'|'+stage);
+      });
+    });
+    var doublePeriodDates = new Set(dates.filter(function(date) {
+      return doublePeriodStageDates.has(date+'|grade11');
+    }));
     var duties = new Map();
     var rosterByKey = new Map();
     teacherRoster(false).forEach(function (teacher) {
@@ -355,13 +363,13 @@
         var duty = ensureDuty(person,committee.date);
         if (!duty || duty.seenUids.has(committee.uid)) return;
         duty.seenUids.add(committee.uid);
+        var periodRecord = Object.assign({},committee,{periodId:val(committee.periodId || saved.periodId || saved.periodNumber || saved.period)});
+        var period = periodNumber(periodRecord);
+        var hasTwoPeriods = doublePeriodStageDates.has(dateKey(committee.date)+'|'+committee.stageId);
+        var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x';
         if (committee.stageId === 'grade9') duty.grade9 = true;
         if (committee.stageId === 'grade10') duty.grade10 = true;
-        if (committee.stageId === 'grade11') {
-          var periodRecord = Object.assign({},committee,{periodId:val(committee.periodId || saved.periodId || saved.periodNumber || saved.period)});
-          var period = periodNumber(periodRecord);
-          duty.grade11.add(doublePeriodDates.has(committee.date) && (period === 1 || period === 2) ? 'x' + period : 'x');
-        }
+        if (committee.stageId === 'grade11') duty.grade11.add(periodMark);
         if (committee.stageId === 'grade12') duty.grade12 = true;
         var gradeNumber = ({grade9:'9',grade10:'10',grade11:'11',grade12:'12'})[committee.stageId] || '';
         var committeeNumber = val(committee.committeeNum);
@@ -371,7 +379,8 @@
           subject:subject,
           committee:committeeNumber && gradeNumber ? committeeNumber + '/' + gradeNumber : '',
           stageId:committee.stageId,
-          periodId:val(committee.periodId || saved.periodId || saved.periodNumber || saved.period)
+          periodId:val(committee.periodId || saved.periodId || saved.periodNumber || saved.period),
+          periodMark:periodMark
         });
       });
     });
@@ -438,7 +447,7 @@
         a.name.localeCompare(b.name,'ar') ||
         Number(a.order || 0)-Number(b.order || 0);
     });
-    return {roster:roster,dates:dates,duties:duties,records:records,doublePeriodDates:doublePeriodDates};
+    return {roster:roster,dates:dates,duties:duties,records:records,doublePeriodDates:doublePeriodDates,doublePeriodStageDates:doublePeriodStageDates};
   }
 
   function matrixHtml(dateFilter) {
