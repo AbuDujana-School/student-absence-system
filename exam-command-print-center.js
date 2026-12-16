@@ -1189,7 +1189,7 @@
     var assignments = assignmentMap(), unresolved = [];
     var source = Array.isArray(records) ? records : activeRecords();
     var stageDates = [];
-    ['grade11','grade12'].forEach(function(stage) {
+    ['grade9','grade10','grade11','grade12'].forEach(function(stage) {
       uniqueDates(source.filter(function(item){return item && item.stageId === stage;})).forEach(function(date) {
         if (hasTwoExplicitStagePeriods(date,stage,source)) stageDates.push({date:date,stage:stage});
       });
