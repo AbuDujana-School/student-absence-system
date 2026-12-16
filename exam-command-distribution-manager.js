@@ -1969,7 +1969,8 @@
         .find(item => String(item.id) === teacher.id);
       const previousFloorDays = new Set(existing.filter(item => String(item.teacherId || '') === teacher.id)
         .map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
-      const repeatAllowed = !previousFloorDays.size || teacher.hours <= highestHours - 5;
+      const repeatAllowed = !previousFloorDays.size ||
+        (teacher.hours !== null && Number.isFinite(Number(teacher.hours)) && Number(teacher.hours) <= highestHours - 5);
       return source && repeatAllowed && !coreIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
         !ConstraintValidator.isExcused(source, keyDate) &&
         !ConstraintValidator.isGradingReleaseDay(source, keyDate, releaseMap) &&
