@@ -1055,7 +1055,7 @@ const demoAssignments = [
   { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:null },
   { uid:'print-g12_c3',inv1:demoTeachers[5],inv2:demoTeachers[6] },
   { uid:'print-g12-p2_c4',inv1:demoTeachers[5],inv2:demoTeachers[6] },
-  { uid:'print-g9-p2_c2',inv1:demoTeachers[0],inv2:demoTeachers[1] }
+  { uid:'print-g9-p2_c2',inv1:demoTeachers[0],inv2:demoTeachers[2] }
 ];
 const demoState = {
   examStages:demoStages,
