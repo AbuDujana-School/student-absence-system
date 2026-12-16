@@ -1845,15 +1845,17 @@
         startMin:Number(exam.startMin), endMin:Number(exam.endMin)
       }));
     }).filter(exam => exam.date && exam.periodId && exam.subjectKey);
+    const canOpen = canManage() && examCloudAccess?.isGeneralAdmin === true;
     return {
       exams,
-      teachers: teachers.map(teacher => ({
+      teachers: canOpen ? teachers.map(teacher => ({
         id:String(teacher.id), name:String(teacher.name || ''), subject:String(teacher.subject || ''),
         subjectKey:floorSubjectKey(teacher.subject), hours:Number(coreStats.has(String(teacher.id)) ? coreStats.get(String(teacher.id)) : (allStats.get(String(teacher.id)) ?? 0)),
         nat:String(teacher.nat || '')
-      })),
-      assignments: assignments.map(item => ({...item})),
-      editable: canManage() && examCloudAccess?.isGeneralAdmin === true && !saving && !activeProposal()
+      })) : [],
+      assignments: canOpen ? assignments.map(item => ({...item})) : [],
+      canOpen,
+      editable: canOpen && !saving && !activeProposal()
     };
   }
   async function saveIndependentFloorMonitorSelection(date, periodId, subjectKey, selectedIds) {
