@@ -133,8 +133,13 @@ function getMonitorSeatPolicyKey(stageId, date) {
 }
 
 function getRequiredMonitorCount(committee) {
-  const key = getMonitorSeatPolicyKey(committee?.stageId || committee?.grade, committee?.date);
-  return Number(state.monitorCountByStageDate?.[key]) === 1 ? 1 : 2;
+  const stageId = String(committee?.stageId || committee?.grade || '');
+  const key = getMonitorSeatPolicyKey(stageId, committee?.date);
+  const configured = Number(state.monitorCountByStageDate?.[key]);
+  if (configured === 1 || configured === 2) return configured;
+  // The approved operating policy is one monitor per Grade 9 committee.
+  // Other stages retain the two-monitor default unless explicitly configured.
+  return stageId === 'grade9' || stageId === 'تاسع' ? 1 : 2;
 }
 
 function getRequiredMonitorNationality(committee) {
