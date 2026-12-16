@@ -4926,8 +4926,10 @@ test("Grade 12 replaces one comparable 9-11 committee and counts both assignment
   expect(result.coreTeacher).toBe("swap-low-replacement");
   expect(result.grade12Teacher).toBe("swap-high");
   expect(result.recipient).toMatchObject({
-    id: "swap-high", grade12Hours: 2, releasedCoreHours: 2.5, finalHours: 12
+    id: "swap-high", grade12Hours: 2, releasedCoreHours: 2.5, finalHours: 12,
+    replacementFinalHours: 8.5
   });
+  expect(result.recipient.replacementFinalHours).toBeLessThanOrEqual(result.recipient.finalHours);
   expect(result.hours["swap-high"]).toBe(12);
   expect(result.hours["swap-replacement"]).toBe(10);
   expect(result.hours["swap-low-replacement"]).toBe(8.5);
