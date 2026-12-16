@@ -23,6 +23,7 @@ const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8'
 const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+const floorMonitorManager = fs.readFileSync('exam-command-floor-monitor-manager.js', 'utf8');
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
@@ -58,6 +59,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-floor-monitor-release-click-4';
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-subject-based-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-four-grade-duty-matrix-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -250,6 +252,21 @@ assert.equal(html.split(distributionManagerScriptHref).length - 1, 1,
   'Exam Control must load exactly one dedicated distribution manager');
 assert.ok(html.includes('src="' + distributionManagerScriptHref + '"'),
   'Exam Control must load the versioned distribution manager');
+assert.equal(html.split(floorMonitorManagerScriptHref).length - 1, 1,
+  'Exam Control must load exactly one independent floor monitor manager');
+assert.ok(html.includes('src="' + floorMonitorManagerScriptHref + '"') &&
+  html.includes('id="btn-floor-monitor-manager"') &&
+  html.includes('id="modal-floor-monitor-manager"'),
+  'The independent floor monitor entry point and dialog must be present');
+assert.ok(floorMonitorManager.includes('saveSelection') &&
+  floorMonitorManager.includes('معلمو المادة') &&
+  floorMonitorManager.includes('مرشحون من بقية مواد المدرسة'),
+  'The independent manager must expose subject-first and school-wide candidate groups');
+assert.ok(!html.includes('id="edm-floor-monitor-list"'),
+  'Floor monitor selection must not remain embedded in the committee distribution dialog');
+assert.ok(html.indexOf(distributionManagerScriptHref) < html.indexOf(floorMonitorManagerScriptHref) &&
+  html.indexOf(floorMonitorManagerScriptHref) < html.lastIndexOf('<script>'),
+  'The independent manager must load after the distribution API and before the main app boot script');
 assert.ok(html.includes('id="exam-distribution-manager"') &&
   html.includes('id="edm-date-list"') && html.includes('id="edm-committee-body"') &&
   html.includes('id="edm-auto-run"'),
@@ -661,6 +678,8 @@ assert.ok(assetsMatch[1].includes(printGatesScriptHref),
   'Service Worker must precache the exact versioned print gate calculator URL');
 assert.ok(assetsMatch[1].includes(distributionManagerScriptHref),
   'Service Worker must precache the exact versioned distribution manager URL');
+assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
+  'Service Worker must precache the independent floor monitor manager URL');
 assert.match(sw, /const examControlAssetPrecache = \(async \(\) => \{[\s\S]*?caches\.open\(RUNTIME_CACHE\)[\s\S]*?cache\.addAll\(EXAM_CONTROL_ASSETS\)/,
   'Exam Control CSS must be stored in the runtime cache used by the offline fallback');
 
