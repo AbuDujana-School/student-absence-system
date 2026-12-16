@@ -1857,9 +1857,8 @@
     }
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : []).map(String).filter(Boolean))];
-    const matchingExams = (state.examSchedule || []).filter(exam =>
-      dayKey(exam.date) === keyDate && String(getExamPeriodId(exam) || '') === keyPeriod &&
-      floorSubjectKey(exam.subject) === keySubject
+    const matchingExams = getIndependentFloorMonitorContext().exams.filter(exam =>
+      exam.date === keyDate && exam.periodId === keyPeriod && exam.subjectKey === keySubject
     );
     if (!matchingExams.length || !keySubject) {
       showToast('لم يعد هذا الاختبار موجوداً في الجدول؛ حدّث الصفحة وراجع الجدول.', 'error');
