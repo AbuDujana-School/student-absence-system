@@ -435,7 +435,7 @@
   }
 
   async function saveManualFloorMonitorName(date, periodId, rawName, remove = false) {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
+    if (!canManage() || examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
       showToast('إضافة اسم مراقب دور للطباعة متاحة لمدير النظام العام فقط.', 'warning');
       return false;
     }
