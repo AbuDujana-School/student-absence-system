@@ -1813,17 +1813,31 @@
       const hours = Number(item.hours);
       if (Number.isFinite(hours)) stats.set(String(item.id), previous === undefined ? hours : Math.max(previous, hours));
     });
-    const exams = schedule.map(exam => {
+    const exams = schedule.flatMap(exam => {
       const date = dayKey(exam.date);
       const periodId = String(getExamPeriodId(exam) || '');
-      const subject = String(exam.subject || '').trim();
-      const subjectKey = floorSubjectKey(subject);
       const day = String(exam.day || '');
       const stageId = String(exam.stageId || '');
       const periodLabel = typeof getExamPeriodLabel === 'function' ? getExamPeriodLabel(exam) : ('الفترة ' + periodId);
-      return { id:String(exam.id || ''), date, day, periodId, periodLabel:String(periodLabel || ''),
-        subject, subjectKey, stageId, grade:String(exam.grade || ''), startMin:Number(exam.startMin),
-        endMin:Number(exam.endMin) };
+      let subjects = [String(exam.subject || '').trim()];
+      if (stageId === 'grade11') {
+        const examId = String(exam.id || '');
+        const selectedClasses = Array.isArray(state.g11Selection?.[examId]) ? state.g11Selection[examId] : [];
+        const mapped = selectedClasses.flatMap(classNo => {
+          const setting = state.g11ClassSettings?.[examId]?.[classNo];
+          if (setting?.status === 'single' && setting.subject) return [String(setting.subject).trim()];
+          if (Array.isArray(setting?.groups)) return setting.groups.map(group => String(group?.subject || '').trim()).filter(Boolean);
+          const value = state.g11CommitteeSubjects?.[examId]?.[classNo];
+          return value ? [String(value).trim()] : [];
+        }).filter(Boolean);
+        if (mapped.length) subjects = mapped;
+      }
+      subjects = [...new Set(subjects.filter(Boolean))];
+      return subjects.map(subject => ({
+        id:String(exam.id || ''), date, day, periodId, periodLabel:String(periodLabel || ''),
+        subject, subjectKey:floorSubjectKey(subject), stageId, grade:String(exam.grade || ''),
+        startMin:Number(exam.startMin), endMin:Number(exam.endMin)
+      }));
     }).filter(exam => exam.date && exam.periodId && exam.subjectKey);
     return {
       exams,
