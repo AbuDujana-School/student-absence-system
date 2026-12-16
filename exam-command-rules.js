@@ -481,10 +481,26 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
 // correction-release group even though invigilators from science cannot monitor it.
 function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
+  const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   if (groupId === 'science-physics') return ['العلوم', 'الفيزياء'];
   if (groupId === 'science-chemistry') return ['العلوم', 'الكيمياء'];
   if (groupId === 'science-biology') return ['العلوم', 'الأحياء', 'العلوم البيئية'];
-  return ConstraintValidator.getBlockedKeys(teacherObj?.subject, teacherObj?.directoryGroup);
+
+  // Correction release is subject-specific. Do not reuse invigilation
+  // conflict keys here: those intentionally include every related subject
+  // a teacher must avoid supervising, which would incorrectly release (for
+  // example) a history teacher on an economic-geography correction date.
+  if (groupId === 'social') {
+    if (subject === 'الدراسات الاجتماعية' ||
+        subject === 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)') {
+      return EXAM_GRADING_RELEASE_GROUP_META.social.matchSubjects;
+    }
+    return subject ? [subject] : [];
+  }
+  if (groupId === 'math' && subject === 'الرياضيات') {
+    return ['الرياضيات', 'الرياضيات الأساسية', 'الرياضيات المتقدمة'];
+  }
+  return subject ? [subject] : [];
 }
 function getTeacherStageIds(teacherObj) {
   const candidates = ['stageIds','stages','teachingStages','allowedStages','gradeIds','grades'];
