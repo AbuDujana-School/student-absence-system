@@ -98,50 +98,14 @@ function openCommandTimelineSlot(slot) {
       ' • ' + SecurityUtils.escapeHtml(committee.classLabel || '') + '</p>' +
       '<p class="mt-2 text-xs leading-6 text-slate-700">المراقب الأول: <b>' + SecurityUtils.escapeHtml(first) +
       '</b><br>المراقب الثاني: <b>' + SecurityUtils.escapeHtml(second) + '</b></p></div>' +
-      '<div class="flex shrink-0 flex-wrap gap-2">' +
       '<button type="button" data-timeline-open-committee="' + SecurityUtils.escapeHtml(committee.uid) +
-        '" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100">عرض التفاصيل ←</button>' +
-      (assignment && typeof examCloudAccess !== 'undefined' && examCloudAccess?.canManage === true &&
-        (typeof EXAM_COMMITTEES_VIEWER_MODE === 'undefined' || EXAM_COMMITTEES_VIEWER_MODE !== true)
-        ? '<button type="button" data-timeline-manage-committee="' + SecurityUtils.escapeHtml(committee.uid) +
-          '" class="rounded-xl border border-amber-300 bg-amber-100 px-3 py-2 text-xs font-extrabold text-amber-900 hover:bg-amber-200">إدارة اللجنة</button>'
-        : '') +
-      '</div>' +
+        '" class="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800 hover:bg-emerald-100">تفاصيل اللجنة ←</button>' +
       '</article>';
   }).join('');
 
   modal.classList.remove('hidden');
   document.getElementById('cmd-live-slot-close')?.focus();
 }
-
-// The timeline exists in both admin and read-only viewer layouts. Keep the manager
-// action here so it is wired in admin mode even when the read-only viewer module is not initialized.
-document.getElementById('cmd-live-slot-modal')?.addEventListener('click', event => {
-  const manageButton = event.target.closest('[data-timeline-manage-committee]');
-  if (manageButton) {
-    if (typeof examCloudAccess === 'undefined' || examCloudAccess?.canManage !== true ||
-        (typeof EXAM_COMMITTEES_VIEWER_MODE !== 'undefined' && EXAM_COMMITTEES_VIEWER_MODE === true)) {
-      showToast('إدارة اللجنة متاحة للمخولين من لوحة القيادة فقط.', 'warning');
-      return;
-    }
-    document.getElementById('cmd-live-slot-modal')?.classList.add('hidden');
-    if (typeof openCommitteeModal === 'function') {
-      openCommitteeModal(manageButton.dataset.timelineManageCommittee, 'dashboard');
-    } else {
-      showToast('تعذر فتح إدارة اللجنة؛ أعد تحميل غرفة العمليات.', 'warning');
-    }
-    return;
-  }
-
-  const viewButton = event.target.closest('[data-timeline-open-committee]');
-  if (!viewButton || (typeof EXAM_COMMITTEES_VIEWER_MODE !== 'undefined' && EXAM_COMMITTEES_VIEWER_MODE === true)) return;
-  document.getElementById('cmd-live-slot-modal')?.classList.add('hidden');
-  if (typeof openCommitteeModal === 'function') {
-    openCommitteeModal(viewButton.dataset.timelineOpenCommittee, 'other');
-  } else if (typeof openExamViewerCommittee === 'function') {
-    openExamViewerCommittee(viewButton.dataset.timelineOpenCommittee);
-  }
-});
 
 function renderCommandTimeline(committees) {
   const root = document.getElementById('cmd-live-timeline');
@@ -413,6 +377,34 @@ function renderCommandPriorityQueue(committees) {
 
 function renderDashboard() {
   const committees = getActiveCommittees();
+  const managerPanel = document.getElementById('cmd-dashboard-committee-manager');
+  const managerSelect = document.getElementById('cmd-dashboard-committee-select');
+  const managerCanEdit = typeof examCloudAccess !== 'undefined' &&
+    examCloudAccess?.canManage === true &&
+    (typeof EXAM_COMMITTEES_VIEWER_MODE === 'undefined' || EXAM_COMMITTEES_VIEWER_MODE !== true) &&
+    Array.isArray(state.assignments) && state.distributionDirty !== true;
+  if (managerPanel) managerPanel.classList.toggle('hidden', !managerCanEdit);
+  if (managerSelect) {
+    const previousSelection = managerSelect.value;
+    const assignmentsByUid = new Map((state.assignments || []).map(item => [String(item.uid), item]));
+    const selectableCommittees = committees.filter(item => assignmentsByUid.has(String(item.uid)));
+    managerSelect.innerHTML = '<option value="">اختر لجنة من التوزيع المحفوظ...</option>' +
+      selectableCommittees.map(item => {
+        const stageLabel = String(item.grade || item.stageId || 'مرحلة غير محددة');
+        const committeeLabel = String(item.committeeLabel || ('لجنة ' + item.committeeNum));
+        const subject = String(item.subject || 'مادة غير محددة');
+        const dateLabel = commandTimelineDateLabel(item.date);
+        return '<option value="' + SecurityUtils.escapeHtml(item.uid) + '">' +
+          SecurityUtils.escapeHtml(stageLabel + ' • ' + committeeLabel + ' • ' + subject + ' • ' + dateLabel) +
+          '</option>';
+      }).join('');
+    if (selectableCommittees.some(item => String(item.uid) === previousSelection)) {
+      managerSelect.value = previousSelection;
+    }
+    managerSelect.disabled = !managerCanEdit || selectableCommittees.length === 0;
+    const openButton = document.getElementById('btn-dashboard-open-committee');
+    if (openButton) openButton.disabled = managerSelect.disabled;
+  }
   const scheduleDates = [...new Set(committees.map(item => commandTimelineDateKey(item.date)).filter(Boolean))].sort();
   const scheduleSubtitle = document.getElementById('exam-command-subtitle');
   if (scheduleSubtitle) {
