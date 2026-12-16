@@ -528,9 +528,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureHasGrade12Separate: signature.includes("الصف الثاني عشر (مستقل)"),
       signatureHasSchool: signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(9–12)"),
       signatureHasApproval: !signature.includes("مسؤول الكنترول") && !signature.includes("رئيس لجنة الكنترول") && !signature.includes("مدير المدرسة"),
-      matrixHasFirstPeriod: matrix.includes("الرياضيات المتقدمة"),
+      matrixHasFirstPeriod: matrix.includes("x<sub>1</sub>"),
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
-      matrixHasSecondPeriod: matrix.includes("المهارات الحياتية"),
+      matrixHasSecondPeriod: matrix.includes("x<sub>2</sub>"),
+      matrixIncludesGrade12Committee: matrix.includes("لجنة 31"),
+      matrixOmitsSubjectNames: !matrix.includes("الرياضيات المتقدمة") &&
+        !matrix.includes("الرياضيات الأساسية") && !matrix.includes("المهارات الحياتية") &&
+        !matrix.includes("اللغة الإنجليزية"),
       hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2026/12/20")?.totalMinutes,
       hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2026/12/20")?.totalMinutes,
       hoursFloorOnlyTeacherDays: hoursCore.roster.find(teacher => teacher.id === "official-print-6")?.actualDutyCount,
@@ -615,7 +619,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixHasTeachers).toBe(true);
   expect(result.matrixIncludesGrade12DedicatedTeacher).toBe(true);
-  expect(result.matrixHasGrade12Subject).toBe(true);
+  expect(result.matrixIncludesGrade12Committee).toBe(true);
+  expect(result.matrixOmitsSubjectNames).toBe(true);
   expect(result.matrixHasFloorMonitor).toBe(true);
   expect(result.matrixHasFloorMonitorCell).toBe(true);
   expect(result.matrixHasYellowDuty).toBe(true);
