@@ -2346,9 +2346,20 @@
       // honor explicit correction-release decisions for its own subjects and
       // dates, so build a cheap full-schedule eligibility map without running
       // any recommendation search a second time.
-      const grade12ReleasePlan = ConstraintValidator.buildReleaseMap(
-        allActiveCommittees, allTeachers, { skipRecommendationOptimization: true }
-      );
+      const grade12ReleasePlan = grade12Source.length
+        ? ConstraintValidator.buildReleaseMap(
+            allActiveCommittees, allTeachers, { skipRecommendationOptimization: true }
+          )
+        : { ok: true, releaseMap };
+      if (!grade12ReleasePlan.ok) {
+        const pending = grade12ReleasePlan.unresolved?.[0];
+        const reason = pending
+          ? 'تعذر اعتماد تفريغ الصف الثاني عشر لاستحقاق ' + pending.groupLabel +
+            '؛ راجع قرار التفريغ وتاريخه قبل توزيع المراقبين.'
+          : 'تعذر التحقق من استحقاقات تفريغ الصف الثاني عشر.';
+        if (!silent) showToast(reason, 'error');
+        return { ok: false, reason, grade12ReleasePlan };
+      }
       const grade12Plan = ExamDistributionEngine.Grade12Balancer.plan(
         bestResult.committees, grade12Source, allTeachers,
         grade12ReleasePlan.releaseMap || releaseMap, bestResult.teacherStats
