@@ -6543,6 +6543,67 @@ function buildDutySwapFixture() {
   };
 }
 
+test("dashboard committee override controls cover grades 9, 10, 11 and 12 without changing allocator policy", async ({ page }) => {
+  await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const grades = [
+      { stageId: "grade9", grade: "تاسع", date: "2026/12/20", teacherIndex: 0 },
+      { stageId: "grade10", grade: "عاشر", date: "2026/12/21", teacherIndex: 1 },
+      { stageId: "grade11", grade: "حادي عشر", date: "2026/12/22", teacherIndex: 2 },
+      { stageId: "grade12", grade: "ثاني عشر", date: "2026/12/23", teacherIndex: 3 }
+    ];
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    state.assignments = grades.map((grade, index) => ({
+      uid: "manual-grade-test-" + grade.stageId,
+      stageId: grade.stageId,
+      grade: grade.grade,
+      date: grade.date,
+      day: "يوم الاختبار",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "اختبار عام",
+      subjKeys: ["اختبار عام"],
+      committeeNum: 1,
+      committeeLabel: "لجنة رقم 1",
+      classLabel: grade.grade + " 1",
+      inv1: { ...roster[grade.teacherIndex] },
+      inv2: null,
+      dashboardManualOverride: { requiredMonitorCount: 1, nationalityOverride: true }
+    }));
+    recomputeDerivedState();
+    const validationOk = state.lastValidation?.ok === true;
+    const policyCounts = grades.map(grade => getRequiredMonitorCount({
+      stageId: grade.stageId, grade: grade.grade, date: grade.date
+    }));
+    const controls = grades.map(grade => {
+      openCommitteeModal("manual-grade-test-" + grade.stageId);
+      const count = document.getElementById("modal-comm-required-count");
+      const nationality = document.getElementById("modal-comm-nationality-override");
+      const result = {
+        stageId: grade.stageId,
+        selectedCount: count?.value || "",
+        options: Array.from(count?.options || []).map(option => option.value),
+        nationality: nationality?.value || ""
+      };
+      document.getElementById("modal-committee").classList.add("hidden");
+      return result;
+    });
+    return { validationOk, policyCounts, controls };
+  });
+  expect(result.validationOk).toBe(true);
+  expect(result.policyCounts).toEqual([1, 2, 2, 2]);
+  expect(result.controls).toHaveLength(4);
+  for (const control of result.controls) {
+    expect(control.selectedCount).toBe("1");
+    expect(control.options).toEqual(["1", "2"]);
+    expect(control.nationality).toBe("ignore");
+  }
+});
+
 test("dashboard-only committee overrides persist, bypass only nationality policy and reach official print", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = { "grade9|2026/12/20": 2 };
