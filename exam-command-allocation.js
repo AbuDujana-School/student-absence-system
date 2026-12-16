@@ -510,7 +510,9 @@ const AllocationEngine = {
     // monopolizes the browser or sacrifices workload balance.
     const MAX_EXCHANGE_ITERATIONS = 120;
     for (let iter = 0; iter < MAX_EXCHANGE_ITERATIONS; iter++) {
-      if (iter % 8 === 0) yield;
+      // Yield after every bounded local-search sweep so even dense rosters
+      // never monopolize the main thread while evaluating pair exchanges.
+      yield;
       exchangeIterations++;
       const list = Object.values(teacherMap).filter(t => t.slots.length > 0)
         .sort((a, b) => a.hours - b.hours || a.id.localeCompare(b.id));
