@@ -10219,9 +10219,18 @@ test("current school snapshot (65 anonymized teachers, current release decisions
     const committees = getCoreDistributionCommittees(getActiveCommittees());
     const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
     const releasePlan = window.ExamDistributionEngine.GradingReleasePlanner.plan(committees, roster);
+    const grade12 = getActiveCommittees().filter(isGrade12CommitteeRecord);
+    const grade12Plan = window.ExamDistributionEngine.Grade12Balancer.plan(
+      committees, grade12, roster, releasePlan.releaseMap || {}, state.coreTeacherStats || []
+    );
     const targets = committees.filter(c => c.date === "2026/12/24" &&
       Number(c.committeeNum) === 6 && String(c.subject || "").includes("اللغة العربية"));
-    return targets.map(c => {
+    return {
+      grade12Count: grade12.length,
+      grade12SwapDiagnostics: grade12Plan.diagnostics?.swapDiagnostics || null,
+      grade12MissingSeats: grade12Plan.diagnostics?.missingSeats || [],
+      grade12CompletedSwaps: grade12Plan.diagnostics?.completedSwapCount || 0,
+      targets: targets.map(c => {
       const teachers = roster.map(t => {
         const reasons = [];
         if (!teacherCanMonitorExamStage(t, c.stageId || c.grade)) reasons.push("not-in-school-directory");
@@ -10239,7 +10248,8 @@ test("current school snapshot (65 anonymized teachers, current release decisions
         reasonCounts:counts,eligibleTeachers:teachers.filter(t=>!t.reasons.length),
         excludedTeachers:teachers.filter(t=>t.reasons.length)
       };
-    });
+      })
+    };
   });
   console.log("CURRENT_SCHOOL_ALLOCATION_FAILURE_AUDIT "+JSON.stringify(failureAudit));
   const strategyDiagnostics = await page.evaluate(() => {
