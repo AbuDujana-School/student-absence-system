@@ -11363,6 +11363,104 @@ test("Grade 12 uses a two-level compensation chain without exceeding any protect
   }
 });
 
+test("Grade 12 resolves a three-hop relief chain inside one global fairness envelope", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const makeTeacher = (id, hours) => ({
+      id, name: id, nat: "عماني", subject: "أخصائي",
+      directoryGroup: "specialists", stageIds: ["grade9","grade12"], excludedDates: [], hours
+    });
+    const high = makeTeacher("relief3-high", 10);
+    const replacement = makeTeacher("relief3-replacement", 9);
+    const middle1 = makeTeacher("relief3-middle1", 9.5);
+    const middle2 = makeTeacher("relief3-middle2", 9.5);
+    const terminal = makeTeacher("relief3-terminal", 9);
+    state.teachers = { omani: [high, replacement, middle1, middle2, terminal], expat: [] };
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1,2,3,4], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ];
+    state.examSchedule = [{
+      id: "relief3-paid-exam", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اختبار عام",
+      subjKeys: ["اختبار عام"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.monitorCountByStageDate = { "grade12|2035/12/20": 1 };
+    state.monitorNationalityByStageDate = {};
+    const protectedSeat = (uid, date, teacher) => ({
+      uid, stageId: "grade9", date, hours: 1.5,
+      start: "08:00", end: "09:30", startMin: 480, endMin: 570,
+      subject: "اختبار عام", subjKeys: ["اختبار عام"],
+      inv1: { ...teacher, externalManual: true }, inv2: null
+    });
+    const seat = (uid, date, teacher) => ({
+      uid, stageId: "grade9", date, hours: 1.5,
+      start: "08:00", end: "09:30", startMin: 480, endMin: 570,
+      subject: "اختبار عام", subjKeys: ["اختبار عام"],
+      inv1: teacher, inv2: null
+    });
+    const core = [
+      seat("relief3-primary", "2035/12/10", high),
+      protectedSeat("relief3-middle1-block", "2035/12/10", middle1),
+      protectedSeat("relief3-middle2-block-1", "2035/12/10", middle2),
+      protectedSeat("relief3-middle2-block-2", "2035/12/11", middle2),
+      protectedSeat("relief3-terminal-block-1", "2035/12/10", terminal),
+      protectedSeat("relief3-terminal-block-2", "2035/12/11", terminal),
+      protectedSeat("relief3-terminal-block-3", "2035/12/12", terminal),
+      seat("relief3-replacement-seat", "2035/12/11", replacement),
+      seat("relief3-middle1-seat", "2035/12/12", middle1),
+      seat("relief3-middle2-seat", "2035/12/13", middle2)
+    ];
+    const stats = [
+      { ...high, hours: 10, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
+      { ...replacement, hours: 9, daysSet: new Set(["2035/12/11"]), slots: [core[7]] },
+      { ...middle1, hours: 9.5, daysSet: new Set(["2035/12/10","2035/12/12"]), slots: [core[1],core[8]] },
+      { ...middle2, hours: 9.5, daysSet: new Set(["2035/12/10","2035/12/11","2035/12/13"]), slots: [core[2],core[3],core[9]] },
+      { ...terminal, hours: 9, daysSet: new Set(["2035/12/10","2035/12/11","2035/12/12"]), slots: [core[4],core[5],core[6]] }
+    ];
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      core, getActiveCommittees().filter(isGrade12CommitteeRecord),
+      [high, replacement, middle1, middle2, terminal], {}, stats
+    );
+    const main = plan.diagnostics.swapDetails.find(item => item.recipientId === high.id);
+    const moves = plan.diagnostics.swapDetails.filter(item =>
+      item.kind === "backfill_relief" && item.level >= 1);
+    return {
+      ok: plan.ok,
+      missing: plan.diagnostics.missingSeats,
+      main,
+      moves,
+      finalCore: plan.coreCommittees.map(item => ({
+        uid: item.uid, inv1: item.inv1?.id || null
+      }))
+    };
+  });
+  expect(result.ok, JSON.stringify(result)).toBe(true);
+  expect(result.missing).toEqual([]);
+  expect(result.main.recipientFinalHours).toBe(10.5);
+  expect(result.main.replacementFinalHours).toBeLessThanOrEqual(10);
+  expect(result.main.reliefChain).toHaveLength(3);
+  expect(result.moves).toHaveLength(3);
+  expect(result.main.reliefChain.map(item => item.toTeacherId)).toEqual([
+    "relief3-middle1", "relief3-middle2", "relief3-terminal"
+  ]);
+  expect(result.main.reliefChain[2].toTeacherId).toBe("relief3-terminal");
+  expect(result.moves.every(item => item.toFinalHours <= 10.5)).toBe(true);
+  const assignmentsByTeacherDate = new Set();
+  for (const item of result.finalCore) {
+    for (const id of [item.inv1].filter(Boolean)) {
+      const key = id + "|" + item.date;
+      expect(assignmentsByTeacherDate.has(key)).toBe(false);
+      assignmentsByTeacherDate.add(key);
+    }
+  }
+});
+
 test("Grade 9 backfill never assigns the released seat to an expatriate teacher", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
