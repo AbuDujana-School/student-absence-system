@@ -289,14 +289,8 @@
         var subject = esc(item.subject);
         if (item.stageId === 'grade11' && classes) subject += ' (' + esc(classes) + ')';
         var committees = item.committees.map(function(number){return 'لجنة ' + esc(number);}).join('، ');
-        var startTime = item.start, endTime = item.end;
-        var startMinutes = timeMinutes(startTime), endMinutes = timeMinutes(endTime);
-        // Display chronological order even if a legacy schedule record stored the bounds reversed.
-        if (startMinutes !== null && endMinutes !== null && startMinutes > endMinutes) {
-          var swapTime = startTime; startTime = endTime; endTime = swapTime;
-        }
-        var time = startTime && endTime
-          ? '<bdi dir="ltr">' + esc(startTime) + ' - ' + esc(endTime) + '</bdi>'
+        var time = item.start && item.end
+          ? '<bdi dir="ltr">' + esc(item.start) + ' - ' + esc(item.end) + '</bdi>'
           : 'غير مسجل';
         return '<tr><td class="op-day">' + esc(item.day) + '</td><td class="op-date"><bdi dir="ltr">' +
           esc(displayDate(item.date)) + '</bdi></td><td class="op-subject">' + subject +
