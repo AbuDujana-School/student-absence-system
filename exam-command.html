@@ -2048,6 +2048,10 @@
       const manualPins = [];
       paid.forEach(committee => {
         const lock = state.lockedCommittees?.[committee.uid] || {};
+        if (getRequiredMonitorCount(committee) !== 2 && lock.inv2Id) {
+          invalidatedPins.push({ committeeUid: String(committee.uid), role: 'inv2',
+            teacherId: String(lock.inv2Id), reason: 'seat_no_longer_required' });
+        }
         requiredRoles(committee).forEach(role => {
           const id = String(lock[role + 'Id'] || '');
           if (!id) return;
