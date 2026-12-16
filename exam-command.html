@@ -2152,7 +2152,15 @@
           return availableCoreTeacherCache.get(key);
         };
 
-        const seats = coreSeats();
+        // Spend the bounded relief-search budget on the highest-load recipients
+        // first. This keeps a dense roster from letting low-priority seats consume
+        // the search allowance before the teachers with the greatest core burden.
+        const seats = coreSeats().sort((a, b) =>
+          (hours.get(String(b.teacherId)) || 0) - (hours.get(String(a.teacherId)) || 0) ||
+          normalizedDate(a.committee.date).localeCompare(normalizedDate(b.committee.date)) ||
+          String(a.committee.uid).localeCompare(String(b.committee.uid)) ||
+          a.role.localeCompare(b.role)
+        );
         const seatsByTeacherId = new Map();
         seats.forEach(item => {
           if (!seatsByTeacherId.has(item.teacherId)) seatsByTeacherId.set(item.teacherId, []);
