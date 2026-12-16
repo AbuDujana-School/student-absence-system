@@ -2807,10 +2807,11 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(1);
   const printedMatrix = page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root");
   await expect(printedMatrix).toContainText("كشف توزيع المراقبين");
-  await expect(printedMatrix.locator("th.stage-subhead:not(.floor-subhead)")).toHaveCount(8);
-  await expect(printedMatrix.locator(".om-page")).toContainText("الصفوف: 9 - 10 - 11 - 12");
-  await expect(printedMatrix.locator("tbody tr").first().locator("td:nth-child(6)")).toHaveClass(/om-empty-grade/);
-  await expect(printedMatrix.locator("tbody tr").first().locator("td:nth-child(11)")).toHaveClass(/om-empty-grade/);
+  const firstMatrixPage = printedMatrix.locator(".om-page").first();
+  await expect(firstMatrixPage.locator("th.stage-subhead:not(.floor-subhead)")).toHaveCount(8);
+  await expect(firstMatrixPage).toContainText("الصفوف: 9 - 10 - 11 - 12");
+  await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(6)")).toHaveClass(/om-empty-grade/);
+  await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(11)")).toHaveClass(/om-empty-grade/);
 });
 
 test("legacy general reports are absent while separate Grade 12 print action and official outputs remain available", async ({ page }) => {
