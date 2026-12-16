@@ -10502,3 +10502,5 @@ test("independent floor monitor manager groups unified subjects, ranks subject t
   });
   expect(workloadPrint.some(label => label.includes("اللغة الإنجليزية"))).toBe(true);
 });
+
+// Fresh audit trigger: retain the matrix period trace on the next PR runtime run.
