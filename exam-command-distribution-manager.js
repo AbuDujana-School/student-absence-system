@@ -1908,8 +1908,34 @@
       if (activeDate) renderDetails(activeDate);
     }
   }
+  function getIndependentFloorMonitorCandidates(date, periodId, subjectKey) {
+    const context = getIndependentFloorMonitorContext();
+    const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
+    const exams = context.exams.filter(exam => exam.date === keyDate && exam.periodId === keyPeriod && exam.subjectKey === keySubject);
+    if (!exams.length) return { subject:[], other:[] };
+    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const coreIds = new Set((state.assignments || []).filter(item => dayKey(item.date) === keyDate)
+      .flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean).map(String));
+    const assignedElsewhere = new Set(existing.filter(item => dayKey(item.date) === keyDate &&
+      !(String(item.periodId || '') === keyPeriod && floorSubjectKey(item.subjectKey || '') === keySubject))
+      .map(item => String(item.teacherId || '')));
+    const releaseMap = state.coreReleaseMap || state.releaseMap || {};
+    const available = context.teachers.filter(teacher => {
+      const source = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+        .find(item => String(item.id) === teacher.id);
+      return source && !coreIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
+        !ConstraintValidator.isExcused(source, keyDate) &&
+        !ConstraintValidator.isGradingReleaseDay(source, keyDate, releaseMap) &&
+        !isCoreTeacherUnavailableOnDate(source, keyDate);
+    }).sort((a,b) => a.hours - b.hours || a.name.localeCompare(b.name, 'ar'));
+    return {
+      subject:available.filter(item => item.subjectKey === keySubject),
+      other:available.filter(item => item.subjectKey !== keySubject)
+    };
+  }
   window.ExamFloorMonitorManagerAPI = {
     getContext:getIndependentFloorMonitorContext,
+    getCandidates:getIndependentFloorMonitorCandidates,
     saveSelection:saveIndependentFloorMonitorSelection
   };
 
