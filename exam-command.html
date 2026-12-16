@@ -2107,7 +2107,7 @@
         const safeCandidates = candidates.filter(item => {
           const paidDurationDelta = committeeDuration -
             Math.max(0, Number(item.seat.committee.hours) || 0);
-          const allowedPaidDurationIncrease = Math.max(0, paidDurationDelta);
+          const allowedPaidDurationIncrease = Math.abs(paidDurationDelta);
           const spreadIncrease = item.projectedSpread - beforeSpread;
           const excessSpreadIncrease = spreadIncrease - allowedPaidDurationIncrease;
           if (!swapDiagnostics.bestSpreadAudit ||
@@ -2129,7 +2129,7 @@
           if (item.replacementHours >= item.recipientHours) {
             swapDiagnostics.rejectedReplacementNotLower++; return false;
           }
-          if (item.replacementProjectedHours > item.recipientHours + 0.001) {
+          if (item.replacementProjectedHours > Math.min(item.recipientHours, item.recipientProjectedHours) + 0.001) {
             swapDiagnostics.rejectedReplacementWouldOutrankRecipient++; return false;
           }
           swapDiagnostics.acceptedCandidates++;
