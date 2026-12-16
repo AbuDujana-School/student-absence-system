@@ -10010,16 +10010,30 @@ test("pre-distribution controls apply one-monitor nationality only to selected r
   await card.locator('[data-pre-date="2026/12/20"]').check();
   await card.locator('[data-pre-count]').selectOption("1");
   await card.locator('[data-pre-nationality]').selectOption("عماني");
+
+  // Existing automatic assignments are display state, not manual pins. A
+  // policy edit must not silently promote their IDs into lockedCommittees.
+  await page.evaluate(() => {
+    const directory = [...state.teachers.omani, ...state.teachers.expat];
+    const omani = directory.find(teacher => teacher.nat === "عماني");
+    const expat = directory.find(teacher => teacher.nat === "وافد");
+    state.assignments = getActiveCommittees().map(committee => ({
+      ...committee, inv1: { ...omani }, inv2: { ...expat }
+    }));
+    state.lockedCommittees = {};
+  });
   await card.locator('[data-pre-apply="grade9"]').click();
 
   await expect.poll(() => page.evaluate(() => ({
     selectedCount: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/20" }),
     untouchedCount: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/21" }),
-    nationality: getRequiredMonitorNationality({ stageId: "grade9", date: "2026/12/20" })
-  })), { timeout: 15000 }).toEqual({
+    nationality: getRequiredMonitorNationality({ stageId: "grade9", date: "2026/12/20" }),
+    locks: state.lockedCommittees
+  })), { timeout: 15000 }).toMatchObject({
     selectedCount: 1,
     untouchedCount: 2,
-    nationality: "عماني"
+    nationality: "عماني",
+    locks: {}
   });
 
   await expect.poll(() => calls.some(call =>
