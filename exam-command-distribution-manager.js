@@ -1155,6 +1155,19 @@
     panel.classList.remove('hidden');
     const metrics = proposal.metrics || {};
     const releaseRows = proposal.releasePlan?.scheduleRows || [];
+    const invalidatedPins = proposal.optimizationDiagnostics?.invalidatedManualPins || [];
+    const pinReasonLabels = {
+      seat_no_longer_required: 'المقعد الثاني لم يعد مطلوباً وفق الإعداد الحالي',
+      duplicate_within_committee: 'المعلم مثبت مرتين داخل اللجنة نفسها',
+      teacher_not_in_current_roster: 'المعلم لم يعد موجوداً في دليل المعلمين الحالي',
+      ineligible_under_current_policy: 'المعلم غير مؤهل وفق جنسية اليوم أو المادة أو الاستثناءات أو التفريغ',
+      same_day_duplicate_manual_pin: 'المعلم مثبت في أكثر من لجنة في اليوم نفسه'
+    };
+    const invalidatedPinsHtml = invalidatedPins.map(pin =>
+      '<li>اللجنة ' + esc(pin.committeeUid || '') + ' — ' +
+      (pin.role === 'inv2' ? 'المقعد الثاني' : 'المقعد الأول') + ': ' +
+      esc(pinReasonLabels[pin.reason] || 'التثبيت لا يطابق القيود الحالية') + '</li>'
+    ).join('');
     const releaseHtml = releaseRows.map(row =>
       '<li><strong>' + esc(row.subjectLabel || row.groupLabel) + '</strong> — ' +
       esc(row.stageLabel || row.stageLabels?.join(' + ') || '') + ' — ' +
@@ -1170,6 +1183,10 @@
       ' • عدالة الفترات: ' + Number(metrics.afternoonPct || 0) + '%' +
       ' • السلامة: ' + Number(metrics.safetyPct || 0) + '%' +
       '</p>' +
+      (invalidatedPins.length
+        ? '<details class="edm-invalidated-pins"><summary>تثبيتات يدوية استُبعدت وأُعيد توزيع مقاعدها (' +
+          invalidatedPins.length + ')</summary><ul>' + invalidatedPinsHtml + '</ul></details>'
+        : '') +
       '<details><summary>عرض خطة التفريغ المحسوبة من الجدول الحالي</summary><ul>' +
       (releaseHtml || '<li>لا توجد استحقاقات تفريغ حسب مواد الجدول الحالي.</li>') +
       '</ul></details>' +
