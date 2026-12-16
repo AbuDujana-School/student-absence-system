@@ -103,7 +103,7 @@
             <button id="cmd-live-slot-close" type="button" class="shrink-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold text-slate-700 hover:bg-slate-100">إغلاق</button>
           </div>
           <div id="cmd-live-slot-list" class="custom-scroll min-h-0 flex-1 space-y-2 overflow-y-auto p-4 sm:p-5" aria-live="polite"></div>
-          <p class="border-t border-slate-200 bg-slate-50 px-4 py-3 text-[10px] font-semibold leading-6 text-slate-600">تعرض البطاقة تفاصيل التكليف؛ وتبقى الاستثناءات اليدوية متاحة حصراً عبر زر «إدارة اللجنة» للمخولين من لوحة القيادة.</p>
+          <p class="border-t border-slate-200 bg-slate-50 px-4 py-3 text-[10px] font-semibold leading-6 text-slate-600">هذه نافذة استعراض فقط. فتح تفاصيل اللجنة لا يغير التكليف أو القفل أو بيانات التوزيع.</p>
         </div>
       </div>
 
@@ -682,6 +682,13 @@
             <p>يعرض النواقص وملاحظات الاعتماد أولاً من بيانات التوزيع والتحقق الحالية.</p>
           </div>
           <span id="cmd-priority-count" class="cmd-priority-count" aria-live="polite">0 حالة</span>
+        </div>
+        <div id="cmd-dashboard-committee-manager" class="hidden mt-3 flex flex-col gap-2 rounded-2xl border border-amber-300/30 bg-slate-950/30 p-3 sm:flex-row sm:items-center">
+          <label for="cmd-dashboard-committee-select" class="shrink-0 text-xs font-extrabold text-amber-100">فتح أي لجنة للتعديل اليدوي</label>
+          <select id="cmd-dashboard-committee-select" class="min-w-0 flex-1 rounded-xl border border-slate-500 bg-slate-900 px-3 py-2 text-xs font-bold text-white">
+            <option value="">اختر لجنة من التوزيع المحفوظ...</option>
+          </select>
+          <button id="btn-dashboard-open-committee" type="button" class="shrink-0 rounded-xl bg-amber-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-400">فتح اللجنة</button>
         </div>
         <div id="cmd-priority-list" class="cmd-priority-list" aria-live="polite">
           <p class="cmd-priority-empty">جارٍ فحص حالة اللجان...</p>
@@ -3806,6 +3813,10 @@
         button.disabled = modalReadOnly;
         button.setAttribute('aria-disabled', String(modalReadOnly));
       });
+      document.getElementById('btn-save-committee-override').disabled = modalReadOnly || !dashboardOverrideControlsVisible;
+      document.getElementById('btn-clear-committee-override').disabled = modalReadOnly || !dashboardOverrideControlsVisible || !dashboardOverride;
+      document.getElementById('modal-comm-required-count').disabled = modalReadOnly || !dashboardOverrideControlsVisible;
+      document.getElementById('modal-comm-nationality-override').disabled = modalReadOnly || !dashboardOverrideControlsVisible;
       const effectiveRequiredCount = dashboardOverride?.requiredMonitorCount || getRequiredMonitorCount(c);
       const secondSeatPick = document.querySelector('#modal-committee [data-comm-pick="2"]');
       const secondSeatExchange = document.querySelector('#modal-committee [data-day-exchange-pick="2"]');
