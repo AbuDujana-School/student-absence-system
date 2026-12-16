@@ -5760,9 +5760,30 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
     expect(releasedTeacherIds).not.toContain(assignment.inv1Id);
     expect(releasedTeacherIds).not.toContain(assignment.inv2Id);
   }
+  const fixedPinDiagnostics = await page.evaluate(pins => pins.map(([uid, firstId]) => {
+    const committee = state.assignments?.find(item => item.uid === uid);
+    const teacher = [...state.teachers.omani, ...state.teachers.expat].find(item => item.id === firstId);
+    const rawLock = state.lockedCommittees?.[uid];
+    return {
+      uid, firstId, actual: committee?.inv1?.id || null,
+      lock: rawLock || null,
+      invalidated: (state.lastOptimizationDiagnostics?.invalidatedManualPins || [])
+        .filter(item => item.committeeUid === uid),
+      checks: teacher && committee ? {
+        count: getRequiredMonitorCount(committee),
+        nationality: getRequiredMonitorNationality(committee),
+        subjectConflict: ConstraintValidator.isSubjectConflict(teacher, committee),
+        excused: ConstraintValidator.isExcused(teacher, committee.date),
+        releaseDay: ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap),
+        floorConflict: ConstraintValidator.isFloorMonitorConflict(teacher, committee, getActiveCommittees()),
+        unavailable: isCoreTeacherUnavailableOnDate(teacher, committee.date)
+      } : null
+    };
+  }), fixedNoReleasePins);
   for (const [uid, firstId, secondId] of fixedNoReleasePins) {
     const assignment = releaseAssignments.find(item => item.uid === uid);
-    expect(assignment?.inv1Id, uid + " fixed no-release first pin").toBe(firstId);
+    const detail = JSON.stringify(fixedPinDiagnostics.find(item => item.uid === uid));
+    expect(assignment?.inv1Id, uid + " fixed no-release first pin " + detail).toBe(firstId);
     if (secondId) {
       expect(assignment?.inv2Id, uid + " fixed no-release second pin").toBe(secondId);
     }
