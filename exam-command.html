@@ -3560,6 +3560,24 @@
       else showToast('تعذر تحديد المرحلة لهذه اللجنة. راجع جدول الاختبارات المحفوظ.', 'warning');
     });
 
+    document.getElementById('btn-dashboard-open-committee')?.addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
+      if (!Array.isArray(state.assignments) || state.distributionDirty === true) {
+        showToast('لا يمكن تعديل لجنة قبل وجود توزيع محفوظ ومعتمد. أكمل التوزيع واعتماده أولاً.', 'warning');
+        return;
+      }
+      const uid = document.getElementById('cmd-dashboard-committee-select')?.value || '';
+      if (!uid) {
+        showToast('اختر اللجنة التي تريد تعديلها من القائمة أولاً.', 'warning');
+        return;
+      }
+      if (!state.assignments.some(item => item.uid === uid)) {
+        showToast('هذه اللجنة لا تملك تكليفاً محفوظاً حالياً.', 'warning');
+        return;
+      }
+      openCommitteeModal(uid, 'dashboard');
+    });
+
     document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => {
       if (btn.dataset.tab === 'schedule') {
         openScheduleManager();
@@ -3798,7 +3816,7 @@
       const isLocked = !!state.lockedCommittees[uid];
       const modalReadOnly = examCloudAccess?.canManage !== true;
       const dashboardOverride = c.dashboardManualOverride || null;
-      const dashboardOverrideControlsVisible = activeCommitteeModalSource === 'dashboard';
+      const dashboardOverrideControlsVisible = activeCommitteeModalSource === 'dashboard' && state.distributionDirty !== true;
       document.getElementById('dashboard-committee-override-panel').classList.toggle('hidden', !dashboardOverrideControlsVisible);
       document.getElementById('modal-comm-required-count').value = String(
         dashboardOverride?.requiredMonitorCount || getRequiredMonitorCount(c)
