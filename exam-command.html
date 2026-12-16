@@ -2237,6 +2237,7 @@
           inv1: item.inv1 ? { ...item.inv1 } : null,
           inv2: item.inv2 ? { ...item.inv2 } : null
         })) : state.assignments,
+        lockedCommittees: JSON.parse(JSON.stringify(state.lockedCommittees || {})),
         lastOptimizationDiagnostics: state.lastOptimizationDiagnostics,
         distributionDirty: state.distributionDirty,
         distributionVersion: state.distributionVersion,
@@ -2270,6 +2271,23 @@
           inv2: item.inv2 ? { ...item.inv2 } : null
         }))
       ];
+      // Commit only pins that still match a real directory teacher and an
+      // actually required seat in the newly approved roster. This retires
+      // removed-teacher pins and obsolete second-seat pins after a fresh run.
+      const approvedByUid = new Map(state.assignments.map(item => [String(item.uid), item]));
+      state.lockedCommittees = Object.fromEntries(Object.entries(state.lockedCommittees || {})
+        .flatMap(([uid, lock]) => {
+          const approved = approvedByUid.get(String(uid));
+          if (!approved) return [];
+          const keepFirst = !!lock?.inv1Id && currentRosterIds.has(String(lock.inv1Id)) &&
+            String(approved.inv1?.id || '') === String(lock.inv1Id);
+          const keepSecond = getRequiredMonitorCount(approved) === 2 && !!lock?.inv2Id &&
+            currentRosterIds.has(String(lock.inv2Id)) &&
+            String(approved.inv2?.id || '') === String(lock.inv2Id);
+          return keepFirst || keepSecond
+            ? [[uid, { inv1Id: keepFirst ? String(lock.inv1Id) : null, inv2Id: keepSecond ? String(lock.inv2Id) : null }]]
+            : [];
+        }));
       state.lastOptimizationDiagnostics = proposal.optimizationDiagnostics || null;
       state.distributionDirty = false;
       state.distributionVersion = (state.distributionVersion || 0) + 1;
@@ -2287,6 +2305,7 @@
       }
       if (localSaved !== true) {
         state.assignments = previousApprovalState.assignments;
+        state.lockedCommittees = previousApprovalState.lockedCommittees;
         state.lastOptimizationDiagnostics = previousApprovalState.lastOptimizationDiagnostics;
         state.distributionDirty = previousApprovalState.distributionDirty;
         state.distributionVersion = previousApprovalState.distributionVersion;
