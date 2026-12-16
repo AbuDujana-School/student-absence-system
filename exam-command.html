@@ -2012,6 +2012,18 @@
           coreHours: hours.get(String(inv.id)) || 0,
           projectedHours: (hours.get(String(inv.id)) || 0) + (Number(committee.hours) || 0)
         })));
+      const belowTargetRecipients = recipients.filter(item =>
+        item.projectedHours + 0.001 < targetHours);
+      const aboveTargetRecipients = recipients.filter(item =>
+        item.projectedHours > targetHours + 1.001);
+      const balanceWarnings = [
+        ...belowTargetRecipients.map(item =>
+          item.name + ': بقي النصاب المتوقع ' + item.projectedHours.toFixed(1) +
+          ' ساعة دون المستوى المستهدف ' + targetHours.toFixed(1) + ' ساعة.'),
+        ...aboveTargetRecipients.map(item =>
+          item.name + ': تجاوز النصاب المتوقع المستوى المستهدف بأكثر من ساعة (' +
+          item.projectedHours.toFixed(1) + ' ساعة).')
+      ];
       return {
         ok: missingSeats.length === 0,
         committees: paid.sort((a,b) => originalOrder.get(String(a.uid)) - originalOrder.get(String(b.uid))),
@@ -2020,6 +2032,9 @@
           targetCoreHours: targetHours,
           q3Index,
           recipients,
+          belowTargetRecipients,
+          aboveTargetRecipients,
+          balanceWarnings,
           invalidatedManualPins: invalidatedPins,
           invalidatedManualPinCount: invalidatedPins.length,
           missingSeats,
