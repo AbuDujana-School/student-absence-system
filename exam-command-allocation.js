@@ -594,7 +594,7 @@ const AllocationEngine = {
                 lowT.maxDayIdx, highT.maxDayIdx, nextLowMaxDay, nextHighMaxDay);
               if (nextHourSpread > currentHourSpread ||
                   nextAfternoonSpread > currentAfternoonSpread ||
-                  (nextDayCountSpread > 1 && nextDayCountSpread >= currentDayCountSpread) ||
+                  nextDayCountSpread > currentDayCountSpread ||
                   nextDayEndSpread > currentDayEndSpread) continue;
 
               bestExchange = {
