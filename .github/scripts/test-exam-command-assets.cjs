@@ -264,6 +264,9 @@ assert.ok(floorMonitorManager.includes('saveSelection') &&
   floorMonitorManager.includes('معلمو المادة') &&
   floorMonitorManager.includes('مرشحون من بقية مواد المدرسة'),
   'The independent manager must expose subject-first and school-wide candidate groups');
+assert.ok(html.indexOf(distributionManagerScriptHref) < html.indexOf(floorMonitorManagerScriptHref) &&
+  html.indexOf(floorMonitorManagerScriptHref) < html.lastIndexOf('<script>'),
+  'The independent manager must load after the distribution API and before the main app boot script');
 assert.ok(html.includes('id="exam-distribution-manager"') &&
   html.includes('id="edm-date-list"') && html.includes('id="edm-committee-body"') &&
   html.includes('id="edm-auto-run"'),
