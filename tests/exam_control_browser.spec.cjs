@@ -6604,11 +6604,15 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
       date: "2026/12/21"
     }),
     firstDaySecondMonitor: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv2?.id || null,
+    firstDayMonitorNationality: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.nat || null,
+    firstDayNationalityPolicy: state.monitorNationalityByStageDate?.["grade9|2026/12/20"] || null,
     validationOk: state.lastValidation?.ok === true
   })), { timeout: 15000 }).toMatchObject({
     count: 1,
     otherDate: 2,
     firstDaySecondMonitor: null,
+    firstDayMonitorNationality: "عماني",
+    firstDayNationalityPolicy: "عماني",
     validationOk: true
   });
 
@@ -8675,7 +8679,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v244'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v245'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
