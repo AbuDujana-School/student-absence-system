@@ -1611,19 +1611,6 @@
         savePendingGradingReleaseDates();
         return;
       }
-      const releaseSave = event.target.closest('[data-edm-release-save]');
-      if (releaseSave) {
-        event.preventDefault();
-        const key = String(releaseSave.dataset.edmReleaseSave || '');
-        const input = releaseSave.closest('tr')?.querySelector('[data-edm-release-date]');
-        saveGradingReleaseDecision(key, 'release', String(input?.value || '').replace(/-/g, '/'));
-        return;
-      }
-      const releaseNone = event.target.closest('[data-edm-release-none]');
-      if (releaseNone) {
-        event.preventDefault();
-        saveGradingReleaseDecision(String(releaseNone.dataset.edmReleaseNone || ''), 'none');
-      }
     });
     byId('edm-close')?.addEventListener('click', closeManager);
     byId('edm-back-dates')?.addEventListener('click', showDates);
