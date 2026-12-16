@@ -11228,6 +11228,129 @@ test("Grade 12 relief chain may raise a third teacher only up to the recipient's
     .toBeLessThanOrEqual(Math.min(mainSwap.recipientHoursBefore, mainSwap.recipientFinalHours));
 });
 
+test("Grade 12 uses a two-level compensation chain without exceeding any protected workload cap", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const high = {
+      id: "relief2-high", name: "المستفيد الأعلى", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9","grade12"], excludedDates: []
+    };
+    const replacement = {
+      id: "relief2-backfill", name: "البديل الأساسي", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9"], excludedDates: []
+    };
+    const relief = {
+      id: "relief2-middle", name: "بديل التعويض الأول", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9"], excludedDates: []
+    };
+    const finalRelief = {
+      id: "relief2-final", name: "بديل التعويض الثاني", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9"], excludedDates: []
+    };
+    state.teachers = { omani: [high, replacement, relief, finalRelief], expat: [] };
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1,2,3,4,5], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ];
+    state.examSchedule = [{
+      id: "relief2-paid-exam", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اختبار عام",
+      subjKeys: ["اختبار عام"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.monitorCountByStageDate = { "grade12|2035/12/20": 1 };
+    state.monitorNationalityByStageDate = {};
+    const core = [
+      {
+        uid: "relief2-primary", stageId: "grade9", date: "2035/12/10",
+        hours: 1.5, start: "08:00", end: "09:30", startMin: 480, endMin: 570,
+        subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: high, inv2: null
+      },
+      {
+        uid: "relief2-middle-blocker", stageId: "grade9", date: "2035/12/10",
+        hours: 1.5, start: "10:00", end: "11:30", startMin: 600, endMin: 690,
+        subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: relief, inv2: null
+      },
+      {
+        uid: "relief2-final-blocker-1", stageId: "grade9", date: "2035/12/10",
+        hours: 1.5, start: "12:00", end: "13:30", startMin: 720, endMin: 810,
+        subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: finalRelief, inv2: null
+      },
+      {
+        uid: "relief2-final-blocker-2", stageId: "grade9", date: "2035/12/11",
+        hours: 1.5, start: "08:00", end: "09:30", startMin: 480, endMin: 570,
+        subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: finalRelief, inv2: null
+      },
+      {
+        uid: "relief2-backfill-seat", stageId: "grade9", date: "2035/12/11",
+        hours: 1.5, start: "10:00", end: "11:30", startMin: 600, endMin: 690,
+        subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: replacement, inv2: null
+      },
+      {
+        uid: "relief2-middle-seat", stageId: "grade9", date: "2035/12/12",
+        hours: 1.5, start: "08:00", end: "09:30", startMin: 480, endMin: 570,
+        subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: relief, inv2: null
+      }
+    ];
+    const stats = [
+      { ...high, hours: 10, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
+      { ...replacement, hours: 9, daysSet: new Set(["2035/12/11"]), slots: [core[4]] },
+      { ...relief, hours: 9, daysSet: new Set(["2035/12/10","2035/12/12"]), slots: [core[1],core[5]] },
+      { ...finalRelief, hours: 8.5, daysSet: new Set(["2035/12/10","2035/12/11"]), slots: [core[2],core[3]] }
+    ];
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      core, getActiveCommittees().filter(isGrade12CommitteeRecord),
+      [high, replacement, relief, finalRelief], {}, stats
+    );
+    const moves = plan.diagnostics.swapDetails.filter(item => item.kind === "backfill_relief");
+    const main = plan.diagnostics.swapDetails.find(item => item.recipientId === "relief2-high");
+    return {
+      ok: plan.ok, missing: plan.diagnostics.missingSeats,
+      moves, main,
+      finalCore: plan.coreCommittees.map(item => ({
+        uid: item.uid, date: item.date,
+        inv1: item.inv1?.id || null, inv2: item.inv2?.id || null
+      }))
+    };
+  });
+  expect(result.ok, JSON.stringify(result)).toBe(true);
+  expect(result.missing).toEqual([]);
+  expect(result.moves).toHaveLength(2);
+  expect(result.moves).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      level: 1, fromTeacherId: "relief2-backfill",
+      toTeacherId: "relief2-middle", hoursMoved: 1.5
+    }),
+    expect.objectContaining({
+      level: 2, fromTeacherId: "relief2-middle",
+      toTeacherId: "relief2-final", hoursMoved: 1.5
+    })
+  ]));
+  expect(result.main).toMatchObject({
+    recipientHoursBefore: 10, recipientFinalHours: 10.5,
+    replacementHoursBefore: 9, replacementFinalHours: 9,
+    reliefTeacherFinalHours: 9,
+    secondReliefTeacherId: "relief2-final",
+    secondReliefTeacherFinalHours: 10
+  });
+  const assignmentsByTeacherDate = new Set();
+  for (const item of result.finalCore) {
+    for (const id of [item.inv1, item.inv2].filter(Boolean)) {
+      const key = id + "|" + item.date;
+      expect(assignmentsByTeacherDate.has(key)).toBe(false);
+      assignmentsByTeacherDate.add(key);
+    }
+  }
+});
+
 test("Grade 9 backfill never assigns the released seat to an expatriate teacher", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
