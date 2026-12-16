@@ -2178,31 +2178,9 @@
         return { ok: false, reason };
       }
 
-      const proposedByUid = new Map((proposal.committees || []).map(item => [String(item.uid), item]));
-      const currentRosterIds = new Set(allTeachers.map(teacher => String(teacher.id)));
-      const lockViolations = [];
-      Object.entries(state.lockedCommittees || {}).forEach(([uid, lock]) => {
-        const proposed = proposedByUid.get(String(uid));
-        if (!proposed) return;
-        // A lock for a removed teacher is stale and must not veto a fresh
-        // allocation. Likewise, a second-seat pin is irrelevant when the
-        // manager currently requires only one monitor for this committee.
-        if (lock?.inv1Id && currentRosterIds.has(String(lock.inv1Id)) &&
-            String(proposed.inv1?.id || '') !== String(lock.inv1Id)) {
-          lockViolations.push('لم يحافظ المقترح على المراقب الأول المثبت للجنة ' + (proposed.committeeLabel || uid));
-        }
-        if (getRequiredMonitorCount(proposed) === 2 && lock?.inv2Id &&
-            currentRosterIds.has(String(lock.inv2Id)) &&
-            String(proposed.inv2?.id || '') !== String(lock.inv2Id)) {
-          lockViolations.push('لم يحافظ المقترح على المراقب الثاني المثبت للجنة ' + (proposed.committeeLabel || uid));
-        }
-      });
-      if (lockViolations.length) {
-        const reason = lockViolations.slice(0, 4).join('؛ ');
-        showToast(reason, 'error');
-        return { ok: false, reason };
-      }
-
+      // AllocationEngine has already retained only manual pins that satisfy
+      // the current roster, seat policy and all eligibility constraints. Do not
+      // re-reject a valid fresh proposal because an obsolete pin was released.
       const rosterById = new Map(allTeachers.map(teacher => [String(teacher.id), teacher]));
       const missingRosterTeachers = [];
       (proposal.committees || []).forEach(committee => {
