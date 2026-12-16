@@ -958,17 +958,21 @@ assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex'
   officialPrintCenter.includes("modal.style.removeProperty('display')"),
   'Viewer mode must override its body-child display lockdown and reset the override on close/print');
 assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)') &&
-  html.includes('const targetHours = targetValues[q3Index] || 0') &&
-  html.includes('const projected = baseHours + Math.max(0, Number(committee.hours) || 0)') &&
-  html.includes('const distance = Math.abs(projected - targetHours)') &&
-  html.includes('assignedTeacherIds.has(id)') &&
-  html.includes('coreByDate.get(date)?.has(id)') &&
-  !html.includes('floorMonitorConflictForBalance(teacher, committee)') &&
-  html.includes('Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan })') &&
+  html.includes('const findSwap = (committee, preferredRecipient) =>') &&
+  html.includes('const durationGap = Math.abs(coreDuration - committeeDuration)') &&
+  html.includes('Math.max(0, (hours.get(String(recipient.id)) || 0) - coreDuration + grade12Duration)') &&
+  html.includes('const completedSwapCount') &&
+  html.includes('allGrade12DutiesReplaceCoreSeats: completedSwapCount === recipients.length') &&
+  html.includes('assignedGrade12Ids.has(seat.teacherId)') &&
+  html.includes('ConstraintValidator.isSubjectConflict(teacher, committee)') &&
+  html.includes('ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)') &&
+  html.includes('ConstraintValidator.isFloorMonitorConflict(teacher, committee, [...core, ...paid])') &&
   html.includes('buildGrade12RebalancePlan()') &&
+  html.includes('...(plan.coreCommittees || [])') &&
   html.includes('persistDutyEditAtomically(snapshot)') &&
-  !html.includes('isTeacherPinnedAsStandbyOnDate'),
-  'Grade 12 paid allocation must balance lower core workloads toward the upper-quartile target, use the shared roster and retain day, subject, floor-monitor and atomic-save safeguards');
+  !html.includes('targetHours[q3Index]') &&
+  !html.includes('Q3 paid-duty balancing'),
+  'Grade 12 must be allocated by replacing a comparable 9–11 seat, retaining the released seat coverage, one Grade 12 committee per teacher, current conflict checks and atomic save safeguards');
 assert.ok(officialPrintCenter.includes('var dutyList = model.floorMonitors.length') &&
   officialPrintCenter.includes("var floorRows = model.floorMonitors.map"),
   'The daily signature sheet must add a floor-monitor table only when saved floor-monitor assignments exist');
