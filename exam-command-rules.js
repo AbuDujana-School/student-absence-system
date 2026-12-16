@@ -162,9 +162,13 @@ function getRequiredMonitorCount(committee) {
 
 function getRequiredMonitorNationality(committee) {
   if (getRequiredMonitorCount(committee) !== 1) return '';
-  const key = getMonitorSeatPolicyKey(committee?.stageId || committee?.grade, committee?.date);
+  const stageId = String(committee?.stageId || committee?.grade || '');
+  const key = getMonitorSeatPolicyKey(stageId, committee?.date);
   const nationality = state.monitorNationalityByStageDate?.[key];
-  return nationality === 'عماني' || nationality === 'وافد' ? nationality : '';
+  if (nationality === 'عماني' || nationality === 'وافد') return nationality;
+  // Grade 9's approved one-seat policy requires an Omani monitor by default.
+  // A saved, explicit per-date nationality override remains authoritative.
+  return stageId === 'grade9' || stageId === 'تاسع' ? 'عماني' : '';
 }
 
 function getActiveCommittees() {
