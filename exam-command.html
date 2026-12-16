@@ -1900,6 +1900,7 @@
         if (!rosterById.has(id)) rosterById.set(id, { ...sourceTeacher, id });
       });
       const teachers = [...rosterById.values()];
+      const teacherIndexById = new Map(teachers.map((teacher, index) => [String(teacher.id), index]));
       const stats = new Map((Array.isArray(coreTeacherStats) ? coreTeacherStats : [])
         .map(item => [String(item.id), item]));
       const hours = new Map(teachers.map(teacher => [
@@ -1917,21 +1918,23 @@
       const swapDetails = [];
       let candidateEvaluations = 0;
       const normalizedDate = value => normalizeExamDutyDate(value);
-      // The independent floor-monitor feature remains separate from ordinary
-      // committee allocation. Only this Grade 12 replacement planner checks
-      // active floor duties so neither recipient nor backfill is double-booked.
+      // Pre-index active periods and floor duties once. These inputs are stable
+      // for the lifetime of this planning pass, so candidate checks stay O(1).
+      const activePeriodKeys = new Set([...core, ...paid].map(item =>
+        normalizedDate(item.date) + '|' + String(item.periodId || getExamPeriodId(item) || '')
+      ));
+      const activeFloorMonitorDutyKeys = new Set();
+      (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(item => {
+        const teacherId = String(item?.teacherId || '');
+        const itemDate = normalizedDate(item?.date);
+        const periodKey = itemDate + '|' + String(item?.periodId || '');
+        if (teacherId && itemDate && activePeriodKeys.has(periodKey)) {
+          activeFloorMonitorDutyKeys.add(teacherId + '|' + itemDate);
+        }
+      });
       const hasActiveFloorMonitorDutyOnDate = (teacherId, date) => {
         const targetDate = normalizedDate(date);
-        if (!targetDate) return false;
-        const activePeriodKeys = new Set([...core, ...paid].map(item =>
-          normalizedDate(item.date) + '|' + String(item.periodId || getExamPeriodId(item) || '')
-        ));
-        return (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).some(item => {
-          const itemDate = normalizedDate(item?.date);
-          const periodKey = itemDate + '|' + String(item?.periodId || '');
-          return String(item?.teacherId || '') === String(teacherId) &&
-            itemDate === targetDate && activePeriodKeys.has(periodKey);
-        });
+        return !!targetDate && activeFloorMonitorDutyKeys.has(String(teacherId) + '|' + targetDate);
       };
       const dutiesOnDate = (teacherId, date, exceptUid) => core.some(item =>
         String(item.uid) !== String(exceptUid || '') &&
@@ -2058,6 +2061,11 @@
         const beforeSpread = spread(totalHours());
         const candidates = [];
         const seats = coreSeats();
+        const seatsByTeacherId = new Map();
+        seats.forEach(seat => {
+          if (!seatsByTeacherId.has(seat.teacherId)) seatsByTeacherId.set(seat.teacherId, []);
+          seatsByTeacherId.get(seat.teacherId).push(seat);
+        });
         seats.forEach(seat => {
           swapDiagnostics.coreSeatsSeen++;
           const recipient = rosterById.get(seat.teacherId);
@@ -2103,18 +2111,17 @@
             const recipientProjectedHours = Math.max(0,
               recipientHours - coreDuration + committeeDuration);
             const replacementCap = Math.min(recipientHours, recipientProjectedHours);
-            const replacementIndex = teachers.findIndex(item => String(item.id) === String(replacement.id));
-            const recipientIndex = teachers.findIndex(item => String(item.id) === seat.teacherId);
-            const replacementCoreSeats = seats.filter(item =>
-              item.teacherId === String(replacement.id) && item.committee.uid !== seat.committee.uid
-            );
+            const replacementIndex = teacherIndexById.get(String(replacement.id)) ?? -1;
+            const recipientIndex = teacherIndexById.get(seat.teacherId) ?? -1;
+            const replacementCoreSeats = (seatsByTeacherId.get(String(replacement.id)) || [])
+              .filter(item => item.committee.uid !== seat.committee.uid);
             const addCandidate = relief => {
               const projected = totalHours();
               if (recipientIndex >= 0) projected[recipientIndex] = recipientProjectedHours;
               const reliefDuration = relief
                 ? Math.max(0, Number(relief.seat.committee.hours) || 0) : 0;
               const reliefTeacherIndex = relief
-                ? teachers.findIndex(item => String(item.id) === String(relief.teacher.id)) : -1;
+                ? (teacherIndexById.get(String(relief.teacher.id)) ?? -1) : -1;
               const replacementProjectedHours = replacementHours - reliefDuration + coreDuration;
               if (replacementIndex >= 0) projected[replacementIndex] = replacementProjectedHours;
               if (relief && reliefTeacherIndex >= 0) {
