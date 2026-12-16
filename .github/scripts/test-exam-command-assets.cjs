@@ -954,6 +954,7 @@ assert.ok(officialPrintCenter.includes('function hasTwoExplicitGrade11Periods(da
   officialPrintCenter.includes("var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x'") &&
   officialPrintCenter.includes("duty.grade11.add(periodMark)") &&
   officialPrintCenter.includes("duty.grade12.add(periodMark)") &&
+  officialPrintCenter.includes("['grade9','grade10','grade11','grade12'].forEach(function(stage)") &&
   officialPrintCenter.includes("periodId:getExamPeriodId(periodRecord)") &&
   !officialPrintCenter.includes("item.subject ? '<span class=\"om-duty-subject\">"),
   'The matrix must derive x1/x2 from each grade\'s explicit schedule periods, include Grade 12, and show committee numbers without subject names');
