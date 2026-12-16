@@ -961,7 +961,7 @@ assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes('const findSwap = (committee, preferredRecipient) =>') &&
   html.includes('const durationGap = Math.abs(coreDuration - committeeDuration)') &&
   html.includes('Math.max(0, (hours.get(String(recipient.id)) || 0) - coreDuration + grade12Duration)') &&
-  html.includes('const completedSwapCount') &&
+  html.includes('let completedSwapCount = 0;') &&
   html.includes('allGrade12DutiesReplaceCoreSeats: completedSwapCount === recipients.length') &&
   html.includes('assignedGrade12Ids.has(seat.teacherId)') &&
   html.includes('ConstraintValidator.isSubjectConflict(teacher, committee)') &&
