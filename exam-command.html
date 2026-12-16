@@ -1960,6 +1960,19 @@
       const coreEligible = (teacher, committee) =>
         eligibleFor(teacher, committee, String(committee.stageId || '')) &&
         !hasActiveFloorMonitorDutyOnDate(teacher.id, committee.date);
+      // Eligibility is stable during a planning pass. Cache eligible teacher
+      // pools per committee instead of filtering the full roster for every seat.
+      const grade12EligibleCache = new Map();
+      const coreEligibleCache = new Map();
+      const eligibleTeachersFor = (committee, cache, predicate) => {
+        const key = String(committee.uid || '');
+        if (!cache.has(key)) cache.set(key, teachers.filter(teacher => predicate(teacher, committee)));
+        return cache.get(key);
+      };
+      const grade12EligibleTeachersFor = committee =>
+        eligibleTeachersFor(committee, grade12EligibleCache, grade12Eligible);
+      const coreEligibleTeachersFor = committee =>
+        eligibleTeachersFor(committee, coreEligibleCache, coreEligible);
       const requiredRoles = committee => getRequiredMonitorCount(committee) === 2
         ? ['inv1','inv2'] : ['inv1'];
       const coreSeats = () => {
@@ -2060,6 +2073,24 @@
         const committeeDuration = Math.max(0, Number(committee.hours) || 0);
         const beforeSpread = spread(totalHours());
         const candidates = [];
+        // Build one date/teacher duty index for this search pass. The planner
+        // applies a selected swap only after this candidate search completes.
+        const dutiesByDateTeacher = new Map();
+        core.forEach(item => {
+          const date = normalizedDate(item.date);
+          if (!date) return;
+          [item.inv1, item.inv2].forEach(inv => {
+            const teacherId = String(inv?.id || '');
+            if (!teacherId) return;
+            const key = date + '|' + teacherId;
+            if (!dutiesByDateTeacher.has(key)) dutiesByDateTeacher.set(key, new Set());
+            dutiesByDateTeacher.get(key).add(String(item.uid));
+          });
+        });
+        const hasDutyOnDate = (teacherId, date, exceptUid) => {
+          const assigned = dutiesByDateTeacher.get(normalizedDate(date) + '|' + String(teacherId)) || new Set();
+          return [...assigned].some(uid => uid !== String(exceptUid || ''));
+        };
         const seats = coreSeats();
         const seatsByTeacherId = new Map();
         seats.forEach(seat => {
@@ -2073,33 +2104,30 @@
           if (assignedGrade12Ids.has(seat.teacherId)) {
             swapDiagnostics.recipientAlreadyUsed++; return;
           }
-          if (!grade12Eligible(recipient, committee)) {
+          if (!grade12EligibleTeachersFor(committee).some(item => String(item.id) === seat.teacherId)) {
             swapDiagnostics.recipientStageOrSubjectOrReleaseBlocked++; return;
           }
           const coreDuration = Math.max(0, Number(seat.committee.hours) || 0);
           const durationGap = Math.abs(coreDuration - committeeDuration);
-          if (dutiesOnDate(seat.teacherId, committee.date, seat.committee.uid)) {
+          if (hasDutyOnDate(seat.teacherId, committee.date, seat.committee.uid)) {
             swapDiagnostics.recipientSameDayBlocked++; return;
           }
           if (grade12DutyOnDate(seat.teacherId, committee.date)) {
             swapDiagnostics.recipientAlreadyUsed++; return;
           }
-          const replacements = teachers.filter(replacement => {
+          const replacements = coreEligibleTeachersFor(seat.committee).filter(replacement => {
             const replacementId = String(replacement.id);
             if (!replacementId || replacementId === seat.teacherId) return false;
             if (String(seat.committee.inv1?.id || '') === replacementId ||
                 String(seat.committee.inv2?.id || '') === replacementId) return false;
             swapDiagnostics.replacementPoolSize++;
-            if (dutiesOnDate(replacementId, seat.committee.date, seat.committee.uid) ||
+            if (hasDutyOnDate(replacementId, seat.committee.date, seat.committee.uid) ||
                 grade12DutyOnDate(replacementId, seat.committee.date)) {
               swapDiagnostics.replacementSameDayBlocked++; return false;
             }
             // Grade 9 core seats may only be backfilled by Omani teachers.
             // Grade 10/11 continue to use their existing stage eligibility rules.
             if (String(seat.committee.stageId || '') === 'grade9' && replacement.nat !== 'عماني') {
-              swapDiagnostics.replacementEligibilityBlocked++; return false;
-            }
-            if (!coreEligible(replacement, seat.committee)) {
               swapDiagnostics.replacementEligibilityBlocked++; return false;
             }
             return true;
@@ -2186,17 +2214,16 @@
                 const reliefCommittee = reliefSeat.committee;
                 const reliefDuration = Math.max(0, Number(reliefCommittee.hours) || 0);
                 if (!reliefDuration || reliefDuration > replacementHours + 0.001) return;
-                const reliefTeachers = teachers.filter(reliefTeacher => {
+                const reliefTeachers = coreEligibleTeachersFor(reliefCommittee).filter(reliefTeacher => {
                   const reliefId = String(reliefTeacher.id);
                   if (!reliefId || reliefId === String(replacement.id) ||
                       reliefId === seat.teacherId ||
                       String(reliefSeat.committee.inv1?.id || '') === reliefId ||
                       String(reliefSeat.committee.inv2?.id || '') === reliefId) return false;
-                  if (dutiesOnDate(reliefId, reliefCommittee.date, reliefCommittee.uid) ||
+                  if (hasDutyOnDate(reliefId, reliefCommittee.date, reliefCommittee.uid) ||
                       grade12DutyOnDate(reliefId, reliefCommittee.date)) return false;
                   if (String(reliefCommittee.stageId || '') === 'grade9' &&
                       reliefTeacher.nat !== 'عماني') return false;
-                  if (!coreEligible(reliefTeacher, reliefCommittee)) return false;
                   const reliefHours = hours.get(reliefId) || 0;
                   // A chain may not create a new high-load backfill: the teacher
                   // receiving the relief seat stays below the lower of the
