@@ -378,6 +378,10 @@
           <span>توزيع المراقبة</span>
         </button>
 
+        <button id="btn-floor-monitor-manager" type="button" class="exam-header-action bg-amber-400/15 hover:bg-amber-400/25 text-amber-100 border border-amber-300/30 font-bold transition flex items-center justify-center gap-2 cursor-pointer" aria-haspopup="dialog" aria-controls="modal-floor-monitor-manager">
+          <span aria-hidden="true">👁️</span><span>مراقبو الدور</span>
+        </button>
+
         <button id="btn-print-menu" type="button" aria-haspopup="dialog" aria-controls="modal-print-center" class="exam-header-action bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold transition flex items-center justify-center gap-2 cursor-pointer">
           <span aria-hidden="true">🖨️</span><span>مركز الطباعة</span>
         </button>
@@ -1185,10 +1189,6 @@
           <h3>إعداد عدد مقاعد المراقبة</h3>
           <div id="edm-seat-policy-list"></div>
         </section>
-        <section class="edm-policy-box">
-          <h3>مراقبو الدور حسب الفترة</h3>
-          <div id="edm-floor-monitor-list"></div>
-        </section>
         <div class="edm-table-scroll">
           <table class="edm-committee-table">
             <thead>
@@ -1222,6 +1222,7 @@
 <script src="./exam-command-distribution-manager.js?v=20261216-floor-monitor-release-click-4"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-print-center.js?v=20261216-four-grade-duty-matrix-1"></script>
+<script src="./exam-command-floor-monitor-manager.js?v=20261216-subject-based-1"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -1433,6 +1434,7 @@
                     typeof item.date !== 'string' || !/^\d{4}\/\d{2}\/\d{2}$/.test(item.date) ||
                     typeof item.periodId !== 'string' || !item.periodId.trim() || item.periodId.length > 64 ||
                     typeof item.teacherId !== 'string' || !item.teacherId.trim() || item.teacherId.length > 256 ||
+                    (item.subjectKey !== undefined && (typeof item.subjectKey !== 'string' || !item.subjectKey.trim() || item.subjectKey.length > 120)) ||
                     (item.manualOnly === true && (typeof item.displayName !== 'string' ||
                       !item.displayName.trim() || item.displayName.trim().length > 160 ||
                       !item.teacherId.startsWith('manual-floor:'))) ||
@@ -1601,6 +1603,7 @@
               date: item.date,
               periodId: item.periodId,
               teacherId: item.teacherId,
+              ...(typeof item.subjectKey === 'string' && item.subjectKey.trim() ? { subjectKey:item.subjectKey.trim().slice(0, 120) } : {}),
               ...(item.manualOnly === true ? { displayName:String(item.displayName || '').trim(), manualOnly:true } : {})
             }))
           : [];
@@ -2187,6 +2190,7 @@
           date: String(item.date || '').slice(0, 10).replace(/-/g, '/'),
           periodId: String(item.periodId || ''),
           teacherId: String(item.teacherId || ''),
+          ...(typeof item.subjectKey === 'string' && item.subjectKey.trim() ? { subjectKey:String(item.subjectKey).trim().slice(0,120) } : {}),
           ...(item.manualOnly === true ? {
             displayName:String(item.displayName || '').trim(),
             manualOnly:true
@@ -5050,5 +5054,17 @@
     document.getElementById('btn-exam-reset-observers')?.addEventListener('click', () => executeExamControlReset('observers'));
     bootExamCloud();
   </script>
+
+  <section id="modal-floor-monitor-manager" class="hidden" role="dialog" aria-modal="true" aria-labelledby="floor-monitor-manager-title">
+    <div class="fm-dialog" dir="rtl">
+      <div class="fm-dialog-head">
+        <div><h2 id="floor-monitor-manager-title">إدارة مراقبي الدور</h2>
+          <p>اختيار مستقل حسب يوم الاختبار والمادة والفترة، دون تغيير توزيع مراقبي اللجان.</p></div>
+        <button id="btn-floor-monitor-close" type="button" class="fm-close">إغلاق</button>
+      </div>
+      <div id="floor-monitor-manager-content"><p class="fm-empty">جارٍ تحميل جدول الاختبارات...</p></div>
+    </div>
+  </section>
+
 </body>
 </html>
