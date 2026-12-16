@@ -1,5 +1,5 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v243';
+const CACHE_NAME = 'abudujana-app-v244';
 const APP_SHELL = [
   './',
   './index.html',
@@ -25,7 +25,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261216-grade12-palette-2',
   './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261216-grade12-release-1',
+  './exam-command-rules.js?v=20261216-grade9-single-monitor-1',
   './exam-command-viewer.js?v=20261214-stage-id-normalization-1',
   './exam-command-reports.js?v=20261215-floor-monitor-2',
   './exam-command-print-center.js?v=20261215-floor-monitor-3',
@@ -38,9 +38,9 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261215-grade12-single-duty-1',
   './exam-command-cloud.js?v=20261214-responsive-boot-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261216-paid-grade12-balance-2'
+  './exam-command-distribution-manager.js?v=20261216-grade9-single-monitor-1'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v136';
+const RUNTIME_CACHE = 'abudujana-static-v137';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -59,7 +59,7 @@ self.addEventListener('install', event => {
         // Bypass the browser HTTP cache for the document shell on each release.
         // This prevents an installed PWA from recaching yesterday's index.html.
         const shellRequests = APP_SHELL.map(path => {
-          if (path !== './' && path !== './index.html') return path;
+          if (!['./', './index.html', './exam-command.html'].includes(path)) return path;
           return new Request(new URL(path, self.registration.scope), { cache: 'reload' });
         });
         await cache.addAll(shellRequests);

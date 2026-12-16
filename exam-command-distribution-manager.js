@@ -252,8 +252,8 @@
   function renderSeatPolicies(date, list) {
     const target = byId('edm-seat-policy-list');
     if (!target) return;
-    // Every stage uses the same persisted per-date seat policy. Missing keys
-    // deliberately resolve to the default of two monitors in getRequiredMonitorCount.
+    // Every stage uses the same persisted per-date seat policy. Missing keys resolve
+    // to one monitor for Grade 9 and two for the other stages.
     const configurableStages = new Map();
     (list || []).forEach(committee => {
       const stageId = String(committee.stageId || committee.grade || '');
@@ -280,7 +280,7 @@
       '<option value="2"' + (item.required === 2 ? ' selected' : '') + '>مراقبان</option>' +
       '</select></label>'
     ).join('') +
-    '<p class="edm-policy-hint">يحدد مدير النظام عدد المراقبين لكل لجنة في الصفوف 9–12 بشكل مستقل لكل تاريخ. القيمة الافتراضية مراقبان ما لم يُحفظ اختيار مختلف.</p>';
+    '<p class="edm-policy-hint">يحدد مدير النظام عدد المراقبين لكل لجنة في الصفوف 9–12 بشكل مستقل لكل تاريخ. القيمة الافتراضية للتاسع مراقب واحد، وللعاشر والحادي عشر والثاني عشر مراقبان ما لم يُحفظ اختيار مختلف.</p>';
   }
 
   function floorMonitorConflict(teacherId, date, periodId, targetGroup, dayRecords, allGroups) {
@@ -516,7 +516,7 @@
     const previousDirtyReason = String(state.dirtyReason || '');
     const previousDistributedAt = state.lastDistributedAt || null;
     const key = getMonitorSeatPolicyKey(stageId, date);
-    const beforeCount = Number(state.monitorCountByStageDate?.[key]) === 1 ? 1 : 2;
+    const beforeCount = getRequiredMonitorCount({ stageId, date });
     if (beforeCount === Number(count)) {
       renderDetails(activeDate);
       return true;
@@ -667,7 +667,7 @@
           '<p class="edm-policy-hint">لا توجد تواريخ اختبار فعلية مسجلة لهذا الصف في الجدول الحالي.</p></article>';
       }
       const counts = [...new Set(dates.map(date =>
-        Number(state.monitorCountByStageDate?.[getMonitorSeatPolicyKey(stage.id, date)]) === 1 ? 1 : 2
+        getRequiredMonitorCount({ stageId: stage.id, date })
       ))];
       const countValue = counts.length === 1 ? String(counts[0]) : 'mixed';
       const nationalities = [...new Set(dates.map(date =>
@@ -745,7 +745,7 @@
 
     const changes = dates.filter(date => {
       const key = getMonitorSeatPolicyKey(stageId, date);
-      const previousCount = Number(state.monitorCountByStageDate?.[key]) === 1 ? 1 : 2;
+      const previousCount = getRequiredMonitorCount({ stageId, date });
       const previousNationality = state.monitorNationalityByStageDate?.[key] || '';
       return previousCount !== count ||
         (count === 1 ? previousNationality !== nationality : !!previousNationality);
@@ -1673,7 +1673,7 @@
       const date = dayKey(select.dataset.edmDate);
       const count = Number(select.value);
       const key = getMonitorSeatPolicyKey(stageId, date);
-      const previous = Number(state.monitorCountByStageDate?.[key]) === 1 ? 1 : 2;
+      const previous = getRequiredMonitorCount({ stageId, date });
       const occupiedSecondSeats = (state.assignments || []).filter(item =>
         String(item.stageId || item.grade || '') === stageId &&
         dayKey(item.date) === date && !!item.inv2

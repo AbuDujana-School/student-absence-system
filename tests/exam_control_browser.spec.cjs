@@ -23,7 +23,14 @@ const EMPTY_EXAM_PAYLOAD = {
   schemaVersion: 7,
   examSchedule: DEFAULT_EXAM_SCHEDULE,
   examStages: DEFAULT_EXAM_STAGES,
-  monitorCountByStageDate: {},
+  // Legacy two-seat fixture baseline: tests that exercise a second seat must
+  // opt into it explicitly now that Grade 9 defaults to one monitor.
+  monitorCountByStageDate: Object.fromEntries([...new Set(
+    DEFAULT_EXAM_SCHEDULE
+      .filter(exam => String(exam.stageId || '') === 'grade9')
+      .map(exam => String(exam.date || '').replace(/-/g, '/'))
+      .filter(Boolean)
+  )].map(date => ['grade9|' + date, 2])),
   floorMonitorAssignments: [],
   g11Selection: { g11_1: [15], g11_3: [16] },
   g11CommitteeSubjects: {
@@ -3762,6 +3769,7 @@ test("physics, chemistry and biology cross-cover each other but never environmen
     };
     const physicsExam = makeCommittee("الفيزياء", "physics-cross-fallback");
     const environmentalExam = makeCommittee("العلوم البيئية", "environment-no-science");
+    state.monitorCountByStageDate = { "grade9|2038/05/01": 2 };
     state.examStages = [{ id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 }];
     state.examSchedule = [];
     state.lockedCommittees = {};
@@ -4645,7 +4653,10 @@ test("Grade 12 paid duties are excluded from Grades 9-11 fairness and workload r
     state.teachers = { omani: [first, third, paidOne], expat: [second, paidTwo] };
     state.grade12DedicatedTeacherIds = ["fair-paid-1", "fair-paid-2"];
     state.gradingReleasePolicy = { ...(state.gradingReleasePolicy || {}), allowGrade12TeachersInCore: false };
-    state.monitorCountByStageDate = {};
+    state.monitorCountByStageDate = {
+      "grade9|2026/12/20": 2,
+      "grade9|2026/12/21": 2
+    };
     state.floorMonitorAssignments = [];
     state.lockedCommittees = {};
     state.gradingReleaseDecisions = {};
@@ -4834,6 +4845,9 @@ test("Grade 12 paid duties raise lower core workloads without transferring their
         startMin: 480, endMin: 600, hours: 2, periodId: "1",
         subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"] }
     ],
+    monitorCountByStageDate: Object.fromEntries(
+      [...new Set(coreRows.map(row => row.date))].map(date => ["grade9|" + date, 2])
+    ),
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
@@ -6307,6 +6321,11 @@ function buildDateOnlyMovePayload() {
         date: "2026/12/25", start: "10:30", end: "12:30", startMin: 630, endMin: 750,
         hours: 2, periodId: "2", subject: "العلوم", subjKeys: ["العلوم", "علوم بيئية"] }
     ],
+    monitorCountByStageDate: {
+      "grade9|2026/12/22": 2,
+      "grade9|2026/12/25": 2,
+      "grade9|2026/12/31": 2
+    },
     g11Selection: {},
     g11CommitteeSubjects: {},
     floorMonitorAssignments: [{ date: "2026/12/25", periodId: "2", teacherId: "date-move-teacher-7" }],
@@ -6739,6 +6758,10 @@ test("correction release is chosen independently for each subject and stage", as
       { id: "grade12", label: "ثاني عشر", sortOrder: 12 }
     ];
     state.gradingReleaseDecisions = {};
+    state.monitorCountByStageDate = Object.fromEntries(
+      ["2032/05/01", "2032/05/02", "2032/05/03", "2032/05/04", "2032/05/05", "2032/05/06", "2034/05/02", "2034/05/03"]
+        .map(date => ["grade9|" + date, 2])
+    );
     state.gradingReleasePolicy = { allowGrade12TeachersInCore: false };
     state.lockedCommittees = {};
     state.assignments = null;
@@ -8652,7 +8675,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v243'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v244'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -9693,7 +9716,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
 
   expect(proposal,"Hypothetical corrected-date run must produce a proposal; status: "+status).toBeTruthy();
   expect(proposal.committees).toBe(168);
-  expect(proposal.seats).toBe(336);
+  expect(proposal.seats).toBe(288);
   expect(proposal.validation.ok).toBe(true);
   expect(proposal.nationalityPairs.oppositeAvailableWarnings).toBeGreaterThan(0);
   expect(proposal.nationalityPairs.oppositeAvailableWarnings)
@@ -9716,12 +9739,17 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   expect(grade12Saved).toHaveLength(grade12Uids.size);
   const coreSaved=savedAssignments.filter(item=>!grade12Uids.has(String(item.uid)));
   // The school snapshot also carries unassigned manual placeholders. They must
-  // remain in the saved payload, but they are not monitoring seats and must not
-  // inflate or invalidate the 168 fully assigned core committees.
+  // remain in the saved payload, but they are not monitoring seats. Grade 9
+  // now has 48 one-seat committees; Grades 10–11 retain 120 two-seat committees.
   const assignedCoreSaved=coreSaved.filter(item=>item.inv1Id&&item.inv2Id);
+  const singleSeatCoreSaved=coreSaved.filter(item=>item.inv1Id&&!item.inv2Id);
   const unassignedCoreSaved=coreSaved.filter(item=>!item.inv1Id&&!item.inv2Id);
-  const partialCoreSaved=coreSaved.filter(item=>Boolean(item.inv1Id)!==Boolean(item.inv2Id));
-  expect(assignedCoreSaved).toHaveLength(168);
+  const partialCoreSaved=coreSaved.filter(item =>
+    !String(item.uid || "").startsWith("g9_") &&
+    Boolean(item.inv1Id)!==Boolean(item.inv2Id)
+  );
+  expect(assignedCoreSaved).toHaveLength(120);
+  expect(singleSeatCoreSaved).toHaveLength(48);
   expect(assignedCoreSaved.every(item=>item.inv1Id!==item.inv2Id)).toBe(true);
   expect(partialCoreSaved).toHaveLength(0);
   expect(unassignedCoreSaved.every(item=>String(item.uid||"").startsWith("manual_"))).toBe(true);
