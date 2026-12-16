@@ -6703,6 +6703,9 @@ test("teacher stage scope controls invigilation eligibility while legacy teacher
     const monitoringStageAllowed = teacherCanMonitorExamStage(stageDedicated, "grade9");
     const legacyAllowsAllFour = ["grade9", "grade10", "grade11", "grade12"]
       .every(stageId => teacherCanMonitorExamStage(ordinary, stageId));
+    const paidReservationDoesNotOverrideStageCheckboxes =
+      teacherCanMonitorExamStage(manualDedicated, "grade9") &&
+      teacherCanMonitorExamStage(assignedGrade12, "grade10");
 
     state.gradingReleasePolicy.allowGrade12TeachersInCore = true;
     const sharedRoster = getCoreDistributionTeacherRoster([
@@ -6722,6 +6725,7 @@ test("teacher stage scope controls invigilation eligibility while legacy teacher
       defaultAllowedStage,
       monitoringStageAllowed,
       legacyAllowsAllFour,
+      paidReservationDoesNotOverrideStageCheckboxes,
       sharedRosterIds: sharedRoster.map(item => item.id),
       sharedAllowedStage,
       assignedSameDayUnavailable,
@@ -6738,6 +6742,7 @@ test("teacher stage scope controls invigilation eligibility while legacy teacher
   expect(result.defaultAllowedStage).toBe(false);
   expect(result.monitoringStageAllowed).toBe(false);
   expect(result.legacyAllowsAllFour).toBe(true);
+  expect(result.paidReservationDoesNotOverrideStageCheckboxes).toBe(true);
   expect(result.sharedRosterIds).toEqual(expect.arrayContaining([
     "manual-g12","stage-g12","assigned-g12","ordinary-legacy"
   ]));
