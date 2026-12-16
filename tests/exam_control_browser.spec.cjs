@@ -2793,7 +2793,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
-  await expect(page.locator("[data-official-grade12-print]")).toHaveCount(0);
+  await expect(page.locator("[data-official-grade12-print]")).toHaveCount(1);
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
     await expect(page.locator("[data-official-print-kind=" + JSON.stringify(kind) + "]")).toBeVisible();
   }
@@ -2813,7 +2813,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await expect(printedMatrix.locator("tbody tr").first().locator("td:nth-child(11)")).toHaveClass(/om-empty-grade/);
 });
 
-test("legacy general reports and separate Grade 12 print action are absent while official outputs remain available", async ({ page }) => {
+test("legacy general reports are absent while separate Grade 12 print action and official outputs remain available", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
@@ -2821,6 +2821,7 @@ test("legacy general reports and separate Grade 12 print action are absent while
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
   await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
+  await expect(page.locator("[data-official-grade12-print]")).toHaveCount(1);
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
     await expect(page.locator(`[data-official-print-kind="${kind}"]`)).toBeVisible();
   }
