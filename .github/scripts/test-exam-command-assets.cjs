@@ -816,7 +816,7 @@ assert.ok(officialPrintCenter.includes('function timetableModel('),
   'Committee timetable must be built from live committee records');
 assert.ok(officialPrintCenter.includes('function matrixModel(') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
-  officialPrintCenter.includes('activeFloorPeriodKeys.has(date + \'|\' + val(assignment.periodId))') &&
+  officialPrintCenter.includes("activeFloorPeriodKeys.has(date + '|' + periodId)") &&
   officialPrintCenter.includes('duty.floorMonitor = true') &&
   officialPrintCenter.includes('gradeOrder = {grade9:9,grade10:10,grade11:11,grade12:12}') &&
   !officialPrintCenter.includes('standbyPeriods(date,scope).forEach'),
