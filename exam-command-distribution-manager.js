@@ -82,10 +82,10 @@
       ...(state.teachers?.expat || [])
     ].filter(teacher => teacher && teacher.id);
     const rosterIds = new Set(floorRoster.map(teacher => String(teacher.id)));
-    const orphans = assignments.filter(item =>
+    const orphans = assignments.filter(item => !item.manualOnly && (
       !activePeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || '')) ||
       !rosterIds.has(String(item.teacherId || ''))
-    );
+    ));
     target.classList.toggle('hidden', !orphans.length);
     if (!orphans.length) {
       target.innerHTML = '';
@@ -461,7 +461,8 @@
       ? existing.filter(item => !(dayKey(item.date) === keyDate &&
           String(item.periodId || '') === String(periodId || '') &&
           String(item.displayName || '').trim() === name))
-      : [...existing, { date:keyDate, periodId:String(periodId || ''), teacherId:null,
+      : [...existing, { date:keyDate, periodId:String(periodId || ''),
+          teacherId:'manual-floor:' + normalizeArabicExamToken(name).replace(/\\s+/g, '-'),
           displayName:name, manualOnly:true }];
     logAudit(remove ? 'إزالة اسم مراقب دور للطباعة' : 'إضافة اسم مراقب دور للطباعة',
       (remove ? 'إزالة ' : 'إضافة ') + name + ' للفترة ' + periodId + ' يوم ' + keyDate +
