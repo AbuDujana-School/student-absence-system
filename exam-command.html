@@ -4120,7 +4120,22 @@
         .filter(teacher => selectedIds.includes(teacher.id)).map(teacher => teacher.name);
       document.getElementById('modal-excuse-teacher-name').textContent =
         'تطبيق الاستثناء على ' + selectedNames.length + ' معلماً: ' + selectedNames.join('، ');
-      document.querySelectorAll('[data-exc-date]').forEach(input => { input.checked = false; });
+      const actualExamDates = [...new Map((state.examSchedule || [])
+        .filter(item => item && item.date)
+        .map(item => {
+          const date = dayKey(item.date);
+          return [date, { date, day: String(item.day || ''), label: (item.day ? item.day + ' • ' : '') + date }];
+        })
+        .filter(([date]) => /^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(date))).values()]
+        .sort((a, b) => a.date.localeCompare(b.date));
+      document.getElementById('modal-excuse-days').innerHTML = actualExamDates.length
+        ? actualExamDates.map(item => `
+          <label class="flex items-center gap-2 border border-slate-200 rounded-xl p-2 text-xs font-bold cursor-pointer hover:bg-slate-50">
+            <input type="checkbox" data-exc-date="${item.date}" class="accent-rose-600 w-4 h-4" />
+            <span>${SecurityUtils.escapeHtml(item.label)}</span>
+          </label>
+        `).join('')
+        : '<p class="text-xs text-slate-500">لا توجد تواريخ اختبارات فعلية مسجلة؛ لا يمكن إنشاء استثناء بتاريخ غير موجود.</p>';
       document.getElementById('modal-excuse').classList.remove('hidden');
     });
 
