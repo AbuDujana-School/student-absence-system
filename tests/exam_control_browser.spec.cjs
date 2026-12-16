@@ -4919,7 +4919,12 @@ test("Grade 12 replaces one comparable 9-11 committee and counts both assignment
       hours: plan.diagnostics.teacherHours,
       swaps: plan.diagnostics.completedSwapCount,
       allSwapped: plan.diagnostics.allGrade12DutiesReplaceCoreSeats,
-      missing: plan.diagnostics.missingSeats
+      missing: plan.diagnostics.missingSeats,
+      error: plan.error,
+      partialRecipients: plan.diagnostics.recipients,
+      swapDetails: plan.diagnostics.swapDetails,
+      teacherHours: plan.diagnostics.teacherHours,
+      candidateEvaluations: plan.diagnostics.candidateEvaluations
     };
   });
   expect(result.ok).toBe(true);
@@ -10977,7 +10982,7 @@ test("Grade 12 is distributed last through one-for-one core committee swaps with
       missing: plan.diagnostics.missingSeats
     };
   });
-  expect(result.ok).toBe(true);
+  expect(result.ok, JSON.stringify(result)).toBe(true);
   expect(result.recipients).toHaveLength(2);
   expect(result.uniqueRecipients).toBe(2);
   expect(result.swaps).toBe(2);
