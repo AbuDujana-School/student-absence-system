@@ -283,6 +283,26 @@
         </button>
       </div>
 
+      <div class="rounded-2xl border border-amber-200 bg-amber-50/80 p-3 space-y-2">
+        <div class="text-xs font-extrabold text-amber-900">تعديل يدوي لهذه اللجنة فقط — دون تغيير خوارزمية التوزيع</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <label class="text-[11px] font-bold text-slate-700">عدد المراقبين
+            <select id="modal-comm-required-count" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs">
+              <option value="1">مراقب واحد</option>
+              <option value="2">مراقبان</option>
+            </select>
+          </label>
+          <label class="text-[11px] font-bold text-slate-700">شرط الجنسية
+            <select id="modal-comm-nationality-override" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs">
+              <option value="policy">اتباع السياسة المعتمدة</option>
+              <option value="ignore">استثناء شرط الجنسية لهذه اللجنة</option>
+            </select>
+          </label>
+        </div>
+        <button id="btn-save-committee-override" class="w-full rounded-xl bg-amber-700 hover:bg-amber-800 text-white px-3 py-2 text-xs font-extrabold">حفظ إعداد اللجنة اليدوي</button>
+        <p class="text-[10px] leading-5 text-slate-600">لا يتجاوز النظام أهلية الصف أو تعارض المادة أو التفريغ أو الأعذار أو تكليف لجنة أخرى. اختيار مراقب ثانٍ متاح من زر المقعد الثاني.</p>
+      </div>
+
       <div class="space-y-3">
         <div class="border border-emerald-200 bg-emerald-50/70 rounded-2xl p-3.5 flex items-center justify-between gap-3">
           <div>
@@ -1311,7 +1331,11 @@
             inv1Id: c.inv1 ? c.inv1.id : null,
             inv2Id: c.inv2 ? c.inv2.id : null,
             inv1Manual: c.inv1?.externalManual === true ? { ...c.inv1 } : null,
-            inv2Manual: c.inv2?.externalManual === true ? { ...c.inv2 } : null
+            inv2Manual: c.inv2?.externalManual === true ? { ...c.inv2 } : null,
+            dashboardManualOverride: c.dashboardManualOverride
+              ? { requiredMonitorCount: c.dashboardManualOverride.requiredMonitorCount,
+                  nationalityOverride: c.dashboardManualOverride.nationalityOverride === true }
+              : null
           })) : null
         };
       },
@@ -1402,7 +1426,12 @@
             (!String(item.inv1Id || '').startsWith('external:') || !!item.inv1Manual) &&
             (!String(item.inv2Id || '').startsWith('external:') || !!item.inv2Manual) &&
             validManualMonitor(item.inv1Manual, item.inv1Id) &&
-            validManualMonitor(item.inv2Manual, item.inv2Id)));
+            validManualMonitor(item.inv2Manual, item.inv2Id) &&
+            (item.dashboardManualOverride == null ||
+              (item.dashboardManualOverride && typeof item.dashboardManualOverride === 'object' &&
+                !Array.isArray(item.dashboardManualOverride) &&
+                [1, 2].includes(item.dashboardManualOverride.requiredMonitorCount) &&
+                typeof item.dashboardManualOverride.nationalityOverride === 'boolean'))));
         if (!validAssignments) return false;
         const externalIds = (parsed.assignments || []).flatMap(item =>
           [item.inv1Manual?.id, item.inv2Manual?.id].filter(Boolean));
@@ -1656,7 +1685,11 @@
               inv1: s?.inv1Manual ? { ...s.inv1Manual } :
                 (s && s.inv1Id && tById[s.inv1Id] ? { ...tById[s.inv1Id] } : null),
               inv2: s?.inv2Manual ? { ...s.inv2Manual } :
-                (s && s.inv2Id && tById[s.inv2Id] ? { ...tById[s.inv2Id] } : null)
+                (s && s.inv2Id && tById[s.inv2Id] ? { ...tById[s.inv2Id] } : null),
+              dashboardManualOverride: s?.dashboardManualOverride
+                ? { requiredMonitorCount: s.dashboardManualOverride.requiredMonitorCount,
+                    nationalityOverride: s.dashboardManualOverride.nationalityOverride === true }
+                : null
             };
           });
           recomputeDerivedState({ skipReleaseOptimization: options.skipReleaseOptimization === true });
@@ -3751,6 +3784,15 @@
       state.activeCommitteeUid = uid;
       const isLocked = !!state.lockedCommittees[uid];
       const modalReadOnly = examCloudAccess?.canManage !== true;
+      const dashboardOverride = c.dashboardManualOverride || null;
+      document.getElementById('modal-comm-required-count').value = String(
+        dashboardOverride?.requiredMonitorCount || getRequiredMonitorCount(c)
+      );
+      document.getElementById('modal-comm-nationality-override').value =
+        dashboardOverride?.nationalityOverride === true ? 'ignore' : 'policy';
+      document.getElementById('btn-save-committee-override').disabled = modalReadOnly;
+      document.getElementById('modal-comm-required-count').disabled = modalReadOnly;
+      document.getElementById('modal-comm-nationality-override').disabled = modalReadOnly;
       document.querySelectorAll('#modal-committee button:not(#btn-close-committee)').forEach(button => {
         button.disabled = modalReadOnly;
         button.setAttribute('aria-disabled', String(modalReadOnly));
@@ -3975,6 +4017,47 @@
     document.getElementById('btn-close-committee').addEventListener('click', () => {
       state.activeCommitteeUid = null;
       document.getElementById('modal-committee').classList.add('hidden');
+    });
+    document.getElementById('btn-save-committee-override').addEventListener('click', async () => {
+      if (!requireExamManageAccess() || dutyEditSaving) return;
+      const uid = state.activeCommitteeUid;
+      const committee = (state.assignments || []).find(item => item.uid === uid);
+      if (!committee) return;
+      const requiredMonitorCount = Number(document.getElementById('modal-comm-required-count').value);
+      const nationalityOverride = document.getElementById('modal-comm-nationality-override').value === 'ignore';
+      if (![1, 2].includes(requiredMonitorCount)) {
+        showToast('اختر عدداً صحيحاً للمراقبين: واحد أو اثنان.', 'warning');
+        return;
+      }
+      const snapshot = captureDutyEditSnapshot();
+      committee.dashboardManualOverride = {
+        requiredMonitorCount,
+        nationalityOverride: requiredMonitorCount === 1 && nationalityOverride
+      };
+      if (requiredMonitorCount === 1 && committee.inv2) {
+        committee.inv2 = null;
+        const lock = state.lockedCommittees?.[uid];
+        if (lock) {
+          state.lockedCommittees[uid] = { inv1Id: lock.inv1Id || committee.inv1?.id || null, inv2Id: null };
+        }
+      }
+      recomputeDerivedState();
+      if (!state.lastValidation?.ok) {
+        restoreDutyEditSnapshot(snapshot);
+        renderAll();
+        openCommitteeModal(uid);
+        showToast('يرفض النظام هذا التعديل لأنه ينتج تعارضاً أو تكليفاً غير صالح؛ لم يتم الحفظ.', 'error');
+        return;
+      }
+      logAudit('تعديل يدوي لإعداد لجنة من لوحة القيادة',
+        `${committee.committeeLabel} يوم ${committee.date}: ${requiredMonitorCount} مراقب/مراقبين؛ ${nationalityOverride && requiredMonitorCount === 1 ? 'استثناء شرط الجنسية' : 'اتباع سياسة الجنسية المعتمدة'}.`);
+      if (await persistDutyEditAtomically(snapshot)) {
+        openCommitteeModal(uid);
+        renderAll();
+        showToast(requiredMonitorCount === 2 && !committee.inv2
+          ? 'حُفظ عدد المقاعد. اختر «تعيين مراقب مؤهل» للمقعد الثاني لإكمال اللجنة.'
+          : 'تم حفظ تعديل اللجنة يدوياً دون إعادة توزيع بقية اللجان.', 'success');
+      }
     });
     document.getElementById('btn-comm-auto').addEventListener('click', () => {
       if (state.activeCommitteeUid) autoAssignSingleCommittee(state.activeCommitteeUid);
@@ -4484,7 +4567,8 @@
       if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
         issues.push('بيانات المعلم غير موجودة في دليل المدرسة.');
       }
-      const requiredNationality = getRequiredMonitorNationality(committee);
+      const hasDashboardNationalityException = committee.dashboardManualOverride?.nationalityOverride === true;
+      const requiredNationality = hasDashboardNationalityException ? '' : getRequiredMonitorNationality(committee);
       if (requiredNationality && (teacher.nat !== requiredNationality || teacher.nationalityNeedsReview === true)) {
         issues.push('إعداد هذه اللجنة يتطلب مراقباً واحداً من فئة ' + requiredNationality + '.');
       }
@@ -4613,7 +4697,8 @@
 
       const previousMonitor = Number(role) === 1 ? c.inv1 : c.inv2;
       const partner = Number(role) === 1 ? c.inv2 : c.inv1;
-      if (!previousMonitor || String(previousMonitor.id) === String(newTId)) return;
+      if ((previousMonitor && String(previousMonitor.id) === String(newTId)) ||
+          (Number(role) === 1 && !previousMonitor)) return;
       const currentIssues = getMonitorReplacementEligibilityIssues(newTM, c, null, partner);
       if (currentIssues.length) {
         showToast('تغيرت أهلية البديل قبل التنفيذ: ' + currentIssues.join('؛ '), 'warning');
@@ -4636,13 +4721,15 @@
         return;
       }
 
-      logAudit('استبدال مراقب ببديل مؤهل',
-        `${c.committeeLabel} (${c.subject}) يوم ${c.date}: ${previousMonitor.name} ← ${newTM.name}`);
+      logAudit(previousMonitor ? 'استبدال مراقب ببديل مؤهل' : 'إضافة مراقب ثانٍ يدوياً',
+        `${c.committeeLabel} (${c.subject}) يوم ${c.date}: ${previousMonitor?.name || 'مقعد شاغر'} ← ${newTM.name}`);
       if (await persistDutyEditAtomically(snapshot)) {
         document.getElementById('modal-swap').classList.add('hidden');
         if (state.activeCommitteeUid === c.uid) openCommitteeModal(c.uid);
         renderAll();
-        showToast(`تم استبدال ${previousMonitor.name} بـ ${newTM.name} بعد التحقق والحفظ المحلي والسحابي.`, 'success');
+        showToast(previousMonitor
+          ? `تم استبدال ${previousMonitor.name} بـ ${newTM.name} بعد التحقق والحفظ المحلي والسحابي.`
+          : `تم تعيين ${newTM.name} في المقعد الثاني بعد التحقق والحفظ المحلي والسحابي.`, 'success');
       }
     });
 
