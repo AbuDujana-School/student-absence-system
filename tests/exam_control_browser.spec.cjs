@@ -628,7 +628,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixGradeOrder[0]).toBe("grade9");
   expect(result.matrixGradeOrder.slice(1).every(stage => stage === "grade11")).toBe(true);
   // Reserve-plan teachers remain separate from the independent floor-monitor cell.
-  expect(result.matrixHasSecondPeriod).toBe(true);
+  expect(result.matrixHasSecondPeriod, "Second-period matrix audit: " + JSON.stringify(result.matrixPeriodAudit)).toBe(true);
   expect(result.hoursCoreTeacherOneTotal).toBe(90);
   expect(result.hoursCoreTeacherFourTotal).toBe(90);
   expect(result.hoursCombinedTeacherOneDays).toBe(1);
