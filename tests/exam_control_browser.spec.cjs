@@ -10488,4 +10488,12 @@ test("independent floor monitor manager groups unified subjects, ranks subject t
   ).floorMonitors);
   expect(printed.some(item => item.name === "معلم إنجليزي أقل نصاباً" &&
     item.periodLabel.includes("اللغة الإنجليزية"))).toBe(true);
+  const workloadPrint = await page.evaluate(() => {
+    const model = ExamOfficialPrintCenter.hoursModel("combined");
+    const entry = Array.from(model.duties.entries()).find(([key, duty]) =>
+      key.includes("floor-eng-low") && duty.floorMonitor
+    );
+    return entry ? entry[1].floorMonitorLabels : [];
+  });
+  expect(workloadPrint.some(label => label.includes("اللغة الإنجليزية"))).toBe(true);
 });
