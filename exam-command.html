@@ -1928,7 +1928,8 @@
         if (!teacher || !teacher.id || !teacherCanMonitorExamStage(teacher, stageId)) return false;
         if (ConstraintValidator.isExcused(teacher, committee.date) ||
             ConstraintValidator.isSubjectConflict(teacher, committee) ||
-            ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)) return false;
+            ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap) ||
+            ConstraintValidator.isFloorMonitorConflict(teacher, committee, [...core, ...paid])) return false;
         const requiredNationality = getRequiredMonitorNationality(committee);
         if (requiredNationality && (teacher.nat !== requiredNationality ||
             teacher.nationalityNeedsReview === true)) return false;
@@ -1947,7 +1948,11 @@
             const teacherId = String(committee[role]?.id || '');
             if (!teacherId) return;
             if (role === 'inv2' && getRequiredMonitorCount(committee) !== 2) return;
-            if (state.lockedCommittees?.[committee.uid]?.[role + 'Id']) return;
+            // A Grade 12 swap must never rewrite a manually overridden committee,
+            // an externally supplied seat, or a seat protected by an explicit lock.
+            if (committee.dashboardManualOverride ||
+                committee[role]?.externalManual === true ||
+                state.lockedCommittees?.[committee.uid]?.[role + 'Id']) return;
             result.push({ committee, role, teacherId });
           });
         });
@@ -2012,9 +2017,13 @@
               const mean = projected.length ? projected.reduce((a,b) => a+b,0) / projected.length : 0;
               return sum + Math.pow(value - mean, 2);
             }, 0);
+            const projectedMean = projected.length
+              ? projected.reduce((sum, value) => sum + value, 0) / projected.length : 0;
+            const replacementProjectedHours = replacementHours + coreDuration;
             candidates.push({
               recipient, seat, replacement, durationGap, projectedSpread, projectedVariance,
-              recipientHours, replacementHours,
+              recipientHours, replacementHours, replacementProjectedHours,
+              replacementExcessAboveMean: Math.max(0, replacementProjectedHours - projectedMean),
               priority: recipientHours
             });
           });
@@ -2029,19 +2038,23 @@
         candidates.forEach(item => {
           item.mixPenalty = hasOppositeRecipient && item.recipient.nat === partnerNat ? 0.15 : 0;
         });
-        candidates.sort((a,b) =>
+        // Reject any swap that widens the existing workload range. Among safe
+        // swaps, Grade 12's paid reward goes first to the highest-loaded eligible
+        // core teacher; then prefer a similar released duration and the gentlest
+        // backfill so the replacement does not become the new workload outlier.
+        const safeCandidates = candidates.filter(item =>
+          item.projectedSpread <= beforeSpread + 0.001);
+        safeCandidates.sort((a,b) =>
+          b.priority - a.priority ||
           a.durationGap - b.durationGap ||
+          a.replacementExcessAboveMean - b.replacementExcessAboveMean ||
+          a.replacementProjectedHours - b.replacementProjectedHours ||
           a.projectedSpread - b.projectedSpread ||
           a.projectedVariance - b.projectedVariance ||
           a.mixPenalty - b.mixPenalty ||
-          b.priority - a.priority ||
-          a.replacementHours - b.replacementHours ||
           String(a.recipient.name || '').localeCompare(String(b.recipient.name || ''), 'ar'));
-        if (!candidates.length) return null;
-        const best = candidates[0];
-        // Never trade a balanced core roster for a materially wider gap.
-        if (best.projectedSpread > beforeSpread + 0.001) return null;
-        return best;
+        if (!safeCandidates.length) return null;
+        return safeCandidates[0];
       };
 
       const manualPins = [];
