@@ -10343,3 +10343,55 @@ test("paid Grade 12 balancing preserves valid manual pins and reports obsolete o
     })
   ]));
 });
+
+
+test("paid Grade 12 committee closes the core-hour gap by assigning the lower 10-hour teacher a 3-hour paid duty", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const makeTeacher = (id, name, nat) => ({
+      id, name, nat, subject: "أخصائي", directoryGroup: "specialists",
+      excludedDates: [], classificationNeedsReview: false, nationalityNeedsReview: false
+    });
+    const ahmed = makeTeacher("q3-ahmed", "أحمد", "عماني");
+    const salem = makeTeacher("q3-salem", "سالم", "وافد");
+    const mustafa = makeTeacher("q3-mustafa", "مصطفى", "عماني");
+    state.teachers = { omani: [ahmed, mustafa], expat: [salem] };
+    state.examStages = [{ id: "grade12", label: "ثاني عشر", sections: 1,
+      committeeNumbers: [22], sortOrder: 12 }];
+    state.examSchedule = [{
+      id: "q3-grade12-exam", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "11:00",
+      startMin: 480, endMin: 660, hours: 3, subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.monitorCountByStageDate = { "grade12|2035/12/20": 1 };
+    state.monitorNationalityByStageDate = {};
+    const stats = [
+      { ...ahmed, hours: 12, daysSet: new Set(["2035/12/10"]), slots: [] },
+      { ...salem, hours: 11, daysSet: new Set(["2035/12/11"]), slots: [] },
+      { ...mustafa, hours: 10, daysSet: new Set(["2035/12/12"]), slots: [] }
+    ];
+    const paid = getActiveCommittees().filter(isGrade12CommitteeRecord);
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      [], paid, [ahmed, salem, mustafa], {}, stats
+    );
+    return {
+      ok: plan.ok,
+      target: plan.diagnostics.targetCoreHours,
+      recipient: plan.diagnostics.recipients[0],
+      missingSeats: plan.diagnostics.missingSeats,
+      evaluations: plan.diagnostics.candidateEvaluations
+    };
+  });
+  expect(result.ok).toBe(true);
+  expect(result.target).toBe(12);
+  expect(result.recipient).toMatchObject({
+    id: "q3-mustafa", coreHours: 10, paidHours: 3, projectedHours: 13
+  });
+  expect(result.missingSeats).toEqual([]);
+  expect(result.evaluations).toBeLessThanOrEqual(6);
+});
