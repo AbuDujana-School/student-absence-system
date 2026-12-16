@@ -1606,6 +1606,7 @@
               date: item.date,
               periodId: item.periodId,
               teacherId: item.teacherId,
+              ...(typeof item.subjectKey === 'string' && item.subjectKey.trim() ? { subjectKey:item.subjectKey.trim().slice(0, 120) } : {}),
               ...(item.manualOnly === true ? { displayName:String(item.displayName || '').trim(), manualOnly:true } : {})
             }))
           : [];
@@ -2192,6 +2193,7 @@
           date: String(item.date || '').slice(0, 10).replace(/-/g, '/'),
           periodId: String(item.periodId || ''),
           teacherId: String(item.teacherId || ''),
+          ...(typeof item.subjectKey === 'string' && item.subjectKey.trim() ? { subjectKey:String(item.subjectKey).trim().slice(0,120) } : {}),
           ...(item.manualOnly === true ? {
             displayName:String(item.displayName || '').trim(),
             manualOnly:true
