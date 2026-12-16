@@ -1813,7 +1813,8 @@
       const hours = Number(item.hours);
       if (Number.isFinite(hours)) stats.set(String(item.id), previous === undefined ? hours : Math.max(previous, hours));
     });
-    const exams = schedule.flatMap(exam => {
+    const exams = schedule.filter(exam => ['grade9','grade10','grade11'].includes(String(exam.stageId || '')))
+      .flatMap(exam => {
       const date = dayKey(exam.date);
       const periodId = String(getExamPeriodId(exam) || '');
       const day = String(exam.day || '');
