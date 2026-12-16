@@ -3796,7 +3796,7 @@ test("physics, chemistry and biology cross-cover each other but never environmen
   expect(result.environmentalError).toContain("تعذر توفير مراقب");
 });
 
-test("environmental science correction release follows the same-stage chemistry date for the biology department only", async ({ page }) => {
+test("every science correction-release subject is independently configurable by the administrator", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -3829,11 +3829,13 @@ test("environmental science correction release follows the same-stage chemistry 
     const biology = row("الأحياء");
     const environmental = row("العلوم البيئية");
 
-    // Physics and Chemistry remain administrator-selected; Biology and Environmental
-    // Science are fixed to the Chemistry exam date and cannot be assigned arbitrary dates.
+    // All science subjects, including Biology and Environmental Science,
+    // must remain fully administrator-controlled with independent decisions.
     state.gradingReleaseDecisions = {
       [physics.key]: { status: "release", date: "2033/06/07" },
-      [chemistry.key]: { status: "release", date: "2033/06/08" }
+      [chemistry.key]: { status: "release", date: "2033/06/08" },
+      [biology.key]: { status: "release", date: "2033/06/09" },
+      [environmental.key]: { status: "none" }
     };
     const selectedPlan = ConstraintValidator.buildReleaseMap(records, teachers);
     const selected = selectedPlan.releaseMap;
@@ -3850,13 +3852,11 @@ test("environmental science correction release follows the same-stage chemistry 
       chemistryDecisionIsIndependent: selectedChemistry?.status === "released" && selectedChemistry.releaseDate === "2033/06/08" &&
         ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/08", selected) &&
         !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/07", selected),
-      biologyUsesChemistryExamDate: selectedBiology?.policyLocked === true && selectedBiology.status === "released" &&
-        selectedBiology.releaseDate === "2033/06/02" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/02", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/03", selected),
-      environmentalUsesChemistryExamDate: selectedEnvironmental?.policyLocked === true && selectedEnvironmental.status === "released" &&
-        selectedEnvironmental.releaseDate === "2033/06/02" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/02", selected) &&
+      biologyDecisionIsIndependent: selectedBiology?.policyLocked === false && selectedBiology.status === "released" &&
+        selectedBiology.releaseDate === "2033/06/09" &&
+        ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/09", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/02", selected),
+      environmentalCanBeSetToNoRelease: selectedEnvironmental?.policyLocked === false && selectedEnvironmental.status === "none" &&
         !ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/04", selected),
       otherDepartmentsUnaffected: !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/02", selected) &&
         !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/02", selected)
@@ -3865,8 +3865,8 @@ test("environmental science correction release follows the same-stage chemistry 
   expect(result.allRowsFound).toBe(true);
   expect(result.physicsDecisionIsIndependent).toBe(true);
   expect(result.chemistryDecisionIsIndependent).toBe(true);
-  expect(result.biologyUsesChemistryExamDate).toBe(true);
-  expect(result.environmentalUsesChemistryExamDate).toBe(true);
+  expect(result.biologyDecisionIsIndependent).toBe(true);
+  expect(result.environmentalCanBeSetToNoRelease).toBe(true);
   expect(result.otherDepartmentsUnaffected).toBe(true);
 });
 
@@ -6838,11 +6838,12 @@ test("correction release is chosen independently for each subject and stage", as
 
     const compatibility = {
       biologyGroupIsRecognized: ConstraintValidator.getGradingGroupsForExam({ subject: "الأحياء", subjKeys: ["الأحياء"] }).some(item => item.groupId === "science-biology"),
-      historyIsProtected: history?.policyLocked === true && history.status === "none",
-      geographyIsProtected: geography?.policyLocked === true && geography.status === "none",
-      artsIsProtected: arts?.policyLocked === true && arts.status === "none",
-      informationTechnologyIsProtected: it?.policyLocked === true && it.status === "none",
-      gradeElevenBiologyIsProtected: biology11?.policyLocked === true && biology11.status === "none",
+      historyIsEditable: history?.policyLocked === false && history.status === "pending",
+      geographyIsEditable: geography?.policyLocked === false && geography.status === "pending",
+      artsIsEditable: arts?.policyLocked === false && arts.status === "pending",
+      informationTechnologyIsEditable: it?.policyLocked === false && it.status === "pending",
+      gradeElevenBiologyIsEditable: biology11?.policyLocked === false && biology11.status === "pending",
+      environmentalScienceIsEditable: biology9?.policyLocked === false && biology9.status === "pending",
       socialStudiesHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }).some(item => item.groupId === "social"),
       scienceCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(science9a, source.find(item => item.examId === "biology-g9")),
       biologyCanInvigilateChemistry: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الكيمياء"] }),
@@ -7002,8 +7003,8 @@ test("correction release is chosen independently for each subject and stage", as
         getSchoolWorkingDayDate("2026/12/27", 3) === "2026-12-31" &&
         getSchoolWorkingDayDate("2026/12/28", 3) === "2027-01-03" &&
         !mathBasic?.recommendedReleaseDate,
-      fixedBiologyDates: biology9?.status === "released" && biology9.releaseDate === "2032/05/02" &&
-        biology10?.status === "released" && biology10.releaseDate === "2032/05/03",
+      biologyRowsRemainManual: biology9?.policyLocked === false && biology9.status === "pending" &&
+        biology10?.policyLocked === false && biology10.status === "pending",
       separateArabicStages: !!arabic9Row && [
         ["grade10", "arabic-g10"],
         ["grade11", "arabic-g11"],
@@ -7050,12 +7051,13 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.noStandbyEngine).toBe(true);
   expect(result.noUnselectedManualRelease).toBe(true);
   expect(result.workingDayOffsets).toBe(true);
-  expect(result.fixedBiologyDates).toBe(true);
-  expect(result.compatibility.historyIsProtected).toBe(true);
-  expect(result.compatibility.geographyIsProtected).toBe(true);
-  expect(result.compatibility.artsIsProtected).toBe(true);
-  expect(result.compatibility.informationTechnologyIsProtected).toBe(true);
-  expect(result.compatibility.gradeElevenBiologyIsProtected).toBe(true);
+  expect(result.biologyRowsRemainManual).toBe(true);
+  expect(result.compatibility.historyIsEditable).toBe(true);
+  expect(result.compatibility.geographyIsEditable).toBe(true);
+  expect(result.compatibility.artsIsEditable).toBe(true);
+  expect(result.compatibility.informationTechnologyIsEditable).toBe(true);
+  expect(result.compatibility.gradeElevenBiologyIsEditable).toBe(true);
+  expect(result.compatibility.environmentalScienceIsEditable).toBe(true);
   expect(result.separateArabicStages).toBe(true);
   await expect(page.locator("#nav-exam-grading-release")).toBeVisible();
   await page.locator("#nav-exam-grading-release").click();
@@ -7066,10 +7068,10 @@ test("correction release is chosen independently for each subject and stage", as
     .filter({ hasText: "الأحياء" })
     .filter({ hasText: "تاسع" })
     .first();
-  await expect(biologyNinthRow.locator("[data-edm-release-date]")).toBeDisabled();
-  await expect(biologyNinthRow.locator("[data-edm-release-save]")).toBeDisabled();
-  await expect(biologyNinthRow.locator("[data-edm-release-none]")).toBeDisabled();
-  await expect(biologyNinthRow.locator(".edm-release-status")).toContainText("يوم اختبار الكيمياء");
+  await expect(biologyNinthRow.locator("[data-edm-release-date]")).toBeEnabled();
+  await expect(biologyNinthRow.locator("[data-edm-release-save]")).toBeEnabled();
+  await expect(biologyNinthRow.locator("[data-edm-release-none]")).toBeEnabled();
+  await expect(biologyNinthRow.locator(".edm-release-status")).toContainText("لم يحدد المدير قرار التفريغ");
 
   const mathBasicRow = page.locator("#grading-release-control-rows tr")
     .filter({ hasText: "الرياضيات الأساسية" })
