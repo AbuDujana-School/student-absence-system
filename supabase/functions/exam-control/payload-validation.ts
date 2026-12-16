@@ -135,7 +135,11 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
         rawExam.endMin <= rawExam.startMin) return false;
     const stage = stageById.get(rawExam.stageId);
     if (!stage || stage.label !== rawExam.grade ||
-        !Array.isArray(stage.committeeNumbers) || stage.committeeNumbers.length === 0) return false;
+        !Array.isArray(stage.committeeNumbers) ||
+        // Grade 12 has a separate exam schedule and printing workflow. It
+        // intentionally has no core committee allocation, so its exam records
+        // remain valid even while committeeNumbers is empty.
+        (stage.committeeNumbers.length === 0 && rawExam.stageId !== "grade12")) return false;
     examIds.add(rawExam.id);
   }
 
