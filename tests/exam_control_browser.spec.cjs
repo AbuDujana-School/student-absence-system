@@ -11147,3 +11147,139 @@ test("Pass 5 2-Opt never worsens the unique monitoring-day spread", async () => 
   expect(allocation).toContain("nextDayCountSpread > currentDayCountSpread");
   expect(allocation).not.toContain("(nextDayCountSpread > 1 && nextDayCountSpread >= currentDayCountSpread)");
 });
+
+
+// Regression coverage recovered from the committee-override review branch.
+
+test("correction-release decisions remain independent for every subject and stage", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    state.examStages = [{ id: "grade9", label: "تاسع", sortOrder: 9 }];
+    state.gradingReleaseDecisions = {};
+    const subjects = ["الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية"];
+    const dates = ["2033/06/01", "2033/06/02", "2033/06/03", "2033/06/04"];
+    const releaseDates = ["2033/06/07", "2033/06/08", "2033/06/09", "2033/06/13"];
+    const records = subjects.map((subject, index) => ({
+      uid: "science-release-" + index,
+      examId: "science-release-" + index,
+      stageId: "grade9",
+      grade: "تاسع",
+      date: dates[index],
+      day: ["الأربعاء", "الخميس", "الجمعة", "السبت"][index],
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject,
+      subjKeys: [subject]
+    }));
+    const teachers = [
+      { id: "physics-teacher", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"] },
+      { id: "chemistry-teacher", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"] },
+      { id: "biology-teacher", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] },
+      { id: "environment-teacher", subject: "العلوم البيئية", directoryGroup: "science-biology", stageIds: ["grade9"] }
+    ];
+    const initial = ConstraintValidator.buildReleaseMap(records, teachers);
+    const rows = subjects.map(subject => initial.scheduleRows.find(item => item.subjectLabel === subject));
+    const allRowsFound = rows.every(Boolean);
+    const allRowsManual = rows.every(row => row.policyLocked === false && row.status === "pending");
+    state.gradingReleaseDecisions = Object.fromEntries(rows.map((row, index) => [
+      row.key, { status: "release", date: releaseDates[index] }
+    ]));
+    const selectedPlan = ConstraintValidator.buildReleaseMap(records, teachers);
+    const selectedRows = subjects.map(subject =>
+      selectedPlan.scheduleRows.find(item => item.subjectLabel === subject)
+    );
+    const independent = selectedRows.every((row, index) =>
+      row && row.policyLocked === false && row.status === "released" &&
+      row.releaseDate === releaseDates[index] &&
+      ConstraintValidator.isGradingReleaseDay(teachers[index], releaseDates[index], selectedPlan.releaseMap) &&
+      !ConstraintValidator.isGradingReleaseDay(teachers[index], releaseDates[(index + 1) % releaseDates.length], selectedPlan.releaseMap)
+    );
+    return { allRowsFound, allRowsManual, independent };
+  });
+  expect(result.allRowsFound).toBe(true);
+  expect(result.allRowsManual).toBe(true);
+  expect(result.independent).toBe(true);
+});
+test("all Grade 9–12 teachers share invigilation while correction-release scope stays stage-specific", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sortOrder: 12 }
+    ];
+    const committee = (uid, stageId, grade) => ({
+      uid, stageId, grade, date: "2035/12/20", subject: "اللغة العربية", subjKeys: ["اللغة العربية"]
+    });
+    const coreCommittee = committee("core-9", "grade9", "تاسع");
+    const grade12Committee = committee("paid-12", "grade12", "ثاني عشر");
+    const manualDedicated = { id: "manual-g12", name: "معلم محمي", subject: "أخصائي", directoryGroup: "specialists" };
+    const stageDedicated = {
+      id: "stage-g12", name: "معلم ثاني عشر", subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade12"]
+    };
+    const assignedGrade12 = { id: "assigned-g12", name: "مراقب مكلف في الثاني عشر", subject: "أخصائي", directoryGroup: "specialists" };
+    const ordinary = { id: "ordinary-9-11", name: "معلم 9–11", subject: "أخصائي", directoryGroup: "specialists" };
+
+    state.grade12DedicatedTeacherIds = [manualDedicated.id, assignedGrade12.id];
+    state.assignments = [{
+      ...grade12Committee,
+      inv1: { id: assignedGrade12.id, name: assignedGrade12.name, subject: assignedGrade12.subject, directoryGroup: "specialists" },
+      inv2: null
+    }];
+    state.gradingReleasePolicy = {
+      allowGrade12TeachersInCore: false
+    };
+
+    const filteredCommittees = getCoreDistributionCommittees([coreCommittee, grade12Committee]);
+    const defaultRoster = getCoreDistributionTeacherRoster([
+      manualDedicated, stageDedicated, assignedGrade12, ordinary
+    ]);
+    const defaultAllowedStage = teacherServesReleaseStage(stageDedicated, "grade9");
+    const monitoringStageAllowed = teacherCanMonitorExamStage(stageDedicated, "grade9");
+
+    state.gradingReleasePolicy.allowGrade12TeachersInCore = true;
+    const sharedRoster = getCoreDistributionTeacherRoster([
+      manualDedicated, stageDedicated, assignedGrade12, ordinary
+    ]);
+    const sharedAllowedStage = teacherServesReleaseStage(stageDedicated, "grade9");
+    const assignedSameDayUnavailable = isCoreTeacherUnavailableOnDate(assignedGrade12, "2035/12/20");
+    const assignedOtherDayAvailable = !isCoreTeacherUnavailableOnDate(assignedGrade12, "2035/12/21");
+    const savedDate = state.assignments[0].date;
+    state.assignments[0].date = "2035-12-20";
+    const mixedDateFormatSameDayUnavailable = isCoreTeacherUnavailableOnDate(assignedGrade12, "2035/12/20");
+    state.assignments[0].date = savedDate;
+
+    return {
+      coreCommitteeIds: filteredCommittees.map(item => item.uid),
+      defaultRosterIds: defaultRoster.map(item => item.id),
+      defaultAllowedStage,
+      monitoringStageAllowed,
+      sharedRosterIds: sharedRoster.map(item => item.id),
+      sharedAllowedStage,
+      assignedSameDayUnavailable,
+      assignedOtherDayAvailable,
+      mixedDateFormatSameDayUnavailable,
+      manualIdsPersistable: Array.isArray(StorageManager.serialize().grade12DedicatedTeacherIds)
+    };
+  });
+
+  expect(result.coreCommitteeIds).toEqual(["core-9"]);
+  expect(result.defaultRosterIds).toEqual(expect.arrayContaining([
+    "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
+  ]));
+  expect(result.defaultAllowedStage).toBe(false);
+  expect(result.monitoringStageAllowed).toBe(true);
+  expect(result.sharedRosterIds).toEqual(expect.arrayContaining([
+    "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
+  ]));
+  expect(result.sharedAllowedStage).toBe(true);
+  expect(result.assignedSameDayUnavailable).toBe(true);
+  expect(result.assignedOtherDayAvailable).toBe(true);
+  expect(result.mixedDateFormatSameDayUnavailable).toBe(true);
+  expect(result.manualIdsPersistable).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
