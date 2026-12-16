@@ -564,6 +564,8 @@ assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDis
 
 assert.match(html, /data-timeline-manage-committee/, 'The dashboard timeline must expose committee management to authorized managers');
 assert.match(html, /openCommitteeModal\(button\.dataset\.timelineManageCommittee, 'dashboard'\)/, 'Timeline management must open the dashboard-scoped committee editor');
+assert.match(html, /openExamViewerCommittee\(viewButton\.dataset\.timelineOpenCommittee\)/, 'Timeline details must remain available in admin mode without making the viewer action editable');
+
 assert.match(html, /openCommitteeModal\(uid, 'dashboard'\)/, 'Only the Committee Dashboard entry point may enable manual override controls');
 assert.match(html, /dashboard-committee-override-panel/, 'Manual override controls must be hidden outside the Committee Dashboard');
 assert.match(html, /activeCommitteeModalSource !== 'dashboard'/, 'Manual override save and reset actions must reject non-dashboard entry points');
