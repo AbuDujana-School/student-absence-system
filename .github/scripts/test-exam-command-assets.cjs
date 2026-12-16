@@ -1148,8 +1148,8 @@ assert.ok(rankedHoursHtml.includes('اللغة العربية') && rankedHoursHt
   rankedHoursHtml.includes('oh-specialty'),
   'The hours report must show each teacher specialty from the live teacher directory');
 const singleSeatSignatureHtml = printApi.signatureHtml([printDate2]);
-assert.ok(singleSeatSignatureHtml.includes('غير مطلوب'),
-  'A single-monitor committee must print غير مطلوب instead of implying that a second monitor is missing');
+assert.ok(singleSeatSignatureHtml.includes('<div class="split-row">—</div>'),
+  'A single-monitor committee must print a dash instead of implying that a second monitor is missing');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
 assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
   daySignatureHtml.includes('معلم مراقب دور فعلي') &&
