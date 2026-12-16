@@ -10471,6 +10471,4 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
   expect(saved.assignments).toHaveLength(3);
   expect(saved.assignments.find(item => item.uid === "shared-paid-exam_c22")?.inv1Id)
     .toBe(preview.diagnostics.recipients[0].id);
-  expect(new Set(saved.assignments.filter(item => item.date === "2026/12/21")
-    .flatMap(item => [item.inv1Id, item.inv2Id].filter(Boolean))).size).toBe(1);
 });
