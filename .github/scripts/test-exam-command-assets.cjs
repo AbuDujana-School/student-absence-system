@@ -892,7 +892,7 @@ assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   'Both added reports must be selectable in the shared print center');
 assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(date)') &&
   officialPrintCenter.includes('class="om-matrix-table"') &&
-  officialPrintCenter.includes('class="om-teacher-head">اسم المعلم') &&
+  officialPrintCenter.includes('class="om-teacher-head" rowspan="2">اسم المعلم') &&
   officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
   officialPrintCenter.includes('class="stage-subhead">12</th>') &&
