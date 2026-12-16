@@ -4865,130 +4865,127 @@ test("Grade 12 is one paid committee per teacher across dates and blocks every s
 });
 
 
-test("Grade 12 paid duties raise lower core workloads without transferring their existing core seats", async ({ page }) => {
-  const teachers = [
-    { id: "paid-top-omani", name: "مراقب أعلى ساعات عماني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
-    { id: "paid-second-expat", name: "مراقب ثاني أعلى ساعات وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
-    { id: "paid-top-partner", name: "شريك المراقب الأول", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
-    { id: "paid-second-partner", name: "شريك المراقب الثاني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
-    { id: "paid-low-one", name: "بديل منخفض النصاب الأول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
-    { id: "paid-low-two", name: "بديل منخفض النصاب الثاني", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] }
-  ];
-  const coreRows = [];
-  for (let index = 0; index < 6; index++) {
-    coreRows.push({
-      id: "paid-top-core-" + (index + 1), stageId: "grade9", grade: "تاسع",
-      day: "الأحد", date: index === 5 ? "2026/12/30" : "2026/12/" + String(20 + index).padStart(2, "0"),
-      start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2,
-      periodId: "1", subject: "اختبار أساسي " + (index + 1), subjKeys: ["اختبار أساسي"]
-    });
-  }
-  for (let index = 0; index < 5; index++) {
-    coreRows.push({
-      id: "paid-second-core-" + (index + 1), stageId: "grade9", grade: "تاسع",
-      day: "الاثنين", date: index === 4 ? "2026/12/30" : "2026/12/" + String(25 + index).padStart(2, "0"),
-      start: index === 4 ? "10:00" : "08:00",
-      end: index === 4 ? "12:00" : "10:00",
-      startMin: index === 4 ? 600 : 480,
-      endMin: index === 4 ? 720 : 600,
-      hours: 2, periodId: index === 4 ? "2" : "1",
-      subject: "اختبار أساسي تالٍ " + (index + 1), subjKeys: ["اختبار أساسي"]
-    });
-  }
-  const grade12Uid = "grade12-paid-priority_c22";
-  const payload = {
-    ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 7,
-    examStages: [
-      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
-      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12, tone: "grade12" }
-    ],
-    examSchedule: [
-      ...coreRows,
-      { id: "grade12-paid-priority", stageId: "grade12", grade: "ثاني عشر",
-        day: "الأربعاء", date: "2026/12/30", start: "08:00", end: "10:00",
-        startMin: 480, endMin: 600, hours: 2, periodId: "1",
-        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"] }
-    ],
-    monitorCountByStageDate: Object.fromEntries(
-      [...new Set(coreRows.map(row => row.date))].map(date => ["grade9|" + date, 2])
-    ),
-    teachers: {
-      omani: teachers.filter(teacher => teacher.nat === "عماني"),
-      expat: teachers.filter(teacher => teacher.nat === "وافد")
-    },
-    assignments: [
-      ...coreRows.map((exam, index) => ({
-        uid: exam.id + "_c1",
-        inv1Id: index < 6 ? "paid-top-omani" : "paid-second-expat",
-        inv2Id: index < 6 ? "paid-top-partner" : "paid-second-partner"
-      })),
-      { uid: grade12Uid, inv1Id: null, inv2Id: null }
-    ],
-    floorMonitorAssignments: [{
-      date: "2026/12/30", periodId: "99", teacherId: "paid-top-omani"
-    }],
-    gradingReleasePolicy: { allowGrade12TeachersInCore: false },
-    distributionDirty: false,
-    distributionVersion: 4,
-    lastDistributedAt: "2026-12-15T09:00:00.000Z"
-  };
-  const calls = await openExam(page, { role: "admin", payload });
+test("Grade 12 replaces one comparable 9-11 committee and counts both assignments in one workload", async ({ page }) => {
+  await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-
-  const before = await page.evaluate(() => {
-    const plan = buildGrade12RebalancePlan();
+  const result = await page.evaluate(() => {
+    const makeTeacher = (id, name, stageIds) => ({
+      id, name, nat: id === "swap-high" ? "عماني" : "وافد",
+      subject: "أخصائي", directoryGroup: "specialists",
+      stageIds, excludedDates: [], classificationNeedsReview: false,
+      nationalityNeedsReview: false
+    });
+    const high = makeTeacher("swap-high", "صاحب النصاب المرتفع", ["grade9","grade10","grade11","grade12"]);
+    const replacement = makeTeacher("swap-replacement", "المعلم البديل", ["grade9","grade10","grade11"]);
+    state.teachers = { omani: [high], expat: [replacement] };
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.monitorCountByStageDate = { "grade12|2036/01/02": 1 };
+    state.monitorNationalityByStageDate = {};
+    const core = [{
+      uid: "swap-core-1", stageId: "grade9", grade: "تاسع",
+      date: "2036/01/01", start: "08:00", end: "10:30",
+      startMin: 480, endMin: 630, hours: 2.5, periodId: "1",
+      subject: "اختبار عام", subjKeys: ["اختبار عام"],
+      inv1: { ...high }, inv2: null
+    }];
+    const paid = [{
+      uid: "swap-grade12-1", stageId: "grade12", grade: "ثاني عشر",
+      date: "2036/01/02", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, periodId: "1",
+      subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"],
+      inv1: null, inv2: null
+    }];
+    const stats = [
+      { ...high, hours: 12.5, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
+      { ...replacement, hours: 10, daysSet: new Set(["2035/12/11"]), slots: [] }
+    ];
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      core, paid, [high, replacement], {}, stats
+    );
     return {
       ok: plan.ok,
-      target: plan.diagnostics.targetCoreHours,
-      recipients: plan.diagnostics.recipients.map(item => ({
-        id: item.id, coreHours: item.coreHours, paidHours: item.paidHours,
-        projectedHours: item.projectedHours
-      })),
-      coreSeatIds: state.coreTeacherStats.flatMap(item =>
-        item.slots.map(slot => ({ uid: slot.uid, teacherId: item.id }))
-      )
+      coreTeacher: plan.coreCommittees[0]?.inv1?.id,
+      grade12Teacher: plan.committees[0]?.inv1?.id,
+      recipient: plan.diagnostics.recipients[0],
+      hours: plan.diagnostics.teacherHours,
+      swaps: plan.diagnostics.completedSwapCount,
+      allSwapped: plan.diagnostics.allGrade12DutiesReplaceCoreSeats,
+      missing: plan.diagnostics.missingSeats
     };
   });
-  expect(before.ok).toBe(true);
-  expect(before.recipients.map(item => item.id)).toEqual(["paid-low-one", "paid-low-two"]);
-  expect(before.recipients.every(item => item.coreHours === 0 && item.paidHours === 2 && item.projectedHours === 2)).toBe(true);
-
-  await page.locator('[data-open-stage="grade12"]').first().click();
-  await page.locator('[data-open-committee="' + grade12Uid + '"]').click();
-  await expect(page.locator("#modal-committee")).toBeVisible();
-  await page.locator("#btn-comm-auto").click();
-
-  await expect.poll(() => calls.some(call =>
-    call.action === "save_state" &&
-    call.payload?.assignments?.some(item =>
-      item.uid === grade12Uid &&
-      item.inv1Id === "paid-low-one" &&
-      item.inv2Id === "paid-low-two"
-    )
-  ), { timeout: 15000 }).toBe(true);
-
-  const saved = calls.filter(call => call.action === "save_state" && call.payload?.assignments).at(-1).payload;
-  const after = await page.evaluate(() => ({
-    validation: state.lastValidation,
-    paid: state.teacherStats.filter(item => ["paid-low-one", "paid-low-two"].includes(item.id))
-      .map(item => ({ id: item.id, totalHours: item.hours, days: item.daysSet.size })),
-    core: state.coreTeacherStats.filter(item => ["paid-low-one", "paid-low-two"].includes(item.id))
-      .map(item => ({ id: item.id, hours: item.hours, slots: item.slots.length }))
-  }));
-  expect(saved.assignments.find(item => item.uid === grade12Uid)).toMatchObject({
-    inv1Id: "paid-low-one", inv2Id: "paid-low-two"
+  expect(result.ok).toBe(true);
+  expect(result.coreTeacher).toBe("swap-replacement");
+  expect(result.grade12Teacher).toBe("swap-high");
+  expect(result.recipient).toMatchObject({
+    id: "swap-high", grade12Hours: 2, releasedCoreHours: 2.5, finalHours: 12
   });
-  expect(after.validation.violations).toEqual([]);
-  expect(after.paid).toEqual([
-    { id: "paid-low-one", totalHours: 2, days: 1 },
-    { id: "paid-low-two", totalHours: 2, days: 1 }
-  ]);
-  expect(after.core).toEqual([
-    { id: "paid-low-one", hours: 0, slots: 0 },
-    { id: "paid-low-two", hours: 0, slots: 0 }
-  ]);
-  expect(before.coreSeatIds).toHaveLength(22);
+  expect(result.hours["swap-high"]).toBe(12);
+  expect(result.hours["swap-replacement"]).toBe(12.5);
+  expect(result.swaps).toBe(1);
+  expect(result.allSwapped).toBe(true);
+  expect(result.missing).toEqual([]);
+});
+
+
+test("a teacher cannot receive two Grade 12 committees even when more than one is scheduled", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const high = {
+      id: "single-grade12-eligible", name: "معلم مؤهل للثاني عشر",
+      nat: "عماني", subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9","grade10","grade11","grade12"], excludedDates: []
+    };
+    const replacement = {
+      id: "core-only-replacement", name: "بديل للصفوف الأساسية",
+      nat: "وافد", subject: "أخصائي", directoryGroup: "specialists",
+      stageIds: ["grade9"], excludedDates: []
+    };
+    state.teachers = { omani: [high], expat: [replacement] };
+    state.examStages = [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 2, committeeNumbers: [22,23], sortOrder: 12 }
+    ];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.monitorCountByStageDate = {
+      "grade12|2036/01/02": 1, "grade12|2036/01/03": 1
+    };
+    state.monitorNationalityByStageDate = {};
+    const core = [{
+      uid: "single-core", stageId: "grade9", grade: "تاسع",
+      date: "2036/01/01", start: "08:00", end: "10:30",
+      startMin: 480, endMin: 630, hours: 2.5, periodId: "1",
+      subject: "اختبار عام", subjKeys: ["اختبار عام"],
+      inv1: { ...high }, inv2: null
+    }];
+    const paid = ["2036/01/02","2036/01/03"].map((date,index) => ({
+      uid: "single-grade12-" + index, stageId: "grade12", grade: "ثاني عشر",
+      date, start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      hours: 2, periodId: "1", subject: "اختبار الصف الثاني عشر",
+      subjKeys: ["اختبار الصف الثاني عشر"], inv1: null, inv2: null
+    }));
+    const stats = [
+      { ...high, hours: 12.5, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
+      { ...replacement, hours: 10, daysSet: new Set(["2035/12/11"]), slots: [] }
+    ];
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      core, paid, [high, replacement], {}, stats
+    );
+    return {
+      ok: plan.ok,
+      recipients: plan.diagnostics.recipients.map(item => item.id),
+      missing: plan.diagnostics.missingSeats
+    };
+  });
+  expect(result.ok).toBe(false);
+  expect(result.recipients).toEqual(["single-grade12-eligible"]);
+  expect(result.missing).toHaveLength(1);
 });
 
 function buildInsufficientMonitorRosterPayload() {
