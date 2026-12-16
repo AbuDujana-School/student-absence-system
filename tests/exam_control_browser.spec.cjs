@@ -563,8 +563,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursShowsActualDuration: hours.includes("01:30") && hours.includes("02:00"),
       hoursShowsGrade12Combined: hours.includes("معلم ثاني عشر حصري"),
       hoursShowsUniqueDates: hours.includes("أيام المراقبة (تواريخ فريدة)"),
-      hoursShowsSeparatedCategories: hours.includes("ساعات 9–11 الأساسية") &&
-        hours.includes("ساعات الثاني عشر المدفوعة") && hours.includes("المجموع المكافئ"),
+      hoursShowsSingleCombinedTotal: hours.includes("إجمالي ساعات المراقبة لجميع الصفوف") &&
+        !hours.includes("ساعات 9–11 الأساسية") &&
+        !hours.includes("ساعات الثاني عشر المدفوعة") &&
+        !hours.includes("المجموع المكافئ"),
       comprehensiveShowsCore: printDocuments.comprehensive.includes("الصفوف 9–11"),
       comprehensiveShowsGrade12: printDocuments.comprehensive.includes("الصف الثاني عشر — مسار مستقل") &&
         printDocuments.comprehensive.includes("معلم ثاني عشر حصري"),
@@ -662,7 +664,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursShowsActualDuration).toBe(true);
   expect(result.hoursShowsGrade12Combined).toBe(true);
   expect(result.hoursShowsUniqueDates).toBe(true);
-  expect(result.hoursShowsSeparatedCategories).toBe(true);
+  expect(result.hoursShowsSingleCombinedTotal).toBe(true);
   expect(result.hoursNoStandardReference).toBe(true);
   expect(result.comprehensiveShowsCore).toBe(true);
   expect(result.comprehensiveShowsGrade12).toBe(true);
@@ -4870,7 +4872,7 @@ test("Grade 12 replaces one comparable 9-11 committee and counts both assignment
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
     const makeTeacher = (id, name, stageIds) => ({
-      id, name, nat: id === "swap-high" ? "عماني" : "وافد",
+      id, name, nat: id === "swap-high" || id === "swap-low-replacement" ? "عماني" : "وافد",
       subject: "أخصائي", directoryGroup: "specialists",
       stageIds, excludedDates: [], classificationNeedsReview: false,
       nationalityNeedsReview: false
@@ -10916,7 +10918,8 @@ test("Grade 12 is distributed last through one-for-one core committee swaps with
     const ahmed = teacher("swap-balance-ahmed", "أحمد", "عماني");
     const salem = teacher("swap-balance-salem", "سالم", "وافد");
     const mustafa = teacher("swap-balance-mustafa", "مصطفى", "عماني");
-    state.teachers = { omani: [ahmed, mustafa], expat: [salem] };
+    const lowReserve = teacher("swap-balance-low-reserve", "بديل منخفض النصاب", "عماني", ["grade9"]);
+    state.teachers = { omani: [ahmed, mustafa, lowReserve], expat: [salem] };
     state.examStages = [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1,2,3], sortOrder: 9 },
       { id: "grade12", label: "ثاني عشر", sections: 2, committeeNumbers: [22,23], sortOrder: 12 }
@@ -10948,10 +10951,11 @@ test("Grade 12 is distributed last through one-for-one core committee swaps with
     const stats = [
       { ...ahmed, hours: 12, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
       { ...salem, hours: 11, daysSet: new Set(["2035/12/11"]), slots: [core[1]] },
-      { ...mustafa, hours: 10, daysSet: new Set(["2035/12/12"]), slots: [core[2]] }
+      { ...mustafa, hours: 10, daysSet: new Set(["2035/12/12"]), slots: [core[2]] },
+      { ...lowReserve, hours: 6, daysSet: new Set(), slots: [] }
     ];
     const paid = getActiveCommittees().filter(isGrade12CommitteeRecord);
-    const plan = ExamDistributionEngine.Grade12Balancer.plan(core, paid, [ahmed,salem,mustafa], {}, stats);
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(core, paid, [ahmed,salem,mustafa,lowReserve], {}, stats);
     return {
       ok: plan.ok,
       recipients: plan.diagnostics.recipients.map(item => item.id),
@@ -10980,7 +10984,7 @@ test("valid manual Grade 12 pin is retained only through a valid core-seat repla
       directoryGroup: "specialists", stageIds: ["grade9","grade12"], excludedDates: []
     };
     const low = {
-      id: "paid-pin-low", name: "بديل المعلم المثبت", nat: "وافد", subject: "أخصائي",
+      id: "paid-pin-low", name: "بديل المعلم المثبت", nat: "عماني", subject: "أخصائي",
       directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: []
     };
     state.teachers = { omani: [high], expat: [low] };
@@ -11166,7 +11170,8 @@ test("Grade 12 nationality pairing remains a soft preference after a valid workl
     const partner = teacher("soft-mix-partner", "المراقب المثبت", "عماني");
     const higherExpat = teacher("soft-mix-expat", "مرشح وافد أعلى نصاباً", "وافد");
     const lowerOmani = teacher("soft-mix-omani", "مرشح عماني أقل نصاباً", "عماني");
-    state.teachers = { omani: [partner, lowerOmani], expat: [higherExpat] };
+    const lowReserve = teacher("soft-mix-low-reserve", "بديل عماني منخفض النصاب", "عماني");
+    state.teachers = { omani: [partner, lowerOmani, lowReserve], expat: [higherExpat] };
     state.examStages = [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1,2,3], sortOrder: 9 },
       { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
@@ -11196,11 +11201,12 @@ test("Grade 12 nationality pairing remains a soft preference after a valid workl
     const stats = [
       { ...partner, hours: 12, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
       { ...higherExpat, hours: 12, daysSet: new Set(["2035/12/11"]), slots: [core[1]] },
-      { ...lowerOmani, hours: 10, daysSet: new Set(["2035/12/12"]), slots: [core[2]] }
+      { ...lowerOmani, hours: 10, daysSet: new Set(["2035/12/12"]), slots: [core[2]] },
+      { ...lowReserve, hours: 6, daysSet: new Set(), slots: [] }
     ];
     const plan = ExamDistributionEngine.Grade12Balancer.plan(
       core, getActiveCommittees().filter(isGrade12CommitteeRecord),
-      [partner,higherExpat,lowerOmani], {}, stats
+      [partner,higherExpat,lowerOmani,lowReserve], {}, stats
     );
     return {
       ok: plan.ok,
