@@ -533,8 +533,8 @@ assert.match(allocation, /if \(lock\?\.inv1Id && tById\[lock\.inv1Id\]\) assignS
   'A manually selected first monitor must remain assigned while still present in the current teacher directory');
 assert.match(allocation, /if \(lock\?\.inv2Id && getRequiredMonitorCount\(committee\) === 2 && tById\[lock\.inv2Id\]\)/,
   'A manually selected second monitor must remain assigned only when its teacher still exists and the committee requires two seats');
-assert.match(allocation, /Missing roster identities and seats removed by the current seat policy are stale pins/,
-  'Stale pins for removed teachers or removed seats must be ignored during fresh allocation');
+assert.match(allocation, /A saved lock is a preference only while its teacher still exists in the[\\s\\S]*?current directory/,
+  'Stale pins for removed teachers must be ignored during fresh allocation');
 assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\| \(getRequiredMonitorCount\(c\) === 2 && !c\.inv2\)\)/,
   'A partial manual lock must leave every policy-required committee seat available to the allocator');
 assert.match(allocation, /lock\.inv1Id && lock\.inv1Id === lock\.inv2Id/,
