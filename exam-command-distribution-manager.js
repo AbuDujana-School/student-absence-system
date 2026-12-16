@@ -1806,12 +1806,17 @@
     const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : [];
     const teachers = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])].filter(t => t && t.id);
     const assignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
-    const stats = new Map();
-    [...(state.coreTeacherStats || []), ...(state.teacherStats || [])].forEach(item => {
+    const coreStats = new Map();
+    const allStats = new Map();
+    (state.coreTeacherStats || []).forEach(item => {
       if (!item?.id) return;
-      const previous = stats.get(String(item.id));
       const hours = Number(item.hours);
-      if (Number.isFinite(hours)) stats.set(String(item.id), previous === undefined ? hours : Math.max(previous, hours));
+      if (Number.isFinite(hours)) coreStats.set(String(item.id), hours);
+    });
+    (state.teacherStats || []).forEach(item => {
+      if (!item?.id) return;
+      const hours = Number(item.hours);
+      if (Number.isFinite(hours)) allStats.set(String(item.id), hours);
     });
     const exams = schedule.filter(exam => ['grade9','grade10','grade11'].includes(String(exam.stageId || '')))
       .flatMap(exam => {
@@ -1844,7 +1849,7 @@
       exams,
       teachers: teachers.map(teacher => ({
         id:String(teacher.id), name:String(teacher.name || ''), subject:String(teacher.subject || ''),
-        subjectKey:floorSubjectKey(teacher.subject), hours:Number(stats.get(String(teacher.id)) ?? 0),
+        subjectKey:floorSubjectKey(teacher.subject), hours:Number(coreStats.has(String(teacher.id)) ? coreStats.get(String(teacher.id)) : (allStats.get(String(teacher.id)) ?? 0)),
         nat:String(teacher.nat || '')
       })),
       assignments: assignments.map(item => ({...item})),
