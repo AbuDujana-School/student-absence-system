@@ -508,14 +508,11 @@ function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   if (groupId === 'science-chemistry') return ['العلوم', 'الكيمياء'];
   if (groupId === 'science-biology') return ['العلوم', 'الأحياء', 'العلوم البيئية'];
 
-  // Correction release is subject-specific. Do not reuse invigilation
-  // conflict keys here: those intentionally include every related subject
-  // a teacher must avoid supervising, which would incorrectly release (for
-  // example) a history teacher on an economic-geography correction date.
-  // Correction release follows the school's teacher department, not the
-  // exact wording of an exam paper. All Social Studies teachers share release
-  // dates for history, economic geography, This Is My Country, and Islamic
-  // Civilization; all Mathematics teachers share basic/advanced mathematics.
+  // Correction release follows the teacher's school department rather than
+  // the exact exam-paper label. Social Studies staff share dates across history,
+  // economic geography, This Is My Country and Islamic Civilization; Mathematics
+  // staff share basic and advanced Mathematics. Sports and Arts aliases are
+  // likewise grouped under their single school department.
   if (groupId === 'social') return EXAM_GRADING_RELEASE_GROUP_META.social.matchSubjects;
   if (groupId === 'math') return EXAM_GRADING_RELEASE_GROUP_META.math.matchSubjects;
   if (groupId === 'activities-sports') return EXAM_GRADING_RELEASE_GROUP_META['activities-sports'].matchSubjects;
