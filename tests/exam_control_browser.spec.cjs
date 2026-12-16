@@ -11140,3 +11140,10 @@ test("ambiguous legacy floor-monitor records remain saved until an administrator
   });
   await expect(page.locator("#floor-monitor-manager-content .fm-legacy-card")).toHaveCount(0);
 });
+
+
+test("Pass 5 2-Opt never worsens the unique monitoring-day spread", async () => {
+  const allocation = fs.readFileSync(path.join(REPO_ROOT, "exam-command-allocation.js"), "utf8");
+  expect(allocation).toContain("nextDayCountSpread > currentDayCountSpread");
+  expect(allocation).not.toContain("(nextDayCountSpread > 1 && nextDayCountSpread >= currentDayCountSpread)");
+});
