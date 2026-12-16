@@ -1842,7 +1842,6 @@
       const invalidatedPins = [];
       const assignedTeacherIds = new Set();
       const assignedDateIds = new Map();
-      const rosterById = new Map(teachers.map(teacher => [String(teacher.id), teacher]));
       const targetValues = teachers.map(teacher => hours.get(String(teacher.id)) || 0).sort((a,b) => a-b);
       const q3Index = targetValues.length ? Math.max(0, Math.ceil(targetValues.length * 0.75) - 1) : 0;
       const targetHours = targetValues[q3Index] || 0;
