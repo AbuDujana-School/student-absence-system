@@ -1121,15 +1121,13 @@
   }
 
   function summaryModel(dateFilter) {
+    // The grade-12 exams are intentionally shown only on their two official
+    // exam dates in this school-wide summary; other grades retain all dates.
     var records = activeRecords(dateFilter).filter(function (item) {
-      return ['grade9','grade10','grade11'].includes(item.stageId);
+      if (['grade9','grade10','grade11'].includes(item.stageId)) return true;
+      return item.stageId === 'grade12' &&
+        (item.date === '2026/12/27' || item.date === '2026/12/29');
     });
-    var byDate = new Map();
-    records.forEach(function (record) {
-      if (!byDate.has(record.date)) byDate.set(record.date,[]);
-      byDate.get(record.date).push(record);
-    });
-
     var groups = new Map();
     records.forEach(function (record) {
       var period = periodNumber(record);
@@ -1155,7 +1153,7 @@
       group.committeeCount = group.committees.length;
       return group;
     }).sort(function (a,b) {
-      var order = ['grade9','grade10','grade11'];
+      var order = ['grade9','grade10','grade11','grade12'];
       return a.date.localeCompare(b.date) || order.indexOf(a.stageId)-order.indexOf(b.stageId) ||
         a.periodNumber-b.periodNumber || a.start.localeCompare(b.start) ||
         a.subject.localeCompare(b.subject,'ar');
@@ -1183,16 +1181,16 @@
         var committees = committeeRangeLabel(item.committees);
         var startTime = item.start, endTime = item.end;
         var startMinutes = timeMinutes(startTime), endMinutes = timeMinutes(endTime);
-        // Display chronological order even if a legacy schedule record stored the bounds reversed.
+        // Normalize stored bounds so every displayed range reads start-to-end.
         if (startMinutes !== null && endMinutes !== null && startMinutes > endMinutes) {
           var swapTime = startTime; startTime = endTime; endTime = swapTime;
         }
         var time = startTime && endTime
-          ? '<bdi dir="ltr">' + esc(startTime) + ' - ' + esc(endTime) + '</bdi>'
+          ? '<bdi class="summary-time-range" dir="ltr">' + esc(startTime) + ' - ' + esc(endTime) + '</bdi>'
           : 'غير مسجل';
         return '<tr>' + (index === 0
           ? '<td class="summary-date" rowspan="' + groups.length + '"><strong>' + esc(item.day) +
-            '</strong><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></td>' : '') +
+            '</strong><bdi class="summary-date-value" dir="rtl">' + esc(displayDate(date)) + '</bdi></td>' : '') +
           '<td class="summary-grade">' + esc(item.grade) + '</td>' +
           '<td class="summary-period"><span class="' + periodClass + '">' + esc(periodText) +
             '</span></td><td class="summary-subject">' + subject + '</td>' +
@@ -1347,7 +1345,26 @@
       '#'+ROOT_ID+' .cr-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .cr-approvals{display:flex;justify-content:space-between;gap:2mm;margin-top:4mm;padding:3mm 1mm;border:1px solid #111;font-size:8pt;font-weight:700;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .cr-footer{margin-top:2mm;padding-top:1mm;border-top:.5pt solid #555;text-align:center;font-size:7pt;}',
-      '#'+ROOT_ID+' .summary-page{direction:rtl;width:100%;}',
+      '#'+ROOT_ID+' .summary-page{direction:rtl;width:100%;break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .summary-page .official-header{padding:1.2mm 2mm;margin-bottom:1.2mm;gap:1mm;}',
+      '#'+ROOT_ID+' .summary-page .official-header .header-right,#'+ROOT_ID+' .summary-page .official-header .header-left{font-size:8pt;line-height:1.2;}',
+      '#'+ROOT_ID+' .summary-page .official-header h1{font-size:12pt;margin:0;}#'+ROOT_ID+' .summary-page .official-header p{font-size:8pt;margin:.3mm 0;}',
+      '#'+ROOT_ID+' .summary-page .summary-table{border-collapse:collapse;border-spacing:0;direction:rtl;}',
+      '#'+ROOT_ID+' .summary-page .summary-table th,#'+ROOT_ID+' .summary-page .summary-table td{padding:.65mm .55mm;font-size:8pt;line-height:1.05;}',
+      '#'+ROOT_ID+' .summary-page .summary-table th{font-size:8.5pt;padding:1mm .5mm;}',
+      '#'+ROOT_ID+' .summary-page .summary-date{width:20mm;direction:rtl;text-align:center;}',
+      '#'+ROOT_ID+' .summary-page .summary-grade{width:19mm;}',
+      '#'+ROOT_ID+' .summary-page .summary-period{width:24mm;}',
+      '#'+ROOT_ID+' .summary-page .period-badge{font-size:7.5pt;padding:.15mm .6mm;white-space:nowrap;}',
+      '#'+ROOT_ID+' .summary-page .summary-committees{width:29mm;}',
+      '#'+ROOT_ID+' .summary-page .summary-committees small{font-size:6.5pt;}',
+      '#'+ROOT_ID+' .summary-page .summary-time{width:23mm;white-space:nowrap;direction:ltr;}',
+      '#'+ROOT_ID+' .summary-page .summary-time-range{direction:ltr;unicode-bidi:isolate;white-space:nowrap;}',
+      '#'+ROOT_ID+' .summary-page .summary-day-group tr:first-child td{border-top:2pt solid #263746!important;}',
+      '#'+ROOT_ID+' .summary-page .summary-day-group,#'+ROOT_ID+' .summary-page .summary-day-group tr{break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .summary-page .summary-table tbody tr{height:auto;}',
+      '@media print{#'+ROOT_ID+' .summary-page{break-before:auto;page-break-before:auto;break-after:auto;page-break-after:auto;break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .summary-page .summary-table{width:100%;}}',
       '#'+ROOT_ID+' .release-page{direction:rtl;width:100%;}',
       '#'+ROOT_ID+' .release-table th,#'+ROOT_ID+' .release-table td{font-size:11pt;padding:3mm 2mm;border:1px solid #000;}',
       '#'+ROOT_ID+' .release-table th{background:#e8edf2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
