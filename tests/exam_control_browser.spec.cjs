@@ -11151,13 +11151,14 @@ test("Pass 5 2-Opt never worsens the unique monitoring-day spread", async () => 
 
 // Regression coverage recovered from the committee-override review branch.
 
-test("environmental science correction release follows the same-stage chemistry date for the biology department only", async ({ page }) => {
+test("correction-release decisions remain independent by subject and stage with no automatic legacy date rules", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
     state.examStages = [{ id: "grade9", label: "تاسع", sortOrder: 9 }];
     state.gradingReleaseDecisions = {};
     const subjects = ["الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية"];
+    const dates = ["2033/06/07", "2033/06/08", "2033/06/09", "2033/06/12"];
     const records = subjects.map((subject, index) => ({
       uid: "science-release-" + index,
       examId: "science-release-" + index,
@@ -11178,51 +11179,35 @@ test("environmental science correction release follows the same-stage chemistry 
       { id: "environment-teacher", subject: "العلوم البيئية", directoryGroup: "science-biology", stageIds: ["grade9"] }
     ];
     const initial = ConstraintValidator.buildReleaseMap(records, teachers);
-    const row = subject => initial.scheduleRows.find(item => item.subjectLabel === subject);
-    const physics = row("الفيزياء");
-    const chemistry = row("الكيمياء");
-    const biology = row("الأحياء");
-    const environmental = row("العلوم البيئية");
-
-    // Physics and Chemistry remain administrator-selected; Biology and Environmental
-    // Science are fixed to the Chemistry exam date and cannot be assigned arbitrary dates.
-    state.gradingReleaseDecisions = {
-      [physics.key]: { status: "release", date: "2033/06/07" },
-      [chemistry.key]: { status: "release", date: "2033/06/08" }
-    };
-    const selectedPlan = ConstraintValidator.buildReleaseMap(records, teachers);
-    const selected = selectedPlan.releaseMap;
-    const selectedRow = subject => selectedPlan.scheduleRows.find(item => item.subjectLabel === subject);
-    const selectedPhysics = selectedRow("الفيزياء");
-    const selectedChemistry = selectedRow("الكيمياء");
-    const selectedBiology = selectedRow("الأحياء");
-    const selectedEnvironmental = selectedRow("العلوم البيئية");
+    const initialRows = subjects.map(subject =>
+      initial.scheduleRows.find(item => item.subjectLabel === subject)
+    );
+    if (initialRows.some(row => !row)) return { allRowsFound: false };
+    state.gradingReleaseDecisions = Object.fromEntries(initialRows.map((row, index) =>
+      [row.key, { status: "release", date: dates[index] }]
+    ));
+    const plan = ConstraintValidator.buildReleaseMap(records, teachers);
+    const rows = subjects.map(subject =>
+      plan.scheduleRows.find(item => item.subjectLabel === subject)
+    );
+    const eachDecisionIsIndependent = rows.every((row, index) =>
+      row && row.policyLocked === false && row.status === "released" &&
+      row.releaseDate === dates[index]
+    );
+    const eachTeacherBlockedOnlyOnTheirApprovedDate = teachers.every((teacher, index) =>
+      ConstraintValidator.isGradingReleaseDay(teacher, dates[index], plan.releaseMap) &&
+      dates.every((date, otherIndex) => otherIndex === index ||
+        !ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap))
+    );
     return {
-      allRowsFound: !!physics && !!chemistry && !!biology && !!environmental,
-      physicsDecisionIsIndependent: selectedPhysics?.status === "released" && selectedPhysics.releaseDate === "2033/06/07" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/07", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/08", selected),
-      chemistryDecisionIsIndependent: selectedChemistry?.status === "released" && selectedChemistry.releaseDate === "2033/06/08" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/08", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/07", selected),
-      biologyUsesChemistryExamDate: selectedBiology?.policyLocked === true && selectedBiology.status === "released" &&
-        selectedBiology.releaseDate === "2033/06/02" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/02", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/03", selected),
-      environmentalUsesChemistryExamDate: selectedEnvironmental?.policyLocked === true && selectedEnvironmental.status === "released" &&
-        selectedEnvironmental.releaseDate === "2033/06/02" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/02", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/04", selected),
-      otherDepartmentsUnaffected: !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/02", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/02", selected)
+      allRowsFound: rows.every(Boolean),
+      eachDecisionIsIndependent,
+      eachTeacherBlockedOnlyOnTheirApprovedDate
     };
   });
   expect(result.allRowsFound).toBe(true);
-  expect(result.physicsDecisionIsIndependent).toBe(true);
-  expect(result.chemistryDecisionIsIndependent).toBe(true);
-  expect(result.biologyUsesChemistryExamDate).toBe(true);
-  expect(result.environmentalUsesChemistryExamDate).toBe(true);
-  expect(result.otherDepartmentsUnaffected).toBe(true);
+  expect(result.eachDecisionIsIndependent).toBe(true);
+  expect(result.eachTeacherBlockedOnlyOnTheirApprovedDate).toBe(true);
 });
 
 test("all Grade 9–12 teachers share invigilation while correction-release scope stays stage-specific", async ({ page }) => {
@@ -11295,11 +11280,13 @@ test("all Grade 9–12 teachers share invigilation while correction-release scop
     "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
   ]));
   expect(result.defaultAllowedStage).toBe(false);
-  expect(result.monitoringStageAllowed).toBe(true);
+  // Explicit Grade 12 stage scope remains enforced for invigilation; shared roster does not bypass it.
+  expect(result.monitoringStageAllowed).toBe(false);
   expect(result.sharedRosterIds).toEqual(expect.arrayContaining([
     "manual-g12","stage-g12","assigned-g12","ordinary-9-11"
   ]));
-  expect(result.sharedAllowedStage).toBe(true);
+  // The Grade 12 release opt-in does not override a teacher's explicit stage scope.
+  expect(result.sharedAllowedStage).toBe(false);
   expect(result.assignedSameDayUnavailable).toBe(true);
   expect(result.assignedOtherDayAvailable).toBe(true);
   expect(result.mixedDateFormatSameDayUnavailable).toBe(true);
