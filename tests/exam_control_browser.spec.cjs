@@ -517,7 +517,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixHasYellowDuty: printDocuments.matrix.includes("#fff2b3"),
       matrixHasVerticalFloorMonitor: printDocuments.matrix.includes("writing-mode:vertical-rl"),
       matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري"),
-      matrixHasGrade12Subject: matrix.includes("اللغة الإنجليزية"),
+      matrixHasGrade12Committee: matrix.includes("لجنة 31"),
       matrixGradeOrder: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.map(item => item.stageId),
       timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
       timetableHasBasic: timetable.includes("الرياضيات الأساسية"),
@@ -615,7 +615,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixHasTeachers).toBe(true);
   expect(result.matrixIncludesGrade12DedicatedTeacher).toBe(true);
-  expect(result.matrixHasGrade12Subject).toBe(true);
+  expect(result.matrixHasGrade12Committee).toBe(true);
   expect(result.matrixHasFloorMonitor).toBe(true);
   expect(result.matrixHasFloorMonitorCell).toBe(true);
   expect(result.matrixHasYellowDuty).toBe(true);
