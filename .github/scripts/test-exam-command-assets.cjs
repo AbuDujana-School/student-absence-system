@@ -51,7 +51,7 @@ const reportsScriptHref = './exam-command-reports.js?v=20261215-floor-monitor-2'
 const allocationScriptHref = './exam-command-allocation.js?v=20261215-floor-monitor-2';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
-const dashboardScriptHref = './exam-command-dashboard.js?v=20261215-floor-monitor-1';
+const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-approved-grade-palette-1';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261215-floor-monitor-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261214-science-directory-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12-single-duty-1';
