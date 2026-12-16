@@ -1605,6 +1605,21 @@
     byId('tab-grading-release')?.addEventListener('input', trackReleaseDateEdit);
     byId('tab-grading-release')?.addEventListener('change', trackReleaseDateEdit);
     byId('tab-grading-release')?.addEventListener('click', event => {
+      const releaseSave = event.target.closest('[data-edm-release-save]');
+      if (releaseSave) {
+        event.preventDefault();
+        const key = String(releaseSave.dataset.edmReleaseSave || '');
+        const input = releaseSave.closest('tr')?.querySelector('[data-edm-release-date]');
+        const date = String(input?.value || '').replace(/-/g, '/');
+        saveGradingReleaseDecision(key, 'release', date);
+        return;
+      }
+      const releaseNone = event.target.closest('[data-edm-release-none]');
+      if (releaseNone) {
+        event.preventDefault();
+        saveGradingReleaseDecision(String(releaseNone.dataset.edmReleaseNone || ''), 'none');
+        return;
+      }
       const saveAll = event.target.closest('#edm-release-save-all');
       if (saveAll) {
         event.preventDefault();
