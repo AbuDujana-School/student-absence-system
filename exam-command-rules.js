@@ -27,6 +27,24 @@ function normalizeTeacherExamSubject(value) {
   if (token.includes('كيميا')) return 'الكيمياء';
   if (token.includes('احياء')) return 'الأحياء';
   if (token.includes('تقن') || token.includes('حاسوب')) return 'تقنية المعلومات';
+  if (token.includes('رياضيات')) {
+    if (token.includes('اساسي')) return 'الرياضيات الأساسية';
+    if (token.includes('متقدم')) return 'الرياضيات المتقدمة';
+    return 'الرياضيات';
+  }
+  if (token.includes('انجليز')) return 'اللغة الإنجليزية';
+  if (token.includes('عربي')) return 'اللغة العربية';
+  // "الحضارة الإسلامية" is a Social Studies subject, not Islamic Education.
+  if (token.includes('حضار')) return 'الحضارة الإسلامية';
+  if (token.includes('اسلام')) return 'التربية الإسلامية';
+  if (token.includes('رياضة')) return 'الرياضة المدرسية';
+  if (token.includes('فنون')) return 'الفنون التشكيلية';
+  if (token.includes('موسيق')) return 'المهارات الموسيقية';
+  if (token.includes('مهارات') && token.includes('حياتي')) return 'المهارات الحياتية';
+  if (token.includes('جغراف') && token.includes('اقتصاد')) return 'الجغرافيا الاقتصادية';
+  if (token.includes('تاريخ')) return 'التاريخ';
+  if (token.includes('وطني')) return 'هذا وطني';
+  if (token.includes('دراس') && token.includes('اجتماع')) return 'الدراسات الاجتماعية';
   if (token === 'علوم' || token === 'العلوم') return 'العلوم';
   return raw.replace(/\s+/g, ' ').trim();
 }
@@ -491,20 +509,15 @@ function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   if (groupId === 'science-chemistry') return ['العلوم', 'الكيمياء'];
   if (groupId === 'science-biology') return ['العلوم', 'الأحياء', 'العلوم البيئية'];
 
-  // Correction release is subject-specific. Do not reuse invigilation
-  // conflict keys here: those intentionally include every related subject
-  // a teacher must avoid supervising, which would incorrectly release (for
-  // example) a history teacher on an economic-geography correction date.
-  if (groupId === 'social') {
-    if (subject === 'الدراسات الاجتماعية' ||
-        subject === 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)') {
-      return EXAM_GRADING_RELEASE_GROUP_META.social.matchSubjects;
-    }
-    return subject ? [subject] : [];
-  }
-  if (groupId === 'math' && subject === 'الرياضيات') {
-    return ['الرياضيات', 'الرياضيات الأساسية', 'الرياضيات المتقدمة'];
-  }
+  // Correction release follows the teacher's school department rather than
+  // the exact exam-paper label. Social Studies staff share dates across history,
+  // economic geography, This Is My Country and Islamic Civilization; Mathematics
+  // staff share basic and advanced Mathematics. Sports and Arts aliases are
+  // likewise grouped under their single school department.
+  if (groupId === 'social') return EXAM_GRADING_RELEASE_GROUP_META.social.matchSubjects;
+  if (groupId === 'math') return EXAM_GRADING_RELEASE_GROUP_META.math.matchSubjects;
+  if (groupId === 'activities-sports') return EXAM_GRADING_RELEASE_GROUP_META['activities-sports'].matchSubjects;
+  if (groupId === 'activities-arts') return EXAM_GRADING_RELEASE_GROUP_META['activities-arts'].matchSubjects;
   return subject ? [subject] : [];
 }
 function getTeacherStageIds(teacherObj) {
@@ -974,12 +987,14 @@ const ConstraintValidator = {
           const workingDayOffset = policy.mode === 'manual'
             ? getSchoolWorkingDayOffset(event.examDate, selectedDate) : null;
           const dateIsValid = decisionStatus !== 'release' || validExamDate(selectedDate);
-          const teacherCount = roster.filter(teacher => {
-            if (getTeacherGradingReleaseGroupId(teacher) !== group.groupId) return false;
-            if (!teacherServesReleaseStage(teacher, event.stageId)) return false;
-            const blockedKeys = getTeacherGradingReleaseSubjectKeys(teacher).map(normalizeKey);
-            return subjectMatchKeys.some(matchKey => blockedKeys.includes(matchKey));
-          }).length;
+          // The school has no dedicated Grade 12 sports-teacher release pool.
+          // Grade 12 sports remains visible in the schedule but must show zero.
+          const teacherCount = group.groupId === 'activities-sports' && event.stageId === 'grade12'
+            ? 0
+            : roster.filter(teacher =>
+                getTeacherGradingReleaseGroupId(teacher) === group.groupId &&
+                teacherServesReleaseStage(teacher, event.stageId)
+              ).length;
 
           let status = decisionStatus;
           let statusLabel = 'لم يحدد المدير قرار التفريغ';

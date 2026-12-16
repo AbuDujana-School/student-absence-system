@@ -103,13 +103,13 @@ async function navigate(path) {
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
 
-  const cssUrl = scope + 'exam-command.css?v=20261216-grade12-palette-2';
+  const cssUrl = scope + 'exam-command.css?v=20261216-floor-monitor-manual-1';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + './exam-command-rules.js?v=20261216-stage-scope-hours-2';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261216-release-department-map-3';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261215-floor-monitor-2';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261215-floor-monitor-3';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261216-signature-subject-groups-3';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261216-fairness-yield-1';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
@@ -119,7 +119,7 @@ async function navigate(path) {
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261215-grade12-single-duty-1';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261214-responsive-boot-1';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261216-stage-scope-hours-1';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261216-floor-monitor-release-click-4';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
   const runtimeCache = await caches.open(runtimeCacheNameMatch[1]);

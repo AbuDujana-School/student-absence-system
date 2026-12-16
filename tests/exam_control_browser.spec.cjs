@@ -526,7 +526,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
       signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
       signatureHasGrade12Separate: signature.includes("الصف الثاني عشر (مستقل)"),
-      signatureHasSchool: signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(9/12)"),
+      signatureHasSchool: signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(9–12)"),
       signatureHasApproval: !signature.includes("مسؤول الكنترول") && !signature.includes("رئيس لجنة الكنترول") && !signature.includes("مدير المدرسة"),
       matrixHasFirstPeriod: matrix.includes("الرياضيات المتقدمة"),
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
@@ -1450,6 +1450,8 @@ test("floor monitor assignments persist separately, preserve core seats, and app
       return {
         id: String(id),
         subjectConflict: ConstraintValidator.isSubjectConflict(teacher, { subjKeys: subjects }),
+        subjectTeacher: ConstraintValidator.getBlockedKeys(teacher?.subject, teacher?.directoryGroup)
+          .map(normalizeTeacherExamSubject).filter(Boolean).length > 0,
         hours: Number.isFinite(hours) ? hours : null,
         name: String(teacher?.name || "")
       };
@@ -1457,6 +1459,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     return {
       subjectConflicts: entries.filter(item => item.subjectConflict).map(item => item.id),
       expectedOrder: entries.sort((left, right) => {
+        if (left.subjectTeacher !== right.subjectTeacher) return Number(right.subjectTeacher) - Number(left.subjectTeacher);
         if (left.hours === null && right.hours !== null) return 1;
         if (left.hours !== null && right.hours === null) return -1;
         return (left.hours === null ? 0 : left.hours - right.hours) ||
@@ -1546,6 +1549,47 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     periodId: "1",
     teacherId: seeded.spare.id
   });
+
+  const teacherCountBeforePrintOnlyName = await page.evaluate(() =>
+    (state.teachers?.omani || []).length + (state.teachers?.expat || []).length
+  );
+  await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-name]').fill("مراقب خارجي للطباعة فقط");
+  await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-add-name]').click();
+  await expect(page.locator("#edm-save-status")).toContainText(
+    "تم حفظ اسم مراقب الدور للطباعة في النسخة السحابية", { timeout: 15000 }
+  );
+  const printOnlyName = await page.evaluate(() => {
+    const item = (state.floorMonitorAssignments || []).find(entry =>
+      entry.displayName === "مراقب خارجي للطباعة فقط" && entry.date === "2026/12/20" &&
+      String(entry.periodId) === "1"
+    );
+    return {
+      item: item || null,
+      teacherCount: (state.teachers?.omani || []).length + (state.teachers?.expat || []).length,
+      signature: ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]).includes("مراقب خارجي للطباعة فقط"),
+      matrix: ExamOfficialPrintCenter.matrixHtml(["2026/12/20"]).includes("مراقب خارجي للطباعة فقط")
+    };
+  });
+  expect(printOnlyName.item).toMatchObject({
+    date: "2026/12/20", periodId: "1", displayName: "مراقب خارجي للطباعة فقط", manualOnly: true
+  });
+  expect(printOnlyName.teacherCount).toBe(teacherCountBeforePrintOnlyName);
+  expect(printOnlyName.signature).toBe(true);
+  expect(printOnlyName.matrix).toBe(true);
+  const cloudPrintOnlyRecord = calls.filter(call => call.action === "save_state")
+    .at(-1)?.payload?.floorMonitorAssignments?.find(item =>
+      item.displayName === "مراقب خارجي للطباعة فقط" && item.manualOnly === true
+    );
+  expect(cloudPrintOnlyRecord).toMatchObject({
+    date: "2026/12/20",
+    periodId: "1",
+    displayName: "مراقب خارجي للطباعة فقط",
+    manualOnly: true
+  });
+  await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-remove-name]').click();
+  await expect(page.locator("#edm-save-status")).toContainText(
+    "تم حفظ اسم مراقب الدور للطباعة في النسخة السحابية", { timeout: 15000 }
+  );
 
   const cloudPayload = calls.filter(call => call.action === "save_state")
     .at(-1)?.payload;
@@ -4040,7 +4084,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
   expect(code).toContain("const usedTeacherDates = new Set();");
   expect(allocation).toContain("!hasSameDay(teacherMap[teacher.id], c)");
-  expect(code).toContain("if (!teacherServesReleaseStage(teacher, event.stageId)) return false;");
+  expect(rules).toContain("!teacherServesReleaseStage(teacher, row.stageId)");
   expect(allocation).not.toContain("standby");
   expect(code).not.toContain("standbyPlan");
   expect(code).not.toContain("buildStandbyPlan");
@@ -5669,6 +5713,7 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   const manualNoRelease = [
     [5, "التاريخ", "social"],
     [6, "الجغرافيا الاقتصادية", "social"],
+    [7, "هذا وطني", "social"],
     [8, "الحضارة الإسلامية", "social"],
     [11, "تقنية المعلومات", "activities-it"],
     [13, "الفنون التشكيلية", "activities-arts"]
@@ -5736,19 +5781,18 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   );
   const releaseAssignments = saved.assignments.filter(item => releaseCommitteeUids.includes(item.uid));
   expect(releaseAssignments).toHaveLength(8);
-  // Ten subject groups are explicitly released by the administrator; the
-  // five manual no-release decisions above preserve their corresponding pins.
+  // Nine subject groups are explicitly released by the administrator; the
+  // six manual no-release decisions above preserve their corresponding pins.
   const releasedTeacherIds = [
     "subject-key-teacher-1", "subject-key-teacher-2",
     "subject-key-teacher-3", "subject-key-teacher-4",
-    "subject-key-teacher-7",
     "subject-key-teacher-9", "subject-key-teacher-10",
     "subject-key-teacher-12", "subject-key-teacher-14",
     "subject-key-teacher-15"
   ];
   const fixedNoReleasePins = [
     ["subject-key-release-exam_c18", "subject-key-teacher-5", "subject-key-teacher-6"],
-    ["subject-key-release-exam_c19", null, "subject-key-teacher-8"],
+    ["subject-key-release-exam_c19", "subject-key-teacher-7", "subject-key-teacher-8"],
     ["subject-key-release-exam_c21", "subject-key-teacher-11"],
     ["subject-key-release-exam_c22", "subject-key-teacher-13"]
   ];
@@ -5791,7 +5835,7 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   const invalidatedCount = await page.evaluate(() =>
     state.lastOptimizationDiagnostics?.invalidatedManualPinCount ?? null
   );
-  expect(invalidatedCount).toBe(10);
+  expect(invalidatedCount).toBe(9);
 });
 
 
@@ -6842,7 +6886,28 @@ test("correction release is chosen independently for each subject and stage", as
     const arabic9 = { id: "arabic-9", name: "معلم عربي تاسع", subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"] };
     const social11 = { id: "social-11", name: "معلم دراسات", subject: "الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)", directoryGroup: "social", stageIds: ["grade11"] };
     const math11 = { id: "math-11", name: "معلم رياضيات", subject: "الرياضيات", directoryGroup: "math", stageIds: ["grade11"] };
-    const roster = [science9a, science9b, science10, science11, arts11, it12, arabic9, social11, math11];
+    const socialHistory = { id: "social-history", name: "معلم تاريخ", subject: "التاريخ", directoryGroup: "social", stageIds: ["grade11"] };
+    const socialGeography = { id: "social-geography", name: "معلم جغرافيا اقتصادية", subject: "الجغرافيا الاقتصادية", directoryGroup: "social", stageIds: ["grade11"] };
+    const socialNational = { id: "social-national", name: "معلم هذا وطني", subject: "هذا وطني", directoryGroup: "social", stageIds: ["grade11"] };
+    const socialCivilization = { id: "social-civilization", name: "معلم حضارة إسلامية", subject: "الحضارة الإسلامية", directoryGroup: "social", stageIds: ["grade11"] };
+    const mathTeachers = Array.from({ length: 8 }, (_, index) => ({
+      id: "math-extra-" + index, name: "معلم رياضيات إضافي " + index,
+      subject: index % 2 ? "الرياضيات الأساسية" : "الرياضيات المتقدمة",
+      directoryGroup: "math", stageIds: ["grade11"]
+    }));
+    const it12Second = { id: "it-12-second", name: "معلم تقنية معلومات ثاني عشر 2", subject: "تقنية المعلومات 27", directoryGroup: "activities-it", stageIds: ["grade12"] };
+    const sportsTeachers = [
+      { id: "sports-1", name: "معلم رياضة 1", subject: "الرياضة المدرسية", directoryGroup: "activities-sports", stageIds: ["grade11"] },
+      { id: "sports-2", name: "معلم رياضة 2", subject: "رياضة 11/7، 11/3", directoryGroup: "activities-sports", stageIds: ["grade11"] },
+      { id: "sports-3", name: "معلم رياضة 3", subject: "الرياضة المدرسية 26", directoryGroup: "activities-sports", stageIds: ["grade11"] }
+    ];
+    const roster = [science9a, science9b, science10, science11, arts11, it12, it12Second,
+      arabic9, social11, socialHistory, socialGeography, socialNational, socialCivilization,
+      math11, ...mathTeachers, ...sportsTeachers];
+    source.push(
+      committee("sports-g12", "grade12", "2032/05/06", "الرياضة المدرسية", ["الرياضة المدرسية"]),
+      committee("sports-g11", "grade11", "2032/05/06", "رياضة 11/7، 11/3", ["رياضة 11/7، 11/3"])
+    );
 
     const noDecision = ConstraintValidator.buildReleaseMap(source, roster);
     const findRow = (stageId, examId, subjectLabel) =>
@@ -6862,6 +6927,7 @@ test("correction release is chosen independently for each subject and stage", as
     const it = findRow("grade12", "it-g12", "تقنية المعلومات");
 
     state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date: "2032/05/11" };
+    state.gradingReleaseDecisions[geography.key] = { status: "release", date: "2032/05/07" };
     state.gradingReleaseDecisions[arabic9Row.key] = { status: "none" };
     // The administrator now chooses the two Biology releases explicitly;
     // the previous automatic Chemistry-date policy no longer exists.
@@ -6878,6 +6944,11 @@ test("correction release is chosen independently for each subject and stage", as
       gradeElevenBiologyIsEditable: biology11?.policyLocked === false && biology11.status === "pending",
       environmentalScienceIsEditable: environmental9?.policyLocked === false && environmental9.status === "pending",
       socialStudiesHasManualReleaseOption: ConstraintValidator.getGradingGroupsForExam({ subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }).some(item => item.groupId === "social"),
+      socialDepartmentReleaseWorksForAllTeachers: [social11, socialHistory, socialGeography, socialNational, socialCivilization]
+        .every(teacher => ConstraintValidator.isGradingReleaseDay(teacher, "2032/05/07", selected.releaseMap)),
+      mathBasicAdvancedReleaseWorksForAllTeachers: [math11, ...mathTeachers]
+        .every(teacher => ConstraintValidator.isGradingReleaseDay(teacher, "2032/05/11", selected.releaseMap)),
+      sportsAliasCountIsThree: noDecision.scheduleRows.find(row => row.examId === "sports-g11")?.teacherCount === 3,
       scienceCannotInvigilateBiology: ConstraintValidator.isSubjectConflict(science9a, source.find(item => item.examId === "biology-g9")),
       biologyCanInvigilateChemistry: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الكيمياء"] }),
       biologyCanInvigilatePhysics: !ConstraintValidator.isSubjectConflict(science9a, { subjKeys: ["الفيزياء"] }),
@@ -7047,6 +7118,10 @@ test("correction release is chosen independently for each subject and stage", as
         biology9.key !== biology10.key && biology10.key !== biology11.key,
       separateMathTracks: !!mathBasic && !!mathAdvanced && mathBasic.key !== mathAdvanced.key,
       historyRowIsIndependent: !!history && history.stageId === "grade11",
+      geographyTeacherCountIsFive: geography?.teacherCount === 5,
+      mathTeacherCountIsNine: mathBasic?.teacherCount === 9,
+      informationTechnologyGrade12TeacherCountIsTwo: it?.teacherCount === 2,
+      grade12SportsTeacherCountIsZero: noDecision.scheduleRows.find(row => row.examId === "sports-g12")?.teacherCount === 0,
       coverageOptimization,
       compatibility,
       selected: {
@@ -7091,6 +7166,13 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.compatibility.informationTechnologyIsEditable).toBe(true);
   expect(result.compatibility.gradeElevenBiologyIsEditable).toBe(true);
   expect(result.compatibility.environmentalScienceIsEditable).toBe(true);
+  expect(result.compatibility.socialDepartmentReleaseWorksForAllTeachers).toBe(true);
+  expect(result.compatibility.mathBasicAdvancedReleaseWorksForAllTeachers).toBe(true);
+  expect(result.compatibility.sportsAliasCountIsThree).toBe(true);
+  expect(result.geographyTeacherCountIsFive).toBe(true);
+  expect(result.mathTeacherCountIsNine).toBe(true);
+  expect(result.informationTechnologyGrade12TeacherCountIsTwo).toBe(true);
+  expect(result.grade12SportsTeacherCountIsZero).toBe(true);
   expect(result.separateArabicStages).toBe(true);
   await expect(page.locator("#nav-exam-grading-release")).toBeVisible();
   await page.locator("#nav-exam-grading-release").click();
@@ -7149,6 +7231,18 @@ test("correction release is chosen independently for each subject and stage", as
     return row ? state.gradingReleaseDecisions[row.key] : null;
   });
   expect(savedNoReleaseDecision).toEqual({ status: "none" });
+  // A previously saved "no release" decision must remain editable. Choosing
+  // and saving a date replaces that old decision with an explicit release.
+  await arabicNinthRow.locator("[data-edm-release-date]").fill("2032-05-12");
+  await arabicNinthRow.locator("[data-edm-release-save]").click();
+  await expect(arabicNinthRow.locator(".edm-release-status")).toContainText("تفريغ معتمد", { timeout: 15000 });
+  const convertedNoReleaseDecision = await page.evaluate(() => {
+    const row = state.gradingReleaseSchedule.find(item =>
+      item.stageId === "grade9" && item.examId === "arabic-g9" && item.subjectLabel === "اللغة العربية"
+    );
+    return row ? state.gradingReleaseDecisions[row.key] : null;
+  });
+  expect(convertedNoReleaseDecision).toEqual({ status: "release", date: "2032/05/12" });
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 30000 })
     .toBeGreaterThan(savesBeforeRules);
   expect(result.separateBiologyStages).toBe(true);
@@ -8726,7 +8820,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v248'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v250'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {

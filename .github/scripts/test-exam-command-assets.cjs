@@ -42,10 +42,10 @@ inlineExamScripts.forEach((match, index) => {
 assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
   'Exam Control must define the Grade 12 print route only once');
 
-const stylesheetHref = './exam-command.css?v=20261216-grade12-palette-2';
+const stylesheetHref = './exam-command.css?v=20261216-floor-monitor-manual-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261216-stage-scope-hours-2';
+const rulesScriptHref = './exam-command-rules.js?v=20261216-release-department-map-3';
 const viewerScriptHref = './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261215-floor-monitor-2';
 const allocationScriptHref = './exam-command-allocation.js?v=20261216-fairness-yield-1';
@@ -57,8 +57,8 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261216-s
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12-single-duty-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-stage-scope-hours-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261215-floor-monitor-3';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-floor-monitor-release-click-4';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-signature-subject-groups-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -615,9 +615,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v248['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v250['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v140['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v141['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -804,8 +804,8 @@ assert.ok(officialPrintCenter.includes('function matrixModel(') &&
   'Monitor matrix must use saved assignments for all grades and independent persisted floor-monitor records, never reserve pools');
 assert.ok(officialPrintCenter.includes('function signatureModel(') &&
   officialPrintCenter.includes('getRequiredMonitorCount(x)') &&
-  officialPrintCenter.includes("'غير مطلوب'"),
-  'Daily signature report must show غير مطلوب rather than an incomplete second seat for one-monitor committees');
+  officialPrintCenter.includes("x.requiredMonitorCount === 1 ? '—'"),
+  'Daily signature report must show a dash in the unused second monitor slot for one-monitor committees');
 assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
   'Daily signature report must retain the existing print approval gate');
 assert.ok(officialPrintCenter.includes(".header-right{width:30%;font-size:9.5pt;line-height:1.3;white-space:nowrap;}") &&
@@ -860,7 +860,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v248['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v250['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -985,8 +985,8 @@ const signatureHtmlStart = officialPrintCenter.indexOf('function signatureHtml('
 const signatureHtmlEnd = officialPrintCenter.indexOf('function comprehensiveReportHtml(', signatureHtmlStart);
 const signatureHtmlSource = officialPrintCenter.slice(signatureHtmlStart, signatureHtmlEnd);
 assert.ok(signatureFloorPageSource.includes('if (!pages.length && model.floorMonitors.length) pages.push([]);') &&
-  signatureHtmlSource.includes('core.rows.length || core.floorMonitors.length'),
-  'A saved floor monitor must produce an official signature page even when no core committee row exists in that scope');
+  signatureHtmlSource.includes('if (modelWithoutPeriods.floorMonitors.length)'),
+  'A saved floor monitor must produce an official signature page even when no committee rows exist in that scope');
 assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
   officialPrintCenter.includes('class="floor-duty-title"') &&
   officialPrintCenter.includes('class="os-table floor-duty-table"') &&
@@ -1148,15 +1148,15 @@ assert.ok(rankedHoursHtml.includes('اللغة العربية') && rankedHoursHt
   rankedHoursHtml.includes('oh-specialty'),
   'The hours report must show each teacher specialty from the live teacher directory');
 const singleSeatSignatureHtml = printApi.signatureHtml([printDate2]);
-assert.ok(singleSeatSignatureHtml.includes('غير مطلوب'),
-  'A single-monitor committee must print غير مطلوب instead of implying that a second monitor is missing');
+assert.ok(singleSeatSignatureHtml.includes('<div class="split-row">—</div>'),
+  'A single-monitor committee must print a dash instead of implying that a second monitor is missing');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
 assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
   daySignatureHtml.includes('معلم مراقب دور فعلي') &&
   !daySignatureHtml.includes('معلم احتياط قديم') &&
   daySignatureHtml.includes('وزارة التعليم') &&
   daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري') &&
-  daySignatureHtml.includes('(9/12)') &&
+  daySignatureHtml.includes('(9–12)') &&
   daySignatureHtml.includes('سلطنة عمان') &&
   daySignatureHtml.includes('11/1') &&
   !daySignatureHtml.includes('سلطنة عُمان') &&

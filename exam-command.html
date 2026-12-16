@@ -10,7 +10,7 @@
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
   </style>
-    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261216-grade12-palette-2" />
+    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261216-floor-monitor-manual-1" />
 
   
 
@@ -1208,7 +1208,7 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261216-stage-scope-hours-2"></script>
+<script src="./exam-command-rules.js?v=20261216-release-department-map-3"></script>
 <script src="./exam-command-viewer.js?v=20261214-stage-id-normalization-1"></script>
 <script src="./exam-command-reports.js?v=20261215-floor-monitor-2"></script>
 <script src="./exam-command-allocation.js?v=20261216-fairness-yield-1"></script>
@@ -1219,9 +1219,9 @@
 <script src="./exam-command-management-view.js?v=20261216-stage-scope-hours-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261215-grade12-single-duty-1"></script>
 <script src="./exam-command-cloud.js?v=20261214-responsive-boot-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261216-stage-scope-hours-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261216-floor-monitor-release-click-4"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-print-center.js?v=20261215-floor-monitor-3"></script>
+<script src="./exam-command-print-center.js?v=20261216-signature-subject-groups-3"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -1432,7 +1432,11 @@
                 if (!item || typeof item !== 'object' || Array.isArray(item) ||
                     typeof item.date !== 'string' || !/^\d{4}\/\d{2}\/\d{2}$/.test(item.date) ||
                     typeof item.periodId !== 'string' || !item.periodId.trim() || item.periodId.length > 64 ||
-                    typeof item.teacherId !== 'string' || !item.teacherId.trim() || item.teacherId.length > 256) return false;
+                    typeof item.teacherId !== 'string' || !item.teacherId.trim() || item.teacherId.length > 256 ||
+                    (item.manualOnly === true && (typeof item.displayName !== 'string' ||
+                      !item.displayName.trim() || item.displayName.trim().length > 160 ||
+                      !item.teacherId.startsWith('manual-floor:'))) ||
+                    (item.manualOnly !== true && item.displayName !== undefined)) return false;
                 const [year, month, day] = item.date.split('/').map(Number);
                 const parsedDate = new Date(Date.UTC(year, month - 1, day));
                 if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 ||
@@ -1593,7 +1597,12 @@
           ? { ...parsed.monitorNationalityByStageDate }
           : {};
         state.floorMonitorAssignments = Array.isArray(parsed.floorMonitorAssignments)
-          ? parsed.floorMonitorAssignments.map(item => ({ date: item.date, periodId: item.periodId, teacherId: item.teacherId }))
+          ? parsed.floorMonitorAssignments.map(item => ({
+              date: item.date,
+              periodId: item.periodId,
+              teacherId: item.teacherId,
+              ...(item.manualOnly === true ? { displayName:String(item.displayName || '').trim(), manualOnly:true } : {})
+            }))
           : [];
         // Migrate legacy manual period pins to the sole floor-monitor assignment record.
         const legacyDirectoryIds = new Set([...importedTeachers.omani, ...importedTeachers.expat].map(item => String(item.id)));
@@ -2177,9 +2186,14 @@
         floorMonitorAssignments: (state.floorMonitorAssignments || []).map(item => ({
           date: String(item.date || '').slice(0, 10).replace(/-/g, '/'),
           periodId: String(item.periodId || ''),
-          teacherId: String(item.teacherId || '')
+          teacherId: String(item.teacherId || ''),
+          ...(item.manualOnly === true ? {
+            displayName:String(item.displayName || '').trim(),
+            manualOnly:true
+          } : {})
         })).sort((a, b) =>
-          a.date.localeCompare(b.date) || a.periodId.localeCompare(b.periodId) || a.teacherId.localeCompare(b.teacherId)
+          a.date.localeCompare(b.date) || a.periodId.localeCompare(b.periodId) ||
+          a.teacherId.localeCompare(b.teacherId) || String(a.displayName || '').localeCompare(String(b.displayName || ''),'ar')
         ),
         releasePolicy: state.gradingReleasePolicy || {},
         gradingReleaseDecisions: state.gradingReleaseDecisions || {},
