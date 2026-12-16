@@ -901,7 +901,9 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('width:31mm') &&
   officialPrintCenter.includes('font-size:7.5pt') &&
   officialPrintCenter.includes('background:#fff2b3') &&
-  officialPrintCenter.includes('writing-mode:vertical-rl') &&
+  officialPrintCenter.includes('writing-mode:horizontal-tb') &&
+  officialPrintCenter.includes('white-space:normal') &&
+  !officialPrintCenter.includes('writing-mode:vertical-rl') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
   'The all-grade duty matrix must render five subcolumns per day, four grade markers, yellow duty cells and compact floor-monitor labels on A4 landscape');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
