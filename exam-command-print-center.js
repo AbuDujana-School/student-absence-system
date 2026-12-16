@@ -306,14 +306,17 @@
       '<span>اعتماد مدير المدرسة: ........................................</span></footer></section>';
   }
 
-  function hasTwoExplicitGrade11Periods(date, records) {
+  function hasTwoExplicitStagePeriods(date, stage, records) {
     var ids = new Set();
-    (records || activeRecords()).forEach(function (record) {
-      if (!record || record.date !== date || record.stageId !== 'grade11') return;
+    (records || activeRecords()).forEach(function(record) {
+      if (!record || record.date !== date || record.stageId !== stage) return;
       var number = periodNumber(record);
       if (number === 1 || number === 2) ids.add(number);
     });
     return ids.has(1) && ids.has(2);
+  }
+  function hasTwoExplicitGrade11Periods(date, records) {
+    return hasTwoExplicitStagePeriods(date,'grade11',records);
   }
 
   function matrixModel(dateFilter) {
@@ -701,6 +704,10 @@
     var match = raw.match(/(?:فترة|period)[\s_-]*(\d+)/i);
     return match ? Number(match[1]) : 0;
   }
+  function getExamPeriodId(record) {
+    var number = periodNumber(record);
+    return number ? String(number) : val(record && (record.periodId || record.periodNumber || record.period));
+  }
   function periodLabel(number) {
     if (number === 1) return 'الفترة الأولى';
     if (number === 2) return 'الفترة الثانية';
@@ -786,7 +793,7 @@
       if (!dates.includes(date)) return;
       var periodId = val(assignment.periodId);
       var periodRecords = activeRecords(date).filter(function (record) {
-        return record.date === date && getExamPeriodId(record) === periodId;
+        return record.date === date && getExamPeriodId(record) === getExamPeriodId({periodId:periodId});
       });
       var hasCore = periodRecords.some(function (record) {
         return ['grade9','grade10','grade11'].includes(record.stageId);
@@ -1180,13 +1187,18 @@
   function checkMatrixGate(records) {
     var assignments = assignmentMap(), unresolved = [];
     var source = Array.isArray(records) ? records : activeRecords();
-    var dates = uniqueDates(source.filter(function(item){return item && item.stageId === 'grade11';}));
-    dates.forEach(function(date) {
-      // x1/x2 are meaningful only when the saved timetable explicitly marks
-      // both Grade-11 periods for the same date.
-      if (!hasTwoExplicitGrade11Periods(date,source)) return;
+    var stageDates = [];
+    ['grade11','grade12'].forEach(function(stage) {
+      uniqueDates(source.filter(function(item){return item && item.stageId === stage;})).forEach(function(date) {
+        if (hasTwoExplicitStagePeriods(date,stage,source)) stageDates.push({date:date,stage:stage});
+      });
+    });
+    stageDates.forEach(function(item) {
+      var date = item.date, stage = item.stage;
+      // x1/x2 require explicit period IDs for every assigned committee in
+      // either grade when that grade has both periods on the same date.
       source.forEach(function(record) {
-        if (!record || record.date !== date || record.stageId !== 'grade11') return;
+        if (!record || record.date !== date || record.stageId !== stage) return;
         var saved = assignments.get(record.uid);
         if (!saved) return;
         var hasAssignedTeacher = ['inv1','inv2'].some(function(slot) {
