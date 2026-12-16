@@ -1034,7 +1034,7 @@
       '#'+ROOT_ID+' .om-matrix-table .om-day-group{border-left:1.2pt solid #000;border-right:1.2pt solid #000;font-size:7pt;}',
       '#'+ROOT_ID+' .om-matrix-table .om-sub-head{font-size:6.5pt;white-space:nowrap;}',
       '#'+ROOT_ID+' .om-matrix-table .om-duty-cell{font-size:7.5pt;font-weight:700;}',
-      '#'+ROOT_ID+' .om-matrix-table .om-floor-head,#'+ROOT_ID+' .om-matrix-table .om-floor-cell{width:3.2%;min-width:3.2%;max-width:3.2%;padding-left:0;padding-right:0;border-left:1.2pt solid #000;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-floor-head,#'+ROOT_ID+' .om-matrix-table .om-floor-cell{width:4.5mm;min-width:4.5mm;max-width:4.5mm;padding-left:0;padding-right:0;border-left:1.2pt solid #000;}',
       '#'+ROOT_ID+' .om-matrix-table .om-floor-head span{display:inline-block;writing-mode:vertical-rl;text-orientation:upright;white-space:nowrap;line-height:1.05;font-size:6.5pt;font-weight:700;letter-spacing:0;}',
       '#'+ROOT_ID+' .om-matrix-table .om-floor-cell{font-size:7pt;}',
       '#'+ROOT_ID+' .om-matrix-table .om-day-group{border-left:1.2pt solid #000;border-right:1.2pt solid #000;}',
