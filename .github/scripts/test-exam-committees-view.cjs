@@ -562,4 +562,33 @@ assert.match(html, /body:not\(\.theme-light\) #tab-home \.stage-card\[data-stage
 assert.match(distributionManager, /try\s*\{[\s\S]*?result = await approveExamDistributionProposal\(\);[\s\S]*?finally\s*\{[\s\S]*?saving = false;[\s\S]*?renderManager\(\);/,
   'Distribution approval must always release its busy state when validation or cloud persistence throws');
 
+assert.match(html, /id="cmd-dashboard-committee-select"/, 'The main Committee Dashboard must provide a selector for every saved committee');
+assert.match(html, /openCommitteeModal\(uid, 'dashboard'\)/, 'Dashboard selector must open the dashboard-scoped committee editor');
+assert.match(html, /openExamViewerCommittee\(button\.dataset\.timelineOpenCommittee\)/, 'Read-only timeline details must remain in the viewer module');
+
+assert.match(html, /openCommitteeModal\(uid, 'dashboard'\)/, 'Only the Committee Dashboard entry point may enable manual override controls');
+assert.match(html, /dashboard-committee-override-panel/, 'Manual override controls must be hidden outside the Committee Dashboard');
+assert.match(html, /activeCommitteeModalSource !== 'dashboard'/, 'Manual override save and reset actions must reject non-dashboard entry points');
+assert.match(html, /id="modal-comm-required-count"/, 'Committee dashboard must expose a per-committee seat-count override');
+assert.match(html, /id="modal-comm-nationality-override"/, 'Committee dashboard must expose a per-committee nationality exception');
+assert.match(html, /dashboardManualOverride: c\.dashboardManualOverride/, 'Manual committee overrides must be serialized independently on their assignment');
+assert.match(html, /dashboardManualOverride: s\?\.dashboardManualOverride/, 'Manual committee overrides must survive cloud hydration');
+assert.match(html, /requiredMonitorCount: assignment\?\.dashboardManualOverride/, 'The read-only committee viewer must show the effective manual seat count');
+
+assert.match(html, /activeCommitteeModalSource === 'dashboard' &&[\s\S]*?committee\.dashboardManualOverride/, 'Only the manual dashboard candidate path may apply the committee-scoped nationality exception');
+assert.match(html, /btn-save-committee-override/, 'Manual committee settings must be explicitly saved through the atomic duty-edit path');
+assert.match(html, /btn-clear-committee-override/, 'Managers must be able to restore the original committee policy');
+assert.match(html, /teacher\.nationalityNeedsReview === true/, 'Nationality exceptions must not admit teachers with unverified nationality');
+assert.match(html, /teacher\.classificationNeedsReview === true/, 'Manual candidates must retain subject-classification eligibility checks');
+assert.match(html, /persistDutyEditAtomically\(snapshot\)/, 'Manual committee changes must use atomic local/cloud persistence');
+assert.match(html, /committee\.inv2 = null/, 'Reducing a committee to one seat must clear only its second seat');
+assert.match(html, /dashboardOverride\.requiredMonitorCount === 1/, 'Candidate nationality policy must follow the effective per-committee seat count');
+assert.match(html, /getEffectiveCommitteeRequiredMonitorCount\(committee\)/, 'Daily official reports must use the effective per-committee seat count');
+
+assert.match(html, /committee\.dashboardManualOverride/, 'Committee validation must honor only a committee-scoped dashboard override');
+assert.match(html, /assignment\?\.dashboardManualOverride\?\.requiredMonitorCount/, 'Dashboard status must use the committee-specific effective seat count');
+assert.match(officialPrintCenter, /saved\.dashboardManualOverride/, 'Official signature printouts must reflect the saved committee seat count');
+assert.match(html, /dashboardManualOverride\?\.requiredMonitorCount/, 'Official report rows must reflect committee-specific seat counts');
+assert.match(html, /function getRequiredMonitorCount\(committee\)[\s\S]*?state\.monitorCountByStageDate/, 'The allocator seat policy helper must remain stage/date based and must not read dashboard overrides');
+
 console.log('Exam committees view separation tests passed.');

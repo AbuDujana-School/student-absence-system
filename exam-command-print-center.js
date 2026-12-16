@@ -520,11 +520,15 @@
       var saved = assignments.get(x.uid);
       var one = resolveSavedPerson(saved,'inv1',maps);
       var two = resolveSavedPerson(saved,'inv2',maps);
-      var requiredMonitors = typeof getRequiredMonitorCount === 'function'
-        ? Number(getRequiredMonitorCount(x)) : 2;
+      var dashboardOverride = saved && saved.dashboardManualOverride &&
+        (saved.dashboardManualOverride.requiredMonitorCount === 1 || saved.dashboardManualOverride.requiredMonitorCount === 2)
+        ? saved.dashboardManualOverride : null;
+      var requiredMonitors = dashboardOverride
+        ? Number(dashboardOverride.requiredMonitorCount)
+        : (typeof getRequiredMonitorCount === 'function' ? Number(getRequiredMonitorCount(x)) : 2);
       return Object.assign({},x,{
         inv1Name:one?one.name:'',
-        inv2Name:requiredMonitors === 1 ? '' : (two?two.name:''),
+        inv2Name:requiredMonitors === 1 ? 'غير مطلوب' : (two?two.name:''),
         requiredMonitorCount:requiredMonitors,
         inv1Key:personKey(one),inv2Key:personKey(two)
       });

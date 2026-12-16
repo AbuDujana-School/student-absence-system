@@ -162,9 +162,13 @@ function getRequiredMonitorCount(committee) {
 
 function getRequiredMonitorNationality(committee) {
   if (getRequiredMonitorCount(committee) !== 1) return '';
-  const key = getMonitorSeatPolicyKey(committee?.stageId || committee?.grade, committee?.date);
+  const stageId = String(committee?.stageId || committee?.grade || '');
+  const key = getMonitorSeatPolicyKey(stageId, committee?.date);
   const nationality = state.monitorNationalityByStageDate?.[key];
-  return nationality === 'عماني' || nationality === 'وافد' ? nationality : '';
+  if (nationality === 'عماني' || nationality === 'وافد') return nationality;
+  // Grade 9's approved one-seat policy requires an Omani monitor by default.
+  // A saved, explicit per-date nationality override remains authoritative.
+  return stageId === 'grade9' || stageId === 'تاسع' ? 'عماني' : '';
 }
 
 function getActiveCommittees() {
@@ -1306,8 +1310,20 @@ const ConstraintValidator = {
       .map(teacher => String(teacher?.id || '')).filter(Boolean));
 
     committees.forEach(c => {
-      const requiredMonitorCount = getRequiredMonitorCount(c);
-      const requiredNationality = getRequiredMonitorNationality(c);
+      // Dashboard-only overrides are stored on the accepted committee assignment.
+      // The allocator and its stage/date policy helpers intentionally remain unchanged.
+      const dashboardOverride = c.dashboardManualOverride &&
+        (c.dashboardManualOverride.requiredMonitorCount === 1 || c.dashboardManualOverride.requiredMonitorCount === 2)
+        ? c.dashboardManualOverride : null;
+      const requiredMonitorCount = dashboardOverride
+        ? dashboardOverride.requiredMonitorCount
+        : getRequiredMonitorCount(c);
+      const requiredNationality = dashboardOverride
+        ? (dashboardOverride.requiredMonitorCount === 1 &&
+            dashboardOverride.nationalityOverride !== true &&
+            getRequiredMonitorCount(c) === 1
+            ? getRequiredMonitorNationality(c) : '')
+        : getRequiredMonitorNationality(c);
       if (!c.inv1) {
         violations.push(`نقص المراقب الأول في ${c.committeeLabel} (${c.subject})`);
         return;

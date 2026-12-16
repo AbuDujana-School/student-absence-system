@@ -283,6 +283,29 @@
         </button>
       </div>
 
+      <div id="dashboard-committee-override-panel" class="rounded-2xl border border-amber-200 bg-amber-50/80 p-3 space-y-2">
+        <div class="text-xs font-extrabold text-amber-900">تعديل يدوي لهذه اللجنة فقط — دون تغيير خوارزمية التوزيع</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <label class="text-[11px] font-bold text-slate-700">عدد المراقبين
+            <select id="modal-comm-required-count" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs">
+              <option value="1">مراقب واحد</option>
+              <option value="2">مراقبان</option>
+            </select>
+          </label>
+          <label class="text-[11px] font-bold text-slate-700">شرط الجنسية
+            <select id="modal-comm-nationality-override" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs">
+              <option value="policy">اتباع السياسة المعتمدة</option>
+              <option value="ignore">استثناء شرط الجنسية لهذه اللجنة</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="btn-save-committee-override" class="rounded-xl bg-amber-700 hover:bg-amber-800 text-white px-3 py-2 text-xs font-extrabold">حفظ إعداد اللجنة اليدوي</button>
+          <button id="btn-clear-committee-override" class="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 px-3 py-2 text-xs font-extrabold">استعادة إعداد التوزيع</button>
+        </div>
+        <p class="text-[10px] leading-5 text-slate-600">لا يتجاوز النظام أهلية الصف أو تعارض المادة أو التفريغ أو الأعذار أو تكليف لجنة أخرى. اختيار مراقب ثانٍ متاح من زر المقعد الثاني.</p>
+      </div>
+
       <div class="space-y-3">
         <div class="border border-emerald-200 bg-emerald-50/70 rounded-2xl p-3.5 flex items-center justify-between gap-3">
           <div>
@@ -659,6 +682,13 @@
             <p>يعرض النواقص وملاحظات الاعتماد أولاً من بيانات التوزيع والتحقق الحالية.</p>
           </div>
           <span id="cmd-priority-count" class="cmd-priority-count" aria-live="polite">0 حالة</span>
+        </div>
+        <div id="cmd-dashboard-committee-manager" class="hidden mt-3 flex flex-col gap-2 rounded-2xl border border-amber-300/30 bg-slate-950/30 p-3 sm:flex-row sm:items-center">
+          <label for="cmd-dashboard-committee-select" class="shrink-0 text-xs font-extrabold text-amber-100">فتح أي لجنة للتعديل اليدوي</label>
+          <select id="cmd-dashboard-committee-select" class="min-w-0 flex-1 rounded-xl border border-slate-500 bg-slate-900 px-3 py-2 text-xs font-bold text-white">
+            <option value="">اختر لجنة من التوزيع المحفوظ...</option>
+          </select>
+          <button id="btn-dashboard-open-committee" type="button" class="shrink-0 rounded-xl bg-amber-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-400">فتح اللجنة</button>
         </div>
         <div id="cmd-priority-list" class="cmd-priority-list" aria-live="polite">
           <p class="cmd-priority-empty">جارٍ فحص حالة اللجان...</p>
@@ -1208,20 +1238,20 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261216-release-department-map-3"></script>
-<script src="./exam-command-viewer.js?v=20261214-stage-id-normalization-1"></script>
-<script src="./exam-command-reports.js?v=20261215-floor-monitor-2"></script>
+<script src="./exam-command-rules.js?v=20261216-committee-overrides-1"></script>
+<script src="./exam-command-viewer.js?v=20261216-committee-overrides-1"></script>
+<script src="./exam-command-reports.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-allocation.js?v=20261216-fairness-yield-1"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
-<script src="./exam-command-dashboard.js?v=20261216-approved-grade-palette-1"></script>
-<script src="./exam-command-results-view.js?v=20261215-floor-monitor-1"></script>
+<script src="./exam-command-dashboard.js?v=20261216-committee-overrides-1"></script>
+<script src="./exam-command-results-view.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-management-view.js?v=20261216-stage-scope-hours-2"></script>
-<script src="./exam-command-dialog-views.js?v=20261215-grade12-single-duty-1"></script>
+<script src="./exam-command-dialog-views.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-cloud.js?v=20261214-responsive-boot-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261216-floor-monitor-release-click-4"></script>
+<script src="./exam-command-distribution-manager.js?v=20261216-grade9-omani-default-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-print-center.js?v=20261216-four-grade-duty-matrix-1"></script>
+<script src="./exam-command-print-center.js?v=20261216-committee-overrides-1"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -1315,7 +1345,11 @@
             inv1Id: c.inv1 ? c.inv1.id : null,
             inv2Id: c.inv2 ? c.inv2.id : null,
             inv1Manual: c.inv1?.externalManual === true ? { ...c.inv1 } : null,
-            inv2Manual: c.inv2?.externalManual === true ? { ...c.inv2 } : null
+            inv2Manual: c.inv2?.externalManual === true ? { ...c.inv2 } : null,
+            dashboardManualOverride: c.dashboardManualOverride
+              ? { requiredMonitorCount: c.dashboardManualOverride.requiredMonitorCount,
+                  nationalityOverride: c.dashboardManualOverride.nationalityOverride === true }
+              : null
           })) : null
         };
       },
@@ -1406,7 +1440,12 @@
             (!String(item.inv1Id || '').startsWith('external:') || !!item.inv1Manual) &&
             (!String(item.inv2Id || '').startsWith('external:') || !!item.inv2Manual) &&
             validManualMonitor(item.inv1Manual, item.inv1Id) &&
-            validManualMonitor(item.inv2Manual, item.inv2Id)));
+            validManualMonitor(item.inv2Manual, item.inv2Id) &&
+            (item.dashboardManualOverride == null ||
+              (item.dashboardManualOverride && typeof item.dashboardManualOverride === 'object' &&
+                !Array.isArray(item.dashboardManualOverride) &&
+                [1, 2].includes(item.dashboardManualOverride.requiredMonitorCount) &&
+                typeof item.dashboardManualOverride.nationalityOverride === 'boolean'))));
         if (!validAssignments) return false;
         const externalIds = (parsed.assignments || []).flatMap(item =>
           [item.inv1Manual?.id, item.inv2Manual?.id].filter(Boolean));
@@ -1669,7 +1708,11 @@
               inv1: s?.inv1Manual ? { ...s.inv1Manual } :
                 (s && s.inv1Id && tById[s.inv1Id] ? { ...tById[s.inv1Id] } : null),
               inv2: s?.inv2Manual ? { ...s.inv2Manual } :
-                (s && s.inv2Id && tById[s.inv2Id] ? { ...tById[s.inv2Id] } : null)
+                (s && s.inv2Id && tById[s.inv2Id] ? { ...tById[s.inv2Id] } : null),
+              dashboardManualOverride: s?.dashboardManualOverride
+                ? { requiredMonitorCount: s.dashboardManualOverride.requiredMonitorCount,
+                    nationalityOverride: s.dashboardManualOverride.nationalityOverride === true }
+                : null
             };
           });
           recomputeDerivedState({ skipReleaseOptimization: options.skipReleaseOptimization === true });
@@ -3527,12 +3570,30 @@
       const uid = button.dataset.priorityOpen;
       const hasSavedAssignment = (state.assignments || []).some(item => item.uid === uid);
       if (hasSavedAssignment) {
-        openCommitteeModal(uid);
+        openCommitteeModal(uid, 'dashboard');
         return;
       }
       const stageId = button.dataset.priorityStage;
       if (stageId) openStage(stageId);
       else showToast('تعذر تحديد المرحلة لهذه اللجنة. راجع جدول الاختبارات المحفوظ.', 'warning');
+    });
+
+    document.getElementById('btn-dashboard-open-committee')?.addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
+      if (!Array.isArray(state.assignments) || state.distributionDirty === true) {
+        showToast('لا يمكن تعديل لجنة قبل وجود توزيع محفوظ ومعتمد. أكمل التوزيع واعتماده أولاً.', 'warning');
+        return;
+      }
+      const uid = document.getElementById('cmd-dashboard-committee-select')?.value || '';
+      if (!uid) {
+        showToast('اختر اللجنة التي تريد تعديلها من القائمة أولاً.', 'warning');
+        return;
+      }
+      if (!state.assignments.some(item => item.uid === uid)) {
+        showToast('هذه اللجنة لا تملك تكليفاً محفوظاً حالياً.', 'warning');
+        return;
+      }
+      openCommitteeModal(uid, 'dashboard');
     });
 
     document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => {
@@ -3756,7 +3817,10 @@
     // verified from the accepted schedule and current workload metrics.
     // This is descriptive evidence, not a claim that one signal alone caused selection.
     // Committee Modal (Safe & Atomic)
-    function openCommitteeModal(uid) {
+    // Manual policy exceptions are available only when the manager enters from the dashboard queue.
+    let activeCommitteeModalSource = 'other';
+    function openCommitteeModal(uid, source = null) {
+      if (source === 'dashboard' || source === 'other') activeCommitteeModalSource = source;
       if (!state.assignments) {
         showToast('لا يوجد توزيع معتمد بعد. افتح إدارة التوزيع، وشغّل المعاينة ثم اعتمدها بصفتك مدير النظام العام.', 'warning');
         return;
@@ -3769,10 +3833,35 @@
       state.activeCommitteeUid = uid;
       const isLocked = !!state.lockedCommittees[uid];
       const modalReadOnly = examCloudAccess?.canManage !== true;
+      const dashboardOverride = c.dashboardManualOverride || null;
+      const dashboardOverrideControlsVisible = activeCommitteeModalSource === 'dashboard' && state.distributionDirty !== true;
+      document.getElementById('dashboard-committee-override-panel').classList.toggle('hidden', !dashboardOverrideControlsVisible);
+      document.getElementById('modal-comm-required-count').value = String(
+        dashboardOverride?.requiredMonitorCount || getRequiredMonitorCount(c)
+      );
+      document.getElementById('modal-comm-nationality-override').value =
+        dashboardOverride?.nationalityOverride === true ? 'ignore' : 'policy';
+      document.getElementById('btn-save-committee-override').disabled = modalReadOnly || !dashboardOverrideControlsVisible;
+      document.getElementById('btn-clear-committee-override').disabled = modalReadOnly || !dashboardOverrideControlsVisible || !dashboardOverride;
+      document.getElementById('modal-comm-required-count').disabled = modalReadOnly || !dashboardOverrideControlsVisible;
+      document.getElementById('modal-comm-nationality-override').disabled = modalReadOnly || !dashboardOverrideControlsVisible;
       document.querySelectorAll('#modal-committee button:not(#btn-close-committee)').forEach(button => {
         button.disabled = modalReadOnly;
         button.setAttribute('aria-disabled', String(modalReadOnly));
       });
+      document.getElementById('btn-save-committee-override').disabled = modalReadOnly || !dashboardOverrideControlsVisible;
+      document.getElementById('btn-clear-committee-override').disabled = modalReadOnly || !dashboardOverrideControlsVisible || !dashboardOverride;
+      document.getElementById('modal-comm-required-count').disabled = modalReadOnly || !dashboardOverrideControlsVisible;
+      document.getElementById('modal-comm-nationality-override').disabled = modalReadOnly || !dashboardOverrideControlsVisible;
+      const effectiveRequiredCount = dashboardOverride?.requiredMonitorCount || getRequiredMonitorCount(c);
+      const secondSeatPick = document.querySelector('#modal-committee [data-comm-pick="2"]');
+      const secondSeatExchange = document.querySelector('#modal-committee [data-day-exchange-pick="2"]');
+      [secondSeatPick, secondSeatExchange].filter(Boolean).forEach(button => {
+        button.disabled = modalReadOnly || effectiveRequiredCount === 1;
+        button.setAttribute('aria-disabled', String(button.disabled));
+      });
+      if (secondSeatPick) secondSeatPick.textContent = c.inv2
+        ? 'استبدال بمراقب مؤهل' : 'تعيين مراقب مؤهل';
       document.getElementById('modal-comm-badge').innerHTML = `لجنة ${c.committeeNum} • ${examClassCodeMarkup(c.grade, c.committeeNum)}`;
       document.getElementById('modal-comm-lock-badge').classList.toggle('hidden', !isLocked);
       document.getElementById('btn-comm-toggle-lock').textContent = isLocked ? '🔒 إلغاء تثبيت اللجنة' : '🔓 تثبيت اللجنة عند إعادة التوزيع';
@@ -3801,9 +3890,13 @@
         inv2Meta.textContent = `${c.inv2.subject || 'عام'}${tm2 ? ` • ${tm2.hours} س (${tm2.daysSet.size} أيام)` : ''}`;
         const selectionReason = getMonitorSelectionReason(tm2, c, state.teacherStats, state.releaseMap);
         document.getElementById('modal-comm-inv2-reason').textContent = 'مؤشرات التكليف: ' + selectionReason;
+      } else if (effectiveRequiredCount === 1) {
+        inv2El.textContent = 'غير مطلوب';
+        inv2Meta.textContent = 'هذه اللجنة معتمدة بمقعد مراقبة واحد.';
+        document.getElementById('modal-comm-inv2-reason').textContent = 'المقعد الثاني معطل لهذه اللجنة فقط وفق الإعداد اليدوي الحالي.';
       } else {
         inv2El.textContent = 'لم يتم التعيين بعد';
-        inv2Meta.textContent = 'اضغط تبديل أو تعيين آلي';
+        inv2Meta.textContent = 'اضغط تعيين مراقب مؤهل لإكمال المقعد الثاني';
         document.getElementById('modal-comm-inv2-reason').textContent = 'لا يوجد مراقب معين لهذا المقعد بعد.';
       }
 
@@ -3992,7 +4085,95 @@
 
     document.getElementById('btn-close-committee').addEventListener('click', () => {
       state.activeCommitteeUid = null;
+      activeCommitteeModalSource = 'other';
       document.getElementById('modal-committee').classList.add('hidden');
+    });
+    document.getElementById('btn-save-committee-override').addEventListener('click', async () => {
+      if (activeCommitteeModalSource !== 'dashboard') {
+        showToast('الاستثناءات اليدوية متاحة من لوحة القيادة فقط.', 'warning');
+        return;
+      }
+      if (!requireExamManageAccess() || dutyEditSaving) return;
+      if (state.distributionDirty === true) {
+        showToast('لا يمكن تطبيق استثناء يدوي على توزيع تغيّر جدوله ويحتاج إلى إعادة اعتماد.', 'warning');
+        return;
+      }
+      const uid = state.activeCommitteeUid;
+      const committee = (state.assignments || []).find(item => item.uid === uid);
+      if (!committee) return;
+      const requiredMonitorCount = Number(document.getElementById('modal-comm-required-count').value);
+      const nationalityOverride = document.getElementById('modal-comm-nationality-override').value === 'ignore';
+      if (![1, 2].includes(requiredMonitorCount)) {
+        showToast('اختر عدداً صحيحاً للمراقبين: واحد أو اثنان.', 'warning');
+        return;
+      }
+      const snapshot = captureDutyEditSnapshot();
+      committee.dashboardManualOverride = {
+        requiredMonitorCount,
+        nationalityOverride: requiredMonitorCount === 1 && nationalityOverride
+      };
+      if (requiredMonitorCount === 1 && committee.inv2) {
+        committee.inv2 = null;
+        const lock = state.lockedCommittees?.[uid];
+        if (lock) {
+          state.lockedCommittees[uid] = { inv1Id: lock.inv1Id || committee.inv1?.id || null, inv2Id: null };
+        }
+      }
+      recomputeDerivedState();
+      if (!state.lastValidation?.ok) {
+        restoreDutyEditSnapshot(snapshot);
+        renderAll();
+        openCommitteeModal(uid);
+        showToast('يرفض النظام هذا التعديل لأنه ينتج تعارضاً أو تكليفاً غير صالح؛ لم يتم الحفظ.', 'error');
+        return;
+      }
+      logAudit('تعديل يدوي لإعداد لجنة من لوحة القيادة',
+        `${committee.committeeLabel} يوم ${committee.date}: ${requiredMonitorCount} مراقب/مراقبين؛ ${nationalityOverride && requiredMonitorCount === 1 ? 'استثناء شرط الجنسية' : 'اتباع سياسة الجنسية المعتمدة'}.`);
+      if (await persistDutyEditAtomically(snapshot)) {
+        openCommitteeModal(uid);
+        renderAll();
+        showToast(requiredMonitorCount === 2 && !committee.inv2
+          ? 'حُفظ عدد المقاعد. اختر «تعيين مراقب مؤهل» للمقعد الثاني لإكمال اللجنة.'
+          : 'تم حفظ تعديل اللجنة يدوياً دون إعادة توزيع بقية اللجان.', 'success');
+      }
+    });
+    document.getElementById('btn-clear-committee-override').addEventListener('click', async () => {
+      if (activeCommitteeModalSource !== 'dashboard') {
+        showToast('استعادة السياسة الأصلية متاحة من لوحة القيادة فقط.', 'warning');
+        return;
+      }
+      if (!requireExamManageAccess() || dutyEditSaving) return;
+      if (state.distributionDirty === true) {
+        showToast('لا يمكن تطبيق استثناء يدوي على توزيع تغيّر جدوله ويحتاج إلى إعادة اعتماد.', 'warning');
+        return;
+      }
+      const uid = state.activeCommitteeUid;
+      const committee = (state.assignments || []).find(item => item.uid === uid);
+      if (!committee?.dashboardManualOverride) return;
+      const snapshot = captureDutyEditSnapshot();
+      delete committee.dashboardManualOverride;
+      if (getRequiredMonitorCount(committee) === 1 && committee.inv2) {
+        committee.inv2 = null;
+        const lock = state.lockedCommittees?.[uid];
+        if (lock) state.lockedCommittees[uid] = {
+          inv1Id: lock.inv1Id || committee.inv1?.id || null,
+          inv2Id: null
+        };
+      }
+      recomputeDerivedState();
+      if (!state.lastValidation?.ok) {
+        restoreDutyEditSnapshot(snapshot);
+        renderAll();
+        openCommitteeModal(uid);
+        showToast('لا يمكن استعادة إعداد التوزيع لأن اللجنة لا تستوفي السياسة الأصلية حالياً. لم يتغير شيء.', 'warning');
+        return;
+      }
+      logAudit('إلغاء الاستثناء اليدوي للجنة', committee.committeeLabel + ' يوم ' + committee.date);
+      if (await persistDutyEditAtomically(snapshot)) {
+        openCommitteeModal(uid);
+        renderAll();
+        showToast('تمت استعادة إعداد التوزيع الأصلي لهذه اللجنة فقط.', 'success');
+      }
     });
     document.getElementById('btn-comm-auto').addEventListener('click', () => {
       if (state.activeCommitteeUid) autoAssignSingleCommittee(state.activeCommitteeUid);
@@ -4028,7 +4209,7 @@
     // Grade 11 Checklists & Stage Committee Clicks
     document.getElementById('stage-exams-grid').addEventListener('click', (e) => {
       const commBtn = e.target.closest('[data-open-committee]');
-      if (commBtn) { openCommitteeModal(commBtn.dataset.openCommittee); return; }
+      if (commBtn) { openCommitteeModal(commBtn.dataset.openCommittee, 'other'); return; }
       const toggleBtn = e.target.closest('[data-toggle-checklist]');
       if (toggleBtn) {
         state.openChecklistId = state.openChecklistId === toggleBtn.dataset.toggleChecklist ? null : toggleBtn.dataset.toggleChecklist;
@@ -4533,7 +4714,23 @@
       if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
         issues.push('بيانات المعلم غير موجودة في دليل المدرسة.');
       }
-      const requiredNationality = getRequiredMonitorNationality(committee);
+      if (!['عماني', 'وافد'].includes(teacher.nat) || teacher.nationalityNeedsReview === true) {
+        issues.push('جنسية المعلم غير مؤكدة في دليل المدرسة.');
+      }
+      if (teacher.classificationNeedsReview === true ||
+          String(teacher.subject || '').includes('يلزم تحديد التخصص')) {
+        issues.push('تصنيف تخصص المعلم يحتاج إلى استكمال.');
+      }
+      const dashboardOverride = activeCommitteeModalSource === 'dashboard' &&
+        committee.dashboardManualOverride &&
+        [1, 2].includes(committee.dashboardManualOverride.requiredMonitorCount)
+        ? committee.dashboardManualOverride : null;
+      const requiredNationality = dashboardOverride
+        ? (dashboardOverride.requiredMonitorCount === 1 &&
+            dashboardOverride.nationalityOverride !== true &&
+            getRequiredMonitorCount(committee) === 1
+            ? getRequiredMonitorNationality(committee) : '')
+        : getRequiredMonitorNationality(committee);
       if (requiredNationality && (teacher.nat !== requiredNationality || teacher.nationalityNeedsReview === true)) {
         issues.push('إعداد هذه اللجنة يتطلب مراقباً واحداً من فئة ' + requiredNationality + '.');
       }
@@ -4662,7 +4859,8 @@
 
       const previousMonitor = Number(role) === 1 ? c.inv1 : c.inv2;
       const partner = Number(role) === 1 ? c.inv2 : c.inv1;
-      if (!previousMonitor || String(previousMonitor.id) === String(newTId)) return;
+      if ((previousMonitor && String(previousMonitor.id) === String(newTId)) ||
+          (Number(role) === 1 && !previousMonitor)) return;
       const currentIssues = getMonitorReplacementEligibilityIssues(newTM, c, null, partner);
       if (currentIssues.length) {
         showToast('تغيرت أهلية البديل قبل التنفيذ: ' + currentIssues.join('؛ '), 'warning');
@@ -4685,13 +4883,15 @@
         return;
       }
 
-      logAudit('استبدال مراقب ببديل مؤهل',
-        `${c.committeeLabel} (${c.subject}) يوم ${c.date}: ${previousMonitor.name} ← ${newTM.name}`);
+      logAudit(previousMonitor ? 'استبدال مراقب ببديل مؤهل' : 'إضافة مراقب ثانٍ يدوياً',
+        `${c.committeeLabel} (${c.subject}) يوم ${c.date}: ${previousMonitor?.name || 'مقعد شاغر'} ← ${newTM.name}`);
       if (await persistDutyEditAtomically(snapshot)) {
         document.getElementById('modal-swap').classList.add('hidden');
         if (state.activeCommitteeUid === c.uid) openCommitteeModal(c.uid);
         renderAll();
-        showToast(`تم استبدال ${previousMonitor.name} بـ ${newTM.name} بعد التحقق والحفظ المحلي والسحابي.`, 'success');
+        showToast(previousMonitor
+          ? `تم استبدال ${previousMonitor.name} بـ ${newTM.name} بعد التحقق والحفظ المحلي والسحابي.`
+          : `تم تعيين ${newTM.name} في المقعد الثاني بعد التحقق والحفظ المحلي والسحابي.`, 'success');
       }
     });
 

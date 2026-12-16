@@ -185,7 +185,11 @@ function getExamViewerRecords() {
       stageId: stageId === "unknown" ? scheduled.stageId : stageId,
       grade: stage?.label || scheduled.grade,
       inv1: assignment && assignment.inv1 ? assignment.inv1 : null,
-      inv2: assignment && assignment.inv2 ? assignment.inv2 : null
+      inv2: assignment && assignment.inv2 ? assignment.inv2 : null,
+      dashboardManualOverride: assignment?.dashboardManualOverride || null,
+      requiredMonitorCount: assignment?.dashboardManualOverride?.requiredMonitorCount === 1 ||
+        assignment?.dashboardManualOverride?.requiredMonitorCount === 2
+        ? assignment.dashboardManualOverride.requiredMonitorCount : getRequiredMonitorCount(scheduled)
     };
   });
 }
@@ -267,10 +271,11 @@ function renderExamViewerCommitteeCard(item, gradeTone) {
   const classMarkup = examClassCodeMarkup(item.grade, item.committeeNum);
   const subject = SecurityUtils.escapeHtml(item.subject || "المادة غير محددة");
   const inv1 = SecurityUtils.escapeHtml(item.inv1 && item.inv1.name ? item.inv1.name : "لم يُعيّن بعد");
-  const inv2 = SecurityUtils.escapeHtml(item.inv2 && item.inv2.name ? item.inv2.name : "لم يُعيّن بعد");
+  const inv2 = SecurityUtils.escapeHtml(item.requiredMonitorCount === 1
+    ? "غير مطلوب" : (item.inv2 && item.inv2.name ? item.inv2.name : "لم يُعيّن بعد"));
   const aria = committeeDisplayLabel + "، " + String(item.subject || "") +
     "، المراقب الأول " + (item.inv1?.name || "غير محدد") +
-    "، المراقب الثاني " + (item.inv2?.name || "غير محدد") + "، فتح التفاصيل";
+    "، المراقب الثاني " + (item.requiredMonitorCount === 1 ? "غير مطلوب" : (item.inv2?.name || "غير محدد")) + "، فتح التفاصيل";
   return '<button type="button" data-view-committee="' + SecurityUtils.escapeHtml(item.uid) +
     '" data-grade-tone="' + SecurityUtils.escapeHtml(gradeTone || "custom") +
     '" aria-label="' + SecurityUtils.escapeHtml(aria) + '"' +
@@ -459,7 +464,8 @@ function openExamViewerCommittee(uid) {
   document.getElementById("exam-viewer-modal-inv1").textContent =
     item.inv1 && item.inv1.name ? item.inv1.name : "لم يُعيّن بعد";
   document.getElementById("exam-viewer-modal-inv2").textContent =
-    item.inv2 && item.inv2.name ? item.inv2.name : "لم يُعيّن بعد";
+    item.requiredMonitorCount === 1 ? "غير مطلوب" :
+      (item.inv2 && item.inv2.name ? item.inv2.name : "لم يُعيّن بعد");
   const modalInv1Meta = document.getElementById("exam-viewer-modal-inv1-meta");
   const modalInv2Meta = document.getElementById("exam-viewer-modal-inv2-meta");
   if (modalInv1Meta) modalInv1Meta.textContent = item.inv1?.subject || item.inv1?.specialty || "";

@@ -1,3 +1,9 @@
+function getEffectiveCommitteeRequiredMonitorCount(committee) {
+  const manualCount = committee?.dashboardManualOverride?.requiredMonitorCount;
+  return manualCount === 1 || manualCount === 2
+    ? manualCount : getRequiredMonitorCount(committee);
+}
+
 // MODULE 9: Report Engine (4 Official A4 Print Modes + Landscape/Portrait)
 // Selected print date range reads the current Print Center controls; execution and permission gates stay in the app.
 // =========================================================================
@@ -71,7 +77,7 @@ function buildGradePrintSection(gradeName, gradeLabel, committees, isFirst) {
               ${examSpans[idx] > 0 ? `<td rowspan="${examSpans[idx]}" class="text-center font-bold align-middle">${c.start} - ${c.end}</td>` : ''}
               <td class="split-cell font-semibold">
                 <div class="split-top">${c.inv1 ? SecurityUtils.escapeHtml(c.inv1.name) : '—'}</div>
-                <div class="split-bottom">${getRequiredMonitorCount(c) === 1 ? 'غير مطلوب' : (c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل')}</div>
+                <div class="split-bottom">${getEffectiveCommitteeRequiredMonitorCount(c) === 1 ? 'غير مطلوب' : (c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل')}</div>
               </td>
               <td class="split-cell">
                 <div class="split-top"></div>
@@ -132,7 +138,7 @@ function buildDailyCommitteeRows(rows, includeGradeDividers = false) {
       previousGrade = committee.grade;
     }
     const firstName = committee.inv1 && committee.inv1.name ? SecurityUtils.escapeHtml(committee.inv1.name) : '—';
-    const secondName = getRequiredMonitorCount(committee) === 1 ? 'غير مطلوب' :
+    const secondName = getEffectiveCommitteeRequiredMonitorCount(committee) === 1 ? 'غير مطلوب' :
       (committee.inv2 && committee.inv2.name ? SecurityUtils.escapeHtml(committee.inv2.name) : 'غير مستكمل');
     output.push(
       '<tr class="daily-committee-row">' +
@@ -142,7 +148,7 @@ function buildDailyCommitteeRows(rows, includeGradeDividers = false) {
         '<td class="text-center align-middle font-black">لجنة رقم ' + SecurityUtils.escapeHtml(String(committee.committeeNum)) + '</td>' +
         '<td class="daily-observers-cell">' +
           '<div class="daily-observer-first">' + firstName + '</div>' +
-          (getRequiredMonitorCount(committee) === 1 ? '' : '<div class="daily-observer-second">' + secondName + '</div>') +
+          (getEffectiveCommitteeRequiredMonitorCount(committee) === 1 ? '' : '<div class="daily-observer-second">' + secondName + '</div>') +
         '</td>' +
         '<td class="daily-signature-cell"><div></div><div></div></td>' +
       '</tr>'
@@ -243,7 +249,7 @@ function buildDetailedMonitorsPrintSection(dateStr, committees, isFirst) {
           '<td class="daily-subject-cell">' + SecurityUtils.escapeHtml(c.subject) + '<bdi dir="ltr" class="daily-exam-time">' + SecurityUtils.escapeHtml(c.start) + ' – ' + SecurityUtils.escapeHtml(c.end) + '</bdi></td>' +
           '<td class="text-center font-black">لجنة رقم ' + SecurityUtils.escapeHtml(String(c.committeeNum)) + '</td>' +
           '<td class="daily-observers-cell"><div class="daily-observer-first">' + (c.inv1?.name ? SecurityUtils.escapeHtml(c.inv1.name) : '—') + '</div>' +
-          (getRequiredMonitorCount(c) === 1 ? '' : '<div class="daily-observer-second">' + (c.inv2?.name ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل') + '</div>') + '</td>' +
+          (getEffectiveCommitteeRequiredMonitorCount(c) === 1 ? '' : '<div class="daily-observer-second">' + (c.inv2?.name ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل') + '</div>') + '</td>' +
         '</tr>'
       ).join('') + '</tbody></table>' +
   '</div>';
@@ -394,7 +400,7 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
                 ${examSpans[idx] > 0 ? `<td rowspan="${examSpans[idx]}" class="text-center font-bold align-middle">${c.start} - ${c.end}</td>` : ''}
                 <td class="split-cell font-semibold">
                   <div class="split-top">${c.inv1 ? SecurityUtils.escapeHtml(c.inv1.name) : '—'}</div>
-                  <div class="split-bottom">${getRequiredMonitorCount(c) === 1 ? 'غير مطلوب' : (c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل')}</div>
+                  <div class="split-bottom">${getEffectiveCommitteeRequiredMonitorCount(c) === 1 ? 'غير مطلوب' : (c.inv2 ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل')}</div>
                 </td>
                 <td class="split-cell">
                   <div class="split-top"></div>

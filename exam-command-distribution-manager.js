@@ -589,17 +589,30 @@
       return true;
     }
     state.monitorCountByStageDate = { ...(state.monitorCountByStageDate || {}), [key]: Number(count) };
+    if (Number(count) === 1 && String(stageId) === 'grade9') {
+      state.monitorNationalityByStageDate = { ...(state.monitorNationalityByStageDate || {}) };
+      const savedNationality = state.monitorNationalityByStageDate[key];
+      if (savedNationality !== 'عماني' && savedNationality !== 'وافد') {
+        state.monitorNationalityByStageDate[key] = 'عماني';
+      }
+    }
+    const requiredNationality = Number(count) === 1
+      ? getRequiredMonitorNationality({ stageId, date }) : '';
     const affected = (state.assignments || []).filter(item =>
       String(item.stageId || item.grade || '') === String(stageId) && dayKey(item.date) === dayKey(date)
     );
     const released = [];
     if (Number(count) === 1) {
       affected.forEach(item => {
-        if (!item.inv1 && item.inv2) {
-          item.inv1 = { ...item.inv2 };
-        } else if (item.inv2) {
-          released.push(item.inv2.name || item.inv2.id || 'مراقب غير معروف');
-        }
+        const existingMonitors = [item.inv1, item.inv2].filter(Boolean);
+        const retained = requiredNationality
+          ? existingMonitors.find(monitor => monitor.externalManual !== true &&
+              monitor.nat === requiredNationality && monitor.nationalityNeedsReview !== true) || null
+          : (item.inv1 || item.inv2 || null);
+        existingMonitors.filter(monitor => monitor !== retained).forEach(monitor =>
+          released.push(monitor.name || monitor.id || 'مراقب غير معروف')
+        );
+        item.inv1 = retained ? { ...retained } : null;
         item.inv2 = null;
         const previousLock = state.lockedCommittees?.[item.uid] || {};
         // A policy edit must never promote an automatic assignment into a
@@ -624,14 +637,19 @@
       'المرحلة ' + stageId + ' يوم ' + date + ': ' + beforeCount + ' ← ' + count +
       ' مراقب لكل لجنة. ' + (released.length ? 'المقاعد الثانية التي أُزيلت: ' + released.join('، ') : ''));
     recomputeDerivedState();
-    const newlyRequiredSeatsAreMissing = state.lastValidation?.complete !== true;
+    const pendingSeatOnlyViolations = (state.lastValidation?.violations || []).length > 0 &&
+      (state.lastValidation.violations || []).every(issue =>
+        String(issue).includes('نقص المراقب الأول') ||
+        String(issue).includes('يجب أن يكون المراقب الوحيد')
+      );
+    const newlyRequiredSeatsAreMissing = state.lastValidation?.complete !== true || pendingSeatOnlyViolations;
     state.distributionDirty = wasDistributionDirty || newlyRequiredSeatsAreMissing;
     state.dirtyReason = wasDistributionDirty
       ? previousDirtyReason
       : newlyRequiredSeatsAreMissing
         ? 'تغير عدد المراقبين وأصبحت هناك مقاعد جديدة تحتاج إلى استكمال التوزيع.'
         : '';
-    if (!state.lastValidation?.ok) {
+    if (!state.lastValidation?.ok && !pendingSeatOnlyViolations) {
       restoreDutyEditSnapshot(snapshot);
       renderAll();
       setStatus('رُفض إعداد المقاعد لأن الجدول الناتج لا يجتاز التحقق.', 'bad');
@@ -738,7 +756,7 @@
       ))];
       const countValue = counts.length === 1 ? String(counts[0]) : 'mixed';
       const nationalities = [...new Set(dates.map(date =>
-        state.monitorNationalityByStageDate?.[getMonitorSeatPolicyKey(stage.id, date)] || ''
+        getRequiredMonitorNationality({ stageId: stage.id, date })
       ))];
       const nationalityValue = nationalities.length === 1 ? nationalities[0] : 'mixed';
       const nationalityCounts = {
@@ -766,7 +784,8 @@
         '<option value="2"' + (countValue === '2' ? ' selected' : '') + '>مراقبان</option>' +
         '<option value="1"' + (countValue === '1' ? ' selected' : '') + '>مراقب واحد</option></select></label>' +
         '<label data-pre-nationality-wrap="' + esc(stage.id) + '"' + (countValue === '1' ? '' : ' class="hidden"') + '><span>جنسية المراقب الوحيد</span><select data-pre-nationality="true"' + (disabled ? ' disabled' : '') + '>' +
-        '<option value=""' + (nationalityValue === '' ? ' selected' : '') + '>دون تقييد جنسية</option>' +
+        '<option value=""' + (nationalityValue === '' ? ' selected' : '') +
+          (stage.id === 'grade9' && countValue === '1' ? ' disabled' : '') + '>دون تقييد جنسية</option>' +
         '<option value="mixed"' + (nationalityValue === 'mixed' ? ' selected' : '') + ' disabled>إعدادات الأيام مختلفة</option>' +
         '<option value="عماني"' + (nationalityValue === 'عماني' ? ' selected' : '') +
           (nationalityCounts['عماني'] ? '' : ' disabled') + '>عماني (' + nationalityCounts['عماني'] + ')</option>' +
@@ -794,7 +813,9 @@
       showToast('حدد عدد المراقبين ونطاق التطبيق أولاً.', 'warning');
       return false;
     }
-    const nationality = count === 1 ? String(card.querySelector('[data-pre-nationality]')?.value || '') : '';
+    const selectedNationality = count === 1 ? String(card.querySelector('[data-pre-nationality]')?.value || '') : '';
+    const nationality = count === 1 && String(stageId) === 'grade9' && !selectedNationality
+      ? 'عماني' : selectedNationality;
     if (count === 1 && nationality === 'mixed') {
       showToast('حدد جنسية واحدة أو اختر دون تقييد جنسية.', 'warning');
       return false;
@@ -1636,7 +1657,13 @@
       const scope = event.target.closest('select[data-pre-scope]');
       if (scope) card.querySelector('[data-pre-days]')?.classList.toggle('hidden', scope.value !== 'some');
       const count = event.target.closest('select[data-pre-count]');
-      if (count) card.querySelector('[data-pre-nationality-wrap]')?.classList.toggle('hidden', count.value !== '1');
+      if (count) {
+        card.querySelector('[data-pre-nationality-wrap]')?.classList.toggle('hidden', count.value !== '1');
+        const nationality = card.querySelector('[data-pre-nationality]');
+        if (count.value === '1' && card.dataset.preStage === 'grade9' && nationality && !nationality.value) {
+          nationality.value = 'عماني';
+        }
+      }
     });
     root()?.addEventListener('click', event => {
       const globalOrphanRemove = event.target.closest('#edm-floor-monitor-orphans-global [data-edm-floor-monitor-remove]');
