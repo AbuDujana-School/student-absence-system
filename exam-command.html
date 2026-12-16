@@ -1793,7 +1793,31 @@
     // second combinatorial search or blocks the UI with pairwise optimization.
     function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats) {
       const core = Array.isArray(coreCommittees) ? coreCommittees : [];
-      const teachers = Array.isArray(roster) ? roster : [];
+      const rosterById = new Map();
+      (Array.isArray(roster) ? roster : []).forEach(sourceTeacher => {
+        const id = String(sourceTeacher?.id || '').trim();
+        if (!id) return;
+        const current = rosterById.get(id);
+        if (!current) {
+          rosterById.set(id, { ...sourceTeacher, id });
+          return;
+        }
+        current.excludedDates = [...new Set([
+          ...(Array.isArray(current.excludedDates) ? current.excludedDates : []),
+          ...(Array.isArray(sourceTeacher.excludedDates) ? sourceTeacher.excludedDates : [])
+        ])];
+        if (current.nat && sourceTeacher.nat && current.nat !== sourceTeacher.nat) {
+          current.nat = 'غير محدد';
+          current.nationalityNeedsReview = true;
+        }
+        if (String(current.subject || '') !== String(sourceTeacher.subject || '') ||
+            String(current.directoryGroup || '') !== String(sourceTeacher.directoryGroup || '')) {
+          current.subject = 'غير محدد (يلزم تحديد التخصص)';
+          current.directoryGroup = 'unclassified';
+          current.classificationNeedsReview = true;
+        }
+      });
+      const teachers = [...rosterById.values()];
       const stats = new Map((Array.isArray(coreTeacherStats) ? coreTeacherStats : [])
         .map(item => [String(item.id), item]));
       const hours = new Map(teachers.map(teacher => [
