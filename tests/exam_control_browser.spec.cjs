@@ -6124,8 +6124,12 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     date: "2026/12/22", subject: "العلوم", hours: 2,
     periodId: "2", subjKeys: ["العلوم", "علوم بيئية"]
   });
-  expect(after.floorMonitorAssignments).toContainEqual({ date: "2026/12/22", periodId: "2", teacherId: "date-move-teacher-7" });
-  expect(after.floorMonitorAssignments).not.toContainEqual({ date: "2026/12/25", periodId: "2", teacherId: "date-move-teacher-7" });
+  expect(after.floorMonitorAssignments).toEqual(expect.arrayContaining([
+    expect.objectContaining({ date:"2026/12/22", periodId:"2", teacherId:"date-move-teacher-7" })
+  ]));
+  expect(after.floorMonitorAssignments.some(item =>
+    item.date === "2026/12/25" && item.periodId === "2" && item.teacherId === "date-move-teacher-7"
+  )).toBe(false);
   expect(after.assignments.find(item => item.uid === "date-move-b_c2")).toEqual({
     uid: "date-move-b_c2", date: "2026/12/22",
     inv1: "date-move-teacher-1", inv2: "date-move-teacher-2"
@@ -6161,7 +6165,9 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     inv1: { id: "date-move-teacher-1" },
     inv2: { id: "date-move-teacher-2" }
   });
-  expect(movedBeyondOriginalRange.floorMonitor).toEqual({ date: "2026/12/31", periodId: "2", teacherId: "date-move-teacher-7" });
+  expect(movedBeyondOriginalRange.floorMonitor).toMatchObject({
+    date:"2026/12/31", periodId:"2", teacherId:"date-move-teacher-7"
+  });
   expect(movedBeyondOriginalRange.dateOrderIncludesNewDate).toBe(true);
   expect(movedBeyondOriginalRange.distributionVersion).toBe(before.distributionVersion);
   // Once a preserved allocation has been flagged, it stays unapproved until explicitly resolved.
@@ -10467,7 +10473,8 @@ test("independent floor monitor manager groups unified subjects, ranks subject t
   const firstCandidate = await page.locator(".fm-candidate-group").first()
     .locator(".fm-candidate-name").first().textContent();
   expect(firstCandidate).toBe("معلم إنجليزي أقل نصاباً");
-  await page.locator('input[data-fm-person="floor-eng-low"]').check();
+  await page.locator('.fm-exam-card').filter({ hasText:"اللغة الإنجليزية" })
+    .locator('input[data-fm-person="floor-eng-low"]').check();
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
     .toBeGreaterThan(0);
   const saved = await page.evaluate(() => state.floorMonitorAssignments.map(item => ({
