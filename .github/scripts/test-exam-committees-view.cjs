@@ -402,8 +402,14 @@ assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes("const grade12ReleasePlan = grade12Source.length") &&
   html.includes("? ConstraintValidator.buildReleaseMap(") &&
   html.includes("grade12ReleasePlan.releaseMap || releaseMap") &&
-  html.includes("await persistDutyEditAtomically(snapshot)"),
-  'Grade 12 must prioritize the highest eligible core workload, replace a real comparable seat, choose the least-burdensome eligible backfill, preserve protected seats and validate the combined schedule before atomic save');
+  html.includes("await persistDutyEditAtomically(snapshot)") &&
+  html.includes("combinedTeacherStats: grade12Plan.diagnostics.combinedTeacherStats || []") &&
+  html.includes("swapDetails") &&
+  distributionManager.includes("proposal?.combinedTeacherStats") &&
+  distributionManager.includes("replacementFinalHours") &&
+  distributionManager.includes("النصاب النهائي") &&
+  !distributionManager.includes("المستوى المستهدف"),
+  'Grade 12 must prioritize the highest eligible core workload, replace a real comparable seat, choose the least-burdensome eligible backfill, display combined 9–12 hours and validate before atomic save');
 assert.ok(html.includes("function getMonitorReplacementEligibilityIssues(teacher, committee, releasedUid = null, partner = null)") &&
   html.includes("if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade))") &&
   html.includes("if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date))") &&
