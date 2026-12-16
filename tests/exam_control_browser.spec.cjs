@@ -2473,7 +2473,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     })
   ));
   expect(stageCardAccents.grade9.stripe).toContain("rgb(29, 78, 216)");
-  expect(stageCardAccents.grade10.stripe).toContain("rgb(5, 150, 105)");
+  expect(stageCardAccents.grade10.stripe).toContain("rgb(4, 120, 87)");
   expect(stageCardAccents.grade11.stripe).toContain("rgb(180, 83, 9)");
   expect(stageCardAccents.grade9.badgeColor).toBe("rgb(30, 64, 175)");
   expect(stageCardAccents.grade10.badgeColor).toBe("rgb(4, 120, 87)");
@@ -4018,7 +4018,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("if (gapA !== gapB) return gapB - gapA;");
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
   expect(code).toContain("const usedTeacherDates = new Set();");
-  expect(code).toContain("!assignedIds.has(String(t.id))");
+  expect(allocation).toContain("!hasSameDay(teacherMap[teacher.id], c)");
   expect(code).toContain("group.stageIds.find(id => teacherServesReleaseStage(t,id))");
   expect(allocation).not.toContain("standby");
   expect(code).not.toContain("standbyPlan");
@@ -6265,7 +6265,8 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
   await page.locator("#btn-schedule-save").click();
 
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 }).toBeGreaterThan(0);
-  await expect(page.locator("#schedule-save-status")).toContainText("تم نقل الاختبار ومراقبيه معاً دون إعادة التوزيع الآلي.");
+  await expect(page.locator("#schedule-save-status")).toHaveAttribute("data-assignment-conflict", "true");
+  await expect(page.locator("#schedule-save-status")).toContainText("يلزم حل التعارض يدوياً");
   const after = await page.evaluate(() => ({
     schedule: state.examSchedule.map(item => ({
       id: item.id, date: item.date, subject: item.subject, hours: item.hours,
@@ -9947,6 +9948,7 @@ test("bulk monitoring exceptions affect only selected teachers and preserve thei
   await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
+  await page.locator("#nav-teachers").click();
   const teacherRows = page.locator("#tbody-manage-teachers [data-sel-teacher]");
   await expect(teacherRows).toHaveCount(10);
   const selectedIds = await teacherRows.evaluateAll(inputs => inputs.slice(0, 2).map(input => input.dataset.selTeacher));
