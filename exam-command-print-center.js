@@ -144,7 +144,7 @@
     var result = Array.from(people.values());
     if (coreOnly && typeof getCoreDistributionTeacherRoster === 'function') {
       var allowed = new Set(getCoreDistributionTeacherRoster(result.map(function (x) { return x.source; }))
-        .map(function (x) { return val(x.id) || 'name:' + val(x.name).replace(/\\s+/g,' '); }));
+        .map(function (x) { return val(x.id) || 'name:' + val(x.name).replace(/\s+/g,' '); }));
       result = result.filter(function (x) { return allowed.has(x.id || 'name:' + x.name); });
     }
     return result;
@@ -173,7 +173,7 @@
         return typeof item === 'string' ? item : val(item && (item.name || item.label || item.title));
       }).filter(Boolean).join('، ');
       else if (value && typeof value === 'object') value = val(value.name || value.label || value.title || value.value);
-      value = val(value).replace(/\\s+/g,' ');
+      value = val(value).replace(/\s+/g,' ');
       if (value && !/^(غير محدد|غير محدد \\(يراقب الكل\\))$/.test(value)) return value;
     }
     return 'التخصص غير مسجل';
@@ -233,6 +233,12 @@
     // The saved per-section setting is authoritative when a shared exam has distinct tracks.
     if (setting && setting.status === 'single' && val(setting.subject)) return val(setting.subject);
     return subject;
+  }
+
+  function floorPrintSubjectKey(value) {
+    return val(value).normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0,120);
   }
 
   function timetableModel(dateFilter) {
@@ -412,7 +418,7 @@
       });
     });
     function matrixTeacherGroup(teacher) {
-      var subject = teacherSpecialty(teacher).replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim();
+      var subject = teacherSpecialty(teacher).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/\s+/g,' ').trim();
       if (/اللغة العربية|عربي/.test(subject)) return 0;
       if (/اللغة الإنجليزية|انجليزي|إنجليزي/.test(subject)) return 1;
       if (/الدراسات الاجتماعية|التاريخ|الجغرافيا الاقتصادية|هذا وطني|الحضارة الإسلامية/.test(subject)) return 2;
@@ -542,7 +548,8 @@
       .forEach(function (item) {
         var periodId = val(item.periodId);
         var periodRecords = scheduledOnDate.filter(function (record) {
-          return val(record.periodId) === periodId;
+          return val(record.periodId) === periodId &&
+            (!item.subjectKey || floorPrintSubjectKey(preciseSubject(record)) === floorPrintSubjectKey(item.subjectKey));
         });
         var hasCore = periodRecords.some(function (record) {
           return ['grade9','grade10','grade11'].includes(record.stageId);
@@ -554,20 +561,28 @@
           ? { id:'manual-floor:' + String(item.displayName).trim().toLocaleLowerCase('ar'), name:String(item.displayName).trim() }
           : maps.byId.get(String(item.teacherId || ''));
         if (!person) return;
-        if (!floorGroups.has(periodId)) {
+        if (!periodRecords.length) return;
+        var subjectKey = floorPrintSubjectKey(item.subjectKey || '');
+        var groupKey = periodId + (subjectKey ? '|' + subjectKey : '');
+        if (!floorGroups.has(groupKey)) {
           var firstPeriodRecord = periodRecords[0];
           var periodLabelValue = firstPeriodRecord && typeof getExamPeriodLabel === 'function'
             ? val(getExamPeriodLabel(firstPeriodRecord)) : '';
-          floorGroups.set(periodId, { label: periodLabelValue || ('الفترة ' + periodId), names: [] });
+          var subjectLabel = subjectKey ? preciseSubject(firstPeriodRecord) : '';
+          floorGroups.set(groupKey, {
+            periodId:periodId,
+            label:(periodLabelValue || ('الفترة ' + periodId)) + (subjectLabel ? ' — ' + subjectLabel : ''),
+            names: []
+          });
         }
-        var group = floorGroups.get(periodId);
+        var group = floorGroups.get(groupKey);
         if (!group.names.some(function (entry) { return entry.id === String(person.id); })) {
           group.names.push({ id: String(person.id), name: person.name });
         }
       });
-    floorGroups.forEach(function (group, periodId) {
+    floorGroups.forEach(function (group) {
       group.names.forEach(function (person) {
-        floorMonitors.push({ name: person.name, periodId: periodId, periodLabel: group.label });
+        floorMonitors.push({ name: person.name, periodId: group.periodId, periodLabel: group.label });
       });
     });
 
