@@ -376,7 +376,8 @@
         });
         var period = periodNumber(Object.assign({},periodRecord,{periodId:getExamPeriodId(periodRecord)}));
         var hasTwoPeriods = doublePeriodStageDates.has(committee.date+'|'+committee.stageId);
-        var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x';
+        var periodAwareStage = committee.stageId === 'grade11' || committee.stageId === 'grade12';
+        var periodMark = periodAwareStage && hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x';
         if (committee.stageId === 'grade9') duty.grade9 = true;
         if (committee.stageId === 'grade10') duty.grade10 = true;
         if (committee.stageId === 'grade11') duty.grade11.add(periodMark);
