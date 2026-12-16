@@ -1126,8 +1126,14 @@
           ? 'period-badge period-second'
           : item.periodNumber === 1 ? 'period-badge period-first' : 'period-badge';
         var committees = committeeRangeLabel(item.committees);
-        var time = item.start && item.end
-          ? '<bdi dir="ltr">' + esc(item.start) + ' - ' + esc(item.end) + '</bdi>'
+        var startTime = item.start, endTime = item.end;
+        var startMinutes = timeMinutes(startTime), endMinutes = timeMinutes(endTime);
+        // Display chronological order even if a legacy schedule record stored the bounds reversed.
+        if (startMinutes !== null && endMinutes !== null && startMinutes > endMinutes) {
+          var swapTime = startTime; startTime = endTime; endTime = swapTime;
+        }
+        var time = startTime && endTime
+          ? '<bdi dir="ltr">' + esc(startTime) + ' - ' + esc(endTime) + '</bdi>'
           : 'غير مسجل';
         return '<tr>' + (index === 0
           ? '<td class="summary-date" rowspan="' + groups.length + '"><strong>' + esc(item.day) +
