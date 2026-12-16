@@ -2811,7 +2811,12 @@
       });
 
       recomputeDerivedState();
-      state.distributionDirty = previousDirty;
+      // A date-only move must preserve assignments, but it must never leave an
+      // invalid allocation marked ready for approval or printing. Keep the
+      // prior dirty state and raise it when the moved duties now violate a rule.
+      const movedAssignmentsNeedReview = state.lastValidation?.ok !== true ||
+        (Array.isArray(state.lastValidation?.requiresReview) && state.lastValidation.requiresReview.length > 0);
+      state.distributionDirty = previousDirty || movedAssignmentsNeedReview;
       state.lockedCommittees = previousLocks;
       logAudit('تغيير تاريخ اختبار', 'تم نقل موعد الاختبار مع إبقاء معرفات اللجان ومراقبيها وإعدادات الشعب دون إعادة توزيع آلي.');
       if (!StorageManager.save()) return false;
