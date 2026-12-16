@@ -503,9 +503,10 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   return 'subject:' + normalized;
 }
 
-// Correction-release matching has its own subject-family keys. It must not
-// reuse invigilation exclusions: environmental science belongs to the biology
-// correction-release group even though invigilators from science cannot monitor it.
+// Correction-release matching has its own subject-family keys and must not
+// inherit invigilation eligibility rules. Environmental science shares the
+// biology release family while retaining its own subject-specific release date.
+// This grouping does not restrict science teachers from invigilating science exams.
 function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
