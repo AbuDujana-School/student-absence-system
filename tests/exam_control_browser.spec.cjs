@@ -11365,15 +11365,56 @@ test("correction-release decisions remain independent by subject and stage with 
         !ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap))
     );
     const teacherCountsAreSubjectSpecific = rows.every(row => row.teacherCount === 1);
+
+    // A combined science paper keeps the shared science release key so each
+    // named science group remains represented and blocked on its approved day.
+    const combinedSubject = "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)";
+    const combinedRecord = {
+      uid: "combined-science-release",
+      examId: "combined-science-release",
+      stageId: "grade9",
+      grade: "تاسع",
+      date: "2033/06/05",
+      day: "الأحد",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: combinedSubject,
+      subjKeys: [combinedSubject]
+    };
+    const combinedInitial = ConstraintValidator.buildReleaseMap([combinedRecord], teachers);
+    const combinedRows = combinedInitial.scheduleRows;
+    const combinedTeacherCounts = {
+      physics: combinedRows.find(row => row.groupId === "science-physics")?.teacherCount,
+      chemistry: combinedRows.find(row => row.groupId === "science-chemistry")?.teacherCount,
+      biology: combinedRows.find(row => row.groupId === "science-biology")?.teacherCount
+    };
+    const combinedDate = "2033/06/13";
+    state.gradingReleaseDecisions = Object.fromEntries(combinedRows.map(row =>
+      [row.key, { status: "release", date: combinedDate }]
+    ));
+    const combinedPlan = ConstraintValidator.buildReleaseMap([combinedRecord], teachers);
+    const combinedTeachersShareApprovedDate = teachers.every(teacher =>
+      ConstraintValidator.isGradingReleaseDay(teacher, combinedDate, combinedPlan.releaseMap)
+    );
+    const combinedPaperKeepsAllScienceGroups =
+      combinedTeacherCounts.physics === 1 &&
+      combinedTeacherCounts.chemistry === 1 &&
+      combinedTeacherCounts.biology === 2;
+
     return {
       allRowsFound: rows.every(Boolean),
       eachDecisionIsIndependent,
       eachTeacherBlockedOnlyOnTheirApprovedDate,
-      teacherCountsAreSubjectSpecific
+      teacherCountsAreSubjectSpecific,
+      combinedPaperKeepsAllScienceGroups,
+      combinedTeachersShareApprovedDate
     };
   });
   expect(result.allRowsFound).toBe(true);
   expect(result.eachDecisionIsIndependent).toBe(true);
   expect(result.eachTeacherBlockedOnlyOnTheirApprovedDate).toBe(true);
   expect(result.teacherCountsAreSubjectSpecific).toBe(true);
+  expect(result.combinedPaperKeepsAllScienceGroups).toBe(true);
+  expect(result.combinedTeachersShareApprovedDate).toBe(true);
 });
