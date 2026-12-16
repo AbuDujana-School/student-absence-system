@@ -45,20 +45,38 @@
     const assignments = context.assignments || [];
     const disabled = !context.editable;
     target.innerHTML = [...groups.values()].map(group => {
-      const selected = assignments.filter(item =>
+      const selectedRecords = assignments.filter(item =>
         item.date === group.date && String(item.periodId) === group.periodId &&
         String(item.subjectKey || '') === group.subjectKey
-      ).map(item => String(item.teacherId));
+      );
+      const selected = selectedRecords.map(item => String(item.teacherId));
+      const selectedPeople = selectedRecords.map(item => context.teachers.find(person =>
+        person.id === String(item.teacherId)
+      ) || {
+        id:String(item.teacherId), name:String(item.displayName || 'معلم محفوظ سابقاً — راجع الدليل'),
+        hours:'—', subjectKey:'', missing:true
+      });
       const lists = service.getCandidates(group.date, group.periodId, group.subjectKey);
-      const draw = (items, heading, selectedIds) => '<section class="fm-candidate-group"><h4>' +
-        esc(heading) + '</h4>' + (items.length ? items.map(person => {
-          const checked = selectedIds.includes(person.id);
-          return '<label class="fm-candidate"><input type="checkbox" data-fm-person="' +
-            esc(person.id) + '" data-fm-group="' + esc(keyOf(group.date,group.periodId,group.subjectKey)) +
-            '"' + (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
-            '<span class="fm-candidate-name">' + esc(person.name) + '</span>' +
-            '<span class="fm-candidate-hours">' + esc(person.hours) + ' ساعة مراقبة</span></label>';
-        }).join('') : '<p class="fm-no-candidates">لا يوجد مرشح متاح في هذه القائمة.</p>') + '</section>';
+      const isSubjectTeacher = person => person.subjectKey === group.subjectKey ||
+        (person.subjectKey && group.subjectKey &&
+          (person.subjectKey.includes(group.subjectKey) || group.subjectKey.includes(person.subjectKey)));
+      const draw = (items, heading, selectedIds, subjectGroup) => {
+        const visible = items.slice();
+        selectedPeople.filter(person => !visible.some(item => item.id === person.id) &&
+          isSubjectTeacher(person) === subjectGroup).forEach(person => visible.push({ ...person, unavailableSaved:true }));
+        return '<section class="fm-candidate-group"><h4>' + esc(heading) + '</h4>' +
+          (visible.length ? visible.map(person => {
+            const checked = selectedIds.includes(person.id);
+            return '<label class="fm-candidate' + (person.unavailableSaved ? ' fm-saved-unavailable' : '') + '">' +
+              '<input type="checkbox" data-fm-person="' + esc(person.id) + '" data-fm-group="' +
+              esc(keyOf(group.date,group.periodId,group.subjectKey)) + '"' +
+              (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
+              '<span class="fm-candidate-name">' + esc(person.name) +
+              (person.unavailableSaved ? '<small>تكليف محفوظ سابقاً — لم يعد ضمن المرشحين المتاحين</small>' : '') +
+              '</span><span class="fm-candidate-hours">' + esc(person.hours) +
+              (person.hours === '—' ? '' : ' ساعة مراقبة') + '</span></label>';
+          }).join('') : '<p class="fm-no-candidates">لا يوجد مرشح متاح في هذه القائمة.</p>') + '</section>';
+      };
       const stages = [...group.grades].join('، ');
       return '<article class="fm-exam-card" data-fm-card="' +
         esc(keyOf(group.date,group.periodId,group.subjectKey)) + '">' +
@@ -66,9 +84,9 @@
         esc(group.day ? group.day + ' • ' : '') + esc(group.date) + ' • ' +
         esc(group.periodLabel) + '</small></div><span>' + esc(stages) + '</span></header>' +
         '<p class="fm-selection-count">' + selected.length + ' مراقب دور مختار</p>' +
-        draw(lists.subject, 'معلمو المادة — مرتّبون من الأقل إلى الأعلى في ساعات المراقبة', selected) +
+        draw(lists.subject, 'معلمو المادة — مرتّبون من الأقل إلى الأعلى في ساعات المراقبة', selected, true) +
         '<div class="fm-separator"><span>مرشحون من بقية مواد المدرسة</span></div>' +
-        draw(lists.other, 'بقية المعلمين المتاحين — الأقل نصاباً أولاً', selected) +
+        draw(lists.other, 'بقية المعلمين المتاحين — الأقل نصاباً أولاً', selected, false) +
         '<p class="fm-card-note">يُستبعد من الترشيح من لديه تصحيح أو عذر أو مراقبة لجنة أو تكليف مراقب دور آخر في اليوم نفسه.</p>' +
         '</article>';
     }).join('');
@@ -123,6 +141,7 @@
     .fm-candidate{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;background:#1e334b;margin:5px 0;cursor:pointer}
     .fm-candidate input{width:17px;height:17px;accent-color:#10b981}.fm-candidate-name{font-weight:700;flex:1}
     .fm-candidate-hours{font-size:12px;color:#fcd34d;white-space:nowrap}
+    .fm-candidate small{display:block;color:#fbbf24;font-size:11px;margin-top:3px}.fm-saved-unavailable{border:1px dashed #f59e0b;background:#3b2d1a}
     .fm-separator{display:flex;align-items:center;gap:10px;color:#fbbf24;font-size:12px;font-weight:800;margin:14px 0}
     .fm-separator:before,.fm-separator:after{content:"";height:1px;background:#64748b;flex:1}
     .fm-card-note,.fm-no-candidates,.fm-empty,.fm-readonly{padding:9px;background:#0f2034;border-radius:9px;margin-top:10px}
