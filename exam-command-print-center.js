@@ -1254,7 +1254,7 @@
     dates.forEach(function(date) {
       // x1/x2 are meaningful only when the saved timetable explicitly marks
       // both Grade-11 periods for the same date.
-      if (!hasTwoExplicitGrade11Periods(date,source)) return;
+      if (!hasTwoExplicitStagePeriods(date,'grade11',source)) return;
       source.forEach(function(record) {
         if (!record || record.date !== date || record.stageId !== 'grade11') return;
         var saved = assignments.get(record.uid);
