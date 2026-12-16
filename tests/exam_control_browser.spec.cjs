@@ -493,11 +493,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const initialReleaseRows = ExamOfficialPrintCenter.releaseModel();
     const releaseArabic = initialReleaseRows.find(row => row.stageId === "grade9" && row.subject === "اللغة العربية");
     const releaseMath = initialReleaseRows.find(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject));
-    if (!releaseArabic || !releaseMath) throw new Error("Correction release rows were not built from the current schedule");
+    const releaseInvalid = initialReleaseRows.find(row => row.stageId === "grade10" && row.status === "pending");
+    if (!releaseArabic || !releaseMath || !releaseInvalid) throw new Error("Correction release rows were not built from the current schedule");
     state.gradingReleaseDecisions = {
       ...(state.gradingReleaseDecisions || {}),
       [releaseArabic.key]: { status: "release", date: "2026/12/23" },
-      [releaseMath.key]: { status: "none" }
+      [releaseMath.key]: { status: "none" },
+      [releaseInvalid.key]: { status: "release", date: "2026/99/99" }
     };
     const releaseRows = ExamOfficialPrintCenter.releaseModel();
     const releaseHtml = ExamOfficialPrintCenter.releaseHtml();
@@ -583,6 +585,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         releaseRows.some(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject) && row.status === "none"),
       releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ المواد للتصحيح"),
       releaseHtmlShowsNoRelease: releaseHtml.includes("لا تفريغ"),
+      releaseHtmlShowsInvalidDate: releaseRows.some(row => row.key === releaseInvalid.key && row.status === "invalid") &&
+        releaseHtml.includes("تاريخ التفريغ المحدد غير صالح"),
       printDocuments
     };
   });
@@ -678,6 +682,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.releaseRowsAreIndependent).toBe(true);
   expect(result.releaseHtmlShowsChosenDate).toBe(true);
   expect(result.releaseHtmlShowsNoRelease).toBe(true);
+  expect(result.releaseHtmlShowsInvalidDate).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
