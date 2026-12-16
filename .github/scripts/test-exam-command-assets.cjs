@@ -45,20 +45,20 @@ assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
 const stylesheetHref = './exam-command.css?v=20261216-floor-monitor-manual-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261216-release-department-map-3';
-const viewerScriptHref = './exam-command-viewer.js?v=20261214-stage-id-normalization-1';
-const reportsScriptHref = './exam-command-reports.js?v=20261215-floor-monitor-2';
+const rulesScriptHref = './exam-command-rules.js?v=20261216-committee-overrides-1';
+const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
+const reportsScriptHref = './exam-command-reports.js?v=20261216-committee-overrides-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261216-fairness-yield-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
-const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-approved-grade-palette-1';
-const resultsViewScriptHref = './exam-command-results-view.js?v=20261215-floor-monitor-1';
+const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-overrides-1';
+const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261216-stage-scope-hours-2';
-const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261215-grade12-single-duty-1';
+const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261216-committee-overrides-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-floor-monitor-release-click-4';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-four-grade-duty-matrix-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-grade9-omani-default-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261216-committee-overrides-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -80,6 +80,13 @@ assert.equal(seatPolicySandbox.getRequiredMonitorCount({ stageId: 'grade9', date
   'Grade 9 must allocate one seat by default when no per-date override is saved');
 assert.equal(seatPolicySandbox.getRequiredMonitorCount({ stageId: 'grade10', date: '2026/12/24' }), 2,
   'Grade 10 must retain the two-seat default');
+const nationalityPolicySource = rules.match(/function getRequiredMonitorNationality\\(committee\\) \\{[\\s\\S]*?\\n\\}/);
+assert.ok(nationalityPolicySource, 'The shared one-monitor nationality policy must remain available');
+vm.runInNewContext(nationalityPolicySource[0] + '\\nthis.getRequiredMonitorNationality = getRequiredMonitorNationality;', seatPolicySandbox);
+assert.equal(seatPolicySandbox.getRequiredMonitorNationality({ stageId: 'grade9', date: '2026/12/24' }), 'عماني',
+  'Grade 9 must default its single monitor to Omani');
+assert.equal(seatPolicySandbox.getRequiredMonitorNationality({ stageId: 'grade10', date: '2026/12/24' }), '',
+  'Other stages must not inherit Grade 9 nationality defaults');
 seatPolicySandbox.state.monitorCountByStageDate['grade9|2026/12/24'] = 2;
 assert.equal(seatPolicySandbox.getRequiredMonitorCount({ stageId: 'grade9', date: '2026/12/24' }), 2,
   'An explicit per-date two-monitor override must remain supported');
@@ -615,9 +622,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v251['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v252['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v142['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v143['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -860,7 +867,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v251['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v252['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
