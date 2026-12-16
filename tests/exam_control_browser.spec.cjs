@@ -387,7 +387,8 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
   await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
-  await expect(page.locator("[data-official-grade12-print]")).toHaveCount(0);
+  await expect(page.locator("[data-official-grade12-print]")).toHaveCount(1);
+  await expect(page.locator("[data-official-grade12-print]")).toContainText("طباعة تقرير الصف الثاني عشر");
   await expect(page.locator('[data-official-print-kind="release"]').locator("xpath=../..")).toContainText("كشف تفريغ المواد للتصحيح");
   await expect(page.locator('[data-official-print-kind="hours"]').locator("xpath=../..")).toContainText("كشف رصد ساعات المراقبة الفعلية للمعلمين");
   await expect(page.locator('[data-official-print-kind="summary"]').locator("xpath=../..")).toContainText("ملخص جدول الاختبارات واللجان");
@@ -2820,9 +2821,10 @@ test("legacy general reports and separate Grade 12 print action are absent while
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
   await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
-  for (const kind of ["timetable", "matrix", "signature", "hours", "summary"]) {
+  for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
     await expect(page.locator(`[data-official-print-kind="${kind}"]`)).toBeVisible();
   }
+  await expect(page.locator("[data-official-grade12-print]")).toHaveCount(1);
   expect(await page.evaluate(() => typeof window.ExamGeneralReports)).toBe("undefined");
 });
 
