@@ -522,17 +522,30 @@
       return true;
     }
     state.monitorCountByStageDate = { ...(state.monitorCountByStageDate || {}), [key]: Number(count) };
+    if (Number(count) === 1 && String(stageId) === 'grade9') {
+      state.monitorNationalityByStageDate = { ...(state.monitorNationalityByStageDate || {}) };
+      const savedNationality = state.monitorNationalityByStageDate[key];
+      if (savedNationality !== 'عماني' && savedNationality !== 'وافد') {
+        state.monitorNationalityByStageDate[key] = 'عماني';
+      }
+    }
+    const requiredNationality = Number(count) === 1
+      ? getRequiredMonitorNationality({ stageId, date }) : '';
     const affected = (state.assignments || []).filter(item =>
       String(item.stageId || item.grade || '') === String(stageId) && dayKey(item.date) === dayKey(date)
     );
     const released = [];
     if (Number(count) === 1) {
       affected.forEach(item => {
-        if (!item.inv1 && item.inv2) {
-          item.inv1 = { ...item.inv2 };
-        } else if (item.inv2) {
-          released.push(item.inv2.name || item.inv2.id || 'مراقب غير معروف');
-        }
+        const existingMonitors = [item.inv1, item.inv2].filter(Boolean);
+        const retained = requiredNationality
+          ? existingMonitors.find(monitor => monitor.externalManual !== true &&
+              monitor.nat === requiredNationality && monitor.nationalityNeedsReview !== true) || null
+          : (item.inv1 || item.inv2 || null);
+        existingMonitors.filter(monitor => monitor !== retained).forEach(monitor =>
+          released.push(monitor.name || monitor.id || 'مراقب غير معروف')
+        );
+        item.inv1 = retained ? { ...retained } : null;
         item.inv2 = null;
         const previousLock = state.lockedCommittees?.[item.uid] || {};
         // A policy edit must never promote an automatic assignment into a
