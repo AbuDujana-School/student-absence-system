@@ -1120,14 +1120,14 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
-assert.ok(dayMatrixHtml.includes('class="day-group"') &&
+assert.ok(dayMatrixHtml.includes('class="day-head day-group"') &&
   dayMatrixHtml.includes('colspan="5"') &&
   dayMatrixHtml.includes('class="stage-subhead">9</th>') &&
   dayMatrixHtml.includes('class="stage-subhead">12</th>') &&
   dayMatrixHtml.includes('لجنة 3') && dayMatrixHtml.includes('لجنة 4') &&
   dayMatrixHtml.includes('x<sub>1</sub>') && dayMatrixHtml.includes('x<sub>2</sub>') &&
   dayMatrixHtml.includes('مراقب الدور') && dayMatrixHtml.includes('om-assigned-cell') &&
-  (dayMatrixHtml.match(/class="day-group"/g) || []).length === 1 &&
+  (dayMatrixHtml.match(/class="day-head day-group"/g) || []).length === 1 &&
   !dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('<th class="stage-subhead">احتياط</th>'),
   'The all-grade daily matrix must group the four grade columns plus the saved floor-monitor role, show committee numbers and period markers without subject names or retired reserve data');
 assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
