@@ -4084,7 +4084,7 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("(Number(b.hours) || 0) - (Number(a.hours) || 0)");
   expect(code).toContain("const usedTeacherDates = new Set();");
   expect(allocation).toContain("!hasSameDay(teacherMap[teacher.id], c)");
-  expect(code).toContain("if (!teacherServesReleaseStage(teacher, event.stageId)) return false;");
+  expect(rules).toContain("!teacherServesReleaseStage(teacher, row.stageId)");
   expect(allocation).not.toContain("standby");
   expect(code).not.toContain("standbyPlan");
   expect(code).not.toContain("buildStandbyPlan");
