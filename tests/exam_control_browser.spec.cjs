@@ -5376,13 +5376,26 @@ test("locked committees cannot assign the same teacher twice on one day", async 
 });
 
 
-test("locked committee with a removed teacher is not silently reassigned", async ({ page }) => {
+test("fresh distribution replaces a removed teacher in a manually pinned committee", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(false, false, true) });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
-  await expect(page.locator("#toast-container")).toContainText("أحد المراقبين المثبتين غير موجود");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ), { timeout: 10000 }).toBe(true);
+
+  const saved = calls.filter(call =>
+    call.action === "save_state" && call.payload &&
+    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
+  ).at(-1).payload;
+  const repaired = saved.assignments.find(assignment => assignment.uid === "locked-exam-one_c1");
+  expect(repaired).toBeTruthy();
+  expect(repaired.inv1Id).toBe("locked-teacher-1");
+  expect(repaired.inv2Id).toBeTruthy();
+  expect(repaired.inv2Id).not.toBe("teacher-removed-from-roster");
+  expect(saved.lockedCommittees?.["locked-exam-one_c1"]?.inv2Id || null).not.toBe("teacher-removed-from-roster");
 });
 
 function buildGradeElevenTrackStandbyPayload() {
