@@ -13493,6 +13493,57 @@ function renderPermBadges(perms) {
 function buildTeacherPermissions(category) {
   return { category, attendance: true, behavior: true, dashboard: false, studstats: false, behaviorstats: false, students: false, teachers: false, users: false, duty: false, alerts: false, reports: false, sync: false, security: false, studentAffairs: false, schoolwideReserveArchive: false, admin: false };
 }
+
+// New beneficiary creation is server-first. The PIN is never sent in plain text;
+// the existing client-side generation and hashing algorithm remain unchanged.
+async function createBeneficiaryOnServer(name, role, permissions, pinRecord) {
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token || localOnlySession) {
+    throw new Error('إنشاء الحسابات الجديدة يتطلب اتصالاً بالإنترنت وجلسة دخول آمنة. يمكنك مواصلة العمل بالحسابات الموجودة دون اتصال.');
+  }
+  const requestBody = {
+    action: 'admin_create_beneficiary',
+    principal_name: name,
+    principal_role: role,
+    permissions,
+    pin_hash: pinRecord?.hash,
+    pin_salt: pinRecord?.salt
+  };
+  let response;
+  try {
+    response = await appAuthRequest(requestBody, token);
+  } catch (firstError) {
+    // A lost response can happen after the database commits. Retry the exact
+    // same credentials once; a server with the idempotent handler confirms the
+    // original creation, while older deployments are reported as unresolved.
+    const mayHaveCommitted = firstError?.status === 0 || Number(firstError?.status) >= 500;
+    if (!mayHaveCommitted) throw firstError;
+    try {
+      response = await appAuthRequest(requestBody, token);
+    } catch (retryError) {
+      // Once the first request has an ambiguous result, any failed retry
+      // leaves the original transaction outcome unresolved (including 409
+      // from an older server that does not yet recognize idempotent retries).
+      retryError.creationOutcomeUncertain = true;
+      throw retryError;
+    }
+  }
+  const created = response?.result;
+  if (response?.ok !== true || created?.ok !== true ||
+      created.principal_name !== name || created.principal_role !== role) {
+    throw new Error('لم يؤكد الخادم إنشاء الحساب؛ لم يتم اعتماد رمز الدخول.');
+  }
+  return created;
+}
+
+// Persist the confirmed server account into the existing offline snapshot.
+// Do not mark it dirty: the server already created it through the restricted RPC.
+async function persistCreatedBeneficiaryLocally() {
+  const localCacheSaved = saveToLocalStorageSafe();
+  const durableSaved = await persistOfflineState();
+  return localCacheSaved || durableSaved;
+}
+
 async function addNewTeacher() {
   const name = document.getElementById('newTeacherName').value.trim();
   const cat = document.getElementById('newTeacherCategory').value;
@@ -13500,15 +13551,38 @@ async function addNewTeacher() {
   if (!name || !cat) { showToast('أدخل الاسم واختر الفئة.', 'error'); return; }
   if (db.teachers.some(t => t.name === name) || (db.customUsers || []).some(u => u.name === name)) { showToast('الاسم مستخدم.', 'error'); return; }
   try {
-    const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
-    db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' } });
-    dirtySets.teachers.add(name);
-    const success = await saveSystemDataToCloud();
-    renderTeachersList();
-    document.getElementById('newTeacherName').value = ''; document.getElementById('newTeacherCategory').value = ''; document.getElementById('newTeacherDutyDay').value = '';
+    const pin = await generateUniquePin();
+    const rec = await createPinRecord(pin);
+    const permissions = {
+      ...buildTeacherPermissions(cat),
+      dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : ''
+    };
+    await createBeneficiaryOnServer(name, 'teacher', permissions, rec);
+
+    db.teachers.push({
+      name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true,
+      permissions: { ...permissions, mustChangePin: true }
+    });
+    dirtySets.teachers.delete(name);
+    const localSaved = await persistCreatedBeneficiaryLocally();
+
+    // Reveal the server-confirmed PIN before optional list rendering.
     showPinModal(name, pin);
-    showToast(success ? 'تم!' : 'حُفظ محلياً.', success ? 'success' : 'info');
-  } catch(e) { console.error(e); showToast('تعذر التوليد.', 'error'); }
+    renderTeachersList();
+    document.getElementById('newTeacherName').value = '';
+    document.getElementById('newTeacherCategory').value = '';
+    document.getElementById('newTeacherDutyDay').value = '';
+    showToast(localSaved
+      ? 'تم إنشاء المعلم على الخادم وحفظ نسخته المحلية.'
+      : 'تم إنشاء المعلم على الخادم، لكن تعذر تحديث النسخة المحلية على هذا الجهاز.',
+    localSaved ? 'success' : 'info');
+  } catch(e) {
+    console.warn('Teacher account creation failed:', e?.status || 'unknown');
+    showToast(e?.creationOutcomeUncertain
+      ? 'انقطع الاتصال ولم نتمكن من تأكيد نتيجة إنشاء الحساب. لا تعاود إنشاء الاسم الآن؛ تحقق من قائمة المعلمين، وإذا ظهر الاسم فاستخدم إدارة PIN لتعيين رمز جديد.'
+      : (e?.message || 'تعذر إنشاء حساب المعلم. لم يتم عرض رمز الدخول.'),
+    'error');
+  }
 }
 async function bulkAddTeachers(evt) {
   const cat = document.getElementById('bulkTeacherCategory').value;
@@ -13524,25 +13598,90 @@ async function bulkAddTeachers(evt) {
   const skipped = uniq.filter(n => existing.has(n));
   if (newNames.length === 0) { showToast(`كل الأسماء موجودة (${skipped.length}).`, 'info'); return; }
   const btn = evt?.target?.closest('button'); const old = btn?.innerHTML;
-  if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الإنشاء (${newNames.length})...`; }
+  if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الإنشاء الآمن (${newNames.length})...`; }
   const created = [];
+  const failed = [];
+  const uncertain = [];
+  let localSnapshotSaved = true;
   try {
-    for (const name of newNames) {
+    for (let i = 0; i < newNames.length; i++) {
+      const name = newNames[i];
       try {
-        const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
-        db.teachers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true, permissions: { ...buildTeacherPermissions(cat), dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : '' } });
-        dirtySets.teachers.add(name);
+        const pin = await generateUniquePin();
+        const rec = await createPinRecord(pin);
+        const permissions = {
+          ...buildTeacherPermissions(cat),
+          dutyDay: SCHOOL_DAYS.includes(individualDutyDay) ? individualDutyDay : ''
+        };
+        await createBeneficiaryOnServer(name, 'teacher', permissions, rec);
+
+        db.teachers.push({
+          name, pin_hash: rec.hash, pin_salt: rec.salt, mustChangePin: true,
+          permissions: { ...permissions, mustChangePin: true }
+        });
+        dirtySets.teachers.delete(name);
         created.push({ name, pin, category: cat });
-      } catch(pe) { console.warn('PIN fail', name, pe); }
+
+        // Persist after each confirmed account so a long batch cannot lose
+        // the PIN list for accounts already accepted by the server.
+        localSnapshotSaved = await persistCreatedBeneficiaryLocally();
+        if (!localSnapshotSaved) {
+          failed.push(...newNames.slice(i + 1));
+          break;
+        }
+      } catch(error) {
+        if (error?.creationOutcomeUncertain) {
+          failed.push(...newNames.slice(i));
+          uncertain.push(name);
+          break;
+        }
+        if (error?.status === 409) {
+          skipped.push(name);
+          continue;
+        }
+        failed.push(...newNames.slice(i));
+        break;
+      }
     }
-    if (created.length === 0) { showToast('تعذر إنشاء أي حساب.', 'error'); return; }
-    const ok = await saveSystemDataToCloud();
-    renderTeachersList();
-    document.getElementById('bulkTeacherNames').value = ''; document.getElementById('bulkTeacherDutyDay').value = '';
-    showBulkPinModal(created, skipped);
-    showToast(ok ? `تم إنشاء ${created.length}!` : 'حُفظ محلياً.', ok ? 'success' : 'info');
-  } catch(e) { console.error(e); showToast('خطأ.', 'error'); }
-  finally { if (btn) { btn.disabled = false; btn.innerHTML = old; } }
+
+    if (created.length > 0) {
+      // Keep every server-confirmed PIN visible even if refreshing the list fails.
+      showBulkPinModal(created, skipped, failed, uncertain);
+      renderTeachersList();
+      if (failed.length === 0 && localSnapshotSaved) {
+        document.getElementById('bulkTeacherNames').value = '';
+        document.getElementById('bulkTeacherDutyDay').value = '';
+      }
+      if (uncertain.length > 0) {
+        showToast('تعذر تأكيد نتيجة إنشاء الاسم: ' + uncertain.join('، ') +
+          '. لا تعاود إنشاءه الآن؛ تحقق من القائمة، وإذا ظهر الحساب فاستخدم إدارة PIN لتعيين رمز جديد.', 'error');
+      } else if (failed.length > 0) {
+        showToast(localSnapshotSaved
+          ? `تم إنشاء ${created.length} حساب، وتعذر إنشاء ${failed.length}. بقيت الأسماء غير المكتملة في القائمة لإعادة المحاولة.`
+          : `تم إنشاء ${created.length} حساب، لكن تعذر تأمين النسخة المحلية. احفظ رموز الدخول المعروضة قبل إغلاق الصفحة.`,
+        'info');
+      } else if (!localSnapshotSaved) {
+        showToast('تم إنشاء الحسابات على الخادم، لكن تعذر تأمين النسخة المحلية. احفظ رموز الدخول المعروضة قبل إغلاق الصفحة.', 'info');
+      } else {
+        showToast('تم إنشاء جميع الحسابات الجديدة وحفظها محلياً.', 'success');
+      }
+    } else if (failed.length > 0) {
+      showToast(uncertain.length > 0
+        ? 'تعذر تأكيد نتيجة إنشاء بعض الأسماء. لا تعاود إنشاءها الآن؛ تحقق من قائمة الحسابات أولاً.'
+        : 'تعذر إنشاء الحسابات. لم يتم اعتماد أي رمز دخول؛ تحقق من الاتصال والجلسة الآمنة ثم أعد المحاولة.',
+      'error');
+    } else {
+      showToast(`لم يُنشأ حساب جديد؛ الأسماء الموجودة أو المتكررة تم تخطيها (${skipped.length}).`, 'info');
+    }
+  } catch(error) {
+    console.warn('Bulk teacher account creation interrupted:', error?.status || 'unknown');
+    if (created.length > 0) {
+      try { showBulkPinModal(created, skipped, failed, uncertain); } catch (_) {}
+    }
+    showToast(error?.message || 'توقفت عملية إنشاء الحسابات. تحقق من القائمة وحاول مجدداً.', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = old; }
+  }
 }
 function showPinModal(name, pin) {
   const m = document.getElementById('pinDisplayModal');
@@ -13556,7 +13695,7 @@ function showPinModal(name, pin) {
   promoteModalToTop(m);
   m.classList.remove('hidden');
 }
-function showBulkPinModal(created, skipped) {
+function showBulkPinModal(created, skipped, failed = [], uncertain = []) {
   const m = document.getElementById('pinDisplayModal');
   delete m.dataset.pin; delete m.dataset.name;
   m.querySelector('h3').textContent = `تم إنشاء ${created.length} حساب`;
@@ -13565,6 +13704,8 @@ function showBulkPinModal(created, skipped) {
   v.className = 'space-y-2 max-h-64 overflow-y-auto custom-scrollbar';
   v.innerHTML = created.map(c => `<div class="bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-amber-200 flex justify-between items-center gap-2 text-right"><div class="min-w-0 flex-grow"><div class="font-extrabold text-xs text-slate-800 dark:text-slate-100 truncate">${escapeHtml(c.name)}</div><div class="text-[10px] text-slate-500 truncate">${escapeHtml(c.category)}</div></div><div class="font-mono font-black text-lg text-amber-700 dark:text-amber-300 tracking-widest shrink-0">${escapeHtml(c.pin)}</div></div>`).join('');
   if (skipped.length > 0) v.innerHTML += `<div class="mt-3 p-2.5 bg-slate-100 rounded-xl text-[11px] text-slate-600 font-bold">تم تخطي ${skipped.length}: ${escapeHtml(skipped.slice(0, 5).join(', '))}${skipped.length > 5 ? '...' : ''}</div>`;
+  if (failed.length > 0) v.innerHTML += `<div class="mt-3 p-2.5 bg-red-50 dark:bg-red-950/40 rounded-xl text-[11px] text-red-700 dark:text-red-300 font-bold">لم تكتمل معالجة ${failed.length} اسمًا: ${escapeHtml(failed.slice(0, 5).join(', '))}${failed.length > 5 ? '...' : ''}. راجع النتيجة قبل إعادة المحاولة.</div>`;
+  if (uncertain.length > 0) v.innerHTML += `<div class="mt-3 p-2.5 bg-amber-50 dark:bg-amber-950/40 rounded-xl text-[11px] text-amber-800 dark:text-amber-200 font-bold">لم يمكن تأكيد نتيجة ${uncertain.length} اسمًا: ${escapeHtml(uncertain.slice(0, 5).join(', '))}${uncertain.length > 5 ? '...' : ''}. تحقق من القائمة أولاً، ولا تعاود الإنشاء قبل التأكد.</div>`;
   promoteModalToTop(m);
   m.classList.remove('hidden');
   m.dataset.bulkPins = JSON.stringify(created);
@@ -13888,7 +14029,8 @@ async function addCustomUser() {
   if (!name) { showToast('أدخل الاسم.', 'error'); return; }
   if ((db.customUsers || []).some(u => u.name === name) || db.teachers.some(t => t.name === name)) { showToast('مستخدم.', 'error'); return; }
   try {
-    const pin = await generateUniquePin(); const rec = await createPinRecord(pin);
+    const pin = await generateUniquePin();
+    const rec = await createPinRecord(pin);
     const permissions = {
       studstats: document.getElementById('perm_studstats').checked,
       behaviorstats: document.getElementById('perm_behaviorstats').checked,
@@ -13902,14 +14044,26 @@ async function addCustomUser() {
       sync: document.getElementById('perm_sync').checked,
       security: document.getElementById('perm_security').checked
     };
+    await createBeneficiaryOnServer(name, 'custom', permissions, rec);
+
     db.customUsers.push({ name, pin_hash: rec.hash, pin_salt: rec.salt, permissions });
-    dirtySets.teachers.add(name);
-    const s = await saveSystemDataToCloud();
+    dirtySets.teachers.delete(name);
+    const localSaved = await persistCreatedBeneficiaryLocally();
+
+    showPinModal(name, pin);
     renderCustomUsersList();
     document.getElementById('newCustomUserName').value = '';
-    showPinModal(name, pin);
-    showToast(s ? 'تم!' : 'حُفظ محلياً.', s ? 'success' : 'info');
-  } catch(e) { console.error(e); showToast('تعذر.', 'error'); }
+    showToast(localSaved
+      ? 'تم إنشاء المستخدم المخصص على الخادم وحفظ نسخته المحلية.'
+      : 'تم إنشاء المستخدم على الخادم، لكن تعذر تحديث النسخة المحلية على هذا الجهاز.',
+    localSaved ? 'success' : 'info');
+  } catch(e) {
+    console.warn('Custom user creation failed:', e?.status || 'unknown');
+    showToast(e?.creationOutcomeUncertain
+      ? 'انقطع الاتصال ولم نتمكن من تأكيد نتيجة إنشاء المستخدم. لا تعاود إنشاء الاسم الآن؛ تحقق من قائمة المستخدمين، وإذا ظهر الاسم فاستخدم إدارة PIN لتعيين رمز جديد.'
+      : (e?.message || 'تعذر إنشاء المستخدم المخصص. لم يتم عرض رمز الدخول.'),
+    'error');
+  }
 }
 function renderCustomUsersList() {
   const c = document.getElementById('customUsersList'); if (!c) return;
