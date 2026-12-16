@@ -123,10 +123,17 @@ const AllocationEngine = {
     // rule. Removed teachers, changed nationality/subject eligibility, excuses,
     // grading-release dates and obsolete seats are reallocated automatically.
     const lockCandidates = [];
+    const invalidatedManualPins = [];
     const lockUsageByTeacherDate = new Map();
     for (const committee of committees) {
       const lock = state.lockedCommittees[committee.uid];
       if (!lock) continue;
+      if (getRequiredMonitorCount(committee) !== 2 && lock.inv2Id) {
+        invalidatedManualPins.push({
+          committeeUid: String(committee.uid), role: 'inv2',
+          teacherId: String(lock.inv2Id), reason: 'seat_no_longer_required'
+        });
+      }
       const roles = [
         ['inv1', lock.inv1Id],
         ['inv2', getRequiredMonitorCount(committee) === 2 ? lock.inv2Id : null]
@@ -135,8 +142,20 @@ const AllocationEngine = {
       const duplicateWithinCommittee = new Set(sameCommitteeIds).size !== sameCommitteeIds.length;
       for (const [role, rawId] of roles) {
         const id = String(rawId || '');
-        const teacher = id ? tById[id] : null;
-        if (!teacher || duplicateWithinCommittee || !isBaseEligibleForCommittee(teacher, committee)) continue;
+        if (!id) continue;
+        const teacher = tById[id];
+        if (duplicateWithinCommittee) {
+          invalidatedManualPins.push({ committeeUid: String(committee.uid), role, teacherId: id, reason: 'duplicate_within_committee' });
+          continue;
+        }
+        if (!teacher) {
+          invalidatedManualPins.push({ committeeUid: String(committee.uid), role, teacherId: id, reason: 'teacher_not_in_current_roster' });
+          continue;
+        }
+        if (!isBaseEligibleForCommittee(teacher, committee)) {
+          invalidatedManualPins.push({ committeeUid: String(committee.uid), role, teacherId: id, reason: 'ineligible_under_current_policy' });
+          continue;
+        }
         const key = id + '|' + String(committee.date || '');
         const list = lockUsageByTeacherDate.get(key) || [];
         list.push({ committee, role, teacher });
@@ -150,7 +169,13 @@ const AllocationEngine = {
       [...lockUsageByTeacherDate.entries()].filter(([, uses]) => uses.length > 1).map(([key]) => key)
     );
     lockCandidates.forEach(({ committee, role, teacher, key }) => {
-      if (conflictingLockKeys.has(key)) return;
+      if (conflictingLockKeys.has(key)) {
+        invalidatedManualPins.push({
+          committeeUid: String(committee.uid), role, teacherId: String(teacher.id),
+          reason: 'same_day_duplicate_manual_pin'
+        });
+        return;
+      }
       assignSlot(teacher, committee, role === 'inv1' ? 1 : 2);
       acceptedMonitorSeatPins.add(monitorSeatPinKey(committee, role, teacher.id));
     });
@@ -693,6 +718,8 @@ const AllocationEngine = {
       exchangeIterations,
       exchangeEvaluations,
       lastAcceptedExchangeType,
+      invalidatedManualPinCount: invalidatedManualPins.length,
+      invalidatedManualPins,
       acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، وويقبل فرق يوم مراقبة واحداً عند تعذر المساواة؛ ونقص العدد المستهدف يبقى تنبيهاً.'
     };
     return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, teacherStats: Object.values(teacherMap) };
