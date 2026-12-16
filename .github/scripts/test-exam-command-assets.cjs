@@ -1114,12 +1114,12 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
-assert.ok(dayMatrixHtml.includes('الفيزياء') && dayMatrixHtml.includes('3/12') &&
-  dayMatrixHtml.includes('لجان 12: 3') && dayMatrixHtml.includes('مراقب الدور') &&
-  dayMatrixHtml.includes('om-assigned-cell') &&
-  (dayMatrixHtml.match(/class="day-head"/g) || []).length === 1 &&
+assert.ok(!dayMatrixHtml.includes('الفيزياء') && dayMatrixHtml.includes('لجنة 3') &&
+  dayMatrixHtml.includes('مراقب الدور') && dayMatrixHtml.includes('om-assigned-cell') &&
+  dayMatrixHtml.includes('class="day-head day-group" colspan="5"') &&
+  dayMatrixHtml.includes('class="stage-subhead">12</th>') &&
   !/>\\s*ال?احتياط\\s*</.test(dayMatrixHtml),
-  'The daily matrix must show the actual Grade 12 subject and committee, one selected day, yellow duty cells and only the floor-monitor label');
+  'The daily matrix must show the grade 12 committee number and period marker without subject names, with grouped grade columns and a separate floor-monitor column');
 assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
   'Weekday labels must be derived from the actual date rather than stale stored weekday text');
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
