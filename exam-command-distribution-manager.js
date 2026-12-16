@@ -1796,6 +1796,123 @@
     }, true);
   }
 
+
+  function floorSubjectKey(value) {
+    return String(value || '').normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+      .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/\\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
+  }
+  function getIndependentFloorMonitorContext() {
+    const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : [];
+    const teachers = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])].filter(t => t && t.id);
+    const assignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const stats = new Map();
+    [...(state.coreTeacherStats || []), ...(state.teacherStats || [])].forEach(item => {
+      if (!item?.id) return;
+      const previous = stats.get(String(item.id));
+      const hours = Number(item.hours);
+      if (Number.isFinite(hours)) stats.set(String(item.id), previous === undefined ? hours : Math.max(previous, hours));
+    });
+    const exams = schedule.map(exam => {
+      const date = dayKey(exam.date);
+      const periodId = String(getExamPeriodId(exam) || '');
+      const subject = String(exam.subject || '').trim();
+      const subjectKey = floorSubjectKey(subject);
+      const day = String(exam.day || '');
+      const stageId = String(exam.stageId || '');
+      const periodLabel = typeof getExamPeriodLabel === 'function' ? getExamPeriodLabel(exam) : ('الفترة ' + periodId);
+      return { id:String(exam.id || ''), date, day, periodId, periodLabel:String(periodLabel || ''),
+        subject, subjectKey, stageId, grade:String(exam.grade || ''), startMin:Number(exam.startMin),
+        endMin:Number(exam.endMin) };
+    }).filter(exam => exam.date && exam.periodId && exam.subjectKey);
+    return {
+      exams,
+      teachers: teachers.map(teacher => ({
+        id:String(teacher.id), name:String(teacher.name || ''), subject:String(teacher.subject || ''),
+        subjectKey:floorSubjectKey(teacher.subject), hours:Number(stats.get(String(teacher.id)) ?? 0),
+        nat:String(teacher.nat || '')
+      })),
+      assignments: assignments.map(item => ({...item})),
+      editable: canManage() && examCloudAccess?.isGeneralAdmin === true && !saving && !activeProposal()
+    };
+  }
+  async function saveIndependentFloorMonitorSelection(date, periodId, subjectKey, selectedIds) {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
+      showToast('إدارة مراقبي الدور متاحة لمدير النظام العام فقط.', 'warning');
+      return false;
+    }
+    const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
+    const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : []).map(String).filter(Boolean))];
+    const matchingExams = (state.examSchedule || []).filter(exam =>
+      dayKey(exam.date) === keyDate && String(getExamPeriodId(exam) || '') === keyPeriod &&
+      floorSubjectKey(exam.subject) === keySubject
+    );
+    if (!matchingExams.length || !keySubject) {
+      showToast('لم يعد هذا الاختبار موجوداً في الجدول؛ حدّث الصفحة وراجع الجدول.', 'error');
+      return false;
+    }
+    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const selected = ids.map(id => roster.find(teacher => String(teacher?.id) === id));
+    if (selected.some(item => !item)) {
+      showToast('أحد المعلمين المختارين لم يعد موجوداً في دليل المعلمين.', 'error');
+      return false;
+    }
+    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const otherAssignments = existing.filter(item => !(
+      dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
+      floorSubjectKey(item.subjectKey || '') === keySubject
+    ));
+    const releaseMap = state.coreReleaseMap || state.releaseMap || {};
+    for (const teacher of selected) {
+      const id = String(teacher.id);
+      if (ConstraintValidator.isExcused(teacher, keyDate)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه عذر أو استثناء في هذا اليوم.', 'warning'); return false;
+      }
+      if (ConstraintValidator.isGradingReleaseDay(teacher, keyDate, releaseMap)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ هو مفرغ للتصحيح في هذا اليوم.', 'warning'); return false;
+      }
+      if (isCoreTeacherUnavailableOnDate(teacher, keyDate)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تكليف للصف الثاني عشر في هذا اليوم.', 'warning'); return false;
+      }
+      if ((state.assignments || []).some(item => dayKey(item.date) === keyDate &&
+        [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id))) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه مراقبة لجنة في اليوم نفسه.', 'warning'); return false;
+      }
+      if (otherAssignments.some(item => dayKey(item.date) === keyDate && String(item.teacherId || '') === id)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ سبق اختياره مراقب دور في اختبار آخر اليوم نفسه.', 'warning'); return false;
+      }
+    }
+    const snapshot = captureDutyEditSnapshot();
+    const retained = existing.filter(item => !(
+      dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
+      floorSubjectKey(item.subjectKey || '') === keySubject
+    ));
+    const recordsToAdd = selected.map(teacher => ({
+      date:keyDate, periodId:keyPeriod, subjectKey:keySubject, teacherId:String(teacher.id)
+    }));
+    state.floorMonitorAssignments = [...retained, ...recordsToAdd];
+    logAudit('تحديث مراقبي الدور حسب المادة', 'اليوم ' + keyDate + '، الفترة ' + keyPeriod +
+      '، المادة ' + String(matchingExams[0].subject || '') + '، عدد المراقبين ' + recordsToAdd.length + '.');
+    recomputeDerivedState();
+    saving = true;
+    try {
+      const saved = await persistDutyEditAtomically(snapshot);
+      if (saved) {
+        setStatus('تم حفظ مراقبي الدور للمادة في النسخة السحابية.', 'good');
+        showToast('تم حفظ اختيار مراقبي الدور.', 'success');
+      }
+      return saved;
+    } finally {
+      saving = false;
+      renderGlobalFloorMonitorOrphans();
+      if (activeDate) renderDetails(activeDate);
+    }
+  }
+  window.ExamFloorMonitorManagerAPI = {
+    getContext:getIndependentFloorMonitorContext,
+    saveSelection:saveIndependentFloorMonitorSelection
+  };
+
   window.openExamDistributionManager = openManager;
   window.refreshExamDistributionManager = renderManager;
   window.refreshExamGradingReleaseControls = renderGradingReleaseControls;
