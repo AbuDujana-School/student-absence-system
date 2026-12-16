@@ -977,7 +977,8 @@ assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes('const hasActiveFloorMonitorDutyOnDate = (teacherId, date) =>') &&
   html.includes('!hasActiveFloorMonitorDutyOnDate(teacher.id, committee.date)') &&
   html.includes('b.priority - a.priority') &&
-  html.includes('a.replacementProjectedHours - b.replacementProjectedHours') &&
+  html.includes('a.replacementMeanDistance - b.replacementMeanDistance') &&
+  html.includes('swapDiagnostics.rejectedReplacementWouldOutrankRecipient') &&
   html.includes('buildGrade12RebalancePlan()') &&
   html.includes('...(plan.coreCommittees || [])') &&
   html.includes('persistDutyEditAtomically(snapshot)') &&
