@@ -968,7 +968,8 @@ assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes('replacementFinalHours: hours.get(String(replacement.id)) || 0') &&
   html.includes('replacementMeanDistance: Math.abs(replacementProjectedHours - projectedMean)') &&
   html.includes('item.replacementHours >= item.recipientHours') &&
-  html.includes('item.replacementProjectedHours > item.recipientProjectedHours + 0.001') &&
+  html.includes('const allowedPaidDurationIncrease = Math.max(0, committeeDuration -') &&
+  html.includes('item.replacementProjectedHours > item.recipientHours + 0.001') &&
   html.includes('combinedTeacherStats = [...combinedStatsById.values()]') &&
   html.includes('allGrade12DutiesReplaceCoreSeats: completedSwapCount === recipients.length') &&
   html.includes('assignedGrade12Ids.has(seat.teacherId)') &&
