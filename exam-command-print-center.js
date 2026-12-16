@@ -128,6 +128,19 @@
   function uniqueDates(records) {
     return Array.from(new Set((records || []).map(function (x) { return dateKey(x.date); }).filter(Boolean))).sort();
   }
+  // Fill the complete calendar span between the first and last scheduled exam days.
+  // Weekend / rest days remain blank, but approved correction releases may still appear.
+  function calendarDateSpan(scheduledDates) {
+    var valid = (scheduledDates || []).map(dateParts).filter(Boolean);
+    if (!valid.length) return [];
+    var first = Math.min.apply(null, valid.map(function (item) { return item.date.getTime(); }));
+    var last = Math.max.apply(null, valid.map(function (item) { return item.date.getTime(); }));
+    var result = [];
+    for (var stamp = first; stamp <= last; stamp += 86400000) {
+      result.push(dateKey(new Date(stamp).toISOString()));
+    }
+    return result;
+  }
   function teacherRoster(coreOnly) {
     var source = [].concat(state.teachers && state.teachers.omani || [], state.teachers && state.teachers.expat || []);
     var people = new Map();
@@ -333,10 +346,12 @@
 
   function matrixModel(dateFilter) {
     var records = activeRecords(dateFilter);
-    var maps = mapsForRoster(false), assignments = assignmentMap(), dates = uniqueDates(records);
-    var doublePeriodDates = new Set(dates.filter(function(date) { return hasTwoExplicitGrade11Periods(date,records); }));
+    var maps = mapsForRoster(false), assignments = assignmentMap();
+    var scheduledDates = uniqueDates(records);
+    var dates = calendarDateSpan(scheduledDates);
+    var doublePeriodDates = new Set(scheduledDates.filter(function(date) { return hasTwoExplicitGrade11Periods(date,records); }));
     var doublePeriodStageDates = new Set();
-    dates.forEach(function(date) {
+    scheduledDates.forEach(function(date) {
       ['grade9','grade10','grade11','grade12'].forEach(function(stage) {
         if (hasTwoExplicitStagePeriods(date,stage,records)) doublePeriodStageDates.add(date+'|'+stage);
       });
@@ -491,7 +506,9 @@
     // Fit up to twenty teachers on each landscape A4 page to avoid half-empty sheets.
     for (var ti=0;ti<model.roster.length;ti+=20) teacherPages.push(model.roster.slice(ti,ti+20));
     var datePages = [];
-    for (var di=0;di<model.dates.length;di+=5) datePages.push(model.dates.slice(di,di+5));
+    // Six calendar days per landscape sheet: the 20-teacher capacity remains,
+    // while the 20–30 December period is laid out on two sheets (6 + 5 days).
+    for (var di=0;di<model.dates.length;di+=6) datePages.push(model.dates.slice(di,di+6));
     if (!teacherPages.length) teacherPages.push([]);
     if (!datePages.length) datePages.push([]);
     var output = [];
@@ -515,13 +532,13 @@
         var subHeaders = datePage.map(function() {
           return '<th class="stage-subhead">9</th><th class="stage-subhead">10</th>'+
             '<th class="stage-subhead">11</th><th class="stage-subhead">12</th>'+
-            '<th class="stage-subhead floor-subhead">مراقب الدور</th>';
+            '<th class="stage-subhead floor-subhead"><span class="om-floor-head-label om-vertical-pair"><span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span></span></th>';
         }).join('');
         function gradeCell(duty,stage) {
           var items = (duty && duty.assignments || []).filter(function(item){return item.stageId===stage;});
           if (!items.length) {
             if (duty && duty.teacher && model.hasCorrectionRelease(duty.teacher, duty.date, stage)) {
-              return '<td class="om-day-cell om-correction-cell"><strong>تصحيح</strong></td>';
+              return '<td class="om-day-cell om-correction-cell"><strong class="om-correction-label om-vertical-label">تصحيح</strong></td>';
             }
             return '<td class="om-day-cell om-empty-grade"><span class="om-empty-cell"></span></td>';
           }
@@ -529,8 +546,9 @@
             // Ordinary single-period duty is shown by the shaded cell only.
             var mark = item.periodMark === 'x1' ? 'x<sub>1</sub>' :
               item.periodMark === 'x2' ? 'x<sub>2</sub>' : '';
-            var committee = item.committeeNumber ? '<small>لجنة '+esc(item.committeeNumber)+'</small>' : '';
-            return '<span class="om-duty-entry"><strong class="om-duty-mark">'+mark+'</strong>'+committee+'</span>';
+            var committee = item.committeeNumber
+              ? '<small class="om-duty-committee om-vertical-pair"><span class="om-vertical-label">لجنة</span><span class="om-vertical-label">'+esc(item.committeeNumber)+'</span></small>' : '';
+            return '<span class="om-duty-entry">'+(mark ? '<strong class="om-duty-mark">'+mark+'</strong>' : '')+committee+'</span>';
           }).join('');
           return '<td class="om-day-cell om-assigned-cell">'+html+'</td>';
         }
@@ -540,7 +558,7 @@
             duty.teacher = teacher;
             duty.date = date;
             var floor = duty.floorMonitor
-              ? '<td class="om-day-cell om-monitor-cell"><small class="om-floor-monitor">مراقب الدور</small></td>'
+              ? '<td class="om-day-cell om-monitor-cell"><small class="om-floor-monitor om-vertical-pair"><span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span></small></td>'
               : '<td class="om-day-cell om-empty-grade"></td>';
             return gradeCell(duty,'grade9')+gradeCell(duty,'grade10')+
               gradeCell(duty,'grade11')+gradeCell(duty,'grade12')+floor;
@@ -1270,9 +1288,11 @@
       '#'+ROOT_ID+' .om-matrix-table .om-assigned-cell{background:#fff2b3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:700;}',
       '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{background:#dedede!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-matrix-table .om-correction-cell{background:#b9e8c5!important;color:#14532d!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .om-duty-entry{display:block;padding:.35mm 0;border-bottom:.35pt dotted #777;}#'+ROOT_ID+' .om-duty-entry:last-child{border-bottom:0;}',
-      '#'+ROOT_ID+' .om-duty-subject{display:block;font-size:7.2pt;font-weight:700;}#'+ROOT_ID+' .om-duty-committee{display:block;font-size:6.6pt;font-weight:600;}',
-      '#'+ROOT_ID+' .om-floor-monitor{display:block;writing-mode:horizontal-tb;text-orientation:mixed;white-space:normal;text-align:center;margin:0 auto;font-size:6.2pt;line-height:1.2;font-weight:700;padding:.7mm 0;}#'+ROOT_ID+' .om-empty-cell{font-size:7pt;}',
+      '#'+ROOT_ID+' .om-duty-entry{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:.3mm;padding:.1mm 0;border-bottom:.35pt dotted #777;}#'+ROOT_ID+' .om-duty-entry:last-child{border-bottom:0;}',
+      '#'+ROOT_ID+' .om-duty-subject{display:block;font-size:7.2pt;font-weight:700;}#'+ROOT_ID+' .om-duty-committee{display:inline-flex;font-size:4.4pt;font-weight:800;}',
+      '#'+ROOT_ID+' .om-vertical-pair{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:.25mm;direction:rtl;white-space:nowrap;vertical-align:middle;}#'+ROOT_ID+' .om-vertical-label{display:inline-block;writing-mode:vertical-rl;text-orientation:mixed;white-space:nowrap;line-height:.9;font-size:4.4pt;font-weight:800;transform:scale(.9);transform-origin:center center;}',
+      '#'+ROOT_ID+' .om-correction-label{color:#14532d!important;font-size:4.8pt!important;}#'+ROOT_ID+' .om-floor-head-label{font-size:4.4pt;}',
+      '#'+ROOT_ID+' .om-floor-monitor{display:inline-flex;align-items:center;justify-content:center;margin:0 auto;padding:.1mm 0;font-size:4.4pt;line-height:.9;font-weight:800;}#'+ROOT_ID+' .om-empty-cell{font-size:7pt;}',
       '#'+ROOT_ID+' .om-sheet-footer{display:flex;justify-content:space-between;gap:2mm;margin-top:1.5mm;padding-top:1mm;border-top:.6pt solid #000;font-size:7.5pt;font-weight:700;}',
       '#'+ROOT_ID+' .os-page{direction:rtl;width:100%;min-height:277mm;}',
       '#'+ROOT_ID+' .os-table{table-layout:fixed;width:100%;margin-bottom:3mm;}',
@@ -1676,6 +1696,10 @@
       notify('لا يمكن فتح مركز الطباعة قبل اكتمال التحقق من صلاحية عرض الاختبارات.');
       return;
     }
+    // Opening the official Print Center defaults to the complete available date range.
+    // The operator can still choose a narrower single day or custom range afterwards.
+    var dateMode = document.getElementById('official-print-date-mode');
+    if (dateMode) dateMode.value = 'all';
     refreshDateOptions();
     if (modal) {
       modal.classList.remove('hidden');

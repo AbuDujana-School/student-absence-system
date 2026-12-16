@@ -953,11 +953,15 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('width:31mm') &&
   officialPrintCenter.includes('font-size:7.5pt') &&
   officialPrintCenter.includes('background:#fff2b3') &&
-  officialPrintCenter.includes('writing-mode:horizontal-tb') &&
-  officialPrintCenter.includes('white-space:normal') &&
-  !officialPrintCenter.includes('writing-mode:vertical-rl') &&
+  officialPrintCenter.includes('writing-mode:vertical-rl') &&
+  officialPrintCenter.includes('white-space:nowrap') &&
+  officialPrintCenter.includes('om-correction-label') &&
+  officialPrintCenter.includes('om-duty-committee') &&
+  officialPrintCenter.includes('om-vertical-pair') &&
+  officialPrintCenter.includes('calendarDateSpan(scheduledDates)') &&
+  officialPrintCenter.includes('di+=6') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
-  'The all-grade duty matrix must render five subcolumns per day, four grade markers, yellow duty cells and compact floor-monitor labels on A4 landscape');
+  'The all-grade duty matrix must include the full calendar span, six date columns per landscape sheet, four grade markers, yellow duty cells and vertical correction / committee / floor-monitor labels');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}"),
   'The committee timetable and teacher matrix must repeat headers and keep rows intact across printed pages');
@@ -1194,8 +1198,10 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
 assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('الكيمياء') &&
-  dayMatrixHtml.includes('لجنة 3') && dayMatrixHtml.includes('لجنة 4') &&
-  dayMatrixHtml.includes('مراقب الدور') && dayMatrixHtml.includes('x<sub>1</sub>') &&
+  dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">3</span>') &&
+  dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">4</span>') &&
+  dayMatrixHtml.includes('<span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span>') &&
+  dayMatrixHtml.includes('x<sub>1</sub>') &&
   dayMatrixHtml.includes('x<sub>2</sub>') && dayMatrixHtml.includes('om-assigned-cell') &&
   dayMatrixHtml.includes('class="day-head day-group" colspan="5"') &&
   dayMatrixHtml.includes('class="stage-subhead">9</th>') &&
