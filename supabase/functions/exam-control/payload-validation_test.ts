@@ -351,3 +351,27 @@ Deno.test("rejects invalid floor-monitor teachers, dates, periods and duplicate 
   ];
   assert(!validExamPayload(payload), "The same teacher must not be duplicated for the same floor-monitor period.");
 });
+
+
+Deno.test("accepts subject-scoped floor-monitor records alongside unchanged legacy records", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.teachers.omani = [{ id: "floor-subject-teacher", name: "مراقب المادة" }];
+  payload.examSchedule = [{
+    id: "g9-floor-subject-exam", stageId: "grade9", grade: "تاسع",
+    subject: "اللغة الإنجليزية", date: "2026/12/20", periodId: "1",
+    start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+  }];
+  payload.floorMonitorAssignments = [
+    { date: "2026/12/20", periodId: "1", teacherId: "floor-subject-teacher", subjectKey: "اللغه الانجليزيه" },
+    { date: "2026/12/20", periodId: "99", teacherId: "legacy-teacher" },
+  ];
+  assert(validExamPayload(payload), "Subject-keyed records and period-only legacy records must both be accepted.");
+});
+
+Deno.test("rejects malformed subject keys on floor-monitor assignments", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20", periodId: "1", teacherId: "floor-teacher", subjectKey: " ".repeat(121),
+  }];
+  assert(!validExamPayload(payload), "A supplied subject key must be non-empty and no longer than 120 characters.");
+});

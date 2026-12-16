@@ -401,6 +401,10 @@
           <span>توزيع المراقبة</span>
         </button>
 
+        <button id="btn-floor-monitor-manager" type="button" title="مراقبو الدور" aria-label="مراقبو الدور" class="exam-header-action w-9 h-9 min-w-[36px] p-0 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 text-amber-100 border border-amber-300/30 font-bold transition flex items-center justify-center cursor-pointer" aria-haspopup="dialog" aria-controls="modal-floor-monitor-manager">
+          <span aria-hidden="true" class="text-base leading-none">👁️</span>
+        </button>
+
         <button id="btn-print-menu" type="button" aria-haspopup="dialog" aria-controls="modal-print-center" class="exam-header-action bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold transition flex items-center justify-center gap-2 cursor-pointer">
           <span aria-hidden="true">🖨️</span><span>مركز الطباعة</span>
         </button>
@@ -1238,10 +1242,10 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261216-committee-overrides-1"></script>
+<script src="./exam-command-rules.js?v=20261216-independent-floor-2"></script>
 <script src="./exam-command-viewer.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-reports.js?v=20261216-committee-overrides-1"></script>
-<script src="./exam-command-allocation.js?v=20261216-fairness-yield-1"></script>
+<script src="./exam-command-allocation.js?v=20261216-independent-floor-2"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
 <script src="./exam-command-dashboard.js?v=20261216-committee-overrides-1"></script>
@@ -1249,9 +1253,10 @@
 <script src="./exam-command-management-view.js?v=20261216-stage-scope-hours-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-cloud.js?v=20261214-responsive-boot-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261216-grade9-omani-default-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261216-independent-floor-2"></script>
+<script src="./exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-print-center.js?v=20261216-committee-overrides-1"></script>
+<script src="./exam-command-print-center.js?v=20261216-independent-floor-2"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -1472,6 +1477,7 @@
                     typeof item.date !== 'string' || !/^\d{4}\/\d{2}\/\d{2}$/.test(item.date) ||
                     typeof item.periodId !== 'string' || !item.periodId.trim() || item.periodId.length > 64 ||
                     typeof item.teacherId !== 'string' || !item.teacherId.trim() || item.teacherId.length > 256 ||
+                    (item.subjectKey !== undefined && (typeof item.subjectKey !== 'string' || !item.subjectKey.trim() || item.subjectKey.length > 120)) ||
                     (item.manualOnly === true && (typeof item.displayName !== 'string' ||
                       !item.displayName.trim() || item.displayName.trim().length > 160 ||
                       !item.teacherId.startsWith('manual-floor:'))) ||
@@ -1640,6 +1646,7 @@
               date: item.date,
               periodId: item.periodId,
               teacherId: item.teacherId,
+              ...(typeof item.subjectKey === 'string' && item.subjectKey.trim() ? { subjectKey:item.subjectKey.trim().slice(0,120) } : {}),
               ...(item.manualOnly === true ? { displayName:String(item.displayName || '').trim(), manualOnly:true } : {})
             }))
           : [];
@@ -1681,6 +1688,41 @@
             existingFloorKeys.add(recordKey);
             if (isActiveRosterDuty) existingActiveFloorDays.add(teacherDayKey);
           });
+        });
+        // Add a subject to legacy period-only duties only when the schedule proves one subject.
+        // Ambiguous or removed-period records remain unchanged for explicit administrator review.
+        const normalizeFloorSubjectForMigration = value => String(value || '').normalize('NFKC')
+          .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+          .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+          .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
+        const subjectsByFloorPeriod = new Map();
+        (Array.isArray(parsed.examSchedule) ? parsed.examSchedule : []).forEach(exam => {
+          if (!exam || !['grade9','grade10','grade11'].includes(String(exam.stageId || ''))) return;
+          const date = String(exam.date || '').slice(0, 10).replace(/-/g, '/');
+          const period = String(getExamPeriodId(exam) || '');
+          if (!date || !period) return;
+          let subjectValues = [String(exam.subject || '').trim()];
+          if (String(exam.stageId) === 'grade11') {
+            const examId = String(exam.id || '');
+            const classes = Array.isArray(parsed.g11Selection?.[examId]) ? parsed.g11Selection[examId] : [];
+            const mapped = classes.flatMap(classNo => {
+              const setting = parsed.g11ClassSettings?.[examId]?.[classNo];
+              if (setting?.status === 'single' && setting.subject) return [String(setting.subject).trim()];
+              if (Array.isArray(setting?.groups)) return setting.groups.map(group => String(group?.subject || '').trim()).filter(Boolean);
+              const value = parsed.g11CommitteeSubjects?.[examId]?.[classNo];
+              return value ? [String(value).trim()] : [];
+            }).filter(Boolean);
+            if (mapped.length) subjectValues = mapped;
+          }
+          const key = date + '|' + period;
+          if (!subjectsByFloorPeriod.has(key)) subjectsByFloorPeriod.set(key, new Set());
+          subjectValues.map(normalizeFloorSubjectForMigration).filter(Boolean)
+            .forEach(subject => subjectsByFloorPeriod.get(key).add(subject));
+        });
+        state.floorMonitorAssignments = state.floorMonitorAssignments.map(item => {
+          if (item.subjectKey) return item;
+          const subjects = subjectsByFloorPeriod.get(String(item.date || '').replace(/-/g, '/') + '|' + String(item.periodId || ''));
+          return subjects?.size === 1 ? { ...item, subjectKey:[...subjects][0] } : item;
         });
         state.gradingReleasePolicy = {
           allowGrade12TeachersInCore: parsed.gradingReleasePolicy?.allowGrade12TeachersInCore === true
@@ -1901,17 +1943,6 @@
       const targetValues = teachers.map(teacher => hours.get(String(teacher.id)) || 0).sort((a,b) => a-b);
       const q3Index = targetValues.length ? Math.max(0, Math.ceil(targetValues.length * 0.75) - 1) : 0;
       const targetHours = targetValues[q3Index] || 0;
-      const activeCommitteesForBalance = getActiveCommittees();
-      const floorMonitorConflictForBalance =
-        ConstraintValidator.createFloorMonitorConflictChecker(activeCommitteesForBalance);
-      const activePeriodKeysForBalance = new Set(getExamPeriodGroups(activeCommitteesForBalance).map(group =>
-        normalizeExamDutyDate(group.date) + '|' + String(group.periodId || '')
-      ));
-      const floorDutyTeacherDates = new Set((state.floorMonitorAssignments || [])
-        .filter(item => activePeriodKeysForBalance.has(
-          normalizeExamDutyDate(item.date) + '|' + String(item.periodId || '')
-        ))
-        .map(item => normalizeExamDutyDate(item.date) + '|' + String(item.teacherId || '')));
       let candidateEvaluations = 0;
       const isPolicyEligible = (teacher, committee) => {
         candidateEvaluations++;
@@ -1919,12 +1950,10 @@
         const id = String(teacher.id);
         const date = normalizeExamDutyDate(committee.date);
         if (coreByDate.get(date)?.has(id)) return false;
-        if (floorDutyTeacherDates.has(date + '|' + id)) return false;
         if (!teacherCanMonitorExamStage(teacher, 'grade12')) return false;
         if (ConstraintValidator.isExcused(teacher, committee.date) ||
             ConstraintValidator.isSubjectConflict(teacher, committee) ||
-            ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap) ||
-            floorMonitorConflictForBalance(teacher, committee)) return false;
+            ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)) return false;
         const requiredNationality = getRequiredMonitorNationality(committee);
         if (requiredNationality && (teacher.nat !== requiredNationality ||
             teacher.nationalityNeedsReview === true)) return false;
@@ -2226,18 +2255,6 @@
         locks: state.lockedCommittees || {},
         monitorCountByStageDate: state.monitorCountByStageDate || {},
         monitorNationalityByStageDate: state.monitorNationalityByStageDate || {},
-        floorMonitorAssignments: (state.floorMonitorAssignments || []).map(item => ({
-          date: String(item.date || '').slice(0, 10).replace(/-/g, '/'),
-          periodId: String(item.periodId || ''),
-          teacherId: String(item.teacherId || ''),
-          ...(item.manualOnly === true ? {
-            displayName:String(item.displayName || '').trim(),
-            manualOnly:true
-          } : {})
-        })).sort((a, b) =>
-          a.date.localeCompare(b.date) || a.periodId.localeCompare(b.periodId) ||
-          a.teacherId.localeCompare(b.teacherId) || String(a.displayName || '').localeCompare(String(b.displayName || ''),'ar')
-        ),
         releasePolicy: state.gradingReleasePolicy || {},
         gradingReleaseDecisions: state.gradingReleaseDecisions || {},
         grade12DedicatedTeacherIds: (state.grade12DedicatedTeacherIds || []).map(String).sort(),
@@ -2375,14 +2392,6 @@
         return { ok: false, reason: msg, releasePlan };
       }
       const releaseMap = releasePlan.releaseMap;
-      const floorMonitorIssues = getFloorMonitorAssignmentIssues(allActiveCommittees, releaseMap);
-      if (floorMonitorIssues.length) {
-        const reason = 'لا يمكن إجراء التوزيع بسبب تكليفات مراقب الدور اليدوية غير الصالحة أو المتعارضة: ' +
-          floorMonitorIssues.slice(0, 4).join('؛ ');
-        if (!silent) showToast(reason, 'error');
-        state.pendingDistributionProposal = null;
-        return { ok: false, reason, floorMonitorIssues };
-      }
       const allocationResult = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap);
       if (!allocationResult.ok) {
         if (!silent) showToast(allocationResult.error, 'error');
@@ -2517,20 +2526,6 @@
         showToast(reason, 'error');
         return { ok: false, reason };
       }
-      const floorMonitorApprovalIssues = getFloorMonitorAssignmentIssues(
-        allActiveCommittees,
-        freshReleasePlan.releaseMap,
-        { checkProposedCommitteeConflicts: true, proposedCommittees: [
-          ...(proposal.committees || []), ...(proposal.grade12Committees || [])
-        ] }
-      );
-      if (floorMonitorApprovalIssues.length) {
-        const reason = 'توقف اعتماد التوزيع بسبب تعارض في تكليف مراقب الدور اليدوي: ' +
-          floorMonitorApprovalIssues.slice(0, 4).join('؛ ');
-        showToast(reason, 'error');
-        return { ok: false, reason, floorMonitorApprovalIssues };
-      }
-
       const expectedUids = new Set(currentCommittees.map(item => item.uid));
       const proposedUids = new Set((proposal.committees || []).map(item => item.uid));
       const expectedGrade12Uids = new Set(allActiveCommittees.filter(isGrade12CommitteeRecord).map(item => item.uid));
@@ -4030,7 +4025,6 @@
           !ConstraintValidator.isExcused(teacher, c.date) &&
           !ConstraintValidator.isSubjectConflict(teacher, c) &&
           !ConstraintValidator.isGradingReleaseDay(teacher, c.date, state.releaseMap) &&
-          !ConstraintValidator.isFloorMonitorConflict(teacher, c, getActiveCommittees()) &&
           !(teacher.slots || []).some(slot => String(slot.date) === String(c.date))
         );
         candidates.sort((a,b) => {
@@ -4742,9 +4736,6 @@
       if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) {
         issues.push('هذا يوم تفريغ تصحيح مادة المعلم.');
       }
-      if (ConstraintValidator.isFloorMonitorConflict(teacher, committee, getActiveCommittees())) {
-        issues.push('لدى المعلم تكليف مراقب دور في فترة متداخلة زمنياً.');
-      }
       if ((teacher.slots || []).some(slot =>
         String(slot.uid) !== String(releasedUid || '') &&
         String(slot.uid) !== String(committee.uid) &&
@@ -5250,5 +5241,16 @@
     document.getElementById('btn-exam-reset-observers')?.addEventListener('click', () => executeExamControlReset('observers'));
     bootExamCloud();
   </script>
+
+  <section id="modal-floor-monitor-manager" class="hidden" role="dialog" aria-modal="true" aria-labelledby="floor-monitor-manager-title">
+    <div class="fm-dialog" dir="rtl">
+      <div class="fm-dialog-head">
+        <div><h2 id="floor-monitor-manager-title">إدارة مراقبي الدور</h2>
+          <p>اختيار مستقل حسب يوم الاختبار والمادة والفترة، دون تغيير توزيع مراقبي اللجان.</p></div>
+        <button id="btn-floor-monitor-close" type="button" class="fm-close">إغلاق</button>
+      </div>
+      <div id="floor-monitor-manager-content"><p class="fm-empty">جارٍ تحميل جدول الاختبارات...</p></div>
+    </div>
+  </section>
 </body>
 </html>

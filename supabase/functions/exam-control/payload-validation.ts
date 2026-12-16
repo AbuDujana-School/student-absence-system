@@ -81,6 +81,7 @@ function validFloorMonitorAssignments(
     if (!isPlainObject(item) || !validCalendarDate(item.date) ||
         typeof item.periodId !== "string" || !item.periodId.trim() || item.periodId.length > 64 ||
         typeof item.teacherId !== "string" || !item.teacherId.trim() || item.teacherId.length > 256 ||
+        (item.subjectKey !== undefined && (typeof item.subjectKey !== "string" || !item.subjectKey.trim() || item.subjectKey.length > 120)) ||
         (item.manualOnly === true && (typeof item.displayName !== "string" ||
           !item.displayName.trim() || item.displayName.trim().length > 160 ||
           !item.teacherId.startsWith("manual-floor:"))) ||

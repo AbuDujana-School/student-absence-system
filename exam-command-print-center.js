@@ -235,6 +235,25 @@
     return subject;
   }
 
+  function preciseSubjects(record) {
+    if (!record || record.stageId !== 'grade11' || typeof getStageClassSetting !== 'function') return [preciseSubject(record)].filter(Boolean);
+    var exam = (Array.isArray(state.examSchedule) ? state.examSchedule : [])
+      .find(function (item) { return val(item.id) === val(record.examId || record.id); });
+    if (!exam) return [preciseSubject(record)].filter(Boolean);
+    var setting = getStageClassSetting(exam, record.committeeNum, true);
+    if (setting && setting.status === 'single' && val(setting.subject)) return [val(setting.subject)];
+    if (setting && Array.isArray(setting.groups)) {
+      var subjects = [...new Set(setting.groups.map(function (group) { return val(group && group.subject); }).filter(Boolean))];
+      if (subjects.length) return subjects;
+    }
+    return [preciseSubject(record)].filter(Boolean);
+  }
+  function floorPrintSubjectKey(value) {
+    return val(value).normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0,120);
+  }
+
   function timetableModel(dateFilter) {
     var records = activeRecords(dateFilter).filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
     var groups = new Map();
@@ -546,7 +565,10 @@
       .forEach(function (item) {
         var periodId = val(item.periodId);
         var periodRecords = scheduledOnDate.filter(function (record) {
-          return val(record.periodId) === periodId;
+          return val(record.periodId) === periodId &&
+            (!item.subjectKey || preciseSubjects(record).some(function (subject) {
+              return floorPrintSubjectKey(subject) === floorPrintSubjectKey(item.subjectKey);
+            }));
         });
         var hasCore = periodRecords.some(function (record) {
           return ['grade9','grade10','grade11'].includes(record.stageId);
@@ -557,21 +579,30 @@
         var person = item.displayName
           ? { id:'manual-floor:' + String(item.displayName).trim().toLocaleLowerCase('ar'), name:String(item.displayName).trim() }
           : maps.byId.get(String(item.teacherId || ''));
-        if (!person) return;
-        if (!floorGroups.has(periodId)) {
+        if (!person || !periodRecords.length) return;
+        var subjectKey = floorPrintSubjectKey(item.subjectKey || '');
+        var groupKey = periodId + (subjectKey ? '|' + subjectKey : '');
+        if (!floorGroups.has(groupKey)) {
           var firstPeriodRecord = periodRecords[0];
           var periodLabelValue = firstPeriodRecord && typeof getExamPeriodLabel === 'function'
             ? val(getExamPeriodLabel(firstPeriodRecord)) : '';
-          floorGroups.set(periodId, { label: periodLabelValue || ('الفترة ' + periodId), names: [] });
+          var subjectLabel = subjectKey ? (preciseSubjects(firstPeriodRecord).find(function (subject) {
+            return floorPrintSubjectKey(subject) === subjectKey;
+          }) || preciseSubject(firstPeriodRecord)) : '';
+          floorGroups.set(groupKey, {
+            periodId:periodId,
+            label:(periodLabelValue || ('الفترة ' + periodId)) + (subjectLabel ? ' — ' + subjectLabel : ''),
+            names: []
+          });
         }
-        var group = floorGroups.get(periodId);
+        var group = floorGroups.get(groupKey);
         if (!group.names.some(function (entry) { return entry.id === String(person.id); })) {
           group.names.push({ id: String(person.id), name: person.name });
         }
       });
-    floorGroups.forEach(function (group, periodId) {
+    floorGroups.forEach(function (group) {
       group.names.forEach(function (person) {
-        floorMonitors.push({ name: person.name, periodId: periodId, periodLabel: group.label });
+        floorMonitors.push({ name: person.name, periodId: group.periodId, periodLabel: group.label });
       });
     });
 

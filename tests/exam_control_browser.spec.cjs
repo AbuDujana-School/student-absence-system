@@ -6455,7 +6455,9 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     date: "2026/12/22", subject: "العلوم", hours: 2,
     periodId: "2", subjKeys: ["العلوم", "علوم بيئية"]
   });
-  expect(after.floorMonitorAssignments).toContainEqual({ date: "2026/12/22", periodId: "2", teacherId: "date-move-teacher-7" });
+  expect(after.floorMonitorAssignments).toContainEqual({
+    date: "2026/12/22", periodId: "2", subjectKey: "العلوم", teacherId: "date-move-teacher-7"
+  });
   expect(after.floorMonitorAssignments).not.toContainEqual({ date: "2026/12/25", periodId: "2", teacherId: "date-move-teacher-7" });
   expect(after.assignments.find(item => item.uid === "date-move-b_c2")).toEqual({
     uid: "date-move-b_c2", date: "2026/12/22",
@@ -6492,7 +6494,9 @@ test("date-only schedule edit moves committee and manual floor-monitor assignmen
     inv1: { id: "date-move-teacher-1" },
     inv2: { id: "date-move-teacher-2" }
   });
-  expect(movedBeyondOriginalRange.floorMonitor).toEqual({ date: "2026/12/31", periodId: "2", teacherId: "date-move-teacher-7" });
+  expect(movedBeyondOriginalRange.floorMonitor).toEqual({
+    date: "2026/12/31", periodId: "2", subjectKey: "العلوم", teacherId: "date-move-teacher-7"
+  });
   expect(movedBeyondOriginalRange.dateOrderIncludesNewDate).toBe(true);
   expect(movedBeyondOriginalRange.distributionVersion).toBe(before.distributionVersion);
   // Once a preserved allocation has been flagged, it stays unapproved until explicitly resolved.
@@ -9081,7 +9085,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v252'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v253'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -11003,4 +11007,136 @@ test("Grade 12 nationality mixing remains a soft preference behind workload fair
   expect(result.recipient).toMatchObject({
     id: "soft-mix-omani", coreHours: 10, paidHours: 2, projectedHours: 12
   });
+});
+
+
+test("independent floor-monitor manager groups shared subjects and Grade 11 class subjects without touching committee assignments", async ({ page }) => {
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => {
+    const base = state.examSchedule[0] || {};
+    state.examStages = [
+      { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 },
+      { id:"grade10", label:"عاشر", sections:1, committeeNumbers:[7], sortOrder:10 },
+      { id:"grade11", label:"حادي عشر", sections:2, committeeNumbers:[15,16], sortOrder:11 }
+    ];
+    state.examSchedule = [
+      { ...base, id:"fm-english-g9", stageId:"grade9", grade:"تاسع", date:"2026/12/20",
+        day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1", start:"08:00", end:"10:00",
+        startMin:480, endMin:600, hours:2 },
+      { ...base, id:"fm-english-g10", stageId:"grade10", grade:"عاشر", date:"2026/12/20",
+        day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1", start:"08:00", end:"10:00",
+        startMin:480, endMin:600, hours:2 },
+      { ...base, id:"fm-g11-shared", stageId:"grade11", grade:"حادي عشر", date:"2026/12/20",
+        day:"الأحد", subject:"اختبار مشترك", periodId:"2", start:"10:30", end:"12:30",
+        startMin:630, endMin:750, hours:2 }
+    ];
+    state.g11Selection = { "fm-g11-shared":[15,16] };
+    state.g11ClassSettings = {
+      "fm-g11-shared": {
+        "15": { status:"single", subject:"الرياضيات الأساسية", groups:[] },
+        "16": { status:"single", subject:"الرياضيات المتقدمة", groups:[] }
+      }
+    };
+    state.g11CommitteeSubjects = {};
+    state.assignments = [];
+    state.floorMonitorAssignments = [
+      { date:"2026/12/19", periodId:"99", teacherId:"fm-eng-low" }
+    ];
+    state.teachers = {
+      omani:[{ id:"fm-eng-low", name:"معلم الإنجليزية الأقل نصاباً", subject:"اللغة الإنجليزية", nat:"عماني", excludedDates:[] }],
+      expat:[
+        { id:"fm-eng-high", name:"معلم الإنجليزية الأعلى نصاباً", subject:"اللغة الإنجليزية", nat:"وافد", excludedDates:[] },
+        { id:"fm-math-basic", name:"معلم الرياضيات الأساسية", subject:"الرياضيات الأساسية", nat:"وافد", excludedDates:[] },
+        { id:"fm-math-advanced", name:"معلم الرياضيات المتقدمة", subject:"الرياضيات المتقدمة", nat:"وافد", excludedDates:[] }
+      ]
+    };
+    state.coreTeacherStats = [
+      { id:"fm-eng-low", hours:6 }, { id:"fm-eng-high", hours:8 },
+      { id:"fm-math-basic", hours:4 }, { id:"fm-math-advanced", hours:5 }
+    ];
+    state.teacherStats = state.coreTeacherStats;
+    state.coreReleaseMap = {};
+    state.releaseMap = {};
+  });
+
+  await page.locator("#btn-floor-monitor-manager").click();
+  await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
+  await expect(page.locator("#floor-monitor-manager-content .fm-exam-card")).toHaveCount(3);
+  await expect(page.locator("#floor-monitor-manager-content .fm-exam-card header strong"))
+    .toContainText(["اللغة الإنجليزية", "الرياضيات الأساسية", "الرياضيات المتقدمة"]);
+  await expect(page.locator(".fm-candidate-group").first().locator(".fm-candidate-name").first())
+    .toHaveText("معلم الإنجليزية الأقل نصاباً");
+
+  const committeeStateBefore = await page.evaluate(() => ({
+    assignments: JSON.stringify(state.assignments),
+    distributionVersion: state.distributionVersion
+  }));
+  await page.locator(".fm-exam-card").filter({ hasText:"اللغة الإنجليزية" })
+    .locator('input[data-fm-person="fm-eng-low"]').check();
+  await expect.poll(() => calls.filter(call => call.action === "save_state" &&
+    call.payload?.floorMonitorAssignments?.some(item => item.subjectKey === "اللغه الانجليزيه" &&
+      item.teacherId === "fm-eng-low")).length, { timeout:15000 }).toBeGreaterThan(0);
+
+  const result = await page.evaluate(() => ({
+    floor: state.floorMonitorAssignments.map(item => ({
+      date:item.date, periodId:item.periodId, subjectKey:item.subjectKey, teacherId:item.teacherId
+    })),
+    assignments: JSON.stringify(state.assignments),
+    distributionVersion: state.distributionVersion,
+    printed: ExamOfficialPrintCenter.signatureModel("2026/12/20", "core", "1").floorMonitors
+  }));
+  expect(result.floor).toContainEqual({
+    date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه", teacherId:"fm-eng-low"
+  });
+  expect(result.assignments).toBe(committeeStateBefore.assignments);
+  expect(result.distributionVersion).toBe(committeeStateBefore.distributionVersion);
+  expect(result.printed.some(item => item.name === "معلم الإنجليزية الأقل نصاباً" &&
+    item.periodLabel.includes("اللغة الإنجليزية"))).toBe(true);
+});
+
+test("ambiguous legacy floor-monitor records remain saved until an administrator selects their actual subject", async ({ page }) => {
+  const calls = await openExam(page, { role:"admin", payload:buildDutySwapFixture() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+  await page.evaluate(() => {
+    const base = state.examSchedule[0] || {};
+    state.examStages = [
+      { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 },
+      { id:"grade10", label:"عاشر", sections:1, committeeNumbers:[7], sortOrder:10 }
+    ];
+    state.examSchedule = [
+      { ...base, id:"legacy-math", stageId:"grade9", grade:"تاسع", date:"2026/12/20",
+        day:"الأحد", subject:"الرياضيات", periodId:"1", start:"08:00", end:"10:00",
+        startMin:480, endMin:600, hours:2 },
+      { ...base, id:"legacy-science", stageId:"grade10", grade:"عاشر", date:"2026/12/20",
+        day:"الأحد", subject:"الأحياء", periodId:"1", start:"08:00", end:"10:00",
+        startMin:480, endMin:600, hours:2 }
+    ];
+    state.teachers = { omani:[{ id:"legacy-floor-teacher", name:"مراقب دور قديم", subject:"الرياضيات", nat:"عماني", excludedDates:[] }], expat:[] };
+    state.assignments = [];
+    state.floorMonitorAssignments = [{ date:"2026/12/20", periodId:"1", teacherId:"legacy-floor-teacher" }];
+    state.coreTeacherStats = [{ id:"legacy-floor-teacher", hours:2 }];
+    state.teacherStats = state.coreTeacherStats;
+    state.coreReleaseMap = {};
+    state.releaseMap = {};
+  });
+
+  await page.locator("#btn-floor-monitor-manager").click();
+  const legacy = page.locator("#floor-monitor-manager-content .fm-legacy-card");
+  await expect(legacy).toHaveCount(1);
+  await expect(legacy).toContainText("سجل قديم دون مادة محددة");
+  await expect(legacy.locator("[data-fm-legacy-subject] option")).toHaveCount(3);
+  await expect(page.locator("#floor-monitor-manager-content .fm-exam-card")).toHaveCount(2);
+
+  await legacy.locator("[data-fm-legacy-subject]").selectOption("الرياضيات");
+  await legacy.locator("[data-fm-legacy-resolve]").click();
+  await expect.poll(() => calls.some(call => call.action === "save_state" &&
+    call.payload?.floorMonitorAssignments?.some(item => item.teacherId === "legacy-floor-teacher" &&
+      item.subjectKey === "الرياضيات")), { timeout:15000 }).toBe(true);
+  const resolved = await page.evaluate(() => state.floorMonitorAssignments);
+  expect(resolved).toHaveLength(1);
+  expect(resolved[0]).toMatchObject({
+    date:"2026/12/20", periodId:"1", teacherId:"legacy-floor-teacher", subjectKey:"الرياضيات"
+  });
+  await expect(page.locator("#floor-monitor-manager-content .fm-legacy-card")).toHaveCount(0);
 });

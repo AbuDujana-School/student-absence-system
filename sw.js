@@ -1,5 +1,5 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v252';
+const CACHE_NAME = 'abudujana-app-v253';
 const APP_SHELL = [
   './',
   './index.html',
@@ -25,11 +25,11 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261216-floor-monitor-manual-1',
   './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261216-committee-overrides-1',
+  './exam-command-rules.js?v=20261216-independent-floor-2',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261216-committee-overrides-1',
-  './exam-command-print-center.js?v=20261216-committee-overrides-1',
-  './exam-command-allocation.js?v=20261216-fairness-yield-1',
+  './exam-command-print-center.js?v=20261216-independent-floor-2',
+  './exam-command-allocation.js?v=20261216-independent-floor-2',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
   './exam-command-dashboard.js?v=20261216-committee-overrides-1',
@@ -38,9 +38,10 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261216-committee-overrides-1',
   './exam-command-cloud.js?v=20261214-responsive-boot-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261216-grade9-omani-default-1'
+  './exam-command-distribution-manager.js?v=20261216-independent-floor-2',
+  './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v143';
+const RUNTIME_CACHE = 'abudujana-static-v144';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);

@@ -106,11 +106,11 @@ async function navigate(path) {
   const cssUrl = scope + 'exam-command.css?v=20261216-floor-monitor-manual-1';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + './exam-command-rules.js?v=20261216-committee-overrides-1';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261216-independent-floor-2';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261216-committee-overrides-1';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261216-committee-overrides-1';
-  const allocationUrl = scope + './exam-command-allocation.js?v=20261216-fairness-yield-1';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261216-independent-floor-2';
+  const allocationUrl = scope + './exam-command-allocation.js?v=20261216-independent-floor-2';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
   const dashboardUrl = scope + './exam-command-dashboard.js?v=20261216-committee-overrides-1';
@@ -119,7 +119,8 @@ async function navigate(path) {
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261216-committee-overrides-1';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261214-responsive-boot-1';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261216-grade9-omani-default-1';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261216-independent-floor-2';
+  const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
   const runtimeCache = await caches.open(runtimeCacheNameMatch[1]);
@@ -140,6 +141,7 @@ async function navigate(path) {
   const precachedCloud = await runtimeCache.match(cloudUrl);
   const precachedPrintGates = await runtimeCache.match(printGatesUrl);
   const precachedDistributionManager = await runtimeCache.match(distributionManagerUrl);
+  const precachedFloorMonitorManager = await runtimeCache.match(floorMonitorManagerUrl);
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
   assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
   assert.ok(precachedDateUtils, 'Exam Control date/time utilities must be precached for offline use');
@@ -157,6 +159,7 @@ async function navigate(path) {
   assert.ok(precachedCloud, 'Exam Control cloud/session module must be precached for offline use');
   assert.ok(precachedPrintGates, 'Exam Control print gate calculator must be precached for offline use');
   assert.ok(precachedDistributionManager, 'Exam Control distribution manager must be precached for offline use');
+  assert.ok(precachedFloorMonitorManager, 'Independent floor-monitor manager must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
   assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
   assert.equal(await precachedDateUtils.text(), 'network:/student-absence-system/exam-command-date-utils.js');
@@ -173,6 +176,7 @@ async function navigate(path) {
   assert.equal(await precachedCloud.text(), 'network:/student-absence-system/exam-command-cloud.js');
   assert.equal(await precachedPrintGates.text(), 'network:/student-absence-system/exam-command-print-gates.js');
   assert.equal(await precachedDistributionManager.text(), 'network:/student-absence-system/exam-command-distribution-manager.js');
+  assert.equal(await precachedFloorMonitorManager.text(), 'network:/student-absence-system/exam-command-floor-monitor-manager.js');
 
   failingPaths.add(new URL(cssUrl).pathname);
   failingPaths.add(new URL(coreUrl).pathname);
@@ -190,6 +194,7 @@ async function navigate(path) {
   failingPaths.add(new URL(cloudUrl).pathname);
   failingPaths.add(new URL(printGatesUrl).pathname);
   failingPaths.add(new URL(distributionManagerUrl).pathname);
+  failingPaths.add(new URL(floorMonitorManagerUrl).pathname);
   let cssResponsePromise;
   registered.fetch({
     request: new Request(cssUrl),
@@ -349,6 +354,16 @@ async function navigate(path) {
   const offlineDistributionManager = await distributionManagerResponsePromise;
   assert.equal(offlineDistributionManager.status, 200, 'Exam Control distribution manager must load from cache offline');
   assert.equal(await offlineDistributionManager.text(), 'network:/student-absence-system/exam-command-distribution-manager.js');
+
+  let floorMonitorManagerResponsePromise;
+  registered.fetch({
+    request: new Request(floorMonitorManagerUrl),
+    respondWith(promise) { floorMonitorManagerResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineFloorMonitorManager = await floorMonitorManagerResponsePromise;
+  assert.equal(offlineFloorMonitorManager.status, 200, 'Independent floor-monitor manager must load from cache offline');
+  assert.equal(await offlineFloorMonitorManager.text(), 'network:/student-absence-system/exam-command-floor-monitor-manager.js');
 
   let dialogViewsResponsePromise;
   registered.fetch({

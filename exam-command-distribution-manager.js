@@ -1823,6 +1823,271 @@
     }, true);
   }
 
+  function floorSubjectKey(value) {
+    return String(value || '').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
+  }
+  function getIndependentFloorMonitorContext() {
+    const schedule = Array.isArray(state.examSchedule) ? state.examSchedule : [];
+    const teachers = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])].filter(t => t && t.id);
+    const assignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const coreStats = new Map();
+    const allStats = new Map();
+    (state.coreTeacherStats || []).forEach(item => {
+      if (!item?.id) return;
+      const rawHours = item.hours;
+      if (rawHours !== null && rawHours !== undefined && rawHours !== '' && Number.isFinite(Number(rawHours))) {
+        coreStats.set(String(item.id), Number(rawHours));
+      }
+    });
+    (state.teacherStats || []).forEach(item => {
+      if (!item?.id) return;
+      const rawHours = item.hours;
+      if (rawHours !== null && rawHours !== undefined && rawHours !== '' && Number.isFinite(Number(rawHours))) {
+        allStats.set(String(item.id), Number(rawHours));
+      }
+    });
+    const exams = schedule.filter(exam => ['grade9','grade10','grade11'].includes(String(exam.stageId || '')))
+      .flatMap(exam => {
+      const date = dayKey(exam.date);
+      const periodId = String(getExamPeriodId(exam) || '');
+      const day = String(exam.day || '');
+      const stageId = String(exam.stageId || '');
+      const periodLabel = typeof getExamPeriodLabel === 'function' ? getExamPeriodLabel(exam) : ('الفترة ' + periodId);
+      let subjects = [String(exam.subject || '').trim()];
+      if (stageId === 'grade11') {
+        const examId = String(exam.id || '');
+        const selectedClasses = Array.isArray(state.g11Selection?.[examId]) ? state.g11Selection[examId] : [];
+        const mapped = selectedClasses.flatMap(classNo => {
+          const setting = state.g11ClassSettings?.[examId]?.[classNo];
+          if (setting?.status === 'single' && setting.subject) return [String(setting.subject).trim()];
+          if (Array.isArray(setting?.groups)) return setting.groups.map(group => String(group?.subject || '').trim()).filter(Boolean);
+          const value = state.g11CommitteeSubjects?.[examId]?.[classNo];
+          return value ? [String(value).trim()] : [];
+        }).filter(Boolean);
+        if (mapped.length) subjects = mapped;
+      }
+      subjects = [...new Set(subjects.filter(Boolean))];
+      return subjects.map(subject => ({
+        id:String(exam.id || ''), date, day, periodId, periodLabel:String(periodLabel || ''),
+        subject, subjectKey:floorSubjectKey(subject), stageId, grade:String(exam.grade || ''),
+        startMin:Number(exam.startMin), endMin:Number(exam.endMin)
+      }));
+    }).filter(exam => exam.date && exam.periodId && exam.subjectKey);
+    const canOpen = canManage() && examCloudAccess?.isGeneralAdmin === true;
+    const subjectsByPeriod = new Map();
+    exams.forEach(exam => {
+      const key = exam.date + '|' + exam.periodId;
+      if (!subjectsByPeriod.has(key)) subjectsByPeriod.set(key, new Map());
+      subjectsByPeriod.get(key).set(exam.subjectKey, exam.subject);
+    });
+    const legacyAssignments = canOpen ? assignments.filter(item => !item.subjectKey).map(item => {
+      const choices = [...(subjectsByPeriod.get(dayKey(item.date) + '|' + String(item.periodId || '')) || new Map())]
+        .map(([subjectKey, subject]) => ({ subjectKey, subject }));
+      return { ...item, legacyCandidates:choices };
+    }) : [];
+    return {
+      exams,
+      teachers: canOpen ? teachers.map(teacher => ({
+        id:String(teacher.id), name:String(teacher.name || ''), subject:String(teacher.subject || ''),
+        subjectKey:floorSubjectKey(teacher.subject),
+        hours:(() => {
+          const raw = coreStats.has(String(teacher.id)) ? coreStats.get(String(teacher.id)) : allStats.get(String(teacher.id));
+          return Number.isFinite(Number(raw)) ? Number(raw) : null;
+        })(),
+        nat:String(teacher.nat || '')
+      })) : [],
+      assignments: canOpen ? assignments.map(item => ({...item})) : [],
+      legacyAssignments,
+      canOpen,
+      editable: canOpen && !saving && !activeProposal()
+    };
+  }
+  async function saveIndependentFloorMonitorSelection(date, periodId, subjectKey, selectedIds) {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
+      showToast('إدارة مراقبي الدور متاحة لمدير النظام العام فقط.', 'warning');
+      return false;
+    }
+    const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
+    const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : []).map(String).filter(Boolean))];
+    const floorContext = getIndependentFloorMonitorContext();
+    const matchingExams = floorContext.exams.filter(exam =>
+      exam.date === keyDate && exam.periodId === keyPeriod && exam.subjectKey === keySubject
+    );
+    const activeFloorPeriodKeys = new Set(floorContext.exams.map(exam => exam.date + '|' + exam.periodId));
+    if (!matchingExams.length || !keySubject) {
+      showToast('لم يعد هذا الاختبار موجوداً في الجدول؛ حدّث الصفحة وراجع الجدول.', 'error');
+      return false;
+    }
+    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const currentGroupRecords = existing.filter(item =>
+      dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
+      floorSubjectKey(item.subjectKey || '') === keySubject
+    );
+    const currentGroupIds = new Set(currentGroupRecords.map(item => String(item.teacherId || '')));
+    const selected = ids.map(id => roster.find(teacher => String(teacher?.id) === id));
+    if (selected.some((item,index) => !item && !currentGroupIds.has(ids[index]))) {
+      showToast('أحد المعلمين المختارين لم يعد موجوداً في دليل المعلمين.', 'error');
+      return false;
+    }
+    const otherAssignments = existing.filter(item =>
+      activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || '')) && !(
+        dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
+        floorSubjectKey(item.subjectKey || '') === keySubject
+      ));
+    const releaseMap = activeProposal()?.releaseMap || state.releaseMap || state.coreReleaseMap || {};
+    const currentStats = floorContext.teachers;
+    const hasKnownHours = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
+    const highestHours = currentStats.reduce((max, item) => hasKnownHours(item.hours) ? Math.max(max, Number(item.hours)) : max, 0);
+    for (let index = 0; index < selected.length; index++) {
+      const teacher = selected[index];
+      const id = ids[index];
+      if (currentGroupIds.has(id)) continue;
+      if (!teacher) continue;
+      const rawTeacherHours = currentStats.find(item => item.id === id)?.hours;
+      const teacherHours = hasKnownHours(rawTeacherHours) ? Number(rawTeacherHours) : Infinity;
+      const previousFloorDays = new Set(existing.filter(item =>
+        String(item.teacherId || '') === id &&
+        activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
+      ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
+      if (previousFloorDays.size && teacherHours > highestHours - 5) {
+        showToast('لا يمكن تكرار اختيار ' + teacher.name + ' في يوم آخر؛ نصابه لم يعد منخفضاً بما يكفي مقارنة بأعلى نصاب.', 'warning'); return false;
+      }
+      if (ConstraintValidator.isExcused(teacher, keyDate)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه عذر أو استثناء في هذا اليوم.', 'warning'); return false;
+      }
+      if (ConstraintValidator.isGradingReleaseDay(teacher, keyDate, releaseMap)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ هو مفرغ للتصحيح في هذا اليوم.', 'warning'); return false;
+      }
+      if (isCoreTeacherUnavailableOnDate(teacher, keyDate)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تكليف للصف الثاني عشر في هذا اليوم.', 'warning'); return false;
+      }
+      if ((state.assignments || []).some(item => dayKey(item.date) === keyDate &&
+        [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id))) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه مراقبة لجنة في اليوم نفسه.', 'warning'); return false;
+      }
+      if (otherAssignments.some(item => dayKey(item.date) === keyDate && String(item.teacherId || '') === id)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ سبق اختياره مراقب دور في اختبار آخر اليوم نفسه.', 'warning'); return false;
+      }
+    }
+    const snapshot = captureDutyEditSnapshot();
+    const retained = existing.filter(item => !(
+      dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
+      floorSubjectKey(item.subjectKey || '') === keySubject
+    ));
+    const recordsToAdd = ids.map((id,index) => selected[index]
+      ? { date:keyDate, periodId:keyPeriod, subjectKey:keySubject, teacherId:String(id) }
+      : currentGroupRecords.find(item => String(item.teacherId || '') === String(id))
+    ).filter(Boolean);
+    state.floorMonitorAssignments = [...retained, ...recordsToAdd];
+    logAudit('تحديث مراقبي الدور حسب المادة', 'اليوم ' + keyDate + '، الفترة ' + keyPeriod +
+      '، المادة ' + String(matchingExams[0].subject || '') + '، عدد المراقبين ' + recordsToAdd.length + '.');
+    recomputeDerivedState();
+    saving = true;
+    try {
+      const saved = await persistDutyEditAtomically(snapshot);
+      if (saved) {
+        setStatus('تم حفظ مراقبي الدور للمادة في النسخة السحابية.', 'good');
+        showToast('تم حفظ اختيار مراقبي الدور.', 'success');
+      }
+      return saved;
+    } finally {
+      saving = false;
+      renderGlobalFloorMonitorOrphans();
+      if (activeDate) renderDetails(activeDate);
+    }
+  }
+
+  async function resolveLegacyFloorMonitorSelection(date, periodId, teacherId, subjectKey) {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
+      showToast('مراجعة السجلات القديمة متاحة لمدير النظام العام فقط.', 'warning');
+      return false;
+    }
+    const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
+    const context = getIndependentFloorMonitorContext();
+    if (!keySubject || !context.exams.some(exam => exam.date === keyDate &&
+      exam.periodId === keyPeriod && exam.subjectKey === keySubject)) {
+      showToast('اختر مادة موجودة فعلياً في تاريخ وفترة السجل.', 'error'); return false;
+    }
+    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const index = existing.findIndex(item => dayKey(item.date) === keyDate &&
+      String(item.periodId || '') === keyPeriod && String(item.teacherId || '') === String(teacherId) && !item.subjectKey);
+    if (index < 0) {
+      showToast('لم يعد السجل القديم موجوداً أو تمت مراجعته مسبقاً.', 'warning'); return false;
+    }
+    if (existing.some((item, itemIndex) => itemIndex !== index && dayKey(item.date) === keyDate &&
+      String(item.periodId || '') === keyPeriod && String(item.teacherId || '') === String(teacherId) &&
+      floorSubjectKey(item.subjectKey || '') === keySubject)) {
+      showToast('يوجد بالفعل سجل مرتبط بهذه المادة لهذا المعلم؛ لم يتم إنشاء تكرار.', 'warning'); return false;
+    }
+    const snapshot = captureDutyEditSnapshot();
+    state.floorMonitorAssignments = existing.map((item, itemIndex) =>
+      itemIndex === index ? { ...item, subjectKey:keySubject } : item);
+    const subjectName = context.exams.find(exam => exam.date === keyDate &&
+      exam.periodId === keyPeriod && exam.subjectKey === keySubject)?.subject || keySubject;
+    logAudit('ربط سجل مراقب دور قديم بالمادة', 'ربط ' + String(existing[index].displayName || teacherId) +
+      ' بالمادة ' + subjectName + '، الفترة ' + keyPeriod + '، اليوم ' + keyDate + '.');
+    recomputeDerivedState();
+    saving = true;
+    try {
+      const saved = await persistDutyEditAtomically(snapshot);
+      if (saved) {
+        setStatus('تم ربط السجل القديم بالمادة وحفظه سحابياً.', 'good');
+        showToast('تم ربط السجل بالمادة المختارة دون تغيير اسم المعلم أو سجلاته.', 'success');
+      }
+      return saved;
+    } finally {
+      saving = false;
+      renderGlobalFloorMonitorOrphans();
+      if (activeDate) renderDetails(activeDate);
+    }
+  }
+  function getIndependentFloorMonitorCandidates(date, periodId, subjectKey) {
+    const context = getIndependentFloorMonitorContext();
+    const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
+    const exams = context.exams.filter(exam => exam.date === keyDate && exam.periodId === keyPeriod && exam.subjectKey === keySubject);
+    if (!exams.length) return { subject:[], other:[] };
+    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const activeFloorPeriodKeys = new Set(context.exams.map(exam => exam.date + '|' + exam.periodId));
+    const coreIds = new Set((state.assignments || []).filter(item => dayKey(item.date) === keyDate)
+      .flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean).map(String));
+    const assignedElsewhere = new Set(existing.filter(item => dayKey(item.date) === keyDate &&
+      activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || '')) &&
+      !(String(item.periodId || '') === keyPeriod && floorSubjectKey(item.subjectKey || '') === keySubject))
+      .map(item => String(item.teacherId || '')));
+    const releaseMap = activeProposal()?.releaseMap || state.releaseMap || state.coreReleaseMap || {};
+    const hasKnownHours = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
+    const highestHours = context.teachers.reduce((max, item) => hasKnownHours(item.hours) ? Math.max(max, Number(item.hours)) : max, 0);
+    const available = context.teachers.filter(teacher => {
+      const source = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+        .find(item => String(item.id) === teacher.id);
+      const previousFloorDays = new Set(existing.filter(item =>
+        String(item.teacherId || '') === teacher.id &&
+        activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
+      ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
+      const repeatAllowed = !previousFloorDays.size ||
+        (hasKnownHours(teacher.hours) && Number(teacher.hours) <= highestHours - 5);
+      return source && repeatAllowed && !coreIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
+        !ConstraintValidator.isExcused(source, keyDate) &&
+        !ConstraintValidator.isGradingReleaseDay(source, keyDate, releaseMap) &&
+        !isCoreTeacherUnavailableOnDate(source, keyDate);
+    }).sort((a,b) => (hasKnownHours(a.hours) ? Number(a.hours) : Infinity) -
+      (hasKnownHours(b.hours) ? Number(b.hours) : Infinity) || a.name.localeCompare(b.name, 'ar'));
+    const isSameSubject = item => item.subjectKey === keySubject;
+    return {
+      subject:available.filter(isSameSubject),
+      other:available.filter(item => !isSameSubject(item))
+    };
+  }
+  window.ExamFloorMonitorManagerAPI = {
+    getContext:getIndependentFloorMonitorContext,
+    getCandidates:getIndependentFloorMonitorCandidates,
+    saveSelection:saveIndependentFloorMonitorSelection,
+    resolveLegacySelection:resolveLegacyFloorMonitorSelection
+  };
+
   window.openExamDistributionManager = openManager;
   window.refreshExamDistributionManager = renderManager;
   window.refreshExamGradingReleaseControls = renderGradingReleaseControls;

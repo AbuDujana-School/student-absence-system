@@ -406,10 +406,10 @@ assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees,
 assert.ok(html.includes("function getMonitorReplacementEligibilityIssues(teacher, committee, releasedUid = null, partner = null)") &&
   html.includes("if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade))") &&
   html.includes("if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date))") &&
-  html.includes("ConstraintValidator.isFloorMonitorConflict(teacher, committee, getActiveCommittees())") &&
+  !html.includes("ConstraintValidator.isFloorMonitorConflict(teacher, committee, getActiveCommittees())") &&
   html.includes("if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>") &&
   html.includes("لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات."),
-  'Manual replacement eligibility must use the shared school directory and respect same-day, floor-monitor and one-paid-duty constraints');
+  'Manual replacement eligibility must use the shared school directory and respect same-day and one-paid-duty constraints without consuming the independent floor-monitor registry');
 assert.ok(html.includes("function isTeacherAssignedToGrade12OnDate(teacherId, date)") &&
   html.includes("function isTeacherAssignedToAnyGrade12(teacherId)") &&
   html.includes("return isTeacherAssignedToGrade12OnDate(teacher.id, date)") &&
