@@ -2107,7 +2107,7 @@
         const safeCandidates = candidates.filter(item => {
           const paidDurationDelta = committeeDuration -
             Math.max(0, Number(item.seat.committee.hours) || 0);
-          const allowedPaidDurationIncrease = Math.abs(paidDurationDelta);
+          const allowedPaidDurationIncrease = Math.max(0, paidDurationDelta);
           const spreadIncrease = item.projectedSpread - beforeSpread;
           const excessSpreadIncrease = spreadIncrease - allowedPaidDurationIncrease;
           if (!swapDiagnostics.bestSpreadAudit ||
