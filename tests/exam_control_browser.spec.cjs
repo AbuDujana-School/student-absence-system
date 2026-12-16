@@ -386,7 +386,8 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
-  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(6);
+  await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
+  await expect(page.locator('[data-official-print-kind="release"]').locator("xpath=../..")).toContainText("كشف تفريغ المواد للتصحيح");
   await expect(page.locator('[data-official-print-kind="hours"]').locator("xpath=../..")).toContainText("كشف رصد ساعات المراقبة الفعلية للمعلمين");
   await expect(page.locator('[data-official-print-kind="summary"]').locator("xpath=../..")).toContainText("ملخص جدول الاختبارات واللجان");
   await expect(page.locator('[data-official-print-kind="comprehensive"]').locator("xpath=../..")).toContainText("الكشف الشامل للجان والمراقبين (9–12)");
@@ -489,8 +490,19 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hours = ExamOfficialPrintCenter.hoursHtml();
     const summaryModel = ExamOfficialPrintCenter.summaryModel();
     const summary = ExamOfficialPrintCenter.summaryHtml();
+    const initialReleaseRows = ExamOfficialPrintCenter.releaseModel();
+    const releaseArabic = initialReleaseRows.find(row => row.stageId === "grade9" && row.subject === "اللغة العربية");
+    const releaseMath = initialReleaseRows.find(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject));
+    if (!releaseArabic || !releaseMath) throw new Error("Correction release rows were not built from the current schedule");
+    state.gradingReleaseDecisions = {
+      ...(state.gradingReleaseDecisions || {}),
+      [releaseArabic.key]: { status: "release", date: "2026/12/23" },
+      [releaseMath.key]: { status: "none" }
+    };
+    const releaseRows = ExamOfficialPrintCenter.releaseModel();
+    const releaseHtml = ExamOfficialPrintCenter.releaseHtml();
     const printDocuments = {};
-    ["timetable", "matrix", "signature", "hours", "comprehensive", "summary"].forEach(kind => {
+    ["timetable", "matrix", "signature", "hours", "comprehensive", "summary", "release"].forEach(kind => {
       const opened = ExamOfficialPrintCenter.previewOfficial(kind);
       const frame = document.querySelector("#official-print-preview-dialog iframe");
       const html = frame?.getAttribute("srcdoc") || "";
@@ -567,6 +579,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       summaryHasFirstPeriod: summary.includes("الفترة الأولى"),
       summaryHasSecondPeriod: summary.includes("الفترة الثانية"),
       summaryOmitsGrade12: !summary.includes("اللغة الإنجليزية"),
+      releaseRowsAreIndependent: releaseRows.some(row => row.stageId === "grade9" && row.subject === "اللغة العربية" && row.status === "release" && row.releaseDate === "2026/12/23") &&
+        releaseRows.some(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject) && row.status === "none"),
+      releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ المواد للتصحيح"),
+      releaseHtmlShowsNoRelease: releaseHtml.includes("لا تفريغ"),
       printDocuments
     };
   });
@@ -598,7 +614,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     expect(fs.statSync(imagePath).size).toBeGreaterThan(1000);
     await renderPage.close();
   }
-  expect(Object.keys(result.printDocuments).sort()).toEqual(["comprehensive", "hours", "matrix", "signature", "summary", "timetable"]);
+  expect(Object.keys(result.printDocuments).sort()).toEqual(["comprehensive", "hours", "matrix", "release", "signature", "summary", "timetable"]);
 
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
@@ -659,6 +675,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.summaryHasFirstPeriod).toBe(true);
   expect(result.summaryHasSecondPeriod).toBe(true);
   expect(result.summaryOmitsGrade12).toBe(true);
+  expect(result.releaseRowsAreIndependent).toBe(true);
+  expect(result.releaseHtmlShowsChosenDate).toBe(true);
+  expect(result.releaseHtmlShowsNoRelease).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
