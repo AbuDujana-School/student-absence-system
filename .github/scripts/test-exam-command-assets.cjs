@@ -989,7 +989,7 @@ assert.ok(
   html.includes('availableSwapCount: candidates.length') &&
   html.includes('fewest valid swaps first') &&
   html.includes('swap.availableSwapCount < bestSwap.availableSwapCount') &&
-  html.includes('swapDiagnostics.rejectedReplacementWouldOutrankRecipient') &&
+  html.includes('rejectedReplacementWouldOutrankRecipient: 0') &&
   html.includes('buildGrade12RebalancePlan()') &&
   html.includes('...(plan.coreCommittees || [])') &&
   html.includes('persistDutyEditAtomically(snapshot)') &&
