@@ -18,7 +18,7 @@
     return new Date().toLocaleDateString('ar-OM',{timeZone:'Asia/Muscat'});
   }
   function officialHeaderHtml(title,subtitle,leftHtml) {
-    return '<header class="official-header"><div class="header-right">سلطنة عُمان<br>وزارة التربية والتعليم<br>' +
+    return '<header class="official-header"><div class="header-right">سلطنة عُمان<br>وزارة التعليم<br>' +
       esc(SCHOOL) + '</div><div class="header-center"><h1>' + esc(title) +
       '</h1><p>' + esc(subtitle || termLabel()) + '</p></div><div class="header-left">' +
       (leftHtml || 'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())) +
