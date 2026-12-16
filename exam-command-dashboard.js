@@ -136,7 +136,9 @@ document.getElementById('cmd-live-slot-modal')?.addEventListener('click', event 
   const viewButton = event.target.closest('[data-timeline-open-committee]');
   if (!viewButton || (typeof EXAM_COMMITTEES_VIEWER_MODE !== 'undefined' && EXAM_COMMITTEES_VIEWER_MODE === true)) return;
   document.getElementById('cmd-live-slot-modal')?.classList.add('hidden');
-  if (typeof openExamViewerCommittee === 'function') {
+  if (typeof openCommitteeModal === 'function') {
+    openCommitteeModal(viewButton.dataset.timelineOpenCommittee, 'other');
+  } else if (typeof openExamViewerCommittee === 'function') {
     openExamViewerCommittee(viewButton.dataset.timelineOpenCommittee);
   }
 });
