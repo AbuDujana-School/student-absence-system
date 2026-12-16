@@ -526,7 +526,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
       signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
       signatureHasGrade12Separate: signature.includes("الصف الثاني عشر (مستقل)"),
-      signatureHasSchool: signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(9/12)"),
+      signatureHasSchool: signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(9–12)"),
       signatureHasApproval: !signature.includes("مسؤول الكنترول") && !signature.includes("رئيس لجنة الكنترول") && !signature.includes("مدير المدرسة"),
       matrixHasFirstPeriod: matrix.includes("الرياضيات المتقدمة"),
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
