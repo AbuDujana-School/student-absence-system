@@ -397,6 +397,8 @@ assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes("balanceWarnings") &&
   html.includes("Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan })") &&
   html.includes("buildGrade12RebalancePlan()") &&
+  html.includes("const grade12ReleasePlan = ConstraintValidator.buildReleaseMap(") &&
+  html.includes("grade12ReleasePlan.releaseMap || releaseMap") &&
   html.includes("await persistDutyEditAtomically(snapshot)") &&
   distributionManager.includes("grade12BalanceWarningsHtml"),
   'Paid Grade 12 must be allocated last toward the upper-quartile core-hours target using cached eligibility, with visible target deviations and no core-seat transfers');
