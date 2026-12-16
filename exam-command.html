@@ -2396,9 +2396,14 @@
 
       const expectedUids = new Set(currentCommittees.map(item => item.uid));
       const proposedUids = new Set((proposal.committees || []).map(item => item.uid));
-      if (expectedUids.size !== proposedUids.size || [...expectedUids].some(uid => !proposedUids.has(uid))) {
-        const reason = 'تغيرت هوية اللجان النشطة عن المقترح؛ لم يتم الحفظ.';
-        showToast(reason, 'error');
+      const expectedGrade12Uids = new Set(allActiveCommittees.filter(isGrade12CommitteeRecord).map(item => item.uid));
+      const proposedGrade12Uids = new Set((proposal.grade12Committees || []).map(item => item.uid));
+      if (expectedUids.size !== proposedUids.size ||
+          [...expectedUids].some(uid => !proposedUids.has(uid)) ||
+          expectedGrade12Uids.size !== proposedGrade12Uids.size ||
+          [...expectedGrade12Uids].some(uid => !proposedGrade12Uids.has(uid))) {
+        const reason = 'تغيرت هوية لجان الاختبارات النشطة عن المقترح؛ لم يتم الحفظ.';
+        showToast(reason, 'warning');
         return { ok: false, reason };
       }
 
@@ -2485,7 +2490,7 @@
             ? [[uid, { inv1Id: keepFirst ? String(lock.inv1Id) : null, inv2Id: keepSecond ? String(lock.inv2Id) : null }]]
             : [];
         }));
-      state.lastOptimizationDiagnostics = proposal.optimizationDiagnostics || null;
+      state.lastOptimizationDiagnostics = { ...(proposal.optimizationDiagnostics || {}), grade12Balance: proposal.grade12Diagnostics || null };
       state.distributionDirty = false;
       state.distributionVersion = (state.distributionVersion || 0) + 1;
       state.lastDistributedAt = SecurityUtils.nowStamp();
