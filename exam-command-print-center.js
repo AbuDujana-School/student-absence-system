@@ -1262,7 +1262,7 @@
     var dates = printDatesFromControls();
     var status = document.getElementById('official-print-date-status');
     if (status) status.textContent = dates.length
-      ? 'سيُطبّق هذا النطاق على المستندات الخمسة: ' + printDateRangeLabel(dates)
+      ? 'سيُطبّق هذا النطاق على جميع المستندات الرسمية: ' + printDateRangeLabel(dates)
       : 'اختر تاريخاً صحيحاً أو نطاقاً يحتوي أيام اختبارات مسجلة.';
   }
   function paperIsLandscape(kind) {
@@ -1332,7 +1332,7 @@
     frame.title = 'معاينة المستند الرسمي قبل الطباعة';
     frame.style.cssText = 'width:100%;flex:1;min-height:0;border:0;border-radius:8px;background:#d1d5db;';
     var pageRules = '@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
-    var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#d1d5db!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .cr-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;padding:9mm!important;margin:10px auto!important;background:#fff!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;overflow:visible!important;}}';
+    var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#d1d5db!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page, #'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;padding:9mm!important;margin:10px auto!important;background:#fff!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;overflow:visible!important;}}';
     frame.srcdoc = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" dir="rtl">'+html+'</main></body></html>';
     toolbar.querySelector('[data-preview-close]').addEventListener('click',function(){dialog.remove();});
     toolbar.querySelector('[data-preview-print]').addEventListener('click',function(){
@@ -1363,6 +1363,7 @@
     else if (kind === 'summary') html = summaryHtml(dates);
     else if (kind === 'signature') html = signatureHtml(dates);
     else if (kind === 'comprehensive') html = comprehensiveReportHtml(dates);
+    else if (kind === 'release') html = releaseHtml(dates);
     if (!html) { notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.'); return false; }
 
     var printModal = document.getElementById('modal-print-center');
