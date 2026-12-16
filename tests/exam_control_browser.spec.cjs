@@ -1451,7 +1451,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
         id: String(id),
         subjectConflict: ConstraintValidator.isSubjectConflict(teacher, { subjKeys: subjects }),
         subjectTeacher: ConstraintValidator.getBlockedKeys(teacher?.subject, teacher?.directoryGroup)
-          .map(normalizeTeacherExamSubject).filter(Boolean).some(key => subjects.includes(key)),
+          .map(normalizeTeacherExamSubject).filter(Boolean).length > 0,
         hours: Number.isFinite(hours) ? hours : null,
         name: String(teacher?.name || "")
       };
