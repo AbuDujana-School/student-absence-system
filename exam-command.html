@@ -1886,7 +1886,7 @@
 
     // AllocationEngine is loaded    }
 
-    // Grade 12 is allocated last as a paid balancing stage. This planner is
+    // Grade 12 is allocated last as a replacement stage with a unified 9–12 workload. This planner is
     // deterministic and linear in (committees × roster); it never launches a
     // second combinatorial search or blocks the UI with pairwise optimization.
     function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats) {
@@ -2053,10 +2053,13 @@
             const projectedMean = projected.length
               ? projected.reduce((sum, value) => sum + value, 0) / projected.length : 0;
             const replacementProjectedHours = replacementHours + coreDuration;
+            const recipientProjectedHours = Math.max(0,
+              recipientHours - coreDuration + committeeDuration);
             candidates.push({
               recipient, seat, replacement, durationGap, projectedSpread, projectedVariance,
               recipientHours, replacementHours, replacementProjectedHours,
-              replacementExcessAboveMean: Math.max(0, replacementProjectedHours - projectedMean),
+              recipientProjectedHours,
+              replacementMeanDistance: Math.abs(replacementProjectedHours - projectedMean),
               priority: recipientHours
             });
           });
@@ -2076,11 +2079,13 @@
         // core teacher; then prefer a similar released duration and the gentlest
         // backfill so the replacement does not become the new workload outlier.
         const safeCandidates = candidates.filter(item =>
-          item.projectedSpread <= beforeSpread + 0.001);
+          item.projectedSpread <= beforeSpread + 0.001 &&
+          item.replacementHours < item.recipientHours &&
+          item.replacementProjectedHours <= item.recipientProjectedHours + 0.001);
         safeCandidates.sort((a,b) =>
           b.priority - a.priority ||
           a.durationGap - b.durationGap ||
-          a.replacementExcessAboveMean - b.replacementExcessAboveMean ||
+          a.replacementMeanDistance - b.replacementMeanDistance ||
           a.replacementProjectedHours - b.replacementProjectedHours ||
           a.projectedSpread - b.projectedSpread ||
           a.projectedVariance - b.projectedVariance ||
@@ -2129,8 +2134,9 @@
       });
 
       // Grade 12 is allocated last. Each recipient relinquishes one comparable
-      // 9–11 seat, which is covered by another eligible teacher; the two hours
-      // are then recalculated together so no parallel Grade 12 workload pool exists.
+      // 9–11 seat, covered by a lower-loaded eligible teacher. The backfill must
+      // remain no heavier than the recipient after the swap and should move
+      // closer to the current workload mean; otherwise the transfer is rejected.
       const originalOrder = new Map(paid.map((committee, index) => [String(committee.uid), index]));
       const processingOrder = paid.slice().sort((a,b) =>
         String(a.date || '').localeCompare(String(b.date || '')) ||
