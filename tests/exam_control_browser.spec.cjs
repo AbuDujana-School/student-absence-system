@@ -8880,6 +8880,57 @@ test("fresh allocation ignores stale manual pins for teachers removed from the l
   expect(result.liveRosterIds).toContain(result.firstId);
 });
 
+test("fresh allocation releases a manual pin when nationality and seat-count policies change", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.assignments = null;
+  payload.teachers = {
+    omani: Array.from({ length: 5 }, (_, index) => ({
+      id: "policy-omani-" + (index + 1), name: "عماني " + (index + 1),
+      nat: "عماني", subject: "أخصائي", directoryGroup: "specialists",
+      nationalityNeedsReview: false, classificationNeedsReview: false, excludedDates: []
+    })),
+    expat: Array.from({ length: 5 }, (_, index) => ({
+      id: "policy-expat-" + (index + 1), name: "وافد " + (index + 1),
+      nat: "وافد", subject: "أخصائي", directoryGroup: "specialists",
+      nationalityNeedsReview: false, classificationNeedsReview: false, excludedDates: []
+    }))
+  };
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const roster = getCoreDistributionTeacherRoster([...(state.teachers.omani || []), ...(state.teachers.expat || [])]);
+    const committees = getCoreDistributionCommittees(getActiveCommittees());
+    const target = committees.find(item => item.date === "2026/12/20");
+    const removedSeatTeacher = roster.find(teacher => teacher.nat === "عماني");
+    if (!target || !removedSeatTeacher) return { ok: false, error: "fixture-incomplete" };
+
+    state.monitorCountByStageDate = { "grade9|2026/12/20": 1 };
+    state.monitorNationalityByStageDate = { "grade9|2026/12/20": "وافد" };
+    state.lockedCommittees[target.uid] = {
+      inv1Id: removedSeatTeacher.id,
+      inv2Id: removedSeatTeacher.id
+    };
+    const release = ConstraintValidator.buildReleaseMap(committees, roster);
+    if (!release.ok) return { ok: false, error: "release-plan-invalid" };
+    const allocation = AllocationEngine.runStrategy(committees, roster, release.releaseMap, "hours_desc");
+    const proposed = allocation.ok ? allocation.committees.find(item => item.uid === target.uid) : null;
+    return {
+      ok: allocation.ok, error: allocation.error || null,
+      firstNationality: proposed?.inv1?.nat || null,
+      secondId: proposed?.inv2?.id || null,
+      invalidated: allocation.optimizationDiagnostics?.invalidatedManualPins || []
+    };
+  });
+  expect(result.ok, result.error || "Current nationality and seat-count policies must override obsolete pins").toBe(true);
+  expect(result.firstNationality).toBe("وافد");
+  expect(result.secondId).toBeNull();
+  expect(result.invalidated.map(item => item.reason)).toEqual([
+    "ineligible_under_current_policy",
+    "seat_no_longer_required"
+  ]);
+});
+
 test.skip("subject teachers may be standby for their own exam period but cannot monitor their own subject", async ({ page }) => {
   const teachers = Array.from({ length: 8 }, (_, index) => ({
     id: "day-scope-general-" + (index + 1),
