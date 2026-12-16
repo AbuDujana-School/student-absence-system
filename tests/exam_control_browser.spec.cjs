@@ -5738,19 +5738,37 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
   );
   const releaseAssignments = saved.assignments.filter(item => releaseCommitteeUids.includes(item.uid));
   expect(releaseAssignments).toHaveLength(8);
-  const restrictedTeacherIds = Array.from({ length: 15 }, (_, index) =>
-    "subject-key-teacher-" + (index + 1)
-  );
+  // Nine subject groups have an active release decision here. The school
+  // policy deliberately fixes IT, plastic arts and the listed social subjects
+  // to "no release"; their manual pins must therefore remain valid.
+  const releasedTeacherIds = [
+    "subject-key-teacher-1", "subject-key-teacher-2",
+    "subject-key-teacher-3", "subject-key-teacher-4",
+    "subject-key-teacher-9", "subject-key-teacher-10",
+    "subject-key-teacher-12", "subject-key-teacher-14",
+    "subject-key-teacher-15"
+  ];
+  const fixedNoReleasePins = [
+    ["subject-key-release-exam_c18", "subject-key-teacher-5", "subject-key-teacher-6"],
+    ["subject-key-release-exam_c19", "subject-key-teacher-7", "subject-key-teacher-8"],
+    ["subject-key-release-exam_c21", "subject-key-teacher-11", "subject-key-teacher-12"],
+    ["subject-key-release-exam_c22", "subject-key-teacher-13", "subject-key-teacher-14"]
+  ];
   for (const assignment of releaseAssignments) {
     expect(assignment.inv1Id, assignment.uid + " first monitor").toBeTruthy();
     expect(assignment.inv2Id, assignment.uid + " second monitor").toBeTruthy();
-    expect(restrictedTeacherIds).not.toContain(assignment.inv1Id);
-    expect(restrictedTeacherIds).not.toContain(assignment.inv2Id);
+    expect(releasedTeacherIds).not.toContain(assignment.inv1Id);
+    expect(releasedTeacherIds).not.toContain(assignment.inv2Id);
+  }
+  for (const [uid, firstId, secondId] of fixedNoReleasePins) {
+    const assignment = releaseAssignments.find(item => item.uid === uid);
+    expect(assignment?.inv1Id, uid + " fixed no-release first pin").toBe(firstId);
+    expect(assignment?.inv2Id, uid + " fixed no-release second pin").toBe(secondId);
   }
   const invalidatedCount = await page.evaluate(() =>
     state.lastOptimizationDiagnostics?.invalidatedManualPinCount ?? null
   );
-  expect(invalidatedCount).toBe(15);
+  expect(invalidatedCount).toBe(9);
 });
 
 
