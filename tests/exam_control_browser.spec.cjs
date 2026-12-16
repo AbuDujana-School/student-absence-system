@@ -8814,11 +8814,13 @@ test("a partial manual monitor pin remains compatible during ordinary allocation
       originalFirst,
       originalSecond,
       retainedFirst: retained?.inv1?.id || null,
-      retainedSecond: retained?.inv2?.id || null
+      retainedSecond: retained?.inv2?.id || null,
+      invalidatedManualPinCount: repeated.optimizationDiagnostics?.invalidatedManualPinCount
     };
   });
 
   expect(result.ok, result.error || "The ordinary allocation with a partial manual lock must remain valid").toBe(true);
+  expect(result.invalidatedManualPinCount).toBe(0);
   expect(result.retainedFirst).toBe(result.originalFirst);
   expect(result.retainedSecond).not.toBeNull();
   expect(result.retainedSecond).not.toBe(result.retainedFirst);
