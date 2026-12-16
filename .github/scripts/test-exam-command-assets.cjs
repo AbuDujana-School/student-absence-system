@@ -539,6 +539,12 @@ assert.match(allocation, /conflictingLockKeys = new Set\([\s\S]*?uses\.length > 
   'Conflicting same-day manual pins must be released together for a fresh allocation');
 assert.match(allocation, /duplicateWithinCommittee/,
   'Duplicate teacher pins within one committee must be discarded before allocation');
+assert.match(allocation, /const invalidatedManualPins = \[\]/,
+  'Invalid manual pins must be reported rather than silently discarded');
+assert.match(allocation, /invalidatedManualPinCount: invalidatedManualPins\.length/,
+  'The allocation diagnostics must expose the count of invalidated manual pins');
+assert.match(allocation, /reason: 'teacher_not_in_current_roster'|reason: 'ineligible_under_current_policy'|reason: 'same_day_duplicate_manual_pin'/,
+  'Manual-pin diagnostics must distinguish removed teachers, changed eligibility and same-day conflicts');
 assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\| \(getRequiredMonitorCount\(c\) === 2 && !c\.inv2\)\)/,
   'Every unpinned policy-required committee seat must remain available to the allocator');
 assert.doesNotMatch(allocation, /temporalFrozenDates|isTemporallyFrozen|frozenIds/,
