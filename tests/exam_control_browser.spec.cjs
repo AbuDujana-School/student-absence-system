@@ -10428,13 +10428,22 @@ test("independent floor monitor manager groups unified subjects, ranks subject t
       { ...base, id:"floor-subject-g9", stageId:"grade9", grade:"تاسع", date:"2026/12/20",
         day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1", startMin:480, endMin:600 },
       { ...base, id:"floor-subject-g10", stageId:"grade10", grade:"عاشر", date:"2026/12/20",
-        day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1", startMin:480, endMin:600 }
+        day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1", startMin:480, endMin:600 },
+      { ...base, id:"floor-subject-g11", stageId:"grade11", grade:"حادي عشر", date:"2026/12/20",
+        day:"الأحد", subject:"الرياضيات", periodId:"2", startMin:630, endMin:750 }
     ];
+    state.g11Selection = { "floor-subject-g11":[1,2] };
+    state.g11CommitteeSubjects = {
+      "floor-subject-g11": { 1:"الرياضيات الأساسية", 2:"الرياضيات المتقدمة" }
+    };
+    state.g11ClassSettings = {};
     state.teachers = {
       omani:[{ id:"floor-eng-low", name:"معلم إنجليزي أقل نصاباً", subject:"اللغة الإنجليزية", nat:"عماني" }],
       expat:[
         { id:"floor-eng-high", name:"معلم إنجليزي أعلى نصاباً", subject:"اللغة الإنجليزية", nat:"وافد" },
-        { id:"floor-other-low", name:"معلم مادة أخرى", subject:"الرياضيات", nat:"وافد" }
+        { id:"floor-other-low", name:"معلم مادة أخرى", subject:"الرياضيات", nat:"وافد" },
+        { id:"floor-math-basic", name:"معلم الرياضيات الأساسية", subject:"الرياضيات الأساسية", nat:"وافد" },
+        { id:"floor-math-advanced", name:"معلم الرياضيات المتقدمة", subject:"الرياضيات المتقدمة", nat:"وافد" }
       ]
     };
     state.assignments = [];
@@ -10442,7 +10451,9 @@ test("independent floor monitor manager groups unified subjects, ranks subject t
     state.coreTeacherStats = [
       { id:"floor-eng-low", hours:4 },
       { id:"floor-eng-high", hours:9 },
-      { id:"floor-other-low", hours:2 }
+      { id:"floor-other-low", hours:2 },
+      { id:"floor-math-basic", hours:3 },
+      { id:"floor-math-advanced", hours:5 }
     ];
     state.teacherStats = state.coreTeacherStats;
     state.coreReleaseMap = {};
@@ -10450,7 +10461,9 @@ test("independent floor monitor manager groups unified subjects, ranks subject t
   });
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
-  await expect(page.locator("#floor-monitor-manager-content .fm-exam-card")).toHaveCount(1);
+  await expect(page.locator("#floor-monitor-manager-content .fm-exam-card")).toHaveCount(3);
+  await expect(page.locator("#floor-monitor-manager-content .fm-exam-card header strong"))
+    .toContainText(["اللغة الإنجليزية", "الرياضيات الأساسية", "الرياضيات المتقدمة"]);
   await expect(page.locator("#floor-monitor-manager-content .fm-exam-card header strong"))
     .toHaveText("اللغة الإنجليزية");
   const firstCandidate = await page.locator(".fm-candidate-group").first()
