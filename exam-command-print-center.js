@@ -1251,6 +1251,7 @@
       '#'+ROOT_ID+' .om-matrix-table{width:100%;height:100%;flex:1 1 auto;border-collapse:collapse;table-layout:fixed;font-size:7.5pt;}',
       '#'+ROOT_ID+' .om-matrix-table th,#'+ROOT_ID+' .om-matrix-table td{box-sizing:border-box;border:.7pt solid #000;text-align:center;vertical-align:middle;padding:.55mm .45mm;overflow-wrap:anywhere;word-wrap:break-word;line-height:1.15;white-space:normal;}',
       '#'+ROOT_ID+' .om-matrix-table thead{display:table-header-group;}#'+ROOT_ID+' .om-matrix-table tbody tr{height:8mm;break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .om-page:last-child{page-break-after:auto;break-after:auto;}',
+      '#'+ROOT_ID+' .om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .om-matrix-table thead th{background:#e6e6e6!important;font-size:8.5pt;font-weight:700;padding:1mm .5mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-matrix-table .om-index-head,#'+ROOT_ID+' .om-matrix-table .om-index{width:6mm;font-weight:700;}',
       '#'+ROOT_ID+' .om-matrix-table .om-teacher-head,#'+ROOT_ID+' .om-matrix-table .om-teacher{width:31mm;text-align:right;padding-right:1.2mm;font-size:7.5pt;font-weight:700;}',
