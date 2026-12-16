@@ -4789,7 +4789,7 @@ test("Grade 12 is one paid committee per teacher across dates and blocks every s
 });
 
 
-test("Grade 12 compensates the highest core workloads by transferring core seats without increasing their hours or days", async ({ page }) => {
+test("Grade 12 paid duties raise lower core workloads without transferring their existing core seats", async ({ page }) => {
   const teachers = [
     { id: "paid-top-omani", name: "مراقب أعلى ساعات عماني", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
     { id: "paid-second-expat", name: "مراقب ثاني أعلى ساعات وافد", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10", "grade11", "grade12"], excludedDates: [] },
@@ -4846,12 +4846,8 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
       })),
       { uid: grade12Uid, inv1Id: null, inv2Id: null }
     ],
-    // This obsolete period was removed from the schedule. It must not block
-    // the Grade 12 rebalance plan for this same date.
     floorMonitorAssignments: [{
-      date: "2026/12/30",
-      periodId: "99",
-      teacherId: "paid-top-omani"
+      date: "2026/12/30", periodId: "99", teacherId: "paid-top-omani"
     }],
     gradingReleasePolicy: { allowGrade12TeachersInCore: false },
     distributionDirty: false,
@@ -4861,36 +4857,23 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  const before = await page.evaluate(() => ({
-    top: {
-      hours: state.teacherStats.find(item => item.id === "paid-top-omani")?.hours,
-      days: state.teacherStats.find(item => item.id === "paid-top-omani")?.daysSet.size
-    },
-    second: {
-      hours: state.teacherStats.find(item => item.id === "paid-second-expat")?.hours,
-      days: state.teacherStats.find(item => item.id === "paid-second-expat")?.daysSet.size
-    },
-    eligiblePlan: buildGrade12RebalancePlan(
-      state.assignments.find(item => item.uid === "grade12-paid-priority_c22"), 2
-    )?.map(plan => ({
-      teacherId: plan.teacher.id,
-      coreHours: plan.coreHours,
-      coreDays: plan.coreDays,
-      coreSlotCount: plan.teacher.slots.length,
-      transferHours: plan.transfers.reduce((sum, item) => sum + item.replacedHours, 0),
-      transferUids: plan.transfers.map(item => item.committee.uid),
-      transferDates: [...new Set(plan.transfers.map(item => item.committee.date))],
-      transferSeats: plan.transfers.map(item => ({
-        uid: item.committee.uid, role: item.role, replacementId: item.replacement.id
-      }))
-    }))
-  }));
-  expect(before.top.hours).toBe(12);
-  expect(before.top.days).toBe(6);
-  expect(before.second.hours).toBe(10);
-  expect(before.second.days).toBe(5);
-  expect(before.eligiblePlan?.map(item => item.coreHours)).toEqual([12, 10]);
-  expect(before.eligiblePlan.every(item => item.transferHours >= 2)).toBe(true);
+  const before = await page.evaluate(() => {
+    const plan = buildGrade12RebalancePlan();
+    return {
+      ok: plan.ok,
+      target: plan.diagnostics.targetCoreHours,
+      recipients: plan.diagnostics.recipients.map(item => ({
+        id: item.id, coreHours: item.coreHours, paidHours: item.paidHours,
+        projectedHours: item.projectedHours
+      })),
+      coreSeatIds: state.coreTeacherStats.flatMap(item =>
+        item.slots.map(slot => ({ uid: slot.uid, teacherId: item.id }))
+      )
+    };
+  });
+  expect(before.ok).toBe(true);
+  expect(before.recipients.map(item => item.id)).toEqual(["paid-low-one", "paid-low-two"]);
+  expect(before.recipients.every(item => item.coreHours === 0 && item.paidHours === 2 && item.projectedHours === 2)).toBe(true);
 
   await page.locator('[data-open-stage="grade12"]').first().click();
   await page.locator('[data-open-committee="' + grade12Uid + '"]').click();
@@ -4901,49 +4884,32 @@ test("Grade 12 compensates the highest core workloads by transferring core seats
     call.action === "save_state" &&
     call.payload?.assignments?.some(item =>
       item.uid === grade12Uid &&
-      item.inv1Id === before.eligiblePlan[0].teacherId &&
-      item.inv2Id === before.eligiblePlan[1].teacherId
+      item.inv1Id === "paid-low-one" &&
+      item.inv2Id === "paid-low-two"
     )
   ), { timeout: 15000 }).toBe(true);
 
   const saved = calls.filter(call => call.action === "save_state" && call.payload?.assignments).at(-1).payload;
-  const coreTop = saved.assignments.filter(item => item.uid.startsWith("paid-top-core-"));
-  const coreSecond = saved.assignments.filter(item => item.uid.startsWith("paid-second-core-"));
-  const selectedTeacherIds = before.eligiblePlan.map(item => item.teacherId);
-  const expectedTransferSeats = before.eligiblePlan.flatMap(item => item.transferSeats);
-  const after = await page.evaluate(({ ids, transfers }) => ({
-    selected: ids.map(id => {
-      const teacher = state.coreTeacherStats.find(item => item.id === id);
-      return { id, hours: teacher?.hours, days: teacher?.daysSet.size };
-    }),
+  const after = await page.evaluate(() => ({
     validation: state.lastValidation,
-    sameDateDutyIds: state.assignments.filter(item => item.date === "2026/12/30")
-      .flatMap(item => [item.inv1?.id, item.inv2?.id].filter(Boolean)),
-    remainingCoreSeats: ids.map(id => state.coreTeacherStats.find(item => item.id === id)?.slots.length || 0),
-    transferredSeats: transfers.map(transfer => {
-      const committee = state.assignments.find(item => item.uid === transfer.uid);
-      const actualId = transfer.role === 1 ? committee?.inv1?.id : committee?.inv2?.id;
-      return { uid: transfer.uid, actualId, replacementId: transfer.replacementId };
-    })
-  }), { ids: selectedTeacherIds, transfers: expectedTransferSeats });
+    paid: state.teacherStats.filter(item => ["paid-low-one", "paid-low-two"].includes(item.id))
+      .map(item => ({ id: item.id, totalHours: item.hours, days: item.daysSet.size })),
+    core: state.coreTeacherStats.filter(item => ["paid-low-one", "paid-low-two"].includes(item.id))
+      .map(item => ({ id: item.id, hours: item.hours, slots: item.slots.length }))
+  }));
   expect(saved.assignments.find(item => item.uid === grade12Uid)).toMatchObject({
-    inv1Id: before.eligiblePlan[0].teacherId,
-    inv2Id: before.eligiblePlan[1].teacherId
+    inv1Id: "paid-low-one", inv2Id: "paid-low-two"
   });
-  expect(before.eligiblePlan.every(item => item.transferUids.length > 0)).toBe(true);
-  expect(after.selected).toEqual(before.eligiblePlan.map(item => ({
-    id: item.teacherId,
-    hours: item.coreHours - item.transferHours,
-    days: item.coreDays - item.transferDates.length
-  })));
   expect(after.validation.violations).toEqual([]);
-  expect(after.sameDateDutyIds.filter(id => selectedTeacherIds.includes(id))).toHaveLength(2);
-  expect(after.remainingCoreSeats).toEqual(before.eligiblePlan.map(item =>
-    item.coreSlotCount - item.transferUids.length
-  ));
-  expect(after.transferredSeats).toEqual(expectedTransferSeats.map(item => ({
-    uid: item.uid, actualId: item.replacementId, replacementId: item.replacementId
-  })));
+  expect(after.paid).toEqual([
+    { id: "paid-low-one", totalHours: 2, days: 1 },
+    { id: "paid-low-two", totalHours: 2, days: 1 }
+  ]);
+  expect(after.core).toEqual([
+    { id: "paid-low-one", hours: 0, slots: 0 },
+    { id: "paid-low-two", hours: 0, slots: 0 }
+  ]);
+  expect(before.coreSeatIds).toHaveLength(22);
 });
 
 function buildInsufficientMonitorRosterPayload() {
