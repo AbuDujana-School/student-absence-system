@@ -2536,7 +2536,7 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
     await expect(card.locator("span").first()).toHaveText(String(index + 9));
 
     const lightTheme = await page.locator("body").evaluate(element => element.classList.contains("theme-light"));
-    const lightGradeColors = ["rgb(29, 78, 216)", "rgb(4, 120, 87)", "rgb(180, 83, 9)", "rgb(11, 25, 44)"];
+    const lightGradeColors = ["rgb(29, 78, 216)", "rgb(4, 120, 87)", "rgb(146, 64, 14)", "rgb(11, 25, 44)"];
     const expectedHeadingColor = lightTheme ? lightGradeColors[index] : "rgb(248, 250, 252)";
     await expect.poll(
       () => card.locator("h3").evaluate(element => getComputedStyle(element).color),
