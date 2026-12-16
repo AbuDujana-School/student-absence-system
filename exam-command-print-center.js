@@ -1030,7 +1030,7 @@
           var hasGrade12Duty = actual.some(function (duty) {
             return duty.entries.some(function (entry) { return entry.stageId === 'grade12'; });
           });
-          var grade12Mark = hasGrade12Duty ? '✓' : '✕';
+          var grade12Mark = hasGrade12Duty ? '✓' : 'X';
           var equivalentTotal = unknown ? 'غير مكتمل' : reportDuration(coreMinutes + grade12Minutes);
           return '<tr><td class="oh-index">' + (model.roster.indexOf(teacher)+1) +
             '</td><td class="oh-teacher"><strong class="oh-teacher-name">' + esc(teacher.name) +
@@ -1050,9 +1050,9 @@
           'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())
         ) + '<table class="oh-table"><thead><tr><th class="oh-index-head">م</th><th class="oh-teacher-head">اسم المعلم</th>' +
           headers + '<th class="oh-days-head">أيام المراقبة (تواريخ فريدة)</th>' +
-          '<th class="oh-core-head">ساعات 9–11 الأساسية</th>' +
+          '<th class="oh-core-head">ساعات المراقبة (9–11)</th>' +
           '<th class="oh-grade12-head">مراقبة الثاني عشر</th>' +
-          '<th class="oh-total-head">المجموع المكافئ</th></tr></thead><tbody>' +
+          '<th class="oh-total-head">إجمالي الساعات</th></tr></thead><tbody>' +
           rows + '</tbody></table><div class="footer-sign"><div>مسؤول الكنترول: ........................................</div>' +
           '<div>رئيس لجنة الكنترول: ........................................</div>' +
           '<div>اعتماد مدير المدرسة: ........................................</div></div></section>';
