@@ -916,12 +916,21 @@ assert.ok(officialPrintCenter.includes('function hoursModel('),
   'Actual monitoring hours must use saved committee assignments');
 assert.ok(officialPrintCenter.includes('function summaryModel('),
   'The grade and period summary must use active timetable records');
-assert.ok(officialPrintCenter.includes('ساعات 9–11 الأساسية') &&
-  officialPrintCenter.includes('ساعات الثاني عشر المدفوعة') &&
-  officialPrintCenter.includes('المجموع المكافئ') &&
+assert.ok(officialPrintCenter.includes('ساعات المراقبة (9–11)') &&
+  officialPrintCenter.includes('مراقبة الثاني عشر') &&
+  !officialPrintCenter.includes('ساعات الثاني عشر المدفوعة') &&
+  !officialPrintCenter.includes('الدبلوم العام') &&
+  officialPrintCenter.includes('إجمالي الساعات') &&
   officialPrintCenter.includes('أيام المراقبة (تواريخ فريدة)') &&
+  officialPrintCenter.includes("var grade12Mark = hasGrade12Duty ? '✓' : 'X';") &&
+  officialPrintCenter.includes('class="oh-grade12-mark ') &&
+  officialPrintCenter.includes('classCode:printClassLabel(record)') &&
+  officialPrintCenter.includes('reportDuration(entry.duration)') &&
+  !officialPrintCenter.includes('var durationLabel = duty.hasUnknownDuration') &&
+  officialPrintCenter.includes('coreMinutes + grade12Minutes') &&
+  officialPrintCenter.includes('return b.actualMinutes-a.actualMinutes') &&
   officialPrintCenter.includes('الفترة الثانية') && officialPrintCenter.includes('rowspan='),
-  'The workload report must distinguish core hours, paid Grade 12 hours, equivalent total and unique days while the schedule summary retains period two and merged day cells');
+  'The workload report must show the new Grade 12 yes/no mark, readable per-duty durations and combined descending total while the schedule summary retains period two and merged day cells');
 assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
@@ -1000,11 +1009,12 @@ assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)')
   (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
   'Preview and direct printing must apply the daily signature approval gate to signature and comprehensive reports for every selected date');
 assert.ok(officialPrintCenter.includes('function durationMinutes(record)') &&
-  officialPrintCenter.includes('function formatDuration(minutes)') &&
-  officialPrintCenter.includes('formatDuration(coreMinutes)') &&
-  officialPrintCenter.includes('formatDuration(grade12Minutes)') &&
-  officialPrintCenter.includes('formatDuration(coreMinutes + grade12Minutes)'),
-  'Core hours and paid Grade 12 hours must be summed in exact minutes and their equivalent total formatted as HH:MM');
+  officialPrintCenter.includes('function reportDuration(minutes)') &&
+  officialPrintCenter.includes('reportDuration(coreMinutes)') &&
+  officialPrintCenter.includes('reportDuration(coreMinutes + grade12Minutes)') &&
+  officialPrintCenter.includes('coreMinutes + grade12Minutes') &&
+  officialPrintCenter.includes("var grade12Mark = hasGrade12Duty ? '✓' : 'X';"),
+  'Core hours and Grade 12 assignments must be summed in exact minutes, shown in readable Arabic durations and represented by a clear yes/no Grade 12 mark');
 assert.ok(officialPrintCenter.includes("var schedulePeriodLabel = typeof getExamPeriodLabel === 'function'") &&
   officialPrintCenter.includes("'الفترة غير محددة في الجدول'"),
   'Auto-timed summary rows must use the schedule period label instead of guessing first or second period');
@@ -1207,8 +1217,8 @@ assert.ok(comprehensiveDay.includes('الكشف الشامل للجان والم
   !comprehensiveDay.includes('reserve-table'),
   'The comprehensive report must show only the manually saved floor-monitor assignments, without a reserve table');
 const rankedHoursHtml = printApi.hoursHtml([printDate1]);
-assert.ok(rankedHoursHtml.includes('04:00'),
-  'The hours report must print the exact 04:00 total for the teacher with three saved duties');
+assert.ok(rankedHoursHtml.includes('أربع ساعات'),
+  'The hours report must print the exact four-hour total in readable Arabic for the teacher with three saved duties');
 assert.ok(rankedHoursHtml.includes('اللغة العربية') && rankedHoursHtml.includes('الرياضيات') &&
   rankedHoursHtml.includes('oh-specialty'),
   'The hours report must show each teacher specialty from the live teacher directory');
