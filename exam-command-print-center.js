@@ -399,8 +399,26 @@
           Number(a.periodId || 0) - Number(b.periodId || 0);
       });
     });
+    function matrixTeacherGroup(teacher) {
+      var subject = normalizeTeacherExamSubject(teacher && teacher.subject);
+      if (subject === 'اللغة العربية') return 0;
+      if (subject === 'اللغة الإنجليزية') return 1;
+      if (['الدراسات الاجتماعية','التاريخ','الجغرافيا الاقتصادية','هذا وطني','الحضارة الإسلامية'].includes(subject)) return 2;
+      if (subject === 'التربية الإسلامية') return 3;
+      if (subject === 'الرياضيات' || subject === 'الرياضيات الأساسية' || subject === 'الرياضيات المتقدمة') return 4;
+      if (subject === 'الفيزياء') return 5;
+      if (subject === 'الكيمياء') return 6;
+      if (subject === 'الأحياء' || subject === 'العلوم البيئية') return 7;
+      if (subject === 'تقنية المعلومات') return 8;
+      if (subject === 'الرياضة المدرسية') return 9;
+      if (subject === 'الفنون التشكيلية') return 10;
+      if (subject === 'المهارات الحياتية') return 11;
+      return 99;
+    }
     var roster = Array.from(rosterByKey.values()).sort(function(a,b) {
-      return Number(a.order || 0)-Number(b.order || 0) || a.name.localeCompare(b.name,'ar');
+      return matrixTeacherGroup(a)-matrixTeacherGroup(b) ||
+        a.name.localeCompare(b.name,'ar') ||
+        Number(a.order || 0)-Number(b.order || 0);
     });
     return {roster:roster,dates:dates,duties:duties,records:records,doublePeriodDates:doublePeriodDates};
   }
