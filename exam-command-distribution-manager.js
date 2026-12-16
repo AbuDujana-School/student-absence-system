@@ -1836,13 +1836,17 @@
     const allStats = new Map();
     (state.coreTeacherStats || []).forEach(item => {
       if (!item?.id) return;
-      const hours = Number(item.hours);
-      if (Number.isFinite(hours)) coreStats.set(String(item.id), hours);
+      const rawHours = item.hours;
+      if (rawHours !== null && rawHours !== undefined && rawHours !== '' && Number.isFinite(Number(rawHours))) {
+        coreStats.set(String(item.id), Number(rawHours));
+      }
     });
     (state.teacherStats || []).forEach(item => {
       if (!item?.id) return;
-      const hours = Number(item.hours);
-      if (Number.isFinite(hours)) allStats.set(String(item.id), hours);
+      const rawHours = item.hours;
+      if (rawHours !== null && rawHours !== undefined && rawHours !== '' && Number.isFinite(Number(rawHours))) {
+        allStats.set(String(item.id), Number(rawHours));
+      }
     });
     const exams = schedule.filter(exam => ['grade9','grade10','grade11'].includes(String(exam.stageId || '')))
       .flatMap(exam => {
