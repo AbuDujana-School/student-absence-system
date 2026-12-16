@@ -11199,15 +11199,18 @@ test("correction-release decisions remain independent by subject and stage with 
       dates.every((date, otherIndex) => otherIndex === index ||
         !ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap))
     );
+    const teacherCountsAreSubjectSpecific = rows.every(row => row.teacherCount === 1);
     return {
       allRowsFound: rows.every(Boolean),
       eachDecisionIsIndependent,
-      eachTeacherBlockedOnlyOnTheirApprovedDate
+      eachTeacherBlockedOnlyOnTheirApprovedDate,
+      teacherCountsAreSubjectSpecific
     };
   });
   expect(result.allRowsFound).toBe(true);
   expect(result.eachDecisionIsIndependent).toBe(true);
   expect(result.eachTeacherBlockedOnlyOnTheirApprovedDate).toBe(true);
+  expect(result.teacherCountsAreSubjectSpecific).toBe(true);
 });
 
 test("all Grade 9–12 teachers share invigilation while correction-release scope stays stage-specific", async ({ page }) => {
