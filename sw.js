@@ -25,7 +25,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261217-shared-monitor-days-2',
   './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261216-correction-release-subject-scope-1',
+  './exam-command-rules.js?v=20261217-same-day-exchange-1',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261216-committee-overrides-1',
   './exam-command-print-center.js?v=20261217-daily-whatsapp-2',
@@ -35,13 +35,13 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dashboard.js?v=20261216-committee-overrides-1',
   './exam-command-results-view.js?v=20261216-committee-overrides-1',
   './exam-command-management-view.js?v=20261216-stage-scope-hours-2',
-  './exam-command-dialog-views.js?v=20261216-committee-overrides-1',
+  './exam-command-dialog-views.js?v=20261217-same-day-exchange-1',
   './exam-command-cloud.js?v=20261217-sync-recovery-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261217-shared-release-split-1',
   './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v151';
+const RUNTIME_CACHE = 'abudujana-static-v152';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);

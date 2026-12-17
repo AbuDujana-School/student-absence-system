@@ -46,7 +46,7 @@ assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
 const stylesheetHref = './exam-command.css?v=20261217-shared-monitor-days-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261216-correction-release-subject-scope-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261217-same-day-exchange-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261216-committee-overrides-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261217-shared-monitor-days-2';
@@ -55,7 +55,7 @@ const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-overrides-1';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261216-stage-scope-hours-2';
-const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261216-committee-overrides-1';
+const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-same-day-exchange-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261217-sync-recovery-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-shared-release-split-1';
@@ -403,6 +403,12 @@ for (const helper of ['renderSwapCandidates', 'renderDutyExchangeCandidates']) {
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Dialog renderer must not be duplicated in main HTML: ' + helper);
 }
+assert.ok(html.includes("normalizeExamDutyDate(current.date) === normalizeExamDutyDate(other.date) && examDutyTimesOverlap(current, other)") &&
+  html.includes("isCoreTeacherUnavailableOnDate(teacher, committee.date, releasedUid)") &&
+  rules.includes("function isTeacherAssignedToGrade12OnDate(teacherId, date, exceptUid = null)") &&
+  rules.includes("(!exceptUid || String(item.uid || '') !== String(exceptUid))") &&
+  dialogViews.includes("normalizeExamDutyDate(other.date) === normalizeExamDutyDate(current.date) && examDutyTimesOverlap(current, other)"),
+  'Same-day exchanges must be allowed only for non-overlapping times, and reciprocal Grade 12 eligibility must ignore only the seat being vacated');
 assert.ok(html.includes('function openSwapModal(') && html.includes('function commitDutyExchange(') &&
   html.includes('function getDutyExchangeEligibilityError(') && html.includes('function openDutyExchangeModal('),
   'Dialog open/commit and final eligibility checks must remain in the main application');
@@ -662,7 +668,7 @@ assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML cl
 
 assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v266['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v151['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v152['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
