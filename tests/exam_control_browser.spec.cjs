@@ -3229,6 +3229,31 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
   await expect(previewDialog).toHaveCount(0);
 });
 
+test("preview load timeout closes the blocking dialog and restores print-center interaction", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+
+  // Simulate an embedded WebView that never reports iframe readiness.
+  await page.evaluate(() => {
+    const nativeAdd = HTMLIFrameElement.prototype.addEventListener;
+    HTMLIFrameElement.prototype.addEventListener = function (type, listener, options) {
+      if (type === "load" && this.title === "معاينة المستند الرسمي قبل الطباعة") return;
+      return nativeAdd.call(this, type, listener, options);
+    };
+  });
+  await page.locator("[data-official-preview-kind=timetable]").click();
+  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
+  await page.clock.fastForward(20001);
+  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator("#official-whatsapp-title")).toBeVisible();
+  await expect(page.locator("[data-official-preview-kind=timetable]")).toBeVisible();
+});
+
 test("all populated official reports preview on a mobile viewport with the full school-size fixture", async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 390, height: 844 });
