@@ -377,6 +377,7 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator("#print-center-title")).toHaveText("مركز الطباعة");
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await expect(page.locator('[data-official-print-kind="timetable"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="timetable"]').locator("xpath=../..")).toContainText("جداول الاختبارات لجميع اللجان");
