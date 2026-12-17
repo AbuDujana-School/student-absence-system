@@ -2119,8 +2119,20 @@
         if (!coreByDate.has(date)) coreByDate.set(date, new Set());
         coreByDate.get(date).add(recipientId);
         const donorStats = stats.get(donorId), recipientStats = stats.get(recipientId);
-        if (donorStats && Array.isArray(donorStats.slots)) donorStats.slots = donorStats.slots.filter(slot => String(slot.uid) !== String(source.uid));
-        if (recipientStats && Array.isArray(recipientStats.slots)) recipientStats.slots.push(source);
+        if (donorStats && Array.isArray(donorStats.slots)) {
+          donorStats.slots = donorStats.slots.filter(slot => String(slot.uid) !== String(source.uid));
+          if (donorStats.daysSet instanceof Set) {
+            donorStats.daysSet = new Set(donorStats.slots.map(slot => normalizeExamDutyDate(slot.date)).filter(Boolean));
+            days.set(donorId, donorStats.daysSet.size);
+          }
+        }
+        if (recipientStats && Array.isArray(recipientStats.slots)) {
+          recipientStats.slots.push(source);
+          if (recipientStats.daysSet instanceof Set) {
+            recipientStats.daysSet.add(date);
+            days.set(recipientId, recipientStats.daysSet.size);
+          }
+        }
         compensationTransfers.push({
           committeeUid: String(source.uid), role, fromTeacherId: donorId, fromTeacherName: donor.name,
           toTeacherId: recipientId, toTeacherName: recipient.name, movedHours, paidHours,
