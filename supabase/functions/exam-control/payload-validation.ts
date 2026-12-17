@@ -55,6 +55,51 @@ function validSharedMonitoringGroups(value: unknown): boolean {
   });
 }
 
+function validSpecialCommittee(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (!isPlainObject(value) || typeof value.enabled !== "boolean" ||
+      (value.monitorCount !== 1 && value.monitorCount !== 2) ||
+      !Array.isArray(value.stageIds) || value.stageIds.length > 4) return false;
+  const allowedStages = new Set(["grade9", "grade10", "grade11", "grade12"]);
+  const selected = new Set<string>();
+  for (const rawStageId of value.stageIds) {
+    if (typeof rawStageId !== "string" || !allowedStages.has(rawStageId) ||
+        selected.has(rawStageId)) return false;
+    selected.add(rawStageId);
+  }
+  if (value.enabled && selected.size === 0) return false;
+  if (!Array.isArray(value.assignments) || value.assignments.length > 2000) return false;
+  const seenUids = new Set<string>();
+  return value.assignments.every((rawItem) => {
+    if (!isPlainObject(rawItem) || typeof rawItem.uid !== "string" ||
+        !/^[A-Za-z0-9_-]{1,180}$/.test(rawItem.uid) || seenUids.has(rawItem.uid) ||
+        !validCalendarDate(rawItem.date) ||
+        typeof rawItem.start !== "string" || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(rawItem.start) ||
+        typeof rawItem.end !== "string" || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(rawItem.end) ||
+        typeof rawItem.startMin !== "number" || !Number.isSafeInteger(rawItem.startMin) ||
+        typeof rawItem.endMin !== "number" || !Number.isSafeInteger(rawItem.endMin) ||
+        rawItem.startMin < 0 || rawItem.endMin > 1440 || rawItem.endMin <= rawItem.startMin ||
+        typeof rawItem.hours !== "number" || !Number.isFinite(rawItem.hours) ||
+        rawItem.hours <= 0 || rawItem.hours > 12 ||
+        typeof rawItem.periodId !== "string" || rawItem.periodId.length > 64 ||
+        !Array.isArray(rawItem.stageIds) || rawItem.stageIds.length < 1 ||
+        rawItem.stageIds.length > 4 ||
+        rawItem.stageIds.some((id) => typeof id !== "string" || !selected.has(id)) ||
+        new Set(rawItem.stageIds).size !== rawItem.stageIds.length ||
+        (rawItem.inv1Id !== undefined && rawItem.inv1Id !== null &&
+          (typeof rawItem.inv1Id !== "string" || rawItem.inv1Id.length > 256)) ||
+        (rawItem.inv2Id !== undefined && rawItem.inv2Id !== null &&
+          (typeof rawItem.inv2Id !== "string" || rawItem.inv2Id.length > 256)) ||
+        (rawItem.inv1Manual !== undefined && typeof rawItem.inv1Manual !== "boolean") ||
+        (rawItem.inv2Manual !== undefined && typeof rawItem.inv2Manual !== "boolean") ||
+        (value.monitorCount === 1 && typeof rawItem.inv2Id === "string" && rawItem.inv2Id.trim())) {
+      return false;
+    }
+    seenUids.add(rawItem.uid);
+    return true;
+  });
+}
+
 function validGradingReleaseDecisions(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isPlainObject(value)) return false;
@@ -182,5 +227,6 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
   if (!validMonitorNationalityByStageDate(value.monitorNationalityByStageDate)) return false;
   if (!validFloorMonitorAssignments(value.floorMonitorAssignments, teachers, value.examSchedule)) return false;
   if (!validSharedMonitoringGroups(value.sharedMonitoringGroups)) return false;
+  if (!validSpecialCommittee(value.specialCommittee)) return false;
   return true;
 }
