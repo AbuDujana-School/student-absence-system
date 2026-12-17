@@ -12279,7 +12279,8 @@ test("special committee creates one daily duty from selected grade timetables, p
   const payload = buildDutySwapFixture();
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
-    { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [1], sortOrder: 10, tone: "grade10" }
+    { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [7], sortOrder: 10, tone: "grade10" },
+    { id: "grade12", label: "ثاني عشر", sections: 0, committeeNumbers: [], sortOrder: 12, tone: "grade12" }
   ];
   payload.examSchedule = [
     { id: "special-g9-morning", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
