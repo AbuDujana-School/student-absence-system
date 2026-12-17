@@ -687,9 +687,9 @@
       monitorCount:monitorNames.size
     };
   }
-  function signaturePages(date,scope,title,periodId) {
+  function signaturePages(date,scope,title,periodId,periodHeading) {
     var model = signatureModel(date,scope,periodId), pages = [];
-    for (var i=0;i<model.rows.length;i+=10) pages.push(model.rows.slice(i,i+10));
+    for (var i=0;i<model.rows.length;i+=12) pages.push(model.rows.slice(i,i+12));
     // A separately assigned floor monitor still needs an official signature sheet
     // even when this scope has no committee rows in the selected date range.
     if (!pages.length && model.floorMonitors.length) pages.push([]);
@@ -710,18 +710,18 @@
       var lastPage = page === pages.length - 1;
       var floorRows = model.floorMonitors.map(function (item, index) {
         return '<tr><td class="floor-index">' + (index + 1) + '</td><td class="floor-name">' +
-          esc(item.name) + '</td><td class="floor-signature"></td><td class="floor-task">' +
-          esc(item.periodLabel) + '</td></tr>';
+          esc(item.name) + '</td><td class="floor-signature"></td></tr>';
       }).join('');
       var dutyList = model.floorMonitors.length
-        ? '<div class="floor-duty-title">مراقبو الدور حسب الفترة</div>' +
+        ? '<div class="floor-duty-title">مراقبو الدور</div>' +
           '<table class="os-table floor-duty-table"><thead><tr><th>م</th><th>اسم مراقب الدور</th>' +
-          '<th>التوقيع</th><th>فترة التكليف</th></tr></thead><tbody>' + floorRows + '</tbody></table>'
+          '<th>التوقيع</th></tr></thead><tbody>' + floorRows + '</tbody></table>'
         : '';
       return '<section class="os-page"><header class="official-header">' +
-        '<div class="header-right" dir="rtl">سلطنة عمان<br>وزارة التعليم<br>مدرسة أبو دجانة الأنصاري <bdi dir="ltr">(9–12)</bdi></div>' +
-        '<div class="header-center"><h1>' + esc(title) + '</h1><p>اليوم: ' +
-        esc(model.day) + ' | التاريخ: ' + esc(displayDate(date)) + '</p></div>' +
+        '<div class="header-right" dir="rtl">سلطنة عُمان<br>وزارة التعليم<br>مدرسة أبو دجانة الأنصاري<br><bdi dir="ltr">(تاسع - 12)</bdi></div>' +
+        '<div class="header-center"><h1>كشف التوقيع على المراقبة</h1>' +
+        (periodHeading ? '<div class="sig-period-heading">' + esc(periodHeading) + '</div>' : '') +
+        '<p>اليوم: ' + esc(model.day) + ' | التاريخ: ' + esc(displayDate(date)) + '</p></div>' +
         '<div class="header-left" dir="rtl">' + esc(termLabel()) + '</div></header>' +
         '<table class="os-table"><thead><tr><th>رقم اللجنة</th><th>الصف</th><th>المادة</th>' +
         '<th>أسماء المراقبين</th><th>التوقيع</th></tr></thead><tbody>' + body +
@@ -754,7 +754,7 @@
         if (!periodMap.size) {
           var modelWithoutPeriods = signatureModel(date,entry.scope);
           if (modelWithoutPeriods.floorMonitors.length) {
-            output.push(signaturePages(date,entry.scope,entry.title));
+            output.push(signaturePages(date,entry.scope,entry.title,undefined,''));
           }
           return;
         }
@@ -763,13 +763,19 @@
           if (Number.isFinite(left) && Number.isFinite(right)) return left-right;
           return String(a[0]).localeCompare(String(b[0]),'ar');
         });
-        periods.forEach(function (pair) {
-          var periodId = pair[0], record = pair[1];
-          var periodText = typeof getExamPeriodLabel === 'function'
-            ? val(getExamPeriodLabel(record)) : '';
-          var title = entry.title + (periodText ? ' — ' + periodText : '');
-          output.push(signaturePages(date,entry.scope,title,periodId));
-        });
+        if (periods.length === 1) {
+          output.push(signaturePages(date,entry.scope,entry.title));
+        } else {
+          periods.forEach(function (pair) {
+            var periodId = pair[0], record = pair[1];
+            var periodText = periodLabel(periodNumber(record));
+            var periodSubjects = Array.from(new Set(scoped.filter(function (item) {
+              return val(item.periodId) === String(periodId);
+            }).reduce(function (all,item) { return all.concat(preciseSubjects(item)); },[]).filter(Boolean)));
+            if (periodSubjects.length) periodText += ' — ' + periodSubjects.join('، ');
+            output.push(signaturePages(date,entry.scope,entry.title,periodId,periodText));
+          });
+        }
       });
     });
     return output.join('');
@@ -811,7 +817,9 @@
   }
 
   function releaseHtml(dateFilter) {
-    var rows = releaseModel(dateFilter);
+    var rows = releaseModel(dateFilter).filter(function(row) {
+      return row.status === 'release' && dateParts(row.releaseDate);
+    });
     if (!rows.length) return '';
     var body = rows.map(function(row) {
       var releaseLabel = row.status === 'none' ? '—' :
@@ -1257,6 +1265,7 @@
 
       '#'+ROOT_ID+' .os-page .os-table th{background:#efefef!important;color:#000!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .os-page .header-center h1{text-decoration:underline;}#'+ROOT_ID+' .os-page .header-center p{font-size:12pt;}',
+      '#'+ROOT_ID+' .os-page .sig-period-heading{display:inline-block;align-self:center;margin:1mm auto 1.5mm;padding:1mm 8mm;border:1px solid #555;border-radius:2mm;background:#fff2a8!important;font-size:13pt;font-weight:800;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .header-right,#'+ROOT_ID+' .header-left{font-size:11pt;font-weight:700;line-height:1.4;width:27%;display:flex;align-items:center;}#'+ROOT_ID+' .om-page .header-right,#'+ROOT_ID+' .om-page .header-left{font-size:12pt;}#'+ROOT_ID+' .oh-page .header-right,#'+ROOT_ID+' .oh-page .header-left{font-size:11.5pt;}',
       '#'+ROOT_ID+' .header-center{text-align:center;flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;background:#dce6ef!important;border:1px solid #8b9bab;padding:1.2mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .header-center p{font-size:11pt;margin:0;font-weight:700;}#'+ROOT_ID+' .op-page .header-center p{font-size:11.5pt;}',
