@@ -554,7 +554,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
       signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
       signatureHasGrade12Separate: grade12SignatureHtml.includes("الصف الثاني عشر (مستقل)"),
-      signatureHasSchool: signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(9–12)"),
+      signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(تاسع - 12)"),
+      signatureHasPeriodHeading: signature.includes("الفترة الأولى —") && signature.includes("sig-period-heading"),
+      signatureFloorDutySeparated: signature.includes("مراقبو الدور") && signature.includes("معلم مراقب دور فعلي") && !signature.includes("فترة التكليف"),
+      singlePeriodOmitsPeriodHeading: !grade12SignatureHtml.includes("sig-period-heading") && !grade12SignatureHtml.includes("الفترة الأولى"),
       signatureHasApproval: !signature.includes("مسؤول الكنترول") && !signature.includes("رئيس لجنة الكنترول") && !signature.includes("مدير المدرسة"),
       matrixHasFirstPeriod: matrix.includes("x<sub>1</sub>"),
       matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x1") === true,
@@ -665,6 +668,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureHasNoExamTimes).toBe(true);
   expect(result.signatureHasGrade12Separate).toBe(true);
   expect(result.signatureHasSchool).toBe(true);
+  expect(result.signatureHasPeriodHeading).toBe(true);
+  expect(result.signatureFloorDutySeparated).toBe(true);
+  expect(result.singlePeriodOmitsPeriodHeading).toBe(true);
   expect(result.signatureHasApproval).toBe(true);
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixGrade9FirstPeriod).toBe(true);
