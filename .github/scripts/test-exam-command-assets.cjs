@@ -121,6 +121,7 @@ assert.ok(specialCommittee.includes("function hasRegularDutyConflict") &&
   specialCommittee.includes("actualMinutes / 60") &&
   specialCommittee.includes("segments") &&
   specialCommittee.includes("periodId: 'special-day'") &&
+  officialPrintCenter.includes("getExamPeriodId(matching[matching.length - 1])") &&
   specialCommittee.includes("date.replaceAll('/', '')"),
   'The special committee must create one daily duty with net interval hours and reserve the monitor for the whole day');
 assert.ok(html.includes('state.specialCommitteeTeacherStats = window.ExamSpecialCommittee?.augmentTeacherStats') &&
