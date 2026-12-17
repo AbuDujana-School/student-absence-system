@@ -5274,9 +5274,13 @@
     }
 
     function openPrintCenter() {
-      const modal = document.getElementById('modal-print-center');
-      if (modal) modal.classList.remove('hidden');
-      if (window.ExamOfficialPrintCenter) window.ExamOfficialPrintCenter.refreshDateOptions();
+      const printCenter = window.ExamOfficialPrintCenter;
+      if (!printCenter || typeof printCenter.openCenter !== 'function') {
+        console.error('[ExamPrintCenter] shared print-center gate is unavailable.');
+        window.alert('تعذر فتح مركز الطباعة حالياً. أعد تحميل الصفحة بعد اكتمال التحقق من الصلاحية.');
+        return false;
+      }
+      return printCenter.openCenter();
     }
 
     const printMenuBtn = document.getElementById('btn-print-menu');
