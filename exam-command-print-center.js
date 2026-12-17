@@ -207,6 +207,13 @@
       return record && dateParts(record.date) && (!allowed || allowed.has(dateKey(record.date)));
     });
   }
+  function specialTimeLabel(record) {
+    var segments = Array.isArray(record && record.segments) ? record.segments : [];
+    return segments.map(function (segment) {
+      return String(segment.start || '') + ' – ' + String(segment.end || '');
+    }).filter(Boolean).join('، ') ||
+      (String(record && record.start || '') + ' – ' + String(record && record.end || ''));
+  }
   function specialCommitteeRecordsForScope(date, scope, periodId) {
     var coreStages = ['grade9','grade10','grade11'];
     var records = specialCommitteeRecords([date]).filter(function (record) {
@@ -1141,7 +1148,7 @@
               '<td class="cr-monitors"><div class="cr-split">' + esc(record.inv1Name || '—') + '</div>' +
               '<div class="cr-split">' + esc(record.requiredMonitorCount === 1 ? '—' : (record.inv2Name || 'غير مستكمل')) + '</div></td>' +
               '<td class="cr-signatures"><div class="cr-split"></div><div class="cr-split"></div></td>' +
-              '<td class="cr-time"><bdi dir="ltr">' + esc(record.start) + ' – ' + esc(record.end) + '</bdi></td></tr>';
+              '<td class="cr-time"><bdi dir="ltr">' + esc(specialTimeLabel(record)) + '</bdi></td></tr>';
           }).join('') : '');
           var lastPage = pageIndex === pages.length-1;
           var floorDuty = lastPage && model.floorMonitors.length
