@@ -106,6 +106,12 @@ assert.match(allocation, /allocationOptions\.ignoreManualPins === true \? null :
   'Independent allocations must ignore prior manual pins without mutating the saved lock map');
 assert.match(html, /runDistribution\(false, \{ ignoreManualPins: true \}\)/,
   'The explicit independent-distribution action must bypass prior pins only for its draft');
+assert.match(html, /lockSnapshot: JSON\.stringify\(state\.lockedCommittees \|\| \{\}\)/,
+  'An independent proposal must snapshot existing pins before approval');
+assert.match(html, /proposal\.independentDistribution === true &&[\s\S]*?String\(proposal\.lockSnapshot \|\| '\{\}'\) !== JSON\.stringify\(state\.lockedCommittees \|\| \{\}\)/,
+  'An independent proposal must be cancelled if a manual pin changes after preview');
+assert.match(html, /state\.lockedCommittees = proposal\.independentDistribution === true \? \{\} :/,
+  'Only approving an independent proposal may retire the old manual pins');
 assert.ok(html.includes('id="btn-independent-distribution"') &&
   html.includes('إنشاء توزيع جديد مستقل') &&
   html.includes('لن يُحذف التوزيع السابق'),
