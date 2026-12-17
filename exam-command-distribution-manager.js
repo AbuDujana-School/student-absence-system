@@ -754,7 +754,7 @@
   // Mathematics and other officially shared departments count as one specialty,
   // while distinct subjects remain independently releasable.
   function sharedMonitoringSubjectKey(teacher) {
-    const subject = normalizeTeacherExamSubject(teacher?.subject || '').replace(/\\s+/g, ' ').trim();
+    const subject = normalizeTeacherExamSubject(teacher?.subject || '').replace(/\s+/g, ' ').trim();
     const family = typeof getTeacherGradingReleaseGroupId === 'function'
       ? getTeacherGradingReleaseGroupId(teacher) : '';
     return String(family || subject || 'unclassified');
