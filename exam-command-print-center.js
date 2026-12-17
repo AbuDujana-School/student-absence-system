@@ -882,10 +882,21 @@
   function signaturePages(date,scope,title,periodId,periodHeading) {
     var model = signatureModel(date,scope,periodId), pages = [];
     for (var i=0;i<model.rows.length;i+=12) pages.push(model.rows.slice(i,i+12));
-    // A separately assigned floor monitor still needs an official signature sheet
-    // even when this scope has no committee rows in the selected date range.
-    if (!pages.length && model.floorMonitors.length) pages.push([]);
+    // Special-committee appointments also need a signature sheet when no ordinary
+    // classroom committee exists for this stage/date.
+    if (!pages.length && (model.floorMonitors.length || model.specialRows.length)) pages.push([]);
     if (!pages.length) return '';
+    var specialBody = model.specialRows.map(function (record) {
+      var grades = (record.stageLabels || []).join(' + ');
+      var second = record.requiredMonitorCount === 1 ? '—' : (record.inv2Name || '—');
+      return '<tr class="special-signature-row"><td class="sig-committee">اللجنة الخاصة</td>' +
+        '<td class="sig-grade">' + esc(grades || '—') + '</td>' +
+        '<td class="sig-subject">لجنة الطلبة ذوي الاحتياجات الخاصة</td>' +
+        '<td class="sig-invigilators"><div class="split-row">' + esc(record.inv1Name || '—') +
+        '</div><div class="split-row">' + esc(second) + '</div></td>' +
+        '<td class="sig-signatures"><div class="split-row"></div><div class="split-row">' +
+        (record.requiredMonitorCount === 1 ? '—' : '') + '</div></td></tr>';
+    }).join('');
     return pages.map(function (pageRows,page) {
       var body = pageRows.map(function (x) {
         return '<tr><td class="sig-committee">' +
@@ -900,6 +911,7 @@
           (x.requiredMonitorCount === 1 ? '—' : '') + '</div></td></tr>';
       }).join('');
       var lastPage = page === pages.length - 1;
+      if (lastPage) body += specialBody;
       var floorRows = model.floorMonitors.map(function (item, index) {
         return '<tr><td class="floor-index">' + (index + 1) + '</td><td class="floor-period">' +
           esc(item.periodLabel || '—') + '</td><td class="floor-name">' +
@@ -946,7 +958,7 @@
         });
         if (!periodMap.size) {
           var modelWithoutPeriods = signatureModel(date,entry.scope);
-          if (modelWithoutPeriods.floorMonitors.length) {
+          if (modelWithoutPeriods.floorMonitors.length || modelWithoutPeriods.specialRows.length) {
             output.push(signaturePages(date,entry.scope,entry.title,undefined,''));
           }
           return;
