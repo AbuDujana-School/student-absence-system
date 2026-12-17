@@ -317,7 +317,8 @@ const AllocationEngine = {
     const isEligibleForCommittee = (teacher, c, excludeId = null) =>
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
-      !hasSameDay(teacherMap[teacher.id], c);
+      !hasSameDay(teacherMap[teacher.id], c) &&
+      sharedGroupAllowsAssignment(String(teacher.id), c);
 
     // A majority-specialty cohort may open a new day/period only when every
     // core member can occupy a distinct eligible seat in that same period.
@@ -327,25 +328,31 @@ const AllocationEngine = {
       const targetDate = String(targetCommittee.date || '');
       const targetKey = committeeDayPeriodKey(targetCommittee);
       if (!groupIds.length) return false;
-      const attendanceSets = groupIds.map(id =>
-        sharedAttendanceDayKeys(id, teacherMap[id]?.slots || []));
-      const unionDays = new Set(attendanceSets.flatMap(set => [...set]));
-      const commonDays = new Set(attendanceSets[0] || []);
-      attendanceSets.slice(1).forEach(set => [...commonDays].forEach(day => {
-        if (!set.has(day)) commonDays.delete(day);
-      }));
-      if (unionDays.size !== commonDays.size && !unionDays.has(targetDate)) return false;
+      // Compare only members who already have monitoring assignments. If
+      // their existing patterns differ, complete a shared existing day/period
+      // before opening another one. Once all assigned members are aligned, a
+      // new day/period may be opened if the remaining cohort fits there too.
+      const assignedDaySets = groupIds.map(id => new Set(
+        (teacherMap[id]?.slots || []).map(slot => String(slot.date || '')).filter(Boolean)
+      )).filter(set => set.size);
+      if (assignedDaySets.length > 1) {
+        const first = assignedDaySets[0];
+        const aligned = assignedDaySets.every(set =>
+          set.size === first.size && [...first].every(day => set.has(day)));
+        if (!aligned && !assignedDaySets.every(set => set.has(targetDate))) return false;
+      }
 
       const releaseDates = new Set(groupIds.flatMap(id =>
         [...(releaseAttendanceDatesByTeacher.get(id) || [])]));
-      const periodSets = groupIds.map(id => sharedMonitoringPeriodKeys(
-        id, teacherMap[id]?.slots || [], releaseDates));
-      const unionPeriods = new Set(periodSets.flatMap(set => [...set]));
-      const commonPeriods = new Set(periodSets[0] || []);
-      periodSets.slice(1).forEach(set => [...commonPeriods].forEach(key => {
-        if (!set.has(key)) commonPeriods.delete(key);
-      }));
-      if (unionPeriods.size !== commonPeriods.size && !unionPeriods.has(targetKey)) return false;
+      const assignedPeriodSets = groupIds.map(id => sharedMonitoringPeriodKeys(
+        id, teacherMap[id]?.slots || [], releaseDates
+      )).filter(set => set.size);
+      if (assignedPeriodSets.length > 1) {
+        const first = assignedPeriodSets[0];
+        const aligned = assignedPeriodSets.every(set =>
+          set.size === first.size && [...first].every(key => set.has(key)));
+        if (!aligned && !assignedPeriodSets.every(set => set.has(targetKey))) return false;
+      }
 
       const missingIds = [];
       for (const id of groupIds) {
@@ -390,6 +397,11 @@ const AllocationEngine = {
       };
       return canMatch(0);
     };
+    const sharedGroupAllowsAssignment = (teacherId, committee) =>
+      (sharedGroupsByTeacher.get(String(teacherId)) || []).every(group =>
+        !group.strict || !group.coreIds.includes(String(teacherId)) ||
+        sharedGroupCanFitAtPeriod(group.coreIds, committee)
+      );
     const sharedGroupFitPriority = (teacherId, committee) => {
       const id = String(teacherId || '');
       return (sharedGroupsByTeacher.get(id) || []).some(group =>
