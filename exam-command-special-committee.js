@@ -52,6 +52,9 @@
   function buildEvents(stageIds) {
     const selected = new Set((Array.isArray(stageIds) ? stageIds : []).filter(id => STAGE_ORDER.includes(id)));
     if (!selected.size) return [];
+    const selectedStageKey = [...selected].sort(
+      (a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b)
+    ).join('-');
     const uniqueIntervals = new Map();
     const addScheduleRecord = record => {
       const stageId = String(record?.stageId || '');
@@ -135,7 +138,7 @@
       const startMin = segments[0].startMin;
       const endMin = segments[segments.length - 1].endMin;
       events.push({
-        uid: 'special_' + date.replaceAll('/', '') + '_' + stageIdsForEvent.join('-'),
+        uid: 'special_' + date.replaceAll('/', '') + '_' + selectedStageKey,
         date,
         day: intervals.find(item => item.day)?.day ||
           (typeof scheduleDateDay === 'function' ? scheduleDateDay(date) : ''),
