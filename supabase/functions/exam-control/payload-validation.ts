@@ -92,15 +92,14 @@ function validSpecialCommittee(value: unknown): boolean {
         typeof rawItem.periodId !== "string" || rawItem.periodId.length > 64 ||
         !Array.isArray(rawItem.stageIds) || rawItem.stageIds.length < 1 ||
         rawItem.stageIds.length > 4 ||
-        rawItem.stageIds.some((id) => typeof id !== "string" || !selected.has(id)) ||
+        rawItem.stageIds.some((id) => typeof id !== "string" || !allowedStages.has(id)) ||
         new Set(rawItem.stageIds).size !== rawItem.stageIds.length ||
         (rawItem.inv1Id !== undefined && rawItem.inv1Id !== null &&
           (typeof rawItem.inv1Id !== "string" || rawItem.inv1Id.length > 256)) ||
         (rawItem.inv2Id !== undefined && rawItem.inv2Id !== null &&
           (typeof rawItem.inv2Id !== "string" || rawItem.inv2Id.length > 256)) ||
         (rawItem.inv1Manual !== undefined && typeof rawItem.inv1Manual !== "boolean") ||
-        (rawItem.inv2Manual !== undefined && typeof rawItem.inv2Manual !== "boolean") ||
-        (value.monitorCount === 1 && typeof rawItem.inv2Id === "string" && rawItem.inv2Id.trim())) {
+        (rawItem.inv2Manual !== undefined && typeof rawItem.inv2Manual !== "boolean")) {
       return false;
     }
     seenUids.add(rawItem.uid);
