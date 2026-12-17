@@ -194,6 +194,19 @@
       .some(value => dayKey(value) === date);
   }
 
+  function hasFloorDutyConflict(teacherId, date) {
+    const schedules = [
+      ...(Array.isArray(state.examSchedule) ? state.examSchedule : []),
+      ...(typeof getActiveCommittees === 'function' ? getActiveCommittees() : [])
+    ];
+    const activePeriods = new Set(schedules.filter(record => dayKey(record?.date) === date)
+      .map(record => String(getExamPeriodId(record) || '').trim()));
+    return (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
+      .some(item => dayKey(item?.date) === date &&
+        String(item?.teacherId || '') === teacherId &&
+        activePeriods.has(String(item?.periodId || '').trim()));
+  }
+
   function hasSpecialDutyConflict(teacherId, event, records) {
     return records.some(record => record.uid !== event.uid && dayKey(record.date) === event.date &&
       (record.inv1Id === teacherId || record.inv2Id === teacherId));
@@ -203,6 +216,7 @@
     if (!teacher) return 'اختر معلماً من دليل المدرسة.';
     if (hasExcuse(teacher, event.date)) return 'المعلم لديه استثناء أو إعفاء مسجل في هذا اليوم.';
     if (hasRegularDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بلجنة أخرى في التاريخ نفسه؛ لا يسمح النظام بأكثر من تكليف مراقبة واحد يومياً.';
+    if (hasFloorDutyConflict(String(teacher.id), event.date)) return 'المعلم مكلف بمراقبة الدور في التاريخ نفسه.';
     if (hasSpecialDutyConflict(String(teacher.id), event, records)) return 'المعلم لديه تكليف آخر باللجنة الخاصة في اليوم نفسه.';
     const otherSlot = slot === 'inv1' ? 'inv2Id' : 'inv1Id';
     if (records.find(record => record.uid === event.uid)?.[otherSlot] === String(teacher.id)) {
