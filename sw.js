@@ -29,7 +29,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261216-committee-overrides-1',
   './exam-command-print-center.js?v=20261217-daily-whatsapp-3',
-  './exam-command-allocation.js?v=20261217-shared-monitor-days-2',
+  './exam-command-allocation.js?v=20261217-shared-correction-release-3',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
   './exam-command-dashboard.js?v=20261216-committee-overrides-1',
@@ -41,7 +41,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-distribution-manager.js?v=20261217-shared-release-split-1',
   './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v152';
+const RUNTIME_CACHE = 'abudujana-static-v153';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);

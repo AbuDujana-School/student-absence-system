@@ -985,9 +985,6 @@ const AllocationEngine = {
       }] : [];
     });
     if (sharedGroupAlignmentViolations.length) {
-      const names = sharedGroupAlignmentViolations.map(group =>
-        group.groupName || group.groupId || 'مجموعة مشتركة'
-      ).join('، ');
       const detailText = sharedGroupAlignmentViolations.map(group => {
         const reasons = [
           group.dayMismatch ? 'أيام المراقبة/الحضور غير متطابقة' : '',
