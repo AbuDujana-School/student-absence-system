@@ -1289,7 +1289,7 @@ assert.ok(dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم
   'The general invigilator and floor-monitor matrix must omit the serial-number column entirely');
 assert.ok(officialPrintCenter.includes('.om-matrix-table{width:100%;height:auto;flex:0 0 auto') &&
   officialPrintCenter.includes('width:27mm;text-align:right') &&
-  officialPrintCenter.includes('tbody td{padding:0 .45mm;height:6.5mm;max-height:6.5mm;overflow:hidden;}') &&
+  officialPrintCenter.includes('tbody td{padding:0 .45mm;height:7mm;max-height:7mm;overflow:visible;}') &&
   officialPrintCenter.includes('margin-top:auto;padding-top:1mm') &&
   officialPrintCenter.includes('background:#f7c6c7!important') &&
   officialPrintCenter.includes('direction:rtl;white-space:nowrap;vertical-align:middle;') &&
