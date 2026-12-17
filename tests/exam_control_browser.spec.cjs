@@ -3161,6 +3161,67 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
 });
 
+test("direct official print ignores initial about:blank and prints the populated report", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+
+  // Reproduce an early iframe load while srcdoc is still the initial empty document.
+  // Capture the document at the exact moment the app invokes print().
+  await page.evaluate(() => {
+    window.__officialPdfCapture = [];
+    document.addEventListener("load", event => {
+      const frame = event.target;
+      if (frame?.tagName !== "IFRAME" || frame.title !== "مستند الاختبارات الرسمي للطباعة") return;
+      try {
+        frame.contentWindow.print = () => {
+          const doc = frame.contentDocument;
+          const root = doc?.getElementById("official-exam-print-root");
+          window.__officialPdfCapture.push({
+            url: doc?.URL || "",
+            readyState: doc?.readyState || "",
+            hasRoot: !!root,
+            childCount: root?.children.length || 0,
+            text: root?.textContent?.trim() || ""
+          });
+        };
+      } catch (_) {}
+    }, true);
+
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
+    Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
+      configurable: true,
+      enumerable: descriptor.enumerable,
+      get() { return descriptor.get.call(this); },
+      set(value) {
+        if (this.title === "مستند الاختبارات الرسمي للطباعة") {
+          this.dispatchEvent(new Event("load", { bubbles: true }));
+        }
+        descriptor.set.call(this, value);
+      }
+    });
+  });
+
+  await page.locator("[data-official-print-kind=timetable]").click();
+  await expect.poll(() => page.evaluate(() => window.__officialPdfCapture.length), { timeout: 15000 }).toBe(1);
+  const capture = await page.evaluate(() => window.__officialPdfCapture[0]);
+  expect(capture.url).not.toBe("about:blank");
+  expect(capture.readyState).toBe("complete");
+  expect(capture.hasRoot).toBe(true);
+  expect(capture.childCount).toBeGreaterThan(0);
+  expect(capture.text).toContain("جداول الاختبارات");
+  const printFrame = page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
+  await expect(printFrame).toHaveCount(1);
+  await page.evaluate(() => {
+    const frame = document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
+    frame?.contentWindow?.dispatchEvent(new Event("afterprint"));
+  });
+  await expect(printFrame).toHaveCount(0);
+});
+
 test("official print preview opens and fits a mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
