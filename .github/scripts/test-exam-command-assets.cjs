@@ -1140,7 +1140,7 @@ assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = ne
   'Floor-monitor print reports must remain isolated from reserve data; WhatsApp may include only explicitly selected reserve teachers');
 
 assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2026/12/30'])") &&
-  officialPrintCenter.includes("' *مراقبو يوم غد*'".trim()) &&
+  officialPrintCenter.includes("'*مراقبو يوم غد*'") &&
   officialPrintCenter.includes("'*' + model.day + ' ' + displayDate(model.date) + '*'") &&
   officialPrintCenter.includes("period.names.join('\\n')") &&
   officialPrintCenter.includes("lines.push('────────────────────')") &&
