@@ -405,9 +405,11 @@
         if (committee.stageId === 'grade10') duty.grade10 = true;
         if (committee.stageId === 'grade11') duty.grade11.add(periodMark);
         if (committee.stageId === 'grade12') duty.grade12.add(periodMark);
+        var committeeCode = classCode(committee);
+        if (!/^\d+\/\d+$/.test(committeeCode)) committeeCode = val(committee.committeeNum);
         duty.assignments.push({
           uid:committee.uid,
-          committeeNumber:val(committee.committeeNum),
+          committeeNumber:committeeCode,
           stageId:committee.stageId,
           periodId:getExamPeriodId(periodRecord),
           periodMark:periodMark
@@ -1309,7 +1311,7 @@
       '#'+ROOT_ID+' .om-vertical-pair{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:.45mm;direction:ltr;white-space:nowrap;vertical-align:middle;}#'+ROOT_ID+' .om-vertical-label{display:inline-block;writing-mode:vertical-rl;text-orientation:mixed;white-space:nowrap;line-height:.82;font-size:5.2pt;font-weight:900;transform:none;transform-origin:center center;}',
       '#'+ROOT_ID+' .om-duty-committee{position:absolute;left:.7mm;top:50%;transform:translateY(-50%);}',
       '#'+ROOT_ID+' .om-duty-period-mark{position:absolute;right:.45mm;top:.35mm;font-size:5.2pt;line-height:1;font-weight:900;color:#111!important;}',
-      '#'+ROOT_ID+' .om-correction-label{color:#14532d!important;font-size:5pt!important;}#'+ROOT_ID+' .om-floor-head-label{font-size:4.4pt;}',
+      '#'+ROOT_ID+' .om-correction-label{color:#14532d!important;font-size:5pt!important;}#'+ROOT_ID+' .om-floor-head-label{font-size:4.4pt;gap:.1mm;}#'+ROOT_ID+' .om-floor-head-label .om-vertical-label{font-size:3.8pt;font-weight:900;}',
       '#'+ROOT_ID+' .om-floor-monitor{display:inline-flex;align-items:center;justify-content:center;margin:0 auto;padding:.1mm 0;font-size:4.4pt;line-height:.9;font-weight:800;}#'+ROOT_ID+' .om-empty-cell{font-size:7pt;}',
       '#'+ROOT_ID+' .om-sheet-footer{display:flex;justify-content:space-between;gap:2mm;margin-top:auto;padding-top:1mm;border-top:.6pt solid #000;font-size:7.5pt;font-weight:700;}',
       '#'+ROOT_ID+' .os-page{direction:rtl;width:100%;min-height:277mm;}',
