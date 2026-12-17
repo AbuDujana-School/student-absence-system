@@ -11948,6 +11948,64 @@ test("shared transport groups align an eligible peer with a correction-release d
   expect(result.bothReleasedIds).not.toContain("shared-arabic-monitor");
 });
 
+test("shared monitoring groups synchronize the majority specialty while allowing a different-specialty exception", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  const result = await page.evaluate(() => {
+    const makeTeacher = (id, name, subject, directoryGroup) => ({
+      id, name, nat: "عماني", subject, directoryGroup,
+      stageIds: ["grade9"], excludedDates: [],
+      classificationNeedsReview: false, nationalityNeedsReview: false
+    });
+    const sports = [
+      makeTeacher("sohar-sports-1", "أحمد صالح البلوشي", "الرياضة المدرسية", "activities-sports"),
+      makeTeacher("sohar-sports-2", "معاذ مبارك النوفلي", "الرياضة المدرسية", "activities-sports"),
+      makeTeacher("sohar-sports-3", "محمد شهاب الجابري", "الرياضة المدرسية", "activities-sports")
+    ];
+    const exception = makeTeacher("sohar-islamic-exception", "عبد الهادي", "التربية الإسلامية", "islamic");
+    const roster = [...sports, exception];
+    const date = "2038/05/01";
+    const committees = [1, 2, 3].map(number => ({
+      uid: "sohar-shared-period-" + number,
+      stageId: "grade9", grade: "تاسع", committeeNum: number,
+      date, periodId: "1", startMin: 480, endMin: 600, hours: 2,
+      subject: "اللغة العربية", subjKeys: ["اللغة العربية"]
+    }));
+    const oldCounts = state.monitorCountByStageDate;
+    const oldLocks = state.lockedCommittees;
+    state.monitorCountByStageDate = { ["grade9|" + date]: 1 };
+    state.lockedCommittees = {};
+    try {
+      const allocation = AllocationEngine.runStrategy(committees, roster, {}, "date_asc", [{
+        id: "sohar-shared-group", name: "مجموعة صحار", enabled: true,
+        teacherIds: roster.map(teacher => teacher.id)
+      }]);
+      const assigned = allocation.ok
+        ? allocation.committees.flatMap(committee =>
+            [committee.inv1, committee.inv2].filter(Boolean).map(teacher => ({
+              id: teacher.id, periodId: committee.periodId, date: committee.date
+            })))
+        : [];
+      return {
+        ok: allocation.ok,
+        error: allocation.error || null,
+        sportsAssignments: assigned.filter(item => item.id.startsWith("sohar-sports-")),
+        exceptionWasNotForcedIntoSportsCore: allocation.optimizationDiagnostics?.sharedGroupCoreSummaries?.[0] || null
+      };
+    } finally {
+      state.monitorCountByStageDate = oldCounts;
+      state.lockedCommittees = oldLocks;
+    }
+  });
+
+  expect(result.ok, result.error || "Expected a valid synchronized allocation").toBe(true);
+  expect(result.sportsAssignments).toHaveLength(3);
+  expect(new Set(result.sportsAssignments.map(item => item.date + "|" + item.periodId)).size).toBe(1);
+  expect(result.exceptionWasNotForcedIntoSportsCore?.coreTeacherIds).toEqual([
+    "sohar-sports-1", "sohar-sports-2", "sohar-sports-3"
+  ]);
+  expect(result.exceptionWasNotForcedIntoSportsCore?.exceptionTeacherIds).toContain("sohar-islamic-exception");
+});
+
 test("Grade 11 and Grade 12 section settings inherit an explicitly selected exam period when their override is blank", async ({ page }) => {
   const payload = buildG11ClassSettingsPayload();
   payload.g11ClassSettings["g11-section-settings"]["16"].periodId = "";

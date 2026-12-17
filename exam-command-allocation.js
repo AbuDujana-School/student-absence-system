@@ -56,21 +56,54 @@ const AllocationEngine = {
     });
 
     const isAfternoon = c => c.startMin >= 600;
+    const committeeDayPeriodKey = committee => {
+      const period = String(committee.periodId || committee.periodNumber ||
+        (Number(committee.startMin) >= 600 ? '2' : '1'));
+      return String(committee.date || '') + '|' + period;
+    };
+    const sharedFamilyKey = teacher => {
+      const releaseGroup = typeof getTeacherGradingReleaseGroupId === 'function'
+        ? getTeacherGradingReleaseGroupId(teacher) : null;
+      return String(releaseGroup || normalizeTeacherExamSubject(teacher?.subject || '') ||
+        teacher?.directoryGroup || '__unclassified__');
+    };
     const activeSharedGroups = (Array.isArray(sharedGroups) ? sharedGroups : [])
       .filter(group => group && group.enabled !== false)
-      .map(group => [...new Set((Array.isArray(group.teacherIds) ? group.teacherIds : [])
-        .map(String).filter(id => Object.prototype.hasOwnProperty.call(teacherMap, id)))])
-      .filter(ids => ids.length >= 2);
+      .map(group => {
+        const ids = [...new Set((Array.isArray(group.teacherIds) ? group.teacherIds : [])
+          .map(String).filter(id => Object.prototype.hasOwnProperty.call(teacherMap, id)))];
+        const familyCounts = new Map();
+        ids.forEach(id => {
+          const key = sharedFamilyKey(teacherMap[id]);
+          familyCounts.set(key, (familyCounts.get(key) || 0) + 1);
+        });
+        const maxFamilyCount = Math.max(0, ...familyCounts.values());
+        const leadingFamilies = [...familyCounts.entries()]
+          .filter(([, count]) => count === maxFamilyCount).map(([key]) => key);
+        // A clear majority specialty becomes the synchronized core. Other
+        // specialties remain exceptions and cannot weaken that core's pattern.
+        const coreIds = leadingFamilies.length === 1 && maxFamilyCount >= 2
+          ? ids.filter(id => sharedFamilyKey(teacherMap[id]) === leadingFamilies[0]) : [];
+        return {
+          id: String(group.id || ''),
+          name: String(group.name || ''),
+          ids,
+          coreIds,
+          strict: coreIds.length >= 2
+        };
+      })
+      .filter(group => group.ids.length >= 2);
     const sharedGroupsByTeacher = new Map();
-    activeSharedGroups.forEach(ids => ids.forEach(id => {
+    activeSharedGroups.forEach(group => group.ids.forEach(id => {
       const list = sharedGroupsByTeacher.get(id) || [];
-      list.push(ids);
+      list.push(group);
       sharedGroupsByTeacher.set(id, list);
     }));
+    const strictSharedGroupTeacherIds = new Set(activeSharedGroups
+      .filter(group => group.strict).flatMap(group => group.coreIds));
     const activeDates = [...new Set(baseCommittees.map(c => c.date))].sort();
-    // A correction-release day is still a real attendance day for a shared
-    // transport group. It must align with a peer's monitoring day, but it must
-    // never create a monitoring seat or increase anyone's workload.
+    // A correction-release day counts as attendance but creates no monitoring
+    // seat. Periods are compared only on dates without a core-member release.
     const releaseAttendanceDatesByTeacher = new Map();
     allTeachers.forEach(teacher => {
       const dates = new Set(activeDates.filter(date =>
@@ -83,54 +116,62 @@ const AllocationEngine = {
       (releaseAttendanceDatesByTeacher.get(String(teacherId)) || new Set()).forEach(date => days.add(date));
       return days;
     };
-    const committeeDayPeriodKey = committee => {
-      const period = String(committee.periodId || committee.periodNumber ||
-        (Number(committee.startMin) >= 600 ? '2' : '1'));
-      return String(committee.date || '') + '|' + period;
+    const sharedMonitoringPeriodKeys = (teacherId, slots, ignoredDates = new Set()) =>
+      new Set((slots || []).filter(slot => !ignoredDates.has(String(slot.date || '')))
+        .map(committeeDayPeriodKey));
+    const setAlignmentCost = (left, right, weight) => {
+      let cost = 0;
+      for (const key of left) cost += right.has(key) ? -weight : weight;
+      for (const key of right) if (!left.has(key)) cost += weight;
+      return cost;
     };
-    const sharedGroupAlignmentDeltaForExchange = (lowId, lowSlots, highId, highSlots) => {
+    const sharedGroupCost = (group, slotsFor) => {
+      const ids = group.strict ? group.coreIds : group.ids;
+      let cost = 0;
+      for (let i = 0; i < ids.length; i++) {
+        const leftId = ids[i], leftSlots = slotsFor(leftId);
+        for (let j = i + 1; j < ids.length; j++) {
+          const rightId = ids[j], rightSlots = slotsFor(rightId);
+          cost += setAlignmentCost(
+            sharedAttendanceDayKeys(leftId, leftSlots),
+            sharedAttendanceDayKeys(rightId, rightSlots), 100
+          );
+          const ignoredReleaseDates = new Set([
+            ...(releaseAttendanceDatesByTeacher.get(leftId) || []),
+            ...(releaseAttendanceDatesByTeacher.get(rightId) || [])
+          ]);
+          cost += setAlignmentCost(
+            sharedMonitoringPeriodKeys(leftId, leftSlots, ignoredReleaseDates),
+            sharedMonitoringPeriodKeys(rightId, rightSlots, ignoredReleaseDates), 10
+          );
+        }
+      }
+      return cost;
+    };
+    const sharedGroupAlignmentDeltaForExchange = (lowId, lowSlots, highId, highSlots, strictOnly = false) => {
       const impactedGroups = new Set([
         ...(sharedGroupsByTeacher.get(String(lowId)) || []),
         ...(sharedGroupsByTeacher.get(String(highId)) || [])
-      ]);
+      ].filter(group => !strictOnly || group.strict));
       if (!impactedGroups.size) return 0;
       const overrides = new Map([[String(lowId), lowSlots], [String(highId), highSlots]]);
-      const getSlots = (id, useOverrides) =>
-        (useOverrides ? overrides.get(id) : null) || teacherMap[id]?.slots || [];
-      const groupCost = (ids, useOverrides) => {
-        let cost = 0;
-        for (let i = 0; i < ids.length; i++) {
-          const left = sharedAttendanceDayKeys(ids[i], getSlots(ids[i], useOverrides));
-          for (let j = i + 1; j < ids.length; j++) {
-            const right = sharedAttendanceDayKeys(ids[j], getSlots(ids[j], useOverrides));
-            for (const key of left) {
-              if (!right.has(key)) cost++;
-              else cost--; // Reward a shared attendance day without creating any extra duty.
-            }
-            for (const key of right) if (!left.has(key)) cost++;
-          }
-        }
-        return cost;
-      };
-      let delta = 0;
-      impactedGroups.forEach(ids => { delta += groupCost(ids, true) - groupCost(ids, false); });
-      return delta;
+      const beforeSlots = id => teacherMap[id]?.slots || [];
+      const afterSlots = id => overrides.has(id) ? overrides.get(id) : beforeSlots(id);
+      return [...impactedGroups].reduce((delta, group) =>
+        delta + sharedGroupCost(group, afterSlots) - sharedGroupCost(group, beforeSlots), 0);
     };
     const sharedGroupMismatchForTeacher = (teacherId, slots) => {
       const id = String(teacherId || '');
       if (!sharedGroupsByTeacher.has(id)) return 0;
       let cost = 0;
-      sharedGroupsByTeacher.get(id).forEach(groupIds => {
-        const own = sharedAttendanceDayKeys(id, slots || teacherMap[id]?.slots || []);
-        groupIds.forEach(peerId => {
-          if (peerId === id) return;
-          const peer = sharedAttendanceDayKeys(peerId, teacherMap[peerId]?.slots || []);
-          for (const key of own) {
-            if (!peer.has(key)) cost++;
-            else cost--; // A correction day matched by peer monitoring is a positive transport match.
-          }
-          for (const key of peer) if (!own.has(key)) cost++;
-        });
+      sharedGroupsByTeacher.get(id).forEach(group => {
+        const ids = group.strict
+          ? (group.coreIds.includes(id) ? group.coreIds : []) : group.ids;
+        if (ids.length < 2) return;
+        const slotsFor = memberId => memberId === id
+          ? (slots || teacherMap[id]?.slots || []) : (teacherMap[memberId]?.slots || []);
+        const partialGroup = { ...group, ids, strict: false };
+        cost += sharedGroupCost(partialGroup, slotsFor);
       });
       return cost;
     };
@@ -277,6 +318,85 @@ const AllocationEngine = {
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
       !hasSameDay(teacherMap[teacher.id], c);
+
+    // A majority-specialty cohort may open a new day/period only when every
+    // core member can occupy a distinct eligible seat in that same period.
+    // If a cohort is already partially placed, remaining members must first
+    // complete that existing day/period before a new one is opened.
+    const sharedGroupCanFitAtPeriod = (groupIds, targetCommittee) => {
+      const targetDate = String(targetCommittee.date || '');
+      const targetKey = committeeDayPeriodKey(targetCommittee);
+      if (!groupIds.length) return false;
+      const attendanceSets = groupIds.map(id =>
+        sharedAttendanceDayKeys(id, teacherMap[id]?.slots || []));
+      const unionDays = new Set(attendanceSets.flatMap(set => [...set]));
+      const commonDays = new Set(attendanceSets[0] || []);
+      attendanceSets.slice(1).forEach(set => [...commonDays].forEach(day => {
+        if (!set.has(day)) commonDays.delete(day);
+      }));
+      if (unionDays.size !== commonDays.size && !unionDays.has(targetDate)) return false;
+
+      const releaseDates = new Set(groupIds.flatMap(id =>
+        [...(releaseAttendanceDatesByTeacher.get(id) || [])]));
+      const periodSets = groupIds.map(id => sharedMonitoringPeriodKeys(
+        id, teacherMap[id]?.slots || [], releaseDates));
+      const unionPeriods = new Set(periodSets.flatMap(set => [...set]));
+      const commonPeriods = new Set(periodSets[0] || []);
+      periodSets.slice(1).forEach(set => [...commonPeriods].forEach(key => {
+        if (!set.has(key)) commonPeriods.delete(key);
+      }));
+      if (unionPeriods.size !== commonPeriods.size && !unionPeriods.has(targetKey)) return false;
+
+      const missingIds = [];
+      for (const id of groupIds) {
+        if (releaseAttendanceDatesByTeacher.get(id)?.has(targetDate)) continue;
+        const sameDateSlots = (teacherMap[id]?.slots || []).filter(slot =>
+          String(slot.date || '') === targetDate);
+        if (sameDateSlots.length) {
+          if (!sameDateSlots.some(slot => committeeDayPeriodKey(slot) === targetKey)) return false;
+          continue;
+        }
+        missingIds.push(id);
+      }
+      if (!missingIds.length) return true;
+
+      const availableSeats = [];
+      committees.filter(committee => committeeDayPeriodKey(committee) === targetKey)
+        .forEach(committee => {
+          if (!committee.inv1) availableSeats.push({ committee, role: 'inv1' });
+          if (getRequiredMonitorCount(committee) === 2 && !committee.inv2) {
+            availableSeats.push({ committee, role: 'inv2' });
+          }
+        });
+      if (availableSeats.length < missingIds.length) return false;
+      const options = missingIds.map(id => ({
+        id,
+        seats: availableSeats.filter(seat =>
+          isBaseEligibleForCommittee(teacherMap[id], seat.committee) &&
+          !hasSameDay(teacherMap[id], seat.committee))
+      })).sort((left, right) => left.seats.length - right.seats.length);
+      if (options.some(option => !option.seats.length)) return false;
+      const used = new Set();
+      const canMatch = index => {
+        if (index >= options.length) return true;
+        for (const seat of options[index].seats) {
+          const seatKey = String(seat.committee.uid) + '|' + seat.role;
+          if (used.has(seatKey)) continue;
+          used.add(seatKey);
+          if (canMatch(index + 1)) return true;
+          used.delete(seatKey);
+        }
+        return false;
+      };
+      return canMatch(0);
+    };
+    const sharedGroupFitPriority = (teacherId, committee) => {
+      const id = String(teacherId || '');
+      return (sharedGroupsByTeacher.get(id) || []).some(group =>
+        group.strict && group.coreIds.includes(id) &&
+        sharedGroupCanFitAtPeriod(group.coreIds, committee)
+      ) ? 1 : 0;
+    };
     // Nationality is a pairing preference during initial assignment, not a hard
     // constraint for fairness optimization. Workload and one-duty-per-day rules
     // take precedence; the final repair pass restores mixed pairs when possible
@@ -332,6 +452,9 @@ const AllocationEngine = {
       candidates.sort((a, b) => {
         const ta = teacherMap[a.id];
         const tb = teacherMap[b.id];
+        const groupPriorityA = sharedGroupFitPriority(a.id, c);
+        const groupPriorityB = sharedGroupFitPriority(b.id, c);
+        if (groupPriorityA !== groupPriorityB) return groupPriorityB - groupPriorityA;
         // Prefer an opposite confirmed nationality for the second seat whenever one is eligible.
         // If no opposite category is available, fall back to workload, rest and spreading.
         if (pairedNationality) {
@@ -417,6 +540,8 @@ const AllocationEngine = {
       const unassigned = Object.values(teacherMap).filter(t => t.slots.length === 0)
         .sort((a, b) => a.id.localeCompare(b.id));
       for (const candidate of unassigned) {
+        // Roster coverage must not add only one member of a synchronized core.
+        if (strictSharedGroupTeacherIds.has(String(candidate.id))) continue;
         let placed = false;
         const candidateRecord = allTeachers.find(t => t.id === candidate.id);
         const orderedCommittees = committees.filter(c =>
@@ -476,7 +601,10 @@ const AllocationEngine = {
         // Retained teachers must remain represented in the final monitoring roster.
         if (maxT.slots.length > 1 && !hasSameDay(minT, cMax) &&
             (maxT.hours - minT.hours > cMax.hours - 0.01)) {
-          maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
+          const nextMaxSlots = maxT.slots.filter(s => s.uid !== cMax.uid);
+          const nextMinSlots = [...minT.slots, cMax];
+          if (sharedGroupAlignmentDeltaForExchange(maxT.id, nextMaxSlots, minT.id, nextMinSlots, true) > 0) continue;
+          maxT.slots = nextMaxSlots;
           minT.slots.push(cMax);
           if (isInv1Max) cMax.inv1 = { ...minT };
           else cMax.inv2 = { ...minT };
@@ -499,6 +627,9 @@ const AllocationEngine = {
           const minFreeForMax = !minT.slots.some(s => s.uid !== cMin.uid && s.date === cMax.date);
           if (!maxFreeForMin || !minFreeForMax) continue;
           if (Math.abs((maxT.hours - cMax.hours + cMin.hours) - (minT.hours - cMin.hours + cMax.hours)) < Math.abs(maxT.hours - minT.hours)) {
+            const nextMaxSlots = maxT.slots.filter(s => s.uid !== cMax.uid).concat(cMin);
+            const nextMinSlots = minT.slots.filter(s => s.uid !== cMin.uid).concat(cMax);
+            if (sharedGroupAlignmentDeltaForExchange(maxT.id, nextMaxSlots, minT.id, nextMinSlots, true) > 0) continue;
             maxT.slots = maxT.slots.filter(s => s.uid !== cMax.uid);
             minT.slots = minT.slots.filter(s => s.uid !== cMin.uid);
             maxT.slots.push(cMin); minT.slots.push(cMax);
@@ -544,6 +675,9 @@ const AllocationEngine = {
           const otherForEarly = isInv1Early ? cEarly.inv2 : cEarly.inv1;
           if (earlyT.slots.some(x => x.uid !== cEarly.uid && x.date === cLate.date)) continue;
           if (lateT.slots.some(x => x.uid !== cLate.uid && x.date === cEarly.date)) continue;
+          const nextEarlySlots = earlyT.slots.filter(x => x.uid !== cEarly.uid).concat(cLate);
+          const nextLateSlots = lateT.slots.filter(x => x.uid !== cLate.uid).concat(cEarly);
+          if (sharedGroupAlignmentDeltaForExchange(earlyT.id, nextEarlySlots, lateT.id, nextLateSlots, true) > 0) continue;
           earlyT.slots = earlyT.slots.filter(x => x.uid !== cEarly.uid);
           lateT.slots = lateT.slots.filter(x => x.uid !== cLate.uid);
           earlyT.slots.push(cLate); lateT.slots.push(cEarly);
@@ -682,11 +816,16 @@ const AllocationEngine = {
                   nextDayCountSpread > currentDayCountSpread ||
                   nextDayEndSpread > currentDayEndSpread) continue;
 
+              const strictGroupDelta = sharedGroupAlignmentDeltaForExchange(
+                lowT.id, nextLowSlots, highT.id, nextHighSlots, true
+              );
+              // Workload fairness must never break the day/period pattern of a
+              // majority-specialty cohort.
+              if (strictGroupDelta > 0) continue;
               const sharedGroupDelta = sharedGroupAlignmentDeltaForExchange(
                 lowT.id, nextLowSlots, highT.id, nextHighSlots
               );
-              // Group matching can break a tie only between exchanges with
-              // the same accepted fairness delta; it can never buy worse fairness.
+              // Non-strict mixed-specialty groups remain a secondary preference.
               const fairnessTied = Math.abs(combinedDelta - bestDelta) <= 0.0000001;
               if (!fairnessImproves && !(fairnessTied && sharedGroupDelta < bestSharedGroupDelta)) continue;
 
@@ -801,6 +940,39 @@ const AllocationEngine = {
       };
     }
 
+    const sharedGroupAlignmentViolations = activeSharedGroups.filter(group => group.strict).flatMap(group => {
+      const ids = group.coreIds;
+      const daySets = ids.map(id => sharedAttendanceDayKeys(id, teacherMap[id]?.slots || []));
+      const firstDays = daySets[0] || new Set();
+      const dayMismatch = daySets.some(set =>
+        set.size !== firstDays.size || [...firstDays].some(key => !set.has(key))
+      );
+      const releasedDates = new Set(ids.flatMap(id =>
+        [...(releaseAttendanceDatesByTeacher.get(id) || [])]));
+      const periodSets = ids.map(id => sharedMonitoringPeriodKeys(
+        id, teacherMap[id]?.slots || [], releasedDates));
+      const firstPeriods = periodSets[0] || new Set();
+      const periodMismatch = periodSets.some(set =>
+        set.size !== firstPeriods.size || [...firstPeriods].some(key => !set.has(key))
+      );
+      return dayMismatch || periodMismatch ? [{
+        groupId: group.id,
+        groupName: group.name,
+        coreTeacherIds: ids,
+        dayMismatch,
+        periodMismatch
+      }] : [];
+    });
+    if (sharedGroupAlignmentViolations.length) {
+      const names = sharedGroupAlignmentViolations.map(group =>
+        group.groupName || group.groupId || 'مجموعة مشتركة'
+      ).join('، ');
+      return {
+        ok: false,
+        error: 'تعذر اعتماد التوزيع دون تفكيك مجموعة تخصصية مشتركة؛ راجع سعة المقاعد وأهلية أعضاء المجموعة: ' + names,
+        diagnostics: { sharedGroupAlignmentViolations }
+      };
+    }
     const validation = ConstraintValidator.validateSchedule(committees, releaseMap);
     if (!validation.ok) return { ok: false, error: validation.violations.slice(0, 4).join('؛ ') || 'فشل التحقق المستقل من التوزيع' };
     const metrics = computeFairnessMetrics(Object.values(teacherMap), committees, validation);
@@ -814,7 +986,12 @@ const AllocationEngine = {
       invalidatedManualPinCount: invalidatedManualPins.length,
       invalidatedManualPins,
       sharedGroupCount: activeSharedGroups.length,
-      sharedGroupPreference: 'تفضيل غير إلزامي لمطابقة اليوم والفترة، ولا يكسر تعادل العدالة إلا عند تساوي نتيجة التبادل.',
+      strictSharedGroupCount: activeSharedGroups.filter(group => group.strict).length,
+      sharedGroupCoreSummaries: activeSharedGroups.map(group => ({
+        groupId: group.id, name: group.name, coreTeacherIds: group.coreIds,
+        exceptionTeacherIds: group.ids.filter(id => !group.coreIds.includes(id))
+      })),
+      sharedGroupPreference: 'تطابق إلزامي لأيام وفترات المجموعة ذات أغلبية تخصصية واضحة؛ وتبقى التخصصات الأقل عدداً استثناءً مرناً.',
       acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، وويقبل فرق يوم مراقبة واحداً عند تعذر المساواة؛ ونقص العدد المستهدف يبقى تنبيهاً.'
     };
     return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, teacherStats: Object.values(teacherMap) };
