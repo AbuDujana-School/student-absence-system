@@ -516,6 +516,44 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hours = ExamOfficialPrintCenter.hoursHtml();
     const whatsappDays = ExamOfficialPrintCenter.whatsappDailyModel();
     const whatsappMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    // Regression: when period IDs are blank, the official start time alone
+    // must still classify 08:00 as period 1 and 10:30 as period 2.
+    const savedExamPeriodFields = state.examSchedule.map(item => ({
+      id:item.id, periodId:item.periodId, periodNumber:item.periodNumber, period:item.period,
+      start:item.start, startMin:item.startMin, end:item.end, endMin:item.endMin
+    }));
+    const savedClassPeriodFields = [];
+    Object.entries(state.g11ClassSettings || {}).forEach(([examId, settings]) => {
+      Object.entries(settings || {}).forEach(([classId, setting]) => {
+        if (setting && typeof setting === "object" && classId !== "_mode") {
+          savedClassPeriodFields.push({ examId, classId, periodId:setting.periodId, start:setting.start, end:setting.end });
+          setting.periodId = "";
+          const exam = state.examSchedule.find(row => row.id === examId);
+          if (exam && String(exam.periodId) === "2") { setting.start = "10:30"; setting.end = "12:00"; }
+        }
+      });
+    });
+    state.examSchedule.forEach(item => {
+      const original = savedExamPeriodFields.find(row => row.id === item.id);
+      item.periodId = "";
+      item.periodNumber = "";
+      item.period = "";
+      if (original?.periodId === "2") {
+        item.start = "10:30";
+        item.startMin = 630;
+        item.end = "12:00";
+        item.endMin = 720;
+      }
+    });
+    const whatsappInferredPeriodsMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    savedExamPeriodFields.forEach(original => {
+      const item = state.examSchedule.find(row => row.id === original.id);
+      if (item) Object.assign(item, original);
+    });
+    savedClassPeriodFields.forEach(original => {
+      const setting = state.g11ClassSettings?.[original.examId]?.[original.classId];
+      if (setting) { setting.periodId = original.periodId; setting.start = original.start; setting.end = original.end; }
+    });
     const originalOmaniRoster = state.teachers.omani;
     const originalStandbyPlan = state.standbyPlan;
     state.teachers.omani = originalOmaniRoster.concat([{ id:"official-reserve-1", name:"معلم احتياط فعلي" }]);
@@ -570,6 +608,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappFirstPeriodOrder: whatsappMessage.indexOf("الفترة الأولى") < whatsappMessage.indexOf("الفترة الثانية"),
       whatsappUsesOfficialFirstTime: whatsappMessage.includes("08:00 صباحًا"),
       whatsappUsesOfficialSecondTime: whatsappMessage.includes("11:00 صباحًا"),
+      whatsappInfersFirstFromClock: whatsappInferredPeriodsMessage.includes("الفترة الأولى (يبدأ الاختبار الساعة 08:00 صباحًا)"),
+      whatsappInfersSecondFrom1030: whatsappInferredPeriodsMessage.includes("الفترة الثانية (يبدأ الاختبار الساعة 10:30 صباحًا)"),
       whatsappIncludesFloorMonitorAtEnd: whatsappMessage.indexOf("معلم مراقب دور فعلي") > whatsappMessage.indexOf("معلم اختبار ثانٍ"),
       whatsappNamesAreUnnumbered: !/^\\s*\\d+[.)]/m.test(whatsappMessage),
       subjects: timetableModel.map(row => row.subject),
@@ -736,6 +776,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.whatsappFirstPeriodOrder).toBe(true);
   expect(result.whatsappUsesOfficialFirstTime).toBe(true);
   expect(result.whatsappUsesOfficialSecondTime).toBe(true);
+  expect(result.whatsappInfersFirstFromClock).toBe(true);
+  expect(result.whatsappInfersSecondFrom1030).toBe(true);
   expect(result.whatsappIncludesFloorMonitorAtEnd).toBe(true);
   expect(result.whatsappNamesAreUnnumbered).toBe(true);
   expect(result.subjects).toContain("الرياضيات المتقدمة");
@@ -9448,7 +9490,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v266'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v267'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
