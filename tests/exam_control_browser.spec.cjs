@@ -9290,7 +9290,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v263'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v264'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -11477,20 +11477,31 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   const groupId = await groupCard.getAttribute("data-shared-group-card");
   expect(groupId).toMatch(/^shared-[a-z0-9]+-[a-z0-9]+$/);
 
-  const names = await groupCard.locator("[data-edm-shared-teacher-id]").evaluateAll(nodes =>
-    [nodes[0], nodes[1], nodes[2]].map(node => node.getAttribute("data-edm-shared-teacher-id"))
+  const options = await groupCard.locator("[data-edm-shared-teacher-id]").evaluateAll(nodes =>
+    nodes.map(node => ({
+      id: node.getAttribute("data-edm-shared-teacher-id"),
+      subject: node.closest("label")?.querySelector(".edm-shared-teacher-copy small")?.textContent?.split(" • ")[0] || ""
+    }))
   );
-  expect(names).toHaveLength(3);
-  await expect(groupCard.locator('[data-edm-shared-teacher-id="' +
-    (await groupCard.locator("[data-edm-shared-teacher-id]").nth(3).getAttribute("data-edm-shared-teacher-id")) + '"]'))
-    .toBeDisabled();
-  await expect(groupCard).toContainText("التخصصين فقط");
+  const mathIds = options.filter(option => option.subject === "الرياضيات").map(option => option.id);
+  const arabicId = options.find(option => option.subject === "اللغة العربية")?.id;
+  const thirdSubjectId = options.find(option =>
+    option.subject && option.subject !== "الرياضيات" && option.subject !== "اللغة العربية"
+  )?.id;
+  expect(mathIds.length).toBeGreaterThanOrEqual(2);
+  expect(arabicId).toBeTruthy();
+  expect(thirdSubjectId).toBeTruthy();
+  const names = [mathIds[0], arabicId, mathIds[1]];
   await groupCard.locator('[data-edm-shared-group-name]').fill("مجموعة النقل من المناطق البعيدة");
   await groupCard.locator('[data-edm-shared-group-name]').press("Tab");
 
-  for (const teacherId of names) {
-    await page.locator('[data-edm-shared-teacher-id="' + teacherId + '"]').check();
-  }
+  // The third specialty is disabled only after the group already contains two
+  // specialties; an empty/new group must still allow the first two specialties.
+  await page.locator('[data-edm-shared-teacher-id="' + names[0] + '"]').check();
+  await page.locator('[data-edm-shared-teacher-id="' + names[1] + '"]').check();
+  await expect(groupCard.locator('[data-edm-shared-teacher-id="' + thirdSubjectId + '"]')).toBeDisabled();
+  await expect(groupCard).toContainText("التخصصين فقط");
+  await page.locator('[data-edm-shared-teacher-id="' + names[2] + '"]').check();
   await expect.poll(() => {
     const saves = calls.filter(call => call.action === "save_state");
     const group = saves.at(-1)?.payload?.sharedMonitoringGroups?.[0];
