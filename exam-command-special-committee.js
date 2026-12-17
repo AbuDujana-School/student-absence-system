@@ -57,8 +57,12 @@
       const stageId = String(record?.stageId || '');
       const date = dayKey(record?.date);
       if (!selected.has(stageId) || !date) return;
-      const startMin = Number.isFinite(Number(record.startMin)) ? Number(record.startMin) : clockMinutes(record.start);
-      const endMin = Number.isFinite(Number(record.endMin)) ? Number(record.endMin) : clockMinutes(record.end);
+      const hasStartMin = record.startMin !== null && record.startMin !== undefined &&
+        Number.isFinite(Number(record.startMin));
+      const hasEndMin = record.endMin !== null && record.endMin !== undefined &&
+        Number.isFinite(Number(record.endMin));
+      const startMin = hasStartMin ? Number(record.startMin) : clockMinutes(record.start);
+      const endMin = hasEndMin ? Number(record.endMin) : clockMinutes(record.end);
       if (!Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) return;
       const key = [date, stageId, startMin, endMin].join('|');
       if (!uniqueIntervals.has(key)) uniqueIntervals.set(key, {
