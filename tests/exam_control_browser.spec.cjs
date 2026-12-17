@@ -11751,3 +11751,42 @@ test("shared transport groups align an eligible peer with a correction-release d
   expect(result.bothReleasedIds).not.toContain("shared-math-release");
   expect(result.bothReleasedIds).not.toContain("shared-arabic-monitor");
 });
+
+test("Grade 11 and Grade 12 section settings inherit an explicitly selected exam period when their override is blank", async ({ page }) => {
+  const payload = buildG11ClassSettingsPayload();
+  payload.g11ClassSettings["g11-section-settings"]["16"].periodId = "";
+
+  payload.examStages.push({
+    id: "grade12", label: "ثاني عشر", sections: 1,
+    committeeNumbers: [22], sortOrder: 12, tone: "grade12"
+  });
+  payload.examSchedule.push({
+    id: "g12-inherited-period", stageId: "grade12", grade: "ثاني عشر",
+    day: "الاثنين", date: "2026/12/21", periodId: "2",
+    start: "10:30", end: "12:30", startMin: 630, endMin: 750,
+    hours: 2, subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"]
+  });
+  payload.g11Selection["g12-inherited-period"] = [22];
+  payload.g11ClassSettings["g12-inherited-period"] = {
+    _mode: "varied",
+    "22": {
+      status: "single", subject: "اللغة الإنجليزية",
+      start: "10:30", end: "12:30", periodId: "", groups: []
+    }
+  };
+
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const periods = await page.evaluate(() => getActiveCommittees()
+    .filter(item => item.uid === "g11-section-settings_c16" ||
+      item.uid === "g12-inherited-period_c22")
+    .map(item => ({ uid: item.uid, periodId: item.periodId }))
+    .sort((a, b) => a.uid.localeCompare(b.uid))
+  );
+
+  expect(periods).toEqual([
+    { uid: "g11-section-settings_c16", periodId: "1" },
+    { uid: "g12-inherited-period_c22", periodId: "2" }
+  ]);
+});
