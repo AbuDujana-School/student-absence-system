@@ -49,7 +49,7 @@ const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-
 const rulesScriptHref = './exam-command-rules.js?v=20261217-cross-day-exchange-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261216-committee-overrides-1';
-const allocationScriptHref = './exam-command-allocation.js?v=20261217-shared-cohort-completion-3';
+const allocationScriptHref = './exam-command-allocation.js?v=20261218-strict-replacement-guards-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-overrides-1';
@@ -121,6 +121,16 @@ assert.ok(allocation.includes('sharedGroupMismatchForTeacher') &&
   allocation.includes('bestSharedGroupDelta') &&
   allocation.includes('Shared transport groups are an advisory tie-break only'),
   'Shared groups must remain a soft allocation preference that can only break fairness ties');
+assert.match(allocation, /const strictSharedGroupReplacementIsSafe = \(currentId, replacementId, committee\) =>[\s\S]*?sharedGroupAlignmentDeltaForExchange\([\s\S]*?true\)[\s\S]*?<= 0/,
+  'Every replacement must preserve or improve strict shared-group alignment before changing a seat');
+assert.match(allocation, /if \(!strictSharedGroupReplacementIsSafe\(current\.id, candidate\.id, c\)\) continue;/,
+  'Roster coverage must not remove a strict-core teacher when the replacement breaks group alignment');
+assert.match(allocation, /if \(!candidateStats \|\| !strictSharedGroupReplacementIsSafe\(current\.id, candidate\.id, c\)\) return false;/,
+  'Nationality repair must preserve strict shared-group alignment');
+assert.match(allocation, /freeAfterSameDayRule: staticEligible\.filter\(t =>[\s\S]*?String\(t\.id\) !== String\(excludeId\) && !hasSameDay/,
+  'Second-seat diagnostics must not subtract the first monitor twice');
+assert.match(allocation, /blockedByStrictSharedGroup:/,
+  'Vacancy diagnostics must expose strict shared-group eligibility blockers');
 assert.ok(css.includes('.edm-shared-teacher-list') && css.includes('@media(max-width:680px)'),
   'Shared group member checklists must adapt to narrow mobile screens');
 assert.match(rules, /const mayOptimizeRecommendations = false;/,
