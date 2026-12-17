@@ -1976,7 +1976,7 @@
       if (previous) {
         // Close an existing modal before removing it; removing an open modal
         // directly can leave embedded browsers in a stuck top-layer state.
-        try { if (previous.open && typeof previous.close === 'function') previous.close(); } catch (_) {}
+        // Remove any stale preview surface without relying on native dialog state.
         if (previous.isConnected) previous.remove();
       }
       var landscape = paperIsLandscape(kind);
@@ -1984,13 +1984,16 @@
       var pageHeight = landscape ? '210mm' : '297mm';
       var margin = pageMarginFor(kind);
       var documentTitle = officialDocumentTitle(kind);
-      // Use the browser's native modal top layer. A high z-index on an ordinary
-      // element can still sit behind transformed/filtered app shells and glass panels.
-      // showModal() places this preview above every page stacking context.
-      var dialog = document.createElement('dialog');
+      // Use a body-level fixed overlay instead of HTMLDialogElement.showModal().
+      // Some Android WebViews report showModal() but fail to paint the dialog or
+      // its top layer reliably. A plain fixed surface is consistently rendered.
+      var dialog = document.createElement('div');
       dialog.id = 'official-print-preview-dialog';
+      dialog.setAttribute('role','dialog');
+      dialog.setAttribute('aria-modal','true');
       dialog.setAttribute('aria-label','المعاينة البصرية للمستند الرسمي');
-      dialog.style.cssText = 'position:fixed;inset:0;z-index:auto;border:0;border-radius:0;margin:0;padding:12px;max-width:none;max-height:none;width:100vw;height:100vh;height:100dvh;background:rgba(15,23,42,.98);color:#fff;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;overflow:hidden;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(8px + env(safe-area-inset-bottom));';
+      dialog.setAttribute('tabindex','-1');
+      dialog.style.cssText = 'position:fixed;inset:0;z-index:2147483647;border:0;border-radius:0;margin:0;padding:12px;max-width:none;max-height:none;width:100vw;height:100vh;height:100dvh;background:rgba(15,23,42,.98);color:#fff;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;overflow:hidden;overscroll-behavior:contain;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(8px + env(safe-area-inset-bottom));';
       var toolbar = document.createElement('div');
       toolbar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;flex:0 0 auto;color:#fff;font:700 14px Arial,sans-serif;';
       toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'كشف توزيع المراقبين ومراقبي الدور',signature:'كشف التوقيع على المراقبة',hours:'كشف رصد ساعات المراقبة الفعلية للمعلمين',comprehensive:'الكشف الشامل للجان والمراقبين (9–12)',summary:'ملخص جدول الاختبارات واللجان',release:'كشف تفريغ المواد للتصحيح'}[kind] || 'المستند')) +
@@ -2014,7 +2017,6 @@
       }
       function closePreviewDialog() {
         clearPreviewLoadTimer();
-        try { if (dialog.open && typeof dialog.close === 'function') dialog.close(); } catch (_) {}
         if (dialog.isConnected) dialog.remove();
       }
       function failPreview(message) {
@@ -2054,10 +2056,6 @@
       },{once:true});
       frame.addEventListener('error',function () {
         failPreview('حدث خطأ أثناء تحميل المعاينة.');
-      },{once:true});
-      dialog.addEventListener('close',function(){
-        clearPreviewLoadTimer();
-        if (dialog.isConnected) dialog.remove();
       },{once:true});
       toolbar.querySelector('[data-preview-close]').addEventListener('click',closePreviewDialog);
       dialog.addEventListener('click',function(event){if(event.target===dialog)closePreviewDialog();});
@@ -2100,17 +2098,11 @@
       });
       dialog.appendChild(toolbar);
       dialog.appendChild(frame);
+      // The overlay is already visible as a normal fixed body child. Focus it for
+      // accessibility; do not invoke native modal APIs on Android WebView.
       document.body.appendChild(dialog);
-      try {
-        if (typeof dialog.showModal === 'function') dialog.showModal();
-        else dialog.setAttribute('open','');
-      } catch (modalError) {
-        // Defensive fallback for older embedded browsers; keep the same opaque,
-        // full-viewport surface while retaining the native top-layer path when available.
-        dialog.setAttribute('open','');
-        dialog.style.zIndex = '2147483647';
-      }
-      // Attach the document only after the modal is visible and the iframe is mounted.
+      try { dialog.focus({ preventScroll:true }); } catch (_) { try { dialog.focus(); } catch (__) {} }
+      // Attach the document only after the overlay is visible and the iframe is mounted.
       frame.srcdoc = source;
       // A broken embedded WebView may never dispatch iframe load. Never leave
       // the native modal in the top layer indefinitely: restore the print center.
