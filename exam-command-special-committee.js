@@ -97,51 +97,59 @@
     });
     const events = [];
     [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([date, intervals]) => {
-      // Build continuous supervision windows from each selected grade's actual
-      // exam intervals. Overlapping or adjacent exams share one committee duty;
-      // a real gap creates a separate session and its own workload calculation.
-      intervals.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin ||
-        STAGE_ORDER.indexOf(a.stageId) - STAGE_ORDER.indexOf(b.stageId));
-      let current = null;
-      const flush = () => {
-        if (!current) return;
-        const stageIdsForEvent = [...current.stageIds].sort(
-          (a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b)
-        );
-        const uid = 'special_' + date.replace(/\//g, '') + '_' + current.startMin + '_' +
-          current.endMin + '_' + stageIdsForEvent.join('-');
-        const labels = stageIdsForEvent.map(id =>
-          String((state.examStages || []).find(stage => stage.id === id)?.label || id)
-        );
-        events.push({
-          uid, date, day: current.day || (typeof scheduleDateDay === 'function' ? scheduleDateDay(date) : ''),
-          startMin: current.startMin, endMin: current.endMin,
-          start: minuteClock(current.startMin), end: minuteClock(current.endMin),
-          hours: (current.endMin - current.startMin) / 60,
-          periodId: 'special-' + current.startMin + '-' + current.endMin,
-          stageIds: stageIdsForEvent, stageLabels: labels,
-          subject: [...current.subjects].sort((a, b) => a.localeCompare(b, 'ar')).join(' / ') ||
-            'اختبارات الصفوف المحددة',
-          examIds: [...current.examIds]
-        });
-        current = null;
-      };
+      // One Special Committee duty is created per exam day, regardless of how
+      // many selected grades/periods are scheduled. Actual minutes are the union
+      // of exam intervals; gaps between periods are not counted as supervision.
+      const merged = [];
+      intervals.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
       intervals.forEach(interval => {
-        if (!current || interval.startMin > current.endMin) {
-          flush();
-          current = {
-            startMin: interval.startMin, endMin: interval.endMin, day: interval.day,
+        const last = merged[merged.length - 1];
+        if (!last || interval.startMin > last.endMin) {
+          merged.push({
+            startMin: interval.startMin, endMin: interval.endMin,
             stageIds: new Set([interval.stageId]), subjects: new Set(interval.subjects),
-            examIds: new Set(interval.examIds)
-          };
-          return;
+            examIds: new Set(interval.examIds), day: interval.day
+          });
+        } else {
+          last.endMin = Math.max(last.endMin, interval.endMin);
+          last.stageIds.add(interval.stageId);
+          interval.subjects.forEach(value => last.subjects.add(value));
+          interval.examIds.forEach(value => last.examIds.add(value));
         }
-        current.endMin = Math.max(current.endMin, interval.endMin);
-        current.stageIds.add(interval.stageId);
-        interval.subjects.forEach(value => current.subjects.add(value));
-        interval.examIds.forEach(value => current.examIds.add(value));
       });
-      flush();
+      const stageIdsForEvent = [...new Set(intervals.map(item => item.stageId))].sort(
+        (a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b)
+      );
+      const labels = stageIdsForEvent.map(id =>
+        String((state.examStages || []).find(stage => stage.id === id)?.label || id)
+      );
+      const subjects = [...new Set(intervals.flatMap(item => [...item.subjects]))]
+        .sort((a, b) => a.localeCompare(b, 'ar'));
+      const segments = merged.map(item => ({
+        startMin: item.startMin, endMin: item.endMin,
+        start: minuteClock(item.startMin), end: minuteClock(item.endMin)
+      }));
+      const actualMinutes = segments.reduce((sum, segment) =>
+        sum + segment.endMin - segment.startMin, 0);
+      if (!actualMinutes) return;
+      const startMin = segments[0].startMin;
+      const endMin = segments[segments.length - 1].endMin;
+      events.push({
+        uid: 'special_' + date.replace(/\\//g, '') + '_' + stageIdsForEvent.join('-'),
+        date,
+        day: intervals.find(item => item.day)?.day ||
+          (typeof scheduleDateDay === 'function' ? scheduleDateDay(date) : ''),
+        startMin, endMin,
+        start: minuteClock(startMin), end: minuteClock(endMin),
+        actualMinutes,
+        hours: actualMinutes / 60,
+        segments,
+        periodId: 'special-day',
+        stageIds: stageIdsForEvent,
+        stageLabels: labels,
+        subject: subjects.join(' / ') || 'اختبارات الصفوف المحددة',
+        examIds: [...new Set(intervals.flatMap(item => [...item.examIds]))]
+      });
     });
     return events.sort((a, b) => a.date.localeCompare(b.date) ||
       a.startMin - b.startMin || a.endMin - b.endMin);
