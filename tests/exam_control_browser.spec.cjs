@@ -11181,15 +11181,15 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
   await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(1);
   await expect(page.locator("#floor-monitor-manager-content .fm-subject-card")).toHaveCount(3);
-  await expect(page.locator("#floor-monitor-manager-content .fm-subject-name"))
-    .toHaveValue("اللغة الإنجليزية");
+  const englishCard = page.locator("#floor-monitor-manager-content .fm-subject-card")
+    .filter({ hasText:"اللغة الإنجليزية" }).first();
+  await expect(englishCard.locator(".fm-subject-name")).toHaveValue("اللغة الإنجليزية");
 
   const committeeStateBefore = await page.evaluate(() => ({
     assignments: JSON.stringify(state.assignments),
     distributionVersion: state.distributionVersion,
     teacherCount: (state.teachers.omani || []).length + (state.teachers.expat || []).length
   }));
-  const englishCard = page.locator(".fm-subject-card").filter({ hasText:"اللغة الإنجليزية" }).first();
   await englishCard.locator("[data-fm-names]").fill("مراقب دور خارجي من خارج الدليل");
   await page.locator('[data-fm-save-day="2026/12/20"]').click();
   await expect.poll(() => calls.some(call => call.action === "save_state" &&
