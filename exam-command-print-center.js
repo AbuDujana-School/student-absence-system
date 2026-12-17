@@ -1918,6 +1918,33 @@
             notify('انتظر حتى تكتمل المعاينة قبل الطباعة.','error');
             return;
           }
+          // Mobile browsers are inconsistent when print() is called on an iframe.
+          // Open a top-level document synchronously from this tap, then let the
+          // user invoke the browser's native print/share flow from that document.
+          var mobile = false;
+          try { mobile = !!(root.matchMedia && root.matchMedia('(max-width: 700px)').matches); } catch (_) {}
+          if (mobile) {
+            var printWindow = root.open('', '_blank');
+            if (!printWindow) {
+              notify('لم يسمح المتصفح بفتح صفحة الطباعة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.','error');
+              return;
+            }
+            var mobileSource = source
+              .replace('</head>', '<style>@media screen{body{padding-top:64px!important}#mobile-print-actions{position:fixed;z-index:99999;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;justify-content:center;padding:10px;background:#0f172a;color:#fff;font:700 14px Arial,sans-serif}#mobile-print-actions button{border:1px solid #cbd5e1;border-radius:9px;padding:10px 16px;background:#fff;color:#111827;font-weight:800}#mobile-print-actions .close{background:#334155;color:#fff}}@media print{#mobile-print-actions{display:none!important}body{padding-top:0!important}}</style></head>')
+              .replace('<body class="exam-official-print-mode">', '<body class="exam-official-print-mode"><div id="mobile-print-actions" role="toolbar" aria-label="أدوات طباعة المستند"><button type="button" id="mobile-native-print">طباعة / حفظ PDF</button><button type="button" class="close" id="mobile-close-print">إغلاق</button></div>');
+            printWindow.document.open();
+            printWindow.document.write(mobileSource);
+            printWindow.document.close();
+            var nativePrintButton = printWindow.document.getElementById('mobile-native-print');
+            var closePrintButton = printWindow.document.getElementById('mobile-close-print');
+            if (nativePrintButton) nativePrintButton.addEventListener('click',function(){
+              try { printWindow.focus(); printWindow.print(); }
+              catch (_) { notify('تعذر فتح خدمة الطباعة في المتصفح.','error'); }
+            });
+            if (closePrintButton) closePrintButton.addEventListener('click',function(){ printWindow.close(); });
+            printWindow.focus();
+            return;
+          }
           frame.contentWindow.focus();
           frame.contentWindow.print();
         } catch (_) { notify('تعذر فتح نافذة الطباعة من المعاينة.','error'); }
