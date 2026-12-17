@@ -10943,7 +10943,7 @@ test("manual monitor removal persists an explicit committee vacancy without over
 });
 
 
-test("paid Grade 12 distribution is applied last to lower core workloads with bounded shared-roster balancing", async ({ page }) => {
+test("Grade 12 distribution prioritizes higher core hours and balances duty days on hour ties", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
@@ -11006,13 +11006,78 @@ test("paid Grade 12 distribution is applied last to lower core workloads with bo
   expect(result.ok).toBe(true);
   expect(result.target).toBe(13);
   expect(result.assignments).toHaveLength(2);
-  expect(result.assignments[0].inv1Id).toBe("paid-balance-mustafa");
+  expect(result.assignments[0].inv1Id).toBe("paid-balance-ahmed");
   expect(result.assignments[1].inv1Id).toBe("paid-balance-salem");
+  expect(result.recipients.map(item => item.id)).toEqual(["paid-balance-ahmed", "paid-balance-salem"]);
+  expect(result.recipients.every(item => item.projectedDutyDays === 2)).toBe(true);
   expect(new Set(result.assignments.map(item => item.inv1Id)).size).toBe(2);
   expect(result.missingSeats).toEqual([]);
   expect(result.evaluations).toBeLessThanOrEqual(12);
 });
 
+
+
+test("Grade 12 duty-day fairness balances assignments when core hours are equal", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const teacher = id => ({
+      id, name: id, nat: "عماني", subject: "أخصائي", directoryGroup: "specialists",
+      excludedDates: [], classificationNeedsReview: false, nationalityNeedsReview: false
+    });
+    const manyDays = teacher("paid-days-six");
+    const fewerDays = teacher("paid-days-three");
+    state.teachers = { omani: [manyDays, fewerDays], expat: [] };
+    state.examStages = [{ id: "grade12", label: "ثاني عشر", sections: 1,
+      committeeNumbers: [22], sortOrder: 12 }];
+    state.examSchedule = [{
+      id: "paid-days-exam", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.monitorCountByStageDate = { "grade12|2035/12/20": 1 };
+    state.monitorNationalityByStageDate = {};
+    const manyDayCore = Array.from({ length: 6 }, (_, index) => ({
+      uid: "paid-days-six-" + index, stageId: "grade9",
+      date: "2035/12/" + String(index + 1).padStart(2, "0"),
+      hours: 2, startMin: 480, endMin: 600, subject: "اختبار عام",
+      subjKeys: ["اختبار عام"], inv1: manyDays, inv2: null
+    }));
+    const fewerDayCore = Array.from({ length: 3 }, (_, index) => ({
+      uid: "paid-days-three-" + index, stageId: "grade9",
+      date: "2035/12/" + String(index + 7).padStart(2, "0"),
+      hours: 4, startMin: 480, endMin: 720, subject: "اختبار عام",
+      subjKeys: ["اختبار عام"], inv1: fewerDays, inv2: null
+    }));
+    const core = [...manyDayCore, ...fewerDayCore];
+    const stats = [
+      { ...manyDays, hours: 12,
+        daysSet: new Set(manyDayCore.map(item => item.date)), slots: manyDayCore },
+      { ...fewerDays, hours: 12,
+        daysSet: new Set(fewerDayCore.map(item => item.date)), slots: fewerDayCore }
+    ];
+    const paid = getActiveCommittees().filter(isGrade12CommitteeRecord);
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      core, paid, [manyDays, fewerDays], {}, stats
+    );
+    return {
+      ok: plan.ok,
+      targetDays: plan.diagnostics.targetDutyDays,
+      assigned: plan.committees[0]?.inv1?.id || null,
+      recipients: plan.diagnostics.recipients
+    };
+  });
+
+  expect(result.ok).toBe(true);
+  expect(result.targetDays).toBe(5);
+  expect(result.assigned).toBe("paid-days-three");
+  expect(result.recipients[0].projectedDutyDays).toBe(4);
+});
 
 
 test("Grade 12 proposal validation uses the same full-schedule release map as approval", async ({ page }) => {
