@@ -876,8 +876,9 @@ assert.ok(officialPrintCenter.includes('المراقب الأول:') && official
 assert.ok(officialPrintCenter.includes('مسؤول الكنترول') && officialPrintCenter.includes('رئيس لجنة الكنترول') &&
   officialPrintCenter.includes('مدير المدرسة'),
   'Daily signature sheet must include all three approval signatories');
-assert.ok(officialPrintCenter.includes('مراقبو الدور حسب الفترة') &&
-  officialPrintCenter.includes('state.floorMonitorAssignments'),
+assert.ok(officialPrintCenter.includes('مراقبو الدور</div>') &&
+  officialPrintCenter.includes('state.floorMonitorAssignments') &&
+  officialPrintCenter.includes('i+=12'),
   'Daily signature sheet must include only the saved independent floor-monitor assignments, not the legacy reserve pool');
 assert.ok(html.includes('const activePeriods = new Set();') &&
   (html.match(/const periodValue = getExamPeriodId\(exam\);/g) || []).length >= 2 &&
