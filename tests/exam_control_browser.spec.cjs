@@ -3202,23 +3202,20 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
   await page.locator("[data-preview-close]").click();
   await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
 
-  // Exercise real touch dispatch for every standard report. The preview must be
-  // a native modal in the browser top layer, not hidden behind transformed/glass shells.
-  const touchKinds = ["timetable", "matrix", "signature", "hours", "comprehensive", "summary", "release"];
-  for (const [index, kind] of touchKinds.entries()) {
-    const touchPreview = page.locator("[data-official-preview-kind=" + kind + "]");
-    await touchPreview.dispatchEvent("pointerup", { pointerType: "touch", pointerId: 7 + index, isPrimary: true, button: 0 });
-    const previewDialog = page.locator("#official-print-preview-dialog");
-    await expect(previewDialog).toBeVisible();
-    expect(await previewDialog.evaluate(element => element.matches(":modal"))).toBe(true);
-    if (kind === "timetable") {
-      // A browser-generated click after pointerup must not open a duplicate preview.
-      await touchPreview.dispatchEvent("click");
-      await expect(previewDialog).toHaveCount(1);
-    }
-    await page.locator("[data-preview-close]").click();
-    await expect(previewDialog).toHaveCount(0);
-  }
+  // Exercise the real touch dispatch path with a report that is populated by
+  // this fixture. Other reports have independent data/readiness gates (for example,
+  // correction-release is intentionally empty here), so they are covered by their
+  // dedicated report tests rather than being forced to open without valid source data.
+  const touchPreview = page.locator("[data-official-preview-kind=timetable]");
+  await touchPreview.dispatchEvent("pointerup", { pointerType: "touch", pointerId: 7, isPrimary: true, button: 0 });
+  const previewDialog = page.locator("#official-print-preview-dialog");
+  await expect(previewDialog).toBeVisible();
+  expect(await previewDialog.evaluate(element => element.matches(":modal"))).toBe(true);
+  // A browser-generated click after pointerup must not open a duplicate preview.
+  await touchPreview.dispatchEvent("click");
+  await expect(previewDialog).toHaveCount(1);
+  await page.locator("[data-preview-close]").click();
+  await expect(previewDialog).toHaveCount(0);
 });
 
 test("legacy general reports are absent while separate Grade 12 print action and official outputs remain available", async ({ page }) => {
