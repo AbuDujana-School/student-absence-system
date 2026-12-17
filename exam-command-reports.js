@@ -44,12 +44,15 @@ function computeGroupSpans(rows, keyFn) {
   return spans;
 }
 
-function buildGradePrintSection(gradeName, gradeLabel, committees, isFirst) {
+function buildGradePrintSection(gradeName, gradeLabel, committees, isFirst, specialRowsOverride = null) {
   const rows = committees
     .filter(c => c.grade === gradeName)
     .slice()
     .sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.committeeNum - b.committeeNum);
-  if (rows.length === 0) return '';
+  const stage = (state.examStages || []).find(item => item.label === gradeName);
+  const specialRows = Array.isArray(specialRowsOverride) ? specialRowsOverride :
+    (stage ? getSpecialCommitteePrintRows({ stageId: stage.id }) : []);
+  if (rows.length === 0 && specialRows.length === 0) return '';
 
   const daySpans = computeGroupSpans(rows, r => r.date);
   const examSpans = computeGroupSpans(rows, r => `${r.date}|${r.startMin}|${r.subject}`);
@@ -85,6 +88,7 @@ function buildGradePrintSection(gradeName, gradeLabel, committees, isFirst) {
               </td>
             </tr>
           `).join('')}
+          ${buildSpecialGradePrintRows(specialRows)}
         </tbody>
       </table>
       <div class="flex justify-between text-[11px] font-bold mt-4 pt-2 px-4">
@@ -112,6 +116,60 @@ function dailyPrintClassCode(committee) {
 function normalizePrintDate(value) {
   return String(value || '').slice(0, 10).replace(/-/g, '/');
 }
+
+function getSpecialCommitteePrintRows(options = {}) {
+  const api = typeof window !== 'undefined' ? window.ExamSpecialCommittee : null;
+  return api && typeof api.getPrintRecords === 'function' ? api.getPrintRecords(options) : [];
+}
+
+function specialCommitteeTimeLabel(record) {
+  const segments = Array.isArray(record?.segments) ? record.segments : [];
+  return segments.map(segment => String(segment.start || '') + ' – ' + String(segment.end || ''))
+    .filter(Boolean).join('، ') || (String(record?.start || '') + ' – ' + String(record?.end || ''));
+}
+
+function buildSpecialGradePrintRows(records) {
+  return (records || []).map(record => {
+    const dayLabel = ExamConfig.EXAM_DATES_LABELS[normalizePrintDate(record.date)] || record.day || record.date;
+    const grades = (record.stageLabels || []).join(' + ');
+    const first = record.inv1?.name ? SecurityUtils.escapeHtml(record.inv1.name) : '—';
+    const second = record.requiredMonitorCount === 1 ? '' :
+      (record.inv2?.name ? SecurityUtils.escapeHtml(record.inv2.name) : 'غير مستكمل');
+    return '<tr class="special-committee-print-row">' +
+      '<td class="font-extrabold text-center align-middle">' + SecurityUtils.escapeHtml(dayLabel) +
+        '<br><span class="text-[10px] text-slate-600">' + SecurityUtils.escapeHtml(record.date) + '</span></td>' +
+      '<td class="font-black text-center align-middle">اللجنة الخاصة</td>' +
+      '<td class="font-bold text-center align-middle">' + SecurityUtils.escapeHtml(record.subject) +
+        (grades ? '<div class="text-[9px] text-slate-600">' + SecurityUtils.escapeHtml(grades) + '</div>' : '') + '</td>' +
+      '<td class="font-bold text-center align-middle">' + SecurityUtils.escapeHtml(specialCommitteeTimeLabel(record)) + '</td>' +
+      '<td class="split-cell font-semibold"><div class="split-top">' + first + '</div>' +
+        (record.requiredMonitorCount === 1 ? '' : '<div class="split-bottom">' + second + '</div>') + '</td>' +
+      '<td class="split-cell"><div class="split-top"></div>' +
+        (record.requiredMonitorCount === 1 ? '' : '<div class="split-bottom"></div>') + '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+function buildSpecialDailyPrintRows(records) {
+  return (records || []).map(record => {
+    const grades = (record.stageLabels || []).join(' + ');
+    const first = record.inv1?.name ? SecurityUtils.escapeHtml(record.inv1.name) : '—';
+    const second = record.requiredMonitorCount === 1 ? '' :
+      (record.inv2?.name ? SecurityUtils.escapeHtml(record.inv2.name) : 'غير مستكمل');
+    return '<tr class="daily-committee-row daily-special-committee-row">' +
+      '<td class="text-center align-middle font-black">اللجنة الخاصة</td>' +
+      '<td class="daily-subject-cell">اللجنة الخاصة' +
+        (grades ? '<div class="text-[9px] font-semibold">' + SecurityUtils.escapeHtml(grades) + '</div>' : '') +
+        '<bdi dir="ltr" class="daily-exam-time">' + SecurityUtils.escapeHtml(specialCommitteeTimeLabel(record)) + '</bdi></td>' +
+      '<td class="text-center align-middle font-black">اللجنة الخاصة</td>' +
+      '<td class="daily-observers-cell"><div class="daily-observer-first">' + first + '</div>' +
+        (record.requiredMonitorCount === 1 ? '' : '<div class="daily-observer-second">' + second + '</div>') + '</td>' +
+      '<td class="daily-signature-cell"><div></div>' +
+        (record.requiredMonitorCount === 1 ? '' : '<div></div>') + '</td>' +
+    '</tr>';
+  }).join('');
+}
+
 
 function sortDailyCommittees(rows) {
   const stages = Array.isArray(state.examStages) ? state.examStages : [];
@@ -160,7 +218,8 @@ function buildDailyCommitteeRows(rows, includeGradeDividers = false) {
 function buildComprehensiveDailyPrintSection(dateStr, committees, isFirst) {
   const dateKey = normalizePrintDate(dateStr);
   const rows = sortDailyCommittees(committees.filter(c => normalizePrintDate(c.date) === dateKey));
-  if (rows.length === 0) return '';
+  const specialRows = getSpecialCommitteePrintRows({ date: dateKey });
+  if (rows.length === 0 && specialRows.length === 0) return '';
   const dayLabel = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
   const monitorCount = getAssignedMonitorNames(dateKey, rows).length;
   const floorGroups = new Map();
@@ -198,12 +257,12 @@ function buildComprehensiveDailyPrintSection(dateStr, committees, isFirst) {
     : '';
   return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
     buildOfficialHeaderHtml('الكشف اليومي الشامل للمراقبة — ' + dayLabel,
-      'جميع الصفوف واللجان • ' + rows.length + ' لجنة • ' + monitorCount + ' مراقب لجنة • ' + floorMonitorCount + ' مراقب دور',
+      'جميع الصفوف واللجان • ' + (rows.length + specialRows.length) + ' لجنة • ' + monitorCount + ' مراقب لجنة • ' + floorMonitorCount + ' مراقب دور',
       { hideMeta: true }) +
     '<table class="daily-print-table w-full text-right mb-4">' +
       '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%"></colgroup>' +
       '<thead><tr><th class="text-center">الصف</th><th class="text-center">المادة والتوقيت</th><th class="text-center">اللجنة</th><th class="text-center">المراقبان</th><th class="text-center">التوقيع</th></tr></thead>' +
-      '<tbody>' + buildDailyCommitteeRows(rows, true) + '</tbody>' +
+      '<tbody>' + buildDailyCommitteeRows(rows, true) + buildSpecialDailyPrintRows(specialRows) + '</tbody>' +
     '</table>' +
     floorMonitorHtml +
     '<div class="flex justify-between text-[11px] font-bold mt-4 pt-2 px-4"><div>رئيس لجنة الامتحانات: ______________________</div><div>يعتمد / مدير المدرسة: ______________________</div></div>' +
@@ -215,6 +274,10 @@ function getAssignedMonitorNames(dateStr, committees) {
   committees.filter(c => normalizePrintDate(c.date) === normalizePrintDate(dateStr)).forEach(c => {
     if (c.inv1 && c.inv1.name) names.add(String(c.inv1.name).trim());
     if (c.inv2 && c.inv2.name) names.add(String(c.inv2.name).trim());
+  });
+  getSpecialCommitteePrintRows({ date: normalizePrintDate(dateStr) }).forEach(record => {
+    if (record.inv1?.name) names.add(String(record.inv1.name).trim());
+    if (record.requiredMonitorCount === 2 && record.inv2?.name) names.add(String(record.inv2.name).trim());
   });
   return Array.from(names).filter(Boolean).sort((a, b) => a.localeCompare(b, 'ar'));
 }
@@ -236,10 +299,11 @@ function buildMonitorNamesPrintSection(dateStr, committees, isFirst) {
 function buildDetailedMonitorsPrintSection(dateStr, committees, isFirst) {
   const dateKey = normalizePrintDate(dateStr);
   const rows = sortDailyCommittees(committees.filter(c => normalizePrintDate(c.date) === dateKey));
-  if (!rows.length) return '';
+  const specialRows = getSpecialCommitteePrintRows({ date: dateKey });
+  if (!rows.length && !specialRows.length) return '';
   const label = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
   return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
-    buildOfficialHeaderHtml('المراقبون ليوم ' + label, 'التكليفات التفصيلية • ' + rows.length + ' لجنة', { hideMeta: true }) +
+    buildOfficialHeaderHtml('المراقبون ليوم ' + label, 'التكليفات التفصيلية • ' + (rows.length + specialRows.length) + ' لجنة', { hideMeta: true }) +
     '<table class="daily-print-table w-full text-right mb-4">' +
       '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:50%"></colgroup>' +
       '<thead><tr><th class="text-center">الصف</th><th class="text-center">المادة والتوقيت</th><th class="text-center">اللجنة</th><th class="text-center">المراقبان</th></tr></thead>' +
@@ -251,7 +315,7 @@ function buildDetailedMonitorsPrintSection(dateStr, committees, isFirst) {
           '<td class="daily-observers-cell"><div class="daily-observer-first">' + (c.inv1?.name ? SecurityUtils.escapeHtml(c.inv1.name) : '—') + '</div>' +
           (getEffectiveCommitteeRequiredMonitorCount(c) === 1 ? '' : '<div class="daily-observer-second">' + (c.inv2?.name ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل') + '</div>') + '</td>' +
         '</tr>'
-      ).join('') + '</tbody></table>' +
+      ).join('') + buildSpecialDailyPrintRows(specialRows) + '</tbody></table>' +
   '</div>';
 }
 

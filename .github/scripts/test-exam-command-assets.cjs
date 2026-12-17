@@ -23,6 +23,7 @@ const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8'
 const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+const specialCommittee = fs.readFileSync('exam-command-special-committee.js', 'utf8');
 const floorMonitorManager = fs.readFileSync('exam-command-floor-monitor-manager.js', 'utf8');
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
@@ -43,10 +44,10 @@ inlineExamScripts.forEach((match, index) => {
 assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
   'Exam Control must define the Grade 12 print route only once');
 
-const stylesheetHref = './exam-command.css?v=20261217-shared-monitor-days-2';
+const stylesheetHref = './exam-command.css?v=20261217-special-committee-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261217-cross-day-exchange-2';
+const rulesScriptHref = './exam-command-rules.js?v=20261217-special-duty-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261216-committee-overrides-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261218-strict-replacement-guards-1';
@@ -60,7 +61,8 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261217-sync-recovery-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-shared-release-split-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-touch-dedup-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-special-committee-2';
+const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261217-special-committee-2';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -111,6 +113,39 @@ assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') 
   html.includes('id="edm-shared-group-add"') &&
   html.includes('id="edm-shared-monitor-groups"'),
   'Shared monitoring groups must be persisted, fingerprinted and available in the manager UI');
+assert.ok(!specialCommittee.includes("one monitoring assignment per") &&
+  specialCommittee.includes("function dutyIntervalsOverlap") &&
+  specialCommittee.includes("function hasRegularDutyConflict") &&
+  specialCommittee.includes("function hasFloorDutyConflict") &&
+  specialCommittee.includes("dutyIntervalsOverlap(event, record)") &&
+  specialCommittee.includes("actualMinutes / 60") &&
+  specialCommittee.includes("segments") &&
+  specialCommittee.includes("special-day") &&
+  specialCommittee.includes("date.replaceAll('/', '')"),
+  'The special committee must calculate net daily intervals and reject only overlapping normal, floor-monitor and special duties');
+assert.ok(html.includes('state.specialCommitteeTeacherStats = window.ExamSpecialCommittee?.augmentTeacherStats') &&
+  !html.includes('state.teacherStats = window.ExamSpecialCommittee.augmentTeacherStats'),
+  'Special committee hours must be kept out of the operational teacher-stat ledger used by ordinary allocation and fairness');
+assert.ok(html.includes('id="edm-special-committee-panel"') &&
+  html.includes('specialCommittee: state.specialCommittee') &&
+  html.includes('specialCommittee: { enabled: false, monitorCount: 1') &&
+  specialCommittee.includes('monitorCount === 2 ? 2 : 1') &&
+  specialCommittee.includes('examCloudAccess?.isGeneralAdmin === true') &&
+  specialCommittee.includes('function buildEvents(stageIds)') &&
+  specialCommittee.includes('function buildProposal()') &&
+  specialCommittee.includes('function augmentTeacherStats(stats)') &&
+  specialCommittee.includes('function getPrintRecords(options)') &&
+  specialCommittee.includes('function hasTeacherDutyOnDate(teacherId, date, candidateDuty = null)') &&
+  rules.includes('function isTeacherAssignedToSpecialCommitteeOnDate(teacherId, date, committee = null)') &&
+  rules.includes('!isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, date, committee)'),
+  'The special committee must have an isolated schedule, one/two monitor setting, General Admin controls, proposal engine and workload projection');
+assert.ok(officialPrintCenter.includes('specialCommitteeRecordsForScope') &&
+  officialPrintCenter.includes('function specialCommitteeRecords(dateFilter)') &&
+  officialPrintCenter.includes('function specialRows') === false &&
+  officialPrintCenter.includes('specialCommittee:true') &&
+  officialPrintCenter.includes('اللجنة الخاصة') &&
+  officialPrintCenter.includes('specialCommitteeRecords().map'),
+  'The official print center must include special committee entries in signature, comprehensive, workload, matrix and WhatsApp projections');
 assert.ok(distributionManager.includes('function renderSharedMonitoringGroups()') &&
   distributionManager.includes('data-edm-shared-teacher-id') &&
   distributionManager.includes('data-edm-shared-group-remove') &&
@@ -682,7 +717,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v274['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v276['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v159['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -864,10 +899,16 @@ assert.ok(html.includes('let deferredReleaseOptimizationPending = false;') &&
 
 assert.equal(html.split('exam-command-print-center.js').length - 1, 1,
   'Exam Control must load exactly one shared official print-center module');
+assert.ok(html.includes('src="' + specialCommitteeScriptHref + '"') &&
+  html.indexOf(distributionManagerScriptHref) < html.indexOf(specialCommitteeScriptHref) &&
+  html.indexOf(specialCommitteeScriptHref) < html.indexOf(officialPrintCenterScriptHref),
+  'The independent special-committee engine must load after the distribution manager and before the official print center');
 assert.ok(html.includes('src="' + officialPrintCenterScriptHref + '"'),
   'The official print center must use its versioned same-origin asset URL');
 assert.ok(html.indexOf(printGatesScriptHref) < html.indexOf(officialPrintCenterScriptHref),
   'The official print center must load after the existing print approval gates');
+assert.ok(sw.includes(specialCommitteeScriptHref),
+  'The Service Worker must precache the special-committee engine for offline and mobile use');
 assert.ok(sw.includes(officialPrintCenterScriptHref),
   'The Service Worker must precache the official print center');
 assert.ok(officialPrintCenter.includes("var frame = document.createElement('iframe')") &&
@@ -973,7 +1014,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v274['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v276['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1248,7 +1289,36 @@ const printDocument = {
   getElementById(){return null;},
   body:{innerText:'الفصل الدراسي الأول — الدور الأول'}
 };
-const printWindow = {document:null,console};
+const specialCommitteeTestRows = [
+  {
+    uid:'special_20261220_480_570_grade9',date:printDate1,day:'الأحد',
+    start:'08:00',end:'12:00',startMin:480,endMin:720,actualMinutes:180,hours:3,
+    segments:[
+      {start:'08:00',end:'09:30',startMin:480,endMin:570},
+      {start:'10:30',end:'12:00',startMin:630,endMin:720}
+    ],
+    periodId:'special-day',stageIds:['grade9'],stageLabels:['تاسع'],
+    subject:'اختبارات اللجنة الخاصة',inv1:demoTeachers[3],inv2:null,requiredMonitorCount:1
+  },
+  {
+    uid:'special_20261220_630_720_grade12',date:printDate1,day:'الأحد',
+    start:'10:30',end:'12:00',startMin:630,endMin:720,actualMinutes:90,hours:1.5,
+    segments:[{start:'10:30',end:'12:00',startMin:630,endMin:720}],
+    periodId:'special-day',stageIds:['grade12'],stageLabels:['ثاني عشر'],
+    subject:'اختبارات اللجنة الخاصة',inv1:demoTeachers[3],inv2:demoTeachers[4],requiredMonitorCount:2
+  }
+];
+const printWindow = {
+  document:null,console,
+  ExamSpecialCommittee:{
+    getPrintRecords(options={}) {
+      return specialCommitteeTestRows.filter(record =>
+        (!options.date || record.date===String(options.date).replace(/-/g,'/')) &&
+        (!options.stageId || record.stageIds.includes(options.stageId))
+      );
+    }
+  }
+};
 const printMetrics = {activeCommitteeReads:0};
 const printSandbox = {
   window:printWindow,document:printDocument,state:demoState,
@@ -1302,8 +1372,40 @@ assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade12') &&
   t6DayOne.assignments.some(x=>x.stageId==='grade12' && x.periodMark==='x2'),
   'Grade 12 must show x1 and x2 when both periods are explicitly configured');
 const t5DayOne = twoPeriodMatrix.duties.get('id:print-t5|'+printDate1);
-assert.ok(!t4DayOne && t5DayOne && t5DayOne.floorMonitor,
-  'The matrix must ignore orphaned floor-monitor periods and show only separately saved assignments linked to active periods');
+assert.ok(t4DayOne &&
+  t4DayOne.assignments.some(item => item.specialCommittee && item.stageId==='grade9') &&
+  !t4DayOne.floorMonitor && t5DayOne && t5DayOne.floorMonitor,
+  'The matrix must include the saved special-committee duty while continuing to ignore orphaned floor-monitor periods');
+const specialSignature = printApi.signatureHtml([printDate1]);
+assert.ok(specialSignature.includes('اللجنة الخاصة') &&
+  specialSignature.includes('معلم احتياط قديم') &&
+  specialSignature.includes('مراقب ثاني عشر أول'),
+  'The daily signature sheet must append special committee monitors to the appropriate selected-grade and period sheets');
+const specialComprehensive = printApi.comprehensiveReportHtml([printDate1]);
+assert.ok(specialComprehensive.includes('اللجنة الخاصة') &&
+  specialComprehensive.includes('معلم احتياط قديم') &&
+  specialComprehensive.includes('ثاني عشر'),
+  'The comprehensive daily report must show the selected special committee in its grade-specific scope');
+const specialMatrix = printApi.matrixModel([printDate1]);
+assert.ok(specialMatrix.duties.get('id:print-t4|'+printDate1)?.assignments.some(item =>
+  item.specialCommittee && item.stageId==='grade9') &&
+  specialMatrix.duties.get('id:print-t4|'+printDate1)?.assignments.some(item =>
+    item.specialCommittee && item.stageId==='grade12'),
+  'The teacher matrix must show the special committee in every selected grade column without adding it to ordinary assignments');
+const specialCoreHours = printApi.hoursModel('core',[printDate1]);
+assert.equal(specialCoreHours.duties.get('id:print-t4|'+printDate1)?.coreMinutes,180,
+  'A special committee linked to Grade 9 must add its actual 90 minutes to the teacher core workload');
+const specialGrade12Hours = printApi.hoursModel('grade12',[printDate1]);
+assert.equal(specialGrade12Hours.duties.get('id:print-t4|'+printDate1)?.grade12Minutes,90,
+  'A special committee linked only to Grade 12 must stay in the independent Grade 12 workload projection');
+const specialWhatsApp = printApi.whatsappDailyMessage(printDate1);
+assert.ok(specialWhatsApp.includes('معلم احتياط قديم') &&
+  specialWhatsApp.includes('الفترة الأولى') && specialWhatsApp.includes('الفترة الثانية'),
+  'The daily WhatsApp message must include special committee monitors under the selected grades official exam periods');
+const specialDates = printApi.matrixModel([printDate1]);
+assert.equal(specialDates.dates[0],printDate1,
+  'Special-committee dates must participate in the daily teacher matrix even when date filters are used');
+
 const singlePeriodMatrix = printApi.matrixModel([printDate2]);
 const t1DayTwo = singlePeriodMatrix.duties.get('id:print-t1|'+printDate2);
 assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
@@ -1375,9 +1477,10 @@ console.log('[comprehensive print diagnostic]', {
 assert.ok(comprehensiveDay.includes('الكشف الشامل للجان والمراقبين') &&
   comprehensiveDay.includes('معلم مراقب دور فعلي') &&
   comprehensiveDay.includes('مراقبو الدور — تعيين يدوي') &&
-  !comprehensiveDay.includes('معلم احتياط قديم') &&
+  comprehensiveDay.includes('معلم احتياط قديم') &&
+  comprehensiveDay.includes('cr-special-row') &&
   !comprehensiveDay.includes('reserve-table'),
-  'The comprehensive report must show only the manually saved floor-monitor assignments, without a reserve table');
+  'The comprehensive report must show the special-committee monitor as a special duty, preserve manual floor monitors and omit the reserve table');
 printMetrics.activeCommitteeReads = 0;
 const rankedHoursHtml = printApi.hoursHtml([printDate1]);
 assert.equal(printMetrics.activeCommitteeReads,1,
@@ -1393,7 +1496,9 @@ assert.ok(singleSeatSignatureHtml.includes('<div class="split-row">—</div>'),
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
 assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
   daySignatureHtml.includes('معلم مراقب دور فعلي') &&
-  !daySignatureHtml.includes('معلم احتياط قديم') &&
+  daySignatureHtml.includes('معلم احتياط قديم') &&
+  daySignatureHtml.includes('اللجنة الخاصة') &&
+  daySignatureHtml.includes('special-signature-row') &&
   daySignatureHtml.includes('وزارة التعليم') &&
   daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري') &&
   daySignatureHtml.includes('(تاسع - 12)') &&
