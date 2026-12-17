@@ -1014,14 +1014,16 @@ assert.ok(officialPrintCenter.includes('document.body.appendChild(modal)'),
 assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex','important')") &&
   officialPrintCenter.includes("modal.style.removeProperty('display')"),
   'Viewer mode must override its body-child display lockdown and reset the override on close/print');
-assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)') &&
+assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats, sharedGroups = [])') &&
   html.includes('const targetHours = targetValues[q3Index] || 0') &&
   html.includes('const projected = baseHours + Math.max(0, Number(committee.hours) || 0)') &&
   html.includes('const distance = Math.abs(projected - targetHours)') &&
   html.includes('assignedTeacherIds.has(id)') &&
   html.includes('coreByDate.get(date)?.has(id)') &&
   !html.includes('floorMonitorConflictForBalance(teacher, committee)') &&
-  html.includes('Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan })') &&
+  html.includes('Grade12Balancer: Object.freeze({ plan: (core, source, roster, releaseMap, coreStats, groups = []) => buildGrade12FairAllocationPlan(core, source, roster, releaseMap, coreStats, groups) })') &&
+  html.includes('groupPreferencePenalty') &&
+  html.includes('state.sharedMonitoringGroups || []') &&
   html.includes('buildGrade12RebalancePlan()') &&
   html.includes('persistDutyEditAtomically(snapshot)') &&
   !html.includes('isTeacherPinnedAsStandbyOnDate'),
