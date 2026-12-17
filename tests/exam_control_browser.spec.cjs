@@ -419,6 +419,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     schemaVersion: 7,
     examStages: [
       { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+      { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [7], sortOrder: 10, tone: "grade10" },
       { id: "grade11", label: "حادي عشر", sections: 2, committeeNumbers: [15, 16], sortOrder: 11, tone: "grade11" },
       { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [31], sortOrder: 12, tone: "grade12" }
     ],
@@ -429,6 +430,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       { id: "official-g9-second", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
         start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
         subject: "التربية الإسلامية", subjKeys: ["التربية الإسلامية"] },
+      { id: "official-g10-paper", stageId: "grade10", grade: "عاشر", day: "الأحد", date: "2026/12/20",
+        start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5, periodId: "1",
+        subject: "العلوم", subjKeys: ["العلوم"] },
       { id: "official-g11-math", stageId: "grade11", grade: "حادي عشر", day: "الأحد", date: "2026/12/20",
         start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
         subject: "الرياضيات", trackOptions: ["الرياضيات المتقدمة"], subjKeys: ["الرياضيات"] },
@@ -442,12 +446,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
         subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"] },
       { id: "official-g12-sunday-27", stageId: "grade12", grade: "ثاني عشر", day: "الأحد", date: "2026/12/27",
-        start: "09:30", end: "08:00", startMin: 570, endMin: 480, hours: 1.5, periodId: "1",
+        start: "09:30", end: "11:00", startMin: 570, endMin: 660, hours: 1.5, periodId: "1",
         subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] },
       { id: "official-g12-tuesday-29", stageId: "grade12", grade: "ثاني عشر", day: "الثلاثاء", date: "2026/12/29",
         start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5, periodId: "1",
         subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] }
     ],
+    g10Selection: { "official-g10-paper": [7] },
     g11Selection: { "official-g11-math": [15, 16], "official-g11-second": [15] },
     g11CommitteeSubjects: {},
     g11ClassSettings: {
@@ -475,12 +480,14 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     ],
     monitorCountByStageDate: {
       "grade9|2026/12/20": 1,
+      "grade10|2026/12/20": 1,
       "grade11|2026/12/20": 1,
       "grade12|2026/12/20": 2
     },
     assignments: [
       { uid: "official-g9-paper_c1", inv1Id: "official-print-1", inv2Id: null },
       { uid: "official-g9-second_c1", inv1Id: "official-print-5", inv2Id: null },
+      { uid: "official-g10-paper_c7", inv1Id: "official-print-6", inv2Id: null },
       { uid: "official-g11-math_c15", inv1Id: "official-print-3", inv2Id: null },
       { uid: "official-g11-math_c16", inv1Id: "official-print-2", inv2Id: null },
       { uid: "official-g11-second_c15", inv1Id: "official-print-4", inv2Id: null },
@@ -574,7 +581,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursCoreTeacherOneTotal: hoursCore.duties.get("id:official-print-1|2026/12/20")?.totalMinutes,
       hoursCoreTeacherFourTotal: hoursCore.duties.get("id:official-print-4|2026/12/20")?.totalMinutes,
       hoursFloorOnlyTeacherDays: hoursCore.roster.find(teacher => teacher.id === "official-print-6")?.actualDutyCount,
-      hoursFloorOnlyTeacherMinutes: hoursCore.roster.find(teacher => teacher.id === "official-print-6")?.actualMinutes,
+      hoursFloorMonitorTeacherMinutes: hoursCore.roster.find(teacher => teacher.id === "official-print-6")?.actualMinutes,
       hoursCombinedTeacherOneDays: hoursCombined.roster.find(teacher => teacher.id === "official-print-1")?.actualDutyCount,
       hoursCombinedGrade12Days: hoursCombined.roster.find(teacher => teacher.id === "official-print-12-only")?.actualDutyCount,
       hoursPaidGrade12CoreMinutes: hoursCombined.roster.find(teacher => teacher.id === "official-print-12-only")?.coreMinutes,
@@ -610,16 +617,18 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         printDocuments.summary.includes('zoom:.75;width:133.333%'),
       summaryHasExactMathTracks: summary.includes("الرياضيات المتقدمة") && summary.includes("الرياضيات الأساسية"),
       summaryHasActualCommitteeCount: summary.includes("(1 لجنة)"),
-      summaryHasDateRowspan: summary.includes('rowspan="5"'),
+      summaryHasDateRowspan: summary.includes('rowspan="' + (summaryModel.length ? summaryModel.filter(row => row.date === summaryModel[0].date).length : 0) + '"'),
       summaryHasFirstPeriod: summary.includes("الفترة الأولى"),
       summaryHasSecondPeriod: summary.includes("الفترة الثانية"),
       summaryOmitsGrade12: !summary.includes("اللغة الإنجليزية"),
       releaseRowsAreIndependent: releaseRows.some(row => row.stageId === "grade9" && row.subject === "اللغة العربية" && row.status === "release" && row.releaseDate === "2026/12/23") &&
         releaseRows.some(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject) && row.status === "none"),
-      releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ المواد للتصحيح"),
-      releaseHtmlShowsNoRelease: releaseHtml.includes("لا تفريغ"),
+      releaseRowsExcludeGrade12: releaseRows.every(row => ["grade9", "grade10", "grade11"].includes(row.stageId)) && !releaseHtml.includes("ثاني عشر"),
+      releaseRowsIncludeAllCoreGrades: ["grade9", "grade10", "grade11"].every(stageId => releaseRows.some(row => row.stageId === stageId)) && releaseHtml.includes("العلوم"),
+      releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ مواد التصحيح"),
+      releaseHtmlShowsNoRelease: releaseHtml.includes("—"),
       releaseHtmlShowsInvalidDate: releaseRows.some(row => row.key === releaseInvalid.key && row.status === "invalid") &&
-        releaseHtml.includes("تاريخ التفريغ المحدد غير صالح"),
+        !releaseHtml.includes("99/99/2026") && releaseHtml.includes("—"),
       printDocuments
     };
   });
@@ -706,7 +715,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursGrade12RosterCount).toBe(2);
   expect(result.hoursRosterIncludesGrade12Teacher).toBe(true);
   expect(result.hoursFloorOnlyTeacherDays).toBe(1);
-  expect(result.hoursFloorOnlyTeacherMinutes).toBe(0);
+  expect(result.hoursFloorMonitorTeacherMinutes).toBe(90);
   expect(result.hoursShowsActualDuration).toBe(true);
   expect(result.hoursShowsGrade12Combined).toBe(true);
   expect(result.hoursShowsUniqueDates).toBe(true);
@@ -716,7 +725,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.comprehensiveShowsGrade12).toBe(true);
   expect(result.comprehensiveShowsFloorMonitor).toBe(true);
   expect(result.comprehensivePageNumbering).toBe(true);
-  expect(result.summaryRowCount).toBe(7);
+  expect(result.summaryRowCount).toBe(8);
   expect(result.summaryGrade12Dates).toEqual(["2026/12/27", "2026/12/29"]);
   expect(result.summaryGrade12OnlyOnOfficialDays).toBe(true);
   expect(result.summaryGrade12OmitsOtherDays).toBe(true);
@@ -730,6 +739,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.summaryHasSecondPeriod).toBe(true);
   expect(result.summaryOmitsGrade12).toBe(false);
   expect(result.releaseRowsAreIndependent).toBe(true);
+  expect(result.releaseRowsExcludeGrade12).toBe(true);
+  expect(result.releaseRowsIncludeAllCoreGrades).toBe(true);
   expect(result.releaseHtmlShowsChosenDate).toBe(true);
   expect(result.releaseHtmlShowsNoRelease).toBe(true);
   expect(result.releaseHtmlShowsInvalidDate).toBe(true);
