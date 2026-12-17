@@ -215,24 +215,24 @@
         stages.some(function (stageId) { return coreStages.includes(stageId); });
     });
     if (periodId === undefined) return records;
-    // Read the expanded class timetable plus the independent Grade 12 schedule.
-    // Assign each continuous special session to only the earliest matching period
-    // within the current report scope so it is never printed twice.
+    // A daily special-duty record is placed only on the first relevant exam
+    // period, so the teacher signs once for the full day's special assignment.
     var scheduled = activeRecords([date]).concat(
       (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (record) {
         return dateKey(record.date) === date;
       })
     ).filter(function (record) {
-      if (scope === 'grade12' ? record.stageId !== 'grade12' : !coreStages.includes(record.stageId)) return false;
-      return getExamPeriodId(record) === String(periodId || '');
+      return scope === 'grade12' ? record.stageId === 'grade12' : coreStages.includes(record.stageId);
     });
     return records.filter(function (special) {
-      var specialStart = timeMinutes(special.start), specialEnd = timeMinutes(special.end);
+      var segments = Array.isArray(special.segments) ? special.segments : [];
       var matching = scheduled.filter(function (record) {
         if (!(special.stageIds || []).includes(record.stageId)) return false;
         var start = timeMinutes(record.start), end = timeMinutes(record.end);
-        if (specialStart === null || specialEnd === null || start === null || end === null) return false;
-        return start < specialEnd && specialStart < end;
+        if (start === null || end === null) return false;
+        return segments.some(function (segment) {
+          return start < Number(segment.endMin) && Number(segment.startMin) < end;
+        });
       }).sort(function (a, b) {
         return (timeMinutes(a.start) ?? Infinity) - (timeMinutes(b.start) ?? Infinity);
       });
@@ -559,8 +559,10 @@
           var matching = stageScheduleRecords.filter(function (exam) {
             if (dateKey(exam.date) !== dateKey(record.date) || exam.stageId !== stage) return false;
             var examStart = timeMinutes(exam.start), examEnd = timeMinutes(exam.end);
-            return start !== null && end !== null && examStart !== null && examEnd !== null &&
-              examStart < end && start < examEnd;
+            return examStart !== null && examEnd !== null &&
+              (record.segments || []).some(function (segment) {
+                return examStart < Number(segment.endMin) && Number(segment.startMin) < examEnd;
+              });
           });
           var marks = Array.from(new Set(matching.map(function (exam) {
             return periodNumber({periodId:getExamPeriodId(exam)});
@@ -1314,7 +1316,8 @@
         return ['grade9','grade10','grade11'].includes(stageId);
       });
       var isPaidGrade12 = stageIds.includes('grade12') && !hasCoreStage;
-      var duration = durationMinutes(record);
+      var duration = Number.isSafeInteger(Number(record.actualMinutes))
+        ? Number(record.actualMinutes) : durationMinutes(record);
       var peopleSeen = new Set();
       [record.inv1, record.requiredMonitorCount === 2 ? record.inv2 : null].forEach(function (person) {
         var key = personKey(person);
@@ -1957,8 +1960,10 @@
         ).filter(function (exam) {
           if (dateKey(exam.date) !== date || !stageIds.includes(String(exam.stageId || ''))) return false;
           var examStart = whatsappClockMinutes(exam), examEnd = timeMinutes(exam.end);
-          return start !== null && end !== null && examStart !== null && examEnd !== null &&
-            examStart < end && start < examEnd;
+          return examStart !== null && examEnd !== null &&
+            (special.segments || []).some(function (segment) {
+              return examStart < Number(segment.endMin) && Number(segment.startMin) < examEnd;
+            });
         });
         if (!matchingExams.length) matchingExams = [special];
         matchingExams.forEach(function (exam) {
