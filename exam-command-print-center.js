@@ -2031,14 +2031,23 @@
       }
       frame.addEventListener('load',function () {
         if (previewSettled) return;
+        var previewDocument = null;
+        var previewUrl = '';
+        try {
+          previewDocument = frame.contentDocument;
+          previewUrl = previewDocument && previewDocument.URL || '';
+        } catch (_) {}
+        // An iframe can emit its initial about:blank load before its srcdoc
+        // navigation has committed. That is not a failed report: wait for the
+        // actual embedded document instead of closing the user's print center.
+        if (!previewDocument || previewUrl === 'about:blank' || previewDocument.readyState !== 'complete') return;
         var renderedRoot = null;
-        try { renderedRoot = frame.contentDocument && frame.contentDocument.getElementById(ROOT_ID); } catch (_) {}
+        try { renderedRoot = previewDocument.getElementById(ROOT_ID); } catch (_) {}
         if (!renderedRoot || !renderedRoot.children.length) {
           failPreview('تعذر عرض محتوى المعاينة داخل الصفحة.');
           return;
         }
         try {
-          var previewDocument = frame.contentDocument;
           var viewportWidth = previewDocument.documentElement.clientWidth || frame.clientWidth;
           var naturalWidth = renderedRoot.getBoundingClientRect().width;
           if (root.matchMedia && root.matchMedia('(max-width: 700px)').matches && viewportWidth > 0 && naturalWidth > viewportWidth) {
@@ -2096,14 +2105,15 @@
           frame.contentWindow.print();
         } catch (_) { notify('تعذر فتح نافذة الطباعة من المعاينة.','error'); }
       });
+      // Commit srcdoc while the iframe is detached. This prevents the initial
+      // about:blank document from racing the real report and triggering a false
+      // empty-preview failure on embedded mobile browsers.
+      frame.srcdoc = source;
       dialog.appendChild(toolbar);
       dialog.appendChild(frame);
-      // The overlay is already visible as a normal fixed body child. Focus it for
-      // accessibility; do not invoke native modal APIs on Android WebView.
+      // The overlay is a normal fixed body child; no native modal APIs are used.
       document.body.appendChild(dialog);
       try { dialog.focus({ preventScroll:true }); } catch (_) { try { dialog.focus(); } catch (__) {} }
-      // Attach the document only after the overlay is visible and the iframe is mounted.
-      frame.srcdoc = source;
       // A broken embedded WebView may never dispatch iframe load. Never leave
       // the native modal in the top layer indefinitely: restore the print center.
       previewLoadTimer = root.setTimeout(function () {
