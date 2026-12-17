@@ -1511,7 +1511,7 @@
             })());
         if (!validFloorMonitorAssignments) return false;
         const validSharedMonitoringGroups = parsed.sharedMonitoringGroups == null ||
-          (Array.isArray(parsed.sharedMonitoringGroups) && parsed.sharedMonitoringGroups.length <= 50 &&
+          (Array.isArray(parsed.sharedMonitoringGroups) && parsed.sharedMonitoringGroups.length <= 100 &&
             (() => {
               const groupIds = new Set();
               const memberIds = new Set();
