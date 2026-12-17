@@ -57,8 +57,12 @@ const AllocationEngine = {
 
     const isAfternoon = c => c.startMin >= 600;
     const committeeDayPeriodKey = committee => {
-      const period = String(committee.periodId || committee.periodNumber ||
-        (Number(committee.startMin) >= 600 ? '2' : '1'));
+      // Use the same canonical exam-period identity as schedule grouping. A
+      // coarse morning/afternoon fallback can incorrectly merge distinct starts.
+      const period = typeof getExamPeriodId === 'function'
+        ? getExamPeriodId(committee)
+        : String(committee.periodId || committee.periodNumber || committee.period ||
+            (Number.isFinite(Number(committee.startMin)) ? 'start-' + Number(committee.startMin) : 'start-unknown'));
       return String(committee.date || '') + '|' + period;
     };
     const sharedFamilyKey = teacher => {
@@ -116,6 +120,11 @@ const AllocationEngine = {
       (releaseAttendanceDatesByTeacher.get(String(teacherId)) || new Set()).forEach(date => days.add(date));
       return days;
     };
+    // Only real invigilation assignments define the group's hard synchronized
+    // monitoring days. Correction-release dates remain attendance and a soft
+    // alignment preference, but must not block an otherwise feasible duty day.
+    const sharedMonitoringDayKeys = slots =>
+      new Set((slots || []).map(slot => String(slot.date || '')).filter(Boolean));
     const sharedMonitoringPeriodKeys = (teacherId, slots, ignoredDates = new Set()) =>
       new Set((slots || []).filter(slot => !ignoredDates.has(String(slot.date || '')))
         .map(committeeDayPeriodKey));
@@ -327,11 +336,11 @@ const AllocationEngine = {
       const targetDate = String(targetCommittee.date || '');
       const targetKey = committeeDayPeriodKey(targetCommittee);
       if (!groupIds.length) return false;
-      const attendanceSets = groupIds.map(id =>
-        sharedAttendanceDayKeys(id, teacherMap[id]?.slots || []));
-      const unionDays = new Set(attendanceSets.flatMap(set => [...set]));
-      const commonDays = new Set(attendanceSets[0] || []);
-      attendanceSets.slice(1).forEach(set => [...commonDays].forEach(day => {
+      const monitoringDaySets = groupIds.map(id =>
+        sharedMonitoringDayKeys(teacherMap[id]?.slots || []));
+      const unionDays = new Set(monitoringDaySets.flatMap(set => [...set]));
+      const commonDays = new Set(monitoringDaySets[0] || []);
+      monitoringDaySets.slice(1).forEach(set => [...commonDays].forEach(day => {
         if (!set.has(day)) commonDays.delete(day);
       }));
       if (unionDays.size !== commonDays.size && !unionDays.has(targetDate)) return false;
@@ -942,7 +951,7 @@ const AllocationEngine = {
 
     const sharedGroupAlignmentViolations = activeSharedGroups.filter(group => group.strict).flatMap(group => {
       const ids = group.coreIds;
-      const daySets = ids.map(id => sharedAttendanceDayKeys(id, teacherMap[id]?.slots || []));
+      const daySets = ids.map(id => sharedMonitoringDayKeys(teacherMap[id]?.slots || []));
       const firstDays = daySets[0] || new Set();
       const dayMismatch = daySets.some(set =>
         set.size !== firstDays.size || [...firstDays].some(key => !set.has(key))
@@ -960,7 +969,13 @@ const AllocationEngine = {
         groupName: group.name,
         coreTeacherIds: ids,
         dayMismatch,
-        periodMismatch
+        periodMismatch,
+        teacherAlignment: ids.map(id => ({
+          teacherId: id,
+          monitoringDays: [...sharedMonitoringDayKeys(teacherMap[id]?.slots || [])].sort(),
+          monitoringPeriods: [...sharedMonitoringPeriodKeys(id, teacherMap[id]?.slots || [], releasedDates)].sort(),
+          correctionReleaseDays: [...(releaseAttendanceDatesByTeacher.get(id) || [])].sort()
+        }))
       }] : [];
     });
     if (sharedGroupAlignmentViolations.length) {
@@ -991,7 +1006,7 @@ const AllocationEngine = {
         groupId: group.id, name: group.name, coreTeacherIds: group.coreIds,
         exceptionTeacherIds: group.ids.filter(id => !group.coreIds.includes(id))
       })),
-      sharedGroupPreference: 'تطابق إلزامي لأيام وفترات المجموعة ذات أغلبية تخصصية واضحة؛ وتبقى التخصصات الأقل عدداً استثناءً مرناً.',
+      sharedGroupPreference: 'تطابق إلزامي لأيام وفترات المراقبة الفعلية للنواة ذات أغلبية تخصصية واضحة؛ وأيام تفريغ التصحيح تدخل في تفضيل المواءمة فقط وتبقى مرنة، والتخصصات الأقل عدداً استثناءً.',
       acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، وويقبل فرق يوم مراقبة واحداً عند تعذر المساواة؛ ونقص العدد المستهدف يبقى تنبيهاً.'
     };
     return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, teacherStats: Object.values(teacherMap) };
