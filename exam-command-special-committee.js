@@ -314,32 +314,11 @@
     const id = String(teacherId || '');
     const normalizedDate = dayKey(date);
     if (!id || !normalizedDate || !config().enabled) return false;
-    const refs = {
-      special: state.specialCommittee,
-      examSchedule: state.examSchedule,
-      assignments: state.assignments,
-      examStages: state.examStages,
-      teachers: state.teachers
-    };
-    const cached = teacherDutyDateIndexCache;
-    if (!cached || cached.refs.special !== refs.special ||
-        cached.refs.examSchedule !== refs.examSchedule ||
-        cached.refs.assignments !== refs.assignments ||
-        cached.refs.examStages !== refs.examStages ||
-        cached.refs.teachers !== refs.teachers) {
-      const index = new Set();
-      activeRecords().forEach(record => {
-        [record.inv1Id, record.inv2Id].filter(Boolean).forEach(personId => {
-          index.add(String(personId) + '|' + dayKey(record.date));
-        });
-      });
-      teacherDutyDateIndexCache = { refs, index };
-    }
-    // The school allocator allows one monitoring duty per teacher per date.
-    // A special daily record may span several actual exam intervals, but it is
-    // still the teacher's single duty for that date; never give the same teacher
-    // another ordinary committee or floor-monitor duty later that day.
-    return teacherDutyDateIndexCache.index.has(id + '|' + normalizedDate);
+    return activeRecords().some(record =>
+      dayKey(record.date) === normalizedDate &&
+      (String(record.inv1Id || '') === id || String(record.inv2Id || '') === id) &&
+      (!candidateDuty || dutyIntervalsOverlap(candidateDuty, record))
+    );
   }
 
   function notify(message, tone) {
