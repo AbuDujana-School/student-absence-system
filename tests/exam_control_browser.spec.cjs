@@ -9722,7 +9722,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v279'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v280'");
   expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v159'");
 });
 
@@ -12403,7 +12403,7 @@ test("special committee creates one daily duty with multiple exam intervals and 
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
   await expect(panel.locator("[data-special-count]")).toHaveValue("1");
-  await expect(panel.locator(".edm-special-note")).toContainText("يجوز تكليف المعلم بأكثر من جلسة في اليوم نفسه إذا لم تتداخل أوقاتها");
+  await expect(panel.locator(".edm-special-note")).toContainText("يُسند للمعلم تكليف واحد فقط في اليوم للجنة الخاصة");
   const monitorCountOptions = await panel.locator("[data-special-count] option").evaluateAll(nodes =>
     nodes.map(node => node.value)
   );
