@@ -216,7 +216,8 @@
       if (uid && (itemUid === uid || itemId === baseUid)) return true;
       if (dayKey(item?.date) !== dayKey(record?.date)) return false;
       const period = String(record?.periodId || '').trim();
-      return period && period === String(getExamPeriodId(item) || '').trim();
+      const itemPeriod = String(getExamPeriodId(item) || '').trim();
+      return period && period === itemPeriod;
     });
     if (record?.committeeNum !== undefined && record?.committeeNum !== null) {
       const committeeNum = Number(record.committeeNum);
@@ -255,7 +256,8 @@
     return (Array.isArray(state.assignments) ? state.assignments : []).some(record =>
       dutyDate(record) === event.date &&
       [record?.inv1Id, record?.inv2Id, record?.inv1?.id, record?.inv2?.id]
-        .some(personId => String(personId || '') === teacherId)
+        .some(personId => String(personId || '') === teacherId) &&
+      dutyIntervalsOverlap(event, record)
     );
   }
 
@@ -266,13 +268,15 @@
 
   function hasFloorDutyConflict(teacherId, event) {
     return (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
-      .some(item => dayKey(item?.date) === event.date &&
-        String(item?.teacherId || '') === teacherId);
+      .some(item => dutyDate(item) === event.date &&
+        String(item?.teacherId || item?.invigilatorId || '') === teacherId &&
+        dutyIntervalsOverlap(event, item));
   }
 
   function hasSpecialDutyConflict(teacherId, event, records) {
     return records.some(record => record.uid !== event.uid && dayKey(record.date) === event.date &&
-      (record.inv1Id === teacherId || record.inv2Id === teacherId));
+      (record.inv1Id === teacherId || record.inv2Id === teacherId) &&
+      dutyIntervalsOverlap(event, record));
   }
 
   function validationIssue(teacher, event, slot, records) {
