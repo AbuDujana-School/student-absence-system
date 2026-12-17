@@ -1625,9 +1625,13 @@
           (whatsappClockMinutes(a) || 0) - (whatsappClockMinutes(b) || 0);
       }).forEach(function (record) {
         var id = getExamPeriodId(record);
-        var key = id || '__unclassified__';
+        var number = whatsappPeriodNumber(record);
+        // When the schedule has no saved period ID, group records by the
+        // inferred official clock period instead of merging every exam that
+        // has a blank ID into one unclassified bucket.
+        var key = id || (number ? '__inferred_period_' + number : '__unclassified__');
         if (!periodMap.has(key)) periodMap.set(key, {
-          id:id, number:whatsappPeriodNumber(record), records:[], names:[], seenNames:new Set(),
+          id:id || (number ? String(number) : ''), number:number, records:[], names:[], seenNames:new Set(),
           startTimes:new Set(), missingStartCount:0, missingSeats:[], label:''
         });
         var period = periodMap.get(key);
