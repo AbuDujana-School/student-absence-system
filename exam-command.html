@@ -967,6 +967,7 @@
           <div><span>فجوة الأيام</span><strong id="results-gap-days">—</strong></div>
           <div><span>اللجان المثبتة يدوياً</span><strong id="results-locked-count">0</strong></div>
           <button id="btn-smart-rebalance" type="button" class="bg-gradient-to-r from-teal-600 to-blue-600 text-white font-extrabold px-4 py-3 rounded-xl">تحسين التوزيع الذكي</button>
+          <button id="btn-independent-distribution" type="button" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold px-4 py-3 rounded-xl">توزيع جديد مستقل</button>
         </section>
         <section id="results-fairness-extremes" class="glass-panel rounded-2xl p-4 space-y-3" aria-label="أعلى وأقل نصاب للمعلمين">
           <div><h3 class="font-black text-white">مقارنة أعلى وأقل أنصبة المراقبة</h3><p class="text-xs text-slate-300">الأسماء والأرقام محسوبة من التكليفات الفعلية، مع فصل الساعات عن أيام المراقبة.</p></div>
@@ -2262,24 +2263,24 @@
         plan: (committees, roster, options = {}) => ConstraintValidator.buildReleaseMap(committees, roster, { ...options, skipRecommendationOptimization: true })
       }),
       CommitteeAllocator: Object.freeze({
-        allocate(committees, roster, releaseMap, sharedGroups = []) {
+        allocate(committees, roster, releaseMap, sharedGroups = [], allocationOptions = {}) {
           const strategies = ['hours_desc', 'date_asc', 'afternoon_first'];
           let best = null;
           let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
           for (const strategy of strategies) {
-            const result = AllocationEngine.runStrategy(committees, roster, releaseMap, strategy, sharedGroups);
+            const result = AllocationEngine.runStrategy(committees, roster, releaseMap, strategy, sharedGroups, allocationOptions);
             if (result.ok) {
               if (!best || result.compositeScore > best.compositeScore) best = { ...result, strategy };
             } else lastError = result.error || lastError;
           }
           return best ? { ...best, ok: true } : { ok: false, error: lastError };
         },
-        async allocateAsync(committees, roster, releaseMap, sharedGroups = []) {
+        async allocateAsync(committees, roster, releaseMap, sharedGroups = [], allocationOptions = {}) {
           const strategies = ['hours_desc', 'date_asc', 'afternoon_first'];
           let best = null;
           let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
           for (const strategy of strategies) {
-            const result = await AllocationEngine.runStrategyAsync(committees, roster, releaseMap, strategy, sharedGroups);
+            const result = await AllocationEngine.runStrategyAsync(committees, roster, releaseMap, strategy, sharedGroups, allocationOptions);
             if (result.ok) {
               if (!best || result.compositeScore > best.compositeScore) best = { ...result, strategy };
             } else lastError = result.error || lastError;
@@ -2441,7 +2442,7 @@
       return [...new Set(issues)];
     }
 
-    async function runDistribution(silent = false) {
+    async function runDistribution(silent = false, allocationOptions = {}) {
       if (!requireExamManageAccess()) return { ok: false, reason: 'no_manage_access' };
       state.pendingDistributionProposal = null;
       const configurationIssues = getScheduleConfigurationIssues({ includeGrade12: false });
@@ -2494,7 +2495,7 @@
         return { ok: false, reason: msg, releasePlan };
       }
       const releaseMap = releasePlan.releaseMap;
-      const allocationResult = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap, state.sharedMonitoringGroups || []);
+      const allocationResult = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap, state.sharedMonitoringGroups || [], allocationOptions);
       if (!allocationResult.ok) {
         if (!silent) showToast(allocationResult.error, 'error');
         return { ok: false, reason: allocationResult.error };
@@ -5163,6 +5164,19 @@
     document.getElementById('btn-run-algo').addEventListener('click', runLegacyDistribution);
     document.getElementById('btn-run-algo-empty').addEventListener('click', runLegacyDistribution);
     document.getElementById('btn-smart-rebalance')?.addEventListener('click', runLegacyDistribution);
+    document.getElementById('btn-independent-distribution')?.addEventListener('click', () => {
+      if (!requireExamManageAccess()) return;
+      openConfirmModal(
+        'إنشاء توزيع جديد مستقل',
+        'سيُنشأ مقترح جديد من دليل المعلمين والجدول والقيود الحالية، مع تجاهل التثبيتات اليدوية من التوزيع السابق لهذا المقترح فقط. لن يُحذف التوزيع السابق أو تُغيّر بياناته، ولن يُحفظ المقترح حتى تعتمدَه بعد المراجعة. هل تريد المتابعة؟',
+        () => {
+          runDistribution(false, { ignoreManualPins: true }).catch(error => {
+            console.error('Independent exam distribution failed:', error);
+            showToast(error?.message || 'تعذر إعداد التوزيع المستقل. لم يُحفظ أي تغيير.', 'error');
+          });
+        }
+      );
+    });
 
     // Theme Toggle (Dark / Light)
     function applyTheme(theme) {
