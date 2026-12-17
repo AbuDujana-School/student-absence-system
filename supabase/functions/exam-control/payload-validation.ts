@@ -20,6 +20,12 @@ function validClockTime(value: unknown): boolean {
   return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
 }
 
+function clockMinutes(value: unknown): number {
+  if (!validClockTime(value) || typeof value !== "string") return Number.NaN;
+  const [hour, minute] = value.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
 function validMonitorCountByStageDate(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isPlainObject(value) || Object.keys(value).length > 2500) return false;
