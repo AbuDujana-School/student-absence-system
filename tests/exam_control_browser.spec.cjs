@@ -10705,7 +10705,7 @@ test("a missing second monitor is saved as a repairable vacancy and an external 
   expect(prepared.missingSecondCount).toBe(1);
   expect(prepared.missingFirstRejected).toBe(true);
 
-  await page.locator('[data-edm-date="2026/12/23"]').click();
+  await page.locator('.edm-date-card[data-edm-date="2026/12/23"]').click();
   const externalButton = page.locator('[data-edm-external-add="true"][data-edm-uid="' + prepared.uid + '"]');
   await expect(externalButton).toBeVisible();
   page.once("dialog", dialog => dialog.accept("موظف خارجي للاختبار"));
