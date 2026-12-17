@@ -216,8 +216,7 @@
     });
     if (periodId === undefined) return records;
     var scheduled = activeRecords([date]).filter(function (record) {
-      return (Array.isArray(record.stageIds) ? record.stageIds : []).includes(record.stageId) &&
-        (scope === 'grade12' ? record.stageId === 'grade12' : coreStages.includes(record.stageId)) &&
+      return (scope === 'grade12' ? record.stageId === 'grade12' : coreStages.includes(record.stageId)) &&
         getExamPeriodId(record) === String(periodId || '');
     });
     return records.filter(function (special) {
@@ -767,6 +766,13 @@
         inv1Key:personKey(one),inv2Key:personKey(two)
       });
     });
+    var specialRows = specialCommitteeRecordsForScope(date,scope,periodId).map(function (record) {
+      return Object.assign({},record,{
+        inv1Name:record.inv1 && record.inv1.name ? String(record.inv1.name) : '',
+        inv2Name:record.requiredMonitorCount === 1 ? 'غير مطلوب' :
+          (record.inv2 && record.inv2.name ? String(record.inv2.name) : '')
+      });
+    });
     var floorMonitors = [], floorGroups = new Map();
     var scheduledOnDate = activeRecords(date).filter(function (record) {
       return record.date === date &&
@@ -859,9 +865,15 @@
     });
     var monitorNames = new Set();
     rows.forEach(function (x) { [x.inv1Key,x.inv2Key].forEach(function (key) { if (val(key)) monitorNames.add(val(key)); }); });
-    var first = rows[0];
+    specialRows.forEach(function (record) {
+      [record.inv1, record.requiredMonitorCount === 2 ? record.inv2 : null].forEach(function (person) {
+        var key = personKey(person);
+        if (key) monitorNames.add(key);
+      });
+    });
+    var first = rows[0] || specialRows[0];
     return {
-      date:date,day:dayName(date,first&&first.day),rows:rows,
+      date:date,day:dayName(date,first&&first.day),rows:rows,specialRows:specialRows,
       periodLabel:first && typeof getExamPeriodLabel === 'function' ? val(getExamPeriodLabel(first)) : '',
       floorMonitors:floorMonitors,
       monitorCount:monitorNames.size
