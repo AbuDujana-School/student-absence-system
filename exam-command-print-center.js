@@ -940,7 +940,8 @@
     for (var i=0;i<model.rows.length;i+=12) pages.push(model.rows.slice(i,i+12));
     // Special-committee appointments also need a signature sheet when no ordinary
     // classroom committee exists for this stage/date.
-    if (!pages.length && (model.floorMonitors.length || model.specialRows.length)) pages.push([]);
+    if (!pages.length && model.floorMonitors.length) pages.push([]);
+    if (!pages.length && model.specialRows.length) pages.push([]);
     if (!pages.length) return '';
     var specialBody = model.specialRows.map(function (record) {
       var grades = (record.stageLabels || []).join(' + ');
@@ -1015,7 +1016,11 @@
         });
         if (!periodMap.size) {
           var modelWithoutPeriods = signatureModel(date,entry.scope);
-          if (modelWithoutPeriods.floorMonitors.length || modelWithoutPeriods.specialRows.length) {
+          if (modelWithoutPeriods.floorMonitors.length) {
+            output.push(signaturePages(date,entry.scope,entry.title,undefined,''));
+            return;
+          }
+          if (modelWithoutPeriods.specialRows.length) {
             output.push(signaturePages(date,entry.scope,entry.title,undefined,''));
           }
           return;
