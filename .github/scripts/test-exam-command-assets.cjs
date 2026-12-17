@@ -116,14 +116,14 @@ assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') 
 assert.ok(specialCommittee.includes("function hasRegularDutyConflict") &&
   specialCommittee.includes("function hasFloorDutyConflict") &&
   specialCommittee.includes("function hasSpecialDutyConflict") &&
-  specialCommittee.includes("teacherDutyDateIndexCache.index.has(id + '|' + normalizedDate)") &&
-  specialCommittee.includes("return dutyDate(record) === event.date") &&
+  specialCommittee.includes("dutyIntervalsOverlap(event, record)") &&
+  specialCommittee.includes("interval.startMin >= last.endMin") &&
+  specialCommittee.includes("periodId: 'special-session'") &&
+  specialCommittee.includes("if (!candidateDuty) return true") &&
   specialCommittee.includes("actualMinutes / 60") &&
-  specialCommittee.includes("segments") &&
-  specialCommittee.includes("periodId: 'special-day'") &&
   officialPrintCenter.includes("getExamPeriodId(matching[matching.length - 1])") &&
   specialCommittee.includes("date.replaceAll('/', '')"),
-  'The special committee must create one daily duty with net interval hours and reserve the monitor for the whole day');
+  'The special committee must split non-overlapping sessions, block real interval conflicts and preserve actual workload reporting');
 assert.ok(html.includes('state.specialCommitteeTeacherStats = window.ExamSpecialCommittee?.augmentTeacherStats') &&
   !html.includes('state.teacherStats = window.ExamSpecialCommittee.augmentTeacherStats'),
   'Special committee hours must be kept out of the operational teacher-stat ledger used by ordinary allocation and fairness');
