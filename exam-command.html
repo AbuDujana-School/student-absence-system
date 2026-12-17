@@ -2613,7 +2613,9 @@
         return { ok: false, reason: grade12Plan.error, grade12Diagnostics: grade12Plan.diagnostics };
       }
       const proposedAllCommittees = [...bestResult.committees, ...grade12Plan.committees];
-      const validation = ConstraintValidator.validateSchedule(proposedAllCommittees, releaseMap);
+      const validation = ConstraintValidator.validateSchedule(
+        proposedAllCommittees, grade12ReleasePlan.releaseMap || releaseMap
+      );
       if (!validation.ok || validation.hasVacancies) {
         const msg = validation.violations.slice(0, 4).join('؛ ') ||
           (validation.missingSecondSeats || []).slice(0, 4).map(item => 'مقعد ثانٍ ناقص في ' + item.committeeLabel).join('؛ ') ||
