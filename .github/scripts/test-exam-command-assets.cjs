@@ -1268,6 +1268,22 @@ assert.ok(whatsappMessage.startsWith('*مراقبو يوم غد*\n*الأحد 20
   !whatsappMessage.includes('صباحًا') && !whatsappMessage.includes('مساءً'),
   'The generated WhatsApp message must have bold date and period headings, a divider, separate teacher lines, and concise start-time formatting');
 
+const secondOnlyCommittee = {
+  uid:'print-second-only',stageId:'grade9',grade:'تاسع',date:'2026/12/23',day:'الأربعاء',
+  subject:'الرياضيات',start:'11:00',end:'13:00',periodId:'2',committeeNum:1
+};
+demoCommittees.push(secondOnlyCommittee);
+demoAssignments.push({uid:'print-second-only',inv1:demoTeachers[0],inv2:demoTeachers[1]});
+const secondOnlyMessage = printApi.whatsappDailyMessage('2026/12/23');
+demoCommittees.pop();
+demoAssignments.pop();
+assert.ok(secondOnlyMessage.includes('*مراقبو الفترة الثانية*') &&
+  secondOnlyMessage.includes('*(يبدأ الاختبار الساعة 11:00)*') &&
+  secondOnlyMessage.includes('معلم اختبار أول\\nمعلم اختبار ثان') &&
+  !secondOnlyMessage.includes('────────────────────'),
+  'A day with only one saved period must still generate a single-period WhatsApp message, even when it is classified as period two');
+
+
 const twoPeriodMatrix = printApi.matrixModel([printDate1]);
 const t2DayOne = twoPeriodMatrix.duties.get('id:print-t2|'+printDate1);
 const t4DayOne = twoPeriodMatrix.duties.get('id:print-t4|'+printDate1);
