@@ -2209,24 +2209,24 @@
         plan: (committees, roster, options = {}) => ConstraintValidator.buildReleaseMap(committees, roster, { ...options, skipRecommendationOptimization: true })
       }),
       CommitteeAllocator: Object.freeze({
-        allocate(committees, roster, releaseMap) {
+        allocate(committees, roster, releaseMap, sharedGroups = []) {
           const strategies = ['hours_desc', 'date_asc', 'afternoon_first'];
           let best = null;
           let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
           for (const strategy of strategies) {
-            const result = AllocationEngine.runStrategy(committees, roster, releaseMap, strategy);
+            const result = AllocationEngine.runStrategy(committees, roster, releaseMap, strategy, sharedGroups);
             if (result.ok) {
               if (!best || result.compositeScore > best.compositeScore) best = { ...result, strategy };
             } else lastError = result.error || lastError;
           }
           return best ? { ...best, ok: true } : { ok: false, error: lastError };
         },
-        async allocateAsync(committees, roster, releaseMap) {
+        async allocateAsync(committees, roster, releaseMap, sharedGroups = []) {
           const strategies = ['hours_desc', 'date_asc', 'afternoon_first'];
           let best = null;
           let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
           for (const strategy of strategies) {
-            const result = await AllocationEngine.runStrategyAsync(committees, roster, releaseMap, strategy);
+            const result = await AllocationEngine.runStrategyAsync(committees, roster, releaseMap, strategy, sharedGroups);
             if (result.ok) {
               if (!best || result.compositeScore > best.compositeScore) best = { ...result, strategy };
             } else lastError = result.error || lastError;
