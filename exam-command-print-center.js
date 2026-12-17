@@ -1823,10 +1823,17 @@
     var records = activeRecords().filter(function (record) {
       return record.date >= '2026/12/20' && record.date <= '2026/12/30';
     });
+    var specialSource = specialCommitteeRecords().filter(function (record) {
+      return record.date >= '2026/12/20' && record.date <= '2026/12/30';
+    });
     var assignments = assignmentMap(), maps = mapsForRoster(false);
     var floorSource = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
-    return uniqueDates(records).map(function (date) {
+    var reportDates = Array.from(new Set(uniqueDates(records).concat(
+      specialSource.map(function (record) { return dateKey(record.date); })
+    ))).sort();
+    return reportDates.map(function (date) {
       var dayRecords = records.filter(function (record) { return record.date === date; });
+      var specialDayRows = specialSource.filter(function (record) { return dateKey(record.date) === date; });
       var periodMap = new Map();
       dayRecords.sort(function (a,b) {
         var order = {grade9:9,grade10:10,grade11:11,grade12:12};
@@ -1872,6 +1879,41 @@
             stage:gradeName(record.stageId,record)
           });
         }
+      });
+      // Special committee duties follow the selected grades' actual schedule
+      // periods. They are added to the same daily WhatsApp roster but never
+      // copied into ordinary committee assignments.
+      specialDayRows.forEach(function (special) {
+        var start = whatsappClockMinutes(special);
+        var end = timeMinutes(special.end);
+        var stageIds = Array.isArray(special.stageIds) ? special.stageIds : [];
+        var matchingExams = (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (exam) {
+          if (dateKey(exam.date) !== date || !stageIds.includes(String(exam.stageId || ''))) return false;
+          var examStart = whatsappClockMinutes(exam), examEnd = timeMinutes(exam.end);
+          return start !== null && end !== null && examStart !== null && examEnd !== null &&
+            examStart < end && start < examEnd;
+        });
+        if (!matchingExams.length) matchingExams = [special];
+        matchingExams.forEach(function (exam) {
+          var id = exam === special ? '' : getExamPeriodId(exam);
+          var number = whatsappPeriodNumber(exam) || whatsappPeriodNumber(special);
+          var key = id || (number ? '__inferred_period_' + number : '__unclassified__');
+          if (!periodMap.has(key)) periodMap.set(key, {
+            id:id || (number ? String(number) : ''), number:number, records:[], names:[], seenNames:new Set(),
+            startTimes:new Set(), missingStartCount:0, missingSeats:[], label:''
+          });
+          var period = periodMap.get(key);
+          if (exam !== special && !period.records.some(function (row) {
+            return String(row.id || row.examId || '') === String(exam.id || exam.examId || '');
+          })) period.records.push(exam);
+          if (start !== null) period.startTimes.add(start);
+          [special.inv1, special.requiredMonitorCount === 2 ? special.inv2 : null].forEach(function (person) {
+            var keyOfPerson = personKey(person);
+            if (!person || !keyOfPerson || period.seenNames.has(keyOfPerson)) return;
+            period.seenNames.add(keyOfPerson);
+            period.names.push(val(person.name));
+          });
+        });
       });
       var periods = Array.from(periodMap.values()).sort(function (a,b) {
         if (a.number && b.number) return a.number-b.number;
@@ -1945,7 +1987,8 @@
         firstPeriod.floorNames = floorNames.slice();
       }
       return {
-        date:date, day:dayName(date,dayRecords[0] && dayRecords[0].day),
+        date:date, day:dayName(date,(dayRecords[0] && dayRecords[0].day) ||
+          (specialDayRows[0] && specialDayRows[0].day)),
         periods:periods, floorNames:floorNames,
         hasFirstPeriod:!!firstPeriod,
         missingSeats:periods.reduce(function (all,period) { return all.concat(period.missingSeats); },[])
