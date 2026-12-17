@@ -626,6 +626,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       releaseRowsExcludeGrade12: releaseRows.every(row => ["grade9", "grade10", "grade11"].includes(row.stageId)) && !releaseHtml.includes("ثاني عشر"),
       releaseRowsIncludeAllCoreGrades: ["grade9", "grade10", "grade11"].every(stageId => releaseRows.some(row => row.stageId === stageId)) && releaseHtml.includes("العلوم"),
       releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ مواد التصحيح"),
+      releaseHtmlShowsCoreGradeLabels: ["التاسع","العاشر","الحادي عشر"].every(label => releaseHtml.includes(label)),
       releaseHtmlShowsNoRelease: releaseHtml.includes("—"),
       releaseHtmlShowsInvalidDate: releaseRows.some(row => row.key === releaseInvalid.key && row.status === "invalid") &&
         !releaseHtml.includes("99/99/2026") && releaseHtml.includes("—"),
@@ -742,6 +743,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.releaseRowsExcludeGrade12).toBe(true);
   expect(result.releaseRowsIncludeAllCoreGrades).toBe(true);
   expect(result.releaseHtmlShowsChosenDate).toBe(true);
+  expect(result.releaseHtmlShowsCoreGradeLabels).toBe(true);
   expect(result.releaseHtmlShowsNoRelease).toBe(true);
   expect(result.releaseHtmlShowsInvalidDate).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
