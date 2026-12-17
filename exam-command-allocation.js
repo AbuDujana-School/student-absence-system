@@ -56,17 +56,15 @@ const AllocationEngine = {
     });
 
     const isAfternoon = c => c.startMin >= 600;
-    const sharedGroupTeacherIds = new Set();
     const activeSharedGroups = (Array.isArray(sharedGroups) ? sharedGroups : [])
       .filter(group => group && group.enabled !== false)
       .map(group => [...new Set((Array.isArray(group.teacherIds) ? group.teacherIds : [])
         .map(String).filter(id => Object.prototype.hasOwnProperty.call(teacherMap, id)))])
       .filter(ids => ids.length >= 2);
     const sharedGroupsByTeacher = new Map();
-    activeSharedGroups.forEach((ids, index) => ids.forEach(id => {
-      sharedGroupTeacherIds.add(id);
+    activeSharedGroups.forEach(ids => ids.forEach(id => {
       const list = sharedGroupsByTeacher.get(id) || [];
-      list.push({ key: index, ids });
+      list.push(ids);
       sharedGroupsByTeacher.set(id, list);
     }));
     const committeeDayPeriodKey = committee => {
@@ -92,11 +90,10 @@ const AllocationEngine = {
     const sharedGroupMismatchForTeacher = (teacherId, slots) => {
       const id = String(teacherId || '');
       if (!sharedGroupsByTeacher.has(id)) return 0;
-      const overrides = new Map([[id, slots || teacherMap[id]?.slots || []]]);
       let cost = 0;
-      sharedGroupsByTeacher.get(id).forEach(group => {
+      sharedGroupsByTeacher.get(id).forEach(groupIds => {
         const own = new Set((slots || teacherMap[id]?.slots || []).map(committeeDayPeriodKey));
-        group.ids.forEach(peerId => {
+        groupIds.forEach(peerId => {
           if (peerId === id) return;
           const peer = new Set((teacherMap[peerId]?.slots || []).map(committeeDayPeriodKey));
           for (const key of own) if (!peer.has(key)) cost++;
