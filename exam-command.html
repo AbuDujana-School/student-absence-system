@@ -2206,21 +2206,14 @@
           return { teacher, transfer, cost: transfer ? transfer.afterCost : directCost };
         });
         // The school policy is explicit: the highest existing 9–11 core-hours
-        // workload receives Grade 12 priority. Day fairness then breaks ties
-        // by selecting the candidate whose extra paid duty best closes the
-        // projected duty-day gap. Balance cost cannot let a lower-hours teacher
-        // leapfrog an eligible higher-hours teacher.
-        const projectedDayDelta = teacher => {
-          const currentDays = days.get(String(teacher.id)) || 0;
-          return Math.pow(currentDays + 1 - targetDays, 2) -
-            Math.pow(currentDays - targetDays, 2);
-        };
+        // workload receives Grade 12 priority. On an hours tie, the full
+        // projected balance cost compares both total hours and duty days;
+        // nationality and deterministic identity are later tie-breakers.
+        // A lower-hours teacher can never leapfrog an eligible higher-hours teacher.
         options.sort((a,b) => {
           const hoursA = hours.get(String(a.teacher.id)) || 0;
           const hoursB = hours.get(String(b.teacher.id)) || 0;
           if (Math.abs(hoursA - hoursB) > 0.001) return hoursB - hoursA;
-          const dayDelta = projectedDayDelta(a.teacher) - projectedDayDelta(b.teacher);
-          if (Math.abs(dayDelta) > 0.001) return dayDelta;
           return a.cost - b.cost ||
             balanceScore(a.teacher) - balanceScore(b.teacher) ||
             String(a.teacher.name || '').localeCompare(String(b.teacher.name || ''), 'ar') ||
