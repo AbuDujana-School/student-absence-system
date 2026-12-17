@@ -257,7 +257,8 @@
     return (Array.isArray(state.assignments) ? state.assignments : []).some(record =>
       dutyDate(record) === event.date &&
       [record?.inv1Id, record?.inv2Id, record?.inv1?.id, record?.inv2?.id]
-        .some(personId => String(personId || '') === teacherId)
+        .some(personId => String(personId || '') === teacherId) &&
+      dutyIntervalsOverlap(event, record)
     );
   }
 
@@ -269,20 +270,22 @@
   function hasFloorDutyConflict(teacherId, event) {
     return (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
       .some(item => dutyDate(item) === event.date &&
-        String(item?.teacherId || item?.invigilatorId || '') === teacherId);
+        String(item?.teacherId || item?.invigilatorId || '') === teacherId &&
+        dutyIntervalsOverlap(event, item));
   }
 
   function hasSpecialDutyConflict(teacherId, event, records) {
     return records.some(record => record.uid !== event.uid && dayKey(record.date) === event.date &&
-      (record.inv1Id === teacherId || record.inv2Id === teacherId));
+      (record.inv1Id === teacherId || record.inv2Id === teacherId) &&
+      dutyIntervalsOverlap(event, record));
   }
 
   function validationIssue(teacher, event, slot, records) {
     if (!teacher) return 'اختر معلماً من دليل المدرسة.';
     if (hasExcuse(teacher, event.date)) return 'المعلم لديه استثناء أو إعفاء مسجل في هذا اليوم.';
-    if (hasRegularDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بلجنة مراقبة أخرى في اليوم نفسه.';
-    if (hasFloorDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بمراقبة الدور في اليوم نفسه.';
-    if (hasSpecialDutyConflict(String(teacher.id), event, records)) return 'المعلم مكلف باللجنة الخاصة في اليوم نفسه.';
+    if (hasRegularDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بلجنة مراقبة أخرى في فترة متداخلة.';
+    if (hasFloorDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بمراقبة الدور في فترة متداخلة.';
+    if (hasSpecialDutyConflict(String(teacher.id), event, records)) return 'المعلم مكلف باللجنة الخاصة في فترة متداخلة.';
     const otherSlot = slot === 'inv1' ? 'inv2Id' : 'inv1Id';
     if (records.find(record => record.uid === event.uid)?.[otherSlot] === String(teacher.id)) {
       return 'لا يمكن إسناد المراقب نفسه إلى المقعدين.';
