@@ -3219,17 +3219,21 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
   await touchPreview.dispatchEvent("pointerup", { pointerType: "touch", pointerId: 7, isPrimary: true, button: 0 });
   const previewDialog = page.locator("#official-print-preview-dialog");
   await expect(previewDialog).toBeVisible();
-  expect(await previewDialog.evaluate(element => element.matches(":modal"))).toBe(true);
+  expect(await previewDialog.evaluate(element => element.matches(":modal"))).toBe(false);
+  await expect(previewDialog).toHaveAttribute("role", "dialog");
+  await expect(previewDialog).toHaveAttribute("aria-modal", "true");
+  await expect(previewDialog).toHaveCSS("position", "fixed");
+  await expect(previewDialog).toHaveCSS("z-index", "2147483647");
   // A browser-generated click after pointerup must be fully suppressed before
   // the delegated section listener; checking only one DOM node misses double execution.
   await touchPreview.dispatchEvent("click");
   await expect(previewDialog).toHaveCount(1);
-  expect(await page.evaluate(() => window.__examPrintShowModalCount)).toBe(1);
+  expect(await page.evaluate(() => window.__examPrintShowModalCount)).toBe(0);
   await page.locator("[data-preview-close]").click();
   await expect(previewDialog).toHaveCount(0);
 });
 
-test("preview load timeout closes the blocking dialog and restores print-center interaction", async ({ page }) => {
+test("preview load timeout closes the fixed preview overlay and restores print-center interaction", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
