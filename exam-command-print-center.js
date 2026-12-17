@@ -1173,11 +1173,22 @@
       return combinedScope ? true : grade12Scope ? item.stageId === 'grade12'
         : ['grade9','grade10','grade11'].includes(item.stageId);
     });
+    var specialRows = specialCommitteeRecords(dateFilter).filter(function (record) {
+      var stages = Array.isArray(record.stageIds) ? record.stageIds : [];
+      var hasCore = stages.some(function (stageId) {
+        return ['grade9','grade10','grade11'].includes(stageId);
+      });
+      var hasGrade12 = stages.includes('grade12');
+      return combinedScope ? (hasCore || hasGrade12) :
+        grade12Scope ? (hasGrade12 && !hasCore) : hasCore;
+    });
     // Resolve every assignment against the complete directory so teacher IDs remain stable,
     // while the main 9–11 sheet lists every teacher in the system, including zero-duty rows.
     var maps = mapsForRoster(false);
     var assignments = assignmentMap();
-    var dates = uniqueDates(records);
+    var dates = Array.from(new Set(uniqueDates(records).concat(
+      specialRows.map(function (record) { return dateKey(record.date); })
+    ))).sort();
     var duties = new Map();
     var rosterByKey = new Map();
 
@@ -1233,6 +1244,37 @@
           uid:record.uid,committeeNum:val(record.committeeNum),stageId:record.stageId,
           classCode:printClassLabel(record),duration:duration,
           periodNumber:periodNumber(record)
+        });
+      });
+    });
+
+    // Special-committee duty is tracked in the printed workload report but is
+    // deliberately not written into state.assignments or any fairness engine.
+    specialRows.forEach(function (record) {
+      var stageIds = Array.isArray(record.stageIds) ? record.stageIds : [];
+      var isPaidGrade12 = stageIds.includes('grade12') &&
+        !stageIds.some(function (stageId) { return ['grade9','grade10','grade11'].includes(stageId); });
+      var duration = durationMinutes(record);
+      var peopleSeen = new Set();
+      [record.inv1, record.requiredMonitorCount === 2 ? record.inv2 : null].forEach(function (person) {
+        var key = personKey(person);
+        if (!person || !key || peopleSeen.has(key)) return;
+        peopleSeen.add(key);
+        var duty = ensureDuty(person,record.date);
+        if (!duty || duty.seenUids.has(record.uid)) return;
+        duty.seenUids.add(record.uid);
+        if (duration === null) {
+          duty.hasUnknownDuration = true;
+          if (isPaidGrade12) duty.hasUnknownGrade12Duration = true;
+          else duty.hasUnknownCoreDuration = true;
+        } else {
+          duty.totalMinutes += duration;
+          if (isPaidGrade12) duty.grade12Minutes += duration;
+          else duty.coreMinutes += duration;
+        }
+        duty.entries.push({
+          uid:record.uid,committeeNum:'الخاصة',stageId:isPaidGrade12 ? 'grade12' : 'special',
+          classCode:'',duration:duration,periodNumber:periodNumber(record),specialCommittee:true
         });
       });
     });
@@ -1330,8 +1372,9 @@
             if (!duty) return '<td>-</td>';
             if (!duty.entries.length) return '<td>' + (duty.floorMonitor ? '<strong class="oh-floor-monitor">مراقب الدور</strong>' : '') + '</td>';
             var labels = duty.entries.map(function (entry) {
-              var label = (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
-                (entry.classCode ? ' (' + esc(entry.classCode) + ')' : '');
+              var label = entry.specialCommittee ? 'اللجنة الخاصة' :
+                (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
+                  (entry.classCode ? ' (' + esc(entry.classCode) + ')' : '');
               var entryDuration = entry.duration === null
                 ? 'المدة غير مكتملة' : reportDuration(entry.duration);
               var secondPeriodMark = entry.periodNumber === 2
