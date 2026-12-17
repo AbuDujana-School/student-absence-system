@@ -725,7 +725,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.comprehensiveShowsGrade12).toBe(true);
   expect(result.comprehensiveShowsFloorMonitor).toBe(true);
   expect(result.comprehensivePageNumbering).toBe(true);
-  expect(result.summaryRowCount).toBe(7);
+  expect(result.summaryRowCount).toBe(8);
   expect(result.summaryGrade12Dates).toEqual(["2026/12/27", "2026/12/29"]);
   expect(result.summaryGrade12OnlyOnOfficialDays).toBe(true);
   expect(result.summaryGrade12OmitsOtherDays).toBe(true);
