@@ -12013,6 +12013,89 @@ test("shared monitoring groups synchronize the majority specialty while allowing
   expect(result.exceptionWasNotForcedIntoSportsCore?.exceptionTeacherIds).toContain("sohar-islamic-exception");
 });
 
+test("two-member shared specialty cohorts complete the same in-progress monitoring day with or without a flexible exception", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  const result = await page.evaluate(() => {
+    const makeTeacher = (id, subject, directoryGroup) => ({
+      id, name:id, nat:"عماني", subject, directoryGroup,
+      stageIds:["grade9"], excludedDates:[],
+      classificationNeedsReview:false, nationalityNeedsReview:false
+    });
+    const runScenario = includeIslamicException => {
+      const sports = [
+        makeTeacher("sohar-two-sports-1", "الرياضة المدرسية", "activities-sports"),
+        makeTeacher("sohar-two-sports-2", "الرياضة المدرسية", "activities-sports")
+      ];
+      const islamic = makeTeacher("sohar-flexible-islamic", "التربية الإسلامية", "islamic");
+      const roster = includeIslamicException ? [...sports, islamic] : sports;
+      const dates = ["2038/05/01", "2038/05/02"];
+      const committeesPerDay = includeIslamicException ? 3 : 2;
+      const committees = dates.flatMap((date, dayIndex) =>
+        Array.from({ length:committeesPerDay }, (_, index) => ({
+          uid:"sohar-two-member-" + (includeIslamicException ? "mixed-" : "sports-") +
+            (dayIndex + 1) + "-" + (index + 1),
+          stageId:"grade9", grade:"تاسع", committeeNum:dayIndex * 10 + index + 1,
+          date, periodId:"1", startMin:480, endMin:600, hours:2,
+          subject:"اللغة العربية", subjKeys:["اللغة العربية"]
+        }))
+      );
+      const oldCounts = state.monitorCountByStageDate;
+      const oldLocks = state.lockedCommittees;
+      state.monitorCountByStageDate = Object.fromEntries(dates.map(date => ["grade9|" + date, 1]));
+      state.lockedCommittees = {
+        [committees[0].uid]:{ inv1Id:sports[0].id },
+        [committees[1].uid]:{ inv1Id:sports[1].id }
+      };
+      try {
+        const allocation = AllocationEngine.runStrategy(committees, roster, {}, "date_asc", [{
+          id:"sohar-two-member-group", name:"مجموعة صحار", enabled:true,
+          teacherIds:roster.map(teacher => teacher.id)
+        }]);
+        const assigned = allocation.ok ? allocation.committees.flatMap(committee =>
+          [committee.inv1, committee.inv2].filter(Boolean).map(teacher => ({
+            id:teacher.id, date:committee.date, periodId:committee.periodId
+          }))) : [];
+        const sportsPatterns = sports.map(teacher => {
+          const duties = assigned.filter(item => item.id === teacher.id);
+          return {
+            id:teacher.id,
+            days:[...new Set(duties.map(item => item.date))].sort(),
+            periods:[...new Set(duties.map(item => item.date + "|" + item.periodId))].sort()
+          };
+        });
+        return {
+          ok:allocation.ok,
+          error:allocation.error || null,
+          sportsPatterns,
+          islamicAssigned:assigned.some(item => item.id === islamic.id),
+          coreSummary:allocation.optimizationDiagnostics?.sharedGroupCoreSummaries?.[0] || null
+        };
+      } finally {
+        state.monitorCountByStageDate = oldCounts;
+        state.lockedCommittees = oldLocks;
+      }
+    };
+    return {
+      sportsOnly:runScenario(false),
+      withIslamicException:runScenario(true)
+    };
+  });
+
+  for (const scenario of [result.sportsOnly, result.withIslamicException]) {
+    expect(scenario.ok, scenario.error || "The shared sports pair must complete matching days and periods").toBe(true);
+    expect(scenario.sportsPatterns).toHaveLength(2);
+    expect(scenario.sportsPatterns[0].days).toEqual(scenario.sportsPatterns[1].days);
+    expect(scenario.sportsPatterns[0].periods).toEqual(scenario.sportsPatterns[1].periods);
+    expect(scenario.sportsPatterns[0].days).toEqual(["2038/05/01", "2038/05/02"]);
+  }
+  expect(result.sportsOnly.islamicAssigned).toBe(false);
+  expect(result.withIslamicException.islamicAssigned).toBe(true);
+  expect(result.withIslamicException.coreSummary?.coreTeacherIds).toEqual([
+    "sohar-two-sports-1", "sohar-two-sports-2"
+  ]);
+  expect(result.withIslamicException.coreSummary?.exceptionTeacherIds).toContain("sohar-flexible-islamic");
+});
+
 test("Grade 11 and Grade 12 section settings inherit an explicitly selected exam period when their override is blank", async ({ page }) => {
   const payload = buildG11ClassSettingsPayload();
   payload.g11ClassSettings["g11-section-settings"]["16"].periodId = "";
