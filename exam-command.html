@@ -1990,7 +1990,7 @@
       const groupDutyKeysByTeacher = new Map();
       teachers.forEach(teacher => groupDutyKeysByTeacher.set(String(teacher.id), new Set()));
       const grade12DutyKey = committee => {
-        const period = String(getExamPeriodId(committee) || committee.periodId ||
+        const period = String(committee.periodId || committee.periodNumber ||
           (Number(committee.startMin) >= 600 ? '2' : '1'));
         return normalizeExamDutyDate(committee.date) + '|' + period;
       };
