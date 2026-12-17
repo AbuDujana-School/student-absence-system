@@ -134,7 +134,8 @@ assert.ok(html.includes('id="edm-special-committee-panel"') &&
   specialCommittee.includes('function augmentTeacherStats(stats)') &&
   specialCommittee.includes('function getPrintRecords(options)') &&
   specialCommittee.includes('function hasTeacherDutyOnDate(teacherId, date)') &&
-  rules.includes('window.ExamSpecialCommittee.hasTeacherDutyOnDate(teacher.id, date)'),
+  rules.includes('function isTeacherAssignedToSpecialCommitteeOnDate(teacherId, date)') &&
+  rules.includes('!isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, date)'),
   'The special committee must have an isolated schedule, one/two monitor setting, General Admin controls, proposal engine and workload projection');
 assert.ok(officialPrintCenter.includes('specialCommitteeRecordsForScope') &&
   officialPrintCenter.includes('function specialCommitteeRecords(dateFilter)') &&
