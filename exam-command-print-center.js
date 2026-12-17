@@ -1602,17 +1602,23 @@
     var pageRules = '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
     var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
     var cleaned = false;
+    var cleanupTimer = null;
     var cleanup = function () {
       if (cleaned) return;
       cleaned = true;
+      if (cleanupTimer !== null) {
+        root.clearTimeout(cleanupTimer);
+        cleanupTimer = null;
+      }
       printing = false;
       frame.removeEventListener('load',onFrameLoad);
       try { frame.contentWindow && frame.contentWindow.removeEventListener('afterprint',cleanup); } catch (_) {}
-      frame.remove();
+      try { frame.remove(); } catch (_) {}
     };
     var onFrameLoad = function () {
       if (cleaned) return;
       try {
+        if (!frame.contentWindow) throw new Error('نافذة الطباعة غير متاحة');
         frame.contentWindow.addEventListener('afterprint',cleanup,{once:true});
         frame.contentWindow.focus();
         frame.contentWindow.print();
@@ -1622,10 +1628,22 @@
       }
     };
     printing = true;
-    frame.addEventListener('load',onFrameLoad,{once:true});
-    frame.srcdoc = source;
-    document.body.appendChild(frame);
-    root.setTimeout(function () { if (printing) cleanup(); },90000);
+    try {
+      frame.addEventListener('load',onFrameLoad,{once:true});
+      frame.srcdoc = source;
+      document.body.appendChild(frame);
+      // The timeout belongs to this frame only. A stale timeout must never
+      // release the shared lock or remove a later print job's iframe.
+      cleanupTimer = root.setTimeout(function () {
+        if (cleaned) return;
+        cleanup();
+        notify('انتهت مهلة انتظار نافذة الطباعة. أعد المحاولة إذا لم يظهر مربع الطباعة.','error');
+      },90000);
+    } catch (error) {
+      cleanup();
+      notify('تعذر فتح نافذة الطباعة: '+val(error&&error.message),'error');
+      return false;
+    }
     return true;
   }
 

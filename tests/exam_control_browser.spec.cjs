@@ -2886,6 +2886,27 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await expect(firstMatrixPage).toContainText("الصفوف: 9 - 10 - 11 - 12");
   await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(6)")).toHaveClass(/om-empty-grade/);
   await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(11)")).toHaveClass(/om-empty-grade/);
+
+  // Simulate the browser finishing the first print dialog. The cleanup must
+  // release its lock and remove only that print iframe so a second job works.
+  await page.evaluate(() => {
+    const frame = document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
+    if (frame && frame.contentWindow) frame.contentWindow.dispatchEvent(new Event("afterprint"));
+  });
+  await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
+  // Printing closes the print-center dialog in the real UI; reopen it before
+  // starting the next print job so the test follows the visible user flow.
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.locator("[data-official-print-kind=timetable]").click();
+  await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(2);
+  const printedTimetable = page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root");
+  await expect(printedTimetable).toContainText("جداول الاختبارات");
+  await page.evaluate(() => {
+    const frame = document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
+    if (frame && frame.contentWindow) frame.contentWindow.dispatchEvent(new Event("afterprint"));
+  });
+  await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
 });
 
 test("legacy general reports are absent while separate Grade 12 print action and official outputs remain available", async ({ page }) => {
