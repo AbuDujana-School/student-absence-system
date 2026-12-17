@@ -2571,6 +2571,11 @@
         inputFingerprint,
         independentDistribution: allocationOptions.ignoreManualPins === true,
         lockSnapshot: JSON.stringify(state.lockedCommittees || {}),
+        assignmentSnapshot: JSON.stringify((state.assignments || []).map(item => ({
+          uid: String(item.uid || ''),
+          inv1: item.inv1 ? { id: String(item.inv1.id || ''), externalManual: item.inv1.externalManual === true, name: String(item.inv1.name || '') } : null,
+          inv2: item.inv2 ? { id: String(item.inv2.id || ''), externalManual: item.inv2.externalManual === true, name: String(item.inv2.name || '') } : null
+        }))),
         committees: bestResult.committees.map(item => ({
           ...item,
           inv1: item.inv1 ? { ...item.inv1 } : null,
@@ -2621,7 +2626,12 @@
       const allTeachers = getCoreDistributionTeacherRoster(teacherDirectory);
       const currentFingerprint = distributionFingerprint(allActiveCommittees, teacherDirectory);
       if (proposal.independentDistribution === true &&
-          String(proposal.lockSnapshot || '{}') !== JSON.stringify(state.lockedCommittees || {})) {
+          (String(proposal.lockSnapshot || '{}') !== JSON.stringify(state.lockedCommittees || {}) ||
+           String(proposal.assignmentSnapshot || '[]') !== JSON.stringify((state.assignments || []).map(item => ({
+             uid: String(item.uid || ''),
+             inv1: item.inv1 ? { id: String(item.inv1.id || ''), externalManual: item.inv1.externalManual === true, name: String(item.inv1.name || '') } : null,
+             inv2: item.inv2 ? { id: String(item.inv2.id || ''), externalManual: item.inv2.externalManual === true, name: String(item.inv2.name || '') } : null
+           }))))) {
         state.pendingDistributionProposal = null;
         const reason = 'تغيرت التثبيتات اليدوية بعد إعداد التوزيع المستقل؛ أُلغيت المعاينة لحماية تعديلاتك الجديدة. أعد إنشاء المقترح.';
         showToast(reason, 'warning');
