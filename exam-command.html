@@ -1934,7 +1934,7 @@
     // Grade 12 is allocated last as a paid balancing stage. This planner is
     // deterministic and linear in (committees × roster); it never launches a
     // second combinatorial search or blocks the UI with pairwise optimization.
-    function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats) {
+    function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats, sharedGroups = []) {
       const core = Array.isArray(coreCommittees) ? coreCommittees : [];
       const rosterById = new Map();
       (Array.isArray(roster) ? roster : []).forEach(sourceTeacher => {
@@ -1982,6 +1982,40 @@
       const paid = (Array.isArray(grade12Source) ? grade12Source : []).map(item => ({
         ...item, inv1: null, inv2: null
       }));
+      const grade12SharedGroups = (Array.isArray(sharedGroups) ? sharedGroups : [])
+        .filter(group => group && group.enabled !== false)
+        .map(group => [...new Set((Array.isArray(group.teacherIds) ? group.teacherIds : [])
+          .map(String).filter(id => rosterById.has(id)))])
+        .filter(ids => ids.length >= 2);
+      const groupDutyKeysByTeacher = new Map();
+      teachers.forEach(teacher => groupDutyKeysByTeacher.set(String(teacher.id), new Set()));
+      const grade12DutyKey = committee => {
+        const period = String(getExamPeriodId(committee) || committee.periodId ||
+          (Number(committee.startMin) >= 600 ? '2' : '1'));
+        return normalizeExamDutyDate(committee.date) + '|' + period;
+      };
+      const recordGroupDuty = (teacherId, committee) => {
+        const keys = groupDutyKeysByTeacher.get(String(teacherId));
+        if (keys) keys.add(grade12DutyKey(committee));
+      };
+      core.forEach(committee => [committee.inv1, committee.inv2].filter(Boolean).forEach(inv =>
+        recordGroupDuty(inv.id, committee)
+      ));
+      const groupPreferencePenalty = (teacherId, committee) => {
+        const own = new Set(groupDutyKeysByTeacher.get(String(teacherId)) || []);
+        own.add(grade12DutyKey(committee));
+        let penalty = 0;
+        grade12SharedGroups.forEach(ids => {
+          if (!ids.includes(String(teacherId))) return;
+          ids.forEach(peerId => {
+            if (peerId === String(teacherId)) return;
+            const peer = groupDutyKeysByTeacher.get(peerId) || new Set();
+            for (const key of own) if (!peer.has(key)) penalty++;
+            for (const key of peer) if (!own.has(key)) penalty++;
+          });
+        });
+        return penalty;
+      };
       const invalidatedPins = [];
       const assignedTeacherIds = new Set();
       const assignedDateIds = new Map();
@@ -2070,6 +2104,7 @@
         pin.committee[pin.role] = { ...pin.teacher };
         assignedTeacherIds.add(pin.id);
         assignedDateIds.get(date).add(pin.id);
+        recordGroupDuty(pin.id, pin.committee);
       });
 
       // Scarce committees first. Cache counts once rather than rescanning the
@@ -2108,6 +2143,7 @@
         candidates.sort((a,b) =>
           balanceScore(a) - balanceScore(b) ||
           (hours.get(String(a.id)) || 0) - (hours.get(String(b.id)) || 0) ||
+          groupPreferencePenalty(a.id, committee) - groupPreferencePenalty(b.id, committee) ||
           String(a.name || '').localeCompare(String(b.name || ''), 'ar') ||
           String(a.id).localeCompare(String(b.id)));
         return candidates[0] || null;
@@ -2125,6 +2161,7 @@
           const id = String(teacher.id);
           assignedTeacherIds.add(id);
           assignedDateIds.get(date).add(id);
+          recordGroupDuty(id, committee);
         }
       }
 
@@ -2234,7 +2271,7 @@
           return best ? { ...best, ok: true } : { ok: false, error: lastError };
         }
       }),
-      Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan }),
+      Grade12Balancer: Object.freeze({ plan: (core, source, roster, releaseMap, coreStats, groups = []) => buildGrade12FairAllocationPlan(core, source, roster, releaseMap, coreStats, groups) }),
       FairnessOptimizer: Object.freeze({
         // These are the existing, approved weights; keep them in one place for reporting.
         score(metrics) {
@@ -2481,7 +2518,8 @@
       }
       const grade12Plan = ExamDistributionEngine.Grade12Balancer.plan(
         bestResult.committees, grade12Source, allTeachers,
-        grade12ReleasePlan.releaseMap || releaseMap, bestResult.teacherStats
+        grade12ReleasePlan.releaseMap || releaseMap, bestResult.teacherStats,
+        state.sharedMonitoringGroups || []
       );
       if (!grade12Plan.ok) {
         if (!silent) showToast(grade12Plan.error, 'error');
