@@ -184,12 +184,36 @@
       Number(right.startMin) < Number(left.endMin);
   }
 
+  function dutySegments(record) {
+    if (Array.isArray(record?.segments) && record.segments.length) {
+      return record.segments.map(segment => ({
+        startMin: Number(segment.startMin), endMin: Number(segment.endMin)
+      })).filter(segment => Number.isFinite(segment.startMin) &&
+        Number.isFinite(segment.endMin) && segment.endMin > segment.startMin);
+    }
+    const startMin = Number.isFinite(Number(record?.startMin))
+      ? Number(record.startMin) : clockMinutes(record?.start);
+    const endMin = Number.isFinite(Number(record?.endMin))
+      ? Number(record.endMin) : clockMinutes(record?.end);
+    return Number.isFinite(startMin) && Number.isFinite(endMin) && endMin > startMin
+      ? [{ startMin, endMin }] : [];
+  }
+
+  function dutyIntervalsOverlap(event, record) {
+    const eventParts = dutySegments(event);
+    const otherParts = dutySegments(record);
+    // If a legacy duty has no recoverable clock interval, fail safely rather
+    // than accidentally assigning a teacher to a potentially concurrent duty.
+    if (!eventParts.length || !otherParts.length) return true;
+    return eventParts.some(left => otherParts.some(right =>
+      left.startMin < right.endMin && right.startMin < left.endMin));
+  }
+
   function hasRegularDutyConflict(teacherId, event) {
-    // Preserve the existing school-wide rule: one monitoring assignment per
-    // date, irrespective of grade, period or committee type.
     return (Array.isArray(state.assignments) ? state.assignments : []).some(record =>
       dayKey(record?.date) === event.date &&
-      [record.inv1, record.inv2].some(person => String(person?.id || '') === teacherId)
+      [record.inv1, record.inv2].some(person => String(person?.id || '') === teacherId) &&
+      dutyIntervalsOverlap(event, record)
     );
   }
 
@@ -198,30 +222,34 @@
       .some(value => dayKey(value) === date);
   }
 
-  function hasFloorDutyConflict(teacherId, date) {
+  function hasFloorDutyConflict(teacherId, event) {
     const schedules = [
       ...(Array.isArray(state.examSchedule) ? state.examSchedule : []),
       ...(typeof getActiveCommittees === 'function' ? getActiveCommittees() : [])
     ];
-    const activePeriods = new Set(schedules.filter(record => dayKey(record?.date) === date)
-      .map(record => String(getExamPeriodId(record) || '').trim()));
     return (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
-      .some(item => dayKey(item?.date) === date &&
-        String(item?.teacherId || '') === teacherId &&
-        activePeriods.has(String(item?.periodId || '').trim()));
+      .filter(item => dayKey(item?.date) === event.date &&
+        String(item?.teacherId || '') === teacherId)
+      .some(item => {
+        const periodId = String(item?.periodId || '').trim();
+        const matching = schedules.filter(record => dayKey(record?.date) === event.date &&
+          String(getExamPeriodId(record) || '').trim() === periodId);
+        return !matching.length || matching.some(record => dutyIntervalsOverlap(event, record));
+      });
   }
 
   function hasSpecialDutyConflict(teacherId, event, records) {
     return records.some(record => record.uid !== event.uid && dayKey(record.date) === event.date &&
-      (record.inv1Id === teacherId || record.inv2Id === teacherId));
+      (record.inv1Id === teacherId || record.inv2Id === teacherId) &&
+      dutyIntervalsOverlap(event, record));
   }
 
   function validationIssue(teacher, event, slot, records) {
     if (!teacher) return 'اختر معلماً من دليل المدرسة.';
     if (hasExcuse(teacher, event.date)) return 'المعلم لديه استثناء أو إعفاء مسجل في هذا اليوم.';
-    if (hasRegularDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بلجنة أخرى في التاريخ نفسه؛ لا يسمح النظام بأكثر من تكليف مراقبة واحد يومياً.';
-    if (hasFloorDutyConflict(String(teacher.id), event.date)) return 'المعلم مكلف بمراقبة الدور في التاريخ نفسه.';
-    if (hasSpecialDutyConflict(String(teacher.id), event, records)) return 'المعلم لديه تكليف آخر باللجنة الخاصة في اليوم نفسه.';
+    if (hasRegularDutyConflict(String(teacher.id), event)) return 'وقت اللجنة الخاصة يتعارض مع لجنة مراقبة أخرى في اليوم نفسه.';
+    if (hasFloorDutyConflict(String(teacher.id), event)) return 'وقت اللجنة الخاصة يتعارض مع تكليف مراقبة الدور.';
+    if (hasSpecialDutyConflict(String(teacher.id), event, records)) return 'وقت اللجنة الخاصة يتعارض مع تكليف خاص آخر.';
     const otherSlot = slot === 'inv1' ? 'inv2Id' : 'inv1Id';
     if (records.find(record => record.uid === event.uid)?.[otherSlot] === String(teacher.id)) {
       return 'لا يمكن إسناد المراقب نفسه إلى المقعدين.';
