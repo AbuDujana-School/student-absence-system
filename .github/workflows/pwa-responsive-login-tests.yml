@@ -8,6 +8,7 @@ on:
       - fix/admin-dashboard-scroll-final-20261128
       - performance/fast-login-ios-20261129
       - feat/exam-shared-monitor-days-20261217-mainline
+      - feat/exam-shared-monitor-days-20261217
     paths:
       - "index.html"
       - "sw.js"
