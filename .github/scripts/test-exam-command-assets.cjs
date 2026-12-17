@@ -49,7 +49,7 @@ const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-
 const rulesScriptHref = './exam-command-rules.js?v=20261217-cross-day-exchange-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261216-committee-overrides-1';
-const allocationScriptHref = './exam-command-allocation.js?v=20261218-strict-replacement-guards-1';
+const allocationScriptHref = './exam-command-allocation.js?v=20261218-independent-pins-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-overrides-1';
@@ -102,6 +102,14 @@ assert.equal(seatPolicySandbox.getRequiredMonitorNationality({ stageId: 'grade9'
 seatPolicySandbox.state.monitorCountByStageDate['grade9|2026/12/24'] = 2;
 assert.equal(seatPolicySandbox.getRequiredMonitorCount({ stageId: 'grade9', date: '2026/12/24' }), 2,
   'An explicit per-date two-monitor override must remain supported');
+assert.match(allocation, /allocationOptions\.ignoreManualPins === true \? null : state\.lockedCommittees/,
+  'Independent allocations must ignore prior manual pins without mutating the saved lock map');
+assert.match(html, /runDistribution\(false, \{ ignoreManualPins: true \}\)/,
+  'The explicit independent-distribution action must bypass prior pins only for its draft');
+assert.ok(html.includes('id="btn-independent-distribution"') &&
+  html.includes('إنشاء توزيع جديد مستقل') &&
+  html.includes('لن يُحذف التوزيع السابق'),
+  'The independent distribution action must explain that prior allocations remain untouched');
 assert.match(allocation, /const committees = baseCommittees\.map\(c => \(\{ \.\.\.c, inv1: null, inv2: null \}\)\)/,
   'Every fresh allocation strategy must clear prior automatic invigilators before allocating again');
 assert.ok(html.includes('CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap, state.sharedMonitoringGroups || [])'),
