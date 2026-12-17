@@ -114,7 +114,7 @@ assert.match(html, /state\.lockedCommittees = proposal\.independentDistribution 
   'Only approving an independent proposal may retire the old manual pins');
 assert.ok(html.includes('id="btn-independent-distribution"') &&
   html.includes('إنشاء توزيع جديد مستقل') &&
-  html.includes('لن يُحذف التوزيع السابق'),
+  html.includes('سيبقى التوزيع النشط كما هو حتى الاعتماد'),
   'The independent distribution action must explain that prior allocations remain untouched');
 assert.match(allocation, /const committees = baseCommittees\.map\(c => \(\{ \.\.\.c, inv1: null, inv2: null \}\)\)/,
   'Every fresh allocation strategy must clear prior automatic invigilators before allocating again');
