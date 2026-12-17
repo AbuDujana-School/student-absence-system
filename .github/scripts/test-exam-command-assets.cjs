@@ -60,7 +60,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-vacancy-navigation-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-print-center7-neutral-dash-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-supervision-matrix-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -961,9 +961,9 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
   officialPrintCenter.includes('class="stage-subhead">12</th>') &&
-  officialPrintCenter.includes('om-duty-mark') &&
-  officialPrintCenter.includes('om-floor-monitor') &&
-  officialPrintCenter.includes('width:30mm') &&
+  officialPrintCenter.includes('om-duty-period-mark') &&
+  officialPrintCenter.includes('om-floor-indicator') &&
+  officialPrintCenter.includes('width:27mm') &&
   officialPrintCenter.includes('font-size:7pt') &&
   officialPrintCenter.includes('background:#fff2b3') &&
   officialPrintCenter.includes('writing-mode:vertical-rl') &&
@@ -972,9 +972,14 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('om-duty-committee') &&
   officialPrintCenter.includes('om-vertical-pair') &&
   officialPrintCenter.includes('calendarDateSpan(scheduledDates)') &&
-  officialPrintCenter.includes('di+=6') &&
+  officialPrintCenter.includes('weekday === 5 || weekday === 6') &&
+  officialPrintCenter.includes('var datePages = [model.dates.slice()]') &&
+  officialPrintCenter.includes('ti+=20') &&
+  officialPrintCenter.includes('direction:ltr') &&
+  officialPrintCenter.includes('font-size:5.2pt') &&
+  officialPrintCenter.includes('matrixColumns') &&
   officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
-  'The all-grade duty matrix must include the full calendar span, six date columns per landscape sheet, four grade markers, yellow duty cells and vertical correction / committee / floor-monitor labels');
+  'The all-grade duty matrix must omit Fridays/Saturdays, keep the full date span on every page, and use compact grade/floor columns with clear left-anchored vertical committee labels');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}"),
   'The committee timetable and teacher matrix must repeat headers and keep rows intact across printed pages');
@@ -1134,8 +1139,16 @@ const demoAssignments = [
   { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:null },
   { uid:'print-g12_c3',inv1:demoTeachers[5],inv2:demoTeachers[6] },
   { uid:'print-g12-p2_c4',inv1:demoTeachers[5],inv2:demoTeachers[6] },
-  { uid:'print-g9-p2_c2',inv1:demoTeachers[4],inv2:demoTeachers[5] }
+  { uid:'print-g9-p2_c2',inv1:demoTeachers[4],inv2:demoTeachers[5] },
+  { uid:'print-range-start',inv1:demoTeachers[0],inv2:demoTeachers[1] },
+  { uid:'print-range-end',inv1:demoTeachers[0],inv2:demoTeachers[1] }
 ];
+const matrixRangeStart = '2026/12/22';
+const matrixRangeEnd = '2026/12/30';
+demoCommittees.push(
+  { uid:'print-range-start',examId:'print-range-start',stageId:'grade9',grade:'تاسع',date:matrixRangeStart,day:'الثلاثاء',subject:'الرياضيات',start:'08:00',end:'09:00',periodId:'1',committeeNum:1 },
+  { uid:'print-range-end',examId:'print-range-end',stageId:'grade9',grade:'تاسع',date:matrixRangeEnd,day:'الأربعاء',subject:'الرياضيات',start:'08:00',end:'09:00',periodId:'1',committeeNum:1 }
+);
 const demoState = {
   examStages:demoStages,
   examSchedule:demoExams,
@@ -1214,8 +1227,9 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">3</span>') &&
   dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">4</span>') &&
   dayMatrixHtml.includes('<span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span>') &&
-  dayMatrixHtml.includes('x<sub>1</sub>') &&
-  dayMatrixHtml.includes('x<sub>2</sub>') && dayMatrixHtml.includes('om-assigned-cell') &&
+  dayMatrixHtml.includes('<sup class="om-duty-period-mark" aria-label="الفترة الثانية">2</sup>') &&
+  !dayMatrixHtml.includes('x<sub>1</sub>') && !dayMatrixHtml.includes('x<sub>2</sub>') &&
+  dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
   dayMatrixHtml.includes('class="day-head day-group" colspan="5"') &&
   dayMatrixHtml.includes('class="stage-subhead">9</th>') &&
   dayMatrixHtml.includes('class="stage-subhead">12</th>') &&
@@ -1228,10 +1242,21 @@ assert.ok(dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم
   !dayMatrixHtml.includes('om-index') && !dayMatrixHtml.includes('>م</th>'),
   'The general invigilator and floor-monitor matrix must omit the serial-number column entirely');
 assert.ok(officialPrintCenter.includes('.om-matrix-table{width:100%;height:auto;flex:0 0 auto') &&
-  officialPrintCenter.includes('width:30mm;text-align:right') &&
-  officialPrintCenter.includes('tbody td{height:8mm;max-height:8mm;overflow:hidden;}') &&
+  officialPrintCenter.includes('width:27mm;text-align:right') &&
+  officialPrintCenter.includes('tbody td{padding:0 .45mm;height:7.7mm;max-height:7.7mm;overflow:hidden;}') &&
   officialPrintCenter.includes('margin-top:auto;padding-top:1mm'),
   'The general matrix must keep fixed natural-height rows, a compact fixed teacher-name column, and a bottom-aligned footer without stretching rows');
+const fullPeriodMatrix = printApi.matrixModel([matrixRangeStart,matrixRangeEnd]);
+assert.equal(fullPeriodMatrix.dates.join('|'),
+  '2026/12/22|2026/12/23|2026/12/24|2026/12/27|2026/12/28|2026/12/29|2026/12/30',
+  'The supervision matrix must include every weekday in the full exam span while skipping Friday and Saturday');
+const fullPeriodHtml = printApi.matrixHtml([matrixRangeStart,matrixRangeEnd]);
+assert.equal((fullPeriodHtml.match(/class="day-head day-group"/g) || []).length,7,
+  'Every teacher page must display all seven examination-period weekdays on the same sheet');
+assert.ok(fullPeriodHtml.includes('الفترة: 22/12/2026 — 30/12/2026') &&
+  fullPeriodHtml.includes('صفحة 1 من 1') &&
+  !fullPeriodHtml.includes('الجمعة') && !fullPeriodHtml.includes('السبت'),
+  'The printed matrix must show the complete requested date span without weekend columns');
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
 assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
   'The actual duty model must sum both committee durations in minutes');
