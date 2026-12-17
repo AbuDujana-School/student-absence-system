@@ -11500,7 +11500,7 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   await page.locator('[data-edm-shared-teacher-id="' + names[0] + '"]').check();
   await page.locator('[data-edm-shared-teacher-id="' + names[1] + '"]').check();
   await expect(groupCard.locator('[data-edm-shared-teacher-id="' + thirdSubjectId + '"]')).toBeDisabled();
-  await expect(groupCard).toContainText("التخصصين فقط");
+  await expect(groupCard).toContainText("تخصصين كحد أقصى");
   await page.locator('[data-edm-shared-teacher-id="' + names[2] + '"]').check();
   await expect.poll(() => {
     const saves = calls.filter(call => call.action === "save_state");
