@@ -797,23 +797,47 @@
   }
 
   function releaseHtml(dateFilter) {
-    var rows = releaseModel(dateFilter);
-    if (!rows.length) return '';
-    var body = rows.map(function(row) {
-      var releaseLabel = row.status === 'none' ? 'لا تفريغ' :
-        row.status === 'invalid' ? (row.statusLabel || 'تاريخ التفريغ المحدد غير صالح') :
-        row.status === 'release' && row.releaseDate
-          ? dayName(row.releaseDate) + ' — ' + displayDate(row.releaseDate)
-          : 'لم يعتمد المدير القرار بعد';
-      return '<tr><td>' + esc(row.subject) + '</td><td>' + esc(row.stage) +
-        '</td><td><bdi dir="ltr">' + esc(displayDate(row.examDate)) + '</bdi></td>' +
-        '<td>' + esc(releaseLabel) + '</td></tr>';
+    var sourceRows = releaseModel(dateFilter);
+    if (!sourceRows.length) return '';
+
+    // One line per subject and grade; preserve the live schedule and approved release decisions.
+    var grouped = new Map();
+    sourceRows.forEach(function(row) {
+      var key = [val(row.stageId), val(row.subject).replace(/\\s+/g,' ').trim()].join('|');
+      if (!grouped.has(key)) grouped.set(key, {
+        subject:val(row.subject), stage:val(row.stage), stageId:val(row.stageId),
+        examDate:row.examDate, correctionDate:''
+      });
+      var item = grouped.get(key);
+      if (row.examDate && (!item.examDate || row.examDate < item.examDate)) item.examDate = row.examDate;
+      if (row.status === 'release' && dateParts(row.releaseDate) &&
+          (!item.correctionDate || row.releaseDate > item.correctionDate)) item.correctionDate = row.releaseDate;
+    });
+    var gradeOrder = {grade9:0,grade10:1,grade11:2};
+    var rows = Array.from(grouped.values()).sort(function(a,b) {
+      return a.examDate.localeCompare(b.examDate) ||
+        (gradeOrder[a.stageId] === undefined ? 99 : gradeOrder[a.stageId]) -
+        (gradeOrder[b.stageId] === undefined ? 99 : gradeOrder[b.stageId]) ||
+        a.subject.localeCompare(b.subject,'ar');
+    });
+    var body = rows.map(function(row,index) {
+      var examLabel = dayName(row.examDate) + ' ' + displayDate(row.examDate);
+      var correctionLabel = row.correctionDate ? displayDate(row.correctionDate) : '—';
+      return '<tr><td class="release-number">' + (index + 1) + '</td>' +
+        '<td class="release-subject">' + esc(row.subject) + '</td>' +
+        '<td class="release-grade">' + esc(row.stage) + '</td>' +
+        '<td class="release-exam-date"><bdi dir="rtl">' + esc(examLabel) + '</bdi></td>' +
+        '<td class="release-correction-date"><bdi dir="rtl">' + esc(correctionLabel) + '</bdi></td>' +
+        '<td class="release-notes"></td></tr>';
     }).join('');
-    return '<section class="release-page">' + officialHeaderHtml(
-      'كشف تفريغ المواد للتصحيح', termLabel(),
-      'المادة والصف وتاريخ الاختبار وقرار التفريغ المعتمد من الكنترول'
-    ) + '<table class="release-table"><thead><tr><th>المادة</th><th>الصف</th>' +
-      '<th>تاريخ الاختبار</th><th>قرار التفريغ / التاريخ المعتمد</th></tr></thead><tbody>' +
+    return '<section class="release-page"><header class="release-header">' +
+      '<div class="release-header-right"><span>سلطنة عُمان</span><span>وزارة التربية والتعليم</span><span>مدرسة أبو دجانة الأنصاري</span></div>' +
+      '<div class="release-header-center"><strong>كشف تفريغ مواد التصحيح</strong><span>الفصل الدراسي الأول - الدور الأول</span></div>' +
+      '<div class="release-header-left"><span>العام الدراسي 2026/2027</span><span>الفصل الدراسي الأول</span><span>الدور الأول</span></div>' +
+      '</header><table class="release-table"><colgroup>' +
+      '<col style="width:0.75cm"><col style="width:6.25cm"><col style="width:2.6cm">' +
+      '<col style="width:3.7cm"><col style="width:2.9cm"><col style="width:2.4cm">' +
+      '</colgroup><thead><tr><th>م</th><th>اسم المادة</th><th>الصف</th><th>تاريخ الاختبار</th><th>تاريخ التصحيح</th><th>ملاحظات</th></tr></thead><tbody>' +
       body + '</tbody></table></section>';
   }
 
@@ -1361,10 +1385,21 @@
       '#'+ROOT_ID+' .cr-approvals{display:flex;justify-content:space-between;gap:2mm;margin-top:4mm;padding:3mm 1mm;border:1px solid #111;font-size:8pt;font-weight:700;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .cr-footer{margin-top:2mm;padding-top:1mm;border-top:.5pt solid #555;text-align:center;font-size:7pt;}',
       '#'+ROOT_ID+' .summary-page{direction:rtl;width:100%;}',
-      '#'+ROOT_ID+' .release-page{direction:rtl;width:100%;}',
-      '#'+ROOT_ID+' .release-table th,#'+ROOT_ID+' .release-table td{font-size:11pt;padding:3mm 2mm;border:1px solid #000;}',
-      '#'+ROOT_ID+' .release-table th{background:#e8edf2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .release-table tbody tr{break-inside:avoid;page-break-inside:avoid;height:12mm;}',
+      '#'+ROOT_ID+' .release-page{direction:rtl;width:100%;font-family:"Traditional Arabic",serif!important;color:#1A365D!important;}',
+      '#'+ROOT_ID+' .release-page *{font-family:"Traditional Arabic",serif!important;color:inherit;}',
+      '#'+ROOT_ID+' .release-header{width:18.6cm;max-width:100%;margin:0 auto 4mm;display:grid;grid-template-columns:6cm 6.8cm 5.8cm;direction:rtl;align-items:stretch;border-bottom:3pt solid #B7893A;padding:0 0 3mm;}',
+      '#'+ROOT_ID+' .release-header>div{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:1mm;min-width:0;font-size:12pt;font-weight:700;line-height:1.2;}',
+      '#'+ROOT_ID+' .release-header-center{font-size:16pt!important;font-weight:700;}',
+      '#'+ROOT_ID+' .release-header-center strong{font-size:19pt;line-height:1.15;}#'+ROOT_ID+' .release-header-center span{font-size:13pt;}',
+      '#'+ROOT_ID+' .release-table{width:18.6cm;max-width:100%;margin:0 auto;border-collapse:collapse;table-layout:fixed;direction:rtl;}',
+      '#'+ROOT_ID+' .release-table th,#'+ROOT_ID+' .release-table td{font-size:12pt;line-height:1.12;padding:2.1mm 1mm;border:.6pt solid #CBD5E1;text-align:center;vertical-align:middle;overflow-wrap:anywhere;}',
+      '#'+ROOT_ID+' .release-table th{background:#1A365D!important;color:#FFFFFF!important;font-size:12.5pt;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .release-table tbody tr:nth-child(even){background:#F4F7FA!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .release-table tbody tr:nth-child(odd){background:#FFFFFF!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .release-table tbody tr{break-inside:avoid;page-break-inside:avoid;min-height:10mm;}',
+      '#'+ROOT_ID+' .release-table .release-number{font-weight:700;color:#1A365D!important;}#'+ROOT_ID+' .release-table .release-subject{font-weight:700;}',
+      '#'+ROOT_ID+' .release-table thead{display:table-header-group;}',
+      '@media print{#'+ROOT_ID+' .release-page{break-before:auto;page-break-before:auto;}#'+ROOT_ID+' .release-table tr{break-inside:avoid;page-break-inside:avoid;}}',
       '#'+ROOT_ID+' .summary-range{text-align:center;font-size:9pt;font-weight:700;margin:1mm 0 2mm;}',
       '#'+ROOT_ID+' .summary-table{table-layout:fixed;width:100%;}',
       '#'+ROOT_ID+' .summary-table th,#'+ROOT_ID+' .summary-table td{border:1px solid #000;padding:.65mm .7mm;font-size:8.2pt;line-height:1.05;vertical-align:middle;}',
@@ -1481,7 +1516,7 @@
     return kind === 'matrix' || kind === 'hours' || kind === 'summary';
   }
   function pageMarginFor(kind) {
-    return kind === 'matrix' || kind === 'hours' ? '8mm' : kind === 'summary' ? '6mm' : '10mm';
+    return kind === 'matrix' || kind === 'hours' ? '8mm' : kind === 'release' ? '12mm' : kind === 'summary' ? '6mm' : '10mm';
   }
 
   function canPrintSignatureDates(dates) {
