@@ -1155,6 +1155,7 @@ const ConstraintValidator = {
             roster.filter(teacher =>
               teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade) &&
               !isCoreTeacherUnavailableOnDate(teacher, date) &&
+              !isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, date) &&
               !ConstraintValidator.isExcused(teacher, date) &&
               !ConstraintValidator.isSubjectConflict(teacher, committee) &&
               !ConstraintValidator.isGradingReleaseDay(teacher, date, map)
@@ -1378,6 +1379,7 @@ const ConstraintValidator = {
           t.subject && !String(t.subject).includes('يلزم تحديد التخصص') &&
           teacherCanMonitorExamStage(t, c.stageId || c.grade) &&
           !isCoreTeacherUnavailableOnDate(t, c.date) &&
+          !isTeacherAssignedToSpecialCommitteeOnDate(t.id, c.date) &&
           !this.isExcused(t, c.date) && !this.isSubjectConflict(t, c) &&
           !this.isGradingReleaseDay(t, c.date, releaseMap) &&
           !committees.some(other => other.uid !== c.uid && other.date === c.date &&
@@ -1405,7 +1407,8 @@ const ConstraintValidator = {
           if (!teacherCanMonitorExamStage(inv, c.stageId || c.grade)) {
             violations.push('بيانات أحد المراقبين غير موجودة في دليل المدرسة.');
           }
-          if (isCoreTeacherUnavailableOnDate(inv, c.date, c)) {
+          if (isCoreTeacherUnavailableOnDate(inv, c.date, c) ||
+              isTeacherAssignedToSpecialCommitteeOnDate(inv.id, c.date)) {
             violations.push('المعلم ' + inv.name + ' مخصص للثاني عشر أو مكلف فيه في اليوم نفسه.');
           }
         }
