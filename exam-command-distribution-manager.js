@@ -2139,6 +2139,8 @@
         nat:String(teacher.nat || '')
       })) : [],
       assignments: canOpen ? assignments.map(item => ({...item})) : [],
+      subjectLabels: canOpen && state.floorMonitorSubjectLabels && typeof state.floorMonitorSubjectLabels === 'object'
+        ? { ...state.floorMonitorSubjectLabels } : {},
       legacyAssignments,
       canOpen,
       editable: canOpen && !saving && !activeProposal()
@@ -2240,6 +2242,116 @@
     }
   }
 
+
+  function typedFloorMonitorId(date, periodId, subjectKey, name) {
+    const source = [date, periodId, subjectKey, String(name || '').normalize('NFKC').replace(/\\s+/g, ' ').trim()].join('|');
+    let hash = 2166136261;
+    for (let index = 0; index < source.length; index++) {
+      hash ^= source.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return 'manual-floor:typed-' + (hash >>> 0).toString(36);
+  }
+  async function saveManualFloorMonitorDay(date, rawEntries) {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
+      showToast('إدارة مراقبي الدور متاحة لمدير النظام العام فقط.', 'warning');
+      return false;
+    }
+    const keyDate = dayKey(date);
+    const context = getIndependentFloorMonitorContext();
+    if (!/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(keyDate) || !Array.isArray(rawEntries) ||
+        !rawEntries.length || rawEntries.length > 100) {
+      showToast('بيانات اليوم غير مكتملة؛ حدّث الشاشة ثم أعد المحاولة.', 'error');
+      return false;
+    }
+    const normalizedEntries = [];
+    const seenGroups = new Set();
+    for (const raw of rawEntries) {
+      const periodId = String(raw?.periodId || '').trim();
+      const subjectKey = floorSubjectKey(raw?.subjectKey || '');
+      const matchingExams = context.exams.filter(exam =>
+        exam.date === keyDate && exam.periodId === periodId && exam.subjectKey === subjectKey
+      );
+      if (!periodId || !subjectKey || !matchingExams.length) {
+        showToast('أحد المواد لم يعد موجوداً في جدول هذا اليوم؛ لم تُحفظ التغييرات.', 'error');
+        return false;
+      }
+      const groupKey = keyDate + '|' + periodId + '|' + subjectKey;
+      if (seenGroups.has(groupKey)) {
+        showToast('تكرر إدخال المادة نفسها في الفترة نفسها؛ لم تُحفظ التغييرات.', 'error');
+        return false;
+      }
+      seenGroups.add(groupKey);
+      const subjectLabel = String(raw?.subjectLabel || matchingExams[0].subject || '').trim().slice(0, 160);
+      if (!subjectLabel) {
+        showToast('اكتب اسم المادة قبل حفظ اليوم.', 'warning');
+        return false;
+      }
+      const rawNames = Array.isArray(raw?.names) ? raw.names : [];
+      if (rawNames.length > 30) {
+        showToast('الحد الأقصى 30 اسماً لكل مادة وفترة.', 'warning');
+        return false;
+      }
+      const names = [];
+      const seenNames = new Set();
+      for (const value of rawNames) {
+        const name = String(value || '').replace(/\\s+/g, ' ').trim();
+        if (!name) continue;
+        if (name.length > 160) {
+          showToast('أحد الأسماء أطول من الحد المسموح (160 حرفاً).', 'warning');
+          return false;
+        }
+        const normalizedName = name.normalize('NFKC').toLocaleLowerCase('ar');
+        if (seenNames.has(normalizedName)) continue;
+        seenNames.add(normalizedName);
+        names.push(name);
+      }
+      normalizedEntries.push({ periodId, subjectKey, subjectLabel, names });
+    }
+    const snapshot = captureDutyEditSnapshot();
+    const groupKeys = new Set(normalizedEntries.map(entry =>
+      keyDate + '|' + entry.periodId + '|' + entry.subjectKey
+    ));
+    const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const retained = existing.filter(item => !groupKeys.has(
+      dayKey(item.date) + '|' + String(item.periodId || '') + '|' + floorSubjectKey(item.subjectKey || '')
+    ));
+    const nextAssignments = [];
+    normalizedEntries.forEach(entry => entry.names.forEach(name => {
+      nextAssignments.push({
+        date:keyDate,
+        periodId:entry.periodId,
+        subjectKey:entry.subjectKey,
+        teacherId:typedFloorMonitorId(keyDate, entry.periodId, entry.subjectKey, name),
+        displayName:name,
+        manualOnly:true
+      });
+    }));
+    const labels = { ...(state.floorMonitorSubjectLabels || {}) };
+    normalizedEntries.forEach(entry => {
+      labels[keyDate + '|' + entry.periodId + '|' + entry.subjectKey] = entry.subjectLabel;
+    });
+    state.floorMonitorAssignments = [...retained, ...nextAssignments];
+    state.floorMonitorSubjectLabels = labels;
+    const count = normalizedEntries.reduce((sum, entry) => sum + entry.names.length, 0);
+    logAudit('حفظ مراقبي الدور يدوياً حسب اليوم', 'اليوم ' + keyDate +
+      '، عدد المواد/الفترات ' + normalizedEntries.length + '، عدد الأسماء ' + count + '.');
+    recomputeDerivedState();
+    saving = true;
+    try {
+      const saved = await persistDutyEditAtomically(snapshot);
+      if (saved) {
+        setStatus('تم حفظ أسماء مراقبي الدور لهذا اليوم في النسخة السحابية.', 'good');
+        showToast('تم حفظ مراقبي الدور يدوياً لهذا اليوم.', 'success');
+      }
+      return saved;
+    } finally {
+      saving = false;
+      renderGlobalFloorMonitorOrphans();
+      if (activeDate) renderDetails(activeDate);
+    }
+  }
+
   async function resolveLegacyFloorMonitorSelection(date, periodId, teacherId, subjectKey) {
     if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
       showToast('مراجعة السجلات القديمة متاحة لمدير النظام العام فقط.', 'warning');
@@ -2325,6 +2437,7 @@
     getContext:getIndependentFloorMonitorContext,
     getCandidates:getIndependentFloorMonitorCandidates,
     saveSelection:saveIndependentFloorMonitorSelection,
+    saveManualDay:saveManualFloorMonitorDay,
     resolveLegacySelection:resolveLegacyFloorMonitorSelection
   };
 
