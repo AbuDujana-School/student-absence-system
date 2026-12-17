@@ -851,7 +851,10 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
   }));
 
   expect(recoveryState.primary).toEqual(malformedLocalRecovery);
-  expect(recoveryState.quarantined).toEqual(malformedLocalRecovery);
+  expect(recoveryState.quarantined).toMatchObject({
+    cacheVersion: 2,
+    snapshots: [malformedLocalRecovery]
+  });
   expect(recoveryState.backup).toEqual(malformedLocalRecovery.payload);
   expect(recoveryState.revision).toBe(4);
   expect(recoveryState.stageLabels).toContain("تاسع");
@@ -9445,7 +9448,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v265'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v266'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
