@@ -11015,6 +11015,17 @@ test("paid Grade 12 distribution is applied last to lower core workloads with bo
 
 
 
+test("Grade 12 proposal validation uses the same full-schedule release map as approval", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const source = await page.evaluate(() =>
+    Array.from(document.scripts).map(script => script.textContent || "").join("\\n")
+  );
+  expect(source).toMatch(
+    /validateSchedule\\(\\s*proposedAllCommittees\\s*,\\s*grade12ReleasePlan\\.releaseMap\\s*\\|\\|\\s*releaseMap\\s*\\)/
+  );
+});
+
 test("Grade 12 paid duty atomically transfers a core committee to a lower-load teacher", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
