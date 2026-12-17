@@ -1940,9 +1940,11 @@
       const invalidatedPins = [];
       const assignedTeacherIds = new Set();
       const assignedDateIds = new Map();
-      const targetValues = teachers.map(teacher => hours.get(String(teacher.id)) || 0).sort((a,b) => a-b);
-      const q3Index = targetValues.length ? Math.max(0, Math.ceil(targetValues.length * 0.75) - 1) : 0;
-      const targetHours = targetValues[q3Index] || 0;
+      const targetValues = teachers.map(teacher => hours.get(String(teacher.id)) || 0);
+      const totalCoreHours = targetValues.reduce((sum, value) => sum + value, 0);
+      const totalPaidHours = paid.reduce((sum, committee) =>
+        sum + (Math.max(0, Number(committee.hours) || 0) * requiredRoles(committee).length), 0);
+      const targetHours = teachers.length ? (totalCoreHours + totalPaidHours) / teachers.length : 0;
       let candidateEvaluations = 0;
       const isPolicyEligible = (teacher, committee) => {
         candidateEvaluations++;
@@ -2049,6 +2051,77 @@
         return distance + overshoot * 0.35 +
           (days.get(String(teacher.id)) || 0) * 0.01;
       };
+      const totalSquaredDeviation = (overrides = new Map()) =>
+        teachers.reduce((sum, teacher) => {
+          const id = String(teacher.id);
+          const value = overrides.has(id) ? overrides.get(id) : (hours.get(id) || 0);
+          return sum + Math.pow(value - targetHours, 2);
+        }, 0);
+      const compensationTransfers = [];
+      const findCompensation = (recipient, paidCommittee) => {
+        const recipientId = String(recipient.id);
+        const paidHours = Math.max(0, Number(paidCommittee.hours) || 0);
+        const baseline = new Map([[recipientId, (hours.get(recipientId) || 0) + paidHours]]);
+        let best = null;
+        let bestCost = totalSquaredDeviation(baseline);
+        const recipientDate = normalizeExamDutyDate(paidCommittee.date);
+        for (const donor of teachers) {
+          const donorId = String(donor.id);
+          if (donorId === recipientId || (hours.get(donorId) || 0) <= (hours.get(recipientId) || 0)) continue;
+          const donorStats = stats.get(donorId);
+          const donorSlots = Array.isArray(donorStats?.slots) ? donorStats.slots : [];
+          if (donorSlots.length <= 1) continue;
+          for (const sourceSlot of donorSlots) {
+            const source = core.find(item => String(item.uid) === String(sourceSlot.uid));
+            if (!source || state.lockedCommittees?.[source.uid]) continue;
+            const sourceDate = normalizeExamDutyDate(source.date);
+            if (sourceDate === recipientDate || coreByDate.get(sourceDate)?.has(recipientId)) continue;
+            const role = source.inv1?.id === donorId ? 'inv1' :
+              source.inv2?.id === donorId ? 'inv2' : null;
+            if (!role) continue;
+            if (source.inv1?.id === recipientId || source.inv2?.id === recipientId) continue;
+            const other = source[role === 'inv1' ? 'inv2' : 'inv1'];
+            if (other?.id === recipientId) continue;
+            if (!teacherCanMonitorExamStage(recipient, source.stageId || source.grade) ||
+                ConstraintValidator.isExcused(recipient, source.date) ||
+                ConstraintValidator.isSubjectConflict(recipient, source) ||
+                ConstraintValidator.isGradingReleaseDay(recipient, source.date, releaseMap)) continue;
+            const requiredNationality = getRequiredMonitorNationality(source);
+            if (requiredNationality && (recipient.nat !== requiredNationality ||
+                recipient.nationalityNeedsReview === true)) continue;
+            const movedHours = Math.max(0, Number(source.hours) || 0);
+            const projected = new Map([
+              [donorId, (hours.get(donorId) || 0) - movedHours + paidHours],
+              [recipientId, (hours.get(recipientId) || 0) + movedHours]
+            ]);
+            const cost = totalSquaredDeviation(projected);
+            if (cost + 0.001 >= bestCost) continue;
+            bestCost = cost;
+            best = { source, role, donor, recipient, movedHours, paidHours, beforeCost: totalSquaredDeviation(), afterCost: cost };
+          }
+        }
+        return best;
+      };
+      const commitCompensation = transfer => {
+        if (!transfer) return;
+        const { source, role, donor, recipient, movedHours, paidHours } = transfer;
+        const donorId = String(donor.id), recipientId = String(recipient.id);
+        source[role] = { ...recipient };
+        hours.set(donorId, Math.max(0, (hours.get(donorId) || 0) - movedHours));
+        hours.set(recipientId, (hours.get(recipientId) || 0) + movedHours);
+        const date = normalizeExamDutyDate(source.date);
+        coreByDate.get(date)?.delete(donorId);
+        if (!coreByDate.has(date)) coreByDate.set(date, new Set());
+        coreByDate.get(date).add(recipientId);
+        const donorStats = stats.get(donorId), recipientStats = stats.get(recipientId);
+        if (donorStats && Array.isArray(donorStats.slots)) donorStats.slots = donorStats.slots.filter(slot => String(slot.uid) !== String(source.uid));
+        if (recipientStats && Array.isArray(recipientStats.slots)) recipientStats.slots.push(source);
+        compensationTransfers.push({
+          committeeUid: String(source.uid), role, fromTeacherId: donorId, fromTeacherName: donor.name,
+          toTeacherId: recipientId, toTeacherName: recipient.name, movedHours, paidHours,
+          beforeCost: transfer.beforeCost, afterCost: transfer.afterCost
+        });
+      };
       const choose = (committee, role, partner) => {
         const candidates = teachers.filter(teacher =>
           isEligible(teacher, committee, role, partner));
@@ -2057,15 +2130,23 @@
           candidates.some(teacher => ['عماني','وافد'].includes(teacher.nat) &&
             teacher.nat !== partner.nat && teacher.nationalityNeedsReview !== true);
         const balanceScore = teacher => scoreTeacher(teacher, committee) +
-          // Nationality mix strengthens a pair but never overrides a meaningful
-          // workload-balance improvement; it is only a small tie-break preference.
           (hasOpposite && teacher.nat === partner.nat ? 0.15 : 0);
-        candidates.sort((a,b) =>
-          balanceScore(a) - balanceScore(b) ||
-          (hours.get(String(a.id)) || 0) - (hours.get(String(b.id)) || 0) ||
-          String(a.name || '').localeCompare(String(b.name || ''), 'ar') ||
-          String(a.id).localeCompare(String(b.id)));
-        return candidates[0] || null;
+        const options = candidates.map(teacher => {
+          const transfer = findCompensation(teacher, committee);
+          const paidHours = Math.max(0, Number(committee.hours) || 0);
+          const directCost = totalSquaredDeviation(new Map([
+            [String(teacher.id), (hours.get(String(teacher.id)) || 0) + paidHours]
+          ]));
+          return { teacher, transfer, cost: transfer ? transfer.afterCost : directCost };
+        });
+        options.sort((a,b) =>
+          a.cost - b.cost || balanceScore(a.teacher) - balanceScore(b.teacher) ||
+          (hours.get(String(a.teacher.id)) || 0) - (hours.get(String(b.teacher.id)) || 0) ||
+          String(a.teacher.name || '').localeCompare(String(b.teacher.name || ''), 'ar') ||
+          String(a.teacher.id).localeCompare(String(b.teacher.id)));
+        const selected = options[0];
+        if (selected?.transfer) commitCompensation(selected.transfer);
+        return selected?.teacher || null;
       };
 
       for (const committee of processingOrder) {
@@ -2113,9 +2194,12 @@
         ok: missingSeats.length === 0,
         committees: paid.sort((a,b) => originalOrder.get(String(a.uid)) - originalOrder.get(String(b.uid))),
         diagnostics: {
-          method: 'Q3 paid-duty balancing / bounded greedy allocation',
+          method: 'overall-mean balancing with atomic Grade 12 swap-and-compensate',
           targetCoreHours: targetHours,
-          q3Index,
+          totalCoreHours,
+          totalPaidHours,
+          compensationTransfers,
+          compensationTransferCount: compensationTransfers.length,
           recipients,
           belowTargetRecipients,
           aboveTargetRecipients,
