@@ -644,7 +644,7 @@
       '<div class="edm-special-config"><div class="edm-special-stage-list">' + checkboxes + '</div>' +
       countSelect + '<button type="button" data-special-save-config' + (editable ? '' : ' disabled') +
       '>حفظ إعداد اللجنة</button></div>' +
-      '<p class="edm-special-note">يُسمح باختيار مراقب عماني أو وافد ومن أي تخصص أو نطاق صف. يُسند للمعلم تكليف واحد فقط في اليوم للجنة الخاصة، ولا يُكلف في اليوم نفسه بلجنة عادية أو مراقبة دور؛ وتُجمع مدد الاختبارات الفعلية دون فترات الاستراحة.</p>' +
+      '<p class="edm-special-note">يُسمح باختيار مراقب عماني أو وافد ومن أي تخصص أو نطاق صف. يجوز تكليف المعلم بأكثر من جلسة في اليوم نفسه إذا لم تتداخل أوقاتها؛ ويُمنع التداخل مع اللجان العادية ومراقبة الدور واللجان الخاصة الأخرى، مع احترام الإعفاءات المسجلة.</p>' +
       (current.enabled ? (rows.length
         ? '<div class="edm-special-events"><div class="edm-special-events-heading"><strong>أيام اللجنة حسب جدول الاختبارات</strong>' +
           '<button type="button" data-special-proposal' + (editable ? '' : ' disabled') +
