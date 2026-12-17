@@ -4923,7 +4923,7 @@ body.theme-light .cmd-live-block small { color: #334155 !important; }
 #exam-distribution-manager .edm-shared-group-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 #exam-distribution-manager .edm-shared-group-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #exam-distribution-manager .edm-shared-group-title span{color:var(--text-muted,#64748b);font-size:.82rem;font-weight:800}
-#exam-distribution-manager .edm-shared-group-title strong{color:var(--text,#172536);font-size:.9rem}
+#exam-distribution-manager .edm-shared-group-title strong{color:var(--text,#172536);font-size:.92rem;font-weight:950}#exam-distribution-manager .edm-shared-group-title small{padding:4px 8px;border-radius:999px;background:rgba(15,118,110,.1);color:#0F766E;font-size:.72rem;font-weight:900}
 #exam-distribution-manager .edm-shared-delete{min-height:36px;padding:7px 11px;border:1px solid rgba(185,28,28,.35);border-radius:10px;background:#FEF2F2;color:#991B1B;font-size:.82rem;font-weight:900;cursor:pointer}
 #exam-distribution-manager .edm-shared-delete:disabled{opacity:.45;cursor:not-allowed}
 #exam-distribution-manager .edm-shared-name-field{display:grid;grid-template-columns:130px minmax(0,1fr);align-items:center;gap:10px;color:var(--text,#172536);font-size:.88rem;font-weight:800}
