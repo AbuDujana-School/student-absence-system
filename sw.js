@@ -1,5 +1,5 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v259';
+const CACHE_NAME = 'abudujana-app-v260';
 const APP_SHELL = [
   './',
   './index.html',
@@ -28,7 +28,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-rules.js?v=20261216-correction-release-subject-scope-1',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261216-committee-overrides-1',
-  './exam-command-print-center.js?v=20261217-supervision-matrix-1',
+  './exam-command-print-center.js?v=20261217-print-center7-signature-matrix-approved-releases-4',
   './exam-command-allocation.js?v=20261216-independent-floor-2',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
