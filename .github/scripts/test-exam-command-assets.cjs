@@ -49,7 +49,7 @@ const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-
 const rulesScriptHref = './exam-command-rules.js?v=20261217-cross-day-exchange-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261216-committee-overrides-1';
-const allocationScriptHref = './exam-command-allocation.js?v=20261218-strict-replacement-guards-1';
+const allocationScriptHref = './exam-command-allocation.js?v=20261218-independent-pins-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-overrides-1';
@@ -58,7 +58,7 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261216-s
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261217-sync-recovery-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-shared-release-split-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-manual-seat-pin-isolation-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-touch-dedup-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
@@ -102,15 +102,41 @@ assert.equal(seatPolicySandbox.getRequiredMonitorNationality({ stageId: 'grade9'
 seatPolicySandbox.state.monitorCountByStageDate['grade9|2026/12/24'] = 2;
 assert.equal(seatPolicySandbox.getRequiredMonitorCount({ stageId: 'grade9', date: '2026/12/24' }), 2,
   'An explicit per-date two-monitor override must remain supported');
+assert.match(allocation, /allocationOptions\.ignoreManualPins === true \? null : state\.lockedCommittees/,
+  'Independent allocations must ignore prior manual pins without mutating the saved lock map');
+assert.match(html, /runDistribution\(false, \{ ignoreManualPins: true \}\)/,
+  'The explicit independent-distribution action must bypass prior pins only for its draft');
+assert.match(html, /lockSnapshot: JSON\.stringify\(state\.lockedCommittees \|\| \{\}\)/,
+  'An independent proposal must snapshot existing pins before approval');
+assert.match(html, /assignmentSnapshot: JSON\.stringify\(\(state\.assignments \|\| \[\]\)\.map/,
+  'An independent proposal must snapshot manual and external committee seat edits');
+assert.match(html, /String\(proposal\.assignmentSnapshot \|\| '\[\]'\) !== JSON\.stringify\(\(state\.assignments \|\| \[\]\)\.map/,
+  'An independent proposal must be cancelled if a committee seat is manually edited after preview');
+assert.match(html, /proposal\.independentDistribution === true &&[\s\S]*?String\(proposal\.lockSnapshot \|\| '\{\}'\) !== JSON\.stringify\(state\.lockedCommittees \|\| \{\}\)/,
+  'An independent proposal must be cancelled if a manual pin changes after preview');
+assert.match(html, /state\.lockedCommittees = proposal\.independentDistribution === true \? \{\} :/,
+  'Only approving an independent proposal may retire the old manual pins');
+assert.ok(html.includes('id="btn-independent-distribution"') &&
+  html.includes('إنشاء توزيع جديد مستقل') &&
+  html.includes('سيبقى التوزيع النشط كما هو حتى الاعتماد'),
+  'The independent distribution action must explain that prior allocations remain untouched');
 assert.match(allocation, /const committees = baseCommittees\.map\(c => \(\{ \.\.\.c, inv1: null, inv2: null \}\)\)/,
   'Every fresh allocation strategy must clear prior automatic invigilators before allocating again');
-assert.ok(html.includes('CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap, state.sharedMonitoringGroups || [])'),
+assert.ok(html.includes('CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap, state.sharedMonitoringGroups || [], allocationOptions)'),
   'The proposal must allocate from fresh schedule committees, current teacher roster and optional shared-monitor groups');
 assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') &&
   html.includes('sharedMonitoringGroups: (state.sharedMonitoringGroups || [])') &&
   html.includes('id="edm-shared-group-add"') &&
   html.includes('id="edm-shared-monitor-groups"'),
   'Shared monitoring groups must be persisted, fingerprinted and available in the manager UI');
+assert.match(distributionManager, /existingSeatPinId === String\(selectedId \|\| ''\)/,
+  'Selecting the same automatic teacher must still allow explicitly pinning that seat');
+assert.ok(distributionManager.includes('const previousLock = oldLocks[uid] || {}') &&
+  distributionManager.includes("const firstId = slot === 'inv1'") &&
+  distributionManager.includes("const secondId = slot === 'inv2'") &&
+  distributionManager.includes('previousLock.inv1Id') &&
+  distributionManager.includes('previousLock.inv2Id'),
+  'A manual seat edit must pin only the edited seat and preserve the opposite seat only when it was already pinned');
 assert.ok(distributionManager.includes('function renderSharedMonitoringGroups()') &&
   distributionManager.includes('data-edm-shared-teacher-id') &&
   distributionManager.includes('data-edm-shared-group-remove') &&
@@ -645,7 +671,7 @@ assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\
   'Every unpinned policy-required committee seat must remain available to the allocator');
 assert.doesNotMatch(allocation, /temporalFrozenDates|isTemporallyFrozen|frozenIds/,
   'Schedule-specific date freezing must not remain inside the allocation algorithm');
-assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups = \[\]\)/,
+assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups = \[\], allocationOptions = \{\}\)/,
   'The allocation engine must retain its strategy entry point');
 assert.match(html, /function runDistribution\(/,
   'The persistence and distribution orchestration must remain in the main app');

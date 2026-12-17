@@ -2,14 +2,14 @@
 // MODULE 6: Deterministic Multi-Strategy Allocation Engine
 // =========================================================================
 const AllocationEngine = {
-  runStrategy(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups = []) {
-    const iterator = this.runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups);
+  runStrategy(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups = [], allocationOptions = {}) {
+    const iterator = this.runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups, allocationOptions);
     let step;
     do { step = iterator.next(); } while (!step.done);
     return step.value;
   },
-  async runStrategyAsync(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups = []) {
-    const iterator = this.runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups);
+  async runStrategyAsync(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups = [], allocationOptions = {}) {
+    const iterator = this.runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups, allocationOptions);
     let step = iterator.next();
     while (!step.done) {
       // Let the browser paint status/progress and process input between bounded
@@ -19,7 +19,7 @@ const AllocationEngine = {
     }
     return step.value;
   },
-  *runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups = []) {
+  *runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups = [], allocationOptions = {}) {
     // A teacher ID is the identity key throughout allocation, reporting and
     // replacement eligibility. Collapse duplicate directory rows before computing
     // capacity or fairness so a repeated ID cannot inflate the roster denominator.
@@ -257,7 +257,7 @@ const AllocationEngine = {
     const invalidatedManualPins = [];
     const lockUsageByTeacherDate = new Map();
     for (const committee of committees) {
-      const lock = state.lockedCommittees[committee.uid];
+      const lock = allocationOptions.ignoreManualPins === true ? null : state.lockedCommittees?.[committee.uid];
       if (!lock) continue;
       if (getRequiredMonitorCount(committee) !== 2 && lock.inv2Id) {
         invalidatedManualPins.push({
@@ -907,7 +907,7 @@ const AllocationEngine = {
     // release, or retained-roster constraints.
     let nationalityRepairCount = 0;
     for (const c of committees) {
-      if (state.lockedCommittees?.[c.uid]) continue;
+      if (allocationOptions.ignoreManualPins !== true && state.lockedCommittees?.[c.uid]) continue;
       if (!c.inv1 || !c.inv2 || !hasKnownNationality(c.inv1) ||
           !hasKnownNationality(c.inv2) || c.inv1.nat !== c.inv2.nat) continue;
 
