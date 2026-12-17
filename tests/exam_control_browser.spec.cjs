@@ -12366,7 +12366,12 @@ test("special committee creates one daily duty from selected grade timetables, p
         .filter(item => item.specialCommittee).map(item => item.stageId))].sort(),
       operationalHours: Number(operational?.hours || 0),
       reportingHours: Number(reporting?.hours || 0),
-      helperBlocksSameDay: isTeacherAssignedToSpecialCommitteeOnDate("duty-swap-teacher-1", date)
+      helperBlocksOverlap: isTeacherAssignedToSpecialCommitteeOnDate("duty-swap-teacher-1", date, {
+        date, startMin: 690, endMin: 720
+      }),
+      helperAllowsNonOverlappingGap: !isTeacherAssignedToSpecialCommitteeOnDate("duty-swap-teacher-1", date, {
+        date, startMin: 750, endMin: 810
+      })
     };
   });
   expect(report.activeSpecialRows).toBe(1);
@@ -12380,7 +12385,8 @@ test("special committee creates one daily duty from selected grade timetables, p
   expect(report.matrixGrades).toEqual(["grade10", "grade9"]);
   expect(report.operationalHours).toBe(0);
   expect(report.reportingHours).toBe(3);
-  expect(report.helperBlocksSameDay).toBe(true);
+  expect(report.helperBlocksOverlap).toBe(true);
+  expect(report.helperAllowsNonOverlappingGap).toBe(true);
 });
 
 test("special committee controls allow only the general administrator to edit its one-or-two monitor configuration", async ({ page }) => {
