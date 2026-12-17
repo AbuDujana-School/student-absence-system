@@ -101,51 +101,54 @@
     });
     const events = [];
     [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([date, intervals]) => {
-      // One manual/proposed assignment per selected exam day. Separate exam
-      // blocks remain as segments in the same daily committee record.
-      const merged = [];
+      // Build connected overlap sessions, not one assignment for the whole day.
+      // A monitor may work another session on the same date when the time ranges
+      // are disjoint; chained overlaps remain one continuous duty session.
+      const sessions = [];
       intervals.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
       intervals.forEach(interval => {
-        const last = merged[merged.length - 1];
-        if (!last || interval.startMin > last.endMin) {
-          merged.push({ startMin: interval.startMin, endMin: interval.endMin });
+        const last = sessions[sessions.length - 1];
+        if (!last || interval.startMin >= last.endMin) {
+          sessions.push({ startMin: interval.startMin, endMin: interval.endMin, intervals: [interval] });
         } else {
           last.endMin = Math.max(last.endMin, interval.endMin);
+          last.intervals.push(interval);
         }
       });
-      const stageIdsForEvent = [...new Set(intervals.map(item => item.stageId))].sort(
-        (a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b)
-      );
-      const labels = stageIdsForEvent.map(id =>
-        String((state.examStages || []).find(stage => stage.id === id)?.label || id)
-      );
-      const subjects = [...new Set(intervals.flatMap(item => [...item.subjects]))]
-        .sort((a, b) => a.localeCompare(b, 'ar'));
-      const examIds = [...new Set(intervals.flatMap(item => [...item.examIds]))];
-      const segments = merged.map(item => ({
-        startMin: item.startMin, endMin: item.endMin,
-        start: minuteClock(item.startMin), end: minuteClock(item.endMin)
-      }));
-      const actualMinutes = segments.reduce((sum, segment) =>
-        sum + segment.endMin - segment.startMin, 0);
-      if (!actualMinutes) return;
-      const startMin = segments[0].startMin;
-      const endMin = segments[segments.length - 1].endMin;
-      events.push({
-        uid: 'special_' + date.replaceAll('/', '') + '_' + selectedStageKey,
-        date,
-        day: intervals.find(item => item.day)?.day ||
-          (typeof scheduleDateDay === 'function' ? scheduleDateDay(date) : ''),
-        startMin, endMin,
-        start: minuteClock(startMin), end: minuteClock(endMin),
-        actualMinutes,
-        hours: actualMinutes / 60,
-        segments,
-        periodId: 'special-day',
-        stageIds: stageIdsForEvent,
-        stageLabels: labels,
-        subject: subjects.join(' / ') || 'اختبارات الصفوف المحددة',
-        examIds
+      sessions.forEach(session => {
+        const sessionIntervals = session.intervals;
+        const stageIdsForEvent = [...new Set(sessionIntervals.map(item => item.stageId))].sort(
+          (a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b)
+        );
+        const labels = stageIdsForEvent.map(id =>
+          String((state.examStages || []).find(stage => stage.id === id)?.label || id)
+        );
+        const subjects = [...new Set(sessionIntervals.flatMap(item => [...item.subjects]))]
+          .sort((a, b) => a.localeCompare(b, 'ar'));
+        const examIds = [...new Set(sessionIntervals.flatMap(item => [...item.examIds]))];
+        const segments = [{
+          startMin: session.startMin, endMin: session.endMin,
+          start: minuteClock(session.startMin), end: minuteClock(session.endMin)
+        }];
+        const actualMinutes = session.endMin - session.startMin;
+        if (!actualMinutes) return;
+        events.push({
+          uid: 'special_' + date.replaceAll('/', '') + '_' + selectedStageKey + '_' +
+            session.startMin + '_' + session.endMin,
+          date,
+          day: sessionIntervals.find(item => item.day)?.day ||
+            (typeof scheduleDateDay === 'function' ? scheduleDateDay(date) : ''),
+          startMin: session.startMin, endMin: session.endMin,
+          start: minuteClock(session.startMin), end: minuteClock(session.endMin),
+          actualMinutes,
+          hours: actualMinutes / 60,
+          segments,
+          periodId: 'special-session',
+          stageIds: stageIdsForEvent,
+          stageLabels: labels,
+          subject: subjects.join(' / ') || 'اختبارات الصفوف المحددة',
+          examIds
+        });
       });
     });
     return events.sort((a, b) => a.date.localeCompare(b.date) ||
@@ -336,9 +339,17 @@
       });
       teacherDutyDateIndexCache = { refs, index };
     }
-    // One special committee appointment reserves the monitor for the entire
-    // date, even when the selected timetable has several separated exam blocks.
-    return teacherDutyDateIndexCache.index.has(id + '|' + normalizedDate);
+    if (!teacherDutyDateIndexCache.index.has(id + '|' + normalizedDate)) return false;
+    // Callers that only ask whether a teacher has any special duty retain the
+    // conservative day-level answer. Allocation callers may supply an interval
+    // and then only overlapping sessions reserve that teacher.
+    if (!candidateDuty) return true;
+    const candidate = { ...candidateDuty, date: normalizedDate };
+    return activeRecords().some(record =>
+      dayKey(record.date) === normalizedDate &&
+      (record.inv1Id === id || record.inv2Id === id) &&
+      dutyIntervalsOverlap(candidate, record)
+    );
   }
 
   function notify(message, tone) {
