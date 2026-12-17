@@ -12325,6 +12325,22 @@ test("special committee creates one daily duty from selected grade timetables, p
   await expect(panel.locator(".edm-special-event").first()).toContainText("08:00 – 09:30، 11:00 – 12:30");
   await expect(panel.locator(".edm-special-event").first()).toContainText("3 ساعة فعلية");
 
+  // A regular Grade 12 duty later on the next day must not block the
+  // special committee's morning slot; resolve the saved assignment UID
+  // against the official timetable instead of treating it as all-day.
+  await page.evaluate(() => {
+    state.examSchedule.push({
+      id: "regular-grade12-gap-duty", stageId: "grade12", grade: "ثاني عشر",
+      date: "2026/12/21", day: "الاثنين", periodId: "2",
+      start: "11:00", end: "12:30", startMin: 660, endMin: 750,
+      hours: 1.5, subject: "اختبار آخر", subjKeys: ["اختبار آخر"]
+    });
+    state.assignments = [
+      ...(Array.isArray(state.assignments) ? state.assignments : []),
+      { uid: "regular-grade12-gap-duty_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null }
+    ];
+  });
+
   const dayOne = panel.locator(".edm-special-event").filter({ hasText: "2026/12/20" });
   await dayOne.locator('[data-special-slot="inv1"]').selectOption("duty-swap-teacher-1");
   await panel.locator('.edm-special-event').filter({ hasText: "2026/12/20" })
@@ -12334,6 +12350,13 @@ test("special committee creates one daily duty from selected grade timetables, p
     const daily = saved?.assignments?.find(item => item.date === "2026/12/20");
     return [daily?.inv1Id || "", daily?.inv2Id || ""].join("|");
   }, { timeout: 15000 }).toBe("duty-swap-teacher-1|duty-swap-teacher-2");
+
+  const dayTwo = panel.locator(".edm-special-event").filter({ hasText: "2026/12/21" });
+  await dayTwo.locator('[data-special-slot="inv1"]').selectOption("duty-swap-teacher-1");
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state").at(-1)?.payload?.specialCommittee;
+    return saved?.assignments?.find(item => item.date === "2026/12/21")?.inv1Id || "";
+  }, { timeout: 15000 }).toBe("duty-swap-teacher-1");
 
   await panel.locator("[data-special-proposal]").click();
   await expect(panel.locator("[data-special-proposal-save]")).toBeEnabled();
