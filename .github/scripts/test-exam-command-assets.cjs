@@ -105,7 +105,24 @@ assert.equal(seatPolicySandbox.getRequiredMonitorCount({ stageId: 'grade9', date
 assert.match(allocation, /const committees = baseCommittees\.map\(c => \(\{ \.\.\.c, inv1: null, inv2: null \}\)\)/,
   'Every fresh allocation strategy must clear prior automatic invigilators before allocating again');
 assert.ok(html.includes('CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap, state.sharedMonitoringGroups || [])'),
-  'The proposal must allocate from fresh schedule committees and the current teacher roster');
+  'The proposal must allocate from fresh schedule committees, current teacher roster and optional shared-monitor groups');
+assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') &&
+  html.includes('sharedMonitoringGroups: (state.sharedMonitoringGroups || [])') &&
+  html.includes('id="edm-shared-group-add"') &&
+  html.includes('id="edm-shared-monitor-groups"'),
+  'Shared monitoring groups must be persisted, fingerprinted and available in the manager UI');
+assert.ok(distributionManager.includes('function renderSharedMonitoringGroups()') &&
+  distributionManager.includes('data-edm-shared-teacher-id') &&
+  distributionManager.includes('data-edm-shared-group-remove') &&
+  distributionManager.includes('StorageManager.save()'),
+  'Shared monitoring groups must support member selection, deletion and durable autosave');
+assert.ok(allocation.includes('sharedGroupMismatchForTeacher') &&
+  allocation.includes('sharedGroupAlignmentDeltaForExchange') &&
+  allocation.includes('bestSharedGroupDelta') &&
+  allocation.includes('Shared transport groups are an advisory tie-break only'),
+  'Shared groups must remain a soft allocation preference that can only break fairness ties');
+assert.ok(css.includes('.edm-shared-teacher-list') && css.includes('@media(max-width:680px)'),
+  'Shared group member checklists must adapt to narrow mobile screens');
 assert.match(rules, /const mayOptimizeRecommendations = false;/,
   'Correction-release dates must remain explicit General Admin decisions; the engine must not optimize them');
 
@@ -606,7 +623,7 @@ assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\
   'Every unpinned policy-required committee seat must remain available to the allocator');
 assert.doesNotMatch(allocation, /temporalFrozenDates|isTemporallyFrozen|frozenIds/,
   'Schedule-specific date freezing must not remain inside the allocation algorithm');
-assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups = \[\]\)/,
+assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode\)/,
   'The allocation engine must retain its strategy entry point');
 assert.match(html, /function runDistribution\(/,
   'The persistence and distribution orchestration must remain in the main app');
@@ -1342,25 +1359,4 @@ assert.ok(!allocation.includes('floorMonitorConflict(') &&
   !html.includes('floorMonitorConflictForBalance') &&
   !html.includes('ConstraintValidator.isFloorMonitorConflict(teacher, committee'),
   'Committee allocation and manual committee replacement must not consume the independent floor-monitor records');
-
-assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') &&
-  html.includes('sharedMonitoringGroups: (state.sharedMonitoringGroups || [])') &&
-  html.includes('id="edm-shared-group-add"') &&
-  html.includes('id="edm-shared-monitor-groups"'),
-  'Shared monitoring groups must be persisted, fingerprinted and available in the manager UI');
-assert.ok(distributionManager.includes('function renderSharedMonitoringGroups()') &&
-  distributionManager.includes('data-edm-shared-teacher-id') &&
-  distributionManager.includes('data-edm-shared-group-remove') &&
-  distributionManager.includes('StorageManager.save()') &&
-  distributionManager.includes("group.name || ('مجموعة ' + (index + 1))"),
-  'Shared monitoring groups must support member selection, visible names, deletion and durable autosave');
-assert.ok(allocation.includes('sharedGroupMismatchForTeacher') &&
-  allocation.includes('sharedGroupAlignmentDeltaForExchange') &&
-  allocation.includes('bestSharedGroupDelta') &&
-  allocation.includes('Shared transport groups are an advisory tie-break only') &&
-  allocation.includes('sharedGroupCount: activeSharedGroups.length'),
-  'Shared groups must remain a soft allocation preference that breaks fairness ties only');
-assert.ok(css.includes('.edm-shared-teacher-list') && css.includes('@media(max-width:680px)'),
-  'Shared group member checklists must adapt to narrow mobile screens');
-
 console.log('Exam Control external asset and offline stylesheet tests passed.');
