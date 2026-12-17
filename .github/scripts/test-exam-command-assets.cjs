@@ -60,7 +60,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261217-sync-recovery-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-shared-release-split-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-daily-whatsapp-2';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-daily-whatsapp-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -668,7 +668,7 @@ assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML cl
 
 assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v266['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v152['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v153['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1138,6 +1138,17 @@ assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = ne
   whatsappModelSource.includes('state.standbyPlan') &&
   whatsappModelSource.includes('reservePlan.teachers'),
   'Floor-monitor print reports must remain isolated from reserve data; WhatsApp may include only explicitly selected reserve teachers');
+
+assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2026/12/30'])") &&
+  officialPrintCenter.includes("lines.push('*مراقبو يوم غد*')") &&
+  officialPrintCenter.includes("lines.push('*' + model.day + ' ' + displayDate(model.date) + '*')") &&
+  officialPrintCenter.includes("period.names.join('\\\\n')") &&
+  officialPrintCenter.includes("lines.push('────────────────────')") &&
+  !officialPrintCenter.includes('official-whatsapp-message') &&
+  !officialPrintCenter.includes('data-wa-copy') &&
+  officialPrintCenter.includes('مشاركة عبر واتساب'),
+  'Daily WhatsApp must use the full weekday date span, bold separate date/period headings, one-name-per-line formatting, a period divider, and no visible message preview or copy box');
+
 
 
 const printDate1 = '2026/12/20';
