@@ -854,13 +854,15 @@ assert.ok(officialPrintCenter.includes("var frame = document.createElement('ifra
   officialPrintCenter.includes("size:A4 "),
   'Official PDFs must print from an isolated A4 document so legacy control-room cards and print-area content cannot leak into the output');
 assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
-  officialPrintCenter.includes("frame.srcdoc = '<!doctype html>") &&
+  officialPrintCenter.includes("frame.srcdoc = source") &&
+  officialPrintCenter.includes("document.body.appendChild(dialog)") &&
+  officialPrintCenter.indexOf("document.body.appendChild(dialog)") < officialPrintCenter.indexOf("frame.srcdoc = source") &&
   officialPrintCenter.includes("height:100dvh") &&
   officialPrintCenter.includes("env(safe-area-inset-top)") &&
   officialPrintCenter.includes("@media screen and (max-width:700px)") &&
-  officialPrintCenter.includes("zoom:calc(100vw / ") &&
+  officialPrintCenter.includes("renderedRoot.style.transform = 'scale('") &&
   officialPrintCenter.includes("overscroll-behavior:contain"),
-  'The official preview must remain visible and scrollable on laptop and mobile screens, scale A4 to phone width, and respect mobile safe areas');
+  'The official preview must mount before loading, remain visible and scrollable on laptop and mobile screens, scale A4 to phone width, and respect mobile safe areas');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
   officialPrintCenter.includes("'كشف توزيع المراقبين ومراقبي الدور'") &&

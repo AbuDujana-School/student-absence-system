@@ -2879,6 +2879,9 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   // Each teacher page must contain the entire examination period.
   // Friday 25 and Saturday 26 December are omitted from this report.
   await page.locator("[data-official-preview-kind=matrix]").click();
+  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
+  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة");
+  await expect(page.locator("[data-preview-print]")).toBeEnabled();
   const fullRangePreview = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]').locator("#official-exam-print-root");
   await expect(fullRangePreview.locator(".om-page")).toHaveCount(6);
   const firstDateSheet = fullRangePreview.locator(".om-page").first();
@@ -2979,6 +2982,29 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
     if (frame && frame.contentWindow) frame.contentWindow.dispatchEvent(new Event("afterprint"));
   });
   await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
+});
+
+test("official print preview opens and fits a mobile viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await page.locator("[data-official-preview-kind=timetable]").click();
+  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
+  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة");
+  await expect(page.locator("[data-preview-print]")).toBeEnabled();
+  const frame = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
+  await expect(frame.locator("#official-exam-print-root .op-page").first()).toBeVisible();
+  const geometry = await frame.locator("#official-exam-print-root").evaluate(element => ({
+    transform: getComputedStyle(element).transform,
+    width: element.getBoundingClientRect().width
+  }));
+  expect(geometry.transform).not.toBe("none");
+  expect(geometry.width).toBeLessThanOrEqual(390);
+  await page.locator("[data-preview-close]").click();
+  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
 });
 
 test("legacy general reports are absent while separate Grade 12 print action and official outputs remain available", async ({ page }) => {
