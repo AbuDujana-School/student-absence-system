@@ -1189,6 +1189,17 @@
         <div id="edm-pre-distribution-settings"></div>
       </section>
 
+      <section class="edm-policy-box edm-shared-groups" aria-label="المعلمون المشتركون في أيام وفترات المراقبة">
+        <div class="edm-shared-groups-heading">
+          <div>
+            <h3>المعلمون المشتركون في أيام وفترات المراقبة</h3>
+            <p class="edm-policy-hint">أنشئ مجموعات للمعلمين الذين يتنقلون معاً. يحاول التوزيع تقريب أيامهم وفتراتهم دون إلزام، ولا يشترط وضعهم في اللجنة نفسها. لا تتجاوز هذه المراعاة أهلية المعلم أو التثبيت أو قواعد العدالة.</p>
+          </div>
+          <button id="edm-shared-group-add" type="button">＋ إضافة مجموعة</button>
+        </div>
+        <div id="edm-shared-monitor-groups"></div>
+      </section>
+
       <section class="edm-policy-box edm-grade12-policy" aria-label="المراقبة المشتركة لجميع صفوف المدرسة">
         <div><strong>دليل المراقبين الموحد — الصفوف 9–12</strong>
           <p id="edm-shared-roster-note">جميع المعلمين المسجلين في دليل المدرسة مؤهلون للمراقبة في جميع الصفوف. لا تُنشأ أسماء جديدة ولا تُعزل قائمة معلمي الصف الثاني عشر عن بقية المدرسة.</p>
@@ -1287,6 +1298,7 @@
       monitorNationalityByStageDate: {},
       floorMonitorAssignments: [],
       grade12DedicatedTeacherIds: [],
+      sharedMonitoringGroups: [],
       coreReleaseMap: {},
       coreGradingReleaseSchedule: [],
       coreGradingReleasePlanOk: true,
@@ -1339,6 +1351,7 @@
           gradingReleasePolicy: state.gradingReleasePolicy,
           gradingReleaseDecisions: state.gradingReleaseDecisions,
           grade12DedicatedTeacherIds: state.grade12DedicatedTeacherIds,
+          sharedMonitoringGroups: state.sharedMonitoringGroups,
           isDemoMode: state.isDemoMode,
           distributionDirty: state.distributionDirty,
           distributionVersion: state.distributionVersion,
@@ -1497,6 +1510,30 @@
               });
             })());
         if (!validFloorMonitorAssignments) return false;
+        const validSharedMonitoringGroups = parsed.sharedMonitoringGroups == null ||
+          (Array.isArray(parsed.sharedMonitoringGroups) && parsed.sharedMonitoringGroups.length <= 50 &&
+            (() => {
+              const groupIds = new Set();
+              const memberIds = new Set();
+              return parsed.sharedMonitoringGroups.every(group => {
+                if (!group || typeof group !== 'object' || Array.isArray(group) ||
+                    typeof group.id !== 'string' || !/^[A-Za-z0-9_-]{4,80}$/.test(group.id) ||
+                    groupIds.has(group.id) ||
+                    typeof group.name !== 'string' || !group.name.trim() || group.name.trim().length > 80 ||
+                    (group.enabled !== undefined && typeof group.enabled !== 'boolean') ||
+                    !Array.isArray(group.teacherIds) || group.teacherIds.length > 100) return false;
+                groupIds.add(group.id);
+                const localIds = new Set();
+                for (const rawId of group.teacherIds) {
+                  if (typeof rawId !== 'string' || !rawId.trim() || rawId.length > 256 ||
+                      localIds.has(rawId) || memberIds.has(rawId)) return false;
+                  localIds.add(rawId);
+                  memberIds.add(rawId);
+                }
+                return true;
+              });
+            })());
+        if (!validSharedMonitoringGroups) return false;
         const validMonitorCountByStageDate = parsed.monitorCountByStageDate == null ||
           (typeof parsed.monitorCountByStageDate === 'object' && !Array.isArray(parsed.monitorCountByStageDate) &&
             Object.keys(parsed.monitorCountByStageDate).length <= 2500 &&
@@ -1729,6 +1766,14 @@
         };
         state.grade12DedicatedTeacherIds = Array.isArray(parsed.grade12DedicatedTeacherIds)
           ? [...new Set(parsed.grade12DedicatedTeacherIds.filter(id => typeof id === 'string' && id.trim()).map(String))]
+          : [];
+        state.sharedMonitoringGroups = Array.isArray(parsed.sharedMonitoringGroups)
+          ? parsed.sharedMonitoringGroups.map(group => ({
+              id: String(group.id),
+              name: String(group.name).trim().slice(0, 80),
+              enabled: group.enabled !== false,
+              teacherIds: [...new Set(group.teacherIds.map(String))]
+            }))
           : [];
         state.pendingDistributionProposal = null;
         if (typeof parsed.isDemoMode === 'boolean') state.isDemoMode = parsed.isDemoMode;
@@ -2258,6 +2303,10 @@
         releasePolicy: state.gradingReleasePolicy || {},
         gradingReleaseDecisions: state.gradingReleaseDecisions || {},
         grade12DedicatedTeacherIds: (state.grade12DedicatedTeacherIds || []).map(String).sort(),
+        sharedMonitoringGroups: (state.sharedMonitoringGroups || []).map(group => ({
+          id:String(group.id),name:String(group.name || ''),enabled:group.enabled !== false,
+          teacherIds:[...(group.teacherIds || [])].map(String).sort()
+        })),
         grade12Assignments: (Array.isArray(state.assignments) ? state.assignments : [])
           .filter(isGrade12CommitteeRecord)
           .map(item => ({ uid:item.uid, inv1Id:item.inv1?.id || null, inv2Id:item.inv2?.id || null, date:item.date })),
@@ -2392,7 +2441,7 @@
         return { ok: false, reason: msg, releasePlan };
       }
       const releaseMap = releasePlan.releaseMap;
-      const allocationResult = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap);
+      const allocationResult = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap, state.sharedMonitoringGroups || []);
       if (!allocationResult.ok) {
         if (!silent) showToast(allocationResult.error, 'error');
         return { ok: false, reason: allocationResult.error };
