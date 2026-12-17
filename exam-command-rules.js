@@ -1338,8 +1338,10 @@ const ConstraintValidator = {
         violations.push('يجب أن يكون المراقب الوحيد ' + requiredNationality + ' وفق إعداد المرحلة والتاريخ: ' + c.committeeLabel + ' يوم ' + c.date);
       }
       if (requiredMonitorCount === 2 && !c.inv2) {
-        missingSecondSeats.push({ uid: c.uid, committeeLabel: c.committeeLabel, subject: c.subject, date: c.date });
-        warnings.push(`اللجنة تحتاج المراقب الثاني حسب إعداد ${c.date}: ${c.committeeLabel} (${c.subject})`);
+        missingSecondSeats.push({ uid: c.uid, committeeLabel: c.committeeLabel, stageId: c.stageId || '', grade: c.grade || '', committeeNum: c.committeeNum, subject: c.subject || 'المادة غير محددة', day: c.day || '', date: c.date || '' });
+        const vacancyStage = c.grade || c.stageId || 'مرحلة غير محددة';
+        const vacancyDay = c.day || 'اليوم غير محدد';
+        warnings.push(`مقعد المراقب الثاني ناقص — ${vacancyStage} — ${c.committeeLabel} — المادة: ${c.subject || 'غير محددة'} — اليوم: ${vacancyDay} — التاريخ: ${c.date || 'غير محدد'}`);
       } else if (requiredMonitorCount === 1 && c.inv2) {
         violations.push(`يوجد مراقب ثانٍ غير مطلوب وفق إعداد المقعد الواحد: ${c.committeeLabel} يوم ${c.date}`);
       }

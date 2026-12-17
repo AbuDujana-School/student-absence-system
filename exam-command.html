@@ -2444,7 +2444,7 @@
       );
       if (!validation.ok || validation.hasVacancies) {
         const msg = validation.violations.slice(0, 4).join('؛ ') ||
-          (validation.missingSecondSeats || []).slice(0, 4).map(item => 'مقعد ثانٍ ناقص في ' + item.committeeLabel).join('؛ ') ||
+          (validation.missingSecondSeats || []).slice(0, 4).map(item => 'مقعد المراقب الثاني ناقص — ' + (item.grade || item.stageId || 'مرحلة غير محددة') + ' — ' + (item.committeeLabel || ('لجنة ' + item.committeeNum)) + ' — المادة: ' + (item.subject || 'غير محددة') + ' — اليوم: ' + (item.day || 'غير محدد') + ' — التاريخ: ' + (item.date || 'غير محدد')).join('؛ ') ||
           'فشل التحقق المستقل من توزيع جميع الصفوف.';
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg, validation };
