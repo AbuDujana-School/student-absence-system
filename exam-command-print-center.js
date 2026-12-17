@@ -1736,11 +1736,11 @@
       lines.push('*مراقبو ' + period.label + '*');
       lines.push('*(يبدأ الاختبار الساعة ' + period.startLabel + ')*');
       lines.push(period.names.length
-        ? period.names.join('\\n')
+        ? period.names.join('\n')
         : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
       if (period.reserveNames && period.reserveNames.length) {
         lines.push('الاحتياط:');
-        lines.push(period.reserveNames.join('\\n'));
+        lines.push(period.reserveNames.join('\n'));
       }
     });
     return lines.join('\n');
