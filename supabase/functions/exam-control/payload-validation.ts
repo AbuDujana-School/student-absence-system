@@ -87,8 +87,10 @@ function validSpecialCommittee(value: unknown): boolean {
         typeof rawItem.startMin !== "number" || !Number.isSafeInteger(rawItem.startMin) ||
         typeof rawItem.endMin !== "number" || !Number.isSafeInteger(rawItem.endMin) ||
         rawItem.startMin < 0 || rawItem.endMin > 1440 || rawItem.endMin <= rawItem.startMin ||
+        rawItem.startMin !== clockMinutes(rawItem.start) || rawItem.endMin !== clockMinutes(rawItem.end) ||
         typeof rawItem.hours !== "number" || !Number.isFinite(rawItem.hours) ||
         rawItem.hours <= 0 || rawItem.hours > 12 ||
+        Math.abs(rawItem.hours - ((rawItem.endMin - rawItem.startMin) / 60)) >= 0.0001 ||
         typeof rawItem.periodId !== "string" || rawItem.periodId.length > 64 ||
         !Array.isArray(rawItem.stageIds) || rawItem.stageIds.length < 1 ||
         rawItem.stageIds.length > 4 ||
