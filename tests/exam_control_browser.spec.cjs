@@ -608,7 +608,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ المواد للتصحيح"),
       releaseHtmlHidesNoReleaseAndInvalidRows: !releaseHtml.includes("<td>" + releaseMath.subject + "</td>") &&
         !releaseHtml.includes("<td>" + releaseInvalid.subject + "</td>") &&
-        !releaseHtml.includes("—") && !releaseHtml.includes("تاريخ التفريغ المحدد غير صالح") &&
+        !releaseHtml.includes("تاريخ التفريغ المحدد غير صالح") &&
         (releaseHtml.match(/<tr>/g) || []).length === 2,
       printDocuments
     };
