@@ -12273,3 +12273,130 @@ test("Grade 11 and Grade 12 section settings inherit an explicitly selected exam
     { uid: "g12-inherited-period_c22", periodId: "2" }
   ]);
 });
+
+
+test("special committee creates one daily duty from selected grade timetables, pins monitors, proposes vacancies and reports net hours", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+    { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [1], sortOrder: 10, tone: "grade10" }
+  ];
+  payload.examSchedule = [
+    { id: "special-g9-morning", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+      periodId: "1", start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5,
+      subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+    { id: "special-g10-morning", stageId: "grade10", grade: "عاشر", day: "الأحد", date: "2026/12/20",
+      periodId: "1", start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5,
+      subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+    { id: "special-g9-afternoon", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+      periodId: "2", start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5,
+      subject: "التربية الإسلامية", subjKeys: ["التربية الإسلامية"] },
+    { id: "special-g10-afternoon", stageId: "grade10", grade: "عاشر", day: "الأحد", date: "2026/12/20",
+      periodId: "2", start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5,
+      subject: "التربية الإسلامية", subjKeys: ["التربية الإسلامية"] },
+    { id: "special-g9-next-day-morning", stageId: "grade9", grade: "تاسع", day: "الاثنين", date: "2026/12/21",
+      periodId: "1", start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5,
+      subject: "العلوم", subjKeys: ["العلوم"] },
+    { id: "special-g10-next-day-morning", stageId: "grade10", grade: "عاشر", day: "الاثنين", date: "2026/12/21",
+      periodId: "1", start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5,
+      subject: "العلوم", subjKeys: ["العلوم"] }
+  ];
+  payload.monitorCountByStageDate = {};
+  payload.monitorNationalityByStageDate = {};
+  payload.g11Selection = {};
+  payload.g11CommitteeSubjects = {};
+  payload.assignments = [];
+  payload.distributionDirty = false;
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  const panel = page.locator("#edm-special-committee-panel");
+  await expect(panel).toBeVisible();
+
+  await panel.locator('[data-special-stage="grade9"]').check();
+  await panel.locator('[data-special-stage="grade10"]').check();
+  await panel.locator("[data-special-count]").selectOption("2");
+  await panel.locator("[data-special-save-config]").click();
+  await expect(panel.locator(".edm-special-event")).toHaveCount(2);
+  await expect(panel.locator(".edm-special-event").first()).toContainText("2026/12/20");
+  await expect(panel.locator(".edm-special-event").first()).toContainText("تاسع + عاشر");
+  await expect(panel.locator(".edm-special-event").first()).toContainText("08:00 – 09:30، 11:00 – 12:30");
+  await expect(panel.locator(".edm-special-event").first()).toContainText("3 ساعة فعلية");
+
+  const dayOne = panel.locator(".edm-special-event").filter({ hasText: "2026/12/20" });
+  await dayOne.locator('[data-special-slot="inv1"]').selectOption("duty-swap-teacher-1");
+  await panel.locator('.edm-special-event').filter({ hasText: "2026/12/20" })
+    .locator('[data-special-slot="inv2"]').selectOption("duty-swap-teacher-2");
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state").at(-1)?.payload?.specialCommittee;
+    const daily = saved?.assignments?.find(item => item.date === "2026/12/20");
+    return [daily?.inv1Id || "", daily?.inv2Id || ""].join("|");
+  }, { timeout: 15000 }).toBe("duty-swap-teacher-1|duty-swap-teacher-2");
+
+  await panel.locator("[data-special-proposal]").click();
+  await expect(panel.locator("[data-special-proposal-save]")).toBeEnabled();
+  await panel.locator("[data-special-proposal-save]").click();
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state").at(-1)?.payload?.specialCommittee;
+    return saved?.assignments?.filter(item => item.inv1Id && item.inv2Id).length || 0;
+  }, { timeout: 15000 }).toBe(2);
+
+  const report = await page.evaluate(() => {
+    const date = "2026/12/20";
+    const saved = state.specialCommittee.assignments.find(item => item.date === date);
+    const signature = ExamOfficialPrintCenter.signatureHtml(date);
+    const hours = ExamOfficialPrintCenter.hoursModel("core", [date]);
+    const matrix = ExamOfficialPrintCenter.matrixModel([date]);
+    const firstTeacher = "id:duty-swap-teacher-1|" + date;
+    const duty = matrix.duties.get(firstTeacher);
+    const operational = state.teacherStats.find(item => item.id === "duty-swap-teacher-1");
+    const reporting = (state.specialCommitteeTeacherStats || []).find(item => item.id === "duty-swap-teacher-1");
+    return {
+      activeSpecialRows: ExamSpecialCommittee.getPrintRecords({ date }).length,
+      specialDays: state.specialCommittee.assignments.filter(item => item.date === date).length,
+      duration: saved?.actualMinutes,
+      hours: saved?.hours,
+      intervals: saved?.segments?.length,
+      signatureContainsSpecial: signature.includes("اللجنة الخاصة"),
+      signatureContainsMonitor: signature.includes("معلم تبديل 1"),
+      hoursMinutes: hours.duties.get(firstTeacher)?.coreMinutes || 0,
+      matrixGrades: [...new Set((duty?.assignments || [])
+        .filter(item => item.specialCommittee).map(item => item.stageId))].sort(),
+      operationalHours: Number(operational?.hours || 0),
+      reportingHours: Number(reporting?.hours || 0),
+      helperBlocksSameDay: isTeacherAssignedToSpecialCommitteeOnDate("duty-swap-teacher-1", date)
+    };
+  });
+  expect(report.activeSpecialRows).toBe(1);
+  expect(report.specialDays).toBe(1);
+  expect(report.duration).toBe(180);
+  expect(report.hours).toBe(3);
+  expect(report.intervals).toBe(2);
+  expect(report.signatureContainsSpecial).toBe(true);
+  expect(report.signatureContainsMonitor).toBe(true);
+  expect(report.hoursMinutes).toBe(180);
+  expect(report.matrixGrades).toEqual(["grade10", "grade9"]);
+  expect(report.operationalHours).toBe(0);
+  expect(report.reportingHours).toBe(3);
+  expect(report.helperBlocksSameDay).toBe(true);
+});
+
+test("special committee controls allow only the general administrator to edit its one-or-two monitor configuration", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const calls = await openExam(page, {
+    role: "teacher",
+    canManage: true,
+    payload,
+    url: APP_URL + "?mode=admin"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const panel = page.locator("#edm-special-committee-panel");
+  await expect(panel).toBeVisible();
+  await expect(panel.locator("[data-special-count]")).toBeDisabled();
+  await expect(panel.locator('[data-special-stage="grade9"]')).toBeDisabled();
+  await expect(panel.locator("[data-special-save-config]")).toBeDisabled();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
