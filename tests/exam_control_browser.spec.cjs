@@ -384,6 +384,8 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator('[data-official-print-kind="signature"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="signature"]').locator("xpath=../..")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
+  await expect(page.locator("#official-whatsapp-title")).toHaveText("رسائل واتساب اليومية للمراقبين");
+  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(3);
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
   await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
@@ -500,6 +502,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hoursGrade12 = ExamOfficialPrintCenter.hoursModel("grade12");
     const hoursCombined = ExamOfficialPrintCenter.hoursModel("combined");
     const hours = ExamOfficialPrintCenter.hoursHtml();
+    const whatsappDays = ExamOfficialPrintCenter.whatsappDailyModel();
+    const whatsappMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
     const summaryModel = ExamOfficialPrintCenter.summaryModel();
     const summary = ExamOfficialPrintCenter.summaryHtml();
     const initialReleaseRows = ExamOfficialPrintCenter.releaseModel();
@@ -534,6 +538,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const uniformMathSubjects = ExamOfficialPrintCenter.timetableModel()
       .filter(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject)).map(row => row.subject);
     return {
+      whatsappDates: whatsappDays.map(item => item.date),
+      whatsappMessage,
+      whatsappFirstPeriodOrder: whatsappMessage.indexOf("الفترة الأولى") < whatsappMessage.indexOf("الفترة الثانية"),
+      whatsappUsesOfficialFirstTime: whatsappMessage.includes("08:00 صباحًا"),
+      whatsappUsesOfficialSecondTime: whatsappMessage.includes("11:00 صباحًا"),
+      whatsappIncludesFloorMonitorAtEnd: whatsappMessage.indexOf("معلم مراقب دور فعلي") > whatsappMessage.indexOf("معلم اختبار ثانٍ"),
+      whatsappNamesAreUnnumbered: !/^\\s*\\d+[.)]/m.test(whatsappMessage),
       subjects: timetableModel.map(row => row.subject),
       uniformMathSubjects,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
@@ -692,6 +703,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   }
   expect(Object.keys(result.printDocuments).sort()).toEqual(["comprehensive", "hours", "matrix", "release", "signature", "summary", "timetable"]);
 
+  expect(result.whatsappDates).toEqual(["2026/12/20", "2026/12/27", "2026/12/29"]);
+  expect(result.whatsappFirstPeriodOrder).toBe(true);
+  expect(result.whatsappUsesOfficialFirstTime).toBe(true);
+  expect(result.whatsappUsesOfficialSecondTime).toBe(true);
+  expect(result.whatsappIncludesFloorMonitorAtEnd).toBe(true);
+  expect(result.whatsappNamesAreUnnumbered).toBe(true);
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
   expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
