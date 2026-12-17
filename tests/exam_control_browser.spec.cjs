@@ -3201,6 +3201,15 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
   expect(geometry.width).toBeLessThanOrEqual(390);
   await page.locator("[data-preview-close]").click();
   await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
+
+  // Exercise the real touch event path independently of Playwright click synthesis.
+  const touchPreview = page.locator("[data-official-preview-kind=timetable]");
+  await touchPreview.dispatchEvent("pointerup", { pointerType: "touch", pointerId: 7, isPrimary: true, button: 0 });
+  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
+  // A browser-generated click after pointerup must not open a duplicate preview.
+  await touchPreview.dispatchEvent("click");
+  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(1);
+  await page.locator("[data-preview-close]").click();
 });
 
 test("legacy general reports are absent while separate Grade 12 print action and official outputs remain available", async ({ page }) => {
@@ -9540,8 +9549,8 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v270'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v155'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v271'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v156'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
