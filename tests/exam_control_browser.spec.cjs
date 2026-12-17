@@ -11010,11 +11010,11 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
   expect(preview.coreCount).toBe(2);
   expect(preview.paidCount).toBe(1);
   expect(preview.diagnostics?.recipients).toHaveLength(1);
-  // The Grade 12 priority is the highest actual core-hours teacher;
-  // this fixture allocates one 2-hour core committee before the paid duty.
-  expect(preview.diagnostics.recipients[0].coreHours).toBe(2);
+  // The pre-04:00 Q3 balancing policy assigns the paid duty to a teacher
+  // with no core hours here, bringing the projected total up to the Q3 target.
+  expect(preview.diagnostics.recipients[0].coreHours).toBe(0);
   expect(preview.diagnostics.recipients[0].paidHours).toBe(2);
-  expect(preview.diagnostics.recipients[0].projectedHours).toBe(4);
+  expect(preview.diagnostics.recipients[0].projectedHours).toBe(2);
   expect(preview.untouched).toBe(true);
   expect(preview.version).toBe(0);
 
