@@ -129,6 +129,8 @@ assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') 
   html.includes('id="edm-shared-group-add"') &&
   html.includes('id="edm-shared-monitor-groups"'),
   'Shared monitoring groups must be persisted, fingerprinted and available in the manager UI');
+assert.match(distributionManager, /existingSeatPinId === String\(selectedId \|\| ''\)/,
+  'Selecting the same automatic teacher must still allow explicitly pinning that seat');
 assert.ok(distributionManager.includes('const previousLock = oldLocks[uid] || {}') &&
   distributionManager.includes("const firstId = slot === 'inv1'") &&
   distributionManager.includes("const secondId = slot === 'inv2'") &&
