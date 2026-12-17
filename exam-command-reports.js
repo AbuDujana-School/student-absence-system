@@ -59,7 +59,7 @@ function buildGradePrintSection(gradeName, gradeLabel, committees, isFirst, spec
 
   return `
     <div class="${isFirst ? '' : 'print-break'}">
-      ${buildOfficialHeaderHtml(`كشف مراقبة اختبارات ${gradeLabel}`, `عدد اللجان: ${rows.length} لجنة`)}
+      ${buildOfficialHeaderHtml(`كشف مراقبة اختبارات ${gradeLabel}`, `عدد اللجان: ${rows.length + (specialRows.length ? 1 : 0)} لجنة`)}
       <table class="w-full text-[11px] text-right mb-4">
         <thead>
           <tr>
