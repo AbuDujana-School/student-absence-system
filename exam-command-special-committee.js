@@ -279,7 +279,10 @@
     item.stageIds = event.stageIds.slice();
     item[slot + 'Id'] = teacher ? String(teacher.id) : '';
     item[slot + 'Manual'] = !!teacher;
-    if (!teacher && slot === 'inv1') item.inv2Id = '';
+    if (!teacher && slot === 'inv1') {
+      item.inv2Id = '';
+      item.inv2Manual = false;
+    }
     if (index >= 0) next.assignments[index] = item;
     else next.assignments.push(item);
     saveState(next, teacher ? 'تم حفظ التكليف اليدوي للجنة الخاصة.' : 'تم إخلاء مقعد المراقبة في اللجنة الخاصة.');
@@ -292,12 +295,31 @@
     const events = activeRecords();
     if (!events.length) return notify('لا توجد اختبارات فعلية للصفوف المحددة في الجدول الحالي.', 'warning');
     const teachers = directory();
+    // Reporting stats already include saved special duties. Remove them here
+    // before adding the current proposal so each hour is counted only once.
+    const savedSpecialHours = new Map();
+    events.forEach(event => {
+      const saved = current.assignments.find(item => String(item.uid) === event.uid);
+      [saved?.inv1Id, current.monitorCount === 2 ? saved?.inv2Id : ''].filter(Boolean).forEach(id => {
+        savedSpecialHours.set(String(id), (savedSpecialHours.get(String(id)) || 0) + event.hours);
+      });
+    });
     const stats = new Map((Array.isArray(state.teacherStats) ? state.teacherStats : [])
-      .map(item => [String(item.id), item]));
+      .map(item => [String(item.id), {
+        ...item,
+        hours: Math.max(0, (Number(item.hours) || 0) - (savedSpecialHours.get(String(item.id)) || 0))
+      }]));
     const plannedHours = new Map();
     const plannedCount = new Map();
-    const working = clone(current.assignments);
+    const activeUids = new Set(events.map(event => event.uid));
+    const working = clone(current.assignments.filter(item => activeUids.has(String(item.uid || ''))));
     const byUid = new Map(working.map(item => [String(item.uid || ''), item]));
+    const issues = [];
+    const plannedRecords = () => events.map(event => {
+      const record = byUid.get(event.uid) || {};
+      return { ...event, inv1Id: String(record.inv1Id || ''),
+        inv2Id: current.monitorCount === 2 ? String(record.inv2Id || '') : '' };
+    });
     let vacancies = 0;
 
     events.forEach(event => {
@@ -321,33 +343,31 @@
         const idKey = slot + 'Id';
         const manualKey = slot + 'Manual';
         const existing = teacherById(saved[idKey]);
-        if (saved[manualKey] === true && existing) {
+        if (existing && saved[manualKey] === true) {
+          const issue = validationIssue(existing, event, slot, plannedRecords());
+          if (issue) {
+            issues.push({ uid: event.uid, slot, message: issue });
+            vacancies++;
+            continue;
+          }
           plannedHours.set(String(existing.id), (plannedHours.get(String(existing.id)) || 0) + event.hours);
           plannedCount.set(String(existing.id), (plannedCount.get(String(existing.id)) || 0) + 1);
           continue;
         }
-        if (existing && !hasRegularDutyConflict(String(existing.id), event) &&
-            !hasSpecialDutyConflict(String(existing.id), event, events.map(row => {
-              const value = byUid.get(row.uid) || {};
-              return { ...row, inv1Id: value.inv1Id || '', inv2Id: value.inv2Id || '' };
-            }))) {
+        if (existing && !validationIssue(existing, event, slot, plannedRecords())) {
           plannedHours.set(String(existing.id), (plannedHours.get(String(existing.id)) || 0) + event.hours);
           plannedCount.set(String(existing.id), (plannedCount.get(String(existing.id)) || 0) + 1);
           continue;
         }
         if (saved[manualKey] === true && !existing) {
+          issues.push({ uid: event.uid, slot, message: 'المعلم اليدوي لم يعد موجوداً في دليل المدرسة.' });
           vacancies++;
           continue;
         }
         saved[idKey] = '';
         saved[manualKey] = false;
         const candidates = teachers.filter(teacher =>
-          !hasExcuse(teacher, event.date) &&
-          !hasRegularDutyConflict(String(teacher.id), event) &&
-          !hasSpecialDutyConflict(String(teacher.id), event, events.map(row => {
-            const value = byUid.get(row.uid) || {};
-            return { ...row, inv1Id: value.inv1Id || '', inv2Id: value.inv2Id || '' };
-          })) &&
+          !validationIssue(teacher, event, slot, plannedRecords()) &&
           String(saved.inv1Id || '') !== String(teacher.id) &&
           String(saved.inv2Id || '') !== String(teacher.id)
         ).sort((a, b) => {
@@ -371,12 +391,14 @@
         plannedCount.set(chosenId, (plannedCount.get(chosenId) || 0) + 1);
       }
     });
-    proposal = { assignments: working, vacancies, eventCount: events.length };
+    proposal = { assignments: working, vacancies, issues, eventCount: events.length };
     render();
-    notify(vacancies
-      ? 'أُعد مقترح اللجنة الخاصة مع ' + vacancies + ' مقعد يحتاج إلى استكمال يدوي.'
-      : 'اكتمل مقترح اللجنة الخاصة. راجعه ثم اعتمده مستقلاً عن توزيع اللجان العادية.',
-      vacancies ? 'warning' : 'success');
+    notify(issues.length
+      ? 'توجد تكليفات يدوية أصبحت متعارضة وتحتاج إلى مراجعة قبل الاعتماد.'
+      : vacancies
+        ? 'أُعد مقترح اللجنة الخاصة مع ' + vacancies + ' مقعد يحتاج إلى استكمال يدوي.'
+        : 'اكتمل مقترح اللجنة الخاصة. راجعه ثم اعتمده مستقلاً عن توزيع اللجان العادية.',
+      (vacancies || issues.length) ? 'warning' : 'success');
   }
 
   function commitProposal() {
@@ -474,7 +496,9 @@
     const proposalHtml = proposal
       ? '<div class="edm-special-proposal"><strong>مقترح جاهز للمراجعة</strong><span>' +
         proposal.eventCount + ' موعداً • ' + proposal.vacancies + ' مقعد شاغر</span>' +
-        '<button type="button" data-special-proposal-save' + (editable ? '' : ' disabled') +
+        (proposal.issues?.length ? '<ul class="edm-special-issues">' + proposal.issues.map(issue =>
+          '<li>' + esc(issue.message) + '</li>').join('') + '</ul>' : '') +
+        '<button type="button" data-special-proposal-save' + (editable && !proposal.issues?.length ? '' : ' disabled') +
         '>اعتماد تكليفات اللجنة الخاصة</button><button type="button" data-special-proposal-cancel>إلغاء المعاينة</button></div>'
       : '';
     panel.innerHTML =
