@@ -1,5 +1,5 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v276';
+const CACHE_NAME = 'abudujana-app-v277';
 const APP_SHELL = [
   './',
   './index.html',
@@ -40,7 +40,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261217-shared-release-split-1',
   './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2',
-  './exam-command-special-committee.js?v=20261217-special-committee-2'
+  './exam-command-special-committee.js?v=20261217-special-committee-3'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v159';
 function fetchWithTimeout(request, timeoutMs = 7000) {
