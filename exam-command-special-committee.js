@@ -239,7 +239,8 @@
   function hasRegularDutyConflict(teacherId, event) {
     return (Array.isArray(state.assignments) ? state.assignments : []).some(record =>
       dayKey(record?.date) === event.date &&
-      [record.inv1, record.inv2].some(person => String(person?.id || '') === teacherId) &&
+      [record?.inv1Id, record?.inv2Id, record?.inv1?.id, record?.inv2?.id]
+        .some(personId => String(personId || '') === teacherId) &&
       dutyIntervalsOverlap(event, record)
     );
   }
