@@ -442,7 +442,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5, periodId: "2",
         subject: "المهارات الحياتية", subjKeys: ["المهارات الحياتية"] },
       { id: "official-g12-sunday-27", stageId: "grade12", grade: "ثاني عشر", day: "الأحد", date: "2026/12/27",
-        start: "09:30", end: "08:00", startMin: 570, endMin: 480, hours: 1.5, periodId: "1",
+        start: "09:30", end: "11:00", startMin: 570, endMin: 660, hours: 1.5, periodId: "1",
         subject: "اللغة الإنجليزية", subjKeys: ["اللغة الإنجليزية"] },
       { id: "official-g12-tuesday-29", stageId: "grade12", grade: "ثاني عشر", day: "الثلاثاء", date: "2026/12/29",
         start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5, periodId: "1",
