@@ -1633,7 +1633,8 @@
       setStatus('تعذر العثور على اللجنة في الجدول الحالي.', 'bad');
       return;
     }
-    if (!externalRecord && (committee[slot]?.id || '') === selectedId) return;
+    const existingSeatPinId = String(state.lockedCommittees?.[uid]?.[slot === 'inv1' ? 'inv1Id' : 'inv2Id'] || '');
+    if (!externalRecord && (committee[slot]?.id || '') === selectedId && existingSeatPinId === String(selectedId || '')) return;
     const selected = externalRecord || (selectedId ? roster().find(item => item.id === selectedId) : null);
     if (slot === 'inv2' && getRequiredMonitorCount(committee) === 1 && (selectedId || externalRecord)) {
       setStatus('هذه اللجنة مضبوطة على مراقب واحد؛ لا يمكن إضافة مراقب ثانٍ.', 'bad');
