@@ -11190,7 +11190,7 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     teacherCount: (state.teachers.omani || []).length + (state.teachers.expat || []).length
   }));
   await englishCard.locator("[data-fm-names]").fill("مراقب دور خارجي من خارج الدليل");
-  await page.locator('[data-fm-save-day="2026/12/20"]').click();
+  await page.locator("#floor-monitor-manager-content .fm-day-card [data-fm-save-day]").click();
   await expect.poll(() => calls.some(call => call.action === "save_state" &&
     call.payload?.floorMonitorAssignments?.some(item =>
       item.displayName === "مراقب دور خارجي من خارج الدليل" && item.manualOnly === true
