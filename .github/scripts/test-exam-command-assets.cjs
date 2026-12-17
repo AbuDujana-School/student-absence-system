@@ -43,13 +43,13 @@ inlineExamScripts.forEach((match, index) => {
 assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
   'Exam Control must define the Grade 12 print route only once');
 
-const stylesheetHref = './exam-command.css?v=20261217-vacancy-navigation-1';
+const stylesheetHref = './exam-command.css?v=20261217-shared-monitor-days-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261216-correction-release-subject-scope-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261216-committee-overrides-1';
-const allocationScriptHref = './exam-command-allocation.js?v=20261216-independent-floor-2';
+const allocationScriptHref = './exam-command-allocation.js?v=20261217-shared-monitor-days-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-overrides-1';
@@ -58,7 +58,7 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261216-s
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261216-committee-overrides-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-vacancy-navigation-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-shared-monitor-days-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-supervision-matrix-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
@@ -104,8 +104,26 @@ assert.equal(seatPolicySandbox.getRequiredMonitorCount({ stageId: 'grade9', date
   'An explicit per-date two-monitor override must remain supported');
 assert.match(allocation, /const committees = baseCommittees\.map\(c => \(\{ \.\.\.c, inv1: null, inv2: null \}\)\)/,
   'Every fresh allocation strategy must clear prior automatic invigilators before allocating again');
-assert.ok(html.includes('CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap)'),
+assert.ok(html.includes('CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap, state.sharedMonitoringGroups || [])'),
   'The proposal must allocate from fresh schedule committees and the current teacher roster');
+assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') &&
+  html.includes('sharedMonitoringGroups: (state.sharedMonitoringGroups || [])') &&
+  html.includes('id="edm-shared-group-add"') &&
+  html.includes('id="edm-shared-monitor-groups"'),
+  'Shared monitoring groups must be persisted, fingerprinted and available in the manager UI');
+assert.ok(distributionManager.includes('function renderSharedMonitoringGroups()') &&
+  distributionManager.includes('data-edm-shared-teacher-id') &&
+  distributionManager.includes('data-edm-shared-group-remove') &&
+  distributionManager.includes('StorageManager.save()'),
+  'Shared monitoring groups must support member selection, deletion and durable autosave');
+assert.ok(allocation.includes('sharedGroupMismatchForTeacher') &&
+  allocation.includes('sharedGroupAlignmentCost') &&
+  allocation.includes('bestSharedGroupDelta') &&
+  allocation.includes('Shared transport groups are an advisory tie-break only'),
+  'Shared groups must remain a soft allocation preference that breaks fairness ties only');
+assert.ok(css.includes('.edm-shared-teacher-list') && css.includes('@media(max-width:680px)'),
+  'Shared group member checklists must adapt to narrow mobile screens');
+
 assert.match(rules, /const mayOptimizeRecommendations = false;/,
   'Correction-release dates must remain explicit General Admin decisions; the engine must not optimize them');
 
