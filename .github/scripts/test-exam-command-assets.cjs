@@ -1142,7 +1142,7 @@ assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = ne
 assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2026/12/30'])") &&
   officialPrintCenter.includes("lines.push('*مراقبو يوم غد*')") &&
   officialPrintCenter.includes("lines.push('*' + model.day + ' ' + displayDate(model.date) + '*')") &&
-  officialPrintCenter.includes("period.names.join('\\n')") &&
+  officialPrintCenter.includes("period.names.join('\n')") &&
   officialPrintCenter.includes("lines.push('────────────────────')") &&
   !officialPrintCenter.includes('official-whatsapp-message') &&
   !officialPrintCenter.includes('data-wa-copy') &&
