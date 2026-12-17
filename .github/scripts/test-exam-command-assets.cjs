@@ -1149,10 +1149,11 @@ assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2
   officialPrintCenter.includes("'*' + model.day + ' ' + displayDate(model.date) + '*'") &&
   officialPrintCenter.includes("period.names.join('\\n')") &&
   officialPrintCenter.includes("lines.push('────────────────────')") &&
-  !officialPrintCenter.includes('official-whatsapp-message') &&
-  !officialPrintCenter.includes('data-wa-copy') &&
-  officialPrintCenter.includes('مشاركة عبر واتساب'),
-  'Daily WhatsApp must show the full official date span and a formatted share message without a preview or copy box');
+  officialPrintCenter.includes('official-whatsapp-message') &&
+  officialPrintCenter.includes('data-wa-copy') &&
+  officialPrintCenter.includes('نسخ الرسالة') &&
+  officialPrintCenter.includes('فتح واتساب'),
+  'Daily WhatsApp must show the official date span, a live message preview, copy action and share action');
 
 
 const printDate1 = '2026/12/20';
