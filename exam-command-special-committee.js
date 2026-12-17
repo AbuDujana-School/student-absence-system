@@ -123,10 +123,11 @@
       a.startMin - b.startMin || a.endMin - b.endMin);
   }
 
-  function activeRecords() {
+  function activeRecords(sourceAssignments) {
     const current = config();
     if (!current.enabled) return [];
-    const saved = new Map(current.assignments.map(item => [String(item.uid || ''), item]));
+    const source = Array.isArray(sourceAssignments) ? sourceAssignments : current.assignments;
+    const saved = new Map(source.map(item => [String(item.uid || ''), item]));
     return buildEvents(current.stageIds).map(event => {
       const item = saved.get(event.uid) || {};
       return {
@@ -148,14 +149,12 @@
   }
 
   function hasRegularDutyConflict(teacherId, event) {
-    return (Array.isArray(state.assignments) ? state.assignments : []).some(record => {
-      if (dayKey(record?.date) !== event.date) return false;
-      const assigned = [record.inv1, record.inv2].some(person => String(person?.id || '') === teacherId);
-      if (!assigned) return false;
-      const start = Number.isFinite(Number(record.startMin)) ? Number(record.startMin) : clockMinutes(record.start);
-      const end = Number.isFinite(Number(record.endMin)) ? Number(record.endMin) : clockMinutes(record.end);
-      return Number.isFinite(start) && Number.isFinite(end) && start < event.endMin && event.startMin < end;
-    });
+    // Preserve the school's one-monitor-duty-per-day rule across both systems.
+    // Only nationality, subject and grade-scope restrictions are exempted here.
+    return (Array.isArray(state.assignments) ? state.assignments : []).some(record =>
+      dayKey(record?.date) === event.date &&
+      [record.inv1, record.inv2].some(person => String(person?.id || '') === teacherId)
+    );
   }
 
   function hasExcuse(teacher, date) {
@@ -164,7 +163,9 @@
   }
 
   function hasSpecialDutyConflict(teacherId, event, records) {
-    return records.some(record => record.uid !== event.uid && overlaps(record, event) &&
+    // Distinct special-committee sessions on the same date are separate duties;
+    // one teacher may be assigned only once that day, just like ordinary committees.
+    return records.some(record => record.uid !== event.uid && dayKey(record.date) === event.date &&
       (record.inv1Id === teacherId || record.inv2Id === teacherId));
   }
 
@@ -424,7 +425,7 @@
       (editable ? '' : ' disabled') + '><option value="1"' + (current.monitorCount === 1 ? ' selected' : '') +
       '>مراقب واحد</option><option value="2"' + (current.monitorCount === 2 ? ' selected' : '') +
       '>مراقبان</option></select></label>';
-    const events = current.enabled ? activeRecords() : [];
+    const events = current.enabled ? activeRecords(proposal?.assignments) : [];
     const rows = events.map(event => {
       const slot = (name, label) => {
         const activeId = event[name + 'Id'];
