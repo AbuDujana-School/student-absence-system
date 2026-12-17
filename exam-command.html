@@ -4908,19 +4908,12 @@
       let rollbackConfirmed = false;
 
       if (examCloudConflict) {
-        const localRestored = writeExamLocalCache(restoredPayload, examCloudRevision);
-        const backup = {
-          cacheVersion: 1,
-          baseRevision: examCloudRevision,
-          savedAt: new Date().toISOString(),
-          payload: restoredPayload
-        };
-        examCloudLocalBackup = backup;
-        preserveExamLocalBackup(backup);
+        // flushExamCloudSave already quarantined the newest attempted payload,
+        // including the monitor edit that the server refused. Keep that recovery
+        // copy intact; writing the rolled-back in-memory snapshot here would
+        // replace the useful local recovery with an older state and reuse a stale
+        // revision on the next page load.
         document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
-        if (!localRestored) {
-          setExamCloudStatus('تعذر حفظ نسخة الاسترداد بعد تعارض النسخة السحابية.', 'bad');
-        }
       } else if (StorageManager.save()) {
         const rollbackResult = await flushExamCloudSave();
         rollbackConfirmed = rollbackResult?.ok === true && !examCloudPendingPayload && !examCloudConflict;
