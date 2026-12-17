@@ -3207,13 +3207,24 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
   // correction-release is intentionally empty here), so they are covered by their
   // dedicated report tests rather than being forced to open without valid source data.
   const touchPreview = page.locator("[data-official-preview-kind=timetable]");
+  await page.evaluate(() => {
+    const prototype = HTMLDialogElement.prototype;
+    const nativeShowModal = prototype.showModal;
+    window.__examPrintShowModalCount = 0;
+    prototype.showModal = function () {
+      window.__examPrintShowModalCount += 1;
+      return nativeShowModal.call(this);
+    };
+  });
   await touchPreview.dispatchEvent("pointerup", { pointerType: "touch", pointerId: 7, isPrimary: true, button: 0 });
   const previewDialog = page.locator("#official-print-preview-dialog");
   await expect(previewDialog).toBeVisible();
   expect(await previewDialog.evaluate(element => element.matches(":modal"))).toBe(true);
-  // A browser-generated click after pointerup must not open a duplicate preview.
+  // A browser-generated click after pointerup must be fully suppressed before
+  // the delegated section listener; checking only one DOM node misses double execution.
   await touchPreview.dispatchEvent("click");
   await expect(previewDialog).toHaveCount(1);
+  expect(await page.evaluate(() => window.__examPrintShowModalCount)).toBe(1);
   await page.locator("[data-preview-close]").click();
   await expect(previewDialog).toHaveCount(0);
 });
@@ -9555,8 +9566,8 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v273'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v158'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v274'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v159'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
