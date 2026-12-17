@@ -2424,9 +2424,30 @@
         }
         var target=event.target.closest('[data-official-preview-kind],[data-official-print-kind]');
         if (!target) return;
-        var kind=target.getAttribute('data-official-preview-kind')||target.getAttribute('data-official-print-kind');
-        if (target.hasAttribute('data-official-preview-kind')) previewOfficial(kind);
-        else printOfficial(kind);
+        // A touch/pen pointerup may already have executed this action. Consume
+        // its synthetic click here, but keep normal desktop clicks on the
+        // section's own delegated path instead of swallowing them at window.
+        var pointerAge = target.__examPrintPointerAt
+          ? Date.now() - target.__examPrintPointerAt : Infinity;
+        if (pointerAge < 900) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        var isPreview = target.hasAttribute('data-official-preview-kind');
+        var kind = target.getAttribute(isPreview ? 'data-official-preview-kind' : 'data-official-print-kind');
+        root.__examPrintCenterLastAction = { kind:kind, action:isPreview ? 'preview' : 'print', started:true, at:Date.now() };
+        try {
+          var succeeded = isPreview ? previewOfficial(kind) : printOfficial(kind);
+          root.__examPrintCenterLastAction.succeeded = !!succeeded;
+          root.__examPrintCenterLastAction.dialogOpened = !!document.getElementById('official-print-preview-dialog');
+          if (!succeeded && !root.__examPrintCenterLastAction.dialogOpened) {
+            root.__examPrintCenterLastAction.reason = 'action-returned-false';
+          }
+        } catch (error) {
+          root.__examPrintCenterLastAction.error = String(error && error.message || error);
+          notify('تعذر تنفيذ أمر المعاينة أو الطباعة: ' + String(error && error.message || error), 'error');
+        }
       });
     }
     var viewerActions = document.querySelector('#exam-viewer-root .exam-viewer-header .flex.flex-wrap.items-center.gap-2');
@@ -2537,6 +2558,14 @@
       }
     },true);
     root.addEventListener('click',function(event) {
+      // Let official preview/print buttons reach the print-center's own
+      // delegated handler. The window capture route is retained for the
+      // auxiliary WhatsApp and Grade 12 actions, while touch/pen preview
+      // remains handled by pointerup for embedded Android browsers.
+      var clickTarget = event.target && event.target.nodeType === 1
+        ? event.target : (event.target && event.target.parentElement);
+      if (clickTarget && clickTarget.closest &&
+          clickTarget.closest('[data-official-preview-kind],[data-official-print-kind]')) return;
       dispatchPrintCenterAction(event,false);
     },true);
     // Use delegated handling because the viewer header is re-rendered after cloud hydration.
