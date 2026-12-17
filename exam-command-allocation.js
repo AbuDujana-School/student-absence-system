@@ -328,10 +328,10 @@ const AllocationEngine = {
       const targetDate = String(targetCommittee.date || '');
       const targetKey = committeeDayPeriodKey(targetCommittee);
       if (!groupIds.length) return false;
-      // Compare only members who already have monitoring assignments. If
-      // their existing patterns differ, complete a shared existing day/period
-      // before opening another one. Once all assigned members are aligned, a
-      // new day/period may be opened if the remaining cohort fits there too.
+      // Compare every core member, including those not yet assigned. If
+      // patterns are incomplete, complete a day/period already started by one
+      // member before opening an unrelated one. A fully aligned cohort may
+      // open a new day/period only when all remaining members fit there.
       // Keep empty member patterns in the comparison. When only one core
       // teacher has been placed, the remaining peers must complete that
       // existing day/period; they must not start an unrelated day just because
