@@ -494,11 +494,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
-  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(3);
-  const whatsappDatesFromUi = await page.locator("#official-whatsapp-days [data-wa-date]").evaluateAll(nodes =>
-    nodes.map(node => node.getAttribute("data-wa-date"))
-  );
-  expect(whatsappDatesFromUi).toEqual(["2026/12/20", "2026/12/27", "2026/12/29"]);
+  // This fixture intentionally has no saved cloud revision at initial render;
+  // the print center must not expose its seed schedule as official WhatsApp days.
+  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(0);
   const result = await page.evaluate(() => {
     const timetableModel = ExamOfficialPrintCenter.timetableModel();
     const timetable = ExamOfficialPrintCenter.timetableHtml();
