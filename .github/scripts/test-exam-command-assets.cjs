@@ -71,7 +71,7 @@ assert.match(rules, /return stageId === 'grade9' \|\| stageId === 'تاسع' \? 
   'Grade 9 must default to one monitor while other stages retain two unless an explicit date policy overrides it');
 assert.ok(distributionManager.includes('class="edm-vacancy-panel"') &&
   distributionManager.includes('data-edm-vacancy-open="true"') &&
-  distributionManager.includes('showDate(vacancyOpen.dataset.edmDate)') &&
+  distributionManager.includes('showDate(vacancyOpen.dataset.edmVacancyDate)') &&
   distributionManager.includes('select[data-edm-slot="inv2"]'),
   'Vacant-seat alerts must show committee navigation details and focus the manual second-seat selector');
 assert.ok(css.includes('.edm-vacancy-row') && css.includes('@media(max-width:640px)'),
