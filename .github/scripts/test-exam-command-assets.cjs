@@ -1144,6 +1144,16 @@ assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = ne
   whatsappModelSource.includes('reservePlan.teachers'),
   'Floor-monitor print reports must remain isolated from reserve data; WhatsApp may include only explicitly selected reserve teachers');
 
+assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2026/12/30'])") &&
+  officialPrintCenter.includes("'*مراقبو يوم غد*'") &&
+  officialPrintCenter.includes("'*' + model.day + ' ' + displayDate(model.date) + '*'") &&
+  officialPrintCenter.includes("period.names.join('\\n')") &&
+  officialPrintCenter.includes("lines.push('────────────────────')") &&
+  !officialPrintCenter.includes('official-whatsapp-message') &&
+  !officialPrintCenter.includes('data-wa-copy') &&
+  officialPrintCenter.includes('مشاركة عبر واتساب'),
+  'Daily WhatsApp must show the full official date span and a formatted share message without a preview or copy box');
+
 
 const printDate1 = '2026/12/20';
 const printDate2 = '2026/12/21';
