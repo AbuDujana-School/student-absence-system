@@ -52,6 +52,7 @@ on:
       - "exam-command-special-committee.js"
       - ".github/workflows/validate-exam-control.yml"
       - ".github/scripts/test-exam-command-assets.cjs"
+      - ".github/scripts/test-sw-navigation.cjs"
       - "supabase/functions/exam-control/**"
       - "exam-command-print-gates.js"
       - "exam-command-date-utils.js"
