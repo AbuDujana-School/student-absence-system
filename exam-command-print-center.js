@@ -2138,7 +2138,7 @@
     openSharedCenter();
   }
 
-  function openSharedCenter() {
+  function openSharedCenter(useAllDates) {
     // Opening is read-only. Keep the authorization decision explicit.
     var stateReady = typeof state !== 'undefined' && !!state;
     var hasAccessRecord = typeof examCloudAccess !== 'undefined' && !!examCloudAccess;
@@ -2162,10 +2162,11 @@
       notify('لا يمكن فتح مركز الطباعة قبل اكتمال التحقق من صلاحية عرض الاختبارات.');
       return;
     }
-    // Opening the official Print Center defaults to the complete available date range.
-    // The operator can still choose a narrower single day or custom range afterwards.
-    var dateMode = document.getElementById('official-print-date-mode');
-    if (dateMode) dateMode.value = 'all';
+    // Viewer entry opens the complete range; admin entry preserves the operator's current filter.
+    if (useAllDates) {
+      var dateMode = document.getElementById('official-print-date-mode');
+      if (dateMode) dateMode.value = 'all';
+    }
     refreshDateOptions();
     if (modal) {
       modal.classList.remove('hidden');
@@ -2349,7 +2350,8 @@
     whatsappDailyModel:whatsappDailyModel, whatsappDailyMessage:whatsappDailyMessage, matrixModel:matrixModel,
     matrixHtml:matrixHtml, signatureModel:signatureModel, signatureHtml:signatureHtml, comprehensiveReportHtml:comprehensiveReportHtml,
     hoursModel:hoursModel, hoursHtml:hoursHtml, summaryModel:summaryModel, summaryHtml:summaryHtml,
-    printOfficial:printOfficial, previewOfficial:previewOfficial, refreshDateOptions:refreshDateOptions
+    printOfficial:printOfficial, previewOfficial:previewOfficial, refreshDateOptions:refreshDateOptions,
+    openCenter:function () { return openSharedCenter(false); }
   };
   if (root.document) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',initialize,{once:true});
