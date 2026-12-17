@@ -2889,13 +2889,19 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
 
   // Simulate the browser finishing the first print dialog. The cleanup must
   // release its lock and remove only that print iframe so a second job works.
-  await printedMatrix.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.evaluate(() => {
+    const frame = document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
+    if (frame && frame.contentWindow) frame.contentWindow.dispatchEvent(new Event("afterprint"));
+  });
   await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
   await page.locator("[data-official-print-kind=timetable]").click();
   await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(2);
   const printedTimetable = page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root");
   await expect(printedTimetable).toContainText("جداول الاختبارات");
-  await printedTimetable.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.evaluate(() => {
+    const frame = document.querySelector('iframe[title="مستند الاختبارات الرسمي للطباعة"]');
+    if (frame && frame.contentWindow) frame.contentWindow.dispatchEvent(new Event("afterprint"));
+  });
   await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
 });
 
