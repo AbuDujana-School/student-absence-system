@@ -3174,6 +3174,25 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
   await expect(page.locator("[data-preview-print]")).toBeEnabled();
   const frame = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
   await expect(frame.locator("#official-exam-print-root .op-page").first()).toBeVisible();
+  // Verify the mobile print action actually opens its top-level print document.
+  await page.evaluate(() => {
+    window.__mobilePrintPopup = null;
+    window.open = (_url, _target) => {
+      const popup = {
+        html: "", focused: false,
+        document: {
+          open() {}, write(value) { popup.html = value; }, close() {},
+          getElementById() { return { addEventListener() {} }; }
+        },
+        focus() { popup.focused = true; }
+      };
+      window.__mobilePrintPopup = popup;
+      return popup;
+    };
+  });
+  await page.locator("[data-preview-print]").click();
+  await expect.poll(() => page.evaluate(() => !!window.__mobilePrintPopup?.html)).toBe(true);
+  expect(await page.evaluate(() => window.__mobilePrintPopup.html.includes('id="mobile-native-print"'))).toBe(true);
   const geometry = await frame.locator("#official-exam-print-root").evaluate(element => ({
     transform: getComputedStyle(element).transform,
     width: element.getBoundingClientRect().width
@@ -4768,6 +4787,25 @@ function buildExactCoveragePayload() {
     assignments: null
   };
 }
+
+test("WhatsApp controls expose a live message preview and copy action independent of print filters", async ({ page }) => {
+  await openExam(page, { role: "admin", payload: buildExactCoveragePayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#official-whatsapp-message")).toBeVisible();
+  const day = page.locator("#official-whatsapp-days [data-wa-date]").first();
+  await day.click();
+  await expect(page.locator("#official-whatsapp-message")).not.toHaveValue("");
+  await expect(page.locator("[data-wa-copy]")).toBeEnabled();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async value => { window.__copiedWhatsAppMessage = value; } }
+    });
+  });
+  await page.locator("[data-wa-copy]").click();
+  await expect.poll(() => page.evaluate(() => window.__copiedWhatsAppMessage || "")).not.toBe("");
+});
 
 test("WhatsApp roster lists committee monitors and saved manual floor monitors by period", async ({ page }) => {
   await openExam(page, { role: "admin", payload: buildExactCoveragePayload() });
