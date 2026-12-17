@@ -524,6 +524,38 @@ Deno.test("retains inactive special-committee assignments without counting them 
   assert(validExamPayload(payload), "Unselected-grade assignments are retained as inactive history instead of being deleted.");
 });
 
+Deno.test("accepts one daily committee duty with separated exam sessions and net minutes only", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.specialCommittee = {
+    enabled: true,
+    monitorCount: 1,
+    stageIds: ["grade9", "grade10"],
+    assignments: [{
+      uid: "special_20261220_grade9-grade10",
+      date: "2026/12/20",
+      start: "08:00",
+      end: "13:00",
+      startMin: 480,
+      endMin: 780,
+      actualMinutes: 210,
+      hours: 3.5,
+      segments: [
+        { startMin: 480, endMin: 570, start: "08:00", end: "09:30" },
+        { startMin: 660, endMin: 780, start: "11:00", end: "13:00" },
+      ],
+      periodId: "special-day",
+      stageIds: ["grade9", "grade10"],
+      inv1Id: "daily-special-monitor",
+      inv2Id: "",
+    }],
+  };
+  assert(validExamPayload(payload), "One daily special duty must sum actual exam segments without counting the break between periods.");
+  const duty = (payload.specialCommittee as Record<string, unknown>).assignments as Array<Record<string, unknown>>;
+  duty[0].actualMinutes = 300;
+  duty[0].hours = 5;
+  assert(!validExamPayload(payload), "The stored duty duration must equal the sum of the actual exam intervals, not the full start/end span.");
+});
+
 Deno.test("rejects invalid special committee monitor counts, stages, times and duplicate assignment keys", () => {
   const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
   const validSpecial = {
