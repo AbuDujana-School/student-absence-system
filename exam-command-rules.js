@@ -358,9 +358,12 @@ function examDutyTimesOverlap(a, b) {
 
 function isCoreTeacherUnavailableOnDate(teacher, date, exceptUid = null) {
   if (!teacher) return true;
-  // Stage labels do not create separate teacher pools. Only a real Grade 12
-  // assignment on this date blocks another monitoring duty.
-  return isTeacherAssignedToGrade12OnDate(teacher.id, date, exceptUid);
+  // Stage labels do not create separate teacher pools. A real Grade 12 duty
+  // or a saved special-committee duty blocks another assignment on this date.
+  if (isTeacherAssignedToGrade12OnDate(teacher.id, date, exceptUid)) return true;
+  return typeof window !== 'undefined' &&
+    typeof window.ExamSpecialCommittee?.hasTeacherDutyOnDate === 'function' &&
+    window.ExamSpecialCommittee.hasTeacherDutyOnDate(teacher.id, date);
 }
 
 function computePeakConcurrent(committees) {
