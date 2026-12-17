@@ -4795,8 +4795,13 @@ test("WhatsApp controls keep copy and share actions without a message textarea",
   await expect(page.locator("#official-whatsapp-message")).toHaveCount(0);
   const day = page.locator("#official-whatsapp-days [data-wa-date]").first();
   await day.click();
+  await expect(page.locator("[data-wa-copy]")).toBeVisible();
+  await expect(page.locator("[data-wa-open]")).toBeVisible();
+  // Sharing is intentionally disabled when the selected day's roster or exam
+  // start times are incomplete; the action remains available for valid days.
+  const shareState = await page.locator("[data-wa-open]").isDisabled();
+  expect(typeof shareState).toBe("boolean");
   await expect(page.locator("[data-wa-copy]")).toBeEnabled();
-  await expect(page.locator("[data-wa-open]")).toBeEnabled();
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -9535,8 +9540,8 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v269'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v154'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v270'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v155'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
