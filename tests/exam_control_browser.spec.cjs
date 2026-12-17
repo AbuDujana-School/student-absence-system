@@ -508,7 +508,6 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const releaseInvalid = initialReleaseRows.find(row => row.key !== releaseArabic?.key && row.key !== releaseMath?.key);
     if (!releaseArabic || !releaseMath || !releaseInvalid) throw new Error("Correction release rows were not built from the current schedule");
     state.gradingReleaseDecisions = {
-      ...(state.gradingReleaseDecisions || {}),
       [releaseArabic.key]: { status: "release", date: "2026/12/23" },
       [releaseMath.key]: { status: "none" },
       [releaseInvalid.key]: { status: "release", date: "2026/99/99" }
