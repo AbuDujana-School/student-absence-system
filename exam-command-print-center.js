@@ -47,10 +47,17 @@
   // builder expands every exam into per-committee records and is intentionally
   // not called repeatedly from nested report loops.
   var printBaseRecords = null;
+  var previewBuilding = false;
   function withPrintDataSnapshot(callback) {
     if (printBaseRecords !== null) return callback();
-    var source = typeof state !== 'undefined' && state && typeof getActiveCommittees === 'function'
-      ? getActiveCommittees() : [];
+    var source = [];
+    try {
+      source = typeof state !== 'undefined' && state && typeof getActiveCommittees === 'function'
+        ? getActiveCommittees() : [];
+    } catch (error) {
+      notify('تعذر قراءة جدول اللجان المحفوظ: ' + val(error && error.message || error), 'error');
+      return false;
+    }
     printBaseRecords = Array.isArray(source) ? source : [];
     try { return callback(); }
     finally { printBaseRecords = null; }
@@ -1874,7 +1881,11 @@
   }
 
   function previewOfficial(kind) {
-    return withPrintDataSnapshot(function () { return previewOfficialFromSnapshot(kind); });
+    if (previewBuilding) return false;
+    previewBuilding = true;
+    try {
+      return withPrintDataSnapshot(function () { return previewOfficialFromSnapshot(kind); });
+    } finally { previewBuilding = false; }
   }
 
   function previewOfficialFromSnapshot(kind) {
