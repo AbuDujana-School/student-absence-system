@@ -12451,7 +12451,7 @@ test("special committee permits multiple non-overlapping sessions and reports ac
   ).toBe("");
   await afternoonSession.locator('[data-special-slot="inv1"]').selectOption("duty-swap-teacher-3");
   await expect(afternoonSession.locator('[data-special-slot="inv1"]')).toHaveValue("");
-  await expect(page.locator(".toast, [role='status']")).toContainText("فترة متداخلة");
+  await expect(page.locator("#toast-container")).toContainText("فترة متداخلة");
   await afternoonSession.locator('[data-special-slot="inv1"]').selectOption("duty-swap-teacher-1");
   await afternoonSession.locator('[data-special-slot="inv2"]').selectOption("duty-swap-teacher-2");
   await expect.poll(() => {
