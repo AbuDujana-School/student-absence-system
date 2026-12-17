@@ -7130,6 +7130,10 @@ test("dashboard-only committee overrides persist, bypass only nationality policy
 
   await page.evaluate(() => openCommitteeModal("duty-day-one_c1", "dashboard"));
   await expect(page.locator("#modal-committee")).toBeVisible();
+  await expect.poll(() => page.locator("#modal-committee > .glass-light").evaluate(el => {
+    const style = getComputedStyle(el);
+    return style.overflowY === "auto" && el.getBoundingClientRect().height <= window.innerHeight - 30;
+  })).toBe(true);
   await page.locator("#modal-comm-required-count").selectOption("1");
   await page.locator("#modal-comm-nationality-override").selectOption("ignore");
   await page.locator("#btn-save-committee-override").click();
@@ -9490,7 +9494,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v267'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v268'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {

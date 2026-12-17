@@ -4950,3 +4950,12 @@ body.theme-light .cmd-live-block small { color: #334155 !important; }
  #exam-distribution-manager .edm-shared-group-top{align-items:stretch}
  #exam-distribution-manager .edm-shared-delete{width:100%}
 }
+
+
+/* Keep the committee-management dialog usable on short screens and mobile viewports. */
+#modal-committee > .glass-light {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
