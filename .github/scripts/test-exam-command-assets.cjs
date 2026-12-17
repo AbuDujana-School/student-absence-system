@@ -58,7 +58,7 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261216-s
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261216-committee-overrides-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-shared-monitor-days-3';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-shared-release-split-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-supervision-matrix-3-footer-room';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
