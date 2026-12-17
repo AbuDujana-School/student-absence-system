@@ -1470,6 +1470,23 @@
           const parts = value.split(':').map(Number);
           return parts[0] * 60 + parts[1];
         };
+        const validSpecialSegments = (segments, startMin, endMin, actualMinutes) => {
+          if (!Array.isArray(segments) || segments.length < 1 || segments.length > 100) return false;
+          let total = 0, previousEnd = -1;
+          for (const segment of segments) {
+            if (!segment || typeof segment !== 'object' || !validSpecialTime(segment.start) ||
+                !validSpecialTime(segment.end) || !Number.isSafeInteger(segment.startMin) ||
+                !Number.isSafeInteger(segment.endMin) ||
+                segment.startMin !== specialClockMinutes(segment.start) ||
+                segment.endMin !== specialClockMinutes(segment.end) ||
+                segment.endMin <= segment.startMin || segment.startMin <= previousEnd) return false;
+            total += segment.endMin - segment.startMin;
+            previousEnd = segment.endMin;
+          }
+          return segments[0].startMin === startMin &&
+            segments[segments.length - 1].endMin === endMin &&
+            total === actualMinutes;
+        };
         const validManualMonitor = (manual, id) => manual == null ||
           (manual && typeof manual === 'object' && !Array.isArray(manual) &&
             manual.externalManual === true && manual.externalScope === 'committee-seat' &&
@@ -1589,8 +1606,10 @@
               item.startMin >= 0 && item.endMin <= 1440 && item.endMin > item.startMin &&
               item.startMin === specialClockMinutes(item.start) &&
               item.endMin === specialClockMinutes(item.end) &&
+              Number.isSafeInteger(item.actualMinutes) && item.actualMinutes > 0 && item.actualMinutes <= 720 &&
               Number.isFinite(item.hours) && item.hours > 0 && item.hours <= 12 &&
-              Math.abs(item.hours - ((item.endMin - item.startMin) / 60)) < 0.0001 &&
+              Math.abs(item.hours - (item.actualMinutes / 60)) < 0.0001 &&
+              validSpecialSegments(item.segments, item.startMin, item.endMin, item.actualMinutes) &&
               typeof item.periodId === 'string' && item.periodId.length <= 64 &&
               Array.isArray(item.stageIds) && item.stageIds.length >= 1 && item.stageIds.length <= 4 &&
               item.stageIds.every(id => ['grade9','grade10','grade11','grade12'].includes(id)) &&
@@ -1858,7 +1877,11 @@
                   uid: String(item.uid || ''), date: String(item.date || ''),
                   start: String(item.start || ''), end: String(item.end || ''),
                   startMin: Number(item.startMin), endMin: Number(item.endMin),
-                  hours: Number(item.hours), periodId: String(item.periodId || ''),
+                  actualMinutes: Number(item.actualMinutes), hours: Number(item.hours),
+                  segments: Array.isArray(item.segments) ? item.segments.map(segment => ({
+                    startMin: Number(segment.startMin), endMin: Number(segment.endMin),
+                    start: String(segment.start || ''), end: String(segment.end || '')
+                  })) : [], periodId: String(item.periodId || ''),
                   stageIds: [...new Set((Array.isArray(item.stageIds) ? item.stageIds : [])
                     .filter(id => ['grade9','grade10','grade11','grade12'].includes(String(id))).map(String))],
                   inv1Id: String(item.inv1Id || ''), inv2Id: String(item.inv2Id || ''),
