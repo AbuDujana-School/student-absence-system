@@ -2177,6 +2177,7 @@
     var pageRules = '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
     var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
     var cleaned = false;
+    var printStarted = false;
     var cleanupTimer = null;
     var cleanup = function () {
       if (cleaned) return;
@@ -2191,9 +2192,19 @@
       try { frame.remove(); } catch (_) {}
     };
     var onFrameLoad = function () {
-      if (cleaned) return;
+      if (cleaned || printStarted) return;
       try {
-        if (!frame.contentWindow) throw new Error('نافذة الطباعة غير متاحة');
+        var printDocument = frame.contentDocument;
+        // Ignore the iframe's initial about:blank load. It can fire before
+        // srcdoc is committed and would otherwise print an empty PDF.
+        if (!printDocument || printDocument.URL === 'about:blank' || printDocument.readyState !== 'complete') return;
+        var printableRoot = printDocument.getElementById(ROOT_ID);
+        if (!printableRoot || !printableRoot.children.length || !val(printableRoot.textContent)) {
+          cleanup();
+          notify('لم يصل محتوى الكشف إلى مستند الطباعة. أعد المحاولة بعد اكتمال تجهيز الكشف.','error');
+          return;
+        }
+        printStarted = true;
         frame.contentWindow.addEventListener('afterprint',cleanup,{once:true});
         frame.contentWindow.focus();
         frame.contentWindow.print();
@@ -2204,11 +2215,9 @@
     };
     printing = true;
     try {
-      frame.addEventListener('load',onFrameLoad,{once:true});
-      // Mount the frame before assigning srcdoc, matching the preview path.
-      // Some mobile/embedded browsers can dispatch load before an unmounted
-      // iframe is attached, leaving the print action waiting until timeout.
-      document.body.appendChild(frame);
+      frame.addEventListener('load',onFrameLoad);
+      // Set the complete report before attaching the frame. The load handler
+      // also validates the committed srcdoc and ignores any empty initial load.
       frame.srcdoc = source;
       // The timeout belongs to this frame only. A stale timeout must never
       // release the shared lock or remove a later print job's iframe.
@@ -2217,6 +2226,7 @@
         cleanup();
         notify('انتهت مهلة انتظار نافذة الطباعة. أعد المحاولة إذا لم يظهر مربع الطباعة.','error');
       },90000);
+      document.body.appendChild(frame);
     } catch (error) {
       cleanup();
       notify('تعذر فتح نافذة الطباعة: '+val(error&&error.message),'error');
