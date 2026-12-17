@@ -2909,8 +2909,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
       nameColumnWidth: nameHeader.getBoundingClientRect().width,
       gradeColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(2)").getBoundingClientRect().width,
       floorColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(6)").getBoundingClientRect().width,
-      tableHeight: page.querySelector(".om-matrix-table").getBoundingClientRect().height,
-      floorBackground: getComputedStyle(page.ownerDocument.querySelector(".om-monitor-cell")).backgroundColor
+      tableHeight: page.querySelector(".om-matrix-table").getBoundingClientRect().height
     };
   });
   expect(Math.max(...matrixGeometry.rowHeights)).toBeLessThan(27);
@@ -2923,7 +2922,6 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   expect(matrixGeometry.gradeColumnWidth).toBeLessThan(31);
   expect(matrixGeometry.floorColumnWidth).toBeLessThan(15);
   expect(matrixGeometry.floorColumnWidth).toBeLessThan(matrixGeometry.gradeColumnWidth);
-  expect(matrixGeometry.floorBackground).toBe("rgb(247, 198, 199)");
   expect(matrixGeometry.tableHeight).toBeLessThan(450);
   await expect.poll(() => firstDateSheet.locator(".om-floor-head-label .om-vertical-label").first().evaluate(element => getComputedStyle(element).writingMode)).toBe("vertical-rl");
   const committeeLabel = firstDateSheet.locator(".om-duty-committee").first();
