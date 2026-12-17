@@ -12402,6 +12402,11 @@ test("special committee creates one daily duty from selected grade timetables, p
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
+  await expect(panel.locator("[data-special-count]")).toHaveValue("1");
+  const monitorCountOptions = await panel.locator("[data-special-count] option").evaluateAll(nodes =>
+    nodes.map(node => node.value)
+  );
+  expect(monitorCountOptions).toEqual(["1", "2"]);
 
   await panel.locator('[data-special-stage][value="grade9"]').check();
   await panel.locator('[data-special-stage][value="grade10"]').check();
