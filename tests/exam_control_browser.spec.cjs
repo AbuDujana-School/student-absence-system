@@ -11608,3 +11608,79 @@ test("shared monitoring group keeps correction release individual by each teache
   });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+
+test("shared transport groups align an eligible peer with a correction-release day without adding seats", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const date = "2038/05/01";
+    const makeTeacher = (id, subject) => ({
+      id, name: id, nat: "عماني", subject, directoryGroup: subject,
+      stageIds: ["grade9"], excludedDates: [],
+      classificationNeedsReview: false, nationalityNeedsReview: false
+    });
+    const math = makeTeacher("shared-math-release", "الرياضيات");
+    const arabic = makeTeacher("shared-arabic-monitor", "اللغة العربية");
+    const outsiderA = makeTeacher("shared-outsider-a", "أخصائي");
+    const outsiderB = makeTeacher("shared-outsider-b", "أخصائي");
+    const roster = [math, arabic, outsiderA, outsiderB];
+    const releaseToken = teacher => {
+      const groupId = getTeacherGradingReleaseGroupId(teacher);
+      const subjectKey = getTeacherGradingReleaseSubjectKeys(teacher)
+        .map(value => normalizeTeacherExamSubject(value))[0];
+      return "__release__:" + groupId + "|grade9|" + subjectKey;
+    };
+    const committee = {
+      uid: "shared-transport-runtime", stageId: "grade9", grade: "تاسع",
+      date, startMin: 480, endMin: 600, hours: 2,
+      committeeNum: 1, committeeLabel: "لجنة 1",
+      subject: "العلوم البيئية", subjKeys: ["العلوم البيئية"], periodId: "1"
+    };
+    const oldCounts = state.monitorCountByStageDate;
+    const oldLocks = state.lockedCommittees;
+    state.monitorCountByStageDate = { ["grade9|" + date]: 1 };
+    state.lockedCommittees = {};
+    try {
+      const group = [{ id: "shared-transport-runtime-group", enabled: true, teacherIds: [math.id, arabic.id] }];
+      const mathOnlyRelease = { [date]: new Set([releaseToken(math)]) };
+      const aligned = AllocationEngine.runStrategy([committee], roster, mathOnlyRelease, "date_asc", group);
+      const bothReleased = {
+        [date]: new Set([releaseToken(math), releaseToken(arabic)])
+      };
+      const noReleasedMemberAssigned = AllocationEngine.runStrategy(
+        [committee], roster, bothReleased, "date_asc", group
+      );
+      const assigned = aligned.ok ? aligned.committees[0] : null;
+      const both = bothReleased.ok ? bothReleased.committees[0] : null;
+      return {
+        releaseKeysValid: ConstraintValidator.isGradingReleaseDay(math, date, mathOnlyRelease) &&
+          ConstraintValidator.isGradingReleaseDay(math, date, bothReleased) &&
+          ConstraintValidator.isGradingReleaseDay(arabic, date, bothReleased),
+        alignedOk: aligned.ok,
+        alignedFirst: assigned?.inv1?.id || null,
+        alignedSecond: assigned?.inv2?.id || null,
+        requiredSeats: getRequiredMonitorCount(committee),
+        alignedAssignedSeats: Number(!!assigned?.inv1) + Number(!!assigned?.inv2),
+        bothReleasedOk: noReleasedMemberAssigned.ok,
+        bothReleasedIds: [both?.inv1?.id, both?.inv2?.id].filter(Boolean),
+        totalCommittees: aligned.committees?.length || 0
+      };
+    } finally {
+      state.monitorCountByStageDate = oldCounts;
+      state.lockedCommittees = oldLocks;
+    }
+  });
+
+  expect(result.releaseKeysValid).toBe(true);
+  expect(result.alignedOk).toBe(true);
+  expect(result.alignedFirst).toBe("shared-arabic-monitor");
+  expect(result.alignedSecond).toBeNull();
+  expect(result.requiredSeats).toBe(1);
+  expect(result.alignedAssignedSeats).toBe(1);
+  expect(result.totalCommittees).toBe(1);
+  expect(result.bothReleasedOk).toBe(true);
+  expect(result.bothReleasedIds).not.toContain("shared-math-release");
+  expect(result.bothReleasedIds).not.toContain("shared-arabic-monitor");
+});
