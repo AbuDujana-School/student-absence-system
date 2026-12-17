@@ -519,8 +519,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     // Regression: when period IDs are blank, the official start time alone
     // must still classify 08:00 as period 1 and 10:30 as period 2.
     const savedExamPeriodFields = state.examSchedule.map(item => ({
-      id:item.id, periodId:item.periodId, start:item.start, startMin:item.startMin,
-      end:item.end, endMin:item.endMin
+      id:item.id, periodId:item.periodId, periodNumber:item.periodNumber, period:item.period,
+      start:item.start, startMin:item.startMin, end:item.end, endMin:item.endMin
     }));
     const savedClassPeriodFields = [];
     Object.entries(state.g11ClassSettings || {}).forEach(([examId, settings]) => {
@@ -534,6 +534,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     state.examSchedule.forEach(item => {
       const original = savedExamPeriodFields.find(row => row.id === item.id);
       item.periodId = "";
+      item.periodNumber = "";
+      item.period = "";
       if (original?.periodId === "2") {
         item.start = "10:30";
         item.startMin = 630;
@@ -9486,7 +9488,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v266'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v267'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
