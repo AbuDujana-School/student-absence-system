@@ -191,10 +191,12 @@
       })).filter(segment => Number.isFinite(segment.startMin) &&
         Number.isFinite(segment.endMin) && segment.endMin > segment.startMin);
     }
-    const startMin = Number.isFinite(Number(record?.startMin))
-      ? Number(record.startMin) : clockMinutes(record?.start);
-    const endMin = Number.isFinite(Number(record?.endMin))
-      ? Number(record.endMin) : clockMinutes(record?.end);
+    const hasStart = record?.startMin !== null && record?.startMin !== undefined &&
+      Number.isFinite(Number(record.startMin));
+    const hasEnd = record?.endMin !== null && record?.endMin !== undefined &&
+      Number.isFinite(Number(record.endMin));
+    const startMin = hasStart ? Number(record.startMin) : clockMinutes(record?.start);
+    const endMin = hasEnd ? Number(record.endMin) : clockMinutes(record?.end);
     return Number.isFinite(startMin) && Number.isFinite(endMin) && endMin > startMin
       ? [{ startMin, endMin }] : [];
   }
