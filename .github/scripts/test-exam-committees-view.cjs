@@ -363,6 +363,8 @@ assert.ok(
   'Swap workload ranking must use the real scheduled duration and must not substitute missing durations with zero'
 );
 
+assert.ok(html.includes('⇄ تبادل مع لجنة أخرى'), 'The committee action must clearly advertise cross-committee exchange rather than implying a different-day-only swap');
+
 assert.ok(
   html.includes("normalizeExamDutyDate(other.date) === normalizeExamDutyDate(current.date) && examDutyTimesOverlap(current, other)") &&
   html.includes("normalizeExamDutyDate(current.date) === normalizeExamDutyDate(other.date) && examDutyTimesOverlap(current, other)") &&
