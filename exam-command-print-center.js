@@ -1599,6 +1599,14 @@
 
   function printOfficial(kind) {
     if (printing) return false;
+    // Android/iOS browsers may ignore print() on a 1x1 off-screen iframe.
+    // Route compact/touch layouts through the visible preview so the user can
+    // invoke the native print dialog from an explicit, visible button tap.
+    var mobilePrint = false;
+    try {
+      mobilePrint = !!(root.matchMedia && root.matchMedia('(max-width: 700px)').matches);
+    } catch (_) {}
+    if (mobilePrint) return previewOfficial(kind);
     var dates = printDatesFromControls();
     if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
     var access = accessGate(kind);
