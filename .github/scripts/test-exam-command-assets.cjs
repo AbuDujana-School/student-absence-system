@@ -621,7 +621,7 @@ assert.match(allocation, /const unlocked = committees\.filter\(c => !c\.inv1 \|\
   'Every unpinned policy-required committee seat must remain available to the allocator');
 assert.doesNotMatch(allocation, /temporalFrozenDates|isTemporallyFrozen|frozenIds/,
   'Schedule-specific date freezing must not remain inside the allocation algorithm');
-assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode\)/,
+assert.match(allocation, /runStrategy\(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups = \[\]\)/,
   'The allocation engine must retain its strategy entry point');
 assert.match(html, /function runDistribution\(/,
   'The persistence and distribution orchestration must remain in the main app');
