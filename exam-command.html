@@ -2266,25 +2266,51 @@
           const strategies = ['hours_desc', 'date_asc', 'afternoon_first'];
           let best = null;
           let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
+          const failures = [];
           for (const strategy of strategies) {
             const result = AllocationEngine.runStrategy(committees, roster, releaseMap, strategy, sharedGroups);
             if (result.ok) {
               if (!best || result.compositeScore > best.compositeScore) best = { ...result, strategy };
-            } else lastError = result.error || lastError;
+            } else {
+              lastError = result.error || lastError;
+              failures.push({ strategy, error: result.error || lastError, diagnostics: result.diagnostics || null });
+            }
           }
-          return best ? { ...best, ok: true } : { ok: false, error: lastError };
+          if (best) return { ...best, ok: true };
+          const selectedFailure = failures.slice().reverse().find(item =>
+            item.diagnostics?.sharedGroupAlignmentViolations?.length
+          ) || failures[failures.length - 1];
+          return {
+            ok: false,
+            error: selectedFailure?.error || lastError,
+            diagnostics: selectedFailure?.diagnostics || null,
+            failedStrategies: failures
+          };
         },
         async allocateAsync(committees, roster, releaseMap, sharedGroups = []) {
           const strategies = ['hours_desc', 'date_asc', 'afternoon_first'];
           let best = null;
           let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
+          const failures = [];
           for (const strategy of strategies) {
             const result = await AllocationEngine.runStrategyAsync(committees, roster, releaseMap, strategy, sharedGroups);
             if (result.ok) {
               if (!best || result.compositeScore > best.compositeScore) best = { ...result, strategy };
-            } else lastError = result.error || lastError;
+            } else {
+              lastError = result.error || lastError;
+              failures.push({ strategy, error: result.error || lastError, diagnostics: result.diagnostics || null });
+            }
           }
-          return best ? { ...best, ok: true } : { ok: false, error: lastError };
+          if (best) return { ...best, ok: true };
+          const selectedFailure = failures.slice().reverse().find(item =>
+            item.diagnostics?.sharedGroupAlignmentViolations?.length
+          ) || failures[failures.length - 1];
+          return {
+            ok: false,
+            error: selectedFailure?.error || lastError,
+            diagnostics: selectedFailure?.diagnostics || null,
+            failedStrategies: failures
+          };
         }
       }),
       Grade12Balancer: Object.freeze({ plan: (core, source, roster, releaseMap, coreStats, groups = []) => buildGrade12FairAllocationPlan(core, source, roster, releaseMap, coreStats, groups) }),
@@ -2496,8 +2522,30 @@
       const releaseMap = releasePlan.releaseMap;
       const allocationResult = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap, state.sharedMonitoringGroups || []);
       if (!allocationResult.ok) {
-        if (!silent) showToast(allocationResult.error, 'error');
-        return { ok: false, reason: allocationResult.error };
+        const groupIssues = allocationResult.diagnostics?.sharedGroupAlignmentViolations || [];
+        const groupDetails = groupIssues.map(group => {
+          const teacherSummary = (group.teacherPatterns || []).map(teacher =>
+            teacher.teacherName + ': ' +
+            (teacher.monitoringDays?.join(', ') || 'بلا تكليف') + ' / ' +
+            (teacher.monitoringPeriods?.map(key => key.split('|').slice(1).join('|')).join(', ') || 'بلا فترة') +
+            (teacher.pinnedAssignments?.length ? ' (تثبيت يدوي)' : '')
+          ).join('؛ ');
+          const capacitySummary = (group.capacityByDatePeriod || []).map(item =>
+            item.date + ' الفترة ' + item.periodId + ': ' + item.totalSeats +
+            ' مقاعد، ' + item.freeSeats + ' شاغر'
+          ).join('؛ ');
+          return group.groupName + ' — ' + teacherSummary +
+            (capacitySummary ? ' — السعة: ' + capacitySummary : '');
+        }).join(' | ');
+        const reason = allocationResult.error +
+          (groupDetails ? ' — تفاصيل النمط: ' + groupDetails : '');
+        if (!silent) showToast(reason.slice(0, 1100), 'error');
+        return {
+          ok: false,
+          reason,
+          diagnostics: allocationResult.diagnostics || null,
+          failedStrategies: allocationResult.failedStrategies || []
+        };
       }
       const bestResult = allocationResult;
 
