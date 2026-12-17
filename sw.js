@@ -41,7 +41,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-distribution-manager.js?v=20261217-shared-release-split-1',
   './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v152';
+const RUNTIME_CACHE = 'abudujana-static-v153';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);

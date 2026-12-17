@@ -668,7 +668,7 @@ assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML cl
 
 assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v267['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v152['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v153['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1139,6 +1139,16 @@ assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = ne
   whatsappModelSource.includes('reservePlan.teachers'),
   'Floor-monitor print reports must remain isolated from reserve data; WhatsApp may include only explicitly selected reserve teachers');
 
+assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2026/12/30'])") &&
+  officialPrintCenter.includes("'*مراقبو يوم غد*'") &&
+  officialPrintCenter.includes("'*' + model.day + ' ' + displayDate(model.date) + '*'") &&
+  officialPrintCenter.includes("period.names.join('\\n')") &&
+  officialPrintCenter.includes("lines.push('────────────────────')") &&
+  !officialPrintCenter.includes('official-whatsapp-message') &&
+  !officialPrintCenter.includes('data-wa-copy') &&
+  officialPrintCenter.includes('مشاركة عبر واتساب'),
+  'Daily WhatsApp must use the full weekday date span, bold separate date/period headings, one-name-per-line formatting, a period divider, and no visible message preview or copy box');
+
 
 const printDate1 = '2026/12/20';
 const printDate2 = '2026/12/21';
@@ -1243,6 +1253,19 @@ const printSandbox = {
 vm.runInNewContext(officialPrintCenter,{...printSandbox},{filename:'exam-command-print-center.test.js'});
 const printApi = printWindow.ExamOfficialPrintCenter;
 assert.ok(printApi,'The official print center must expose its read-only report models for regression checks');
+
+const whatsappDates = printApi.whatsappDailyDates();
+assert.equal(whatsappDates.join('|'),
+  '2026/12/20|2026/12/21|2026/12/22|2026/12/23|2026/12/24|2026/12/27|2026/12/28|2026/12/29|2026/12/30',
+  'The WhatsApp date chooser must list every date from 20–30 December except Friday and Saturday, even without saved committees');
+const whatsappMessage = printApi.whatsappDailyMessage(printDate1);
+assert.ok(whatsappMessage.startsWith('*مراقبو يوم غد*\n*الأحد 20/12/2026*') &&
+  whatsappMessage.includes('*مراقبو الفترة الأولى*') &&
+  whatsappMessage.includes('*مراقبو الفترة الثانية*') &&
+  whatsappMessage.includes('────────────────────') &&
+  whatsappMessage.includes('معلم اختبار أول\nمعلم اختبار ثان') &&
+  !whatsappMessage.includes('صباحًا') && !whatsappMessage.includes('مساءً'),
+  'The generated WhatsApp message must have bold date and period headings, a divider, separate teacher lines, and concise start-time formatting');
 const twoPeriodMatrix = printApi.matrixModel([printDate1]);
 const t2DayOne = twoPeriodMatrix.duties.get('id:print-t2|'+printDate1);
 const t4DayOne = twoPeriodMatrix.duties.get('id:print-t4|'+printDate1);
