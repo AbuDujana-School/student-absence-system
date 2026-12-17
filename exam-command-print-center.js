@@ -580,6 +580,29 @@
           }).join('');
           return '<tr><td class="om-teacher">'+esc(teacher.name)+'</td>'+cells+'</tr>';
         }).join('');
+        // External/manual floor monitors are printed as a separate supplemental
+        // section. They never enter the teacher roster, workload totals or fairness model.
+        var manualFloorPeople = new Map();
+        (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function(item) {
+          if (!item || item.manualOnly !== true || !item.displayName) return;
+          var date = dateKey(item.date);
+          if (!datePage.includes(date) || !model.records.some(function(record) {
+            return dateKey(record.date) === date && getExamPeriodId(record) === String(item.periodId || '');
+          })) return;
+          var name = String(item.displayName).trim();
+          var key = name.normalize('NFKC').toLocaleLowerCase('ar');
+          if (!manualFloorPeople.has(key)) manualFloorPeople.set(key, {name:name, dates:new Set()});
+          manualFloorPeople.get(key).dates.add(date);
+        });
+        var manualFloorRows = Array.from(manualFloorPeople.values()).map(function(person) {
+          var cells = datePage.map(function(date) {
+            return '<td class="om-day-cell '+(person.dates.has(date) ? 'om-monitor-cell' : 'om-empty-grade')+'">'+
+              (person.dates.has(date) ? '<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>' : '')+
+              '</td><td class="om-day-cell om-empty-grade"></td><td class="om-day-cell om-empty-grade"></td>'+
+              '<td class="om-day-cell om-empty-grade"></td><td class="om-day-cell om-empty-grade"></td>';
+          }).join('');
+          return '<tr class="om-manual-floor-row"><td class="om-teacher">مراقب دور (يدوي): '+esc(person.name)+'</td>'+cells+'</tr>';
+        }).join('');
         output.push('<section class="om-page"><div class="om-sheet-header">'+
           '<div class="om-sheet-right">وزارة التعليم<br>مدرسة أبو دجانة الأنصاري للبنين <bdi dir="ltr">(9-12)</bdi></div>'+
           '<div class="om-sheet-center"><h1>كشف توزيع المراقبين ومراقبي الدور - الاختبارات النهائية</h1>'+
@@ -592,7 +615,7 @@
           '<span><b class="om-legend-floor">●</b>مراقب الدور</span>'+
           '<span>الصفوف: 9 • 10 • 11 • 12</span></div>'+
           '<table class="om-matrix-table">'+matrixColumns+'<thead><tr><th class="om-teacher-head" rowspan="2">اسم المعلم</th>'+dayHeaders+
-          '</tr><tr>'+subHeaders+'</tr></thead><tbody>'+rows+'</tbody></table>'+
+          '</tr><tr>'+subHeaders+'</tr></thead><tbody>'+rows+manualFloorRows+'</tbody></table>'+
           '<div class="om-sheet-footer"><span>سجل التكليفات الفعلية للمراقبين ومراقبي الدور</span>'+
           '<span>تاريخ الطباعة: '+esc(printDateToday())+'</span><span>صفحة '+pageNumber+' من '+pageTotal+'</span></div></section>');
       });
