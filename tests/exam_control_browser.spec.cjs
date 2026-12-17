@@ -3145,7 +3145,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   fs.mkdirSync(path.dirname(matrixPdfPath), { recursive: true });
   await matrixPdfPage.pdf({ path: matrixPdfPath, format: "A4", landscape: true, printBackground: true, preferCSSPageSize: true });
   const matrixPdfBytes = fs.readFileSync(matrixPdfPath);
-  const matrixPdfPages = [...matrixPdfBytes.toString("latin1").matchAll(/\\/Type\\s*\\/Page(?!s)\\b/g)].length;
+  const matrixPdfPages = [...matrixPdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
   expect(matrixPdfPages, "all six teacher sheets must produce exactly six PDF pages").toBe(6);
   await matrixPdfPage.close();
 
