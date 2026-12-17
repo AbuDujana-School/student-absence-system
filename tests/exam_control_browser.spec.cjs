@@ -11263,12 +11263,16 @@ test("Grade 12 compensation never moves a manually locked core committee", async
     return {
       transferred: plan.diagnostics.compensationTransferCount,
       lockedTeacher: core[0].inv1?.id,
+      unlockedTeacher: core[1].inv1?.id,
       paidTeacher: plan.committees[0]?.inv1?.id
     };
   });
-  expect(result.transferred).toBe(0);
+  // The pinned committee must remain untouched. The separate, unlocked
+  // committee may be transferred to compensate the higher-hours recipient.
+  expect(result.transferred).toBe(1);
   expect(result.lockedTeacher).toBe("swap-locked-high");
-  expect(result.paidTeacher).toBe("swap-locked-low");
+  expect(result.unlockedTeacher).toBe("swap-locked-low");
+  expect(result.paidTeacher).toBe("swap-locked-high");
 });
 
 test("Grade 12 compensation cannot move a core duty onto a teacher already pinned that day", async ({ page }) => {
@@ -11484,8 +11488,11 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
   expect(preview.coreCount).toBe(2);
   expect(preview.paidCount).toBe(1);
   expect(preview.diagnostics?.recipients).toHaveLength(1);
-  expect(preview.diagnostics.recipients[0].coreHours).toBe(0);
+  // The Grade 12 priority is the highest actual core-hours teacher;
+  // this fixture allocates one 2-hour core committee before the paid duty.
+  expect(preview.diagnostics.recipients[0].coreHours).toBe(2);
   expect(preview.diagnostics.recipients[0].paidHours).toBe(2);
+  expect(preview.diagnostics.recipients[0].projectedHours).toBe(4);
   expect(preview.untouched).toBe(true);
   expect(preview.version).toBe(0);
 
