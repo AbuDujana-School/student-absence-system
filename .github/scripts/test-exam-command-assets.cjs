@@ -935,7 +935,7 @@ assert.ok(html.includes('function openPrintCenter()') &&
   html.includes("typeof printCenter.openCenter !== 'function'") &&
   html.includes('return printCenter.openCenter()') &&
   !html.includes('executePrintForSelectedDates') &&
-  officialPrintCenter.includes('openCenter:function () { return openSharedCenter(false); }'),
+  officialPrintCenter.includes('openCenter:function () { return openSharedCenter(false); }') &&
   officialPrintCenter.includes('openSharedCenter(true);') &&
   officialPrintCenter.includes('return false;') &&
   officialPrintCenter.includes('return !!modal && !modal.classList.contains(\'hidden\');'),
