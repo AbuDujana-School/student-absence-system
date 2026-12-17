@@ -244,18 +244,31 @@
     if (!dashboard) return;
     const existingCards = [...document.querySelectorAll('[id="' + HOME_CARD_ID + '"]')];
     if (existingCards.length > 1) existingCards.slice(1).forEach(card => card.remove());
-    if (existingCards.length === 1 && dashboard.contains(existingCards[0])) return;
-    existingCards.forEach(card => card.remove());
     const grid = dashboard.querySelector('.grid.grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-3') || dashboard.querySelector('.grid');
     if (!grid) return;
-    const card = createExamCard({
-      id: HOME_CARD_ID,
-      title: 'الاختبارات النهائية',
-      description: ''
-    });
-    const substitutionCard = document.getElementById('substitutionDashboardCard');
-    if (substitutionCard && substitutionCard.parentElement === grid) substitutionCard.insertAdjacentElement('afterend', card);
-    else grid.appendChild(card);
+
+    // Repair the card in place instead of treating any copy anywhere inside
+    // the dashboard as healthy. A stale/hidden copy outside the active grid
+    // previously caused this function to return early and leave no visible
+    // entry on the home screen.
+    let card = existingCards[0] || null;
+    if (!card) {
+      card = createExamCard({
+        id: HOME_CARD_ID,
+        title: 'الاختبارات النهائية',
+        description: ''
+      });
+    }
+    card.classList.remove('hidden');
+    card.hidden = false;
+    card.removeAttribute('aria-hidden');
+    card.style.removeProperty('display');
+
+    if (card.parentElement !== grid) {
+      const substitutionCard = document.getElementById('substitutionDashboardCard');
+      if (substitutionCard && substitutionCard.parentElement === grid) substitutionCard.insertAdjacentElement('afterend', card);
+      else grid.appendChild(card);
+    }
   }
 
   function adminPanelIsOpen(id) {
