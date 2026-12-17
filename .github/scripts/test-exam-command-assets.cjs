@@ -114,11 +114,16 @@ assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') 
   html.includes('id="edm-shared-monitor-groups"'),
   'Shared monitoring groups must be persisted, fingerprinted and available in the manager UI');
 assert.ok(specialCommittee.includes("one monitoring assignment per") &&
+  specialCommittee.includes("hasFloorDutyConflict") &&
+  specialCommittee.includes("actualMinutes / 60") &&
   specialCommittee.includes("actualMinutes / 60") &&
   specialCommittee.includes("segments") &&
   specialCommittee.includes("special-day") &&
   specialCommittee.includes("date.replaceAll('/', '')"),
   'The special committee must create a single daily duty, track net intervals, and retain the one-duty-per-day school rule');
+assert.ok(html.includes('state.specialCommitteeTeacherStats = window.ExamSpecialCommittee?.augmentTeacherStats') &&
+  !html.includes('state.teacherStats = window.ExamSpecialCommittee.augmentTeacherStats'),
+  'Special committee hours must be kept out of the operational teacher-stat ledger used by ordinary allocation and fairness');
 assert.ok(html.includes('id="edm-special-committee-panel"') &&
   html.includes('specialCommittee: state.specialCommittee') &&
   html.includes('specialCommittee: { enabled: false, monitorCount: 1') &&
@@ -1272,8 +1277,11 @@ const printDocument = {
 const specialCommitteeTestRows = [
   {
     uid:'special_20261220_480_570_grade9',date:printDate1,day:'الأحد',
-    start:'08:00',end:'09:30',startMin:480,endMin:570,actualMinutes:90,hours:1.5,
-    segments:[{start:'08:00',end:'09:30',startMin:480,endMin:570}],
+    start:'08:00',end:'12:00',startMin:480,endMin:720,actualMinutes:180,hours:3,
+    segments:[
+      {start:'08:00',end:'09:30',startMin:480,endMin:570},
+      {start:'10:30',end:'12:00',startMin:630,endMin:720}
+    ],
     periodId:'special-day',stageIds:['grade9'],stageLabels:['تاسع'],
     subject:'اختبارات اللجنة الخاصة',inv1:demoTeachers[3],inv2:null,requiredMonitorCount:1
   },
@@ -1370,7 +1378,7 @@ assert.ok(specialMatrix.duties.get('id:print-t4|'+printDate1)?.assignments.some(
     item.specialCommittee && item.stageId==='grade12'),
   'The teacher matrix must show the special committee in every selected grade column without adding it to ordinary assignments');
 const specialCoreHours = printApi.hoursModel('core',[printDate1]);
-assert.equal(specialCoreHours.duties.get('id:print-t4|'+printDate1)?.coreMinutes,90,
+assert.equal(specialCoreHours.duties.get('id:print-t4|'+printDate1)?.coreMinutes,180,
   'A special committee linked to Grade 9 must add its actual 90 minutes to the teacher core workload');
 const specialGrade12Hours = printApi.hoursModel('grade12',[printDate1]);
 assert.equal(specialGrade12Hours.duties.get('id:print-t4|'+printDate1)?.grade12Minutes,90,
