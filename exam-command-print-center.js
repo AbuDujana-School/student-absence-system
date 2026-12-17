@@ -194,6 +194,42 @@
   function uniqueDates(records) {
     return Array.from(new Set((records || []).map(function (x) { return dateKey(x.date); }).filter(Boolean))).sort();
   }
+  function specialCommitteeRecords(dateFilter) {
+    var api = root.ExamSpecialCommittee;
+    if (!api || typeof api.getPrintRecords !== 'function') return [];
+    var cached = printSnapshotCache && Array.isArray(printSnapshotCache.specialCommitteeRecords)
+      ? printSnapshotCache.specialCommitteeRecords : null;
+    var source = cached || api.getPrintRecords();
+    if (printSnapshotCache && !cached) printSnapshotCache.specialCommitteeRecords = source.slice();
+    var allowed = Array.isArray(dateFilter) && dateFilter.length
+      ? new Set(dateFilter.map(dateKey)) : null;
+    return source.filter(function (record) {
+      return record && dateParts(record.date) && (!allowed || allowed.has(dateKey(record.date)));
+    });
+  }
+  function specialCommitteeRecordsForScope(date, scope, periodId) {
+    var coreStages = ['grade9','grade10','grade11'];
+    var records = specialCommitteeRecords([date]).filter(function (record) {
+      var stages = Array.isArray(record.stageIds) ? record.stageIds : [];
+      return scope === 'grade12' ? stages.includes('grade12') :
+        stages.some(function (stageId) { return coreStages.includes(stageId); });
+    });
+    if (periodId === undefined) return records;
+    var scheduled = activeRecords([date]).filter(function (record) {
+      return (Array.isArray(record.stageIds) ? record.stageIds : []).includes(record.stageId) &&
+        (scope === 'grade12' ? record.stageId === 'grade12' : coreStages.includes(record.stageId)) &&
+        getExamPeriodId(record) === String(periodId || '');
+    });
+    return records.filter(function (special) {
+      var specialStart = timeMinutes(special.start), specialEnd = timeMinutes(special.end);
+      return scheduled.some(function (record) {
+        if (!(special.stageIds || []).includes(record.stageId)) return false;
+        var start = timeMinutes(record.start), end = timeMinutes(record.end);
+        if (specialStart === null || specialEnd === null || start === null || end === null) return false;
+        return start < specialEnd && specialStart < end;
+      });
+    });
+  }
   // Show the full examination span while omitting Oman weekend days (Friday/Saturday).
   // The change is report-only: saved schedules and assignments are never modified.
   function calendarDateSpan(scheduledDates) {
