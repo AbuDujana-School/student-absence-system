@@ -970,12 +970,23 @@
       String(total % 60).padStart(2,'0');
   }
   function periodNumber(record) {
-    // Never infer a period from clock time: the schedule's explicit period field is authoritative.
     var raw = val(record && record.periodId);
     if (/^(?:1|p1|period[-_ ]?1|first)$/i.test(raw) || /الفترة\s*(الأولى|الاولى)/.test(raw)) return 1;
     if (/^(?:2|p2|period[-_ ]?2|second)$/i.test(raw) || /الفترة\s*الثانية/.test(raw)) return 2;
     var match = raw.match(/(?:فترة|period)[\s_-]*(\d+)/i);
     return match ? Number(match[1]) : 0;
+  }
+  // WhatsApp reporting follows the official timetable clock when the schedule
+  // has no explicit numeric period (the engine may use IDs such as start-480).
+  // Explicit period numbers always win; otherwise 08:00 is period 1 and
+  // 10:30/11:00 are period 2, matching the school's approved exam timetable.
+  function whatsappPeriodNumber(record) {
+    var explicit = periodNumber(record);
+    if (explicit) return explicit;
+    var minutes = whatsappClockMinutes(record);
+    if (minutes === 480) return 1;
+    if (minutes === 630 || minutes === 660) return 2;
+    return 0;
   }
   function periodLabel(number) {
     if (number === 1) return 'الفترة الأولى';
@@ -1616,7 +1627,7 @@
         var id = getExamPeriodId(record);
         var key = id || '__unclassified__';
         if (!periodMap.has(key)) periodMap.set(key, {
-          id:id, number:periodNumber({periodId:id}), records:[], names:[], seenNames:new Set(),
+          id:id, number:whatsappPeriodNumber(record), records:[], names:[], seenNames:new Set(),
           startTimes:new Set(), missingStartCount:0, missingSeats:[], label:''
         });
         var period = periodMap.get(key);
