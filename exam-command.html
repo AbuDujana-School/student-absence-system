@@ -2198,9 +2198,11 @@
         const options = candidates.map(teacher => {
           const transfer = findCompensation(teacher, committee);
           const paidHours = Math.max(0, Number(committee.hours) || 0);
-          const directCost = totalSquaredDeviation(new Map([
-            [String(teacher.id), (workloadHours.get(String(teacher.id)) || 0) + paidHours]
-          ]));
+          const teacherId = String(teacher.id);
+          const directCost = totalSquaredDeviation(
+            new Map([[teacherId, (workloadHours.get(teacherId) || 0) + paidHours]]),
+            new Map([[teacherId, (days.get(teacherId) || 0) + 1]])
+          );
           return { teacher, transfer, cost: transfer ? transfer.afterCost : directCost };
         });
         // The school policy is explicit: the highest existing 9–11 core-hours
