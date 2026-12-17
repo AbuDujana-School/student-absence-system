@@ -215,23 +215,28 @@
         stages.some(function (stageId) { return coreStages.includes(stageId); });
     });
     if (periodId === undefined) return records;
-    // Use the official exam schedule rather than active committee seats: Grade 12
-    // has no ordinary seats, but its special-committee times still follow its own
-    // timetable and must appear on the separate Grade 12 signature sheet.
-    var scheduled = (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (record) {
-      if (dateKey(record.date) !== date) return false;
+    // Read the expanded class timetable plus the independent Grade 12 schedule.
+    // Assign each continuous special session to only the earliest matching period
+    // within the current report scope so it is never printed twice.
+    var scheduled = activeRecords([date]).concat(
+      (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (record) {
+        return dateKey(record.date) === date;
+      })
+    ).filter(function (record) {
       if (scope === 'grade12' ? record.stageId !== 'grade12' : !coreStages.includes(record.stageId)) return false;
       return getExamPeriodId(record) === String(periodId || '');
     });
     return records.filter(function (special) {
       var specialStart = timeMinutes(special.start), specialEnd = timeMinutes(special.end);
-      return scheduled.some(function (record) {
+      var matching = scheduled.filter(function (record) {
         if (!(special.stageIds || []).includes(record.stageId)) return false;
         var start = timeMinutes(record.start), end = timeMinutes(record.end);
         if (specialStart === null || specialEnd === null || start === null || end === null) return false;
-        // Put one continuous committee session under the period in which it starts.
-        return specialStart >= start && specialStart < end;
+        return start < specialEnd && specialStart < end;
+      }).sort(function (a, b) {
+        return (timeMinutes(a.start) ?? Infinity) - (timeMinutes(b.start) ?? Infinity);
       });
+      return matching.length > 0 && getExamPeriodId(matching[0]) === String(periodId || '');
     });
   }
   // Show the full examination span while omitting Oman weekend days (Friday/Saturday).
@@ -551,7 +556,7 @@
         selectedStages.forEach(function (stage) {
           if (!['grade9','grade10','grade11','grade12'].includes(stage)) return;
           var start = timeMinutes(record.start), end = timeMinutes(record.end);
-          var matching = (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (exam) {
+          var matching = stageScheduleRecords.filter(function (exam) {
             if (dateKey(exam.date) !== dateKey(record.date) || exam.stageId !== stage) return false;
             var examStart = timeMinutes(exam.start), examEnd = timeMinutes(exam.end);
             return start !== null && end !== null && examStart !== null && examEnd !== null &&
@@ -1940,7 +1945,11 @@
         var start = whatsappClockMinutes(special);
         var end = timeMinutes(special.end);
         var stageIds = Array.isArray(special.stageIds) ? special.stageIds : [];
-        var matchingExams = (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (exam) {
+        var matchingExams = activeRecords([date]).concat(
+          (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (exam) {
+            return dateKey(exam.date) === date;
+          })
+        ).filter(function (exam) {
           if (dateKey(exam.date) !== date || !stageIds.includes(String(exam.stageId || ''))) return false;
           var examStart = whatsappClockMinutes(exam), examEnd = timeMinutes(exam.end);
           return start !== null && end !== null && examStart !== null && examEnd !== null &&
