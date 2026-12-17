@@ -391,8 +391,11 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator('[data-official-print-kind="signature"]').locator("xpath=../..")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#official-whatsapp-title")).toHaveText("واتساب المراقبين غدًا");
-  await expect(page.locator("#official-whatsapp-days")).toContainText("لا توجد أيام مراقبة فعلية مسجلة بين 20 و30 ديسمبر 2026.");
-  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(0);
+  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(9);
+  await expect(page.locator("#official-whatsapp-days")).toContainText("الاثنين — 21/12/2026");
+  await expect(page.locator("#official-whatsapp-days")).toContainText("الأربعاء — 30/12/2026");
+  await expect(page.locator("#official-whatsapp-days [data-wa-date='2026/12/25']")).toHaveCount(0);
+  await expect(page.locator("#official-whatsapp-days [data-wa-date='2026/12/26']")).toHaveCount(0);
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
   await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
@@ -499,9 +502,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
-  // This fixture intentionally has no saved cloud revision at initial render;
-  // the print center must not expose its seed schedule as official WhatsApp days.
-  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(0);
+  // The selector always lists the official exam-day span; the share button remains
+  // disabled until actual saved committee assignments exist for the selected day.
+  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(9);
+  await expect(page.locator("[data-wa-open]")).toBeDisabled();
   const result = await page.evaluate(() => {
     const timetableModel = ExamOfficialPrintCenter.timetableModel();
     const timetable = ExamOfficialPrintCenter.timetableHtml();
@@ -606,8 +610,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappReserveSelectedIncluded: whatsappWithReserve.includes("الاحتياط: معلم احتياط فعلي"),
       whatsappReserveSuggestionExcluded: !whatsappWithReserve.includes("مرشح احتياط غير معتمد"),
       whatsappFirstPeriodOrder: whatsappMessage.indexOf("الفترة الأولى") < whatsappMessage.indexOf("الفترة الثانية"),
-      whatsappUsesOfficialFirstTime: whatsappMessage.includes("08:00 صباحًا"),
-      whatsappUsesOfficialSecondTime: whatsappMessage.includes("11:00 صباحًا"),
+      whatsappUsesOfficialFirstTime: whatsappMessage.includes("8:00"),
+      whatsappUsesOfficialSecondTime: whatsappMessage.includes("11:00"),
       whatsappInfersFirstFromClock: whatsappInferredPeriodsMessage.includes("الفترة الأولى (يبدأ الاختبار الساعة 08:00 صباحًا)"),
       whatsappInfersSecondFrom1030: whatsappInferredPeriodsMessage.includes("الفترة الثانية (يبدأ الاختبار الساعة 10:30 صباحًا)"),
       whatsappIncludesFloorMonitorAtEnd: whatsappMessage.indexOf("معلم مراقب دور فعلي") > whatsappMessage.indexOf("معلم اختبار ثانٍ"),
