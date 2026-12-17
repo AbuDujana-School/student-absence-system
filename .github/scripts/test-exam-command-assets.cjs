@@ -118,7 +118,7 @@ assert.ok(html.includes('id="btn-independent-distribution"') &&
   'The independent distribution action must explain that prior allocations remain untouched');
 assert.match(allocation, /const committees = baseCommittees\.map\(c => \(\{ \.\.\.c, inv1: null, inv2: null \}\)\)/,
   'Every fresh allocation strategy must clear prior automatic invigilators before allocating again');
-assert.ok(html.includes('CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap, state.sharedMonitoringGroups || [])'),
+assert.ok(html.includes('CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap, state.sharedMonitoringGroups || [], allocationOptions)'),
   'The proposal must allocate from fresh schedule committees, current teacher roster and optional shared-monitor groups');
 assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') &&
   html.includes('sharedMonitoringGroups: (state.sharedMonitoringGroups || [])') &&
