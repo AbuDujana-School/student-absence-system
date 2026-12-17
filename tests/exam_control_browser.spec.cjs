@@ -617,7 +617,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         printDocuments.summary.includes('zoom:.75;width:133.333%'),
       summaryHasExactMathTracks: summary.includes("الرياضيات المتقدمة") && summary.includes("الرياضيات الأساسية"),
       summaryHasActualCommitteeCount: summary.includes("(1 لجنة)"),
-      summaryHasDateRowspan: summary.includes('rowspan="5"'),
+      summaryHasDateRowspan: summary.includes('rowspan="' + (summaryModel.length ? summaryModel.filter(row => row.date === summaryModel[0].date).length : 0) + '"'),
       summaryHasFirstPeriod: summary.includes("الفترة الأولى"),
       summaryHasSecondPeriod: summary.includes("الفترة الثانية"),
       summaryOmitsGrade12: !summary.includes("اللغة الإنجليزية"),
