@@ -11181,8 +11181,7 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
   await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(1);
   await expect(page.locator("#floor-monitor-manager-content .fm-subject-card")).toHaveCount(3);
-  const englishCard = page.locator("#floor-monitor-manager-content .fm-subject-card")
-    .filter({ hasText:"اللغة الإنجليزية" }).first();
+  const englishCard = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]').first();
   await expect(englishCard.locator(".fm-subject-name")).toHaveValue("اللغة الإنجليزية");
 
   const committeeStateBefore = await page.evaluate(() => ({
