@@ -60,7 +60,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-vacancy-navigation-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-print-center7-signature-matrix-approved-releases-4';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-supervision-matrix-2-rtl-footer';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -643,7 +643,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v260['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v261['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v149['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -920,7 +920,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v260['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v261['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1247,8 +1247,12 @@ assert.ok(dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم
   'The general invigilator and floor-monitor matrix must omit the serial-number column entirely');
 assert.ok(officialPrintCenter.includes('.om-matrix-table{width:100%;height:auto;flex:0 0 auto') &&
   officialPrintCenter.includes('width:27mm;text-align:right') &&
-  officialPrintCenter.includes('tbody td{padding:0 .45mm;height:7.7mm;max-height:7.7mm;overflow:hidden;}') &&
-  officialPrintCenter.includes('margin-top:auto;padding-top:1mm'),
+  officialPrintCenter.includes('tbody td{padding:0 .45mm;height:6.8mm;max-height:6.8mm;overflow:hidden;}') &&
+  officialPrintCenter.includes('margin-top:auto;padding-top:1mm') &&
+  officialPrintCenter.includes('background:#f7c6c7!important') &&
+  officialPrintCenter.includes('direction:rtl;white-space:nowrap;vertical-align:middle;') &&
+  officialPrintCenter.includes('right:.7mm;left:auto;top:50%') &&
+  officialPrintCenter.includes('height:194mm;min-height:194mm;max-height:194mm;box-sizing:border-box;'),
   'The general matrix must keep fixed natural-height rows, a compact fixed teacher-name column, and a bottom-aligned footer without stretching rows');
 const fullPeriodMatrix = printApi.matrixModel([matrixRangeStart,matrixRangeEnd]);
 assert.equal(fullPeriodMatrix.dates.join('|'),
