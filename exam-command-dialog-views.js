@@ -39,7 +39,8 @@
       const q = document.getElementById('modal-duty-exchange-search').value.trim().toLocaleLowerCase('ar');
       const items = [];
       (state.assignments || []).forEach(other => {
-        if (other.uid === current.uid || other.date === current.date) return;
+        if (other.uid === current.uid ||
+            (normalizeExamDutyDate(other.date) === normalizeExamDutyDate(current.date) && examDutyTimesOverlap(current, other))) return;
         [1,2].forEach(otherRole => {
           const otherTeacher = otherRole === 1 ? other.inv1 : other.inv2;
           if (!otherTeacher || otherTeacher.id === currentTeacher.id) return;
