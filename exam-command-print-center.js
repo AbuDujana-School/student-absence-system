@@ -1597,7 +1597,7 @@
     });
     var assignments = assignmentMap(), maps = mapsForRoster(false);
     var floorSource = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
-    return whatsappDailyDates().map(function (date) {
+    return uniqueDates(records).map(function (date) {
       var dayRecords = records.filter(function (record) { return record.date === date; });
       var periodMap = new Map();
       dayRecords.sort(function (a,b) {
@@ -1754,7 +1754,11 @@
     var statusHost = section.querySelector('#official-whatsapp-status');
     var openButton = section.querySelector('[data-wa-open]');
     if (!daysHost || !statusHost || !openButton) return;
-    var days = whatsappDailyModel();
+    var savedDays = whatsappDailyModel();
+    var savedByDate = new Map(savedDays.map(function (item) { return [item.date,item]; }));
+    var days = whatsappDailyDates().map(function (date) {
+      return savedByDate.get(date) || { date:date, day:dayName(date), missingSeats:[], periods:[] };
+    });
     var selected = preferredDate || section.dataset.whatsappSelectedDate || '';
     if (!days.some(function (item) { return item.date === selected; })) selected = days.length ? days[0].date : '';
     section.dataset.whatsappSelectedDate = selected;
