@@ -752,8 +752,11 @@
         } else {
           periods.forEach(function (pair) {
             var periodId = pair[0], record = pair[1];
-            var periodText = typeof getExamPeriodLabel === 'function'
-              ? val(getExamPeriodLabel(record)) : '';
+            var periodText = periodLabel(periodNumber(record));
+            var periodSubjects = Array.from(new Set(scoped.filter(function (item) {
+              return val(item.periodId) === String(periodId);
+            }).reduce(function (all,item) { return all.concat(preciseSubjects(item)); },[]).filter(Boolean)));
+            if (periodSubjects.length) periodText += ' — ' + periodSubjects.join('، ');
             output.push(signaturePages(date,entry.scope,entry.title,periodId,periodText));
           });
         }
