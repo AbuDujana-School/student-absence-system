@@ -2031,14 +2031,23 @@
       }
       frame.addEventListener('load',function () {
         if (previewSettled) return;
+        var previewDocument = null;
+        var previewUrl = '';
+        try {
+          previewDocument = frame.contentDocument;
+          previewUrl = previewDocument && previewDocument.URL || '';
+        } catch (_) {}
+        // An iframe can emit its initial about:blank load before its srcdoc
+        // navigation has committed. That is not a failed report: wait for the
+        // actual embedded document instead of closing the user's print center.
+        if (!previewDocument || previewUrl === 'about:blank' || previewDocument.readyState !== 'complete') return;
         var renderedRoot = null;
-        try { renderedRoot = frame.contentDocument && frame.contentDocument.getElementById(ROOT_ID); } catch (_) {}
+        try { renderedRoot = previewDocument.getElementById(ROOT_ID); } catch (_) {}
         if (!renderedRoot || !renderedRoot.children.length) {
           failPreview('تعذر عرض محتوى المعاينة داخل الصفحة.');
           return;
         }
         try {
-          var previewDocument = frame.contentDocument;
           var viewportWidth = previewDocument.documentElement.clientWidth || frame.clientWidth;
           var naturalWidth = renderedRoot.getBoundingClientRect().width;
           if (root.matchMedia && root.matchMedia('(max-width: 700px)').matches && viewportWidth > 0 && naturalWidth > viewportWidth) {
@@ -2053,7 +2062,7 @@
         status.style.color = '#bbf7d0';
         printButton.disabled = false;
         printButton.style.opacity = '1';
-      },{once:true});
+      });
       frame.addEventListener('error',function () {
         failPreview('حدث خطأ أثناء تحميل المعاينة.');
       },{once:true});
@@ -2096,14 +2105,15 @@
           frame.contentWindow.print();
         } catch (_) { notify('تعذر فتح نافذة الطباعة من المعاينة.','error'); }
       });
+      // Commit srcdoc while the iframe is detached. This prevents the initial
+      // about:blank document from racing the real report and triggering a false
+      // empty-preview failure on embedded mobile browsers.
+      frame.srcdoc = source;
       dialog.appendChild(toolbar);
       dialog.appendChild(frame);
-      // The overlay is already visible as a normal fixed body child. Focus it for
-      // accessibility; do not invoke native modal APIs on Android WebView.
+      // The overlay is a normal fixed body child; no native modal APIs are used.
       document.body.appendChild(dialog);
       try { dialog.focus({ preventScroll:true }); } catch (_) { try { dialog.focus(); } catch (__) {} }
-      // Attach the document only after the overlay is visible and the iframe is mounted.
-      frame.srcdoc = source;
       // A broken embedded WebView may never dispatch iframe load. Never leave
       // the native modal in the top layer indefinitely: restore the print center.
       previewLoadTimer = root.setTimeout(function () {
@@ -2167,6 +2177,7 @@
     var pageRules = '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
     var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
     var cleaned = false;
+    var printStarted = false;
     var cleanupTimer = null;
     var cleanup = function () {
       if (cleaned) return;
@@ -2181,9 +2192,19 @@
       try { frame.remove(); } catch (_) {}
     };
     var onFrameLoad = function () {
-      if (cleaned) return;
+      if (cleaned || printStarted) return;
       try {
-        if (!frame.contentWindow) throw new Error('نافذة الطباعة غير متاحة');
+        var printDocument = frame.contentDocument;
+        // Ignore the iframe's initial about:blank load. It can fire before
+        // srcdoc is committed and would otherwise print an empty PDF.
+        if (!printDocument || printDocument.URL === 'about:blank' || printDocument.readyState !== 'complete') return;
+        var printableRoot = printDocument.getElementById(ROOT_ID);
+        if (!printableRoot || !printableRoot.children.length || !val(printableRoot.textContent)) {
+          cleanup();
+          notify('لم يصل محتوى الكشف إلى مستند الطباعة. أعد المحاولة بعد اكتمال تجهيز الكشف.','error');
+          return;
+        }
+        printStarted = true;
         frame.contentWindow.addEventListener('afterprint',cleanup,{once:true});
         frame.contentWindow.focus();
         frame.contentWindow.print();
@@ -2194,11 +2215,9 @@
     };
     printing = true;
     try {
-      frame.addEventListener('load',onFrameLoad,{once:true});
-      // Mount the frame before assigning srcdoc, matching the preview path.
-      // Some mobile/embedded browsers can dispatch load before an unmounted
-      // iframe is attached, leaving the print action waiting until timeout.
-      document.body.appendChild(frame);
+      frame.addEventListener('load',onFrameLoad);
+      // Set the complete report before attaching the frame. The load handler
+      // also validates the committed srcdoc and ignores any empty initial load.
       frame.srcdoc = source;
       // The timeout belongs to this frame only. A stale timeout must never
       // release the shared lock or remove a later print job's iframe.
@@ -2207,6 +2226,7 @@
         cleanup();
         notify('انتهت مهلة انتظار نافذة الطباعة. أعد المحاولة إذا لم يظهر مربع الطباعة.','error');
       },90000);
+      document.body.appendChild(frame);
     } catch (error) {
       cleanup();
       notify('تعذر فتح نافذة الطباعة: '+val(error&&error.message),'error');

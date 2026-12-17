@@ -865,16 +865,23 @@ assert.ok(officialPrintCenter.includes("var frame = document.createElement('ifra
   officialPrintCenter.includes("frame.contentWindow.print()") &&
   officialPrintCenter.includes("size:A4 "),
   'Official PDFs must print from an isolated A4 document so legacy control-room cards and print-area content cannot leak into the output');
+const previewBuildStart = officialPrintCenter.indexOf("function previewOfficialFromSnapshot(kind)");
+const previewSrcdocIndex = officialPrintCenter.indexOf("frame.srcdoc = source", previewBuildStart);
+const previewMountIndex = officialPrintCenter.indexOf("document.body.appendChild(dialog)", previewBuildStart);
+const directPrintStart = officialPrintCenter.indexOf("function printOfficialFromSnapshot(kind)");
+const directPrintSrcdocIndex = officialPrintCenter.indexOf("frame.srcdoc = source", directPrintStart);
+const directPrintMountIndex = officialPrintCenter.indexOf("document.body.appendChild(frame)", directPrintStart);
 assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
-  officialPrintCenter.includes("frame.srcdoc = source") &&
-  officialPrintCenter.includes("document.body.appendChild(dialog)") &&
-  officialPrintCenter.indexOf("document.body.appendChild(dialog)") < officialPrintCenter.indexOf("frame.srcdoc = source") &&
+  previewBuildStart >= 0 && previewSrcdocIndex > previewBuildStart && previewMountIndex > previewSrcdocIndex &&
+  directPrintStart >= 0 && directPrintSrcdocIndex > directPrintStart && directPrintMountIndex > directPrintSrcdocIndex &&
+  officialPrintCenter.includes("printDocument.URL === 'about:blank'") &&
+  officialPrintCenter.includes("printableRoot.children.length") &&
   officialPrintCenter.includes("height:100dvh") &&
   officialPrintCenter.includes("env(safe-area-inset-top)") &&
   officialPrintCenter.includes("@media screen and (max-width:700px)") &&
   officialPrintCenter.includes("renderedRoot.style.transform = 'scale('") &&
   officialPrintCenter.includes("overscroll-behavior:contain"),
-  'The official preview must mount before loading, remain visible and scrollable on laptop and mobile screens, scale A4 to phone width, and respect mobile safe areas');
+  'Preview and direct print must commit populated srcdoc before mounting, reject an empty initial document, remain usable on laptop and mobile, and scale A4 to phone width');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
   officialPrintCenter.includes("'كشف توزيع المراقبين ومراقبي الدور'") &&
