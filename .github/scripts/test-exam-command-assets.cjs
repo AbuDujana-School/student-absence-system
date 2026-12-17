@@ -1360,9 +1360,9 @@ assert.ok(comprehensiveDay.includes('الكشف الشامل للجان والم
   !comprehensiveDay.includes('معلم احتياط قديم') &&
   !comprehensiveDay.includes('reserve-table'),
   'The comprehensive report must show only the manually saved floor-monitor assignments, without a reserve table');
-printWindow.printActiveCommitteeReads = 0;
+printSandbox.printMetrics.activeCommitteeReads = 0;
 const rankedHoursHtml = printApi.hoursHtml([printDate1]);
-assert.equal(printWindow.printActiveCommitteeReads,1,
+assert.equal(printSandbox.printMetrics.activeCommitteeReads,1,
   'The hours HTML renderer must reuse its single schedule snapshot for every date header and row');
 assert.ok(rankedHoursHtml.includes('أربع ساعات'),
   'The hours report must print the exact four-hour total in readable Arabic for the teacher with three saved duties');
