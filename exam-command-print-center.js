@@ -222,8 +222,8 @@
         stages.some(function (stageId) { return coreStages.includes(stageId); });
     });
     if (periodId === undefined) return records;
-    // A daily special-duty record is placed only on the first relevant exam
-    // period, so the teacher signs once for the full day's special assignment.
+    // A daily special-duty record is appended only to the last relevant exam
+    // period, keeping it at the end of the day's signature list.
     var scheduled = activeRecords([date]).concat(
       (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (record) {
         return dateKey(record.date) === date;
@@ -243,7 +243,8 @@
       }).sort(function (a, b) {
         return (timeMinutes(a.start) ?? Infinity) - (timeMinutes(b.start) ?? Infinity);
       });
-      return matching.length > 0 && getExamPeriodId(matching[0]) === String(periodId || '');
+      return matching.length > 0 &&
+        getExamPeriodId(matching[matching.length - 1]) === String(periodId || '');
     });
   }
   // Show the full examination span while omitting Oman weekend days (Friday/Saturday).
