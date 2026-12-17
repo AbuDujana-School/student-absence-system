@@ -1921,6 +1921,7 @@
       const hours = new Map(teachers.map(teacher => [
         String(teacher.id), Math.max(0, Number(stats.get(String(teacher.id))?.hours) || 0)
       ]));
+      const workloadHours = new Map([...hours.entries()]);
       const days = new Map(teachers.map(teacher => [
         String(teacher.id), Number(stats.get(String(teacher.id))?.daysSet?.size || 0)
       ]));
@@ -1943,7 +1944,7 @@
       const targetValues = teachers.map(teacher => hours.get(String(teacher.id)) || 0);
       const totalCoreHours = targetValues.reduce((sum, value) => sum + value, 0);
       const totalPaidHours = paid.reduce((sum, committee) =>
-        sum + (Math.max(0, Number(committee.hours) || 0) * requiredRoles(committee).length), 0);
+        sum + (Math.max(0, Number(committee.hours) || 0) * getRequiredMonitorCount(committee)), 0);
       const targetHours = teachers.length ? (totalCoreHours + totalPaidHours) / teachers.length : 0;
       let candidateEvaluations = 0;
       const isPolicyEligible = (teacher, committee) => {
@@ -2027,6 +2028,8 @@
         pin.committee[pin.role] = { ...pin.teacher };
         assignedTeacherIds.add(pin.id);
         assignedDateIds.get(date).add(pin.id);
+        workloadHours.set(pin.id, (workloadHours.get(pin.id) || 0) +
+          Math.max(0, Number(pin.committee.hours) || 0));
       });
 
       // Scarce committees first. Cache counts once rather than rescanning the
@@ -2044,7 +2047,7 @@
         Number(a.committeeNum || 0) - Number(b.committeeNum || 0));
 
       const scoreTeacher = (teacher, committee) => {
-        const baseHours = hours.get(String(teacher.id)) || 0;
+        const baseHours = workloadHours.get(String(teacher.id)) || 0;
         const projected = baseHours + Math.max(0, Number(committee.hours) || 0);
         const overshoot = Math.max(0, projected - targetHours);
         const distance = Math.abs(projected - targetHours);
@@ -2054,14 +2057,14 @@
       const totalSquaredDeviation = (overrides = new Map()) =>
         teachers.reduce((sum, teacher) => {
           const id = String(teacher.id);
-          const value = overrides.has(id) ? overrides.get(id) : (hours.get(id) || 0);
+          const value = overrides.has(id) ? overrides.get(id) : (workloadHours.get(id) || 0);
           return sum + Math.pow(value - targetHours, 2);
         }, 0);
       const compensationTransfers = [];
       const findCompensation = (recipient, paidCommittee) => {
         const recipientId = String(recipient.id);
         const paidHours = Math.max(0, Number(paidCommittee.hours) || 0);
-        const baseline = new Map([[recipientId, (hours.get(recipientId) || 0) + paidHours]]);
+        const baseline = new Map([[recipientId, (workloadHours.get(recipientId) || 0) + paidHours]]);
         let best = null;
         let bestCost = totalSquaredDeviation(baseline);
         const recipientDate = normalizeExamDutyDate(paidCommittee.date);
@@ -2091,8 +2094,8 @@
                 recipient.nationalityNeedsReview === true)) continue;
             const movedHours = Math.max(0, Number(source.hours) || 0);
             const projected = new Map([
-              [donorId, (hours.get(donorId) || 0) - movedHours + paidHours],
-              [recipientId, (hours.get(recipientId) || 0) + movedHours]
+              [donorId, (workloadHours.get(donorId) || 0) - movedHours + paidHours],
+              [recipientId, (workloadHours.get(recipientId) || 0) + movedHours]
             ]);
             const cost = totalSquaredDeviation(projected);
             if (cost + 0.001 >= bestCost) continue;
@@ -2109,6 +2112,8 @@
         source[role] = { ...recipient };
         hours.set(donorId, Math.max(0, (hours.get(donorId) || 0) - movedHours));
         hours.set(recipientId, (hours.get(recipientId) || 0) + movedHours);
+        workloadHours.set(donorId, Math.max(0, (workloadHours.get(donorId) || 0) - movedHours));
+        workloadHours.set(recipientId, (workloadHours.get(recipientId) || 0) + movedHours);
         const date = normalizeExamDutyDate(source.date);
         coreByDate.get(date)?.delete(donorId);
         if (!coreByDate.has(date)) coreByDate.set(date, new Set());
@@ -2135,7 +2140,7 @@
           const transfer = findCompensation(teacher, committee);
           const paidHours = Math.max(0, Number(committee.hours) || 0);
           const directCost = totalSquaredDeviation(new Map([
-            [String(teacher.id), (hours.get(String(teacher.id)) || 0) + paidHours]
+            [String(teacher.id), (workloadHours.get(String(teacher.id)) || 0) + paidHours]
           ]));
           return { teacher, transfer, cost: transfer ? transfer.afterCost : directCost };
         });
@@ -2161,6 +2166,8 @@
           const id = String(teacher.id);
           assignedTeacherIds.add(id);
           assignedDateIds.get(date).add(id);
+          workloadHours.set(id, (workloadHours.get(id) || 0) +
+            Math.max(0, Number(committee.hours) || 0));
         }
       }
 
