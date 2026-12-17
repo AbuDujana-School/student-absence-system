@@ -2184,7 +2184,49 @@
         return selected?.teacher || null;
       };
 
+      const rolledBackCommitteeTransactions = [];
+      const captureCommitteeTransaction = committee => ({
+        paidRoles: { inv1: committee.inv1, inv2: committee.inv2 },
+        coreRoles: core.map(item => ({ item, inv1: item.inv1, inv2: item.inv2 })),
+        hours: new Map(hours),
+        workloadHours: new Map(workloadHours),
+        days: new Map(days),
+        coreByDate: new Map([...coreByDate.entries()].map(([key, ids]) => [key, new Set(ids)])),
+        assignedTeacherIds: new Set(assignedTeacherIds),
+        assignedDateIds: new Map([...assignedDateIds.entries()].map(([key, ids]) => [key, new Set(ids)])),
+        stats: new Map([...stats.entries()].map(([id, item]) => [id, {
+          item,
+          slots: Array.isArray(item?.slots) ? item.slots.slice() : null,
+          daysSet: item?.daysSet instanceof Set ? new Set(item.daysSet) : null
+        }])),
+        transferCount: compensationTransfers.length
+      });
+      const restoreCommitteeTransaction = (committee, snapshot) => {
+        committee.inv1 = snapshot.paidRoles.inv1;
+        committee.inv2 = snapshot.paidRoles.inv2;
+        snapshot.coreRoles.forEach(saved => {
+          saved.item.inv1 = saved.inv1;
+          saved.item.inv2 = saved.inv2;
+        });
+        const restoreMap = (target, source) => {
+          target.clear();
+          source.forEach((value, key) => target.set(key, value));
+        };
+        restoreMap(hours, snapshot.hours);
+        restoreMap(workloadHours, snapshot.workloadHours);
+        restoreMap(days, snapshot.days);
+        restoreMap(coreByDate, snapshot.coreByDate);
+        restoreMap(assignedDateIds, snapshot.assignedDateIds);
+        assignedTeacherIds.clear();
+        snapshot.assignedTeacherIds.forEach(id => assignedTeacherIds.add(id));
+        snapshot.stats.forEach(saved => {
+          if (saved.slots) saved.item.slots = saved.slots;
+          if (saved.daysSet) saved.item.daysSet = saved.daysSet;
+        });
+        compensationTransfers.length = snapshot.transferCount;
+      };
       for (const committee of processingOrder) {
+        const transaction = captureCommitteeTransaction(committee);
         const date = normalizeExamDutyDate(committee.date);
         if (!assignedDateIds.has(date)) assignedDateIds.set(date, new Set());
         for (const role of requiredRoles(committee)) {
@@ -2198,6 +2240,15 @@
           assignedDateIds.get(date).add(id);
           workloadHours.set(id, (workloadHours.get(id) || 0) +
             Math.max(0, Number(committee.hours) || 0));
+        }
+        const committeeComplete = requiredRoles(committee).every(role => !!committee[role]);
+        if (!committeeComplete) {
+          restoreCommitteeTransaction(committee, transaction);
+          rolledBackCommitteeTransactions.push({
+            committeeUid: String(committee.uid),
+            reason: 'required_paid_seat_unfilled',
+            requiredSeats: requiredRoles(committee).length
+          });
         }
       }
 
@@ -2237,6 +2288,8 @@
           totalPaidHours,
           compensationTransfers,
           compensationTransferCount: compensationTransfers.length,
+          rolledBackCommitteeTransactions,
+          rolledBackCommitteeTransactionCount: rolledBackCommitteeTransactions.length,
           recipients,
           belowTargetRecipients,
           aboveTargetRecipients,
