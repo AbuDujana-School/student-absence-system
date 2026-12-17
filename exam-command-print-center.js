@@ -2135,7 +2135,7 @@
     if (event && typeof event.preventDefault === 'function') event.preventDefault();
     root.__examPrintCenterViewerDebug = root.__examPrintCenterViewerDebug || {};
     root.__examPrintCenterViewerDebug.clickCaptured = true;
-    openSharedCenter();
+    openSharedCenter(true);
   }
 
   function openSharedCenter(useAllDates) {
@@ -2160,7 +2160,7 @@
         (!hasAccessRecord && !authenticatedViewer ? 'no-view-access' :
           (booting ? 'booting' : (denied ? 'access-denied' : 'unknown')));
       notify('لا يمكن فتح مركز الطباعة قبل اكتمال التحقق من صلاحية عرض الاختبارات.');
-      return;
+      return false;
     }
     // Viewer entry opens the complete range; admin entry preserves the operator's current filter.
     if (useAllDates) {
@@ -2174,6 +2174,7 @@
     }
     root.__examPrintCenterViewerDebug.opened = !!modal && !modal.classList.contains('hidden');
     root.__examPrintCenterViewerDebug.display = modal ? getComputedStyle(modal).display : '';
+    return !!modal && !modal.classList.contains('hidden');
   }
   function injectCenter() {
     var modal = document.getElementById('modal-print-center');
@@ -2331,7 +2332,7 @@
             !document.body.classList.contains('exam-access-denied') &&
             ((typeof examCloudAccess !== 'undefined' && !!examCloudAccess) || isAuthenticatedViewer())) {
           requested = false;
-          openSharedCenter();
+          openSharedCenter(true);
           return true;
         }
         return false;
