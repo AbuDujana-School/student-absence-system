@@ -508,7 +508,7 @@
     var teacherPages = [];
     // Every sheet keeps the complete examination period; only the teacher roster
     // is paginated so a reader never has to combine date fragments from sheets.
-    for (var ti=0;ti<model.roster.length;ti+=16) teacherPages.push(model.roster.slice(ti,ti+16));
+    for (var ti=0;ti<model.roster.length;ti+=20) teacherPages.push(model.roster.slice(ti,ti+20));
     var datePages = [model.dates.slice()];
     if (!teacherPages.length) teacherPages.push([]);
     if (!datePages.length) datePages.push([]);
