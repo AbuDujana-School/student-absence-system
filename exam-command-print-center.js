@@ -2011,8 +2011,11 @@
     printing = true;
     try {
       frame.addEventListener('load',onFrameLoad,{once:true});
-      frame.srcdoc = source;
+      // Mount the frame before assigning srcdoc, matching the preview path.
+      // Some mobile/embedded browsers can dispatch load before an unmounted
+      // iframe is attached, leaving the print action waiting until timeout.
       document.body.appendChild(frame);
+      frame.srcdoc = source;
       // The timeout belongs to this frame only. A stale timeout must never
       // release the shared lock or remove a later print job's iframe.
       cleanupTimer = root.setTimeout(function () {
