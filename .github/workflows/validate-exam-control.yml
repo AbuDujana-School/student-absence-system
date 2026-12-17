@@ -20,6 +20,7 @@ on:
       - "exam-command-allocation.js"
       - "exam-command-distribution-manager.js"
       - "exam-command-floor-monitor-manager.js"
+      - "exam-command-special-committee.js"
       - "exam-command-ui-helpers.js"
       - "exam-command-fairness.js"
       - "exam-control-integration.js"
@@ -103,6 +104,7 @@ jobs:
           node --check exam-command-allocation.js
           node --check exam-command-distribution-manager.js
           node --check exam-command-floor-monitor-manager.js
+          node --check exam-command-special-committee.js
           node --check exam-command-ui-helpers.js
           node --check exam-command-fairness.js
           python3 - <<'PY'
