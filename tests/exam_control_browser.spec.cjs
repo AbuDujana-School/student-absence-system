@@ -377,6 +377,7 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator("#print-center-title")).toHaveText("مركز الطباعة");
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await expect(page.locator('[data-official-print-kind="timetable"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="timetable"]').locator("xpath=../..")).toContainText("جداول الاختبارات لجميع اللجان");
@@ -384,6 +385,9 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator('[data-official-print-kind="signature"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="signature"]').locator("xpath=../..")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
+  await expect(page.locator("#official-whatsapp-title")).toHaveText("رسائل واتساب اليومية للمراقبين");
+  await expect(page.locator("#official-whatsapp-days")).toContainText("لا توجد أيام مراقبة فعلية مسجلة بين 20 و30 ديسمبر 2026.");
+  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(0);
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
   await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
@@ -488,6 +492,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   };
   const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  // This fixture intentionally has no saved cloud revision at initial render;
+  // the print center must not expose its seed schedule as official WhatsApp days.
+  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(0);
   const result = await page.evaluate(() => {
     const timetableModel = ExamOfficialPrintCenter.timetableModel();
     const timetable = ExamOfficialPrintCenter.timetableHtml();
@@ -500,6 +509,20 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hoursGrade12 = ExamOfficialPrintCenter.hoursModel("grade12");
     const hoursCombined = ExamOfficialPrintCenter.hoursModel("combined");
     const hours = ExamOfficialPrintCenter.hoursHtml();
+    const whatsappDays = ExamOfficialPrintCenter.whatsappDailyModel();
+    const whatsappMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    const originalOmaniRoster = state.teachers.omani;
+    const originalStandbyPlan = state.standbyPlan;
+    state.teachers.omani = originalOmaniRoster.concat([{ id:"official-reserve-1", name:"معلم احتياط فعلي" }]);
+    state.standbyPlan = { byPeriod: {
+      "2026/12/20|2": {
+        teachers:[{ id:"official-reserve-1", name:"معلم احتياط فعلي" }],
+        additionalTeachers:[{ id:"official-print-6", name:"مرشح احتياط غير معتمد" }]
+      }
+    }};
+    const whatsappWithReserve = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    state.teachers.omani = originalOmaniRoster;
+    state.standbyPlan = originalStandbyPlan;
     const summaryModel = ExamOfficialPrintCenter.summaryModel();
     const summary = ExamOfficialPrintCenter.summaryHtml();
     const initialReleaseRows = ExamOfficialPrintCenter.releaseModel();
@@ -534,6 +557,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const uniformMathSubjects = ExamOfficialPrintCenter.timetableModel()
       .filter(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject)).map(row => row.subject);
     return {
+      whatsappDates: whatsappDays.map(item => item.date),
+      whatsappMessage,
+      whatsappWithReserve,
+      whatsappReserveSelectedIncluded: whatsappWithReserve.includes("الاحتياط: معلم احتياط فعلي"),
+      whatsappReserveSuggestionExcluded: !whatsappWithReserve.includes("مرشح احتياط غير معتمد"),
+      whatsappFirstPeriodOrder: whatsappMessage.indexOf("الفترة الأولى") < whatsappMessage.indexOf("الفترة الثانية"),
+      whatsappUsesOfficialFirstTime: whatsappMessage.includes("08:00 صباحًا"),
+      whatsappUsesOfficialSecondTime: whatsappMessage.includes("11:00 صباحًا"),
+      whatsappIncludesFloorMonitorAtEnd: whatsappMessage.indexOf("معلم مراقب دور فعلي") > whatsappMessage.indexOf("معلم اختبار ثانٍ"),
+      whatsappNamesAreUnnumbered: !/^\\s*\\d+[.)]/m.test(whatsappMessage),
       subjects: timetableModel.map(row => row.subject),
       uniformMathSubjects,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
@@ -692,6 +725,14 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   }
   expect(Object.keys(result.printDocuments).sort()).toEqual(["comprehensive", "hours", "matrix", "release", "signature", "summary", "timetable"]);
 
+  expect(result.whatsappDates).toEqual(["2026/12/20", "2026/12/27", "2026/12/29"]);
+  expect(result.whatsappReserveSelectedIncluded).toBe(true);
+  expect(result.whatsappReserveSuggestionExcluded).toBe(true);
+  expect(result.whatsappFirstPeriodOrder).toBe(true);
+  expect(result.whatsappUsesOfficialFirstTime).toBe(true);
+  expect(result.whatsappUsesOfficialSecondTime).toBe(true);
+  expect(result.whatsappIncludesFloorMonitorAtEnd).toBe(true);
+  expect(result.whatsappNamesAreUnnumbered).toBe(true);
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
   expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
@@ -9316,7 +9357,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v264'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v265'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
