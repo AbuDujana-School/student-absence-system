@@ -113,6 +113,12 @@ assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') 
   html.includes('id="edm-shared-group-add"') &&
   html.includes('id="edm-shared-monitor-groups"'),
   'Shared monitoring groups must be persisted, fingerprinted and available in the manager UI');
+assert.ok(specialCommittee.includes("one monitoring assignment per") &&
+  specialCommittee.includes("actualMinutes / 60") &&
+  specialCommittee.includes("segments") &&
+  specialCommittee.includes("special-day") &&
+  specialCommittee.includes("date.replaceAll('/', '')"),
+  'The special committee must create a single daily duty, track net intervals, and retain the one-duty-per-day school rule');
 assert.ok(html.includes('id="edm-special-committee-panel"') &&
   html.includes('specialCommittee: state.specialCommittee') &&
   html.includes('specialCommittee: { enabled: false, monitorCount: 1') &&
@@ -1266,14 +1272,16 @@ const printDocument = {
 const specialCommitteeTestRows = [
   {
     uid:'special_20261220_480_570_grade9',date:printDate1,day:'الأحد',
-    start:'08:00',end:'09:30',startMin:480,endMin:570,hours:1.5,
-    periodId:'special-480-570',stageIds:['grade9'],stageLabels:['تاسع'],
+    start:'08:00',end:'09:30',startMin:480,endMin:570,actualMinutes:90,hours:1.5,
+    segments:[{start:'08:00',end:'09:30',startMin:480,endMin:570}],
+    periodId:'special-day',stageIds:['grade9'],stageLabels:['تاسع'],
     subject:'اختبارات اللجنة الخاصة',inv1:demoTeachers[3],inv2:null,requiredMonitorCount:1
   },
   {
     uid:'special_20261220_630_720_grade12',date:printDate1,day:'الأحد',
-    start:'10:30',end:'12:00',startMin:630,endMin:720,hours:1.5,
-    periodId:'special-630-720',stageIds:['grade12'],stageLabels:['ثاني عشر'],
+    start:'10:30',end:'12:00',startMin:630,endMin:720,actualMinutes:90,hours:1.5,
+    segments:[{start:'10:30',end:'12:00',startMin:630,endMin:720}],
+    periodId:'special-day',stageIds:['grade12'],stageLabels:['ثاني عشر'],
     subject:'اختبارات اللجنة الخاصة',inv1:demoTeachers[3],inv2:demoTeachers[4],requiredMonitorCount:2
   }
 ];
