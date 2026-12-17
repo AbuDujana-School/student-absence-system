@@ -2910,7 +2910,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
       gradeColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(2)").getBoundingClientRect().width,
       floorColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(6)").getBoundingClientRect().width,
       tableHeight: page.querySelector(".om-matrix-table").getBoundingClientRect().height,
-      floorBackground: getComputedStyle(page.querySelector(".om-monitor-cell")).backgroundColor
+      floorBackground: getComputedStyle(page.ownerDocument.querySelector(".om-monitor-cell")).backgroundColor
     };
   });
   expect(Math.max(...matrixGeometry.rowHeights)).toBeLessThan(27);
