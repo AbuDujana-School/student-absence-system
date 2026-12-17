@@ -209,7 +209,7 @@
       ...(typeof getActiveCommittees === 'function' ? getActiveCommittees() : [])
     ];
     const uid = String(record?.uid || '');
-    const baseUid = uid.replace(/_c\\d+$/, '');
+    const baseUid = uid.replace(/_c\d+$/, '');
     let linked = schedules.filter(item => {
       const itemId = String(item?.id || '');
       const itemUid = String(item?.uid || '');
