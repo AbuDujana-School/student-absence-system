@@ -798,11 +798,11 @@
     var rows = releaseModel(dateFilter);
     if (!rows.length) return '';
     var body = rows.map(function(row) {
-      var releaseLabel = row.status === 'none' ? 'لا تفريغ' :
+      var releaseLabel = row.status === 'none' ? '—' :
         row.status === 'invalid' ? (row.statusLabel || 'تاريخ التفريغ المحدد غير صالح') :
         row.status === 'release' && row.releaseDate
           ? dayName(row.releaseDate) + ' — ' + displayDate(row.releaseDate)
-          : 'لم يعتمد المدير القرار بعد';
+          : '—';
       return '<tr><td>' + esc(row.subject) + '</td><td>' + esc(row.stage) +
         '</td><td><bdi dir="ltr">' + esc(displayDate(row.examDate)) + '</bdi></td>' +
         '<td>' + esc(releaseLabel) + '</td></tr>';

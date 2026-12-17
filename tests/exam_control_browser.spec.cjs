@@ -607,7 +607,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       releaseRowsAreIndependent: releaseRows.some(row => row.stageId === "grade9" && row.subject === "اللغة العربية" && row.status === "release" && row.releaseDate === "2026/12/23") &&
         releaseRows.some(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject) && row.status === "none"),
       releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ المواد للتصحيح"),
-      releaseHtmlShowsNoRelease: releaseHtml.includes("لا تفريغ"),
+      releaseHtmlShowsNoRelease: releaseHtml.includes("—"),
       releaseHtmlShowsInvalidDate: releaseRows.some(row => row.key === releaseInvalid.key && row.status === "invalid") &&
         releaseHtml.includes("تاريخ التفريغ المحدد غير صالح"),
       printDocuments
@@ -9197,7 +9197,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v257'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v258'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
