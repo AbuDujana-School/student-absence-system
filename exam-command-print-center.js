@@ -112,8 +112,8 @@
     }).map(function (x) {
       return Object.assign({}, x, {
         uid:val(x.uid), date:dateKey(x.date), stageId:stageId(x),
-        grade:val(x.grade), subject:val(x.subject), start:val(x.start), end:val(x.end),
-        periodId:val(x.periodId || x.periodNumber || x.period), room:val(x.room)
+        grade:val(x.grade), subject:val(x.subject), start:val(x.start), startMin:x.startMin,
+        end:val(x.end), periodId:val(x.periodId || x.periodNumber || x.period), room:val(x.room)
       });
     });
   }
