@@ -1876,7 +1876,12 @@
         return false;
       }
       var previous = document.getElementById('official-print-preview-dialog');
-      if (previous) previous.remove();
+      if (previous) {
+        // Close an existing modal before removing it; removing an open modal
+        // directly can leave embedded browsers in a stuck top-layer state.
+        try { if (previous.open && typeof previous.close === 'function') previous.close(); } catch (_) {}
+        if (previous.isConnected) previous.remove();
+      }
       var landscape = paperIsLandscape(kind);
       var pageWidth = landscape ? '297mm' : '210mm';
       var pageHeight = landscape ? '210mm' : '297mm';
@@ -2328,8 +2333,17 @@
       var printButton = target.closest('[data-official-print-kind]');
       var actionButton = dayButton || copyButton || openButton || grade12Button || previewButton || printButton;
       if (!actionButton) return false;
-      if (!isPointer && actionButton.__examPrintPointerAt &&
-          Date.now() - actionButton.__examPrintPointerAt < 900) return true;
+      // A touch tap can produce pointerup followed by a synthetic click. The
+      // capture listener owns both events; suppress the duplicate click here
+      // before it reaches injectCenter()'s delegated section click listener.
+      var pointerAge = actionButton.__examPrintPointerAt
+        ? Date.now() - actionButton.__examPrintPointerAt : Infinity;
+      if ((!isPointer && pointerAge < 900) || (isPointer && pointerAge < 900)) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+        return true;
+      }
       if (isPointer) actionButton.__examPrintPointerAt = Date.now();
       event.preventDefault();
       event.stopPropagation();
