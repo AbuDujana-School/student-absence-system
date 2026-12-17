@@ -3229,6 +3229,34 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
   await expect(previewDialog).toHaveCount(0);
 });
 
+test("all populated official reports preview on a mobile viewport with the full school-size fixture", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
+
+  // The fixture contains 112 teachers and the full 9–11 exam/committee spread.
+  // Exercise each report with real rendering in the mobile viewport, not only
+  // visibility of its action button or a model-only assertion.
+  for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "comprehensive"]) {
+    const action = page.locator("[data-official-preview-kind=" + JSON.stringify(kind) + "]");
+    await expect(action).toBeVisible();
+    await action.click();
+    const dialog = page.locator("#official-print-preview-dialog");
+    await expect(dialog).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
+    const frame = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
+    await expect(frame.locator("#official-exam-print-root").first()).toBeVisible({ timeout: 15000 });
+    await page.locator("[data-preview-close]").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator("#modal-print-center")).toBeVisible();
+  }
+});
+
 test("legacy general reports are absent while separate Grade 12 print action and official outputs remain available", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
