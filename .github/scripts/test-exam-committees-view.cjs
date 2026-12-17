@@ -387,14 +387,9 @@ assert.ok(html.includes('const eligibleCandidates = roster.filter(t =>') &&
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
 assert.ok(!html.includes('standbyRank') && !allocation.includes('standby'), 'Committee fairness must not rank or reserve standby teachers');
 assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)") &&
-  html.includes("const targetHours = teachers.length ? (totalCoreHours + totalPaidHours) / teachers.length : 0") &&
-  html.includes("const targetDays = teachers.length ? (totalCoreDays + totalPaidSeats) / teachers.length : 0") &&
-  html.includes("const findCompensation = (paidTeacher, paidCommittee) =>") &&
-  html.includes("const compensationTransfers = []") &&
-  html.includes("const totalSquaredDeviation = (hourOverrides = new Map(), dayOverrides = new Map()) =>") &&
-  html.includes("if (Math.abs(hoursA - hoursB) > 0.001) return hoursB - hoursA") &&
-  html.includes("return a.cost - b.cost ||") &&
-  html.includes("targetDutyDays: targetDays") &&
+  html.includes("const targetHours = targetValues[q3Index] || 0") &&
+  html.includes("const projected = baseHours + Math.max(0, Number(committee.hours) || 0)") &&
+  html.includes("const distance = Math.abs(projected - targetHours)") &&
   html.includes("eligibleIdsByUid") &&
   html.includes("candidateCounts") &&
   html.includes("belowTargetRecipients") &&
@@ -407,7 +402,7 @@ assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes("grade12ReleasePlan.releaseMap || releaseMap") &&
   html.includes("await persistDutyEditAtomically(snapshot)") &&
   distributionManager.includes("grade12BalanceWarningsHtml"),
-  'Paid Grade 12 must prioritize higher core hours, balance projected duty days and total hours on hour ties, and retain locked-safe compensation, eligibility, release and atomic-save safeguards');
+  'Paid Grade 12 allocation must use the previous upper-quartile core-hours target while retaining release-map parity, diagnostics and atomic-save safeguards');
 assert.ok(html.includes("function getMonitorReplacementEligibilityIssues(teacher, committee, releasedUid = null, partner = null)") &&
   html.includes("if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade))") &&
   html.includes("if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date))") &&
