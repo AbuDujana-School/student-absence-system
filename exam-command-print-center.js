@@ -2062,7 +2062,7 @@
         status.style.color = '#bbf7d0';
         printButton.disabled = false;
         printButton.style.opacity = '1';
-      },{once:true});
+      });
       frame.addEventListener('error',function () {
         failPreview('حدث خطأ أثناء تحميل المعاينة.');
       },{once:true});
