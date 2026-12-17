@@ -1740,8 +1740,7 @@
         ? period.names.join('\n')
         : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
       if (period.reserveNames && period.reserveNames.length) {
-        lines.push('الاحتياط:');
-        lines.push(period.reserveNames.join('\n'));
+        lines.push('الاحتياط: ' + period.reserveNames.join('\n'));
       }
     });
     return lines.join('\n');
