@@ -12315,8 +12315,8 @@ test("special committee creates one daily duty from selected grade timetables, p
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
 
-  await panel.locator('[data-special-stage="grade9"]').check();
-  await panel.locator('[data-special-stage="grade10"]').check();
+  await panel.locator('[data-special-stage][value="grade9"]').check();
+  await panel.locator('[data-special-stage][value="grade10"]').check();
   await panel.locator("[data-special-count]").selectOption("2");
   await panel.locator("[data-special-save-config]").click();
   await expect(panel.locator(".edm-special-event")).toHaveCount(2);
@@ -12396,7 +12396,7 @@ test("special committee controls allow only the general administrator to edit it
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
   await expect(panel.locator("[data-special-count]")).toBeDisabled();
-  await expect(panel.locator('[data-special-stage="grade9"]')).toBeDisabled();
+  await expect(panel.locator('[data-special-stage][value="grade9"]')).toBeDisabled();
   await expect(panel.locator("[data-special-save-config]")).toBeDisabled();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
