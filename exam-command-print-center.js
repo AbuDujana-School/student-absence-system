@@ -1763,7 +1763,9 @@
     var daysHost = section.querySelector('#official-whatsapp-days');
     var statusHost = section.querySelector('#official-whatsapp-status');
     var openButton = section.querySelector('[data-wa-open]');
-    if (!daysHost || !statusHost || !openButton) return;
+    var copyButton = section.querySelector('[data-wa-copy]');
+    var messageField = section.querySelector('#official-whatsapp-message');
+    if (!daysHost || !statusHost || !openButton || !copyButton || !messageField) return;
     var savedDays = whatsappDailyModel();
     var savedByDate = new Map(savedDays.map(function (item) { return [item.date, item]; }));
     var dates = whatsappDailyDates();
@@ -1790,6 +1792,8 @@
       warnings.push('تنبيه: وقت بدء إحدى الفترات غير موحد أو غير مسجل؛ راجع جدول الاختبارات قبل الإرسال.');
     }
     statusHost.textContent = warnings.join(' ');
+    messageField.value = message || '';
+    copyButton.disabled = !message;
     var canShare = !!message && !!chosen && !chosen.missingSeats.length &&
       chosen.periods.every(function (period) { return period.startTimes.size === 1 && period.missingStartCount === 0; });
     openButton.disabled = !canShare;
@@ -2212,7 +2216,7 @@
           '<div><h3 id="official-whatsapp-title" class="text-sm font-black text-emerald-950">واتساب المراقبين غدًا</h3></div>' +
           '<div id="official-whatsapp-days" class="flex flex-wrap gap-2" aria-label="أيام رسائل المراقبين"></div>' +
           '<p id="official-whatsapp-status" class="text-xs font-bold text-amber-800" aria-live="polite"></p>' +
-          '<div class="flex flex-wrap gap-2"><button type="button" data-wa-open class="rounded-lg border border-emerald-700 bg-white px-4 py-2 text-xs font-extrabold text-emerald-900 disabled:opacity-40" disabled>مشاركة عبر واتساب</button></div>' +
+          '<label class="block text-xs font-bold text-emerald-950" for="official-whatsapp-message">معاينة الرسالة — يمكنك مراجعتها ونسخها قبل الإرسال</label>' +'<textarea id="official-whatsapp-message" rows="7" readonly class="w-full rounded-lg border border-emerald-300 bg-white p-3 text-sm leading-7 text-slate-900" placeholder="اختر يوماً لعرض رسالة المراقبين"></textarea>' +'<div class="flex flex-wrap gap-2"><button type="button" data-wa-copy class="rounded-lg border border-emerald-700 bg-white px-4 py-2 text-xs font-extrabold text-emerald-900 disabled:opacity-40" disabled>نسخ الرسالة</button><button type="button" data-wa-open class="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40" disabled>فتح واتساب</button></div>' +
         '</section>' +
         '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">1. جداول الاختبارات لجميع اللجان</strong><small>التاسع والعاشر والحادي عشر، المواد التفصيلية والشعب واللجان والأوقات.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="timetable" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="timetable" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
@@ -2290,6 +2294,52 @@
     }
     injectCenter();
     refreshDateOptions();
+    // Capture print-center actions at the window boundary so mobile taps remain
+    // reliable even if an intermediate modal/container listener stops bubbling.
+    // This is the single interaction path for generated print and WhatsApp controls.
+    root.addEventListener('click',function (event) {
+      var target = event.target && event.target.nodeType === 1
+        ? event.target : (event.target && event.target.parentElement);
+      if (!target || !target.closest) return;
+      var dayButton = target.closest('[data-wa-date]');
+      var copyButton = target.closest('[data-wa-copy]');
+      var openButton = target.closest('[data-wa-open]');
+      var grade12Button = target.closest('[data-official-grade12-print]');
+      var previewButton = target.closest('[data-official-preview-kind]');
+      var printButton = target.closest('[data-official-print-kind]');
+      if (!dayButton && !copyButton && !openButton && !grade12Button && !previewButton && !printButton) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+      if (dayButton) {
+        renderWhatsAppDailyControls(dayButton.getAttribute('data-wa-date'));
+        return;
+      }
+      var selectedDate = (document.getElementById('official-print-center-controls') || {}).dataset?.whatsappSelectedDate || '';
+      if (copyButton) {
+        copyWhatsAppDailyMessage(selectedDate);
+        return;
+      }
+      if (openButton) {
+        if (openButton.disabled) return;
+        var message = whatsappDailyMessage(selectedDate);
+        if (message) {
+          var opened = root.open('https://wa.me/?text=' + encodeURIComponent(message), '_blank');
+          if (!opened) notify('منع المتصفح فتح واتساب. استخدم «نسخ الرسالة» ثم افتح واتساب يدوياً.', 'error');
+        }
+        return;
+      }
+      if (grade12Button) {
+        var modal = document.getElementById('modal-print-center');
+        if (modal) { modal.classList.add('hidden'); modal.style.removeProperty('display'); }
+        if (typeof root.executePrint === 'function') root.executePrint('grade12');
+        else notify('تعذر تهيئة تقرير الصف الثاني عشر المستقل.','error');
+        return;
+      }
+      var kind = (previewButton || printButton).getAttribute(previewButton ? 'data-official-preview-kind' : 'data-official-print-kind');
+      if (previewButton) previewOfficial(kind);
+      else printOfficial(kind);
+    }, true);
     // Use delegated handling because the viewer header is re-rendered after cloud hydration.
     // The print action is read-only and remains available to authenticated view-only users.
     // Capture at window level before viewer header listeners can stop bubbling.
