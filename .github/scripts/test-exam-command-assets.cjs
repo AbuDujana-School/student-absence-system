@@ -58,7 +58,7 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261216-s
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261217-sync-recovery-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-shared-release-split-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-manual-seat-pin-isolation-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-touch-dedup-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
@@ -111,6 +111,12 @@ assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') 
   html.includes('id="edm-shared-group-add"') &&
   html.includes('id="edm-shared-monitor-groups"'),
   'Shared monitoring groups must be persisted, fingerprinted and available in the manager UI');
+assert.ok(distributionManager.includes('const previousLock = oldLocks[uid] || {}') &&
+  distributionManager.includes("const firstId = slot === 'inv1'") &&
+  distributionManager.includes("const secondId = slot === 'inv2'") &&
+  distributionManager.includes('previousLock.inv1Id') &&
+  distributionManager.includes('previousLock.inv2Id'),
+  'A manual seat edit must pin only the edited seat and preserve the opposite seat only when it was already pinned');
 assert.ok(distributionManager.includes('function renderSharedMonitoringGroups()') &&
   distributionManager.includes('data-edm-shared-teacher-id') &&
   distributionManager.includes('data-edm-shared-group-remove') &&
