@@ -1142,7 +1142,7 @@ assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = ne
 assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2026/12/30'])") &&
   officialPrintCenter.includes("' *مراقبو يوم غد*'".trim()) &&
   officialPrintCenter.includes("'*' + model.day + ' ' + displayDate(model.date) + '*'") &&
-  officialPrintCenter.includes("period.names.join('\\\\n')") &&
+  officialPrintCenter.includes("period.names.join('\\n')") &&
   officialPrintCenter.includes("lines.push('────────────────────')") &&
   !officialPrintCenter.includes('official-whatsapp-message') &&
   !officialPrintCenter.includes('data-wa-copy') &&
@@ -1259,11 +1259,11 @@ assert.equal(whatsappDates.join('|'),
   '2026/12/20|2026/12/21|2026/12/22|2026/12/23|2026/12/24|2026/12/27|2026/12/28|2026/12/29|2026/12/30',
   'The WhatsApp date chooser must list every date from 20–30 December except Friday and Saturday, even without saved committees');
 const whatsappMessage = printApi.whatsappDailyMessage(printDate1);
-assert.ok(whatsappMessage.startsWith('*مراقبو يوم غد*\\n*الأحد 20/12/2026*') &&
+assert.ok(whatsappMessage.startsWith('*مراقبو يوم غد*\n*الأحد 20/12/2026*') &&
   whatsappMessage.includes('*مراقبو الفترة الأولى*') &&
   whatsappMessage.includes('*مراقبو الفترة الثانية*') &&
   whatsappMessage.includes('────────────────────') &&
-  whatsappMessage.includes('معلم اختبار أول\\nمعلم اختبار ثان') &&
+  whatsappMessage.includes('معلم اختبار أول\nمعلم اختبار ثان') &&
   !whatsappMessage.includes('صباحًا') && !whatsappMessage.includes('مساءً'),
   'The generated WhatsApp message must have bold date and period headings, a divider, separate teacher lines, and concise start-time formatting');
 const twoPeriodMatrix = printApi.matrixModel([printDate1]);
