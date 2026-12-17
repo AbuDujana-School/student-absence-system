@@ -39,8 +39,7 @@
       const q = document.getElementById('modal-duty-exchange-search').value.trim().toLocaleLowerCase('ar');
       const items = [];
       (state.assignments || []).forEach(other => {
-        if (other.uid === current.uid ||
-            (normalizeExamDutyDate(other.date) === normalizeExamDutyDate(current.date) && examDutyTimesOverlap(current, other))) return;
+        if (other.uid === current.uid) return;
         [1,2].forEach(otherRole => {
           const otherTeacher = otherRole === 1 ? other.inv1 : other.inv2;
           if (!otherTeacher || otherTeacher.id === currentTeacher.id) return;
@@ -51,6 +50,11 @@
           const incomingIssue = getDutyExchangeEligibilityError(incoming, current, other.uid, currentPartner);
           const outgoingIssue = getDutyExchangeEligibilityError(outgoing, other, current.uid, otherPartner);
           const issues = [incomingIssue, outgoingIssue].filter(Boolean);
+          const sameDayOverlap = normalizeExamDutyDate(other.date) === normalizeExamDutyDate(current.date) &&
+            examDutyTimesOverlap(current, other);
+          if (sameDayOverlap) {
+            issues.push('تعارض وقتي: فترة اللجنة الأخرى تتداخل مع فترة هذه اللجنة في اليوم نفسه.');
+          }
           const searchable = [otherTeacher.name, other.subject, other.grade, other.date, other.day, other.committeeLabel].join(' ').toLocaleLowerCase('ar');
           if (q && !searchable.includes(q)) return;
           const currentStart = Number(current.startMin);
