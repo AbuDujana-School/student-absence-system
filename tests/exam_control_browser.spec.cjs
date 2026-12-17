@@ -2886,6 +2886,17 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await expect(firstMatrixPage).toContainText("الصفوف: 9 - 10 - 11 - 12");
   await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(6)")).toHaveClass(/om-empty-grade/);
   await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(11)")).toHaveClass(/om-empty-grade/);
+
+  // Simulate the browser finishing the first print dialog. The cleanup must
+  // release its lock and remove only that print iframe so a second job works.
+  await printedMatrix.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
+  await page.locator("[data-official-print-kind=timetable]").click();
+  await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(2);
+  const printedTimetable = page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root");
+  await expect(printedTimetable).toContainText("جداول الاختبارات");
+  await printedTimetable.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
 });
 
 test("legacy general reports are absent while separate Grade 12 print action and official outputs remain available", async ({ page }) => {
