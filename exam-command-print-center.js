@@ -1617,12 +1617,13 @@
         var key = id || '__unclassified__';
         if (!periodMap.has(key)) periodMap.set(key, {
           id:id, number:periodNumber({periodId:id}), records:[], names:[], seenNames:new Set(),
-          startTimes:new Set(), missingSeats:[], label:''
+          startTimes:new Set(), missingStartCount:0, missingSeats:[], label:''
         });
         var period = periodMap.get(key);
         period.records.push(record);
         var minutes = whatsappClockMinutes(record);
         if (minutes !== null) period.startTimes.add(minutes);
+        else period.missingStartCount++;
         var saved = assignments.get(record.uid);
         var people = [
           resolveSavedPerson(saved,'inv1',maps),
@@ -1638,7 +1639,7 @@
           [1,2].includes(Number(saved.dashboardManualOverride.requiredMonitorCount))
           ? Number(saved.dashboardManualOverride.requiredMonitorCount)
           : (typeof getRequiredMonitorCount === 'function' ? Number(getRequiredMonitorCount(record)) : NaN);
-        var assigned = people.filter(Boolean).length;
+        var assigned = new Set(people.filter(Boolean).map(personKey)).size;
         if (Number.isFinite(required) && required > assigned) {
           period.missingSeats.push({
             committee:val(record.committeeNum),
@@ -1661,9 +1662,11 @@
           period.number === 2 ? 'الفترة الثانية' :
           (typeof getExamPeriodLabel === 'function' ? val(getExamPeriodLabel(first)) : '') ||
             (period.id ? 'الفترة ' + period.id : 'الفترة غير المحددة');
-        period.startLabel = period.startTimes.size === 1
-          ? whatsappClockLabel(Array.from(period.startTimes)[0])
-          : period.startTimes.size > 1 ? 'أوقات بدء مختلفة في الجدول' : 'وقت البدء غير مسجل في الجدول';
+        period.startLabel = period.missingStartCount > 0
+          ? 'وقت البدء غير مكتمل في الجدول'
+          : period.startTimes.size === 1
+            ? whatsappClockLabel(Array.from(period.startTimes)[0])
+            : period.startTimes.size > 1 ? 'أوقات بدء مختلفة في الجدول' : 'وقت البدء غير مسجل في الجدول';
       });
 
       // Floor-monitor names are manually selected by date/period/subject in the
@@ -1772,12 +1775,12 @@
         chosen.missingSeats.map(function (item) { return item.stage + ' لجنة ' + item.committee; }).join('، ') +
         '. راجع التكليفات قبل إرسال الرسالة.');
     }
-    if (chosen && chosen.periods.some(function (period) { return period.startTimes.size !== 1; })) {
+    if (chosen && chosen.periods.some(function (period) { return period.startTimes.size !== 1 || period.missingStartCount > 0; })) {
       warnings.push('تنبيه: وقت بدء إحدى الفترات غير موحد أو غير مسجل؛ راجع جدول الاختبارات قبل الإرسال.');
     }
     statusHost.textContent = warnings.join(' ');
     var canShare = !!message && !!chosen && !chosen.missingSeats.length &&
-      chosen.periods.every(function (period) { return period.startTimes.size === 1; });
+      chosen.periods.every(function (period) { return period.startTimes.size === 1 && period.missingStartCount === 0; });
     if (copyButton) copyButton.disabled = !canShare;
     if (openButton) openButton.disabled = !canShare;
   }
