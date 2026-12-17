@@ -385,7 +385,7 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator('[data-official-print-kind="signature"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="signature"]').locator("xpath=../..")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
-  await expect(page.locator("#official-whatsapp-title")).toHaveText("رسائل واتساب اليومية للمراقبين");
+  await expect(page.locator("#official-whatsapp-title")).toHaveText("واتساب المراقبين غدًا");
   await expect(page.locator("#official-whatsapp-days")).toContainText("لا توجد أيام مراقبة فعلية مسجلة بين 20 و30 ديسمبر 2026.");
   await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(0);
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
@@ -9357,7 +9357,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v265'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v266'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
