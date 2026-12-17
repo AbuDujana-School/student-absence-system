@@ -229,7 +229,8 @@
         if (!(special.stageIds || []).includes(record.stageId)) return false;
         var start = timeMinutes(record.start), end = timeMinutes(record.end);
         if (specialStart === null || specialEnd === null || start === null || end === null) return false;
-        return start < specialEnd && specialStart < end;
+        // Put one continuous committee session under the period in which it starts.
+        return specialStart >= start && specialStart < end;
       });
     });
   }
@@ -1299,8 +1300,10 @@
     // deliberately not written into state.assignments or any fairness engine.
     specialRows.forEach(function (record) {
       var stageIds = Array.isArray(record.stageIds) ? record.stageIds : [];
-      var isPaidGrade12 = stageIds.includes('grade12') &&
-        !stageIds.some(function (stageId) { return ['grade9','grade10','grade11'].includes(stageId); });
+      var hasCoreStage = stageIds.some(function (stageId) {
+        return ['grade9','grade10','grade11'].includes(stageId);
+      });
+      var isPaidGrade12 = stageIds.includes('grade12') && !hasCoreStage;
       var duration = durationMinutes(record);
       var peopleSeen = new Set();
       [record.inv1, record.requiredMonitorCount === 2 ? record.inv2 : null].forEach(function (person) {
@@ -1321,7 +1324,8 @@
         }
         duty.entries.push({
           uid:record.uid,committeeNum:'الخاصة',stageId:isPaidGrade12 ? 'grade12' : 'special',
-          classCode:'',duration:duration,periodNumber:periodNumber(record),specialCommittee:true
+          stageIds:stageIds.slice(),classCode:'',duration:duration,
+          periodNumber:periodNumber(record),specialCommittee:true
         });
       });
     });
@@ -1444,7 +1448,10 @@
           var grade12Minutes = actual.reduce(function (sum,duty) { return sum + (duty.grade12Minutes || 0); },0);
           var coreTotal = unknownCore ? 'غير مكتمل' : reportDuration(coreMinutes);
           var hasGrade12Duty = actual.some(function (duty) {
-            return duty.entries.some(function (entry) { return entry.stageId === 'grade12'; });
+            return duty.entries.some(function (entry) {
+              return entry.stageId === 'grade12' ||
+                (Array.isArray(entry.stageIds) && entry.stageIds.includes('grade12'));
+            });
           });
           var grade12Mark = hasGrade12Duty ? '✓' : 'X';
           var equivalentTotal = unknown ? 'غير مكتمل' : reportDuration(coreMinutes + grade12Minutes);
