@@ -11,6 +11,15 @@ function validCalendarDate(value: unknown): value is string {
     parsed.getUTCDate() === day;
 }
 
+function validClockTime(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const parts = value.split(":");
+  if (parts.length !== 2 || !/^[0-9]{2}$/.test(parts[0]) || !/^[0-9]{2}$/.test(parts[1])) return false;
+  const hour = Number(parts[0]);
+  const minute = Number(parts[1]);
+  return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+}
+
 function validMonitorCountByStageDate(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isPlainObject(value) || Object.keys(value).length > 2500) return false;
@@ -74,8 +83,7 @@ function validSpecialCommittee(value: unknown): boolean {
     if (!isPlainObject(rawItem) || typeof rawItem.uid !== "string" ||
         !/^[A-Za-z0-9_-]{1,180}$/.test(rawItem.uid) || seenUids.has(rawItem.uid) ||
         !validCalendarDate(rawItem.date) ||
-        typeof rawItem.start !== "string" || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(rawItem.start) ||
-        typeof rawItem.end !== "string" || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(rawItem.end) ||
+        !validClockTime(rawItem.start) || !validClockTime(rawItem.end) ||
         typeof rawItem.startMin !== "number" || !Number.isSafeInteger(rawItem.startMin) ||
         typeof rawItem.endMin !== "number" || !Number.isSafeInteger(rawItem.endMin) ||
         rawItem.startMin < 0 || rawItem.endMin > 1440 || rawItem.endMin <= rawItem.startMin ||
