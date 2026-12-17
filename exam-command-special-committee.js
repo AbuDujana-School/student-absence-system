@@ -46,8 +46,7 @@
     return [...unique.values()].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
   };
   const teacherById = id => directory().find(teacher => String(teacher.id) === String(id || '')) || null;
-  const canManage = () => examCloudAccess?.canManage === true &&
-    examCloudAccess?.isGeneralAdmin === true && EXAM_COMMITTEES_VIEWER_MODE !== true;
+  const canManage = () => examCloudAccess?.canManage === true && EXAM_COMMITTEES_VIEWER_MODE !== true;
 
   function buildEvents(stageIds) {
     const selected = new Set((Array.isArray(stageIds) ? stageIds : []).filter(id => STAGE_ORDER.includes(id)));
@@ -93,47 +92,43 @@
     });
     const events = [];
     [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([date, intervals]) => {
-      intervals.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin ||
-        STAGE_ORDER.indexOf(a.stageId) - STAGE_ORDER.indexOf(b.stageId));
-      let current = null;
-      const flush = () => {
-        if (!current) return;
-        const stageIdsForEvent = [...current.stageIds].sort(
-          (a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b)
-        );
-        const uid = 'special_' + date.replace(/\//g, '') + '_' + current.startMin + '_' + current.endMin;
-        const labels = stageIdsForEvent.map(id =>
-          String((state.examStages || []).find(stage => stage.id === id)?.label || id)
-        );
-        events.push({
-          uid, date, day: current.day || (typeof scheduleDateDay === 'function' ? scheduleDateDay(date) : ''),
-          startMin: current.startMin, endMin: current.endMin,
-          start: minuteClock(current.startMin), end: minuteClock(current.endMin),
-          hours: (current.endMin - current.startMin) / 60,
-          periodId: 'special-' + current.startMin + '-' + current.endMin,
-          stageIds: stageIdsForEvent, stageLabels: labels,
-          subject: [...current.subjects].sort((a, b) => a.localeCompare(b, 'ar')).join(' / ') ||
-            'اختبارات الصفوف المحددة',
-          examIds: [...current.examIds]
-        });
-        current = null;
-      };
+      // A single special committee combines only exams that share the exact
+      // same start/end time. Merely adjacent or overlapping intervals remain
+      // separate records so their real timetable is never stretched or merged.
+      const sameTime = new Map();
       intervals.forEach(interval => {
-        if (!current || interval.startMin > current.endMin) {
-          flush();
-          current = {
-            startMin: interval.startMin, endMin: interval.endMin, day: interval.day,
-            stageIds: new Set([interval.stageId]), subjects: new Set(interval.subjects),
-            examIds: new Set(interval.examIds)
-          };
-          return;
-        }
-        current.endMin = Math.max(current.endMin, interval.endMin);
-        current.stageIds.add(interval.stageId);
-        interval.subjects.forEach(value => current.subjects.add(value));
-        interval.examIds.forEach(value => current.examIds.add(value));
+        const key = interval.startMin + '|' + interval.endMin;
+        if (!sameTime.has(key)) sameTime.set(key, {
+          startMin: interval.startMin, endMin: interval.endMin, day: interval.day,
+          stageIds: new Set(), subjects: new Set(), examIds: new Set()
+        });
+        const group = sameTime.get(key);
+        group.stageIds.add(interval.stageId);
+        interval.subjects.forEach(value => group.subjects.add(value));
+        interval.examIds.forEach(value => group.examIds.add(value));
       });
-      flush();
+      [...sameTime.values()].sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin)
+        .forEach(group => {
+          const stageIdsForEvent = [...group.stageIds].sort(
+            (a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b)
+          );
+          const uid = 'special_' + date.replace(/\//g, '') + '_' + group.startMin + '_' +
+            group.endMin + '_' + stageIdsForEvent.join('-');
+          const labels = stageIdsForEvent.map(id =>
+            String((state.examStages || []).find(stage => stage.id === id)?.label || id)
+          );
+          events.push({
+            uid, date, day: group.day || (typeof scheduleDateDay === 'function' ? scheduleDateDay(date) : ''),
+            startMin: group.startMin, endMin: group.endMin,
+            start: minuteClock(group.startMin), end: minuteClock(group.endMin),
+            hours: (group.endMin - group.startMin) / 60,
+            periodId: 'special-' + group.startMin + '-' + group.endMin,
+            stageIds: stageIdsForEvent, stageLabels: labels,
+            subject: [...group.subjects].sort((a, b) => a.localeCompare(b, 'ar')).join(' / ') ||
+              'اختبارات الصفوف المحددة',
+            examIds: [...group.examIds]
+          });
+        });
     });
     return events.sort((a, b) => a.date.localeCompare(b.date) ||
       a.startMin - b.startMin || a.endMin - b.endMin);
@@ -188,7 +183,7 @@
   function validationIssue(teacher, event, slot, records) {
     if (!teacher) return 'اختر معلماً من دليل المدرسة.';
     if (hasExcuse(teacher, event.date)) return 'المعلم لديه استثناء أو إعفاء مسجل في هذا اليوم.';
-    if (hasRegularDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بلجنة أخرى في وقت يتعارض مع موعد اللجنة الخاصة.';
+    if (hasRegularDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بلجنة عادية في التاريخ نفسه؛ وتُحافظ اللجنة الخاصة على قاعدة تكليف واحد يومياً.';
     if (hasSpecialDutyConflict(String(teacher.id), event, records)) return 'المعلم مكلف باللجنة الخاصة في موعد متداخل.';
     const otherSlot = slot === 'inv1' ? 'inv2Id' : 'inv1Id';
     if (records.find(record => record.uid === event.uid)?.[otherSlot] === String(teacher.id)) {
