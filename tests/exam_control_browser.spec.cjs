@@ -3233,6 +3233,40 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
   await expect(previewDialog).toHaveCount(0);
 });
 
+test("preview ignores the iframe's initial about:blank load and waits for srcdoc", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+
+  // Reproduce an embedded browser dispatching the initial empty-document load
+  // immediately before the srcdoc navigation is committed.
+  await page.evaluate(() => {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
+    Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
+      configurable: true,
+      enumerable: descriptor.enumerable,
+      get() { return descriptor.get.call(this); },
+      set(value) {
+        if (this.title === "معاينة المستند الرسمي قبل الطباعة") {
+          this.dispatchEvent(new Event("load"));
+        }
+        descriptor.set.call(this, value);
+      }
+    });
+  });
+
+  await page.locator("[data-official-preview-kind=timetable]").click();
+  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
+  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
+  await expect(page.locator("[data-preview-print]")).toBeEnabled();
+  await page.locator("[data-preview-close]").click();
+  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+});
+
 test("preview load timeout closes the fixed preview overlay and restores print-center interaction", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
