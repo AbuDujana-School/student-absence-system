@@ -596,10 +596,10 @@
         });
         var manualFloorRows = Array.from(manualFloorPeople.values()).map(function(person) {
           var cells = datePage.map(function(date) {
-            return '<td class="om-day-cell '+(person.dates.has(date) ? 'om-monitor-cell' : 'om-empty-grade')+'">'+
-              (person.dates.has(date) ? '<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>' : '')+
-              '</td><td class="om-day-cell om-empty-grade"></td><td class="om-day-cell om-empty-grade"></td>'+
-              '<td class="om-day-cell om-empty-grade"></td><td class="om-day-cell om-empty-grade"></td>';
+            return '<td class="om-day-cell om-empty-grade"></td><td class="om-day-cell om-empty-grade"></td>'+
+              '<td class="om-day-cell om-empty-grade"></td><td class="om-day-cell om-empty-grade"></td>'+
+              '<td class="om-day-cell '+(person.dates.has(date) ? 'om-monitor-cell' : 'om-empty-grade')+'">'+
+              (person.dates.has(date) ? '<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>' : '')+'</td>';
           }).join('');
           return '<tr class="om-manual-floor-row"><td class="om-teacher">مراقب دور (يدوي): '+esc(person.name)+'</td>'+cells+'</tr>';
         }).join('');
