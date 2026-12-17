@@ -122,6 +122,12 @@ function getSpecialCommitteePrintRows(options = {}) {
   return api && typeof api.getPrintRecords === 'function' ? api.getPrintRecords(options) : [];
 }
 
+function specialCommitteeTimeLabel(record) {
+  const segments = Array.isArray(record?.segments) ? record.segments : [];
+  return segments.map(segment => String(segment.start || '') + ' – ' + String(segment.end || ''))
+    .filter(Boolean).join('، ') || (String(record?.start || '') + ' – ' + String(record?.end || ''));
+}
+
 function buildSpecialGradePrintRows(records) {
   return (records || []).map(record => {
     const dayLabel = ExamConfig.EXAM_DATES_LABELS[normalizePrintDate(record.date)] || record.day || record.date;
@@ -135,8 +141,7 @@ function buildSpecialGradePrintRows(records) {
       '<td class="font-black text-center align-middle">اللجنة الخاصة</td>' +
       '<td class="font-bold text-center align-middle">' + SecurityUtils.escapeHtml(record.subject) +
         (grades ? '<div class="text-[9px] text-slate-600">' + SecurityUtils.escapeHtml(grades) + '</div>' : '') + '</td>' +
-      '<td class="font-bold text-center align-middle">' + SecurityUtils.escapeHtml(record.start) + ' - ' +
-        SecurityUtils.escapeHtml(record.end) + '</td>' +
+      '<td class="font-bold text-center align-middle">' + SecurityUtils.escapeHtml(specialCommitteeTimeLabel(record)) + '</td>' +
       '<td class="split-cell font-semibold"><div class="split-top">' + first + '</div>' +
         (record.requiredMonitorCount === 1 ? '' : '<div class="split-bottom">' + second + '</div>') + '</td>' +
       '<td class="split-cell"><div class="split-top"></div>' +
@@ -155,8 +160,7 @@ function buildSpecialDailyPrintRows(records) {
       '<td class="text-center align-middle font-black">اللجنة الخاصة</td>' +
       '<td class="daily-subject-cell">اللجنة الخاصة' +
         (grades ? '<div class="text-[9px] font-semibold">' + SecurityUtils.escapeHtml(grades) + '</div>' : '') +
-        '<bdi dir="ltr" class="daily-exam-time">' + SecurityUtils.escapeHtml(record.start) + ' – ' +
-        SecurityUtils.escapeHtml(record.end) + '</bdi></td>' +
+        '<bdi dir="ltr" class="daily-exam-time">' + SecurityUtils.escapeHtml(specialCommitteeTimeLabel(record)) + '</bdi></td>' +
       '<td class="text-center align-middle font-black">اللجنة الخاصة</td>' +
       '<td class="daily-observers-cell"><div class="daily-observer-first">' + first + '</div>' +
         (record.requiredMonitorCount === 1 ? '' : '<div class="daily-observer-second">' + second + '</div>') + '</td>' +
