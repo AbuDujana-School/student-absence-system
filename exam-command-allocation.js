@@ -1058,6 +1058,7 @@ const AllocationEngine = {
         groupId: group.id,
         groupName: group.name,
         coreTeacherIds: ids,
+        exceptionTeacherIds: group.ids.filter(id => !ids.includes(id)),
         dayMismatch,
         periodMismatch,
         teacherPatterns,
