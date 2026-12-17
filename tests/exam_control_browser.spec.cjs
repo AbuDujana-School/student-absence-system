@@ -11181,6 +11181,118 @@ test("75-teacher synthetic allocation preserves core and paid Grade 12 invariant
 });
 
 
+test("Grade 9 one-monitor Omani policy survives every fairness swap", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const previous = {
+      examStages: state.examStages,
+      assignments: state.assignments,
+      monitorCountByStageDate: state.monitorCountByStageDate,
+      monitorNationalityByStageDate: state.monitorNationalityByStageDate,
+      lockedCommittees: state.lockedCommittees
+    };
+    const dates = ["2040/05/01", "2040/05/02"];
+    const makeTeacher = (id, nat, stageIds, subject = "أخصائي", directoryGroup = "specialists") => ({
+      id, name: id, nat, subject, directoryGroup, stageIds,
+      excludedDates: [], classificationNeedsReview: false, nationalityNeedsReview: false
+    });
+    const roster = [
+      makeTeacher("m-omani-only", "عماني", ["grade9"]),
+      makeTeacher("a-other-stage", "عماني", ["grade10"]),
+      makeTeacher("z-foreign", "وافد", ["grade9"])
+    ];
+    const committees = dates.map((date, index) => ({
+      uid: "omani-policy-fairness-" + (index + 1),
+      stageId: "grade9", grade: "تاسع", committeeNum: index + 1,
+      committeeLabel: "لجنة " + (index + 1), classLabel: "تاسع " + (index + 1),
+      date, day: "يوم اختبار", periodId: "1",
+      start: "08:00", end: "11:00", startMin: 480, endMin: 660, hours: 3,
+      subject: "اللغة العربية", subjKeys: ["اللغة العربية"]
+    }));
+    try {
+      state.examStages = [
+        { id: "grade9", label: "تاسع", sections: 2, committeeNumbers: [1, 2], sortOrder: 9 },
+        { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [1], sortOrder: 10 }
+      ];
+      state.assignments = [];
+      state.monitorCountByStageDate = Object.fromEntries(dates.map(date => ["grade9|" + date, 1]));
+      state.monitorNationalityByStageDate = {};
+      state.lockedCommittees = {};
+      const allocation = AllocationEngine.runStrategy(committees, roster, {}, "date_asc");
+      return {
+        ok: allocation.ok,
+        error: allocation.error || null,
+        assignments: (allocation.committees || []).map(item => ({
+          uid: item.uid, nationality: item.inv1?.nat || null, teacherId: item.inv1?.id || null
+        }))
+      };
+    } finally {
+      Object.assign(state, previous);
+    }
+  });
+
+  expect(result.ok, result.error || "The Omani-only Grade 9 seats must remain valid after fairness swaps").toBe(true);
+  expect(result.assignments).toHaveLength(2);
+  expect(result.assignments.every(item => item.nationality === "عماني")).toBe(true);
+  expect(new Set(result.assignments.map(item => item.teacherId))).toEqual(new Set(["m-omani-only"]));
+});
+
+test("committee allocator prefers complete seat coverage before fairness score", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(async () => {
+    const originalSync = AllocationEngine.runStrategy;
+    const originalAsync = AllocationEngine.runStrategyAsync;
+    const fakeResult = (strategy, missingCount, score) => ({
+      ok: true,
+      committees: [{ uid: strategy }],
+      validation: {
+        ok: true,
+        complete: missingCount === 0,
+        hasVacancies: missingCount > 0,
+        missingSecondSeats: Array.from({ length: missingCount }, (_, index) => ({
+          uid: strategy + "-vacancy-" + index
+        }))
+      },
+      compositeScore: score
+    });
+    const syncResults = {
+      hours_desc: fakeResult("hours_desc", 1, 1000),
+      date_asc: fakeResult("date_asc", 0, 1),
+      afternoon_first: fakeResult("afternoon_first", 2, 10000)
+    };
+    const asyncResults = {
+      hours_desc: fakeResult("hours_desc", 2, 500),
+      date_asc: fakeResult("date_asc", 1, 10),
+      afternoon_first: fakeResult("afternoon_first", 1, 20)
+    };
+    try {
+      AllocationEngine.runStrategy = (...args) => syncResults[args[3]];
+      const sync = ExamDistributionEngine.CommitteeAllocator.allocate([], [], {});
+
+      AllocationEngine.runStrategyAsync = async (...args) => asyncResults[args[3]];
+      const async = await ExamDistributionEngine.CommitteeAllocator.allocateAsync([], [], {});
+      return {
+        syncStrategy: sync.strategy,
+        syncComplete: sync.validation?.complete === true,
+        asyncStrategy: async.strategy,
+        asyncMissing: async.validation?.missingSecondSeats?.length ?? null
+      };
+    } finally {
+      AllocationEngine.runStrategy = originalSync;
+      AllocationEngine.runStrategyAsync = originalAsync;
+    }
+  });
+
+  expect(result.syncStrategy).toBe("date_asc");
+  expect(result.syncComplete).toBe(true);
+  expect(result.asyncStrategy).toBe("afternoon_first");
+  expect(result.asyncMissing).toBe(1);
+});
+
 test("a missing second monitor is saved as a repairable vacancy and an external name stays committee-scoped", async ({ page }) => {
   const calls = await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
