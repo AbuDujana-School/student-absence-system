@@ -46,7 +46,7 @@ assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
 const stylesheetHref = './exam-command.css?v=20261217-shared-monitor-days-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261217-same-day-exchange-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261217-cross-day-exchange-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261216-committee-overrides-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261217-shared-monitor-days-2';
@@ -55,7 +55,7 @@ const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-overrides-1';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261216-stage-scope-hours-2';
-const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-same-day-exchange-1';
+const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261217-sync-recovery-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-shared-release-split-1';
