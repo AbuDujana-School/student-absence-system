@@ -24,6 +24,7 @@ on:
       - "feature/morning-assembly-lateness"
       - "feat/session-protected-data-gateway-20261119"
       - "test/app-data-gateway-handler-20261119"
+      - "feat/exam-shared-monitor-days-20261217"
     paths:
       - "supabase/functions/student-affairs/**"
       - "supabase/functions/timetable-management/**"
