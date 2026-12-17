@@ -359,7 +359,8 @@ function renderCommandPriorityQueue(committees) {
       '<span class="cmd-priority-copy">' +
         '<span class="cmd-priority-title">' + SecurityUtils.escapeHtml(committee.committeeLabel || ('لجنة ' + committee.committeeNum)) + '</span>' +
         '<span class="cmd-priority-meta">' + SecurityUtils.escapeHtml(stageLabel) + ' • ' +
-          SecurityUtils.escapeHtml(subject) + '</span>' +
+          SecurityUtils.escapeHtml(subject) + ' • اليوم: ' +
+          SecurityUtils.escapeHtml(committee.day || 'غير محدد') + '</span>' +
         '<span class="cmd-priority-state" data-priority-state="' + row.stateKey + '">' +
           SecurityUtils.escapeHtml(row.stateLabel) + '</span>' +
       '</span>' +
