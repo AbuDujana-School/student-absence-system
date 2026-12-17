@@ -108,6 +108,10 @@ assert.match(html, /runDistribution\(false, \{ ignoreManualPins: true \}\)/,
   'The explicit independent-distribution action must bypass prior pins only for its draft');
 assert.match(html, /lockSnapshot: JSON\.stringify\(state\.lockedCommittees \|\| \{\}\)/,
   'An independent proposal must snapshot existing pins before approval');
+assert.match(html, /assignmentSnapshot: JSON\.stringify\(\(state\.assignments \|\| \[\]\)\.map/,
+  'An independent proposal must snapshot manual and external committee seat edits');
+assert.match(html, /String\(proposal\.assignmentSnapshot \|\| '\[\]'\) !== JSON\.stringify\(\(state\.assignments \|\| \[\]\)\.map/,
+  'An independent proposal must be cancelled if a committee seat is manually edited after preview');
 assert.match(html, /proposal\.independentDistribution === true &&[\s\S]*?String\(proposal\.lockSnapshot \|\| '\{\}'\) !== JSON\.stringify\(state\.lockedCommittees \|\| \{\}\)/,
   'An independent proposal must be cancelled if a manual pin changes after preview');
 assert.match(html, /state\.lockedCommittees = proposal\.independentDistribution === true \? \{\} :/,
