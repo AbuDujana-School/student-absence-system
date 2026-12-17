@@ -1641,7 +1641,7 @@
       frame.setAttribute('loading','eager');
       frame.style.cssText = 'display:block;flex:1 1 0;width:100%;height:1px;min-width:0;min-height:160px;box-sizing:border-box;border:0;border-radius:8px;background:#d1d5db;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;';
       var pageRules = '@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
-      var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#d1d5db!important;min-height:100%!important;}body{overflow:auto!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;padding:9mm!important;margin:10px auto!important;background:#fff!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;overflow:visible!important;}}@media screen and (max-width:700px){html,body{width:100%!important;overflow-x:hidden!important;}#'+ROOT_ID+'{width:'+pageWidth+'!important;max-width:none!important;transform-origin:top left!important;zoom:0.42!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{margin:8px auto!important;box-shadow:0 1px 6px rgba(0,0,0,.18)!important;}}';
+      var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#d1d5db!important;min-height:100%!important;}body{overflow:auto!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;padding:9mm!important;margin:10px auto!important;background:#fff!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;overflow:visible!important;}}@media screen and (max-width:700px){html,body{width:100%!important;overflow-x:hidden!important;}#'+ROOT_ID+'{width:'+pageWidth+'!important;max-width:none!important;transform-origin:top center!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{margin:8px auto!important;box-shadow:0 1px 6px rgba(0,0,0,.18)!important;}}';
       var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" dir="rtl">'+html+'</main></body></html>';
       var status = toolbar.querySelector('[data-preview-status]');
       var printButton = toolbar.querySelector('[data-preview-print]');
@@ -1654,6 +1654,16 @@
           notify('تعذر تحميل محتوى المعاينة. أغلق النافذة وأعد المحاولة.','error');
           return;
         }
+        try {
+          var previewDocument = frame.contentDocument;
+          var viewportWidth = previewDocument.documentElement.clientWidth || frame.clientWidth;
+          var naturalWidth = renderedRoot.getBoundingClientRect().width;
+          if (root.matchMedia && root.matchMedia('(max-width: 700px)').matches && viewportWidth > 0 && naturalWidth > viewportWidth) {
+            var scale = Math.max(0.28, Math.min(1, (viewportWidth - 16) / naturalWidth));
+            renderedRoot.style.transform = 'scale(' + scale + ')';
+            renderedRoot.style.transformOrigin = 'top center';
+          }
+        } catch (_) {}
         status.textContent = 'المعاينة جاهزة';
         status.style.color = '#bbf7d0';
         printButton.disabled = false;
