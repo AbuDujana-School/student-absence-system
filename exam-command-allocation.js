@@ -103,7 +103,10 @@ const AllocationEngine = {
           const left = sharedAttendanceDayKeys(ids[i], getSlots(ids[i], useOverrides));
           for (let j = i + 1; j < ids.length; j++) {
             const right = sharedAttendanceDayKeys(ids[j], getSlots(ids[j], useOverrides));
-            for (const key of left) if (!right.has(key)) cost++;
+            for (const key of left) {
+              if (!right.has(key)) cost++;
+              else cost--; // Reward a shared attendance day without creating any extra duty.
+            }
             for (const key of right) if (!left.has(key)) cost++;
           }
         }
@@ -122,7 +125,10 @@ const AllocationEngine = {
         groupIds.forEach(peerId => {
           if (peerId === id) return;
           const peer = sharedAttendanceDayKeys(peerId, teacherMap[peerId]?.slots || []);
-          for (const key of own) if (!peer.has(key)) cost++;
+          for (const key of own) {
+            if (!peer.has(key)) cost++;
+            else cost--; // A correction day matched by peer monitoring is a positive transport match.
+          }
           for (const key of peer) if (!own.has(key)) cost++;
         });
       });
