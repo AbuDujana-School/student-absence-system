@@ -801,7 +801,8 @@
       return '<article class="edm-shared-group-card" data-shared-group-card="' + esc(groupId) + '">' +
         '<div class="edm-shared-group-top">' +
         '<div class="edm-shared-group-title"><span>المجموعة ' + (index + 1) + '</span>' +
-        '<strong>' + memberCount + ' معلم</strong></div>' +
+        '<strong>' + esc(group.name || ('مجموعة ' + (index + 1))) + '</strong>' +
+        '<small>' + memberCount + ' معلم</small></div>' +
         '<button type="button" class="edm-shared-delete" data-edm-shared-group-remove="' + esc(groupId) + '"' +
         (disabled ? ' disabled' : '') + '>حذف المجموعة</button></div>' +
         '<label class="edm-shared-name-field"><span>اسم المجموعة</span>' +
