@@ -11047,14 +11047,17 @@ test("Grade 12 paid duty atomically transfers a core committee to a lower-load t
       { uid: "swap-core-high-b", stageId: "grade9", date: "2035/12/11", hours: 9,
         startMin: 480, endMin: 660, subject: "اختبار عام", subjKeys: ["اختبار عام"],
         inv1: high, inv2: null },
+      { uid: "swap-core-middle", stageId: "grade9", date: "2035/12/13", hours: 10,
+        startMin: 480, endMin: 660, subject: "اختبار عام", subjKeys: ["اختبار عام"],
+        inv1: middle, inv2: null },
       { uid: "swap-core-low", stageId: "grade9", date: "2035/12/12", hours: 7,
         startMin: 480, endMin: 660, subject: "اختبار عام", subjKeys: ["اختبار عام"],
         inv1: low, inv2: null }
     ];
     const stats = [
       { ...high, hours: 12, daysSet: new Set(["2035/12/10","2035/12/11"]), slots: [core[0], core[1]] },
-      { ...middle, hours: 10, daysSet: new Set(), slots: [] },
-      { ...low, hours: 7, daysSet: new Set(["2035/12/12"]), slots: [core[2]] }
+      { ...middle, hours: 10, daysSet: new Set(["2035/12/13"]), slots: [core[2]] },
+      { ...low, hours: 7, daysSet: new Set(["2035/12/12"]), slots: [core[3]] }
     ];
     const paid = getActiveCommittees().filter(isGrade12CommitteeRecord);
     const plan = ExamDistributionEngine.Grade12Balancer.plan(
