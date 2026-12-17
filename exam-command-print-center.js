@@ -462,14 +462,21 @@
 
   function matrixModel(dateFilter) {
     var records = activeRecords(dateFilter);
+    var specialRows = specialCommitteeRecords(dateFilter);
     var maps = mapsForRoster(false), assignments = assignmentMap();
-    var scheduledDates = uniqueDates(records);
+    var scheduledDates = Array.from(new Set(uniqueDates(records).concat(
+      specialRows.map(function (record) { return dateKey(record.date); })
+    ))).sort();
+    var stageScheduleRecords = records.concat((Array.isArray(state.examSchedule) ? state.examSchedule : [])
+      .filter(function (record) { return scheduledDates.includes(dateKey(record.date)); }));
     var dates = calendarDateSpan(scheduledDates);
-    var doublePeriodDates = new Set(scheduledDates.filter(function(date) { return hasTwoExplicitGrade11Periods(date,records); }));
+    var doublePeriodDates = new Set(scheduledDates.filter(function(date) {
+      return hasTwoExplicitGrade11Periods(date,stageScheduleRecords);
+    }));
     var doublePeriodStageDates = new Set();
     scheduledDates.forEach(function(date) {
       ['grade9','grade10','grade11','grade12'].forEach(function(stage) {
-        if (hasTwoExplicitStagePeriods(date,stage,records)) doublePeriodStageDates.add(date+'|'+stage);
+        if (hasTwoExplicitStagePeriods(date,stage,stageScheduleRecords)) doublePeriodStageDates.add(date+'|'+stage);
       });
     });
     var duties = new Map();
@@ -526,6 +533,45 @@
           stageId:committee.stageId,
           periodId:getExamPeriodId(periodRecord),
           periodMark:periodMark
+        });
+      });
+    });
+    // Project the special committee into each selected grade's daily column.
+    // Its unique UID is retained across stages so the hours report counts the
+    // continuous supervision window once, even when several grades share it.
+    specialRows.forEach(function (record) {
+      var selectedStages = Array.isArray(record.stageIds) ? record.stageIds : [];
+      [record.inv1, record.requiredMonitorCount === 2 ? record.inv2 : null].forEach(function (person) {
+        var personId = personKey(person);
+        if (!person || !personId) return;
+        var duty = ensureDuty(person, dateKey(record.date));
+        if (!duty || duty.seenUids.has(record.uid)) return;
+        duty.seenUids.add(record.uid);
+        selectedStages.forEach(function (stage) {
+          if (!['grade9','grade10','grade11','grade12'].includes(stage)) return;
+          var start = timeMinutes(record.start), end = timeMinutes(record.end);
+          var matching = (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (exam) {
+            if (dateKey(exam.date) !== dateKey(record.date) || exam.stageId !== stage) return false;
+            var examStart = timeMinutes(exam.start), examEnd = timeMinutes(exam.end);
+            return start !== null && end !== null && examStart !== null && examEnd !== null &&
+              examStart < end && start < examEnd;
+          });
+          var marks = Array.from(new Set(matching.map(function (exam) {
+            return periodNumber({periodId:getExamPeriodId(exam)});
+          }).filter(function (number) { return number === 1 || number === 2; })));
+          if (!marks.length) marks = [0];
+          marks.forEach(function (number) {
+            var hasTwoPeriods = doublePeriodStageDates.has(dateKey(record.date)+'|'+stage);
+            var mark = hasTwoPeriods && (number === 1 || number === 2) ? 'x'+number : 'x';
+            if (stage === 'grade9') duty.grade9 = true;
+            if (stage === 'grade10') duty.grade10 = true;
+            if (stage === 'grade11') duty.grade11.add(mark);
+            if (stage === 'grade12') duty.grade12.add(mark);
+            duty.assignments.push({
+              uid:record.uid,committeeNumber:'خاصة',stageId:stage,
+              periodId:'special-'+String(number || 0),periodMark:mark,specialCommittee:true
+            });
+          });
         });
       });
     });
