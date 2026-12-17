@@ -1584,12 +1584,11 @@
               Number.isFinite(item.hours) && item.hours > 0 && item.hours <= 12 &&
               typeof item.periodId === 'string' && item.periodId.length <= 64 &&
               Array.isArray(item.stageIds) && item.stageIds.length >= 1 && item.stageIds.length <= 4 &&
-              item.stageIds.every(id => parsed.specialCommittee.stageIds.includes(id)) &&
+              item.stageIds.every(id => ['grade9','grade10','grade11','grade12'].includes(id)) &&
               (item.inv1Id == null || typeof item.inv1Id === 'string') &&
               (item.inv2Id == null || typeof item.inv2Id === 'string') &&
               (item.inv1Manual == null || typeof item.inv1Manual === 'boolean') &&
-              (item.inv2Manual == null || typeof item.inv2Manual === 'boolean') &&
-              !(parsed.specialCommittee.monitorCount === 1 && item.inv2Id)));
+              (item.inv2Manual == null || typeof item.inv2Manual === 'boolean')));
         if (!validSpecialCommittee) return false;
         const validMonitorCountByStageDate = parsed.monitorCountByStageDate == null ||
           (typeof parsed.monitorCountByStageDate === 'object' && !Array.isArray(parsed.monitorCountByStageDate) &&
