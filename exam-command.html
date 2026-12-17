@@ -316,7 +316,7 @@
           </div>
           <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
             <button data-comm-pick="1" class="bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">استبدال بمراقب مؤهل</button>
-            <button data-day-exchange-pick="1" class="bg-sky-700 hover:bg-sky-800 text-white px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer">⇄ تبادل مع لجنة أخرى</button>
+            <button data-day-exchange-pick="1" class="bg-sky-700 hover:bg-sky-800 text-white px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer">⇄ تبادل مع لجنة في يوم آخر أو لجنة أخرى</button>
           </div>
         </div>
 
@@ -329,7 +329,7 @@
           </div>
           <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
             <button data-comm-pick="2" class="bg-white hover:bg-sky-100 border border-sky-300 text-sky-900 px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer shadow-sm">استبدال بمراقب مؤهل</button>
-            <button data-day-exchange-pick="2" class="bg-sky-700 hover:bg-sky-800 text-white px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer">⇄ تبادل مع لجنة أخرى</button>
+            <button data-day-exchange-pick="2" class="bg-sky-700 hover:bg-sky-800 text-white px-3 py-2 rounded-xl text-[11px] font-extrabold cursor-pointer">⇄ تبادل مع لجنة في يوم آخر أو لجنة أخرى</button>
           </div>
         </div>
       </div>
@@ -361,7 +361,7 @@
         </div>
         <button id="btn-close-duty-exchange" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold">إغلاق</button>
       </div>
-      <p class="text-[11px] text-slate-600 leading-5">اختر مراقباً من لجنة أخرى لتبادل المقعدين. يمكن أن يكون الاختباران في اليوم نفسه إذا اختلف التوقيت ولم يحدث تداخل. سيعيد النظام فحص المرحلة والمادة والتصحيح والاعتذارات والتعارضات قبل الحفظ.</p>
+      <p class="text-[11px] text-slate-600 leading-5">اختر مراقباً من أي لجنة في أي يوم من أيام الاختبارات لتبادل التكليفين بينكما. يعرض النظام اللجان التي يمكن التبادل معها، ويُظهر سبب المنع عند وجود تعارض في الوقت أو اليوم أو الأهلية. لا يُعتمد التبادل إلا بعد إعادة فحص جميع التعارضات والحفظ.</p>
       <input id="modal-duty-exchange-search" type="search" placeholder="ابحث باسم المعلم أو المادة أو التاريخ..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white" />
       <div id="modal-duty-exchange-list" class="min-h-0 flex-1 max-h-[55vh] overflow-y-auto custom-scroll divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white"></div>
     </div>
@@ -1253,7 +1253,7 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261217-same-day-exchange-1"></script>
+<script src="./exam-command-rules.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-viewer.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-reports.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-allocation.js?v=20261217-shared-monitor-days-2"></script>
@@ -1262,7 +1262,7 @@
 <script src="./exam-command-dashboard.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-results-view.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-management-view.js?v=20261216-stage-scope-hours-2"></script>
-<script src="./exam-command-dialog-views.js?v=20261217-same-day-exchange-1"></script>
+<script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261217-sync-recovery-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261217-shared-release-split-1"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2"></script>
