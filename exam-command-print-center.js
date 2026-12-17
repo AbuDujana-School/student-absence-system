@@ -947,6 +947,7 @@
     var dates = Array.isArray(dateFilter) ? dateFilter.slice() :
       (dateFilter ? [dateKey(dateFilter)] : []);
     if (!dates.length) dates = uniqueDates(activeRecords());
+    dates = Array.from(new Set(dates.concat(specialCommitteeRecords().map(function (record) { return dateKey(record.date); })))).sort();
     var output = [];
     dates.forEach(function (date) {
       if (!dateParts(date)) return;
@@ -1764,7 +1765,9 @@
   }
 
   function printDatesFromControls() {
-    var available = uniqueDates(activeRecords());
+    var available = Array.from(new Set(uniqueDates(activeRecords()).concat(
+      specialCommitteeRecords().map(function (record) { return dateKey(record.date); })
+    ))).sort();
     var mode = document.getElementById('official-print-date-mode');
     var selectedMode = mode ? mode.value : 'all';
     if (selectedMode === 'single') {
@@ -2354,7 +2357,11 @@
   }
 
   function refreshDateOptions() {
-    var records = activeRecords(), dates = uniqueDates(records);
+    var records = activeRecords();
+    var special = specialCommitteeRecords();
+    var dates = Array.from(new Set(uniqueDates(records).concat(special.map(function (record) {
+      return dateKey(record.date);
+    })))).sort();
     var fields = [
       ['official-print-date-single','اختر يوم الاختبار'],
       ['official-print-date-from','من تاريخ'],
@@ -2365,7 +2372,8 @@
       if (!select) return;
       var current = select.value;
       select.innerHTML = '<option value="">'+pair[1]+'</option>' + dates.map(function (date) {
-        var item = records.find(function (x) { return x.date === date; });
+        var item = records.find(function (x) { return x.date === date; }) ||
+          special.find(function (x) { return dateKey(x.date) === date; });
         return '<option value="'+esc(date)+'">'+esc(dayName(date,item&&item.day)+' '+displayDate(date))+'</option>';
       }).join('');
       if (dates.includes(current)) select.value = current;
