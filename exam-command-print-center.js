@@ -1546,8 +1546,7 @@
       return single && available.includes(single.value) ? [single.value] : [];
     }
     if (selectedMode === 'range') {
-      renderWhatsAppDailyControls();
-    var from = document.getElementById('official-print-date-from');
+      var from = document.getElementById('official-print-date-from');
       var to = document.getElementById('official-print-date-to');
       var start = from && from.value, end = to && to.value;
       if (!start || !end || start > end) return [];
@@ -1574,14 +1573,9 @@
       : 'اختر تاريخاً صحيحاً أو نطاقاً يحتوي أيام اختبارات مسجلة.';
   }
   function whatsappDailyDates() {
-    var start = '2026/12/20', end = '2026/12/30';
-    return uniqueDates(activeRecords()).filter(function (date) {
-      if (date < start || date > end) return false;
-      var parts = dateParts(date);
-      if (!parts) return false;
-      var weekday = parts.date.getUTCDay();
-      return weekday !== 5 && weekday !== 6;
-    });
+    // The chooser covers the complete official exam span, including days
+    // without saved committees, while omitting Friday and Saturday.
+    return calendarDateSpan(['2026/12/20','2026/12/30']);
   }
 
   function whatsappClockMinutes(record) {
@@ -1594,8 +1588,7 @@
   function whatsappClockLabel(minutes) {
     if (!Number.isFinite(minutes)) return '';
     var hour = Math.floor(minutes / 60), minute = minutes % 60;
-    return String(hour).padStart(2,'0') + ':' + String(minute).padStart(2,'0') +
-      (hour < 12 ? ' صباحًا' : ' مساءً');
+    return String(hour) + ':' + String(minute).padStart(2,'0');
   }
 
   function whatsappDailyModel() {
@@ -1732,17 +1725,24 @@
     var model = whatsappDailyModel().find(function (item) { return item.date === dateKey(date); });
     if (!model || !model.hasFirstPeriod) return '';
     var lines = [
-      '*مراقبو يوم غد — ' + model.day + ' ' + displayDate(model.date) + '*'
+      '*مراقبو يوم غد*',
+      '*' + model.day + ' ' + displayDate(model.date) + '*'
     ];
-    model.periods.filter(function (period) { return period.number === 1 || period.number === 2; })
-      .forEach(function (period) {
-        lines.push('');
-        lines.push('*مراقبو ' + period.label + ' (يبدأ الاختبار الساعة ' + period.startLabel + ')*');
-        lines.push(period.names.length ? period.names.join(' - ') : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
-        if (period.reserveNames && period.reserveNames.length) {
-          lines.push('الاحتياط: ' + period.reserveNames.join(' - '));
-        }
-      });
+    var visiblePeriods = model.periods.filter(function (period) {
+      return period.number === 1 || period.number === 2;
+    });
+    visiblePeriods.forEach(function (period, index) {
+      if (index) lines.push('────────────────────');
+      lines.push('*مراقبو ' + period.label + '*');
+      lines.push('*(يبدأ الاختبار الساعة ' + period.startLabel + ')*');
+      lines.push(period.names.length
+        ? period.names.join('\\n')
+        : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
+      if (period.reserveNames && period.reserveNames.length) {
+        lines.push('الاحتياط:');
+        lines.push(period.reserveNames.join('\\n'));
+      }
+    });
     return lines.join('\n');
   }
 
@@ -1750,25 +1750,22 @@
     var section = document.getElementById('official-print-center-controls');
     if (!section) return;
     var daysHost = section.querySelector('#official-whatsapp-days');
-    var messageHost = section.querySelector('#official-whatsapp-message');
     var statusHost = section.querySelector('#official-whatsapp-status');
-    var copyButton = section.querySelector('[data-wa-copy]');
     var openButton = section.querySelector('[data-wa-open]');
-    if (!daysHost || !messageHost || !statusHost) return;
+    if (!daysHost || !statusHost || !openButton) return;
     var days = whatsappDailyModel();
     var selected = preferredDate || section.dataset.whatsappSelectedDate || '';
     if (!days.some(function (item) { return item.date === selected; })) selected = days.length ? days[0].date : '';
     section.dataset.whatsappSelectedDate = selected;
-    daysHost.innerHTML = days.length ? days.map(function (item) {
+    daysHost.innerHTML = days.map(function (item) {
       var active = item.date === selected;
       return '<button type="button" data-wa-date="' + esc(item.date) + '" aria-pressed="' + String(active) +
         '" class="rounded-lg border px-3 py-2 text-xs font-extrabold ' +
         (active ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white text-slate-800') +
         '">' + esc(item.day + ' — ' + displayDate(item.date)) + '</button>';
-    }).join('') : '<p class="text-xs text-amber-800">لا توجد أيام مراقبة فعلية مسجلة بين 20 و30 ديسمبر 2026.</p>';
+    }).join('');
     var chosen = days.find(function (item) { return item.date === selected; });
     var message = chosen ? whatsappDailyMessage(selected) : '';
-    messageHost.textContent = message || 'لا توجد فترة أولى محددة لهذا اليوم.';
     var warnings = [];
     if (chosen && chosen.missingSeats.length) {
       warnings.push('تنبيه: توجد مقاعد مراقبة غير مسندة في ' +
@@ -1778,35 +1775,11 @@
     if (chosen && chosen.periods.some(function (period) { return period.startTimes.size !== 1 || period.missingStartCount > 0; })) {
       warnings.push('تنبيه: وقت بدء إحدى الفترات غير موحد أو غير مسجل؛ راجع جدول الاختبارات قبل الإرسال.');
     }
+    if (chosen && !message) warnings.push('لا توجد تكليفات مراقبة بفترة أولى محفوظة في هذا اليوم.');
     statusHost.textContent = warnings.join(' ');
     var canShare = !!message && !!chosen && !chosen.missingSeats.length &&
       chosen.periods.every(function (period) { return period.startTimes.size === 1 && period.missingStartCount === 0; });
-    if (copyButton) copyButton.disabled = !canShare;
-    if (openButton) openButton.disabled = !canShare;
-  }
-
-  function copyWhatsAppDailyMessage(date) {
-    var message = whatsappDailyMessage(date);
-    if (!message) return false;
-    var status = document.getElementById('official-whatsapp-status');
-    function report(ok) {
-      if (status) status.textContent = ok ? 'تم نسخ الرسالة. راجعها قبل إرسالها.' : 'تعذر نسخ الرسالة تلقائيًا؛ يمكنك تحديد النص ونسخه يدويًا.';
-    }
-    if (root.navigator && root.navigator.clipboard && typeof root.navigator.clipboard.writeText === 'function') {
-      root.navigator.clipboard.writeText(message).then(function () { report(true); }).catch(function () { report(false); });
-      return true;
-    }
-    var input = document.createElement('textarea');
-    input.value = message;
-    input.setAttribute('readonly','');
-    input.style.cssText = 'position:fixed;top:-1000px;opacity:0';
-    document.body.appendChild(input);
-    input.select();
-    var copied = false;
-    try { copied = document.execCommand('copy'); } catch (_) {}
-    input.remove();
-    report(copied);
-    return copied;
+    openButton.disabled = !canShare;
   }
 
   function paperIsLandscape(kind) {
@@ -2171,11 +2144,9 @@
         '</div>' +
         '<section class="rounded-xl border border-emerald-300 bg-emerald-50 p-3 space-y-3" aria-labelledby="official-whatsapp-title">' +
           '<div><h3 id="official-whatsapp-title" class="text-sm font-black text-emerald-950">واتساب المراقبين غدًا</h3></div>' +
-          '<div id="official-whatsapp-days" class="flex flex-wrap gap-2" aria-label="أيام رسائل المراقبين"></div>' +
+          '<div id="official-whatsapp-days" class="flex flex-wrap gap-2" aria-label="أيام الاختبارات من 20 إلى 30 ديسمبر"></div>' +
           '<p id="official-whatsapp-status" class="text-xs font-bold text-amber-800" aria-live="polite"></p>' +
-          '<pre id="official-whatsapp-message" dir="rtl" class="whitespace-pre-wrap rounded-lg border border-emerald-200 bg-white p-3 text-sm leading-7 text-slate-900 font-sans"></pre>' +
-          '<div class="flex flex-wrap gap-2"><button type="button" data-wa-copy class="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40" disabled>نسخ الرسالة</button>' +
-          '<button type="button" data-wa-open class="rounded-lg border border-emerald-700 bg-white px-4 py-2 text-xs font-extrabold text-emerald-900 disabled:opacity-40" disabled>فتح واتساب</button></div>' +
+          '<div class="flex justify-start"><button type="button" data-wa-open class="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-extrabold text-white shadow-sm disabled:opacity-40" disabled>مشاركة عبر واتساب</button></div>' +
         '</section>' +
         '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">1. جداول الاختبارات لجميع اللجان</strong><small>التاسع والعاشر والحادي عشر، المواد التفصيلية والشعب واللجان والأوقات.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="timetable" class="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold">معاينة</button><button type="button" data-official-print-kind="timetable" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white">طباعة</button></div></div>' +
@@ -2197,11 +2168,6 @@
         var dayButton = event.target.closest('[data-wa-date]');
         if (dayButton) {
           renderWhatsAppDailyControls(dayButton.getAttribute('data-wa-date'));
-          return;
-        }
-        var copyButton = event.target.closest('[data-wa-copy]');
-        if (copyButton && !copyButton.disabled) {
-          copyWhatsAppDailyMessage(section.dataset.whatsappSelectedDate || '');
           return;
         }
         var openButton = event.target.closest('[data-wa-open]');
@@ -2304,7 +2270,7 @@
   }
   root.ExamOfficialPrintCenter = {
     timetableModel:timetableModel, timetableHtml:timetableHtml, releaseModel:releaseModel, releaseHtml:releaseHtml,
-    whatsappDailyModel:whatsappDailyModel, whatsappDailyMessage:whatsappDailyMessage, matrixModel:matrixModel,
+    whatsappDailyDates:whatsappDailyDates, whatsappDailyModel:whatsappDailyModel, whatsappDailyMessage:whatsappDailyMessage, matrixModel:matrixModel,
     matrixHtml:matrixHtml, signatureModel:signatureModel, signatureHtml:signatureHtml, comprehensiveReportHtml:comprehensiveReportHtml,
     hoursModel:hoursModel, hoursHtml:hoursHtml, summaryModel:summaryModel, summaryHtml:summaryHtml,
     printOfficial:printOfficial, previewOfficial:previewOfficial, refreshDateOptions:refreshDateOptions
