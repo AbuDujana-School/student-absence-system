@@ -1247,12 +1247,13 @@ assert.ok(dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم
   'The general invigilator and floor-monitor matrix must omit the serial-number column entirely');
 assert.ok(officialPrintCenter.includes('.om-matrix-table{width:100%;height:auto;flex:0 0 auto') &&
   officialPrintCenter.includes('width:27mm;text-align:right') &&
-  officialPrintCenter.includes('tbody td{padding:0 .45mm;height:6.8mm;max-height:6.8mm;overflow:hidden;}') &&
+  officialPrintCenter.includes('tbody td{padding:0 .45mm;height:6.5mm;max-height:6.5mm;overflow:hidden;}') &&
   officialPrintCenter.includes('margin-top:auto;padding-top:1mm') &&
   officialPrintCenter.includes('background:#f7c6c7!important') &&
   officialPrintCenter.includes('direction:rtl;white-space:nowrap;vertical-align:middle;') &&
   officialPrintCenter.includes('right:.7mm;left:auto;top:50%') &&
-  officialPrintCenter.includes('height:194mm;min-height:194mm;max-height:194mm;box-sizing:border-box;'),
+  officialPrintCenter.includes('height:188mm;min-height:188mm;max-height:188mm;box-sizing:border-box;') &&
+  officialPrintCenter.includes('min-height:0;height:100%;padding:0;'),
   'The general matrix must keep fixed natural-height rows, a compact fixed teacher-name column, and a bottom-aligned footer without stretching rows');
 const fullPeriodMatrix = printApi.matrixModel([matrixRangeStart,matrixRangeEnd]);
 assert.equal(fullPeriodMatrix.dates.join('|'),
