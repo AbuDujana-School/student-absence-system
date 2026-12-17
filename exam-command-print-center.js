@@ -49,7 +49,8 @@
   var printBaseRecords = null;
   function withPrintDataSnapshot(callback) {
     if (printBaseRecords !== null) return callback();
-    var source = typeof getActiveCommittees === 'function' ? getActiveCommittees() : [];
+    var source = typeof state !== 'undefined' && state && typeof getActiveCommittees === 'function'
+      ? getActiveCommittees() : [];
     printBaseRecords = Array.isArray(source) ? source : [];
     try { return callback(); }
     finally { printBaseRecords = null; }
@@ -1019,7 +1020,8 @@
   function hoursModel(scope, dateFilter) {
     var grade12Scope = scope === 'grade12';
     var combinedScope = scope === 'combined';
-    var records = activeRecords(dateFilter).filter(function (item) {
+    var allRecords = activeRecords(dateFilter);
+    var records = allRecords.filter(function (item) {
       return combinedScope ? true : grade12Scope ? item.stageId === 'grade12'
         : ['grade9','grade10','grade11'].includes(item.stageId);
     });
@@ -1094,7 +1096,7 @@
       // Reuse the report's already-expanded committee records. Rebuilding the
       // full schedule once per floor-monitor assignment caused quadratic work
       // and could freeze mobile browsers on real school data.
-      var periodRecords = records.filter(function (record) {
+      var periodRecords = allRecords.filter(function (record) {
         return record.date === date && getExamPeriodId(record) === periodId;
       });
       var hasCore = periodRecords.some(function (record) {
