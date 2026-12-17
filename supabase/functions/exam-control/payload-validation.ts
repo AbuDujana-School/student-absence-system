@@ -32,7 +32,7 @@ function validMonitorNationalityByStageDate(value: unknown): boolean {
 }
 
 function validSharedMonitoringGroups(value: unknown): boolean {
-  if (value === undefined) return true;
+  if (value === undefined || value === null) return true;
   if (!Array.isArray(value) || value.length > 100) return false;
   const groupIds = new Set<string>();
   const allMemberIds = new Set<string>();
