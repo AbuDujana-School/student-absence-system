@@ -277,7 +277,7 @@
     return true;
   }
 
-  function hasTeacherDutyOnDate(teacherId, date) {
+  function hasTeacherDutyOnDate(teacherId, date, candidateDuty = null) {
     const id = String(teacherId || '');
     const normalizedDate = dayKey(date);
     if (!id || !normalizedDate || !config().enabled) return false;
@@ -302,7 +302,12 @@
       });
       teacherDutyDateIndexCache = { refs, index };
     }
-    return teacherDutyDateIndexCache.index.has(id + '|' + normalizedDate);
+    if (!candidateDuty) return teacherDutyDateIndexCache.index.has(id + '|' + normalizedDate);
+    return activeRecords().some(record =>
+      dayKey(record.date) === normalizedDate &&
+      (record.inv1Id === id || record.inv2Id === id) &&
+      dutyIntervalsOverlap(record, candidateDuty)
+    );
   }
 
   function notify(message, tone) {
