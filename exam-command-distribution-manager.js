@@ -146,7 +146,7 @@
         '<div class="edm-vacancy-main"><strong>' + esc(committeeLabel) + '</strong>' +
         '<span>' + esc(dayLabel) + '</span><span>الاختبار: ' + esc(examLabel) + '</span>' +
         '<small>المقعد الناقص: ' + esc(missingSeat) + '</small></div>' +
-        '<button type="button" class="edm-vacancy-open" data-edm-vacancy-open="true" data-edm-date="' +
+        '<button type="button" class="edm-vacancy-open" data-edm-vacancy-open="true" data-edm-vacancy-date="' +
         esc(date) + '" data-edm-uid="' + esc(item.uid) + '">الوصول إلى اللجنة وتعديلها</button></article>';
     }).join('');
     const vacancyPanel = vacancies.length
@@ -1693,7 +1693,7 @@
       const vacancyOpen = event.target.closest('[data-edm-vacancy-open]');
       if (vacancyOpen) {
         event.preventDefault();
-        showDate(vacancyOpen.dataset.edmDate);
+        showDate(vacancyOpen.dataset.edmVacancyDate);
         const uid = String(vacancyOpen.dataset.edmUid || '');
         const row = [...(root()?.querySelectorAll('[data-edm-row]') || [])]
           .find(item => item.getAttribute('data-edm-row') === uid);
