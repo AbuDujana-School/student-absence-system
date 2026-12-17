@@ -332,27 +332,32 @@ const AllocationEngine = {
       // their existing patterns differ, complete a shared existing day/period
       // before opening another one. Once all assigned members are aligned, a
       // new day/period may be opened if the remaining cohort fits there too.
-      const assignedDaySets = groupIds.map(id => new Set(
-        (teacherMap[id]?.slots || []).map(slot => String(slot.date || '')).filter(Boolean)
-      )).filter(set => set.size);
-      if (assignedDaySets.length > 1) {
-        const first = assignedDaySets[0];
-        const aligned = assignedDaySets.every(set =>
-          set.size === first.size && [...first].every(day => set.has(day)));
-        if (!aligned && !assignedDaySets.every(set => set.has(targetDate))) return false;
-      }
+      // Keep empty member patterns in the comparison. When only one core
+      // teacher has been placed, the remaining peers must complete that
+      // existing day/period; they must not start an unrelated day just because
+      // there is only one non-empty pattern so far. When an aligned cohort
+      // opens a new day, the next members may complete that in-progress day.
+      const assignedDaySets = groupIds.map(id =>
+        sharedAttendanceDayKeys(id, teacherMap[id]?.slots || [])
+      );
+      const existingDays = new Set(assignedDaySets.flatMap(set => [...set]));
+      const dayPatternsAligned = assignedDaySets.every(set =>
+        set.size === assignedDaySets[0].size &&
+        [...assignedDaySets[0]].every(day => set.has(day))
+      );
+      if (existingDays.size && !dayPatternsAligned && !existingDays.has(targetDate)) return false;
 
       const releaseDates = new Set(groupIds.flatMap(id =>
         [...(releaseAttendanceDatesByTeacher.get(id) || [])]));
       const assignedPeriodSets = groupIds.map(id => sharedMonitoringPeriodKeys(
         id, teacherMap[id]?.slots || [], releaseDates
-      )).filter(set => set.size);
-      if (assignedPeriodSets.length > 1) {
-        const first = assignedPeriodSets[0];
-        const aligned = assignedPeriodSets.every(set =>
-          set.size === first.size && [...first].every(key => set.has(key)));
-        if (!aligned && !assignedPeriodSets.every(set => set.has(targetKey))) return false;
-      }
+      ));
+      const existingPeriods = new Set(assignedPeriodSets.flatMap(set => [...set]));
+      const periodPatternsAligned = assignedPeriodSets.every(set =>
+        set.size === assignedPeriodSets[0].size &&
+        [...assignedPeriodSets[0]].every(key => set.has(key))
+      );
+      if (existingPeriods.size && !periodPatternsAligned && !existingPeriods.has(targetKey)) return false;
 
       const missingIds = [];
       for (const id of groupIds) {
