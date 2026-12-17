@@ -363,6 +363,15 @@ assert.ok(
   'Swap workload ranking must use the real scheduled duration and must not substitute missing durations with zero'
 );
 
+assert.ok(
+  html.includes("normalizeExamDutyDate(other.date) === normalizeExamDutyDate(current.date) && examDutyTimesOverlap(current, other)") &&
+  html.includes("normalizeExamDutyDate(current.date) === normalizeExamDutyDate(other.date) && examDutyTimesOverlap(current, other)") &&
+  html.includes("isCoreTeacherUnavailableOnDate(teacher, committee.date, releasedUid)") &&
+  html.includes("function isTeacherAssignedToGrade12OnDate(teacherId, date, exceptUid = null)") &&
+  html.includes("String(item.uid || '') !== String(exceptUid || '')"),
+  'Same-day cross-stage exchanges must be offered only for non-overlapping times and must ignore only the explicitly released Grade 12 seat during reciprocal eligibility checks'
+);
+
 const refinementStart = allocation.indexOf('Pass 5 (final 2-Opt-style / Pass 3B local refinement)');
 const refinementEnd = allocation.indexOf('// Final nationality repair', refinementStart);
 const refinementSource = allocation.slice(refinementStart, refinementEnd);
