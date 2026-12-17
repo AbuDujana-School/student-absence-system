@@ -777,6 +777,9 @@
     return (Array.isArray(plan && plan.scheduleRows) ? plan.scheduleRows : [])
       .reduce(function(out,row) {
         var examDate = dateKey(row && row.examDate);
+        // The correction-release sheet belongs to the core grades only; Grade 12
+        // has a separate operational track and must never appear in this report.
+        if (!['grade9','grade10','grade11'].includes(String(row && row.stageId || ''))) return out;
         if (!dateParts(examDate) || (allowed && !allowed.has(examDate))) return out;
         var status = row.status === 'released' ? 'release' :
           row.status === 'none' ? 'none' :
