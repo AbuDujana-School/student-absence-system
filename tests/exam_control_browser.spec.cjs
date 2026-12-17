@@ -563,7 +563,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixGrade12SecondPeriod: matrixModel.duties.get("id:official-print-12-second|2026/12/29")?.assignments.some(item => item.stageId === "grade12" && item.periodId === "2") === true,
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
       matrixHasSecondPeriod: matrix.includes('<sup class="om-duty-period-mark" aria-label="الفترة الثانية">2</sup>'),
-      matrixIncludesGrade12Committee: matrix.includes('<small class="om-duty-committee om-vertical-pair"><span class="om-vertical-label">لجنة</span><span class="om-vertical-label">31</span></small>'),
+      matrixIncludesGrade12Committee: matrix.includes('<small class="om-duty-committee om-vertical-pair"><span class="om-vertical-label">لجنة</span><span class="om-vertical-label">12/1</span></small>'),
       matrixOmitsSubjectNames: !matrix.includes("الرياضيات المتقدمة") &&
         !matrix.includes("الرياضيات الأساسية") && !matrix.includes("المهارات الحياتية") &&
         !matrix.includes("اللغة الإنجليزية"),
@@ -2848,7 +2848,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
     await expect(fullRangePreview.locator(".om-page").nth(pageIndex).locator("thead .day-head")).toHaveCount(9);
   }
   // The final teacher page contains only twelve rows; they must stay at the
-  // fixed 8mm row height instead of stretching vertically to fill the A4 sheet.
+  // fixed 7.7mm row height instead of stretching vertically to fill the A4 sheet.
   const shortTeacherPage = fullRangePreview.locator(".om-page").nth(5);
   await expect(shortTeacherPage.locator(".om-matrix-table tbody tr")).toHaveCount(12);
   await expect(firstDateSheet.locator(".om-index, .om-index-head")).toHaveCount(0);
