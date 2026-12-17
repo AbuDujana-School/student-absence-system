@@ -986,7 +986,7 @@ assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes('state.lockedCommittees?.[source.uid]') &&
   html.includes('const totalSquaredDeviation = (hourOverrides = new Map(), dayOverrides = new Map()) =>') &&
   html.includes('if (Math.abs(hoursA - hoursB) > 0.001) return hoursB - hoursA') &&
-  html.includes('projectedDayDelta(a.teacher) - projectedDayDelta(b.teacher)') &&
+  html.includes('return a.cost - b.cost ||') &&
   html.includes('targetDutyDays: targetDays') &&
   html.includes('assignedTeacherIds.has(id)') &&
   html.includes('coreByDate.get(date)?.has(id)') &&
