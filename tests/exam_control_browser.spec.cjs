@@ -11004,13 +11004,134 @@ test("paid Grade 12 distribution is applied last to lower core workloads with bo
   });
 
   expect(result.ok).toBe(true);
-  expect(result.target).toBe(12);
+  expect(result.target).toBe(13);
   expect(result.assignments).toHaveLength(2);
   expect(result.assignments[0].inv1Id).toBe("paid-balance-mustafa");
   expect(result.assignments[1].inv1Id).toBe("paid-balance-salem");
   expect(new Set(result.assignments.map(item => item.inv1Id)).size).toBe(2);
   expect(result.missingSeats).toEqual([]);
   expect(result.evaluations).toBeLessThanOrEqual(12);
+});
+
+
+
+test("Grade 12 paid duty atomically transfers a core committee to a lower-load teacher", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const teacher = (id, name) => ({
+      id, name, nat: "عماني", subject: "أخصائي", directoryGroup: "specialists",
+      excludedDates: [], classificationNeedsReview: false, nationalityNeedsReview: false
+    });
+    const high = teacher("swap-high", "المعلم الأعلى");
+    const middle = teacher("swap-middle", "المعلم المتوسط");
+    const low = teacher("swap-low", "المعلم الأقل");
+    state.teachers = { omani: [high, middle, low], expat: [] };
+    state.examStages = [{ id: "grade12", label: "ثاني عشر", sections: 1,
+      committeeNumbers: [22], sortOrder: 12 }];
+    state.examSchedule = [{
+      id: "swap-grade12-exam", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = {};
+    state.monitorCountByStageDate = { "grade12|2035/12/20": 1 };
+    state.monitorNationalityByStageDate = {};
+    const core = [
+      { uid: "swap-core-high-a", stageId: "grade9", date: "2035/12/10", hours: 3,
+        startMin: 480, endMin: 660, subject: "اختبار عام", subjKeys: ["اختبار عام"],
+        inv1: high, inv2: null },
+      { uid: "swap-core-high-b", stageId: "grade9", date: "2035/12/11", hours: 9,
+        startMin: 480, endMin: 660, subject: "اختبار عام", subjKeys: ["اختبار عام"],
+        inv1: high, inv2: null },
+      { uid: "swap-core-low", stageId: "grade9", date: "2035/12/12", hours: 7,
+        startMin: 480, endMin: 660, subject: "اختبار عام", subjKeys: ["اختبار عام"],
+        inv1: low, inv2: null }
+    ];
+    const stats = [
+      { ...high, hours: 12, daysSet: new Set(["2035/12/10","2035/12/11"]), slots: [core[0], core[1]] },
+      { ...middle, hours: 10, daysSet: new Set(), slots: [] },
+      { ...low, hours: 7, daysSet: new Set(["2035/12/12"]), slots: [core[2]] }
+    ];
+    const paid = getActiveCommittees().filter(isGrade12CommitteeRecord);
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(
+      core, paid, [high, middle, low], {}, stats
+    );
+    return {
+      ok: plan.ok,
+      target: plan.diagnostics.targetCoreHours,
+      transfer: plan.diagnostics.compensationTransfers?.[0] || null,
+      core: plan.committees,
+      movedCommitteeTeacher: core.find(item => item.uid === "swap-core-high-a")?.inv1?.id,
+      paidTeacher: plan.committees[0]?.inv1?.id,
+      recipient: plan.diagnostics.recipients[0]
+    };
+  });
+  expect(result.ok).toBe(true);
+  expect(result.target).toBe(10.333333333333334);
+  expect(result.movedCommitteeTeacher).toBe("swap-low");
+  expect(result.paidTeacher).toBe("swap-high");
+  expect(result.transfer).toMatchObject({
+    committeeUid: "swap-core-high-a",
+    fromTeacherId: "swap-high",
+    toTeacherId: "swap-low",
+    movedHours: 3,
+    paidHours: 2
+  });
+  expect(result.recipient).toMatchObject({
+    id: "swap-high", coreHours: 9, paidHours: 2, projectedHours: 11
+  });
+});
+
+
+test("Grade 12 compensation never moves a manually locked core committee", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const high = { id: "swap-locked-high", name: "معلم مثبت", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] };
+    const low = { id: "swap-locked-low", name: "معلم أقل", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists", excludedDates: [] };
+    state.teachers = { omani: [high, low], expat: [] };
+    state.examStages = [{ id: "grade12", label: "ثاني عشر", sections: 1,
+      committeeNumbers: [22], sortOrder: 12 }];
+    state.examSchedule = [{
+      id: "swap-locked-paid", stageId: "grade12", grade: "ثاني عشر",
+      date: "2035/12/20", day: "الخميس", start: "08:00", end: "10:00",
+      startMin: 480, endMin: 600, hours: 2, subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"], periodId: "1"
+    }];
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.lockedCommittees = { "swap-locked-core-a": { inv1Id: high.id } };
+    state.monitorCountByStageDate = { "grade12|2035/12/20": 1 };
+    state.monitorNationalityByStageDate = {};
+    const core = [
+      { uid: "swap-locked-core-a", stageId: "grade9", date: "2035/12/10", hours: 3,
+        startMin: 480, endMin: 660, subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: high, inv2: null },
+      { uid: "swap-locked-core-b", stageId: "grade9", date: "2035/12/11", hours: 9,
+        startMin: 480, endMin: 660, subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: high, inv2: null },
+      { uid: "swap-locked-core-low", stageId: "grade9", date: "2035/12/12", hours: 7,
+        startMin: 480, endMin: 660, subject: "اختبار عام", subjKeys: ["اختبار عام"], inv1: low, inv2: null }
+    ];
+    const stats = [
+      { ...high, hours: 12, daysSet: new Set(["2035/12/10","2035/12/11"]), slots: [core[0], core[1]] },
+      { ...low, hours: 7, daysSet: new Set(["2035/12/12"]), slots: [core[2]] }
+    ];
+    const paid = getActiveCommittees().filter(isGrade12CommitteeRecord);
+    const plan = ExamDistributionEngine.Grade12Balancer.plan(core, paid, [high, low], {}, stats);
+    return {
+      transferred: plan.diagnostics.compensationTransferCount,
+      lockedTeacher: core[0].inv1?.id,
+      paidTeacher: plan.committees[0]?.inv1?.id
+    };
+  });
+  expect(result.transferred).toBe(0);
+  expect(result.lockedTeacher).toBe("swap-locked-high");
+  expect(result.paidTeacher).toBe("swap-locked-low");
 });
 
 test("paid Grade 12 balancing preserves valid manual pins and reports obsolete ones", async ({ page }) => {
