@@ -1200,6 +1200,8 @@
         <div id="edm-shared-monitor-groups"></div>
       </section>
 
+      <section id="edm-special-committee-panel" class="edm-policy-box edm-special-committee" aria-label="إدارة اللجنة الخاصة" aria-live="polite"></section>
+
       <section class="edm-policy-box edm-grade12-policy" aria-label="المراقبة المشتركة لجميع صفوف المدرسة">
         <div><strong>دليل المراقبين الموحد — الصفوف 9–12</strong>
           <p id="edm-shared-roster-note">جميع المعلمين المسجلين في دليل المدرسة مؤهلون للمراقبة في جميع الصفوف. لا تُنشأ أسماء جديدة ولا تُعزل قائمة معلمي الصف الثاني عشر عن بقية المدرسة.</p>
@@ -1265,6 +1267,7 @@
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261217-sync-recovery-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261217-shared-release-split-1"></script>
+<script src="./exam-command-special-committee.js?v=20261217-1"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-print-center.js?v=20261217-touch-dedup-1"></script>
@@ -1300,6 +1303,7 @@
       floorMonitorSubjectLabels: {},
       grade12DedicatedTeacherIds: [],
       sharedMonitoringGroups: [],
+      specialCommittee: { enabled: false, monitorCount: 1, stageIds: [], assignments: [] },
       coreReleaseMap: {},
       coreGradingReleaseSchedule: [],
       coreGradingReleasePlanOk: true,
@@ -1354,6 +1358,7 @@
           gradingReleaseDecisions: state.gradingReleaseDecisions,
           grade12DedicatedTeacherIds: state.grade12DedicatedTeacherIds,
           sharedMonitoringGroups: state.sharedMonitoringGroups,
+          specialCommittee: state.specialCommittee,
           isDemoMode: state.isDemoMode,
           distributionDirty: state.distributionDirty,
           distributionVersion: state.distributionVersion,
@@ -1545,6 +1550,32 @@
               });
             })());
         if (!validSharedMonitoringGroups) return false;
+        const validSpecialCommittee = parsed.specialCommittee == null ||
+          (parsed.specialCommittee && typeof parsed.specialCommittee === 'object' &&
+            !Array.isArray(parsed.specialCommittee) &&
+            typeof parsed.specialCommittee.enabled === 'boolean' &&
+            [1, 2].includes(parsed.specialCommittee.monitorCount) &&
+            Array.isArray(parsed.specialCommittee.stageIds) && parsed.specialCommittee.stageIds.length <= 4 &&
+            new Set(parsed.specialCommittee.stageIds).size === parsed.specialCommittee.stageIds.length &&
+            parsed.specialCommittee.stageIds.every(id => ['grade9','grade10','grade11','grade12'].includes(id)) &&
+            Array.isArray(parsed.specialCommittee.assignments) && parsed.specialCommittee.assignments.length <= 2000 &&
+            parsed.specialCommittee.assignments.every(item => item && typeof item === 'object' && !Array.isArray(item) &&
+              typeof item.uid === 'string' && /^[A-Za-z0-9_-]{1,180}$/.test(item.uid) &&
+              typeof item.date === 'string' && /^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(item.date) &&
+              typeof item.start === 'string' && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(item.start) &&
+              typeof item.end === 'string' && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(item.end) &&
+              Number.isSafeInteger(item.startMin) && Number.isSafeInteger(item.endMin) &&
+              item.startMin >= 0 && item.endMin <= 1440 && item.endMin > item.startMin &&
+              Number.isFinite(item.hours) && item.hours > 0 && item.hours <= 12 &&
+              typeof item.periodId === 'string' && item.periodId.length <= 64 &&
+              Array.isArray(item.stageIds) && item.stageIds.length >= 1 && item.stageIds.length <= 4 &&
+              item.stageIds.every(id => parsed.specialCommittee.stageIds.includes(id)) &&
+              (item.inv1Id == null || typeof item.inv1Id === 'string') &&
+              (item.inv2Id == null || typeof item.inv2Id === 'string') &&
+              (item.inv1Manual == null || typeof item.inv1Manual === 'boolean') &&
+              (item.inv2Manual == null || typeof item.inv2Manual === 'boolean') &&
+              !(parsed.specialCommittee.monitorCount === 1 && item.inv2Id)));
+        if (!validSpecialCommittee) return false;
         const validMonitorCountByStageDate = parsed.monitorCountByStageDate == null ||
           (typeof parsed.monitorCountByStageDate === 'object' && !Array.isArray(parsed.monitorCountByStageDate) &&
             Object.keys(parsed.monitorCountByStageDate).length <= 2500 &&
@@ -1791,6 +1822,26 @@
               teacherIds: [...new Set(group.teacherIds.map(String))]
             }))
           : [];
+        state.specialCommittee = parsed.specialCommittee && typeof parsed.specialCommittee === 'object'
+          ? {
+              enabled: parsed.specialCommittee.enabled === true,
+              monitorCount: parsed.specialCommittee.monitorCount === 2 ? 2 : 1,
+              stageIds: [...new Set((Array.isArray(parsed.specialCommittee.stageIds) ? parsed.specialCommittee.stageIds : [])
+                .filter(id => ['grade9','grade10','grade11','grade12'].includes(String(id))).map(String))],
+              assignments: (Array.isArray(parsed.specialCommittee.assignments) ? parsed.specialCommittee.assignments : [])
+                .filter(item => item && typeof item === 'object' && !Array.isArray(item))
+                .map(item => ({
+                  uid: String(item.uid || ''), date: String(item.date || ''),
+                  start: String(item.start || ''), end: String(item.end || ''),
+                  startMin: Number(item.startMin), endMin: Number(item.endMin),
+                  hours: Number(item.hours), periodId: String(item.periodId || ''),
+                  stageIds: [...new Set((Array.isArray(item.stageIds) ? item.stageIds : [])
+                    .filter(id => ['grade9','grade10','grade11','grade12'].includes(String(id))).map(String))],
+                  inv1Id: String(item.inv1Id || ''), inv2Id: String(item.inv2Id || ''),
+                  inv1Manual: item.inv1Manual === true, inv2Manual: item.inv2Manual === true
+                }))
+            }
+          : { enabled: false, monitorCount: 1, stageIds: [], assignments: [] };
         state.pendingDistributionProposal = null;
         if (typeof parsed.isDemoMode === 'boolean') state.isDemoMode = parsed.isDemoMode;
         if (typeof parsed.distributionDirty === 'boolean') state.distributionDirty = parsed.distributionDirty;
@@ -1942,6 +1993,12 @@
         coreCommittees,
         state.coreLastValidation
       );
+
+      // Special-committee workload is added only to the visible total-school
+      // report projection, never to the core allocator or fairness calculations.
+      if (window.ExamSpecialCommittee?.augmentTeacherStats) {
+        state.teacherStats = window.ExamSpecialCommittee.augmentTeacherStats(state.teacherStats);
+      }
 
     }
 
