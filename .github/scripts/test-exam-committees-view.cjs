@@ -388,7 +388,7 @@ assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) /
 assert.ok(!html.includes('standbyRank') && !allocation.includes('standby'), 'Committee fairness must not rank or reserve standby teachers');
 assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)") &&
   html.includes("const targetHours = teachers.length ? (totalCoreHours + totalPaidHours) / teachers.length : 0") &&
-  html.includes("const findCompensation = (recipient, paidCommittee) =>") &&
+  html.includes("const findCompensation = (paidTeacher, paidCommittee) =>") &&
   html.includes("const compensationTransfers = []") &&
   html.includes("const totalSquaredDeviation = (overrides = new Map()) =>") &&
   html.includes("eligibleIdsByUid") &&
