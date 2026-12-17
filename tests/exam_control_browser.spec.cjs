@@ -10978,12 +10978,12 @@ test("Grade 12 distribution prioritizes higher core hours and balances duty days
     state.monitorNationalityByStageDate = {};
     const core = [
       { uid: "core-ahmed", date: "2035/12/10", hours: 12, inv1: ahmed, inv2: null },
-      { uid: "core-salem", date: "2035/12/11", hours: 11, inv1: salem, inv2: null },
+      { uid: "core-salem", date: "2035/12/11", hours: 10.5, inv1: salem, inv2: null },
       { uid: "core-mustafa", date: "2035/12/12", hours: 10, inv1: mustafa, inv2: null }
     ];
     const stats = [
       { ...ahmed, hours: 12, daysSet: new Set(["2035/12/10"]), slots: [core[0]] },
-      { ...salem, hours: 11, daysSet: new Set(["2035/12/11"]), slots: [core[1]] },
+      { ...salem, hours: 10.5, daysSet: new Set(["2035/12/11"]), slots: [core[1]] },
       { ...mustafa, hours: 10, daysSet: new Set(["2035/12/12"]), slots: [core[2]] }
     ];
     const paid = getActiveCommittees().filter(item => item.stageId === "grade12");
@@ -11004,7 +11004,7 @@ test("Grade 12 distribution prioritizes higher core hours and balances duty days
   });
 
   expect(result.ok).toBe(true);
-  expect(result.target).toBe(13);
+  expect(result.target).toBe(12.833333333333334);
   expect(result.assignments).toHaveLength(2);
   expect(result.assignments[0].inv1Id).toBe("paid-balance-ahmed");
   expect(result.assignments[1].inv1Id).toBe("paid-balance-salem");
