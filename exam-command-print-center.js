@@ -1559,6 +1559,13 @@
 
   function printOfficial(kind) {
     if (printing) return false;
+    // On phones, open the visible preview; mobile browsers may ignore print()
+    // when invoked from a tiny off-screen iframe.
+    var mobilePrint = false;
+    try {
+      mobilePrint = !!(root.matchMedia && root.matchMedia('(max-width: 700px)').matches);
+    } catch (_) {}
+    if (mobilePrint) return previewOfficial(kind);
     var dates = printDatesFromControls();
     if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
     var access = accessGate(kind);
@@ -1574,6 +1581,7 @@
     else if (kind === 'summary') html = summaryHtml(dates);
     else if (kind === 'signature') html = signatureHtml(dates);
     else if (kind === 'comprehensive') html = comprehensiveReportHtml(dates);
+    else if (kind === 'release') html = releaseHtml(dates);
     if (!html) { notify('لا توجد سجلات فعلية مناسبة لهذا المستند في نطاق التاريخ المحدد.'); return false; }
 
     var printModal = document.getElementById('modal-print-center');
