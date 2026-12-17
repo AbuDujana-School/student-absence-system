@@ -607,9 +607,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       releaseRowsAreIndependent: releaseRows.some(row => row.stageId === "grade9" && row.subject === "اللغة العربية" && row.status === "release" && row.releaseDate === "2026/12/23") &&
         releaseRows.some(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject) && row.status === "none"),
       releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ المواد للتصحيح"),
-      releaseHtmlShowsNoRelease: releaseHtml.includes("—"),
-      releaseHtmlShowsInvalidDate: releaseRows.some(row => row.key === releaseInvalid.key && row.status === "invalid") &&
-        releaseHtml.includes("تاريخ التفريغ المحدد غير صالح"),
+      releaseHtmlHidesNoReleaseAndInvalidRows: !releaseHtml.includes("<td>" + releaseMath.subject + "</td>") &&
+        !releaseHtml.includes("<td>" + releaseInvalid.subject + "</td>") &&
+        !releaseHtml.includes("—") && !releaseHtml.includes("تاريخ التفريغ المحدد غير صالح") &&
+        (releaseHtml.match(/<tr>/g) || []).length === 2,
       printDocuments
     };
   });
@@ -718,8 +719,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.summaryOmitsGrade12OnOtherDates).toBe(true);
   expect(result.releaseRowsAreIndependent).toBe(true);
   expect(result.releaseHtmlShowsChosenDate).toBe(true);
-  expect(result.releaseHtmlShowsNoRelease).toBe(true);
-  expect(result.releaseHtmlShowsInvalidDate).toBe(true);
+  expect(result.releaseHtmlHidesNoReleaseAndInvalidRows).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
@@ -9218,7 +9218,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v259'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v260'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
