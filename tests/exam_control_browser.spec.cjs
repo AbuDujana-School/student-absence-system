@@ -11483,6 +11483,8 @@ test("delegated exam managers can view shared monitoring groups but cannot chang
     url: APP_URL + "?mode=admin"
   });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#edm-shared-group-add")).toBeDisabled();
   await expect(page.locator("#edm-shared-monitor-groups .edm-shared-group-card")).toHaveCount(1);
   await expect(page.locator("#edm-shared-monitor-groups input[data-edm-shared-teacher-id]").first()).toBeDisabled();
