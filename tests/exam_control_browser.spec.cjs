@@ -2855,6 +2855,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   for (const longName of ["إبراهيم منسي شمس الدين", "صالح خميس البكاري", "عبد العزيز علي البلوشي", "مصطفى محمد الزقيلي"]) {
     await expect(firstDateSheet).toContainText(longName);
   }
+  await expect(firstDateSheet).toContainText("9/1");
   const matrixGeometry = await shortTeacherPage.evaluate(page => {
     const rows = [...page.querySelectorAll(".om-matrix-table tbody tr")];
     const nameHeader = page.querySelector(".om-teacher-head");
