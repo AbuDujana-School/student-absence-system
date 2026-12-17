@@ -11376,7 +11376,7 @@ test("paid Grade 12 balancing preserves valid manual pins and reports obsolete o
 });
 
 
-test("paid Grade 12 committee closes the core-hour gap by assigning the lower 10-hour teacher a 3-hour paid duty", async ({ page }) => {
+test("Grade 12 gives the paid duty to the highest eligible core-hours teacher when no compensation seat exists", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -11421,7 +11421,7 @@ test("paid Grade 12 committee closes the core-hour gap by assigning the lower 10
   expect(result.ok).toBe(true);
   expect(result.target).toBe(12);
   expect(result.recipient).toMatchObject({
-    id: "q3-mustafa", coreHours: 10, paidHours: 3, projectedHours: 13
+    id: "q3-ahmed", coreHours: 12, paidHours: 3, projectedHours: 15
   });
   expect(result.missingSeats).toEqual([]);
   expect(result.evaluations).toBeLessThanOrEqual(6);
@@ -11505,7 +11505,7 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
 });
 
 
-test("Grade 12 nationality mixing remains a soft preference behind workload fairness", async ({ page }) => {
+test("Grade 12 nationality pairing remains a soft preference after core-hours priority", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
@@ -11548,9 +11548,9 @@ test("Grade 12 nationality mixing remains a soft preference behind workload fair
   });
   expect(result.ok).toBe(true);
   expect(result.inv1).toBe("soft-mix-partner");
-  expect(result.inv2).toBe("soft-mix-omani");
+  expect(result.inv2).toBe("soft-mix-expat");
   expect(result.recipient).toMatchObject({
-    id: "soft-mix-omani", coreHours: 10, paidHours: 2, projectedHours: 12
+    id: "soft-mix-expat", coreHours: 12, paidHours: 2, projectedHours: 14
   });
 });
 
