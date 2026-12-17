@@ -407,14 +407,14 @@ assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees,
   'Paid Grade 12 allocation must use the previous upper-quartile core-hours target while retaining release-map parity, diagnostics and atomic-save safeguards');
 assert.ok(html.includes("function getMonitorReplacementEligibilityIssues(teacher, committee, releasedUid = null, partner = null)") &&
   html.includes("if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade))") &&
-  html.includes("if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date))") &&
+  html.includes("if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date, releasedUid))") &&
   !html.includes("ConstraintValidator.isFloorMonitorConflict(teacher, committee, getActiveCommittees())") &&
   html.includes("if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>") &&
   html.includes("لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات."),
   'Manual replacement eligibility must use the shared school directory and respect same-day and one-paid-duty constraints without consuming the independent floor-monitor registry');
-assert.ok(html.includes("function isTeacherAssignedToGrade12OnDate(teacherId, date)") &&
+assert.ok(html.includes("function isTeacherAssignedToGrade12OnDate(teacherId, date, exceptUid = null)") &&
   html.includes("function isTeacherAssignedToAnyGrade12(teacherId)") &&
-  html.includes("return isTeacherAssignedToGrade12OnDate(teacher.id, date)") &&
+  html.includes("return isTeacherAssignedToGrade12OnDate(teacher.id, date, exceptUid)") &&
   html.includes("لا يجوز تكليف المعلم ${teacher?.name || teacherId} بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات."),
   'Grade 12 must enforce one paid committee per teacher while core availability remains date-scoped');
 assert.ok(html.includes("String(item.uid) !== String(releasedUid || '')") &&
