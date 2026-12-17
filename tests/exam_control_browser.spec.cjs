@@ -504,6 +504,18 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hours = ExamOfficialPrintCenter.hoursHtml();
     const whatsappDays = ExamOfficialPrintCenter.whatsappDailyModel();
     const whatsappMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    const originalOmaniRoster = state.teachers.omani;
+    const originalStandbyPlan = state.standbyPlan;
+    state.teachers.omani = originalOmaniRoster.concat([{ id:"official-reserve-1", name:"معلم احتياط فعلي" }]);
+    state.standbyPlan = { byPeriod: {
+      "2026/12/20|2": {
+        teachers:[{ id:"official-reserve-1", name:"معلم احتياط فعلي" }],
+        additionalTeachers:[{ id:"official-print-6", name:"مرشح احتياط غير معتمد" }]
+      }
+    }};
+    const whatsappWithReserve = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    state.teachers.omani = originalOmaniRoster;
+    state.standbyPlan = originalStandbyPlan;
     const summaryModel = ExamOfficialPrintCenter.summaryModel();
     const summary = ExamOfficialPrintCenter.summaryHtml();
     const initialReleaseRows = ExamOfficialPrintCenter.releaseModel();
@@ -540,6 +552,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     return {
       whatsappDates: whatsappDays.map(item => item.date),
       whatsappMessage,
+      whatsappWithReserve,
+      whatsappReserveSelectedIncluded: whatsappWithReserve.includes("الاحتياط: معلم احتياط فعلي"),
+      whatsappReserveSuggestionExcluded: !whatsappWithReserve.includes("مرشح احتياط غير معتمد"),
       whatsappFirstPeriodOrder: whatsappMessage.indexOf("الفترة الأولى") < whatsappMessage.indexOf("الفترة الثانية"),
       whatsappUsesOfficialFirstTime: whatsappMessage.includes("08:00 صباحًا"),
       whatsappUsesOfficialSecondTime: whatsappMessage.includes("11:00 صباحًا"),
@@ -704,6 +719,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(Object.keys(result.printDocuments).sort()).toEqual(["comprehensive", "hours", "matrix", "release", "signature", "summary", "timetable"]);
 
   expect(result.whatsappDates).toEqual(["2026/12/20", "2026/12/27", "2026/12/29"]);
+  expect(result.whatsappReserveSelectedIncluded).toBe(true);
+  expect(result.whatsappReserveSuggestionExcluded).toBe(true);
   expect(result.whatsappFirstPeriodOrder).toBe(true);
   expect(result.whatsappUsesOfficialFirstTime).toBe(true);
   expect(result.whatsappUsesOfficialSecondTime).toBe(true);
