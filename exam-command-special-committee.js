@@ -504,10 +504,14 @@
           '" data-special-uid="' + esc(event.uid) + '"' + (editable ? '' : ' disabled') + '>' +
           options + '</select>' + invalid + '</label>';
       };
+      const intervalLabel = (event.segments || []).map(segment =>
+        segment.start + ' – ' + segment.end
+      ).join('، ');
       return '<article class="edm-special-event"><div class="edm-special-event-head"><strong>' +
-        esc(event.day || '') + ' • ' + esc(event.date) + '</strong><span>' + esc(event.start) +
-        ' – ' + esc(event.end) + ' (' + Number(event.hours).toFixed(2).replace(/\.00$/, '') +
-        ' ساعة)</span></div><p>' + esc(event.stageLabels.join(' + ')) + ' — ' + esc(event.subject) +
+        esc(event.day || '') + ' • ' + esc(event.date) + '</strong><span>' +
+        esc(intervalLabel || (event.start + ' – ' + event.end)) + ' (' +
+        Number(event.hours).toFixed(2).replace(/\.00$/, '') + ' ساعة فعلية)</span></div><p>' +
+        esc(event.stageLabels.join(' + ')) + ' — ' + esc(event.subject) +
         '</p><div class="edm-special-slots">' + slot('inv1', 'المراقب الأول') +
         (current.monitorCount === 2 ? slot('inv2', 'المراقب الثاني') : '') + '</div></article>';
     }).join('');
