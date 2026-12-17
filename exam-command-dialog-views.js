@@ -100,5 +100,5 @@
           </div>
           <button type="button" data-confirm-duty-exchange="${SecurityUtils.escapeHtml(item.other.uid)}" data-exchange-role="${item.otherRole}" ${item.ok ? '' : 'disabled'} class="${item.ok ? 'bg-sky-700 hover:bg-sky-800 text-white' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} rounded-lg px-3 py-2 text-[11px] font-extrabold shrink-0">تبادل التكليفين</button>
         </div>
-      `).join('') : '<p class="p-4 text-xs font-bold text-slate-600">لا توجد تكليفات في أيام أخرى تطابق شروط التبادل.</p>';
+      `).join('') : '<p class="p-4 text-xs font-bold text-slate-600">لا توجد لجان أخرى تستوفي شروط التبادل حالياً. جرّب البحث أو راجع اليوم والتوقيت وأهلية المراقبين.</p>';
     }
