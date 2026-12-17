@@ -2262,6 +2262,23 @@
         plan: (committees, roster, options = {}) => ConstraintValidator.buildReleaseMap(committees, roster, { ...options, skipRecommendationOptimization: true })
       }),
       CommitteeAllocator: Object.freeze({
+        // Coverage is a hard operational requirement; fairness only chooses
+        // between strategies that leave the same number of seats unfilled.
+        missingSeatCount(result) {
+          const missing = result?.validation?.missingSecondSeats;
+          return Array.isArray(missing) ? missing.length :
+            (result?.validation?.hasVacancies === true ? 1 : 0);
+        },
+        isBetterResult(candidate, current) {
+          if (!current) return true;
+          const candidateComplete = candidate?.validation?.complete === true;
+          const currentComplete = current?.validation?.complete === true;
+          if (candidateComplete !== currentComplete) return candidateComplete;
+          const candidateMissing = this.missingSeatCount(candidate);
+          const currentMissing = this.missingSeatCount(current);
+          if (candidateMissing !== currentMissing) return candidateMissing < currentMissing;
+          return Number(candidate?.compositeScore || 0) > Number(current?.compositeScore || 0);
+        },
         allocate(committees, roster, releaseMap, sharedGroups = []) {
           const strategies = ['hours_desc', 'date_asc', 'afternoon_first'];
           let best = null;
@@ -2269,7 +2286,7 @@
           for (const strategy of strategies) {
             const result = AllocationEngine.runStrategy(committees, roster, releaseMap, strategy, sharedGroups);
             if (result.ok) {
-              if (!best || result.compositeScore > best.compositeScore) best = { ...result, strategy };
+              if (this.isBetterResult(result, best)) best = { ...result, strategy };
             } else lastError = result.error || lastError;
           }
           return best ? { ...best, ok: true } : { ok: false, error: lastError };
@@ -2281,7 +2298,7 @@
           for (const strategy of strategies) {
             const result = await AllocationEngine.runStrategyAsync(committees, roster, releaseMap, strategy, sharedGroups);
             if (result.ok) {
-              if (!best || result.compositeScore > best.compositeScore) best = { ...result, strategy };
+              if (this.isBetterResult(result, best)) best = { ...result, strategy };
             } else lastError = result.error || lastError;
           }
           return best ? { ...best, ok: true } : { ok: false, error: lastError };
