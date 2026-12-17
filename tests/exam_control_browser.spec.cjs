@@ -11179,37 +11179,40 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
 
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
-  await expect(page.locator("#floor-monitor-manager-content .fm-exam-card")).toHaveCount(3);
-  await expect(page.locator("#floor-monitor-manager-content .fm-exam-card header strong"))
-    .toContainText(["اللغة الإنجليزية", "الرياضيات الأساسية", "الرياضيات المتقدمة"]);
-  await expect(page.locator(".fm-candidate-group").first().locator(".fm-candidate-name").first())
-    .toHaveText("معلم الإنجليزية الأقل نصاباً");
+  await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(1);
+  await expect(page.locator("#floor-monitor-manager-content .fm-subject-card")).toHaveCount(3);
+  await expect(page.locator("#floor-monitor-manager-content .fm-subject-name"))
+    .toHaveValue("اللغة الإنجليزية");
 
   const committeeStateBefore = await page.evaluate(() => ({
     assignments: JSON.stringify(state.assignments),
-    distributionVersion: state.distributionVersion
+    distributionVersion: state.distributionVersion,
+    teacherCount: (state.teachers.omani || []).length + (state.teachers.expat || []).length
   }));
-  await page.locator(".fm-exam-card").filter({ hasText:"اللغة الإنجليزية" })
-    .locator('input[data-fm-person="fm-eng-low"]').check();
-  await expect.poll(() => calls.filter(call => call.action === "save_state" &&
-    call.payload?.floorMonitorAssignments?.some(item => item.subjectKey === "اللغه الانجليزيه" &&
-      item.teacherId === "fm-eng-low")).length, { timeout:15000 }).toBeGreaterThan(0);
+  const englishCard = page.locator(".fm-subject-card").filter({ hasText:"اللغة الإنجليزية" }).first();
+  await englishCard.locator("[data-fm-names]").fill("مراقب دور خارجي من خارج الدليل");
+  await page.locator('[data-fm-save-day="2026/12/20"]').click();
+  await expect.poll(() => calls.some(call => call.action === "save_state" &&
+    call.payload?.floorMonitorAssignments?.some(item =>
+      item.displayName === "مراقب دور خارجي من خارج الدليل" && item.manualOnly === true
+    )), { timeout:15000 }).toBe(true);
 
   const result = await page.evaluate(() => ({
-    floor: state.floorMonitorAssignments.map(item => ({
-      date:item.date, periodId:item.periodId, subjectKey:item.subjectKey, teacherId:item.teacherId
-    })),
+    floor: state.floorMonitorAssignments,
     assignments: JSON.stringify(state.assignments),
     distributionVersion: state.distributionVersion,
-    printed: ExamOfficialPrintCenter.signatureModel("2026/12/20", "core", "1").floorMonitors
+    teacherCount: (state.teachers.omani || []).length + (state.teachers.expat || []).length,
+    printed: ExamOfficialPrintCenter.signatureModel("2026/12/20", "core", "1").floorMonitors,
+    matrix: ExamOfficialPrintCenter.matrixHtml(["2026/12/20"])
   }));
-  expect(result.floor).toContainEqual({
-    date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه", teacherId:"fm-eng-low"
-  });
+  expect(result.floor.some(item => item.displayName === "مراقب دور خارجي من خارج الدليل" &&
+    item.manualOnly === true && item.subjectKey === "اللغه الانجليزيه")).toBe(true);
+  expect(result.teacherCount).toBe(committeeStateBefore.teacherCount);
   expect(result.assignments).toBe(committeeStateBefore.assignments);
   expect(result.distributionVersion).toBe(committeeStateBefore.distributionVersion);
-  expect(result.printed.some(item => item.name === "معلم الإنجليزية الأقل نصاباً" &&
+  expect(result.printed.some(item => item.name === "مراقب دور خارجي من خارج الدليل" &&
     item.periodLabel.includes("اللغة الإنجليزية"))).toBe(true);
+  expect(result.matrix).toContain("مراقب دور (يدوي): مراقب دور خارجي من خارج الدليل");
 });
 
 test("ambiguous legacy floor-monitor records remain saved until an administrator selects their actual subject", async ({ page }) => {
@@ -11243,7 +11246,7 @@ test("ambiguous legacy floor-monitor records remain saved until an administrator
   await expect(legacy).toHaveCount(1);
   await expect(legacy).toContainText("سجل قديم دون مادة محددة");
   await expect(legacy.locator("[data-fm-legacy-subject] option")).toHaveCount(3);
-  await expect(page.locator("#floor-monitor-manager-content .fm-exam-card")).toHaveCount(2);
+  await expect(page.locator("#floor-monitor-manager-content .fm-subject-card")).toHaveCount(2);
 
   await legacy.locator("[data-fm-legacy-subject]").selectOption("الرياضيات");
   await legacy.locator("[data-fm-legacy-resolve]").click();
