@@ -1875,12 +1875,13 @@
       var pageHeight = landscape ? '210mm' : '297mm';
       var margin = pageMarginFor(kind);
       var documentTitle = officialDocumentTitle(kind);
-      var dialog = document.createElement('div');
+      // Use the browser's native modal top layer. A high z-index on an ordinary
+      // element can still sit behind transformed/filtered app shells and glass panels.
+      // showModal() places this preview above every page stacking context.
+      var dialog = document.createElement('dialog');
       dialog.id = 'official-print-preview-dialog';
-      dialog.setAttribute('role','dialog');
-      dialog.setAttribute('aria-modal','true');
       dialog.setAttribute('aria-label','المعاينة البصرية للمستند الرسمي');
-      dialog.style.cssText = 'position:fixed;inset:0;z-index:20000;background:rgba(15,23,42,.96);display:flex;flex-direction:column;padding:12px;gap:8px;box-sizing:border-box;height:100vh;height:100dvh;overflow:hidden;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(8px + env(safe-area-inset-bottom));';
+      dialog.style.cssText = 'position:fixed;inset:0;z-index:auto;border:0;border-radius:0;margin:0;padding:12px;max-width:none;max-height:none;width:100vw;height:100vh;height:100dvh;background:rgba(15,23,42,.98);color:#fff;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;overflow:hidden;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(8px + env(safe-area-inset-bottom));';
       var toolbar = document.createElement('div');
       toolbar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;flex:0 0 auto;color:#fff;font:700 14px Arial,sans-serif;';
       toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'كشف توزيع المراقبين ومراقبي الدور',signature:'كشف التوقيع على المراقبة',hours:'كشف رصد ساعات المراقبة الفعلية للمعلمين',comprehensive:'الكشف الشامل للجان والمراقبين (9–12)',summary:'ملخص جدول الاختبارات واللجان',release:'كشف تفريغ المواد للتصحيح'}[kind] || 'المستند')) +
@@ -1923,7 +1924,13 @@
         status.style.color = '#fecaca';
         notify('حدث خطأ أثناء تحميل المعاينة.','error');
       },{once:true});
-      toolbar.querySelector('[data-preview-close]').addEventListener('click',function(){dialog.remove();});
+      function closePreviewDialog() {
+        try { if (dialog.open && typeof dialog.close === 'function') dialog.close(); } catch (_) {}
+        if (dialog.isConnected) dialog.remove();
+      }
+      dialog.addEventListener('close',function(){ if (dialog.isConnected) dialog.remove(); },{once:true});
+      toolbar.querySelector('[data-preview-close]').addEventListener('click',closePreviewDialog);
+      dialog.addEventListener('click',function(event){if(event.target===dialog)closePreviewDialog();});
       printButton.addEventListener('click',function(){
         try {
           if (!frame.contentWindow || !frame.contentDocument || !frame.contentDocument.getElementById(ROOT_ID)) {
@@ -1963,10 +1970,17 @@
       });
       dialog.appendChild(toolbar);
       dialog.appendChild(frame);
-      dialog.addEventListener('click',function(event){if(event.target===dialog)dialog.remove();});
       document.body.appendChild(dialog);
-      // Attach the document only after the iframe is mounted. This avoids a
-      // load-before-mount race on mobile Safari and some embedded Chromium views.
+      try {
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open','');
+      } catch (modalError) {
+        // Defensive fallback for older embedded browsers; keep the same opaque,
+        // full-viewport surface while retaining the native top-layer path when available.
+        dialog.setAttribute('open','');
+        dialog.style.zIndex = '2147483647';
+      }
+      // Attach the document only after the modal is visible and the iframe is mounted.
       frame.srcdoc = source;
       return true;
     } catch (error) {
