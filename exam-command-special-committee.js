@@ -135,7 +135,7 @@
       const startMin = segments[0].startMin;
       const endMin = segments[segments.length - 1].endMin;
       events.push({
-        uid: 'special_' + date.replace(/\\//g, '') + '_' + stageIdsForEvent.join('-'),
+        uid: 'special_' + date.replaceAll('/', '') + '_' + stageIdsForEvent.join('-'),
         date,
         day: intervals.find(item => item.day)?.day ||
           (typeof scheduleDateDay === 'function' ? scheduleDateDay(date) : ''),
@@ -181,16 +181,12 @@
   }
 
   function hasRegularDutyConflict(teacherId, event) {
-    // Prevent simultaneous supervision only. Separate sessions during the same
-    // day remain valid and contribute their actual duration to the workload.
-    return (Array.isArray(state.assignments) ? state.assignments : []).some(record => {
-      if (dayKey(record?.date) !== event.date) return false;
-      if (![record.inv1, record.inv2].some(person => String(person?.id || '') === teacherId)) return false;
-      const start = Number.isFinite(Number(record.startMin)) ? Number(record.startMin) : clockMinutes(record.start);
-      const end = Number.isFinite(Number(record.endMin)) ? Number(record.endMin) : clockMinutes(record.end);
-      return Number.isFinite(start) && Number.isFinite(end) &&
-        start < event.endMin && event.startMin < end;
-    });
+    // Preserve the existing school-wide rule: one monitoring assignment per
+    // date, irrespective of grade, period or committee type.
+    return (Array.isArray(state.assignments) ? state.assignments : []).some(record =>
+      dayKey(record?.date) === event.date &&
+      [record.inv1, record.inv2].some(person => String(person?.id || '') === teacherId)
+    );
   }
 
   function hasExcuse(teacher, date) {
@@ -199,15 +195,15 @@
   }
 
   function hasSpecialDutyConflict(teacherId, event, records) {
-    return records.some(record => record.uid !== event.uid && overlaps(record, event) &&
+    return records.some(record => record.uid !== event.uid && dayKey(record.date) === event.date &&
       (record.inv1Id === teacherId || record.inv2Id === teacherId));
   }
 
   function validationIssue(teacher, event, slot, records) {
     if (!teacher) return 'اختر معلماً من دليل المدرسة.';
     if (hasExcuse(teacher, event.date)) return 'المعلم لديه استثناء أو إعفاء مسجل في هذا اليوم.';
-    if (hasRegularDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بلجنة عادية في التاريخ نفسه؛ وتُحافظ اللجنة الخاصة على قاعدة تكليف واحد يومياً.';
-    if (hasSpecialDutyConflict(String(teacher.id), event, records)) return 'المعلم مكلف باللجنة الخاصة في موعد متداخل.';
+    if (hasRegularDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بلجنة أخرى في التاريخ نفسه؛ لا يسمح النظام بأكثر من تكليف مراقبة واحد يومياً.';
+    if (hasSpecialDutyConflict(String(teacher.id), event, records)) return 'المعلم لديه تكليف آخر باللجنة الخاصة في اليوم نفسه.';
     const otherSlot = slot === 'inv1' ? 'inv2Id' : 'inv1Id';
     if (records.find(record => record.uid === event.uid)?.[otherSlot] === String(teacher.id)) {
       return 'لا يمكن إسناد المراقب نفسه إلى المقعدين.';
@@ -257,7 +253,8 @@
       if (!event) return item;
       return {
         ...item, date: event.date, start: event.start, end: event.end,
-        startMin: event.startMin, endMin: event.endMin, hours: event.hours,
+        startMin: event.startMin, endMin: event.endMin,
+        actualMinutes: event.actualMinutes, hours: event.hours, segments: clone(event.segments),
         periodId: event.periodId, stageIds: event.stageIds.slice(),
         inv2Id: count === 2 ? String(item.inv2Id || '') : '',
         inv2Manual: count === 2 && item.inv2Manual === true
@@ -285,7 +282,8 @@
     const index = next.assignments.findIndex(item => String(item.uid) === uid);
     const item = index >= 0 ? { ...next.assignments[index] } : {
       uid: event.uid, date: event.date, start: event.start, end: event.end,
-      startMin: event.startMin, endMin: event.endMin, hours: event.hours,
+      startMin: event.startMin, endMin: event.endMin, actualMinutes: event.actualMinutes,
+      hours: event.hours, segments: clone(event.segments),
       periodId: event.periodId, stageIds: event.stageIds.slice(),
       inv1Id: '', inv2Id: '', inv1Manual: false, inv2Manual: false
     };
@@ -294,7 +292,9 @@
     item.end = event.end;
     item.startMin = event.startMin;
     item.endMin = event.endMin;
+    item.actualMinutes = event.actualMinutes;
     item.hours = event.hours;
+    item.segments = clone(event.segments);
     item.periodId = event.periodId;
     item.stageIds = event.stageIds.slice();
     item[slot + 'Id'] = teacher ? String(teacher.id) : '';
@@ -343,7 +343,8 @@
       if (!saved) {
         saved = {
           uid: event.uid, date: event.date, start: event.start, end: event.end,
-          startMin: event.startMin, endMin: event.endMin, hours: event.hours,
+          startMin: event.startMin, endMin: event.endMin, actualMinutes: event.actualMinutes,
+          hours: event.hours, segments: clone(event.segments),
           periodId: event.periodId, stageIds: event.stageIds.slice(),
           inv1Id: '', inv2Id: '', inv1Manual: false, inv2Manual: false
         };
@@ -352,7 +353,8 @@
       }
       Object.assign(saved, {
         date: event.date, start: event.start, end: event.end,
-        startMin: event.startMin, endMin: event.endMin, hours: event.hours,
+        startMin: event.startMin, endMin: event.endMin,
+        actualMinutes: event.actualMinutes, hours: event.hours, segments: clone(event.segments),
         periodId: event.periodId, stageIds: event.stageIds.slice()
       });
       for (const slot of (current.monitorCount === 1 ? ['inv1'] : ['inv1', 'inv2'])) {
