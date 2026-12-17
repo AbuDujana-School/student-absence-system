@@ -169,12 +169,16 @@
   }
 
   function hasRegularDutyConflict(teacherId, event) {
-    // Preserve the school's one-monitor-duty-per-day rule across both systems.
-    // Only nationality, subject and grade-scope restrictions are exempted here.
-    return (Array.isArray(state.assignments) ? state.assignments : []).some(record =>
-      dayKey(record?.date) === event.date &&
-      [record.inv1, record.inv2].some(person => String(person?.id || '') === teacherId)
-    );
+    // Prevent simultaneous supervision only. Separate sessions during the same
+    // day remain valid and contribute their actual duration to the workload.
+    return (Array.isArray(state.assignments) ? state.assignments : []).some(record => {
+      if (dayKey(record?.date) !== event.date) return false;
+      if (![record.inv1, record.inv2].some(person => String(person?.id || '') === teacherId)) return false;
+      const start = Number.isFinite(Number(record.startMin)) ? Number(record.startMin) : clockMinutes(record.start);
+      const end = Number.isFinite(Number(record.endMin)) ? Number(record.endMin) : clockMinutes(record.end);
+      return Number.isFinite(start) && Number.isFinite(end) &&
+        start < event.endMin && event.startMin < end;
+    });
   }
 
   function hasExcuse(teacher, date) {
@@ -183,9 +187,7 @@
   }
 
   function hasSpecialDutyConflict(teacherId, event, records) {
-    // Distinct special-committee sessions on the same date are separate duties;
-    // one teacher may be assigned only once that day, just like ordinary committees.
-    return records.some(record => record.uid !== event.uid && dayKey(record.date) === event.date &&
+    return records.some(record => record.uid !== event.uid && overlaps(record, event) &&
       (record.inv1Id === teacherId || record.inv2Id === teacherId));
   }
 
@@ -237,8 +239,10 @@
     next.monitorCount = count;
     next.stageIds = stageIds.sort((a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b));
     const activeByUid = new Map(buildEvents(next.stageIds).map(event => [event.uid, event]));
-    next.assignments = next.assignments.filter(item => activeByUid.has(String(item.uid || ''))).map(item => {
-      const event = activeByUid.get(String(item.uid));
+    next.assignments = next.assignments.map(item => {
+      const event = activeByUid.get(String(item.uid || ''));
+      // Keep no-longer-selected records as inactive history rather than deleting them.
+      if (!event) return item;
       return {
         ...item, date: event.date, start: event.start, end: event.end,
         startMin: event.startMin, endMin: event.endMin, hours: event.hours,
@@ -283,10 +287,6 @@
     item.stageIds = event.stageIds.slice();
     item[slot + 'Id'] = teacher ? String(teacher.id) : '';
     item[slot + 'Manual'] = !!teacher;
-    if (!teacher && slot === 'inv1') {
-      item.inv2Id = '';
-      item.inv2Manual = false;
-    }
     if (index >= 0) next.assignments[index] = item;
     else next.assignments.push(item);
     saveState(next, teacher ? 'تم حفظ التكليف اليدوي للجنة الخاصة.' : 'تم إخلاء مقعد المراقبة في اللجنة الخاصة.');
