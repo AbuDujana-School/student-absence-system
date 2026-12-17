@@ -297,9 +297,9 @@
   function validationIssue(teacher, event, slot, records) {
     if (!teacher) return 'اختر معلماً من دليل المدرسة.';
     if (hasExcuse(teacher, event.date)) return 'المعلم لديه استثناء أو إعفاء مسجل في هذا اليوم.';
-    if (hasRegularDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بلجنة مراقبة أخرى في اليوم نفسه.';
-    if (hasFloorDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بمراقبة الدور في اليوم نفسه.';
-    if (hasSpecialDutyConflict(String(teacher.id), event, records)) return 'المعلم مكلف باللجنة الخاصة في اليوم نفسه.';
+    if (hasRegularDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بلجنة مراقبة أخرى في فترة متداخلة.';
+    if (hasFloorDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بمراقبة الدور في فترة متداخلة.';
+    if (hasSpecialDutyConflict(String(teacher.id), event, records)) return 'المعلم مكلف باللجنة الخاصة في فترة متداخلة.';
     const otherSlot = slot === 'inv1' ? 'inv2Id' : 'inv1Id';
     if (records.find(record => record.uid === event.uid)?.[otherSlot] === String(teacher.id)) {
       return 'لا يمكن إسناد المراقب نفسه إلى المقعدين.';
@@ -628,7 +628,7 @@
       '<div class="edm-special-config"><div class="edm-special-stage-list">' + checkboxes + '</div>' +
       countSelect + '<button type="button" data-special-save-config' + (editable ? '' : ' disabled') +
       '>حفظ إعداد اللجنة</button></div>' +
-      '<p class="edm-special-note">يُسمح باختيار مراقب عماني أو وافد ومن أي تخصص أو نطاق صف. تُحافظ اللجنة على قاعدة تكليف مراقبة واحدة للمعلم في اليوم نفسه، وتشمل اللجان العادية ومراقبة الدور والإعفاءات المسجلة.</p>' +
+      '<p class="edm-special-note">يُسمح باختيار مراقب عماني أو وافد ومن أي تخصص أو نطاق صف. يجوز تكليف المعلم بأكثر من جلسة في اليوم نفسه إذا لم تتداخل أوقاتها؛ ويُمنع التداخل مع اللجان العادية ومراقبة الدور، مع احترام الإعفاءات المسجلة.</p>' +
       (current.enabled ? (rows.length
         ? '<div class="edm-special-events"><div class="edm-special-events-heading"><strong>أيام اللجنة حسب جدول الاختبارات</strong>' +
           '<button type="button" data-special-proposal' + (editable ? '' : ' disabled') +
