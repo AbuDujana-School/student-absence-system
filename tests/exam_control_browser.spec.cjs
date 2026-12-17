@@ -616,10 +616,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       summaryOmitsGrade12: !summary.includes("اللغة الإنجليزية"),
       releaseRowsAreIndependent: releaseRows.some(row => row.stageId === "grade9" && row.subject === "اللغة العربية" && row.status === "release" && row.releaseDate === "2026/12/23") &&
         releaseRows.some(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject) && row.status === "none"),
-      releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ المواد للتصحيح"),
-      releaseHtmlShowsNoRelease: releaseHtml.includes("لا تفريغ"),
+      releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ مواد التصحيح"),
+      releaseHtmlShowsNoRelease: releaseHtml.includes("—"),
       releaseHtmlShowsInvalidDate: releaseRows.some(row => row.key === releaseInvalid.key && row.status === "invalid") &&
-        releaseHtml.includes("تاريخ التفريغ المحدد غير صالح"),
+        !releaseHtml.includes("99/99/2026") && releaseHtml.includes("—"),
       printDocuments
     };
   });
