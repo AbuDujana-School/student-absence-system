@@ -385,7 +385,15 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator('[data-official-print-kind="signature"]').locator("xpath=../..")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#official-whatsapp-title")).toHaveText("رسائل واتساب اليومية للمراقبين");
-  await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(3);
+  await expect.poll(() => page.locator("#official-whatsapp-days [data-wa-date]").count()).toBeGreaterThan(0);
+  const whatsappDayKeys = await page.locator("#official-whatsapp-days [data-wa-date]").evaluateAll(nodes =>
+    nodes.map(node => node.getAttribute("data-wa-date"))
+  );
+  expect(whatsappDayKeys.every(date => {
+    const [year, month, day] = date.split("/").map(Number);
+    const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    return weekday !== 5 && weekday !== 6 && date >= "2026/12/20" && date <= "2026/12/30";
+  })).toBe(true);
   await expect(page.locator("#exam-general-reports-export")).toHaveCount(0);
   await expect(page.locator("[data-exam-general-export]")).toHaveCount(0);
   await expect(page.locator("#official-print-center-controls [data-official-print-kind]")).toHaveCount(7);
