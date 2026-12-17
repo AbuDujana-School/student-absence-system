@@ -184,7 +184,7 @@
       Number(right.startMin) < Number(left.endMin);
   }
 
-  function dutySegments(record) {
+  function dutySegments(record, resolving = false) {
     if (Array.isArray(record?.segments) && record.segments.length) {
       return record.segments.map(segment => ({
         startMin: Number(segment.startMin), endMin: Number(segment.endMin)
@@ -197,8 +197,33 @@
       Number.isFinite(Number(record.endMin));
     const startMin = hasStart ? Number(record.startMin) : clockMinutes(record?.start);
     const endMin = hasEnd ? Number(record.endMin) : clockMinutes(record?.end);
-    return Number.isFinite(startMin) && Number.isFinite(endMin) && endMin > startMin
-      ? [{ startMin, endMin }] : [];
+    if (Number.isFinite(startMin) && Number.isFinite(endMin) && endMin > startMin) {
+      return [{ startMin, endMin }];
+    }
+    if (resolving) return [];
+
+    // Saved committee assignments commonly contain only a stable UID and
+    // teacher IDs. Resolve their official time from the matching timetable row.
+    const schedules = [
+      ...(Array.isArray(state.examSchedule) ? state.examSchedule : []),
+      ...(typeof getActiveCommittees === 'function' ? getActiveCommittees() : [])
+    ];
+    const uid = String(record?.uid || '');
+    const baseUid = uid.replace(/_c\\d+$/, '');
+    let linked = schedules.filter(item => {
+      const itemId = String(item?.id || '');
+      const itemUid = String(item?.uid || '');
+      if (uid && (itemUid === uid || itemId === baseUid)) return true;
+      if (dayKey(item?.date) !== dayKey(record?.date)) return false;
+      const period = String(record?.periodId || '').trim();
+      return period && period === String(getExamPeriodId(item) || '').trim();
+    });
+    if (record?.committeeNum !== undefined && record?.committeeNum !== null) {
+      const committeeNum = Number(record.committeeNum);
+      const exactCommittee = linked.filter(item => Number(item?.committeeNum) === committeeNum);
+      if (exactCommittee.length) linked = exactCommittee;
+    }
+    return linked.flatMap(item => dutySegments(item, true));
   }
 
   function dutyIntervalsOverlap(event, record) {
