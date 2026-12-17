@@ -1274,10 +1274,10 @@ assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
   !daySignatureHtml.includes('معلم احتياط قديم') &&
   daySignatureHtml.includes('وزارة التعليم') &&
   daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري') &&
-  daySignatureHtml.includes('(9–12)') &&
-  daySignatureHtml.includes('سلطنة عمان') &&
+  daySignatureHtml.includes('(تاسع - 12)') &&
+  daySignatureHtml.includes('سلطنة عُمان') &&
   daySignatureHtml.includes('11/1') &&
-  !daySignatureHtml.includes('سلطنة عُمان') &&
+  !daySignatureHtml.includes('سلطنة عمان') &&
   !daySignatureHtml.includes('وزارة التربية والتعليم') &&
   !daySignatureHtml.includes('التكليف البديل') &&
   !daySignatureHtml.includes('توقيع مسؤول الكنترول') &&
