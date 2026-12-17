@@ -634,7 +634,7 @@
       (current.enabled ? (rows.length
         ? '<div class="edm-special-events"><div class="edm-special-events-heading"><strong>أيام اللجنة حسب جدول الاختبارات</strong>' +
           '<button type="button" data-special-proposal' + (editable ? '' : ' disabled') +
-          '>توزيع مقترح للأيام غير المحددة</button></div>' + rows.join('') + proposalHtml + '</div>'
+          '>توزيع مقترح للأيام غير المحددة</button></div>' + rows + proposalHtml + '</div>'
         : '<p class="edm-special-empty">لا توجد مواعيد اختبار فعلية للصفوف المختارة. تحقق من جدول الاختبارات.</p>') :
         '<p class="edm-special-empty">اختر الصفوف التي تضم طلاب اللجنة الخاصة، ثم احفظ الإعداد لإنشاء مواعيدها.</p>');
   }
