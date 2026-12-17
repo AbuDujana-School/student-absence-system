@@ -1341,8 +1341,10 @@ assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade12') &&
   t6DayOne.assignments.some(x=>x.stageId==='grade12' && x.periodMark==='x2'),
   'Grade 12 must show x1 and x2 when both periods are explicitly configured');
 const t5DayOne = twoPeriodMatrix.duties.get('id:print-t5|'+printDate1);
-assert.ok(!t4DayOne && t5DayOne && t5DayOne.floorMonitor,
-  'The matrix must ignore orphaned floor-monitor periods and show only separately saved assignments linked to active periods');
+assert.ok(t4DayOne &&
+  t4DayOne.assignments.some(item => item.specialCommittee && item.stageId==='grade9') &&
+  !t4DayOne.floorMonitor && t5DayOne && t5DayOne.floorMonitor,
+  'The matrix must include the saved special-committee duty while continuing to ignore orphaned floor-monitor periods');
 const specialSignature = printApi.signatureHtml([printDate1]);
 assert.ok(specialSignature.includes('اللجنة الخاصة') &&
   specialSignature.includes('معلم احتياط قديم') &&
