@@ -1723,14 +1723,15 @@
 
   function whatsappDailyMessage(date) {
     var model = whatsappDailyModel().find(function (item) { return item.date === dateKey(date); });
-    if (!model || !model.hasFirstPeriod) return '';
+    if (!model) return '';
+    var visiblePeriods = model.periods.filter(function (period) {
+      return period.number === 1 || period.number === 2;
+    });
+    if (!visiblePeriods.length) return '';
     var lines = [
       '*مراقبو يوم غد*',
       '*' + model.day + ' ' + displayDate(model.date) + '*'
     ];
-    var visiblePeriods = model.periods.filter(function (period) {
-      return period.number === 1 || period.number === 2;
-    });
     visiblePeriods.forEach(function (period, index) {
       if (index) lines.push('────────────────────');
       lines.push('*مراقبو ' + period.label + '*');
