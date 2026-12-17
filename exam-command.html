@@ -2528,12 +2528,19 @@
             teacher.teacherName + ': ' +
             (teacher.monitoringDays?.join(', ') || 'بلا تكليف') + ' / ' +
             (teacher.monitoringPeriods?.map(key => key.split('|').slice(1).join('|')).join(', ') || 'بلا فترة') +
-            (teacher.pinnedAssignments?.length ? ' (تثبيت يدوي)' : '')
+            (teacher.pinnedAssignments?.length
+              ? ' (' + teacher.pinnedAssignments.map(item => 'تثبيت لجنة ' + (item.committeeNum || item.uid)).join('، ') + ')'
+              : '')
           ).join('؛ ');
-          const capacitySummary = (group.capacityByDatePeriod || []).map(item =>
-            item.date + ' الفترة ' + item.periodId + ': ' + item.totalSeats +
-            ' مقاعد، ' + item.freeSeats + ' شاغر'
-          ).join('؛ ');
+          const capacitySummary = (group.capacityByDatePeriod || []).map(item => {
+            const eligible = (item.eligibleFreeSeatsByTeacher || []).map(entry => {
+              const teacher = (group.teacherPatterns || []).find(person => person.teacherId === entry.teacherId);
+              return (teacher?.teacherName || entry.teacherId) + ':' + entry.count;
+            }).join('، ');
+            return item.date + ' الفترة ' + item.periodId + ': المطلوب ' +
+              item.requiredCoreMembers + ' أعضاء، ' + item.totalSeats + ' مقاعد، ' +
+              item.freeSeats + ' شاغر؛ المقاعد المؤهلة [' + eligible + ']';
+          }).join('؛ ');
           return group.groupName + ' — ' + teacherSummary +
             (capacitySummary ? ' — السعة: ' + capacitySummary : '');
         }).join(' | ');
