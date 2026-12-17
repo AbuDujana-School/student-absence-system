@@ -1,0 +1,500 @@
+/* =========================================================================
+ * Special committee manager — isolated from the ordinary committee allocator.
+ * The schedule is projected from the selected grades' active exam intervals.
+ * ========================================================================= */
+(function () {
+  'use strict';
+
+  const PANEL_ID = 'edm-special-committee-panel';
+  const STAGE_ORDER = ['grade9', 'grade10', 'grade11', 'grade12'];
+  let proposal = null;
+
+  const byId = id => document.getElementById(id);
+  const root = () => byId(PANEL_ID);
+  const esc = value => typeof SecurityUtils !== 'undefined' && SecurityUtils.escapeHtml
+    ? SecurityUtils.escapeHtml(String(value == null ? '' : value))
+    : String(value == null ? '' : value).replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const dayKey = value => String(value || '').slice(0, 10).replace(/-/g, '/');
+  const clockMinutes = value => {
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || ''));
+    return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+  };
+  const minuteClock = value => String(Math.floor(value / 60)).padStart(2, '0') + ':' +
+    String(value % 60).padStart(2, '0');
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const config = () => {
+    if (!state.specialCommittee || typeof state.specialCommittee !== 'object') {
+      state.specialCommittee = { enabled: false, monitorCount: 1, stageIds: [], assignments: [] };
+    }
+    const current = state.specialCommittee;
+    current.enabled = current.enabled === true;
+    current.monitorCount = current.monitorCount === 2 ? 2 : 1;
+    current.stageIds = [...new Set((Array.isArray(current.stageIds) ? current.stageIds : [])
+      .filter(id => STAGE_ORDER.includes(String(id))).map(String))].sort(
+        (a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b)
+      );
+    current.assignments = Array.isArray(current.assignments) ? current.assignments : [];
+    return current;
+  };
+  const directory = () => {
+    const unique = new Map();
+    [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])].forEach(teacher => {
+      const id = String(teacher?.id || '').trim();
+      if (id && teacher?.name && !unique.has(id)) unique.set(id, { ...teacher, id });
+    });
+    return [...unique.values()].sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+  };
+  const teacherById = id => directory().find(teacher => String(teacher.id) === String(id || '')) || null;
+  const canManage = () => examCloudAccess?.canManage === true &&
+    examCloudAccess?.isGeneralAdmin === true && EXAM_COMMITTEES_VIEWER_MODE !== true;
+
+  function buildEvents(stageIds) {
+    const selected = new Set((Array.isArray(stageIds) ? stageIds : []).filter(id => STAGE_ORDER.includes(id)));
+    if (!selected.size || typeof getActiveCommittees !== 'function') return [];
+    const uniqueIntervals = new Map();
+    getActiveCommittees().forEach(record => {
+      const stageId = String(record?.stageId || '');
+      const date = dayKey(record?.date);
+      if (!selected.has(stageId) || !date) return;
+      const startMin = Number.isFinite(Number(record.startMin)) ? Number(record.startMin) : clockMinutes(record.start);
+      const endMin = Number.isFinite(Number(record.endMin)) ? Number(record.endMin) : clockMinutes(record.end);
+      if (!Number.isFinite(startMin) || !Number.isFinite(endMin) || endMin <= startMin) return;
+      const key = [date, stageId, startMin, endMin].join('|');
+      if (!uniqueIntervals.has(key)) uniqueIntervals.set(key, {
+        date, stageId, startMin, endMin, day: String(record.day || ''),
+        subjects: new Set(), examIds: new Set()
+      });
+      const item = uniqueIntervals.get(key);
+      if (record.subject) item.subjects.add(String(record.subject));
+      if (record.examId || record.id) item.examIds.add(String(record.examId || record.id));
+    });
+
+    const byDate = new Map();
+    [...uniqueIntervals.values()].forEach(item => {
+      if (!byDate.has(item.date)) byDate.set(item.date, []);
+      byDate.get(item.date).push(item);
+    });
+    const events = [];
+    [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([date, intervals]) => {
+      intervals.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin ||
+        STAGE_ORDER.indexOf(a.stageId) - STAGE_ORDER.indexOf(b.stageId));
+      let current = null;
+      const flush = () => {
+        if (!current) return;
+        const stageIdsForEvent = [...current.stageIds].sort(
+          (a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b)
+        );
+        const uid = 'special_' + date.replace(/\//g, '') + '_' + current.startMin + '_' + current.endMin;
+        const labels = stageIdsForEvent.map(id =>
+          String((state.examStages || []).find(stage => stage.id === id)?.label || id)
+        );
+        events.push({
+          uid, date, day: current.day || (typeof scheduleDateDay === 'function' ? scheduleDateDay(date) : ''),
+          startMin: current.startMin, endMin: current.endMin,
+          start: minuteClock(current.startMin), end: minuteClock(current.endMin),
+          hours: (current.endMin - current.startMin) / 60,
+          periodId: 'special-' + current.startMin + '-' + current.endMin,
+          stageIds: stageIdsForEvent, stageLabels: labels,
+          subject: [...current.subjects].sort((a, b) => a.localeCompare(b, 'ar')).join(' / ') ||
+            'اختبارات الصفوف المحددة',
+          examIds: [...current.examIds]
+        });
+        current = null;
+      };
+      intervals.forEach(interval => {
+        if (!current || interval.startMin > current.endMin) {
+          flush();
+          current = {
+            startMin: interval.startMin, endMin: interval.endMin, day: interval.day,
+            stageIds: new Set([interval.stageId]), subjects: new Set(interval.subjects),
+            examIds: new Set(interval.examIds)
+          };
+          return;
+        }
+        current.endMin = Math.max(current.endMin, interval.endMin);
+        current.stageIds.add(interval.stageId);
+        interval.subjects.forEach(value => current.subjects.add(value));
+        interval.examIds.forEach(value => current.examIds.add(value));
+      });
+      flush();
+    });
+    return events.sort((a, b) => a.date.localeCompare(b.date) ||
+      a.startMin - b.startMin || a.endMin - b.endMin);
+  }
+
+  function activeRecords() {
+    const current = config();
+    if (!current.enabled) return [];
+    const saved = new Map(current.assignments.map(item => [String(item.uid || ''), item]));
+    return buildEvents(current.stageIds).map(event => {
+      const item = saved.get(event.uid) || {};
+      return {
+        ...event,
+        inv1Id: String(item.inv1Id || ''),
+        inv2Id: current.monitorCount === 2 ? String(item.inv2Id || '') : '',
+        inv1: teacherById(item.inv1Id) || null,
+        inv2: current.monitorCount === 2 ? teacherById(item.inv2Id) || null : null,
+        inv1Manual: item.inv1Manual === true,
+        inv2Manual: current.monitorCount === 2 && item.inv2Manual === true
+      };
+    });
+  }
+
+  function overlaps(left, right) {
+    return dayKey(left.date) === dayKey(right.date) &&
+      Number(left.startMin) < Number(right.endMin) &&
+      Number(right.startMin) < Number(left.endMin);
+  }
+
+  function hasRegularDutyConflict(teacherId, event) {
+    return (Array.isArray(state.assignments) ? state.assignments : []).some(record => {
+      if (dayKey(record?.date) !== event.date) return false;
+      const assigned = [record.inv1, record.inv2].some(person => String(person?.id || '') === teacherId);
+      if (!assigned) return false;
+      const start = Number.isFinite(Number(record.startMin)) ? Number(record.startMin) : clockMinutes(record.start);
+      const end = Number.isFinite(Number(record.endMin)) ? Number(record.endMin) : clockMinutes(record.end);
+      return Number.isFinite(start) && Number.isFinite(end) && start < event.endMin && event.startMin < end;
+    });
+  }
+
+  function hasExcuse(teacher, date) {
+    return (Array.isArray(teacher?.excludedDates) ? teacher.excludedDates : [])
+      .some(value => dayKey(value) === date);
+  }
+
+  function hasSpecialDutyConflict(teacherId, event, records) {
+    return records.some(record => record.uid !== event.uid && overlaps(record, event) &&
+      (record.inv1Id === teacherId || record.inv2Id === teacherId));
+  }
+
+  function validationIssue(teacher, event, slot, records) {
+    if (!teacher) return 'اختر معلماً من دليل المدرسة.';
+    if (hasExcuse(teacher, event.date)) return 'المعلم لديه استثناء أو إعفاء مسجل في هذا اليوم.';
+    if (hasRegularDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بلجنة أخرى في وقت يتعارض مع موعد اللجنة الخاصة.';
+    if (hasSpecialDutyConflict(String(teacher.id), event, records)) return 'المعلم مكلف باللجنة الخاصة في موعد متداخل.';
+    const otherSlot = slot === 'inv1' ? 'inv2Id' : 'inv1Id';
+    if (records.find(record => record.uid === event.uid)?.[otherSlot] === String(teacher.id)) {
+      return 'لا يمكن إسناد المراقب نفسه إلى المقعدين.';
+    }
+    return '';
+  }
+
+  function saveState(next, successMessage) {
+    const previous = clone(config());
+    state.specialCommittee = next;
+    if (typeof StorageManager === 'undefined' || typeof StorageManager.save !== 'function' ||
+        StorageManager.save() !== true) {
+      state.specialCommittee = previous;
+      notify('تعذر حفظ إعداد اللجنة الخاصة. أُعيدت البيانات إلى آخر نسخة محفوظة.', 'error');
+      render();
+      return false;
+    }
+    proposal = null;
+    notify(successMessage || 'تم حفظ إعدادات اللجنة الخاصة.', 'success');
+    render();
+    if (typeof recomputeDerivedState === 'function') recomputeDerivedState();
+    return true;
+  }
+
+  function notify(message, tone) {
+    if (typeof showToast === 'function') showToast(message, tone || 'info');
+  }
+
+  function saveConfiguration() {
+    if (!canManage()) return notify('تعديل اللجنة الخاصة متاح لمدير النظام العام فقط.', 'warning');
+    const panel = root();
+    if (!panel) return;
+    const stageIds = [...panel.querySelectorAll('[data-special-stage]:checked')]
+      .map(input => String(input.value)).filter(id => STAGE_ORDER.includes(id));
+    const count = Number(panel.querySelector('[data-special-count]')?.value || 1);
+    if (!stageIds.length || ![1, 2].includes(count)) {
+      return notify('حدد صفاً واحداً على الأقل، واختر مراقباً واحداً أو مراقبين.', 'warning');
+    }
+    const next = clone(config());
+    next.enabled = true;
+    next.monitorCount = count;
+    next.stageIds = stageIds.sort((a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b));
+    if (count === 1) next.assignments = next.assignments.map(item => ({ ...item, inv2Id: '', inv2Manual: false }));
+    return saveState(next, 'تم حفظ إعدادات اللجنة الخاصة والصفوف المرتبطة بجدولها.');
+  }
+
+  async function saveManualSlot(uid, slot, teacherId) {
+    if (!canManage()) return notify('تعديل تكليفات اللجنة الخاصة متاح لمدير النظام العام فقط.', 'warning');
+    const current = config();
+    const event = activeRecords().find(item => item.uid === uid);
+    if (!event || !['inv1', 'inv2'].includes(slot)) return;
+    if (slot === 'inv2' && current.monitorCount !== 2) return;
+    const teacher = teacherId ? teacherById(teacherId) : null;
+    if (teacherId) {
+      const issue = validationIssue(teacher, event, slot, activeRecords());
+      if (issue) {
+        notify(issue, 'warning');
+        render();
+        return;
+      }
+    }
+    const next = clone(current);
+    const index = next.assignments.findIndex(item => String(item.uid) === uid);
+    const item = index >= 0 ? { ...next.assignments[index] } : {
+      uid: event.uid, date: event.date, start: event.start, end: event.end,
+      startMin: event.startMin, endMin: event.endMin, hours: event.hours,
+      periodId: event.periodId, stageIds: event.stageIds.slice(),
+      inv1Id: '', inv2Id: '', inv1Manual: false, inv2Manual: false
+    };
+    item.date = event.date;
+    item.start = event.start;
+    item.end = event.end;
+    item.startMin = event.startMin;
+    item.endMin = event.endMin;
+    item.hours = event.hours;
+    item.periodId = event.periodId;
+    item.stageIds = event.stageIds.slice();
+    item[slot + 'Id'] = teacher ? String(teacher.id) : '';
+    item[slot + 'Manual'] = !!teacher;
+    if (!teacher && slot === 'inv1') item.inv2Id = '';
+    if (index >= 0) next.assignments[index] = item;
+    else next.assignments.push(item);
+    saveState(next, teacher ? 'تم حفظ التكليف اليدوي للجنة الخاصة.' : 'تم إخلاء مقعد المراقبة في اللجنة الخاصة.');
+  }
+
+  function buildProposal() {
+    if (!canManage()) return notify('التوزيع المقترح للجنة الخاصة متاح لمدير النظام العام فقط.', 'warning');
+    const current = config();
+    if (!current.enabled) return notify('أنشئ اللجنة الخاصة وحدد الصفوف أولاً.', 'warning');
+    const events = activeRecords();
+    if (!events.length) return notify('لا توجد اختبارات فعلية للصفوف المحددة في الجدول الحالي.', 'warning');
+    const teachers = directory();
+    const stats = new Map((Array.isArray(state.teacherStats) ? state.teacherStats : [])
+      .map(item => [String(item.id), item]));
+    const plannedHours = new Map();
+    const plannedCount = new Map();
+    const working = clone(current.assignments);
+    const byUid = new Map(working.map(item => [String(item.uid || ''), item]));
+    let vacancies = 0;
+
+    events.forEach(event => {
+      let saved = byUid.get(event.uid);
+      if (!saved) {
+        saved = {
+          uid: event.uid, date: event.date, start: event.start, end: event.end,
+          startMin: event.startMin, endMin: event.endMin, hours: event.hours,
+          periodId: event.periodId, stageIds: event.stageIds.slice(),
+          inv1Id: '', inv2Id: '', inv1Manual: false, inv2Manual: false
+        };
+        working.push(saved);
+        byUid.set(event.uid, saved);
+      }
+      Object.assign(saved, {
+        date: event.date, start: event.start, end: event.end,
+        startMin: event.startMin, endMin: event.endMin, hours: event.hours,
+        periodId: event.periodId, stageIds: event.stageIds.slice()
+      });
+      for (const slot of (current.monitorCount === 1 ? ['inv1'] : ['inv1', 'inv2'])) {
+        const idKey = slot + 'Id';
+        const manualKey = slot + 'Manual';
+        const existing = teacherById(saved[idKey]);
+        if (saved[manualKey] === true && existing) {
+          plannedHours.set(String(existing.id), (plannedHours.get(String(existing.id)) || 0) + event.hours);
+          plannedCount.set(String(existing.id), (plannedCount.get(String(existing.id)) || 0) + 1);
+          continue;
+        }
+        if (existing && !hasRegularDutyConflict(String(existing.id), event) &&
+            !hasSpecialDutyConflict(String(existing.id), event, events.map(row => {
+              const value = byUid.get(row.uid) || {};
+              return { ...row, inv1Id: value.inv1Id || '', inv2Id: value.inv2Id || '' };
+            }))) {
+          plannedHours.set(String(existing.id), (plannedHours.get(String(existing.id)) || 0) + event.hours);
+          plannedCount.set(String(existing.id), (plannedCount.get(String(existing.id)) || 0) + 1);
+          continue;
+        }
+        if (saved[manualKey] === true && !existing) {
+          vacancies++;
+          continue;
+        }
+        saved[idKey] = '';
+        saved[manualKey] = false;
+        const candidates = teachers.filter(teacher =>
+          !hasExcuse(teacher, event.date) &&
+          !hasRegularDutyConflict(String(teacher.id), event) &&
+          !hasSpecialDutyConflict(String(teacher.id), event, events.map(row => {
+            const value = byUid.get(row.uid) || {};
+            return { ...row, inv1Id: value.inv1Id || '', inv2Id: value.inv2Id || '' };
+          })) &&
+          String(saved.inv1Id || '') !== String(teacher.id) &&
+          String(saved.inv2Id || '') !== String(teacher.id)
+        ).sort((a, b) => {
+          const aId = String(a.id), bId = String(b.id);
+          const aHours = (Number(stats.get(aId)?.hours) || 0) + (plannedHours.get(aId) || 0);
+          const bHours = (Number(stats.get(bId)?.hours) || 0) + (plannedHours.get(bId) || 0);
+          const aDays = Number(stats.get(aId)?.daysSet?.size || 0) + (plannedCount.get(aId) || 0);
+          const bDays = Number(stats.get(bId)?.daysSet?.size || 0) + (plannedCount.get(bId) || 0);
+          return aHours - bHours || aDays - bDays ||
+            String(a.name).localeCompare(String(b.name), 'ar') || aId.localeCompare(bId);
+        });
+        const chosen = candidates[0];
+        if (!chosen) {
+          vacancies++;
+          continue;
+        }
+        saved[idKey] = String(chosen.id);
+        saved[manualKey] = false;
+        const chosenId = String(chosen.id);
+        plannedHours.set(chosenId, (plannedHours.get(chosenId) || 0) + event.hours);
+        plannedCount.set(chosenId, (plannedCount.get(chosenId) || 0) + 1);
+      }
+    });
+    proposal = { assignments: working, vacancies, eventCount: events.length };
+    render();
+    notify(vacancies
+      ? 'أُعد مقترح اللجنة الخاصة مع ' + vacancies + ' مقعد يحتاج إلى استكمال يدوي.'
+      : 'اكتمل مقترح اللجنة الخاصة. راجعه ثم اعتمده مستقلاً عن توزيع اللجان العادية.',
+      vacancies ? 'warning' : 'success');
+  }
+
+  function commitProposal() {
+    if (!canManage() || !proposal) return;
+    const next = clone(config());
+    next.assignments = proposal.assignments;
+    saveState(next, 'تم اعتماد وحفظ تكليفات اللجنة الخاصة. لم يتغير توزيع اللجان العادية.');
+  }
+
+  function getPrintRecords(options) {
+    const opts = options || {};
+    return activeRecords().filter(record =>
+      (!opts.date || record.date === dayKey(opts.date)) &&
+      (!opts.stageId || record.stageIds.includes(String(opts.stageId)))
+    ).map(record => ({
+      ...record,
+      inv1: record.inv1 ? { ...record.inv1 } : null,
+      inv2: record.inv2 ? { ...record.inv2 } : null,
+      committeeLabel: 'اللجنة الخاصة',
+      committeeNum: 'خاصة',
+      grade: 'لجنة خاصة',
+      specialCommittee: true,
+      requiredMonitorCount: config().monitorCount
+    }));
+  }
+
+  function augmentTeacherStats(stats) {
+    const hoursById = new Map();
+    const slotsById = new Map();
+    getPrintRecords().forEach(record => {
+      [record.inv1, record.inv2].filter(Boolean).forEach(teacher => {
+        const id = String(teacher.id || '');
+        if (!id) return;
+        hoursById.set(id, (hoursById.get(id) || 0) + Number(record.hours || 0));
+        const slots = slotsById.get(id) || [];
+        slots.push(record);
+        slotsById.set(id, slots);
+      });
+    });
+    return (Array.isArray(stats) ? stats : []).map(person => {
+      const id = String(person.id || '');
+      const extra = hoursById.get(id) || 0;
+      if (!extra) return person;
+      const daysSet = new Set(person.daysSet instanceof Set ? [...person.daysSet] : []);
+      (slotsById.get(id) || []).forEach(record => daysSet.add(record.date));
+      return {
+        ...person,
+        hours: (Number(person.hours) || 0) + extra,
+        specialCommitteeHours: extra,
+        specialCommitteeDuties: (slotsById.get(id) || []).length,
+        daysSet,
+        slots: [...(Array.isArray(person.slots) ? person.slots : []), ...(slotsById.get(id) || [])]
+      };
+    });
+  }
+
+  function render() {
+    const panel = root();
+    if (!panel || typeof state === 'undefined' || !state) return;
+    const current = config();
+    const editable = canManage();
+    const stageLabels = {
+      grade9: 'الصف التاسع', grade10: 'الصف العاشر',
+      grade11: 'الصف الحادي عشر', grade12: 'الصف الثاني عشر'
+    };
+    const checkboxes = STAGE_ORDER.map(id =>
+      '<label class="edm-special-stage"><input type="checkbox" data-special-stage value="' + id + '"' +
+      (current.stageIds.includes(id) ? ' checked' : '') + (editable ? '' : ' disabled') +
+      '><span>' + stageLabels[id] + '</span></label>'
+    ).join('');
+    const countSelect = '<label class="edm-special-count"><span>عدد المراقبين</span><select data-special-count' +
+      (editable ? '' : ' disabled') + '><option value="1"' + (current.monitorCount === 1 ? ' selected' : '') +
+      '>مراقب واحد</option><option value="2"' + (current.monitorCount === 2 ? ' selected' : '') +
+      '>مراقبان</option></select></label>';
+    const events = current.enabled ? activeRecords() : [];
+    const rows = events.map(event => {
+      const slot = (name, label) => {
+        const activeId = event[name + 'Id'];
+        const options = '<option value="">— اختر من دليل المعلمين —</option>' +
+          directory().map(teacher => '<option value="' + esc(teacher.id) + '"' +
+            (String(teacher.id) === activeId ? ' selected' : '') + '>' +
+            esc(teacher.name) + '</option>').join('');
+        const invalid = activeId && !event[name] ? '<small class="edm-special-warning">المعلم المحفوظ لم يعد موجوداً في دليل المدرسة.</small>' : '';
+        return '<label class="edm-special-slot"><span>' + label + '</span><select data-special-slot="' + name +
+          '" data-special-uid="' + esc(event.uid) + '"' + (editable ? '' : ' disabled') + '>' +
+          options + '</select>' + invalid + '</label>';
+      };
+      return '<article class="edm-special-event"><div class="edm-special-event-head"><strong>' +
+        esc(event.day || '') + ' • ' + esc(event.date) + '</strong><span>' + esc(event.start) +
+        ' – ' + esc(event.end) + ' (' + Number(event.hours).toFixed(2).replace(/\.00$/, '') +
+        ' ساعة)</span></div><p>' + esc(event.stageLabels.join(' + ')) + ' — ' + esc(event.subject) +
+        '</p><div class="edm-special-slots">' + slot('inv1', 'المراقب الأول') +
+        (current.monitorCount === 2 ? slot('inv2', 'المراقب الثاني') : '') + '</div></article>';
+    }).join('');
+    const proposalHtml = proposal
+      ? '<div class="edm-special-proposal"><strong>مقترح جاهز للمراجعة</strong><span>' +
+        proposal.eventCount + ' موعداً • ' + proposal.vacancies + ' مقعد شاغر</span>' +
+        '<button type="button" data-special-proposal-save' + (editable ? '' : ' disabled') +
+        '>اعتماد تكليفات اللجنة الخاصة</button><button type="button" data-special-proposal-cancel>إلغاء المعاينة</button></div>'
+      : '';
+    panel.innerHTML =
+      '<div class="edm-special-heading"><div><h3>اللجنة الخاصة</h3>' +
+      '<p>لجنة مستقلة لطلبة ذوي الاحتياجات الخاصة. تستمد الأيام والأوقات من جداول الصفوف المحددة فقط، ولا تدخل في خوارزمية اللجان العادية.</p></div>' +
+      '<span class="edm-special-state">' + (current.enabled ? 'مفعّلة' : 'غير مفعّلة') + '</span></div>' +
+      '<div class="edm-special-config"><div class="edm-special-stage-list">' + checkboxes + '</div>' +
+      countSelect + '<button type="button" data-special-save-config' + (editable ? '' : ' disabled') +
+      '>حفظ إعداد اللجنة</button></div>' +
+      '<p class="edm-special-note">يُسمح باختيار مراقب عماني أو وافد ومن أي تخصص أو نطاق صف. يبقى منع التعارض الزمني والإعفاء المسجل سارياً حتى لا يُكلف المعلم في وقتين متداخلين.</p>' +
+      (current.enabled ? (rows.length
+        ? '<div class="edm-special-events"><div class="edm-special-events-heading"><strong>أيام اللجنة حسب جدول الاختبارات</strong>' +
+          '<button type="button" data-special-proposal' + (editable ? '' : ' disabled') +
+          '>توزيع مقترح للأيام غير المحددة</button></div>' + rows.join('') + proposalHtml + '</div>'
+        : '<p class="edm-special-empty">لا توجد مواعيد اختبار فعلية للصفوف المختارة. تحقق من جدول الاختبارات.</p>') :
+        '<p class="edm-special-empty">اختر الصفوف التي تضم طلاب اللجنة الخاصة، ثم احفظ الإعداد لإنشاء مواعيدها.</p>');
+  }
+
+  function bindEvents() {
+    const panel = root();
+    if (!panel || panel.dataset.specialBound === 'true') return;
+    panel.dataset.specialBound = 'true';
+    panel.addEventListener('click', event => {
+      const save = event.target.closest('[data-special-save-config]');
+      if (save) { event.preventDefault(); saveConfiguration(); return; }
+      const generate = event.target.closest('[data-special-proposal]');
+      if (generate) { event.preventDefault(); buildProposal(); return; }
+      const approve = event.target.closest('[data-special-proposal-save]');
+      if (approve) { event.preventDefault(); commitProposal(); return; }
+      const cancel = event.target.closest('[data-special-proposal-cancel]');
+      if (cancel) { event.preventDefault(); proposal = null; render(); return; }
+    });
+    panel.addEventListener('change', event => {
+      const select = event.target.closest('select[data-special-slot]');
+      if (!select) return;
+      saveManualSlot(String(select.dataset.specialUid || ''),
+        String(select.dataset.specialSlot || ''), String(select.value || ''));
+    });
+  }
+
+  const api = Object.freeze({
+    render,
+    getPrintRecords,
+    augmentTeacherStats,
+    buildEventsForTest: buildEvents,
+    getActiveRecords: activeRecords
+  });
+  window.ExamSpecialCommittee = api;
+  bindEvents();
+})();
