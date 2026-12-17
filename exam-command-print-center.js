@@ -43,6 +43,17 @@
   var STYLE_ID = 'official-exam-print-runtime-style';
   var initialized = false;
   var printing = false;
+  // A report build must resolve the committee schedule once. The live schedule
+  // builder expands every exam into per-committee records and is intentionally
+  // not called repeatedly from nested report loops.
+  var printBaseRecords = null;
+  function withPrintDataSnapshot(callback) {
+    if (printBaseRecords !== null) return callback();
+    var source = typeof getActiveCommittees === 'function' ? getActiveCommittees() : [];
+    printBaseRecords = Array.isArray(source) ? source : [];
+    try { return callback(); }
+    finally { printBaseRecords = null; }
+  }
 
   function val(input) { return String(input == null ? '' : input).trim(); }
   function esc(input) {
@@ -111,7 +122,7 @@
         !(typeof examCloudPendingPayload !== 'undefined' && !!examCloudPendingPayload)) return [];
     var allowedDates = Array.isArray(dateFilter) && dateFilter.length
       ? new Set(dateFilter.map(dateKey).filter(Boolean)) : null;
-    var records = getActiveCommittees();
+    var records = printBaseRecords !== null ? printBaseRecords : getActiveCommittees();
     if (!Array.isArray(records)) return [];
     return records.filter(function (x) {
       return x && dateParts(x.date) && stageId(x) && val(x.uid) &&
@@ -858,7 +869,7 @@
       state.teachers && state.teachers.expat || []);
     var plan;
     try {
-      plan = ConstraintValidator.buildReleaseMap(getActiveCommittees(), teachers);
+      plan = ConstraintValidator.buildReleaseMap(activeRecords(), teachers, { skipRecommendationOptimization:true });
     } catch (_) { return []; }
     var allowed = Array.isArray(dateFilter) && dateFilter.length
       ? new Set(dateFilter.map(dateKey)) : null;
@@ -1080,7 +1091,10 @@
       var date = dateKey(assignment && assignment.date);
       if (!dates.includes(date)) return;
       var periodId = val(assignment.periodId);
-      var periodRecords = activeRecords(date).filter(function (record) {
+      // Reuse the report's already-expanded committee records. Rebuilding the
+      // full schedule once per floor-monitor assignment caused quadratic work
+      // and could freeze mobile browsers on real school data.
+      var periodRecords = records.filter(function (record) {
         return record.date === date && getExamPeriodId(record) === periodId;
       });
       var hasCore = periodRecords.some(function (record) {
@@ -1131,7 +1145,7 @@
         Number(a.order || 0)-Number(b.order || 0) ||
         a.name.localeCompare(b.name,'ar');
     });
-    return {scope:combinedScope ? 'combined' : grade12Scope ? 'grade12' : 'core',roster:roster,dates:dates,duties:duties};
+    return {scope:combinedScope ? 'combined' : grade12Scope ? 'grade12' : 'core',roster:roster,dates:dates,duties:duties,records:records};
   }
 
   function hoursHtml(dateFilter) {
@@ -1153,8 +1167,13 @@
       var pages = [];
       for (var i=0;i<model.roster.length;i+=12) pages.push(model.roster.slice(i,i+12));
       return pages.map(function (pageRows,pageIndex) {
+        var recordsByDate = new Map();
+        model.records.forEach(function (record) {
+          if (!recordsByDate.has(record.date)) recordsByDate.set(record.date, []);
+          recordsByDate.get(record.date).push(record);
+        });
         var headers = model.dates.map(function (date) {
-          var first = activeRecords(dateFilter).find(function (item) { return item.date === date; });
+          var first = (recordsByDate.get(date) || [])[0];
           return '<th class="oh-day-head"><span>' + esc(dayName(date,first && first.day)) +
             '</span><bdi dir="ltr">' + esc(displayDate(date)) + '</bdi></th>';
         }).join('');
@@ -1564,8 +1583,7 @@
       return single && available.includes(single.value) ? [single.value] : [];
     }
     if (selectedMode === 'range') {
-      renderWhatsAppDailyControls();
-    var from = document.getElementById('official-print-date-from');
+      var from = document.getElementById('official-print-date-from');
       var to = document.getElementById('official-print-date-to');
       var start = from && from.value, end = to && to.value;
       if (!start || !end || start > end) return [];
@@ -1854,6 +1872,10 @@
   }
 
   function previewOfficial(kind) {
+    return withPrintDataSnapshot(function () { return previewOfficialFromSnapshot(kind); });
+  }
+
+  function previewOfficialFromSnapshot(kind) {
     var dates = printDatesFromControls();
     if (!dates.length) { notify('لا توجد أيام اختبارات فعلية ضمن نطاق الطباعة المحدد.'); return false; }
     var access = accessGate(kind);
@@ -2004,6 +2026,10 @@
   }
 
   function printOfficial(kind) {
+    return withPrintDataSnapshot(function () { return printOfficialFromSnapshot(kind); });
+  }
+
+  function printOfficialFromSnapshot(kind) {
     if (printing) return false;
     // On phones, open the visible preview; mobile browsers may ignore print()
     // when invoked from a tiny off-screen iframe.
