@@ -1746,12 +1746,15 @@
     var model = whatsappDailyModel().find(function (item) { return item.date === dateKey(date); });
     if (!model || !model.hasFirstPeriod) return '';
     var lines = [
-      '*مراقبو يوم غد — ' + model.day + ' ' + displayDate(model.date) + '*'
+      '*مراقبو يوم غد*',
+      '*' + model.day + ' ' + displayDate(model.date) + '*'
     ];
     model.periods.filter(function (period) { return period.number === 1 || period.number === 2; })
-      .forEach(function (period) {
+      .forEach(function (period, index) {
+        if (index) lines.push('', '━━━━━━━━━━━━━━━━━━━━');
         lines.push('');
-        lines.push('*مراقبو ' + period.label + ' (يبدأ الاختبار الساعة ' + period.startLabel + ')*');
+        lines.push('*مراقبو ' + period.label + '*');
+        lines.push('*(يبدأ الاختبار الساعة ' + period.startLabel + ')*');
         lines.push(period.names.length ? period.names.join(' - ') : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
         if (period.reserveNames && period.reserveNames.length) {
           lines.push('الاحتياط: ' + period.reserveNames.join(' - '));
@@ -1762,7 +1765,7 @@
 
   function whatsappPreviewHtml(message) {
     // Show WhatsApp bold markers as real emphasis in the preview; copy/share keeps the original markers.
-    return esc(message).replace(/\\*([^*\\n]+)\\*/g, '<strong>$1</strong>').replace(/\\n/g, '<br>');
+    return esc(message).replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
   }
 
   function renderWhatsAppDailyControls(preferredDate) {
