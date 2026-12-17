@@ -876,6 +876,11 @@
   }
 
   function handleSharedGroupChange(event) {
+    if (sharedGroupControlsDisabled()) {
+      showToast('إدارة المجموعات متاحة لمدير النظام العام فقط.', 'warning');
+      renderSharedMonitoringGroups();
+      return;
+    }
     const input = event.target;
     if (input.matches('[data-edm-shared-group-name]')) {
       const id = String(input.dataset.edmSharedGroupName || '');
@@ -916,6 +921,11 @@
   }
 
   function handleSharedGroupClick(event) {
+    if (sharedGroupControlsDisabled()) {
+      showToast('إدارة المجموعات متاحة لمدير النظام العام فقط.', 'warning');
+      renderSharedMonitoringGroups();
+      return;
+    }
     const removeMember = event.target.closest('[data-edm-shared-member-remove]');
     if (removeMember) {
       const id = String(removeMember.dataset.groupId || '');
