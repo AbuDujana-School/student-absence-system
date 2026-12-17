@@ -7130,6 +7130,10 @@ test("dashboard-only committee overrides persist, bypass only nationality policy
 
   await page.evaluate(() => openCommitteeModal("duty-day-one_c1", "dashboard"));
   await expect(page.locator("#modal-committee")).toBeVisible();
+  await expect.poll(() => page.locator("#modal-committee > .glass-light").evaluate(el => {
+    const style = getComputedStyle(el);
+    return style.overflowY === "auto" && el.getBoundingClientRect().height <= window.innerHeight - 30;
+  })).toBe(true);
   await page.locator("#modal-comm-required-count").selectOption("1");
   await page.locator("#modal-comm-nationality-override").selectOption("ignore");
   await page.locator("#btn-save-committee-override").click();
