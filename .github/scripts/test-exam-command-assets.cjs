@@ -60,7 +60,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261217-sync-recovery-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-shared-release-split-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-interaction-audit-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-mobile-tap-2';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -666,9 +666,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v269['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v270['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v154['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v155['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1149,11 +1149,11 @@ assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2
   officialPrintCenter.includes("'*' + model.day + ' ' + displayDate(model.date) + '*'") &&
   officialPrintCenter.includes("period.names.join('\\n')") &&
   officialPrintCenter.includes("lines.push('────────────────────')") &&
-  officialPrintCenter.includes('official-whatsapp-message') &&
+  !officialPrintCenter.includes('official-whatsapp-message') &&
   officialPrintCenter.includes('data-wa-copy') &&
   officialPrintCenter.includes('نسخ الرسالة') &&
   officialPrintCenter.includes('فتح واتساب'),
-  'Daily WhatsApp must show the official date span, a live message preview, copy action and share action');
+  'Daily WhatsApp must retain date selection, copy and share actions without an embedded message textarea');
 
 
 const printDate1 = '2026/12/20';
