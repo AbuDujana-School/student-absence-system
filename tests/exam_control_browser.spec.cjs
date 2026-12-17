@@ -3202,14 +3202,20 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
   await page.locator("[data-preview-close]").click();
   await expect(page.locator("#official-print-preview-dialog")).toHaveCount(0);
 
-  // Exercise the real touch event path independently of Playwright click synthesis.
+  // Exercise the real touch dispatch path with a report that is populated by
+  // this fixture. Other reports have independent data/readiness gates (for example,
+  // correction-release is intentionally empty here), so they are covered by their
+  // dedicated report tests rather than being forced to open without valid source data.
   const touchPreview = page.locator("[data-official-preview-kind=timetable]");
   await touchPreview.dispatchEvent("pointerup", { pointerType: "touch", pointerId: 7, isPrimary: true, button: 0 });
-  await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
+  const previewDialog = page.locator("#official-print-preview-dialog");
+  await expect(previewDialog).toBeVisible();
+  expect(await previewDialog.evaluate(element => element.matches(":modal"))).toBe(true);
   // A browser-generated click after pointerup must not open a duplicate preview.
   await touchPreview.dispatchEvent("click");
-  await expect(page.locator("#official-print-preview-dialog")).toHaveCount(1);
+  await expect(previewDialog).toHaveCount(1);
   await page.locator("[data-preview-close]").click();
+  await expect(previewDialog).toHaveCount(0);
 });
 
 test("legacy general reports are absent while separate Grade 12 print action and official outputs remain available", async ({ page }) => {
@@ -9549,8 +9555,8 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v271'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v156'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v273'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v158'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
