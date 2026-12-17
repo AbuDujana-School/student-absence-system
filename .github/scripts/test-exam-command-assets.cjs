@@ -936,6 +936,9 @@ assert.ok(html.includes('function openPrintCenter()') &&
   html.includes('return printCenter.openCenter()') &&
   !html.includes('executePrintForSelectedDates') &&
   officialPrintCenter.includes('openCenter:function () { return openSharedCenter(false); }'),
+  officialPrintCenter.includes('openSharedCenter(true);') &&
+  officialPrintCenter.includes('return false;') &&
+  officialPrintCenter.includes('return !!modal && !modal.classList.contains(\'hidden\');'),
   'The admin print-center entry must use the shared authorization gate without legacy routes');
 assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter.includes('URLSearchParams'),
   'The print center must remain available through its authorized in-page entry');
