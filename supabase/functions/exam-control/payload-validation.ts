@@ -70,6 +70,31 @@ function validSharedMonitoringGroups(value: unknown): boolean {
   });
 }
 
+function validSpecialSegments(
+  value: unknown,
+  startMin: number,
+  endMin: number,
+  actualMinutes: number,
+): boolean {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 100) return false;
+  let total = 0;
+  let previousEnd = -1;
+  for (const rawSegment of value) {
+    if (!isPlainObject(rawSegment) || !validClockTime(rawSegment.start) ||
+        !validClockTime(rawSegment.end) ||
+        typeof rawSegment.startMin !== "number" || !Number.isSafeInteger(rawSegment.startMin) ||
+        typeof rawSegment.endMin !== "number" || !Number.isSafeInteger(rawSegment.endMin) ||
+        rawSegment.startMin !== clockMinutes(rawSegment.start) ||
+        rawSegment.endMin !== clockMinutes(rawSegment.end) ||
+        rawSegment.endMin <= rawSegment.startMin || rawSegment.startMin <= previousEnd) return false;
+    total += rawSegment.endMin - rawSegment.startMin;
+    previousEnd = rawSegment.endMin;
+  }
+  const first = value[0] as Record<string, unknown>;
+  const last = value[value.length - 1] as Record<string, unknown>;
+  return first.startMin === startMin && last.endMin === endMin && total === actualMinutes;
+}
+
 function validSpecialCommittee(value: unknown): boolean {
   if (value === undefined || value === null) return true;
   if (!isPlainObject(value) || typeof value.enabled !== "boolean" ||
@@ -94,9 +119,12 @@ function validSpecialCommittee(value: unknown): boolean {
         typeof rawItem.endMin !== "number" || !Number.isSafeInteger(rawItem.endMin) ||
         rawItem.startMin < 0 || rawItem.endMin > 1440 || rawItem.endMin <= rawItem.startMin ||
         rawItem.startMin !== clockMinutes(rawItem.start) || rawItem.endMin !== clockMinutes(rawItem.end) ||
+        typeof rawItem.actualMinutes !== "number" || !Number.isSafeInteger(rawItem.actualMinutes) ||
+        rawItem.actualMinutes <= 0 || rawItem.actualMinutes > 720 ||
         typeof rawItem.hours !== "number" || !Number.isFinite(rawItem.hours) ||
         rawItem.hours <= 0 || rawItem.hours > 12 ||
-        Math.abs(rawItem.hours - ((rawItem.endMin - rawItem.startMin) / 60)) >= 0.0001 ||
+        Math.abs(rawItem.hours - (rawItem.actualMinutes / 60)) >= 0.0001 ||
+        !validSpecialSegments(rawItem.segments, rawItem.startMin, rawItem.endMin, rawItem.actualMinutes) ||
         typeof rawItem.periodId !== "string" || rawItem.periodId.length > 64 ||
         !Array.isArray(rawItem.stageIds) || rawItem.stageIds.length < 1 ||
         rawItem.stageIds.length > 4 ||
