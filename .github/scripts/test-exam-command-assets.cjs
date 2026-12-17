@@ -932,9 +932,11 @@ assert.ok(html.includes('id="btn-print-menu"') && html.includes('مركز الط
 assert.doesNotMatch(html, /data-print-action=|data-print-mode=|print-center-card|الكشف اليومي الشامل|بطاقات أبواب اللجان/,
   'The legacy card-based print center and its old print actions must be removed from the shared modal');
 assert.ok(html.includes('function openPrintCenter()') &&
-  html.includes('window.ExamOfficialPrintCenter.refreshDateOptions()') &&
-  !html.includes('executePrintForSelectedDates'),
-  'The admin print-center entry must open the single official print interface without legacy routes');
+  html.includes("typeof printCenter.openCenter !== 'function'") &&
+  html.includes('return printCenter.openCenter()') &&
+  !html.includes('executePrintForSelectedDates') &&
+  officialPrintCenter.includes('openCenter:function () { return openSharedCenter(false); }'),
+  'The admin print-center entry must use the shared authorization gate without legacy routes');
 assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter.includes('URLSearchParams'),
   'The print center must remain available through its authorized in-page entry');
 assert.doesNotMatch(homeHtml, /examControlHomePrintCenter/,
