@@ -746,6 +746,192 @@
     byId('edm-dates-panel')?.classList.remove('hidden');
     renderDates();
   }
+  function sharedGroupControlsDisabled() {
+    return !canManage() || examCloudAccess?.isGeneralAdmin !== true || saving || !!activeProposal();
+  }
+
+  function renderSharedMonitoringGroups() {
+    const target = byId('edm-shared-monitor-groups');
+    const addButton = byId('edm-shared-group-add');
+    if (!target) return;
+    const groups = Array.isArray(state.sharedMonitoringGroups) ? state.sharedMonitoringGroups : [];
+    const directory = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+      .filter(teacher => teacher && teacher.id)
+      .sort((a, b) => String(a.subject || '').localeCompare(String(b.subject || ''), 'ar') ||
+        String(a.name || '').localeCompare(String(b.name || ''), 'ar'));
+    const rosterIds = new Set(directory.map(teacher => String(teacher.id)));
+    const assignedElsewhere = new Map();
+    groups.forEach(group => (group.teacherIds || []).forEach(id => {
+      const key = String(id);
+      if (!assignedElsewhere.has(key)) assignedElsewhere.set(key, String(group.id));
+    }));
+    const disabled = sharedGroupControlsDisabled();
+    if (addButton) addButton.disabled = disabled || groups.length >= 100;
+    if (!directory.length) {
+      target.innerHTML = '<div class="edm-empty">أضف المعلمين إلى دليل المدرسة أولاً حتى تتمكن من تكوين المجموعات.</div>';
+      return;
+    }
+    if (!groups.length) {
+      target.innerHTML = '<div class="edm-shared-groups-empty">لم تُنشأ مجموعات بعد. أضف مجموعة ثم اختر المعلمين الذين يتشاركون وسيلة النقل.</div>';
+      return;
+    }
+    target.innerHTML = groups.map((group, index) => {
+      const groupId = String(group.id || '');
+      const memberIds = new Set((Array.isArray(group.teacherIds) ? group.teacherIds : []).map(String));
+      const missingIds = [...memberIds].filter(id => !rosterIds.has(id));
+      const members = directory.map(teacher => {
+        const id = String(teacher.id);
+        const selected = memberIds.has(id);
+        const belongsToOther = assignedElsewhere.has(id) && assignedElsewhere.get(id) !== groupId;
+        const subject = String(teacher.subject || 'تخصص غير محدد');
+        return '<label class="edm-shared-teacher-option' + (selected ? ' is-selected' : '') + '">' +
+          '<input type="checkbox" data-edm-shared-teacher-id="' + esc(id) + '" data-group-id="' + esc(groupId) + '"' +
+          (selected ? ' checked' : '') + (disabled || belongsToOther ? ' disabled' : '') + '>' +
+          '<span class="edm-shared-teacher-copy"><strong>' + esc(teacher.name || 'اسم غير متاح') + '</strong>' +
+          '<small>' + esc(subject) + ' • ' + esc(teacher.nat || 'الجنسية غير محددة') + '</small></span>' +
+          (belongsToOther ? '<small class="edm-shared-member-lock">ضمن مجموعة أخرى</small>' : '') +
+          '</label>';
+      }).join('');
+      const missing = missingIds.map(id =>
+        '<div class="edm-shared-missing-member"><span>معلم غير موجود حالياً في الدليل — ' + esc(id) + '</span>' +
+        '<button type="button" data-edm-shared-member-remove="' + esc(id) + '" data-group-id="' + esc(groupId) + '"' +
+        (disabled ? ' disabled' : '') + '>إزالة</button></div>'
+      ).join('');
+      const memberCount = memberIds.size;
+      return '<article class="edm-shared-group-card" data-shared-group-card="' + esc(groupId) + '">' +
+        '<div class="edm-shared-group-top">' +
+        '<div class="edm-shared-group-title"><span>المجموعة ' + (index + 1) + '</span>' +
+        '<strong>' + memberCount + ' معلم</strong></div>' +
+        '<button type="button" class="edm-shared-delete" data-edm-shared-group-remove="' + esc(groupId) + '"' +
+        (disabled ? ' disabled' : '') + '>حذف المجموعة</button></div>' +
+        '<label class="edm-shared-name-field"><span>اسم المجموعة</span>' +
+        '<input type="text" maxlength="80" value="' + esc(group.name || '') + '" data-edm-shared-group-name="' + esc(groupId) + '"' +
+        (disabled ? ' disabled' : '') + '></label>' +
+        '<label class="edm-shared-enabled"><input type="checkbox" data-edm-shared-group-enabled="' + esc(groupId) + '"' +
+        (group.enabled !== false ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
+        '<span>مراعاة هذه المجموعة عند احتساب التوزيع</span></label>' +
+        '<p class="edm-policy-hint">حدد المعلمين من مختلف التخصصات. يحاول النظام مطابقة يوم المراقبة وفترتها، ولا يلزم أن يكونوا في اللجنة نفسها.</p>' +
+        '<div class="edm-shared-teacher-list">' + members + '</div>' + missing +
+        (memberCount < 2 ? '<small class="edm-shared-group-note">أضف معلمين اثنين على الأقل ليطبق النظام تفضيل التوافق.</small>' : '') +
+        '</article>';
+    }).join('');
+  }
+
+  function persistSharedMonitoringGroups(action, details) {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true ||
+        saving || activeProposal()) {
+      showToast('إدارة مجموعات المعلمين متاحة لمدير النظام العام بعد إلغاء أي معاينة قائمة.', 'warning');
+      renderSharedMonitoringGroups();
+      return false;
+    }
+    logAudit('تحديث مجموعات المعلمين المشتركة في أيام وفترات المراقبة',
+      String(details || action || 'تحديث إعداد المجموعة').slice(0, 500));
+    const saved = StorageManager.save();
+    if (!saved) {
+      renderSharedMonitoringGroups();
+      return false;
+    }
+    setStatus('تم حفظ مجموعات المعلمين المشتركة.', 'good');
+    renderSharedMonitoringGroups();
+    return true;
+  }
+
+  function addSharedMonitoringGroup() {
+    if (sharedGroupControlsDisabled()) {
+      showToast('إضافة المجموعات متاحة لمدير النظام العام فقط.', 'warning');
+      return;
+    }
+    const groups = Array.isArray(state.sharedMonitoringGroups) ? state.sharedMonitoringGroups : [];
+    if (groups.length >= 100) {
+      showToast('وصلت إلى الحد الأعلى للمجموعات (100 مجموعة).', 'warning');
+      return;
+    }
+    const id = 'shared-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+    state.sharedMonitoringGroups = [...groups, {
+      id,
+      name: 'مجموعة جديدة',
+      enabled: true,
+      teacherIds: []
+    }];
+    if (!persistSharedMonitoringGroups('add', 'إضافة مجموعة جديدة؛ لم تُعدّل أي تكليفات أو توزيع محفوظ.')) return;
+    const input = targetGroupNameInput(id);
+    input?.focus();
+    input?.select();
+  }
+
+  function targetGroupNameInput(id) {
+    return root()?.querySelector('[data-edm-shared-group-name="' + String(id).replace(/["\\]/g, '') + '"]');
+  }
+
+  function updateSharedMonitoringGroup(groupId, updater, details) {
+    const groups = Array.isArray(state.sharedMonitoringGroups) ? state.sharedMonitoringGroups : [];
+    let found = false;
+    state.sharedMonitoringGroups = groups.map(group => {
+      if (String(group.id) !== String(groupId)) return group;
+      found = true;
+      return updater({ ...group, teacherIds: [...(group.teacherIds || [])] });
+    });
+    if (!found) return false;
+    return persistSharedMonitoringGroups('update', details);
+  }
+
+  function handleSharedGroupChange(event) {
+    const input = event.target;
+    if (input.matches('[data-edm-shared-group-name]')) {
+      const id = String(input.dataset.edmSharedGroupName || '');
+      const value = String(input.value || '').trim().slice(0, 80);
+      if (!value) {
+        showToast('اكتب اسماً للمجموعة قبل الحفظ.', 'warning');
+        renderSharedMonitoringGroups();
+        return;
+      }
+      updateSharedMonitoringGroup(id, group => ({ ...group, name: value }),
+        'تغيير اسم مجموعة المعلمين إلى ' + value + '.');
+      return;
+    }
+    if (input.matches('[data-edm-shared-group-enabled]')) {
+      const id = String(input.dataset.edmSharedGroupEnabled || '');
+      updateSharedMonitoringGroup(id, group => ({ ...group, enabled: input.checked }),
+        (input.checked ? 'تفعيل' : 'تعطيل') + ' مراعاة مجموعة ' + id + '.');
+      return;
+    }
+    if (input.matches('[data-edm-shared-teacher-id]')) {
+      const id = String(input.dataset.groupId || '');
+      const teacherId = String(input.dataset.edmSharedTeacherId || '');
+      updateSharedMonitoringGroup(id, group => {
+        const ids = new Set((group.teacherIds || []).map(String));
+        if (input.checked) {
+          const belongsElsewhere = (state.sharedMonitoringGroups || []).some(other =>
+            String(other.id) !== id && (other.teacherIds || []).some(memberId => String(memberId) === teacherId)
+          );
+          if (belongsElsewhere) {
+            showToast('المعلم موجود في مجموعة أخرى. أزله منها أولاً إذا رغبت في نقله.', 'warning');
+            return group;
+          }
+          ids.add(teacherId);
+        } else ids.delete(teacherId);
+        return { ...group, teacherIds: [...ids] };
+      }, 'تحديث أعضاء مجموعة ' + id + '.');
+    }
+  }
+
+  function handleSharedGroupClick(event) {
+    const removeMember = event.target.closest('[data-edm-shared-member-remove]');
+    if (removeMember) {
+      const id = String(removeMember.dataset.groupId || '');
+      const teacherId = String(removeMember.dataset.edmSharedMemberRemove || '');
+      updateSharedMonitoringGroup(id, group => ({
+        ...group, teacherIds: (group.teacherIds || []).filter(memberId => String(memberId) !== teacherId)
+      }), 'إزالة مرجع معلم غير موجود في الدليل من المجموعة ' + id + '.');
+      return;
+    }
+    const removeGroup = event.target.closest('[data-edm-shared-group-remove]');
+    if (!removeGroup) return;
+    const id = String(removeGroup.dataset.edmSharedGroupRemove || '');
+    state.sharedMonitoringGroups = (state.sharedMonitoringGroups || []).filter(group => String(group.id) !== id);
+    persistSharedMonitoringGroups('remove', 'حذف مجموعة المعلمين ' + id + '.');
+  }
+
   function renderPolicySettings() {
     const note = byId('edm-shared-roster-note');
     const directory = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
@@ -1347,6 +1533,7 @@
   function renderManager() {
     if (!root()) return;
     renderProposalNotice();
+    renderSharedMonitoringGroups();
     renderPolicySettings();
     renderPreDistributionSettings();
     renderGradingReleaseControls();
@@ -1362,6 +1549,7 @@
     // Opening the page is a read-only projection; no allocation or save occurs.
     recomputeDerivedState();
     renderPreDistributionSettings();
+    renderSharedMonitoringGroups();
     root().classList.remove('hidden');
     document.body.classList.add('edm-manager-open');
     showDates();
@@ -1672,6 +1860,9 @@
         return;
       }
     });
+    byId('edm-shared-group-add')?.addEventListener('click', addSharedMonitoringGroup);
+    byId('edm-shared-monitor-groups')?.addEventListener('change', handleSharedGroupChange);
+    byId('edm-shared-monitor-groups')?.addEventListener('click', handleSharedGroupClick);
     byId('edm-close')?.addEventListener('click', closeManager);
     byId('edm-back-dates')?.addEventListener('click', showDates);
     byId('edm-auto-run')?.addEventListener('click', runAutoAllocation);
