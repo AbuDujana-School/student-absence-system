@@ -12461,7 +12461,7 @@ test("special committee combines simultaneous exams and separates non-overlappin
   await expect.poll(() => {
     const saved = calls.filter(call => call.action === "save_state").at(-1)?.payload?.specialCommittee;
     return saved?.assignments?.filter(item => item.inv1Id && item.inv2Id).length || 0;
-  }, { timeout: 15000 }).toBe(2);
+  }, { timeout: 15000 }).toBe(3);
 
   const report = await page.evaluate(() => {
     const date = "2026/12/20";
