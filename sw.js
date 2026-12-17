@@ -29,7 +29,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261216-committee-overrides-1',
   './exam-command-print-center.js?v=20261217-supervision-matrix-1',
-  './exam-command-allocation.js?v=20261217-shared-monitor-days-1',
+  './exam-command-allocation.js?v=20261217-shared-monitor-days-2',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
   './exam-command-dashboard.js?v=20261216-committee-overrides-1',
@@ -38,7 +38,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261216-committee-overrides-1',
   './exam-command-cloud.js?v=20261214-responsive-boot-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261217-shared-monitor-days-1',
+  './exam-command-distribution-manager.js?v=20261217-shared-monitor-days-2',
   './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v150';
