@@ -51,9 +51,9 @@
 
   function buildEvents(stageIds) {
     const selected = new Set((Array.isArray(stageIds) ? stageIds : []).filter(id => STAGE_ORDER.includes(id)));
-    if (!selected.size || typeof getActiveCommittees !== 'function') return [];
+    if (!selected.size) return [];
     const uniqueIntervals = new Map();
-    getActiveCommittees().forEach(record => {
+    const addScheduleRecord = record => {
       const stageId = String(record?.stageId || '');
       const date = dayKey(record?.date);
       if (!selected.has(stageId) || !date) return;
@@ -68,7 +68,23 @@
       const item = uniqueIntervals.get(key);
       if (record.subject) item.subjects.add(String(record.subject));
       if (record.examId || record.id) item.examIds.add(String(record.examId || record.id));
-    });
+    };
+    // Grades 9, 10 and 12 read their dates and times directly from the official
+    // schedule. Grade 11 uses the expanded section schedule so varied section
+    // subjects, times and periods are represented accurately. Grade 12 has no
+    // ordinary allocation seats, so getActiveCommittees() cannot be its source.
+    (Array.isArray(state.examSchedule) ? state.examSchedule : [])
+      .filter(record => selected.has(String(record?.stageId || '')) && String(record.stageId) !== 'grade11')
+      .forEach(addScheduleRecord);
+    const grade11Records = typeof getActiveCommittees === 'function'
+      ? getActiveCommittees().filter(record => String(record?.stageId || '') === 'grade11') : [];
+    grade11Records.forEach(addScheduleRecord);
+    const grade11Stage = (state.examStages || []).find(stage => stage.id === 'grade11');
+    if (selected.has('grade11') && !grade11Records.length &&
+        (!Array.isArray(grade11Stage?.committeeNumbers) || !grade11Stage.committeeNumbers.length)) {
+      (Array.isArray(state.examSchedule) ? state.examSchedule : [])
+        .filter(record => String(record?.stageId || '') === 'grade11').forEach(addScheduleRecord);
+    }
 
     const byDate = new Map();
     [...uniqueIntervals.values()].forEach(item => {
@@ -216,7 +232,17 @@
     next.enabled = true;
     next.monitorCount = count;
     next.stageIds = stageIds.sort((a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b));
-    if (count === 1) next.assignments = next.assignments.map(item => ({ ...item, inv2Id: '', inv2Manual: false }));
+    const activeByUid = new Map(buildEvents(next.stageIds).map(event => [event.uid, event]));
+    next.assignments = next.assignments.filter(item => activeByUid.has(String(item.uid || ''))).map(item => {
+      const event = activeByUid.get(String(item.uid));
+      return {
+        ...item, date: event.date, start: event.start, end: event.end,
+        startMin: event.startMin, endMin: event.endMin, hours: event.hours,
+        periodId: event.periodId, stageIds: event.stageIds.slice(),
+        inv2Id: count === 2 ? String(item.inv2Id || '') : '',
+        inv2Manual: count === 2 && item.inv2Manual === true
+      };
+    });
     return saveState(next, 'تم حفظ إعدادات اللجنة الخاصة والصفوف المرتبطة بجدولها.');
   }
 
