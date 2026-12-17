@@ -215,9 +215,13 @@
         stages.some(function (stageId) { return coreStages.includes(stageId); });
     });
     if (periodId === undefined) return records;
-    var scheduled = activeRecords([date]).filter(function (record) {
-      return (scope === 'grade12' ? record.stageId === 'grade12' : coreStages.includes(record.stageId)) &&
-        getExamPeriodId(record) === String(periodId || '');
+    // Use the official exam schedule rather than active committee seats: Grade 12
+    // has no ordinary seats, but its special-committee times still follow its own
+    // timetable and must appear on the separate Grade 12 signature sheet.
+    var scheduled = (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (record) {
+      if (dateKey(record.date) !== date) return false;
+      if (scope === 'grade12' ? record.stageId !== 'grade12' : !coreStages.includes(record.stageId)) return false;
+      return getExamPeriodId(record) === String(periodId || '');
     });
     return records.filter(function (special) {
       var specialStart = timeMinutes(special.start), specialEnd = timeMinutes(special.end);
