@@ -4788,15 +4788,15 @@ function buildExactCoveragePayload() {
   };
 }
 
-test("WhatsApp controls expose a live message preview and copy action independent of print filters", async ({ page }) => {
+test("WhatsApp controls keep copy and share actions without a message textarea", async ({ page }) => {
   await openExam(page, { role: "admin", payload: buildExactCoveragePayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
-  await expect(page.locator("#official-whatsapp-message")).toBeVisible();
+  await expect(page.locator("#official-whatsapp-message")).toHaveCount(0);
   const day = page.locator("#official-whatsapp-days [data-wa-date]").first();
   await day.click();
-  await expect(page.locator("#official-whatsapp-message")).not.toHaveValue("");
   await expect(page.locator("[data-wa-copy]")).toBeEnabled();
+  await expect(page.locator("[data-wa-open]")).toBeEnabled();
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
