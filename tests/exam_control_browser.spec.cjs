@@ -170,6 +170,11 @@ async function openExam(page, options = {}) {
     if (!resolveFirstSaveSuccessfully) throw new Error("No held first save is waiting for a success response.");
     resolveFirstSaveSuccessfully();
   };
+  calls.advanceCloud = (payload, revision) => {
+    cloudPayload = payload;
+    cloudRevision = Number(revision);
+  };
+  calls.currentCloudRevision = () => cloudRevision;
   const token = options.withToken === false ? "" : "a".repeat(64);
 
   attachExamDiagnostics(page);
@@ -846,7 +851,10 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
   }));
 
   expect(recoveryState.primary).toEqual(malformedLocalRecovery);
-  expect(recoveryState.quarantined).toEqual(malformedLocalRecovery);
+  expect(recoveryState.quarantined).toMatchObject({
+    cacheVersion: 2,
+    snapshots: [malformedLocalRecovery]
+  });
   expect(recoveryState.backup).toEqual(malformedLocalRecovery.payload);
   expect(recoveryState.revision).toBe(4);
   expect(recoveryState.stageLabels).toContain("تاسع");
@@ -857,6 +865,89 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
   await page.locator("#btn-exam-download-local-recovery").click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^exam_control_local_recovery_.*\.json$/);
+});
+
+test("older local recovery is quarantined once and the primary cache is refreshed from the authoritative cloud snapshot", async ({ page }) => {
+  const cloudPayload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  cloudPayload.teachers.omani.push({
+    id: "cloud-authoritative-teacher",
+    name: "معلم النسخة المعتمدة",
+    nat: "عماني",
+    subject: "الرياضيات",
+    excludedDates: []
+  });
+  const staleLocalPayload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  staleLocalPayload.teachers.expat.push({
+    id: "stale-local-only-teacher",
+    name: "معلم النسخة المحلية القديمة",
+    nat: "وافد",
+    subject: "اللغة الإنجليزية",
+    excludedDates: []
+  });
+  const localRecovery = {
+    cacheVersion: 1,
+    baseRevision: 3,
+    savedAt: "2026-12-16T10:00:00.000Z",
+    payload: staleLocalPayload
+  };
+  const calls = await openExam(page, {
+    role: "admin",
+    payload: cloudPayload,
+    localRecovery
+  });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => ({
+    activeRevision: examCloudRevision,
+    activeTeachers: [...state.teachers.omani, ...state.teachers.expat].map(item => item.id),
+    primary: JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"),
+    quarantine: JSON.parse(localStorage.getItem("exam_control_local_quarantined_cache_v1") || "null"),
+    recoveryButtonVisible: !document.getElementById("btn-exam-download-local-recovery")?.classList.contains("hidden")
+  }));
+
+  expect(result.activeRevision).toBe(4);
+  expect(result.activeTeachers).toContain("cloud-authoritative-teacher");
+  expect(result.activeTeachers).not.toContain("stale-local-only-teacher");
+  expect(result.primary.baseRevision).toBe(4);
+  expect(result.primary.payload.teachers.omani.map(item => item.id)).toContain("cloud-authoritative-teacher");
+  expect(result.primary.payload.teachers.expat.map(item => item.id)).not.toContain("stale-local-only-teacher");
+  expect(result.quarantine.cacheVersion).toBe(2);
+  expect(result.quarantine.snapshots[0].payload.teachers.expat.map(item => item.id))
+    .toContain("stale-local-only-teacher");
+  expect(result.recoveryButtonVisible).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("idle exam page refreshes a newer cloud revision before accepting further edits", async ({ page }) => {
+  const initialPayload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  const calls = await openExam(page, { role: "admin", payload: initialPayload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const newerCloudPayload = structuredClone(initialPayload);
+  newerCloudPayload.teachers.omani.push({
+    id: "remote-revision-teacher",
+    name: "معلم محفوظ من جهاز آخر",
+    nat: "عماني",
+    subject: "اللغة العربية",
+    excludedDates: []
+  });
+  calls.advanceCloud(newerCloudPayload, 5);
+
+  const result = await page.evaluate(async () => {
+    lastExamAccessCheckAt = 0;
+    await revalidateExamAccess();
+    return {
+      revision: examCloudRevision,
+      teacherIds: [...state.teachers.omani, ...state.teachers.expat].map(item => item.id),
+      cache: JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null")
+    };
+  });
+
+  expect(result.revision).toBe(5);
+  expect(result.teacherIds).toContain("remote-revision-teacher");
+  expect(result.cache.baseRevision).toBe(5);
+  expect(result.cache.payload.teachers.omani.map(item => item.id)).toContain("remote-revision-teacher");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
 async function seedFloorMonitorsForTest(page) {
@@ -9357,7 +9448,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v265'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v266'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -11279,6 +11370,69 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   expect(result.printed.some(item => item.name === "مراقب دور خارجي من خارج الدليل" &&
     item.periodLabel.includes("اللغة الإنجليزية"))).toBe(true);
   expect(result.matrix).toContain("مراقب دور (يدوي): مراقب دور خارجي من خارج الدليل");
+});
+
+test("manual floor-monitor edit remains downloadable when the cloud rejects its stale revision", async ({ page }) => {
+  const calls = await openExam(page, {
+    role: "admin",
+    payload: buildDutySwapFixture(),
+    saveStatus: 409
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => {
+    const base = state.examSchedule[0] || {};
+    state.examStages = [
+      { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 }
+    ];
+    state.examSchedule = [
+      { ...base, id:"sync-floor-exam", stageId:"grade9", grade:"تاسع", date:"2026/12/20",
+        day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1", start:"08:00", end:"10:00",
+        startMin:480, endMin:600, hours:2 }
+    ];
+    state.g11Selection = {};
+    state.g11ClassSettings = {};
+    state.g11CommitteeSubjects = {};
+    state.assignments = [];
+    state.floorMonitorAssignments = [];
+    state.teachers = { omani:[], expat:[] };
+    state.coreTeacherStats = [];
+    state.teacherStats = [];
+    state.coreReleaseMap = {};
+    state.releaseMap = {};
+  });
+
+  await page.locator("#btn-floor-monitor-manager").click();
+  await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(1);
+  const subjectCard = page.locator("#floor-monitor-manager-content .fm-subject-card").first();
+  await subjectCard.locator("[data-fm-names]").fill("مراقب دور لم يصل حفظه سحابياً");
+  await page.locator("#floor-monitor-manager-content .fm-day-card [data-fm-save-day]").click();
+
+  await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const hasRecoveryName = payload => (payload?.floorMonitorAssignments || []).some(item =>
+      item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
+    );
+    return {
+      conflict: examCloudConflict,
+      pending: examCloudPendingPayload,
+      liveStateHasName: hasRecoveryName(StorageManager.serialize()),
+      memoryBackupHasName: hasRecoveryName(examCloudLocalBackup?.payload),
+      primary: JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"),
+      quarantine: JSON.parse(localStorage.getItem("exam_control_local_quarantined_cache_v1") || "null")
+    };
+  });
+
+  expect(result.conflict).toBe(true);
+  expect(result.pending).toBeNull();
+  expect(result.liveStateHasName).toBe(false); // Roll back the rejected edit in the live editor.
+  expect(result.memoryBackupHasName).toBe(true); // Keep the attempted monitor edit downloadable.
+  expect(result.primary.payload.floorMonitorAssignments.some(item =>
+    item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
+  )).toBe(true);
+  expect(result.quarantine.snapshots[0].payload.floorMonitorAssignments.some(item =>
+    item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
+  )).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
 });
 
 test("ambiguous legacy floor-monitor records remain saved until an administrator selects their actual subject", async ({ page }) => {
