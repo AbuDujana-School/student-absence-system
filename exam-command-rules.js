@@ -322,9 +322,10 @@ function normalizeExamDutyDate(value) {
   return String(value || '').slice(0, 10).replace(/-/g, '/');
 }
 
-function isTeacherAssignedToGrade12OnDate(teacherId, date) {
+function isTeacherAssignedToGrade12OnDate(teacherId, date, exceptUid = null) {
   const targetDate = normalizeExamDutyDate(date);
   return !!targetDate && (Array.isArray(state.assignments) ? state.assignments : []).some(item =>
+    String(item.uid || '') !== String(exceptUid || '') &&
     isGrade12CommitteeRecord(item) && normalizeExamDutyDate(item.date) === targetDate &&
     (String(item.inv1?.id || '') === String(teacherId) || String(item.inv2?.id || '') === String(teacherId))
   );
@@ -351,11 +352,11 @@ function examDutyTimesOverlap(a, b) {
   return !left || !right || left.start < right.end && right.start < left.end;
 }
 
-function isCoreTeacherUnavailableOnDate(teacher, date) {
+function isCoreTeacherUnavailableOnDate(teacher, date, exceptUid = null) {
   if (!teacher) return true;
   // Stage labels do not create separate teacher pools. Only a real Grade 12
   // assignment on this date blocks another monitoring duty.
-  return isTeacherAssignedToGrade12OnDate(teacher.id, date);
+  return isTeacherAssignedToGrade12OnDate(teacher.id, date, exceptUid);
 }
 
 function computePeakConcurrent(committees) {
