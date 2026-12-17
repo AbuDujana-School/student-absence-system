@@ -1518,7 +1518,7 @@
             Object.keys(parsed.floorMonitorSubjectLabels).length <= 3000 &&
             Object.entries(parsed.floorMonitorSubjectLabels).every(([key, label]) =>
               typeof key === 'string' && key.length <= 220 &&
-              /^\\d{4}\\/\\d{2}\\/\\d{2}\\|[^|]{1,64}\\|[^|]{1,120}$/.test(key) &&
+              /^\d{4}\/\d{2}\/\d{2}\|[^|]{1,64}\|[^|]{1,120}$/.test(key) &&
               typeof label === 'string' && label.trim().length > 0 && label.trim().length <= 160));
         if (!validFloorMonitorSubjectLabels) return false;
         const validSharedMonitoringGroups = parsed.sharedMonitoringGroups == null ||
