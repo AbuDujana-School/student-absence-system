@@ -255,8 +255,7 @@
     return (Array.isArray(state.assignments) ? state.assignments : []).some(record =>
       dutyDate(record) === event.date &&
       [record?.inv1Id, record?.inv2Id, record?.inv1?.id, record?.inv2?.id]
-        .some(personId => String(personId || '') === teacherId) &&
-      dutyIntervalsOverlap(event, record)
+        .some(personId => String(personId || '') === teacherId)
     );
   }
 
@@ -266,33 +265,22 @@
   }
 
   function hasFloorDutyConflict(teacherId, event) {
-    const schedules = [
-      ...(Array.isArray(state.examSchedule) ? state.examSchedule : []),
-      ...(typeof getActiveCommittees === 'function' ? getActiveCommittees() : [])
-    ];
     return (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
-      .filter(item => dayKey(item?.date) === event.date &&
-        String(item?.teacherId || '') === teacherId)
-      .some(item => {
-        const periodId = String(item?.periodId || '').trim();
-        const matching = schedules.filter(record => dayKey(record?.date) === event.date &&
-          String(getExamPeriodId(record) || '').trim() === periodId);
-        return !matching.length || matching.some(record => dutyIntervalsOverlap(event, record));
-      });
+      .some(item => dayKey(item?.date) === event.date &&
+        String(item?.teacherId || '') === teacherId);
   }
 
   function hasSpecialDutyConflict(teacherId, event, records) {
     return records.some(record => record.uid !== event.uid && dayKey(record.date) === event.date &&
-      (record.inv1Id === teacherId || record.inv2Id === teacherId) &&
-      dutyIntervalsOverlap(event, record));
+      (record.inv1Id === teacherId || record.inv2Id === teacherId));
   }
 
   function validationIssue(teacher, event, slot, records) {
     if (!teacher) return 'اختر معلماً من دليل المدرسة.';
     if (hasExcuse(teacher, event.date)) return 'المعلم لديه استثناء أو إعفاء مسجل في هذا اليوم.';
-    if (hasRegularDutyConflict(String(teacher.id), event)) return 'وقت اللجنة الخاصة يتعارض مع لجنة مراقبة أخرى في اليوم نفسه.';
-    if (hasFloorDutyConflict(String(teacher.id), event)) return 'وقت اللجنة الخاصة يتعارض مع تكليف مراقبة الدور.';
-    if (hasSpecialDutyConflict(String(teacher.id), event, records)) return 'وقت اللجنة الخاصة يتعارض مع تكليف خاص آخر.';
+    if (hasRegularDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بلجنة مراقبة أخرى في اليوم نفسه.';
+    if (hasFloorDutyConflict(String(teacher.id), event)) return 'المعلم مكلف بمراقبة الدور في اليوم نفسه.';
+    if (hasSpecialDutyConflict(String(teacher.id), event, records)) return 'المعلم مكلف باللجنة الخاصة في اليوم نفسه.';
     const otherSlot = slot === 'inv1' ? 'inv2Id' : 'inv1Id';
     if (records.find(record => record.uid === event.uid)?.[otherSlot] === String(teacher.id)) {
       return 'لا يمكن إسناد المراقب نفسه إلى المقعدين.';
@@ -343,12 +331,11 @@
       });
       teacherDutyDateIndexCache = { refs, index };
     }
-    if (!candidateDuty) return teacherDutyDateIndexCache.index.has(id + '|' + normalizedDate);
-    return activeRecords().some(record =>
-      dayKey(record.date) === normalizedDate &&
-      (record.inv1Id === id || record.inv2Id === id) &&
-      dutyIntervalsOverlap(record, candidateDuty)
-    );
+    // The school allocator allows one monitoring duty per teacher per date.
+    // A special daily record may span several actual exam intervals, but it is
+    // still the teacher's single duty for that date; never give the same teacher
+    // another ordinary committee or floor-monitor duty later that day.
+    return teacherDutyDateIndexCache.index.has(id + '|' + normalizedDate);
   }
 
   function notify(message, tone) {
