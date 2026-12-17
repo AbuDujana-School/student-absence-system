@@ -1,6 +1,13 @@
 (function (root) {
   'use strict';
 
+  // Print-center helpers use the same toast surface as the exam command page.
+  // Keep this bridge local so a missing optional notifier can never abort a print action.
+  function notify(message, type) {
+    if (typeof root.showToast === 'function') return root.showToast(message, type || 'info');
+    if (root.console && typeof root.console.warn === 'function') root.console.warn('[Exam Print Center] ' + String(message || ''));
+  }
+
   var SCHOOL = 'مدرسة أبو دجانة الأنصاري (9–12)';
   function termLabel() {
     var subtitle = val(document.getElementById('exam-command-subtitle') &&
