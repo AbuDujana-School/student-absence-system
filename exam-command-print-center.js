@@ -422,6 +422,7 @@
       return dateKey(record.date) + '|' + getExamPeriodId(record);
     }));
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function (assignment) {
+      if (assignment && assignment.manualOnly === true) return;
       var date = dateKey(assignment && assignment.date);
       if (!dates.includes(date) ||
           !activeFloorPeriodKeys.has(date + '|' + val(assignment.periodId))) return;
@@ -628,55 +629,91 @@
       return record.date === date &&
         (periodId === undefined || val(record.periodId) === String(periodId || ''));
     });
+    function floorPeriodInScope(periodRecords) {
+      var hasCore = periodRecords.some(function (record) {
+        return ['grade9','grade10','grade11'].includes(record.stageId);
+      });
+      var hasGrade12 = periodRecords.some(function (record) { return record.stageId === 'grade12'; });
+      return scope === 'grade12' ? (hasGrade12 && !hasCore) : hasCore;
+    }
+    function ensureFloorGroup(currentPeriodId, subjectKey, periodRecords, preferredSubjectLabel) {
+      if (!periodRecords.length || !floorPeriodInScope(periodRecords)) return null;
+      var normalizedSubject = floorPrintSubjectKey(subjectKey || '');
+      var groupKey = currentPeriodId + (normalizedSubject ? '|' + normalizedSubject : '');
+      if (!floorGroups.has(groupKey)) {
+        var firstPeriodRecord = periodRecords[0];
+        var periodLabelValue = firstPeriodRecord && typeof getExamPeriodLabel === 'function'
+          ? val(getExamPeriodLabel(firstPeriodRecord)) : '';
+        var scheduledSubject = normalizedSubject ? (periodRecords.reduce(function (found, record) {
+          if (found) return found;
+          return preciseSubjects(record).find(function (subject) {
+            return floorPrintSubjectKey(subject) === normalizedSubject;
+          }) || '';
+        }, '') || '') : '';
+        var subjectLabel = String(preferredSubjectLabel || scheduledSubject || '').trim();
+        floorGroups.set(groupKey, {
+          periodId:String(currentPeriodId),
+          label:(periodLabelValue || ('الفترة ' + currentPeriodId)) + (subjectLabel ? ' — ' + subjectLabel : ''),
+          names:[]
+        });
+      } else if (preferredSubjectLabel) {
+        var current = floorGroups.get(groupKey);
+        var periodText = current.label.split(' — ')[0];
+        current.label = periodText + ' — ' + String(preferredSubjectLabel).trim();
+      }
+      return floorGroups.get(groupKey);
+    }
+    // Labels are stored independently of names so an intentionally empty period
+    // is printable as a dash rather than disappearing from the daily sheet.
+    var savedFloorLabels = state.floorMonitorSubjectLabels && typeof state.floorMonitorSubjectLabels === 'object'
+      ? state.floorMonitorSubjectLabels : {};
+    Object.entries(savedFloorLabels).forEach(function (entry) {
+      var parts = String(entry[0] || '').split('|');
+      var savedDate = parts.shift(), savedPeriodId = parts.shift(), savedSubjectKey = parts.join('|');
+      var label = String(entry[1] || '').trim();
+      if (savedDate !== date || !savedPeriodId || !savedSubjectKey || !label ||
+          (periodId !== undefined && String(periodId || '') !== savedPeriodId)) return;
+      var matchingRecords = scheduledOnDate.filter(function (record) {
+        return val(record.periodId) === savedPeriodId && preciseSubjects(record).some(function (subject) {
+          return floorPrintSubjectKey(subject) === floorPrintSubjectKey(savedSubjectKey);
+        });
+      });
+      ensureFloorGroup(savedPeriodId, savedSubjectKey, matchingRecords, label);
+    });
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
       .filter(function (item) {
         return dateKey(item.date) === date &&
           (periodId === undefined || val(item.periodId) === String(periodId || ''));
       })
       .forEach(function (item) {
-        var periodId = val(item.periodId);
+        var currentPeriodId = val(item.periodId);
         var periodRecords = scheduledOnDate.filter(function (record) {
-          return val(record.periodId) === periodId &&
+          return val(record.periodId) === currentPeriodId &&
             (!item.subjectKey || preciseSubjects(record).some(function (subject) {
               return floorPrintSubjectKey(subject) === floorPrintSubjectKey(item.subjectKey);
             }));
         });
-        var hasCore = periodRecords.some(function (record) {
-          return ['grade9','grade10','grade11'].includes(record.stageId);
-        });
-        var hasGrade12 = periodRecords.some(function (record) { return record.stageId === 'grade12'; });
-        var inScope = scope === 'grade12' ? (hasGrade12 && !hasCore) : hasCore;
-        if (!inScope) return;
+        var subjectKey = floorPrintSubjectKey(item.subjectKey || '');
+        var subjectLabel = savedFloorLabels[date + '|' + currentPeriodId + '|' + subjectKey] || '';
+        var group = ensureFloorGroup(currentPeriodId, subjectKey, periodRecords, subjectLabel);
+        if (!group) return;
         var person = item.displayName
           ? { id:'manual-floor:' + String(item.displayName).trim().toLocaleLowerCase('ar'), name:String(item.displayName).trim() }
           : maps.byId.get(String(item.teacherId || ''));
-        if (!person || !periodRecords.length) return;
-        var subjectKey = floorPrintSubjectKey(item.subjectKey || '');
-        var groupKey = periodId + (subjectKey ? '|' + subjectKey : '');
-        if (!floorGroups.has(groupKey)) {
-          var firstPeriodRecord = periodRecords[0];
-          var periodLabelValue = firstPeriodRecord && typeof getExamPeriodLabel === 'function'
-            ? val(getExamPeriodLabel(firstPeriodRecord)) : '';
-          var subjectLabel = subjectKey ? (preciseSubjects(firstPeriodRecord).find(function (subject) {
-            return floorPrintSubjectKey(subject) === subjectKey;
-          }) || preciseSubject(firstPeriodRecord)) : '';
-          floorGroups.set(groupKey, {
-            periodId:periodId,
-            label:(periodLabelValue || ('الفترة ' + periodId)) + (subjectLabel ? ' — ' + subjectLabel : ''),
-            names: []
-          });
-        }
-        var group = floorGroups.get(groupKey);
+        if (!person) return;
         if (!group.names.some(function (entry) { return entry.id === String(person.id); })) {
-          group.names.push({ id: String(person.id), name: person.name });
+          group.names.push({ id:String(person.id), name:person.name });
         }
       });
     floorGroups.forEach(function (group) {
+      if (!group.names.length) {
+        floorMonitors.push({ name:'—', periodId:group.periodId, periodLabel:group.label });
+        return;
+      }
       group.names.forEach(function (person) {
-        floorMonitors.push({ name: person.name, periodId: group.periodId, periodLabel: group.label });
+        floorMonitors.push({ name:person.name, periodId:group.periodId, periodLabel:group.label });
       });
     });
-
     var monitorNames = new Set();
     rows.forEach(function (x) { [x.inv1Key,x.inv2Key].forEach(function (key) { if (val(key)) monitorNames.add(val(key)); }); });
     var first = rows[0];
@@ -709,13 +746,14 @@
       }).join('');
       var lastPage = page === pages.length - 1;
       var floorRows = model.floorMonitors.map(function (item, index) {
-        return '<tr><td class="floor-index">' + (index + 1) + '</td><td class="floor-name">' +
-          esc(item.name) + '</td><td class="floor-signature"></td></tr>';
+        return '<tr><td class="floor-index">' + (index + 1) + '</td><td class="floor-period">' +
+          esc(item.periodLabel || '—') + '</td><td class="floor-name">' +
+          esc(item.name || '—') + '</td><td class="floor-signature"></td></tr>';
       }).join('');
       var dutyList = model.floorMonitors.length
-        ? '<div class="floor-duty-title">مراقبو الدور</div>' +
-          '<table class="os-table floor-duty-table"><thead><tr><th>م</th><th>اسم مراقب الدور</th>' +
-          '<th>التوقيع</th></tr></thead><tbody>' + floorRows + '</tbody></table>'
+        ? '<div class="floor-duty-title">مراقبو الدور حسب الفترة والمادة</div>' +
+          '<table class="os-table floor-duty-table"><thead><tr><th>م</th><th>الفترة / المادة</th>' +
+          '<th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead><tbody>' + floorRows + '</tbody></table>'
         : '';
       return '<section class="os-page"><header class="official-header">' +
         '<div class="header-right" dir="rtl">سلطنة عُمان<br>وزارة التعليم<br>مدرسة أبو دجانة الأنصاري<br><bdi dir="ltr">(تاسع - 12)</bdi></div>' +
