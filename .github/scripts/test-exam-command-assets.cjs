@@ -633,9 +633,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v258['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v259['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v148['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v149['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -891,6 +891,11 @@ assert.doesNotMatch(examControlIntegration, /createHomePrintCenterButton|ensureH
 assert.ok(examControlIntegration.includes("const HOME_CARD_ID = 'examControlDashboardCard'") &&
   examControlIntegration.includes("title: 'الاختبارات النهائية'"),
   'The gated final-exams entry must remain on the main dashboard');
+assert.ok(examControlIntegration.includes("let card = existingCards[0] || null") &&
+  examControlIntegration.includes("card.classList.remove('hidden')") &&
+  examControlIntegration.includes("card.style.removeProperty('display')") &&
+  examControlIntegration.includes("if (card.parentElement !== grid)"),
+  'A stale or hidden home-card copy must be repaired and reattached to the active dashboard grid');
 assert.ok(html.includes('id="btn-print-menu"') && html.includes('مركز الطباعة'),
   'The shared print center must remain available inside the final-exams and control page');
 assert.doesNotMatch(html, /data-print-action=|data-print-mode=|print-center-card|الكشف اليومي الشامل|بطاقات أبواب اللجان/,
@@ -903,13 +908,13 @@ assert.ok(officialPrintCenter.includes('openPrintCenter') && officialPrintCenter
   'The print center must remain available through its authorized in-page entry');
 assert.doesNotMatch(homeHtml, /examControlHomePrintCenter/,
   'The home page must not contain a separate print-center shortcut');
-assert.ok(homeHtml.includes('exam-control-integration.js?v=20261215-home-exam-card-only-1'),
+assert.ok(homeHtml.includes('exam-control-integration.js?v=20261217-home-card-recovery-1'),
   'The home page must load the updated access-controlled exam integration');
-assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-only-1'"),
+assert.ok(sw.includes("'./exam-control-integration.js?v=20261217-home-card-recovery-1'"),
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v258['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v259['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 

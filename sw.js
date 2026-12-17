@@ -1,5 +1,5 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v258';
+const CACHE_NAME = 'abudujana-app-v259';
 const APP_SHELL = [
   './',
   './index.html',
@@ -10,7 +10,7 @@ const APP_SHELL = [
   './teacher-attendance-compliance-data.js?v=20261129-server-attendance-1',
   './teacher-attendance-compliance.js?v=20261129-independent-admin-1',
   './admin-comprehensive-absence-report-data.js?v=20261129-range-reader-2',
-  './exam-control-integration.js?v=20261215-home-exam-card-only-1',
+  './exam-control-integration.js?v=20261217-home-card-recovery-1',
   './exam-command.html',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -41,7 +41,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-distribution-manager.js?v=20261216-independent-floor-2',
   './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v148';
+const RUNTIME_CACHE = 'abudujana-static-v149';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
