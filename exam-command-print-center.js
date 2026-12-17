@@ -763,7 +763,10 @@
           var periodId = pair[0], record = pair[1];
           var periodText = typeof getExamPeriodLabel === 'function'
             ? val(getExamPeriodLabel(record)) : '';
-          var subjectText = preciseSubject(record);
+          var subjectNames = Array.from(new Set(scoped.filter(function (item) {
+            return val(item.periodId) === String(periodId || '');
+          }).map(function (item) { return preciseSubject(item); }).filter(Boolean)));
+          var subjectText = subjectNames.join(' / ');
           var periodHeading = hasMultiplePeriods
             ? [periodText || ('الفترة ' + periodId), subjectText].filter(Boolean).join(' — ')
             : '';
