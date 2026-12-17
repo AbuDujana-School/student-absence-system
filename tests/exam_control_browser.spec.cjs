@@ -540,7 +540,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true,
       matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>'),
       matrixHasYellowDuty: printDocuments.matrix.includes("#fff2b3"),
-      matrixHasReadableFloorMonitor: printDocuments.matrix.includes(".om-floor-indicator{display:inline-block;font-size:6pt;line-height:1;"),
+      matrixHasReadableFloorMonitor: printDocuments.matrix.includes(".om-floor-indicator{display:inline-block;font-size:6pt;line-height:1;color:#991b1b!important;"),
+      matrixHasRedFloorMonitor: printDocuments.matrix.includes(".om-monitor-cell{background:#f7c6c7!important;") && printDocuments.matrix.includes(".om-monitor-key{background:#f7c6c7!important;"),
       matrixHasVerticalCorrectionStyle: printDocuments.matrix.includes('.om-correction-label') && printDocuments.matrix.includes('om-vertical-label'),
       matrixHasVerticalCommittee: printDocuments.matrix.includes('class="om-duty-committee om-vertical-pair"') && printDocuments.matrix.includes('<span class="om-vertical-label">لجنة</span>'),
       matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري"),
@@ -626,6 +627,38 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     await renderPage.setViewportSize({ width: 1440, height: 1100 });
     await renderPage.setContent(html, { waitUntil: "load" });
     await renderPage.locator("#official-exam-print-root").waitFor();
+    if (kind === "matrix") {
+      await renderPage.emulateMedia({ media: "print" });
+      const matrixSheetLayout = await renderPage.evaluate(() => {
+        const sheet = document.querySelector("#official-exam-print-root .om-page");
+        const table = sheet && sheet.querySelector(".om-matrix-table");
+        const body = table && table.querySelector("tbody");
+        const originalRows = body ? [...body.querySelectorAll("tr")] : [];
+        if (body && originalRows.length) {
+          for (let index = originalRows.length; index < 20; index++) {
+            body.appendChild(originalRows[index % originalRows.length].cloneNode(true));
+          }
+        }
+        const footer = sheet && sheet.querySelector(".om-sheet-footer");
+        const sheetRect = sheet && sheet.getBoundingClientRect();
+        const tableRect = table && table.getBoundingClientRect();
+        const footerRect = footer && footer.getBoundingClientRect();
+        return {
+          teacherRows: body ? body.querySelectorAll("tr").length : 0,
+          sheetHeight: sheetRect ? sheetRect.height : 0,
+          sheetScrollHeight: sheet ? sheet.scrollHeight : 0,
+          tableBottom: tableRect ? tableRect.bottom : 0,
+          footerTop: footerRect ? footerRect.top : 0,
+          footerBottom: footerRect ? footerRect.bottom : 0,
+          sheetBottom: sheetRect ? sheetRect.bottom : 0
+        };
+      });
+      expect(matrixSheetLayout.teacherRows).toBe(20);
+      expect(matrixSheetLayout.sheetHeight).toBeGreaterThan(700);
+      expect(matrixSheetLayout.sheetScrollHeight).toBeLessThanOrEqual(matrixSheetLayout.sheetHeight + 1);
+      expect(matrixSheetLayout.tableBottom).toBeLessThanOrEqual(matrixSheetLayout.footerTop + 1);
+      expect(matrixSheetLayout.footerBottom).toBeLessThanOrEqual(matrixSheetLayout.sheetBottom + 1);
+    }
     const landscape = kind === "matrix" || kind === "hours";
     const baseName = "official-print-" + kind;
     const pdfPath = path.join(printOutput, baseName + ".pdf");
@@ -638,6 +671,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       preferCSSPageSize: true
     });
     expect(fs.statSync(pdfPath).size).toBeGreaterThan(1000);
+    if (kind === "matrix") {
+      // Twenty teacher rows and the footer must remain on one landscape A4 sheet.
+      const pdfBytes = fs.readFileSync(pdfPath);
+      const pdfPageCount = [...pdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
+      expect(pdfPageCount, "the supervision matrix footer must not spill onto a standalone page").toBe(1);
+    }
     if (kind === "summary") {
       // Count actual PDF page objects: CSS break-inside alone cannot guarantee
       // that the expanded school-wide summary fits on a single A4 sheet.
@@ -685,6 +724,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasFloorMonitorCell).toBe(true);
   expect(result.matrixHasYellowDuty).toBe(true);
   expect(result.matrixHasReadableFloorMonitor).toBe(true);
+  expect(result.matrixHasRedFloorMonitor).toBe(true);
   expect(result.matrixHasVerticalCorrectionStyle).toBe(true);
   expect(result.matrixHasVerticalCommittee).toBe(true);
   expect(result.matrixGradeOrder[0]).toBe("grade9");
@@ -2853,7 +2893,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
     await expect(fullRangePreview.locator(".om-page").nth(pageIndex).locator("thead .day-head")).toHaveCount(9);
   }
   // The final teacher page contains only twelve rows; they must stay at the
-  // fixed 7.7mm row height instead of stretching vertically to fill the A4 sheet.
+  // fixed 6.5mm row height instead of stretching vertically to fill the A4 sheet.
   const shortTeacherPage = fullRangePreview.locator(".om-page").nth(5);
   await expect(shortTeacherPage.locator(".om-matrix-table tbody tr")).toHaveCount(12);
   await expect(firstDateSheet.locator(".om-index, .om-index-head")).toHaveCount(0);
@@ -2872,8 +2912,8 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
       tableHeight: page.querySelector(".om-matrix-table").getBoundingClientRect().height
     };
   });
-  expect(Math.max(...matrixGeometry.rowHeights)).toBeLessThan(34);
-  expect(Math.min(...matrixGeometry.rowHeights)).toBeGreaterThan(25);
+  expect(Math.max(...matrixGeometry.rowHeights)).toBeLessThan(27);
+  expect(Math.min(...matrixGeometry.rowHeights)).toBeGreaterThan(23.5);
   expect(Math.max(...matrixGeometry.rowHeights) - Math.min(...matrixGeometry.rowHeights)).toBeLessThan(1);
   expect(matrixGeometry.nameColumnWidth).toBeGreaterThan(100);
   expect(matrixGeometry.nameColumnWidth).toBeLessThan(120);
@@ -2890,10 +2930,14 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
     direction: getComputedStyle(element).direction,
     labelLeft: element.children[0].getBoundingClientRect().left,
     numberLeft: element.children[1].getBoundingClientRect().left,
+    containerRight: element.getBoundingClientRect().right,
+    entryRight: element.closest(".om-duty-entry").getBoundingClientRect().right,
     fontWeight: getComputedStyle(element.children[0]).fontWeight
   }));
-  expect(committeeFlow.direction).toBe("ltr");
-  expect(committeeFlow.labelLeft).toBeLessThan(committeeFlow.numberLeft);
+  expect(committeeFlow.direction).toBe("rtl");
+  expect(committeeFlow.labelLeft).toBeGreaterThan(committeeFlow.numberLeft);
+  expect(committeeFlow.entryRight - committeeFlow.containerRight).toBeGreaterThan(0);
+  expect(committeeFlow.entryRight - committeeFlow.containerRight).toBeLessThan(6);
   expect(Number(committeeFlow.fontWeight)).toBeGreaterThanOrEqual(800);
   await page.locator("[data-preview-close]").click();
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
@@ -9246,7 +9290,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v260'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v262'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {

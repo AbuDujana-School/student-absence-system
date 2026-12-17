@@ -109,7 +109,7 @@ async function navigate(path) {
   const rulesUrl = scope + './exam-command-rules.js?v=20261216-correction-release-subject-scope-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261216-committee-overrides-1';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261217-print-center7-signature-matrix-approved-releases-4';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261217-supervision-matrix-3-footer-room';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261216-independent-floor-2';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
