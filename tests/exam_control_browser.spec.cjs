@@ -2831,18 +2831,22 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
   await expect(page.locator("[data-official-grade12-print]")).toHaveCount(1);
-  // Default matrix output must include the entire 20–30 December span,
-  // including calendar gaps that have no scheduled committees (25 and 26 December).
+  // Each teacher page must contain the entire examination period.
+  // Friday 25 and Saturday 26 December are omitted from this report.
   await page.locator("[data-official-preview-kind=matrix]").click();
   const fullRangePreview = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]').locator("#official-exam-print-root");
-  await expect(fullRangePreview.locator(".om-page")).toHaveCount(12);
+  await expect(fullRangePreview.locator(".om-page")).toHaveCount(6);
   const firstDateSheet = fullRangePreview.locator(".om-page").first();
-  await expect(firstDateSheet.locator("thead .day-head")).toHaveCount(6);
-  await expect(firstDateSheet).toContainText("25/12/2026");
-  const secondDateSheet = fullRangePreview.locator(".om-page").nth(6);
-  await expect(secondDateSheet.locator("thead .day-head")).toHaveCount(5);
-  await expect(secondDateSheet).toContainText("26/12/2026");
-  await expect(secondDateSheet).toContainText("30/12/2026");
+  await expect(firstDateSheet.locator("thead .day-head")).toHaveCount(9);
+  await expect(firstDateSheet).toContainText("20/12/2026");
+  await expect(firstDateSheet).toContainText("30/12/2026");
+  await expect(firstDateSheet).not.toContainText("25/12/2026");
+  await expect(firstDateSheet).not.toContainText("26/12/2026");
+  await expect(firstDateSheet).not.toContainText("الجمعة");
+  await expect(firstDateSheet).not.toContainText("السبت");
+  for (let pageIndex = 0; pageIndex < 6; pageIndex++) {
+    await expect(fullRangePreview.locator(".om-page").nth(pageIndex).locator("thead .day-head")).toHaveCount(9);
+  }
   // The final teacher page contains only twelve rows; they must stay at the
   // fixed 8mm row height instead of stretching vertically to fill the A4 sheet.
   const shortTeacherPage = fullRangePreview.locator(".om-page").nth(5);
@@ -2857,6 +2861,8 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
     return {
       rowHeights: rows.map(row => row.getBoundingClientRect().height),
       nameColumnWidth: nameHeader.getBoundingClientRect().width,
+      gradeColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(2)").getBoundingClientRect().width,
+      floorColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(6)").getBoundingClientRect().width,
       tableHeight: page.querySelector(".om-matrix-table").getBoundingClientRect().height
     };
   });
@@ -2865,8 +2871,23 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   expect(Math.max(...matrixGeometry.rowHeights) - Math.min(...matrixGeometry.rowHeights)).toBeLessThan(1);
   expect(matrixGeometry.nameColumnWidth).toBeGreaterThan(100);
   expect(matrixGeometry.nameColumnWidth).toBeLessThan(120);
+  expect(matrixGeometry.gradeColumnWidth).toBeGreaterThan(18);
+  expect(matrixGeometry.gradeColumnWidth).toBeLessThan(30);
+  expect(matrixGeometry.floorColumnWidth).toBeLessThan(15);
+  expect(matrixGeometry.floorColumnWidth).toBeLessThan(matrixGeometry.gradeColumnWidth);
   expect(matrixGeometry.tableHeight).toBeLessThan(450);
   await expect.poll(() => firstDateSheet.locator(".om-floor-head-label .om-vertical-label").first().evaluate(element => getComputedStyle(element).writingMode)).toBe("vertical-rl");
+  const committeeLabel = firstDateSheet.locator(".om-duty-committee").first();
+  await expect(committeeLabel).toBeVisible();
+  const committeeFlow = await committeeLabel.evaluate(element => ({
+    direction: getComputedStyle(element).direction,
+    labelLeft: element.children[0].getBoundingClientRect().left,
+    numberLeft: element.children[1].getBoundingClientRect().left,
+    fontWeight: getComputedStyle(element.children[0]).fontWeight
+  }));
+  expect(committeeFlow.direction).toBe("ltr");
+  expect(committeeFlow.labelLeft).toBeLessThan(committeeFlow.numberLeft);
+  expect(Number(committeeFlow.fontWeight)).toBeGreaterThanOrEqual(800);
   await page.locator("[data-preview-close]").click();
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
     await expect(page.locator("[data-official-print-kind=" + JSON.stringify(kind) + "]")).toBeVisible();
