@@ -406,7 +406,7 @@ for (const helper of ['renderSwapCandidates', 'renderDutyExchangeCandidates']) {
 assert.ok(html.includes("normalizeExamDutyDate(current.date) === normalizeExamDutyDate(other.date) && examDutyTimesOverlap(current, other)") &&
   html.includes("isCoreTeacherUnavailableOnDate(teacher, committee.date, releasedUid)") &&
   rules.includes("function isTeacherAssignedToGrade12OnDate(teacherId, date, exceptUid = null)") &&
-  rules.includes("String(item.uid || '') !== String(exceptUid || '')") &&
+  rules.includes("(!exceptUid || String(item.uid || '') !== String(exceptUid))") &&
   dialogViews.includes("normalizeExamDutyDate(other.date) === normalizeExamDutyDate(current.date) && examDutyTimesOverlap(current, other)"),
   'Same-day exchanges must be allowed only for non-overlapping times, and reciprocal Grade 12 eligibility must ignore only the seat being vacated');
 
