@@ -1975,7 +1975,10 @@
       const isEligible = (teacher, committee, role, partner) => {
         const id = String(teacher?.id || '');
         const date = normalizeExamDutyDate(committee.date);
-        if (!id || assignedTeacherIds.has(id) || assignedDateIds.get(date)?.has(id)) return false;
+        // Re-check dynamic core occupancy after a compensation transfer. The
+        // static eligibility cache was built before any core seat could move.
+        if (!id || assignedTeacherIds.has(id) || assignedDateIds.get(date)?.has(id) ||
+            coreByDate.get(date)?.has(id)) return false;
         return eligibleIdsByUid.get(String(committee.uid))?.has(id) === true;
       };
       const requiredRoles = committee => getRequiredMonitorCount(committee) === 2
@@ -2078,9 +2081,10 @@
             const source = core.find(item => String(item.uid) === String(sourceSlot.uid));
             if (!source || state.lockedCommittees?.[source.uid]) continue;
             const sourceDate = normalizeExamDutyDate(source.date);
-            if (sourceDate === recipientDate || coreByDate.get(sourceDate)?.has(recipientId)) continue;
-            const role = source.inv1?.id === donorId ? 'inv1' :
-              source.inv2?.id === donorId ? 'inv2' : null;
+            if (sourceDate === recipientDate || coreByDate.get(sourceDate)?.has(recipientId) ||
+                assignedDateIds.get(sourceDate)?.has(recipientId)) continue;
+            const role = String(source.inv1?.id || '') === donorId ? 'inv1' :
+              String(source.inv2?.id || '') === donorId ? 'inv2' : null;
             if (!role) continue;
             if (source.inv1?.id === recipientId || source.inv2?.id === recipientId) continue;
             const other = source[role === 'inv1' ? 'inv2' : 'inv1'];
@@ -2115,7 +2119,9 @@
         workloadHours.set(donorId, Math.max(0, (workloadHours.get(donorId) || 0) - movedHours));
         workloadHours.set(recipientId, (workloadHours.get(recipientId) || 0) + movedHours);
         const date = normalizeExamDutyDate(source.date);
-        coreByDate.get(date)?.delete(donorId);
+        const donorStillOnDate = core.some(item => normalizeExamDutyDate(item.date) === date &&
+          (String(item.inv1?.id || '') === donorId || String(item.inv2?.id || '') === donorId));
+        if (!donorStillOnDate) coreByDate.get(date)?.delete(donorId);
         if (!coreByDate.has(date)) coreByDate.set(date, new Set());
         coreByDate.get(date).add(recipientId);
         const donorStats = stats.get(donorId), recipientStats = stats.get(recipientId);
