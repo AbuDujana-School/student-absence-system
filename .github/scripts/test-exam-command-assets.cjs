@@ -1446,9 +1446,10 @@ console.log('[comprehensive print diagnostic]', {
 assert.ok(comprehensiveDay.includes('الكشف الشامل للجان والمراقبين') &&
   comprehensiveDay.includes('معلم مراقب دور فعلي') &&
   comprehensiveDay.includes('مراقبو الدور — تعيين يدوي') &&
-  !comprehensiveDay.includes('معلم احتياط قديم') &&
+  comprehensiveDay.includes('معلم احتياط قديم') &&
+  comprehensiveDay.includes('cr-special-row') &&
   !comprehensiveDay.includes('reserve-table'),
-  'The comprehensive report must show only the manually saved floor-monitor assignments, without a reserve table');
+  'The comprehensive report must show the special-committee monitor as a special duty, preserve manual floor monitors and omit the reserve table');
 printMetrics.activeCommitteeReads = 0;
 const rankedHoursHtml = printApi.hoursHtml([printDate1]);
 assert.equal(printMetrics.activeCommitteeReads,1,
