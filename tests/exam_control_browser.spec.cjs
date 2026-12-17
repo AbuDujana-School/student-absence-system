@@ -2893,7 +2893,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
     await expect(fullRangePreview.locator(".om-page").nth(pageIndex).locator("thead .day-head")).toHaveCount(9);
   }
   // The final teacher page contains only twelve rows; they must stay at the
-  // fixed 6.8mm row height instead of stretching vertically to fill the A4 sheet.
+  // fixed 6.5mm row height instead of stretching vertically to fill the A4 sheet.
   const shortTeacherPage = fullRangePreview.locator(".om-page").nth(5);
   await expect(shortTeacherPage.locator(".om-matrix-table tbody tr")).toHaveCount(12);
   await expect(firstDateSheet.locator(".om-index, .om-index-head")).toHaveCount(0);
@@ -2913,8 +2913,8 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
       floorBackground: getComputedStyle(page.querySelector(".om-monitor-cell")).backgroundColor
     };
   });
-  expect(Math.max(...matrixGeometry.rowHeights)).toBeLessThan(28);
-  expect(Math.min(...matrixGeometry.rowHeights)).toBeGreaterThan(24.5);
+  expect(Math.max(...matrixGeometry.rowHeights)).toBeLessThan(27);
+  expect(Math.min(...matrixGeometry.rowHeights)).toBeGreaterThan(23.5);
   expect(Math.max(...matrixGeometry.rowHeights) - Math.min(...matrixGeometry.rowHeights)).toBeLessThan(1);
   expect(matrixGeometry.nameColumnWidth).toBeGreaterThan(100);
   expect(matrixGeometry.nameColumnWidth).toBeLessThan(120);
