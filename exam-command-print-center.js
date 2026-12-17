@@ -1768,7 +1768,7 @@
     }).join('') : '<p class="text-xs text-amber-800">لا توجد أيام مراقبة فعلية مسجلة بين 20 و30 ديسمبر 2026.</p>';
     var chosen = days.find(function (item) { return item.date === selected; });
     var message = chosen ? whatsappDailyMessage(selected) : '';
-    messageHost.textContent = message || 'لا يمكن إنشاء الرسالة قبل وجود فترة أولى محددة صراحةً في جدول الاختبارات.';
+    messageHost.textContent = message || 'لا توجد فترة أولى محددة لهذا اليوم.';
     var warnings = [];
     if (chosen && chosen.missingSeats.length) {
       warnings.push('تنبيه: توجد مقاعد مراقبة غير مسندة في ' +
@@ -2167,8 +2167,7 @@
           '</div><p id="official-print-date-status" class="text-xs font-bold text-slate-700" aria-live="polite"></p>' +
         '</div>' +
         '<section class="rounded-xl border border-emerald-300 bg-emerald-50 p-3 space-y-3" aria-labelledby="official-whatsapp-title">' +
-          '<div><h3 id="official-whatsapp-title" class="text-sm font-black text-emerald-950">رسائل واتساب اليومية للمراقبين</h3>' +
-          '<p class="mt-1 text-xs text-emerald-900">اختر يومًا من أيام الاختبارات الفعلية (20–30 ديسمبر 2026). تُسحب الأسماء والأوقات من الجدول والتكليفات المحفوظة، وتُحدّث عند تغيّرها.</p></div>' +
+          '<div><h3 id="official-whatsapp-title" class="text-sm font-black text-emerald-950">واتساب المراقبين غدًا</h3></div>' +
           '<div id="official-whatsapp-days" class="flex flex-wrap gap-2" aria-label="أيام رسائل المراقبين"></div>' +
           '<p id="official-whatsapp-status" class="text-xs font-bold text-amber-800" aria-live="polite"></p>' +
           '<pre id="official-whatsapp-message" dir="rtl" class="whitespace-pre-wrap rounded-lg border border-emerald-200 bg-white p-3 text-sm leading-7 text-slate-900 font-sans"></pre>' +
