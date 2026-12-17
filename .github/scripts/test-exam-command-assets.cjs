@@ -1112,11 +1112,26 @@ assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map'
   'The daily signature sheet must print the saved floor-monitor names and periods visibly, only once on the final page');
 
 
+const matrixModelSource = officialPrintCenter.slice(
+  officialPrintCenter.indexOf('function matrixModel('),
+  officialPrintCenter.indexOf('function matrixHtml(')
+);
+const signatureModelSource = officialPrintCenter.slice(
+  officialPrintCenter.indexOf('function signatureModel('),
+  officialPrintCenter.indexOf('function signaturePages(')
+);
+const whatsappModelSource = officialPrintCenter.slice(
+  officialPrintCenter.indexOf('function whatsappDailyModel('),
+  officialPrintCenter.indexOf('function whatsappDailyMessage(')
+);
 assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = new Map()') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
   officialPrintCenter.includes('model.floorMonitors.length') &&
-  !officialPrintCenter.includes('standby'),
-  'Floor-monitor duty must come only from its own saved records; no reserve pool may feed print reports');
+  !matrixModelSource.includes('standby') &&
+  !signatureModelSource.includes('standby') &&
+  whatsappModelSource.includes('state.standbyPlan') &&
+  whatsappModelSource.includes('reservePlan.teachers'),
+  'Floor-monitor print reports must remain isolated from reserve data; WhatsApp may include only explicitly selected reserve teachers');
 
 
 const printDate1 = '2026/12/20';
