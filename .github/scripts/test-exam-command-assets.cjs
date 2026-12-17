@@ -120,7 +120,7 @@ assert.ok(specialCommittee.includes("function hasRegularDutyConflict") &&
   specialCommittee.includes("dutyIntervalsOverlap(event, item)") &&
   specialCommittee.includes("actualMinutes / 60") &&
   specialCommittee.includes("segments") &&
-  specialCommittee.includes("special-day") &&
+  specialCommittee.includes("special-session") &&
   specialCommittee.includes("date.replaceAll('/', '')"),
   'The special committee must calculate net daily intervals and reject only overlapping duties across regular, floor and special assignments');
 assert.ok(html.includes('state.specialCommitteeTeacherStats = window.ExamSpecialCommittee?.augmentTeacherStats') &&
