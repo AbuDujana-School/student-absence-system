@@ -2872,8 +2872,8 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   expect(Math.max(...matrixGeometry.rowHeights) - Math.min(...matrixGeometry.rowHeights)).toBeLessThan(1);
   expect(matrixGeometry.nameColumnWidth).toBeGreaterThan(100);
   expect(matrixGeometry.nameColumnWidth).toBeLessThan(120);
-  expect(matrixGeometry.gradeColumnWidth).toBeGreaterThan(18);
-  expect(matrixGeometry.gradeColumnWidth).toBeLessThan(30);
+  expect(matrixGeometry.gradeColumnWidth).toBeGreaterThan(5);
+  expect(matrixGeometry.gradeColumnWidth).toBeLessThan(8);
   expect(matrixGeometry.floorColumnWidth).toBeLessThan(15);
   expect(matrixGeometry.floorColumnWidth).toBeLessThan(matrixGeometry.gradeColumnWidth);
   expect(matrixGeometry.tableHeight).toBeLessThan(450);
