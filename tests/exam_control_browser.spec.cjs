@@ -526,8 +526,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     Object.entries(state.g11ClassSettings || {}).forEach(([examId, settings]) => {
       Object.entries(settings || {}).forEach(([classId, setting]) => {
         if (setting && typeof setting === "object" && classId !== "_mode") {
-          savedClassPeriodFields.push({ examId, classId, periodId:setting.periodId });
+          savedClassPeriodFields.push({ examId, classId, periodId:setting.periodId, start:setting.start, end:setting.end });
           setting.periodId = "";
+          const exam = state.examSchedule.find(row => row.id === examId);
+          if (exam && String(exam.periodId) === "2") { setting.start = "10:30"; setting.end = "12:00"; }
         }
       });
     });
@@ -550,7 +552,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     });
     savedClassPeriodFields.forEach(original => {
       const setting = state.g11ClassSettings?.[original.examId]?.[original.classId];
-      if (setting) setting.periodId = original.periodId;
+      if (setting) { setting.periodId = original.periodId; setting.start = original.start; setting.end = original.end; }
     });
     const originalOmaniRoster = state.teachers.omani;
     const originalStandbyPlan = state.standbyPlan;
