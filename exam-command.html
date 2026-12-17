@@ -2041,11 +2041,12 @@
         state.coreLastValidation
       );
 
-      // Special-committee workload is added only to the visible total-school
-      // report projection, never to the core allocator or fairness calculations.
-      if (window.ExamSpecialCommittee?.augmentTeacherStats) {
-        state.teacherStats = window.ExamSpecialCommittee.augmentTeacherStats(state.teacherStats);
-      }
+      // Keep special-committee hours in a separate reporting projection.
+      // Never mutate state.teacherStats: committee allocation, teacher eligibility,
+      // fairness, swaps and workload selection all consume that operational ledger.
+      state.specialCommitteeTeacherStats = window.ExamSpecialCommittee?.augmentTeacherStats
+        ? window.ExamSpecialCommittee.augmentTeacherStats(state.teacherStats)
+        : state.teacherStats;
 
     }
 
