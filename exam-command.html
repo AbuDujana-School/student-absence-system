@@ -4943,6 +4943,10 @@
       if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date, releasedUid)) {
         issues.push('المعلم مخصص للصف الثاني عشر أو مكلف فيه في اليوم نفسه.');
       }
+      if (!isGrade12CommitteeRecord(committee) &&
+          isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, committee.date)) {
+        issues.push('المعلم مكلف باللجنة الخاصة في اليوم نفسه.');
+      }
       if (ConstraintValidator.isSubjectConflict(teacher, committee)) issues.push('تعارض تخصص مع مادة الاختبار.');
       if (ConstraintValidator.isExcused(teacher, committee.date)) issues.push('المعلم معتذر في هذا اليوم.');
       if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) {
