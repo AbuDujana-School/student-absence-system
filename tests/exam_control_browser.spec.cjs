@@ -4684,7 +4684,9 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(code).toContain("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;");
   expect(code).toContain("replacementOptions.sort((a, b) => Number(b.preservesMixedPair) - Number(a.preservesMixedPair));");
   expect(code).not.toContain("hasEligibleOppositeForPair");
-  expect(code).toContain("// Nationality must never veto an otherwise valid hours-fairness or day-spread improvement.");
+  expect(code).toContain("// Every swap must use the same cached eligibility matrix as initial assignment,");
+  expect(allocation).toContain("if (!isBaseEligibleForCommittee(minT, cMax)) continue;");
+  expect(allocation).toContain("if (!isBaseEligibleForCommittee(maxT, cMin)) continue;");
   expect(code).not.toContain("if (minT.nat !== replacedSeatNat) continue;");
   expect(code).not.toContain("if (maxT.nat !== replacedMinSeatNat) continue;");
   expect(code).not.toContain("if (earlyT.nat !== lateSeatNat || lateT.nat !== earlySeatNat) continue;");
@@ -9722,7 +9724,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v274'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v275'");
   expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v159'");
 });
 
