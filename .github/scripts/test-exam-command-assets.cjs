@@ -1481,7 +1481,9 @@ assert.ok(singleSeatSignatureHtml.includes('<div class="split-row">—</div>'),
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
 assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
   daySignatureHtml.includes('معلم مراقب دور فعلي') &&
-  !daySignatureHtml.includes('معلم احتياط قديم') &&
+  daySignatureHtml.includes('معلم احتياط قديم') &&
+  daySignatureHtml.includes('اللجنة الخاصة') &&
+  daySignatureHtml.includes('special-signature-row') &&
   daySignatureHtml.includes('وزارة التعليم') &&
   daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري') &&
   daySignatureHtml.includes('(تاسع - 12)') &&
