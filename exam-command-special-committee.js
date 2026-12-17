@@ -226,6 +226,21 @@
     return linked.flatMap(item => dutySegments(item, true));
   }
 
+  function dutyDate(record) {
+    const directDate = dayKey(record?.date);
+    if (directDate) return directDate;
+    const uid = String(record?.uid || '');
+    const baseUid = uid.replace(/_c\d+$/, '');
+    const schedules = [
+      ...(Array.isArray(state.examSchedule) ? state.examSchedule : []),
+      ...(typeof getActiveCommittees === 'function' ? getActiveCommittees() : [])
+    ];
+    const linked = schedules.find(item =>
+      (uid && String(item?.uid || '') === uid) ||
+      (baseUid && String(item?.id || '') === baseUid));
+    return dayKey(linked?.date);
+  }
+
   function dutyIntervalsOverlap(event, record) {
     const eventParts = dutySegments(event);
     const otherParts = dutySegments(record);
@@ -238,7 +253,7 @@
 
   function hasRegularDutyConflict(teacherId, event) {
     return (Array.isArray(state.assignments) ? state.assignments : []).some(record =>
-      dayKey(record?.date) === event.date &&
+      dutyDate(record) === event.date &&
       [record?.inv1Id, record?.inv2Id, record?.inv1?.id, record?.inv2?.id]
         .some(personId => String(personId || '') === teacherId) &&
       dutyIntervalsOverlap(event, record)
