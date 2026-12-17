@@ -117,7 +117,7 @@ assert.ok(distributionManager.includes('function renderSharedMonitoringGroups()'
   distributionManager.includes('StorageManager.save()'),
   'Shared monitoring groups must support member selection, deletion and durable autosave');
 assert.ok(allocation.includes('sharedGroupMismatchForTeacher') &&
-  allocation.includes('sharedGroupAlignmentCost') &&
+  allocation.includes('sharedGroupAlignmentDeltaForExchange') &&
   allocation.includes('bestSharedGroupDelta') &&
   allocation.includes('Shared transport groups are an advisory tie-break only'),
   'Shared groups must remain a soft allocation preference that breaks fairness ties only');
