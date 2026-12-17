@@ -508,7 +508,6 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const releaseInvalid = initialReleaseRows.find(row => row.key !== releaseArabic?.key && row.key !== releaseMath?.key);
     if (!releaseArabic || !releaseMath || !releaseInvalid) throw new Error("Correction release rows were not built from the current schedule");
     state.gradingReleaseDecisions = {
-      ...(state.gradingReleaseDecisions || {}),
       [releaseArabic.key]: { status: "release", date: "2026/12/23" },
       [releaseMath.key]: { status: "none" },
       [releaseInvalid.key]: { status: "release", date: "2026/99/99" }
@@ -553,8 +552,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       timetableHasTimes: timetable.includes("08:00") && timetable.includes("09:30"),
       signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
       signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
-      signatureHasGrade12Separate: grade12SignatureHtml.includes("الصف الثاني عشر (مستقل)"),
-      signatureHasSchool: signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(9–12)"),
+      signatureHasGrade12Separate: grade12SignatureHtml.includes("لجنة رقم 31") && grade12SignatureHtml.includes("معلم ثاني عشر حصري") && !grade12SignatureHtml.includes("معلم اختبار أول"),
+      signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(تاسع - 12)"),
+      signatureHasPeriodHeading: signature.includes("الفترة الأولى —") && signature.includes("sig-period-heading"),
+      signatureFloorDutySeparated: signature.includes("مراقبو الدور") && signature.includes("معلم مراقب دور فعلي") && !signature.includes("فترة التكليف"),
+      singlePeriodOmitsPeriodHeading: !grade12SignatureHtml.includes("sig-period-heading") && !grade12SignatureHtml.includes("الفترة الأولى"),
       signatureHasApproval: !signature.includes("مسؤول الكنترول") && !signature.includes("رئيس لجنة الكنترول") && !signature.includes("مدير المدرسة"),
       matrixHasFirstPeriod: matrix.includes('<td class="om-day-cell om-assigned-cell"><span class="om-duty-entry"><small class="om-duty-committee'),
       matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x1") === true,
@@ -607,9 +609,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       releaseRowsAreIndependent: releaseRows.some(row => row.stageId === "grade9" && row.subject === "اللغة العربية" && row.status === "release" && row.releaseDate === "2026/12/23") &&
         releaseRows.some(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject) && row.status === "none"),
       releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ المواد للتصحيح"),
-      releaseHtmlShowsNoRelease: releaseHtml.includes("—"),
-      releaseHtmlShowsInvalidDate: releaseRows.some(row => row.key === releaseInvalid.key && row.status === "invalid") &&
-        releaseHtml.includes("تاريخ التفريغ المحدد غير صالح"),
+      releaseHtmlHidesNoReleaseAndInvalidRows: !releaseHtml.includes("<td>" + releaseMath.subject + "</td>") &&
+        !releaseHtml.includes("<td>" + releaseInvalid.subject + "</td>") &&
+        !releaseHtml.includes("تاريخ التفريغ المحدد غير صالح") &&
+        (releaseHtml.match(/<tr>/g) || []).length === 2,
       printDocuments
     };
   });
@@ -665,6 +668,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureHasNoExamTimes).toBe(true);
   expect(result.signatureHasGrade12Separate).toBe(true);
   expect(result.signatureHasSchool).toBe(true);
+  expect(result.signatureHasPeriodHeading).toBe(true);
+  expect(result.signatureFloorDutySeparated).toBe(true);
+  expect(result.singlePeriodOmitsPeriodHeading).toBe(true);
   expect(result.signatureHasApproval).toBe(true);
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixGrade9FirstPeriod).toBe(true);
@@ -718,8 +724,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.summaryOmitsGrade12OnOtherDates).toBe(true);
   expect(result.releaseRowsAreIndependent).toBe(true);
   expect(result.releaseHtmlShowsChosenDate).toBe(true);
-  expect(result.releaseHtmlShowsNoRelease).toBe(true);
-  expect(result.releaseHtmlShowsInvalidDate).toBe(true);
+  expect(result.releaseHtmlHidesNoReleaseAndInvalidRows).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
@@ -9241,7 +9246,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v259'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v260'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
