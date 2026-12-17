@@ -128,8 +128,8 @@
   function uniqueDates(records) {
     return Array.from(new Set((records || []).map(function (x) { return dateKey(x.date); }).filter(Boolean))).sort();
   }
-  // Fill the complete calendar span between the first and last scheduled exam days.
-  // Weekend / rest days remain blank, but approved correction releases may still appear.
+  // Show the full examination span while omitting Oman weekend days (Friday/Saturday).
+  // The change is report-only: saved schedules and assignments are never modified.
   function calendarDateSpan(scheduledDates) {
     var valid = (scheduledDates || []).map(dateParts).filter(Boolean);
     if (!valid.length) return [];
@@ -137,7 +137,10 @@
     var last = Math.max.apply(null, valid.map(function (item) { return item.date.getTime(); }));
     var result = [];
     for (var stamp = first; stamp <= last; stamp += 86400000) {
-      result.push(dateKey(new Date(stamp).toISOString()));
+      var date = new Date(stamp);
+      var weekday = date.getUTCDay();
+      if (weekday === 5 || weekday === 6) continue;
+      result.push(dateKey(date.toISOString()));
     }
     return result;
   }
@@ -503,12 +506,10 @@
     var model = matrixModel(dateFilter);
     if (!model.dates.length || !model.roster.length) return '';
     var teacherPages = [];
-    // Fit up to twenty teachers on each landscape A4 page to avoid half-empty sheets.
-    for (var ti=0;ti<model.roster.length;ti+=20) teacherPages.push(model.roster.slice(ti,ti+20));
-    var datePages = [];
-    // Six calendar days per landscape sheet: the 20-teacher capacity remains,
-    // while the 20–30 December period is laid out on two sheets (6 + 5 days).
-    for (var di=0;di<model.dates.length;di+=6) datePages.push(model.dates.slice(di,di+6));
+    // Every sheet keeps the complete examination period; only the teacher roster
+    // is paginated so a reader never has to combine date fragments from sheets.
+    for (var ti=0;ti<model.roster.length;ti+=16) teacherPages.push(model.roster.slice(ti,ti+16));
+    var datePages = [model.dates.slice()];
     if (!teacherPages.length) teacherPages.push([]);
     if (!datePages.length) datePages.push([]);
     var output = [];
@@ -517,6 +518,17 @@
       ? (academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year-1)+' / '+
         ((academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year-1)+1) : '';
     var semesterLabel = termLabel().split(' • العام الدراسي')[0];
+    var floorColumnWidth = 3;
+    var gradeColumnWidth = Math.max(4.8,
+      (281 - 27 - (model.dates.length * floorColumnWidth)) / (model.dates.length * 4));
+    var matrixColumns = '<colgroup><col style="width:27mm">';
+    model.dates.forEach(function () {
+      for (var gradeColumn = 0; gradeColumn < 4; gradeColumn++) {
+        matrixColumns += '<col style="width:' + gradeColumnWidth.toFixed(2) + 'mm">';
+      }
+      matrixColumns += '<col style="width:' + floorColumnWidth + 'mm">';
+    });
+    matrixColumns += '</colgroup>';
     var pageTotal = teacherPages.length*datePages.length;
     var pageNumber = 0;
     datePages.forEach(function(datePage) {
@@ -544,11 +556,11 @@
           }
           var html = items.map(function(item) {
             // Ordinary single-period duty is shown by the shaded cell only.
-            var mark = item.periodMark === 'x1' ? 'x<sub>1</sub>' :
-              item.periodMark === 'x2' ? 'x<sub>2</sub>' : '';
+            var mark = item.periodMark === 'x2'
+              ? '<sup class="om-duty-period-mark" aria-label="الفترة الثانية">2</sup>' : '';
             var committee = item.committeeNumber
               ? '<small class="om-duty-committee om-vertical-pair"><span class="om-vertical-label">لجنة</span><span class="om-vertical-label">'+esc(item.committeeNumber)+'</span></small>' : '';
-            return '<span class="om-duty-entry">'+(mark ? '<strong class="om-duty-mark">'+mark+'</strong>' : '')+committee+'</span>';
+            return '<span class="om-duty-entry">'+committee+mark+'</span>';
           }).join('');
           return '<td class="om-day-cell om-assigned-cell">'+html+'</td>';
         }
@@ -558,7 +570,7 @@
             duty.teacher = teacher;
             duty.date = date;
             var floor = duty.floorMonitor
-              ? '<td class="om-day-cell om-monitor-cell"><small class="om-floor-monitor om-vertical-pair"><span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span></small></td>'
+              ? '<td class="om-day-cell om-monitor-cell"><span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span></td>'
               : '<td class="om-day-cell om-empty-grade"></td>';
             return gradeCell(duty,'grade9')+gradeCell(duty,'grade10')+
               gradeCell(duty,'grade11')+gradeCell(duty,'grade12')+floor;
@@ -571,10 +583,12 @@
           '<div class="om-sheet-meta">الفترة: '+esc(periodRange)+' | عدد المعلمين: '+model.roster.length+
           ' | الصفوف: 9 - 10 - 11 - 12</div></div>'+
           '<div class="om-sheet-left">الفصل الدراسي: '+esc(semesterLabel)+'<br>العام الدراسي: '+esc(academicYear)+'</div></div>'+
-          '<div class="om-sheet-legend"><span>x₁ = الفترة الأولى (عند وجود فترتين)</span>'+
-          '<span>x₂ = الفترة الثانية</span><span>الصفوف المشمولة: 9 • 10 • 11 • 12</span>'+
-          '<span>مراقب الدور تكليف مستقل محفوظ بالنظام</span></div>'+
-          '<table class="om-matrix-table"><thead><tr><th class="om-teacher-head" rowspan="2">اسم المعلم</th>'+dayHeaders+
+          '<div class="om-sheet-legend"><span><i class="om-legend-box om-duty-key"></i>مراقبة لجنة</span>'+
+          '<span><i class="om-legend-box om-correction-key"></i>تصحيح</span>'+
+          '<span><b class="om-legend-period">2</b>الفترة الثانية</span>'+
+          '<span><b class="om-legend-floor">●</b>مراقب الدور</span>'+
+          '<span>الصفوف: 9 • 10 • 11 • 12</span></div>'+
+          '<table class="om-matrix-table">'+matrixColumns+'<thead><tr><th class="om-teacher-head" rowspan="2">اسم المعلم</th>'+dayHeaders+
           '</tr><tr>'+subHeaders+'</tr></thead><tbody>'+rows+'</tbody></table>'+
           '<div class="om-sheet-footer"><span>سجل التكليفات الفعلية للمراقبين ومراقبي الدور</span>'+
           '<span>تاريخ الطباعة: '+esc(printDateToday())+'</span><span>صفحة '+pageNumber+' من '+pageTotal+'</span></div></section>');
@@ -1275,18 +1289,27 @@
       '#'+ROOT_ID+' .om-matrix-table thead{display:table-header-group;}#'+ROOT_ID+' .om-matrix-table tbody tr{height:8mm;max-height:8mm;break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .om-matrix-table tbody td{height:8mm;max-height:8mm;overflow:hidden;}#'+ROOT_ID+' .om-page:last-child{page-break-after:auto;break-after:auto;}',
       '#'+ROOT_ID+' .om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .om-matrix-table thead th{background:#e6e6e6!important;font-size:8.5pt;font-weight:700;padding:1mm .5mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .om-matrix-table .om-teacher-head,#'+ROOT_ID+' .om-matrix-table .om-teacher{width:30mm;text-align:right;padding-right:1.2mm;font-size:7pt;font-weight:700;white-space:normal;overflow-wrap:normal;word-break:normal;line-height:1.05;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-teacher-head,#'+ROOT_ID+' .om-matrix-table .om-teacher{width:27mm;text-align:right;padding-right:1mm;font-size:7pt;font-weight:700;white-space:normal;overflow-wrap:normal;word-break:normal;line-height:1.05;}',
       '#'+ROOT_ID+' .om-matrix-table .day-head{font-size:8pt;line-height:1.15;}',
       '#'+ROOT_ID+' .om-matrix-table .day-head span,#'+ROOT_ID+' .om-matrix-table .day-head bdi,#'+ROOT_ID+' .om-matrix-table .day-head small{display:block;}',
       '#'+ROOT_ID+' .om-matrix-table .day-head small{font-size:6.5pt;font-weight:600;margin-top:.4mm;}',
       '#'+ROOT_ID+' .om-matrix-table .om-day-cell{min-height:22px;height:auto;font-size:7.2pt;line-height:1.15;border-left:1pt solid #000;border-right:1pt solid #000;}',
       '#'+ROOT_ID+' .om-matrix-table .om-assigned-cell{background:#fff2b3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:700;}',
-      '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{background:#dedede!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{background:#fff2b3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{padding:0!important;}',
+      '#'+ROOT_ID+' .om-floor-indicator{display:inline-block;font-size:6pt;line-height:1;color:#8a5a00!important;font-weight:900;}',
+      '#'+ROOT_ID+' .om-legend-floor{display:inline-block;font-size:7pt;color:#8a5a00!important;font-weight:900;margin-left:.7mm;}',
+      '#'+ROOT_ID+' .om-legend-period{display:inline-block;font-size:6pt;line-height:1;border:.5pt solid #555;padding:0 .6mm;margin-left:.7mm;}',
+      '#'+ROOT_ID+' .om-correction-key{background:#b9e8c5!important;}',
+      '#'+ROOT_ID+' .om-monitor-key{background:#fff2b3!important;}',
+      '#'+ROOT_ID+' .om-duty-key{background:#fff2b3!important;}',
       '#'+ROOT_ID+' .om-matrix-table .om-correction-cell{background:#b9e8c5!important;color:#14532d!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .om-duty-entry{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:.3mm;padding:.1mm 0;border-bottom:.35pt dotted #777;}#'+ROOT_ID+' .om-duty-entry:last-child{border-bottom:0;}',
-      '#'+ROOT_ID+' .om-duty-subject{display:block;font-size:7.2pt;font-weight:700;}#'+ROOT_ID+' .om-duty-committee{display:inline-flex;font-size:4.4pt;font-weight:800;}',
-      '#'+ROOT_ID+' .om-vertical-pair{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:.25mm;direction:rtl;white-space:nowrap;vertical-align:middle;}#'+ROOT_ID+' .om-vertical-label{display:inline-block;writing-mode:vertical-rl;text-orientation:mixed;white-space:nowrap;line-height:.9;font-size:4.4pt;font-weight:800;transform:scale(.9);transform-origin:center center;}',
-      '#'+ROOT_ID+' .om-correction-label{color:#14532d!important;font-size:4.8pt!important;}#'+ROOT_ID+' .om-floor-head-label{font-size:4.4pt;}',
+      '#'+ROOT_ID+' .om-duty-entry{display:flex;position:relative;flex-direction:row;align-items:center;justify-content:flex-start;gap:.2mm;width:100%;min-height:7.5mm;padding:.1mm 0;}',
+      '#'+ROOT_ID+' .om-duty-subject{display:block;font-size:7.2pt;font-weight:700;}#'+ROOT_ID+' .om-duty-committee{display:inline-flex;font-size:5.2pt;font-weight:900;}',
+      '#'+ROOT_ID+' .om-vertical-pair{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:.45mm;direction:ltr;white-space:nowrap;vertical-align:middle;}#'+ROOT_ID+' .om-vertical-label{display:inline-block;writing-mode:vertical-rl;text-orientation:mixed;white-space:nowrap;line-height:.82;font-size:5.2pt;font-weight:900;transform:none;transform-origin:center center;}',
+      '#'+ROOT_ID+' .om-duty-committee{position:absolute;left:.7mm;top:50%;transform:translateY(-50%);}',
+      '#'+ROOT_ID+' .om-duty-period-mark{position:absolute;right:.45mm;top:.35mm;font-size:5.2pt;line-height:1;font-weight:900;color:#111!important;}',
+      '#'+ROOT_ID+' .om-correction-label{color:#14532d!important;font-size:5pt!important;}#'+ROOT_ID+' .om-floor-head-label{font-size:4.4pt;}',
       '#'+ROOT_ID+' .om-floor-monitor{display:inline-flex;align-items:center;justify-content:center;margin:0 auto;padding:.1mm 0;font-size:4.4pt;line-height:.9;font-weight:800;}#'+ROOT_ID+' .om-empty-cell{font-size:7pt;}',
       '#'+ROOT_ID+' .om-sheet-footer{display:flex;justify-content:space-between;gap:2mm;margin-top:auto;padding-top:1mm;border-top:.6pt solid #000;font-size:7.5pt;font-weight:700;}',
       '#'+ROOT_ID+' .os-page{direction:rtl;width:100%;min-height:277mm;}',
