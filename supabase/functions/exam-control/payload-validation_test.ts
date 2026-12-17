@@ -392,3 +392,74 @@ Deno.test("rejects malformed subject keys on floor-monitor assignments", () => {
   }];
   assert(!validExamPayload(payload), "A supplied subject key must be non-empty and no longer than 120 characters.");
 });
+
+
+Deno.test("accepts optional shared monitoring groups with teachers from mixed specialties", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.teachers.omani = [
+    { id: "shared-teacher-1", name: "معلم رياضيات", subject: "الرياضيات" },
+    { id: "shared-teacher-2", name: "معلم لغة عربية", subject: "اللغة العربية" },
+  ];
+  payload.sharedMonitoringGroups = [{
+    id: "shared-group-1",
+    name: "مجموعة النقل الأولى",
+    enabled: true,
+    teacherIds: ["shared-teacher-1", "shared-teacher-2"],
+  }];
+  assert(validExamPayload(payload), "A mixed-specialty group must be accepted as an optional scheduling preference.");
+  delete payload.sharedMonitoringGroups;
+  assert(validExamPayload(payload), "Legacy schema-v7 payloads without shared groups must remain valid.");
+});
+
+Deno.test("accepts disabled and not-yet-filled shared monitoring groups", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.sharedMonitoringGroups = [
+    { id: "shared-empty", name: "مجموعة قيد الإعداد", enabled: false, teacherIds: [] },
+    { id: "shared-one", name: "مجموعة معلم واحد", teacherIds: ["teacher-not-yet-in-roster"] },
+  ];
+  assert(validExamPayload(payload), "Administrators may save an empty or one-member group before finishing member selection.");
+});
+
+Deno.test("rejects malformed and overlapping shared monitoring groups", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.sharedMonitoringGroups = [{ id: "bad id", name: "مجموعة", teacherIds: [] }];
+  assert(!validExamPayload(payload), "Group IDs must use a stable safe identifier format.");
+
+  payload.sharedMonitoringGroups = [{ id: "shared-empty", name: "   ", teacherIds: [] }];
+  assert(!validExamPayload(payload), "Group names must be non-empty.");
+
+  payload.sharedMonitoringGroups = [
+    { id: "shared-one", name: "الأولى", teacherIds: ["teacher-1", "teacher-1"] },
+  ];
+  assert(!validExamPayload(payload), "A teacher must not appear twice in one group.");
+
+  payload.sharedMonitoringGroups = [
+    { id: "shared-one", name: "الأولى", teacherIds: ["teacher-1"] },
+    { id: "shared-two", name: "الثانية", teacherIds: ["teacher-1"] },
+  ];
+  assert(!validExamPayload(payload), "One teacher cannot be placed in two overlapping preference groups.");
+
+  payload.sharedMonitoringGroups = [
+    { id: "shared-same", name: "الأولى", teacherIds: [] },
+    { id: "shared-same", name: "الثانية", teacherIds: [] },
+  ];
+  assert(!validExamPayload(payload), "Group IDs must be unique.");
+  payload.sharedMonitoringGroups = [{ id: "shared-one", name: "الأولى", enabled: "yes", teacherIds: [] }];
+  assert(!validExamPayload(payload), "The group enabled flag must be boolean.");
+});
+
+Deno.test("bounds shared monitoring group and member collections", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  payload.sharedMonitoringGroups = Array.from({ length: 101 }, (_, index) => ({
+    id: "shared-" + String(index).padStart(3, "0"),
+    name: "مجموعة " + index,
+    teacherIds: [],
+  }));
+  assert(!validExamPayload(payload), "Shared group count must remain bounded.");
+  payload.sharedMonitoringGroups = [{
+    id: "shared-many",
+    name: "مجموعة كبيرة",
+    teacherIds: Array.from({ length: 101 }, (_, index) => "teacher-" + index),
+  }];
+  assert(!validExamPayload(payload), "Member count must remain bounded.");
+});

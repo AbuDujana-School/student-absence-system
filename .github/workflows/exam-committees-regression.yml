@@ -29,7 +29,7 @@ on:
       - '.github/scripts/test-sw-navigation.cjs'
       - '.github/workflows/exam-committees-regression.yml'
   push:
-    branches: ['feature/exam-teacher-directory-redesign']
+    branches: ['feature/exam-teacher-directory-redesign', 'feat/exam-shared-monitor-days-20261217']
     paths:
       - 'exam-command.html'
       - 'exam-command.css'

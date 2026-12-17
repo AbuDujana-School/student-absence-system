@@ -8,6 +8,14 @@ on:
       - "tests/admin-panel-scroll.browser.spec.cjs"
       - "tests/admin_records_center_permission_test.mjs"
       - ".github/workflows/admin-panel-scroll-tests.yml"
+  push:
+    branches:
+      - "feat/exam-shared-monitor-days-20261217"
+    paths:
+      - "index.html"
+      - "tests/admin-panel-scroll.browser.spec.cjs"
+      - "tests/admin_records_center_permission_test.mjs"
+      - ".github/workflows/admin-panel-scroll-tests.yml"
 
 permissions:
   contents: read

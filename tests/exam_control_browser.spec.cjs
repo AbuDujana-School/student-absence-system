@@ -9290,7 +9290,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v262'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v263'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -11451,5 +11451,90 @@ test("all Grade 9–12 teachers share invigilation while correction-release scop
   expect(result.assignedOtherDayAvailable).toBe(true);
   expect(result.mixedDateFormatSameDayUnavailable).toBe(true);
   expect(result.manualIdsPersistable).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("general administrator creates, edits, saves, reloads and removes shared monitoring groups", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const directory = [...payload.teachers.omani, ...payload.teachers.expat];
+  directory.forEach((teacher, index) => {
+    teacher.subject = ["الرياضيات", "اللغة العربية", "العلوم", "الدراسات الاجتماعية"][index % 4];
+  });
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await expect(page.locator("#edm-shared-groups")).toBeVisible();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+
+  await page.locator("#edm-shared-group-add").click();
+  const groupCard = page.locator("#edm-shared-monitor-groups .edm-shared-group-card").first();
+  await expect(groupCard).toBeVisible();
+  await expect(groupCard.locator("[data-edm-shared-teacher-id]")).toHaveCount(directory.length);
+  const groupId = await groupCard.getAttribute("data-shared-group-card");
+  expect(groupId).toMatch(/^shared-[a-z0-9]+-[a-z0-9]+$/);
+
+  const names = await groupCard.locator("[data-edm-shared-teacher-id]").evaluateAll(nodes =>
+    nodes.slice(0, 3).map(node => node.getAttribute("data-edm-shared-teacher-id"))
+  );
+  expect(names).toHaveLength(3);
+  await groupCard.locator('[data-edm-shared-group-name]').fill("مجموعة النقل من المناطق البعيدة");
+  await groupCard.locator('[data-edm-shared-group-name]').press("Tab");
+
+  for (const teacherId of names) {
+    await page.locator('[data-edm-shared-teacher-id="' + teacherId + '"]').check();
+  }
+  await expect.poll(() => {
+    const saves = calls.filter(call => call.action === "save_state");
+    const group = saves.at(-1)?.payload?.sharedMonitoringGroups?.[0];
+    return group?.teacherIds?.length || 0;
+  }, { timeout: 15000 }).toBe(3);
+
+  const savedGroup = calls.filter(call => call.action === "save_state").at(-1).payload.sharedMonitoringGroups[0];
+  expect(savedGroup.name).toBe("مجموعة النقل من المناطق البعيدة");
+  expect(savedGroup.enabled).toBe(true);
+  expect(savedGroup.teacherIds).toEqual(expect.arrayContaining(names));
+  expect(new Set(directory.filter(teacher => savedGroup.teacherIds.includes(teacher.id)).map(teacher => teacher.subject)).size)
+    .toBeGreaterThan(1);
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#edm-shared-group-add")).toBeEnabled();
+  const reloadedCard = page.locator('#edm-shared-monitor-groups [data-shared-group-card="' + groupId + '"]');
+  await expect(reloadedCard).toContainText("مجموعة النقل من المناطق البعيدة");
+  for (const teacherId of names) {
+    await expect(reloadedCard.locator('[data-edm-shared-teacher-id="' + teacherId + '"]')).toBeChecked();
+  }
+
+  await reloadedCard.locator("[data-edm-shared-group-remove]").click();
+  await expect.poll(() => {
+    const saves = calls.filter(call => call.action === "save_state");
+    return saves.at(-1)?.payload?.sharedMonitoringGroups?.length ?? -1;
+  }, { timeout: 15000 }).toBe(0);
+  expect(calls.filter(call => call.action === "save_state").at(-1).payload.sharedMonitoringGroups).toEqual([]);
+});
+
+test("delegated exam managers can view shared monitoring groups but cannot change them", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.sharedMonitoringGroups = [{
+    id: "shared-delegated-group",
+    name: "مجموعة محفوظة",
+    enabled: true,
+    teacherIds: ["duty-swap-teacher-1", "duty-swap-teacher-2"],
+  }];
+  const calls = await openExam(page, {
+    role: "teacher",
+    canManage: true,
+    payload,
+    url: APP_URL + "?mode=admin"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await expect(page.locator("#edm-shared-group-add")).toBeDisabled();
+  await expect(page.locator("#edm-shared-monitor-groups .edm-shared-group-card")).toHaveCount(1);
+  await expect(page.locator("#edm-shared-monitor-groups input[data-edm-shared-teacher-id]").first()).toBeDisabled();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });

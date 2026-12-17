@@ -10,7 +10,7 @@
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
   </style>
-    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261217-vacancy-navigation-1" />
+    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261217-shared-monitor-days-2" />
 
   
 
@@ -1189,6 +1189,17 @@
         <div id="edm-pre-distribution-settings"></div>
       </section>
 
+      <section id="edm-shared-groups" class="edm-policy-box edm-shared-groups" aria-label="المعلمون المشتركون في أيام وفترات المراقبة">
+        <div class="edm-shared-groups-heading">
+          <div>
+            <h3>المعلمون المشتركون في أيام وفترات المراقبة</h3>
+            <p class="edm-policy-hint">أنشئ مجموعات للمعلمين الذين يتنقلون معاً. يحاول التوزيع تقريب أيامهم وفتراتهم دون إلزام، ولا يشترط وضعهم في اللجنة نفسها. لا تتجاوز هذه المراعاة أهلية المعلم أو التثبيت أو قواعد العدالة.</p>
+          </div>
+          <button id="edm-shared-group-add" type="button">＋ إضافة مجموعة</button>
+        </div>
+        <div id="edm-shared-monitor-groups"></div>
+      </section>
+
       <section class="edm-policy-box edm-grade12-policy" aria-label="المراقبة المشتركة لجميع صفوف المدرسة">
         <div><strong>دليل المراقبين الموحد — الصفوف 9–12</strong>
           <p id="edm-shared-roster-note">جميع المعلمين المسجلين في دليل المدرسة مؤهلون للمراقبة في جميع الصفوف. لا تُنشأ أسماء جديدة ولا تُعزل قائمة معلمي الصف الثاني عشر عن بقية المدرسة.</p>
@@ -1245,7 +1256,7 @@
 <script src="./exam-command-rules.js?v=20261216-correction-release-subject-scope-1"></script>
 <script src="./exam-command-viewer.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-reports.js?v=20261216-committee-overrides-1"></script>
-<script src="./exam-command-allocation.js?v=20261216-independent-floor-2"></script>
+<script src="./exam-command-allocation.js?v=20261217-shared-monitor-days-2"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
 <script src="./exam-command-dashboard.js?v=20261216-committee-overrides-1"></script>
@@ -1253,7 +1264,7 @@
 <script src="./exam-command-management-view.js?v=20261216-stage-scope-hours-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-cloud.js?v=20261214-responsive-boot-1"></script>
-<script src="./exam-command-distribution-manager.js?v=20261217-vacancy-navigation-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261217-shared-monitor-days-3"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
 <script src="./exam-command-print-center.js?v=20261217-supervision-matrix-3-footer-room"></script>
@@ -1287,6 +1298,7 @@
       monitorNationalityByStageDate: {},
       floorMonitorAssignments: [],
       grade12DedicatedTeacherIds: [],
+      sharedMonitoringGroups: [],
       coreReleaseMap: {},
       coreGradingReleaseSchedule: [],
       coreGradingReleasePlanOk: true,
@@ -1339,6 +1351,7 @@
           gradingReleasePolicy: state.gradingReleasePolicy,
           gradingReleaseDecisions: state.gradingReleaseDecisions,
           grade12DedicatedTeacherIds: state.grade12DedicatedTeacherIds,
+          sharedMonitoringGroups: state.sharedMonitoringGroups,
           isDemoMode: state.isDemoMode,
           distributionDirty: state.distributionDirty,
           distributionVersion: state.distributionVersion,
@@ -1497,6 +1510,30 @@
               });
             })());
         if (!validFloorMonitorAssignments) return false;
+        const validSharedMonitoringGroups = parsed.sharedMonitoringGroups == null ||
+          (Array.isArray(parsed.sharedMonitoringGroups) && parsed.sharedMonitoringGroups.length <= 100 &&
+            (() => {
+              const groupIds = new Set();
+              const memberIds = new Set();
+              return parsed.sharedMonitoringGroups.every(group => {
+                if (!group || typeof group !== 'object' || Array.isArray(group) ||
+                    typeof group.id !== 'string' || !/^[A-Za-z0-9_-]{4,80}$/.test(group.id) ||
+                    groupIds.has(group.id) ||
+                    typeof group.name !== 'string' || !group.name.trim() || group.name.trim().length > 80 ||
+                    (group.enabled !== undefined && typeof group.enabled !== 'boolean') ||
+                    !Array.isArray(group.teacherIds) || group.teacherIds.length > 100) return false;
+                groupIds.add(group.id);
+                const localIds = new Set();
+                for (const rawId of group.teacherIds) {
+                  if (typeof rawId !== 'string' || !rawId.trim() || rawId.length > 256 ||
+                      localIds.has(rawId) || memberIds.has(rawId)) return false;
+                  localIds.add(rawId);
+                  memberIds.add(rawId);
+                }
+                return true;
+              });
+            })());
+        if (!validSharedMonitoringGroups) return false;
         const validMonitorCountByStageDate = parsed.monitorCountByStageDate == null ||
           (typeof parsed.monitorCountByStageDate === 'object' && !Array.isArray(parsed.monitorCountByStageDate) &&
             Object.keys(parsed.monitorCountByStageDate).length <= 2500 &&
@@ -1730,6 +1767,14 @@
         state.grade12DedicatedTeacherIds = Array.isArray(parsed.grade12DedicatedTeacherIds)
           ? [...new Set(parsed.grade12DedicatedTeacherIds.filter(id => typeof id === 'string' && id.trim()).map(String))]
           : [];
+        state.sharedMonitoringGroups = Array.isArray(parsed.sharedMonitoringGroups)
+          ? parsed.sharedMonitoringGroups.map(group => ({
+              id: String(group.id),
+              name: String(group.name).trim().slice(0, 80),
+              enabled: group.enabled !== false,
+              teacherIds: [...new Set(group.teacherIds.map(String))]
+            }))
+          : [];
         state.pendingDistributionProposal = null;
         if (typeof parsed.isDemoMode === 'boolean') state.isDemoMode = parsed.isDemoMode;
         if (typeof parsed.distributionDirty === 'boolean') state.distributionDirty = parsed.distributionDirty;
@@ -1889,7 +1934,7 @@
     // Grade 12 is allocated last as a paid balancing stage. This planner is
     // deterministic and linear in (committees × roster); it never launches a
     // second combinatorial search or blocks the UI with pairwise optimization.
-    function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats) {
+    function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats, sharedGroups = []) {
       const core = Array.isArray(coreCommittees) ? coreCommittees : [];
       const rosterById = new Map();
       (Array.isArray(roster) ? roster : []).forEach(sourceTeacher => {
@@ -1937,6 +1982,40 @@
       const paid = (Array.isArray(grade12Source) ? grade12Source : []).map(item => ({
         ...item, inv1: null, inv2: null
       }));
+      const grade12SharedGroups = (Array.isArray(sharedGroups) ? sharedGroups : [])
+        .filter(group => group && group.enabled !== false)
+        .map(group => [...new Set((Array.isArray(group.teacherIds) ? group.teacherIds : [])
+          .map(String).filter(id => rosterById.has(id)))])
+        .filter(ids => ids.length >= 2);
+      const groupDutyKeysByTeacher = new Map();
+      teachers.forEach(teacher => groupDutyKeysByTeacher.set(String(teacher.id), new Set()));
+      const grade12DutyKey = committee => {
+        const period = String(committee.periodId || committee.periodNumber ||
+          (Number(committee.startMin) >= 600 ? '2' : '1'));
+        return normalizeExamDutyDate(committee.date) + '|' + period;
+      };
+      const recordGroupDuty = (teacherId, committee) => {
+        const keys = groupDutyKeysByTeacher.get(String(teacherId));
+        if (keys) keys.add(grade12DutyKey(committee));
+      };
+      core.forEach(committee => [committee.inv1, committee.inv2].filter(Boolean).forEach(inv =>
+        recordGroupDuty(inv.id, committee)
+      ));
+      const groupPreferencePenalty = (teacherId, committee) => {
+        const own = new Set(groupDutyKeysByTeacher.get(String(teacherId)) || []);
+        own.add(grade12DutyKey(committee));
+        let penalty = 0;
+        grade12SharedGroups.forEach(ids => {
+          if (!ids.includes(String(teacherId))) return;
+          ids.forEach(peerId => {
+            if (peerId === String(teacherId)) return;
+            const peer = groupDutyKeysByTeacher.get(peerId) || new Set();
+            for (const key of own) if (!peer.has(key)) penalty++;
+            for (const key of peer) if (!own.has(key)) penalty++;
+          });
+        });
+        return penalty;
+      };
       const invalidatedPins = [];
       const assignedTeacherIds = new Set();
       const assignedDateIds = new Map();
@@ -2025,6 +2104,7 @@
         pin.committee[pin.role] = { ...pin.teacher };
         assignedTeacherIds.add(pin.id);
         assignedDateIds.get(date).add(pin.id);
+        recordGroupDuty(pin.id, pin.committee);
       });
 
       // Scarce committees first. Cache counts once rather than rescanning the
@@ -2063,6 +2143,7 @@
         candidates.sort((a,b) =>
           balanceScore(a) - balanceScore(b) ||
           (hours.get(String(a.id)) || 0) - (hours.get(String(b.id)) || 0) ||
+          groupPreferencePenalty(a.id, committee) - groupPreferencePenalty(b.id, committee) ||
           String(a.name || '').localeCompare(String(b.name || ''), 'ar') ||
           String(a.id).localeCompare(String(b.id)));
         return candidates[0] || null;
@@ -2080,6 +2161,7 @@
           const id = String(teacher.id);
           assignedTeacherIds.add(id);
           assignedDateIds.get(date).add(id);
+          recordGroupDuty(id, committee);
         }
       }
 
@@ -2164,24 +2246,24 @@
         plan: (committees, roster, options = {}) => ConstraintValidator.buildReleaseMap(committees, roster, { ...options, skipRecommendationOptimization: true })
       }),
       CommitteeAllocator: Object.freeze({
-        allocate(committees, roster, releaseMap) {
+        allocate(committees, roster, releaseMap, sharedGroups = []) {
           const strategies = ['hours_desc', 'date_asc', 'afternoon_first'];
           let best = null;
           let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
           for (const strategy of strategies) {
-            const result = AllocationEngine.runStrategy(committees, roster, releaseMap, strategy);
+            const result = AllocationEngine.runStrategy(committees, roster, releaseMap, strategy, sharedGroups);
             if (result.ok) {
               if (!best || result.compositeScore > best.compositeScore) best = { ...result, strategy };
             } else lastError = result.error || lastError;
           }
           return best ? { ...best, ok: true } : { ok: false, error: lastError };
         },
-        async allocateAsync(committees, roster, releaseMap) {
+        async allocateAsync(committees, roster, releaseMap, sharedGroups = []) {
           const strategies = ['hours_desc', 'date_asc', 'afternoon_first'];
           let best = null;
           let lastError = 'تعذر إيجاد توزيع يستوفي الشروط';
           for (const strategy of strategies) {
-            const result = await AllocationEngine.runStrategyAsync(committees, roster, releaseMap, strategy);
+            const result = await AllocationEngine.runStrategyAsync(committees, roster, releaseMap, strategy, sharedGroups);
             if (result.ok) {
               if (!best || result.compositeScore > best.compositeScore) best = { ...result, strategy };
             } else lastError = result.error || lastError;
@@ -2189,7 +2271,7 @@
           return best ? { ...best, ok: true } : { ok: false, error: lastError };
         }
       }),
-      Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan }),
+      Grade12Balancer: Object.freeze({ plan: (core, source, roster, releaseMap, coreStats, groups = []) => buildGrade12FairAllocationPlan(core, source, roster, releaseMap, coreStats, groups) }),
       FairnessOptimizer: Object.freeze({
         // These are the existing, approved weights; keep them in one place for reporting.
         score(metrics) {
@@ -2258,6 +2340,10 @@
         releasePolicy: state.gradingReleasePolicy || {},
         gradingReleaseDecisions: state.gradingReleaseDecisions || {},
         grade12DedicatedTeacherIds: (state.grade12DedicatedTeacherIds || []).map(String).sort(),
+        sharedMonitoringGroups: (state.sharedMonitoringGroups || []).map(group => ({
+          id:String(group.id),name:String(group.name || ''),enabled:group.enabled !== false,
+          teacherIds:[...(group.teacherIds || [])].map(String).sort()
+        })),
         grade12Assignments: (Array.isArray(state.assignments) ? state.assignments : [])
           .filter(isGrade12CommitteeRecord)
           .map(item => ({ uid:item.uid, inv1Id:item.inv1?.id || null, inv2Id:item.inv2?.id || null, date:item.date })),
@@ -2392,7 +2478,7 @@
         return { ok: false, reason: msg, releasePlan };
       }
       const releaseMap = releasePlan.releaseMap;
-      const allocationResult = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap);
+      const allocationResult = await ExamDistributionEngine.CommitteeAllocator.allocateAsync(committees, allTeachers, releaseMap, state.sharedMonitoringGroups || []);
       if (!allocationResult.ok) {
         if (!silent) showToast(allocationResult.error, 'error');
         return { ok: false, reason: allocationResult.error };
@@ -2432,7 +2518,8 @@
       }
       const grade12Plan = ExamDistributionEngine.Grade12Balancer.plan(
         bestResult.committees, grade12Source, allTeachers,
-        grade12ReleasePlan.releaseMap || releaseMap, bestResult.teacherStats
+        grade12ReleasePlan.releaseMap || releaseMap, bestResult.teacherStats,
+        state.sharedMonitoringGroups || []
       );
       if (!grade12Plan.ok) {
         if (!silent) showToast(grade12Plan.error, 'error');

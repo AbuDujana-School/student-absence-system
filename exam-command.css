@@ -4910,3 +4910,43 @@ body.theme-light .cmd-live-block small { color: #334155 !important; }
 #exam-distribution-manager .edm-vacancy-main small{color:#B45309;font-weight:700}
 #exam-distribution-manager .edm-vacancy-open{flex:0 0 auto;min-height:40px;padding:8px 13px;border:1px solid #D97706;border-radius:10px;background:#FFFBEB;color:#78350F;font-weight:800;cursor:pointer}
 @media(max-width:640px){#exam-distribution-manager .edm-vacancy-row{align-items:stretch;flex-direction:column}#exam-distribution-manager .edm-vacancy-open{width:100%}}
+
+
+/* Optional shared transport groups for monitoring days and periods. */
+#exam-distribution-manager .edm-shared-groups{display:grid;gap:14px}
+#exam-distribution-manager .edm-shared-groups-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+#exam-distribution-manager .edm-shared-groups-heading h3{margin:0 0 6px;color:var(--text,#172536);font-size:1.05rem;font-weight:900}
+#exam-distribution-manager #edm-shared-group-add{flex:0 0 auto;min-height:42px;padding:9px 15px;border:1px solid #0F766E;border-radius:12px;background:linear-gradient(135deg,#0F766E,#065F46);color:#fff;font-weight:900;cursor:pointer}
+#exam-distribution-manager #edm-shared-group-add:disabled{opacity:.48;cursor:not-allowed}
+#exam-distribution-manager .edm-shared-groups-empty{padding:14px;border:1px dashed rgba(100,116,139,.42);border-radius:13px;color:var(--text-muted,#64748b);background:rgba(148,163,184,.06);font-size:.9rem}
+#exam-distribution-manager .edm-shared-group-card{display:grid;gap:12px;padding:15px;border:1px solid rgba(20,145,130,.25);border-radius:16px;background:linear-gradient(145deg,rgba(20,184,166,.075),rgba(255,255,255,.48));box-shadow:0 6px 18px rgba(15,23,42,.045)}
+#exam-distribution-manager .edm-shared-group-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#exam-distribution-manager .edm-shared-group-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#exam-distribution-manager .edm-shared-group-title span{color:var(--text-muted,#64748b);font-size:.82rem;font-weight:800}
+#exam-distribution-manager .edm-shared-group-title strong{color:var(--text,#172536);font-size:.92rem;font-weight:950}#exam-distribution-manager .edm-shared-group-title small{padding:4px 8px;border-radius:999px;background:rgba(15,118,110,.1);color:#0F766E;font-size:.72rem;font-weight:900}
+#exam-distribution-manager .edm-shared-delete{min-height:36px;padding:7px 11px;border:1px solid rgba(185,28,28,.35);border-radius:10px;background:#FEF2F2;color:#991B1B;font-size:.82rem;font-weight:900;cursor:pointer}
+#exam-distribution-manager .edm-shared-delete:disabled{opacity:.45;cursor:not-allowed}
+#exam-distribution-manager .edm-shared-name-field{display:grid;grid-template-columns:130px minmax(0,1fr);align-items:center;gap:10px;color:var(--text,#172536);font-size:.88rem;font-weight:800}
+#exam-distribution-manager .edm-shared-name-field input{min-width:0;min-height:40px;padding:8px 11px;border:1px solid rgba(100,116,139,.35);border-radius:10px;background:var(--surface,#fff);color:var(--text,#172536);font:inherit}
+#exam-distribution-manager .edm-shared-enabled{display:flex;align-items:center;gap:9px;color:var(--text,#172536);font-size:.86rem;font-weight:800}
+#exam-distribution-manager .edm-shared-enabled input,#exam-distribution-manager .edm-shared-teacher-option input{width:19px;height:19px;flex:0 0 auto;accent-color:#0F766E}
+#exam-distribution-manager .edm-shared-teacher-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:320px;overflow:auto;padding:2px}
+#exam-distribution-manager .edm-shared-teacher-option{display:flex;align-items:center;gap:10px;min-width:0;padding:10px;border:1px solid rgba(100,116,139,.22);border-radius:11px;background:var(--surface,rgba(255,255,255,.8));cursor:pointer}
+#exam-distribution-manager .edm-shared-teacher-option.is-selected{border-color:rgba(15,118,110,.58);background:rgba(20,184,166,.10)}
+#exam-distribution-manager .edm-shared-teacher-option input:disabled{opacity:.5}
+#exam-distribution-manager .edm-shared-teacher-copy{display:grid;gap:3px;min-width:0}
+#exam-distribution-manager .edm-shared-teacher-copy strong{overflow-wrap:anywhere;color:var(--text,#172536);font-size:.86rem;font-weight:900}
+#exam-distribution-manager .edm-shared-teacher-copy small{overflow-wrap:anywhere;color:var(--text-muted,#64748b);font-size:.75rem;font-weight:700}
+#exam-distribution-manager .edm-shared-member-lock{margin-inline-start:auto;flex:0 0 auto;color:#92400E;font-size:.7rem;font-weight:800}
+#exam-distribution-manager .edm-shared-missing-member{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid rgba(217,119,6,.28);border-radius:10px;background:rgba(245,158,11,.08);color:#92400E;font-size:.78rem}
+#exam-distribution-manager .edm-shared-missing-member button{padding:5px 9px;border:1px solid rgba(185,28,28,.35);border-radius:8px;background:#FEF2F2;color:#991B1B;font-weight:800}
+#exam-distribution-manager .edm-shared-group-note{color:#92400E;font-size:.8rem;font-weight:800}
+@media(max-width:680px){
+ #exam-distribution-manager .edm-shared-groups-heading{align-items:stretch;flex-direction:column}
+ #exam-distribution-manager #edm-shared-group-add{width:100%}
+ #exam-distribution-manager .edm-shared-name-field{grid-template-columns:1fr;gap:6px}
+ #exam-distribution-manager .edm-shared-teacher-list{grid-template-columns:1fr;max-height:360px}
+ #exam-distribution-manager .edm-shared-group-card{padding:12px}
+ #exam-distribution-manager .edm-shared-group-top{align-items:stretch}
+ #exam-distribution-manager .edm-shared-delete{width:100%}
+}

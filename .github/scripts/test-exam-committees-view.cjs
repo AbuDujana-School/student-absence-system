@@ -386,7 +386,7 @@ assert.ok(html.includes('const eligibleCandidates = roster.filter(t =>') &&
   !html.includes('violations.push(`توجد فئة مقابلة متاحة ويجب جعل اللجنة مختلطة الجنسية:'), 'Nationality diagnostics must use the same ordinary/fallback candidate pool as allocation and remain non-blocking');
 assert.ok(html.includes("const progress = activeDates.length ? (curDayIdx + 1) / activeDates.length : 1;"), 'The allocator must spread workload progressively across the full exam window');
 assert.ok(!html.includes('standbyRank') && !allocation.includes('standby'), 'Committee fairness must not rank or reserve standby teachers');
-assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)") &&
+assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats, sharedGroups = [])") &&
   html.includes("const targetHours = targetValues[q3Index] || 0") &&
   html.includes("const projected = baseHours + Math.max(0, Number(committee.hours) || 0)") &&
   html.includes("const distance = Math.abs(projected - targetHours)") &&
@@ -395,7 +395,9 @@ assert.ok(html.includes("function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes("belowTargetRecipients") &&
   html.includes("aboveTargetRecipients") &&
   html.includes("balanceWarnings") &&
-  html.includes("Grade12Balancer: Object.freeze({ plan: buildGrade12FairAllocationPlan })") &&
+  html.includes("Grade12Balancer: Object.freeze({ plan: (core, source, roster, releaseMap, coreStats, groups = []) => buildGrade12FairAllocationPlan(core, source, roster, releaseMap, coreStats, groups) })") &&
+  html.includes("groupPreferencePenalty") &&
+  html.includes("state.sharedMonitoringGroups || []") &&
   html.includes("buildGrade12RebalancePlan()") &&
   html.includes("const grade12ReleasePlan = grade12Source.length") &&
   html.includes("? ConstraintValidator.buildReleaseMap(") &&

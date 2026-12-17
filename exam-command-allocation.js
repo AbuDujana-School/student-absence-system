@@ -2,14 +2,14 @@
 // MODULE 6: Deterministic Multi-Strategy Allocation Engine
 // =========================================================================
 const AllocationEngine = {
-  runStrategy(baseCommittees, allTeachers, releaseMap, sortMode) {
-    const iterator = this.runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode);
+  runStrategy(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups = []) {
+    const iterator = this.runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups);
     let step;
     do { step = iterator.next(); } while (!step.done);
     return step.value;
   },
-  async runStrategyAsync(baseCommittees, allTeachers, releaseMap, sortMode) {
-    const iterator = this.runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode);
+  async runStrategyAsync(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups = []) {
+    const iterator = this.runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups);
     let step = iterator.next();
     while (!step.done) {
       // Let the browser paint status/progress and process input between bounded
@@ -19,7 +19,7 @@ const AllocationEngine = {
     }
     return step.value;
   },
-  *runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode) {
+  *runStrategyGenerator(baseCommittees, allTeachers, releaseMap, sortMode, sharedGroups = []) {
     // A teacher ID is the identity key throughout allocation, reporting and
     // replacement eligibility. Collapse duplicate directory rows before computing
     // capacity or fairness so a repeated ID cannot inflate the roster denominator.
@@ -56,6 +56,62 @@ const AllocationEngine = {
     });
 
     const isAfternoon = c => c.startMin >= 600;
+    const activeSharedGroups = (Array.isArray(sharedGroups) ? sharedGroups : [])
+      .filter(group => group && group.enabled !== false)
+      .map(group => [...new Set((Array.isArray(group.teacherIds) ? group.teacherIds : [])
+        .map(String).filter(id => Object.prototype.hasOwnProperty.call(teacherMap, id)))])
+      .filter(ids => ids.length >= 2);
+    const sharedGroupsByTeacher = new Map();
+    activeSharedGroups.forEach(ids => ids.forEach(id => {
+      const list = sharedGroupsByTeacher.get(id) || [];
+      list.push(ids);
+      sharedGroupsByTeacher.set(id, list);
+    }));
+    const committeeDayPeriodKey = committee => {
+      const period = String(committee.periodId || committee.periodNumber ||
+        (Number(committee.startMin) >= 600 ? '2' : '1'));
+      return String(committee.date || '') + '|' + period;
+    };
+    const sharedGroupAlignmentDeltaForExchange = (lowId, lowSlots, highId, highSlots) => {
+      const impactedGroups = new Set([
+        ...(sharedGroupsByTeacher.get(String(lowId)) || []),
+        ...(sharedGroupsByTeacher.get(String(highId)) || [])
+      ]);
+      if (!impactedGroups.size) return 0;
+      const overrides = new Map([[String(lowId), lowSlots], [String(highId), highSlots]]);
+      const getSlots = (id, useOverrides) =>
+        (useOverrides ? overrides.get(id) : null) || teacherMap[id]?.slots || [];
+      const groupCost = (ids, useOverrides) => {
+        let cost = 0;
+        for (let i = 0; i < ids.length; i++) {
+          const left = new Set(getSlots(ids[i], useOverrides).map(committeeDayPeriodKey));
+          for (let j = i + 1; j < ids.length; j++) {
+            const right = new Set(getSlots(ids[j], useOverrides).map(committeeDayPeriodKey));
+            for (const key of left) if (!right.has(key)) cost++;
+            for (const key of right) if (!left.has(key)) cost++;
+          }
+        }
+        return cost;
+      };
+      let delta = 0;
+      impactedGroups.forEach(ids => { delta += groupCost(ids, true) - groupCost(ids, false); });
+      return delta;
+    };
+    const sharedGroupMismatchForTeacher = (teacherId, slots) => {
+      const id = String(teacherId || '');
+      if (!sharedGroupsByTeacher.has(id)) return 0;
+      let cost = 0;
+      sharedGroupsByTeacher.get(id).forEach(groupIds => {
+        const own = new Set((slots || teacherMap[id]?.slots || []).map(committeeDayPeriodKey));
+        groupIds.forEach(peerId => {
+          if (peerId === id) return;
+          const peer = new Set((teacherMap[peerId]?.slots || []).map(committeeDayPeriodKey));
+          for (const key of own) if (!peer.has(key)) cost++;
+          for (const key of peer) if (!own.has(key)) cost++;
+        });
+      });
+      return cost;
+    };
     const activeDates = [...new Set(baseCommittees.map(c => c.date))].sort();
     const activeDateIndex = new Map(activeDates.map((date, index) => [date, index]));
     const totalWorkHours = baseCommittees.reduce((sum, c) => sum + (Number(c.hours) || 0) * getRequiredMonitorCount(c), 0);
@@ -284,6 +340,11 @@ const AllocationEngine = {
         const restedA = gapA >= 2, restedB = gapB >= 2;
         if (restedA !== restedB) return restedA ? -1 : 1;
         if (gapA !== gapB) return gapB - gapA;
+        // Shared transport groups are an advisory tie-break only. Workload,
+        // rest, eligibility and all hard constraints retain priority.
+        const groupCostA = sharedGroupMismatchForTeacher(a.id, [...ta.slots, c]);
+        const groupCostB = sharedGroupMismatchForTeacher(b.id, [...tb.slots, c]);
+        if (groupCostA !== groupCostB) return groupCostA - groupCostB;
         // Among otherwise comparable candidates, rotate partners to avoid
         // repeatedly assigning the same two teachers together.
         const pairedStats = pairedTeacher?.id ? teacherMap[pairedTeacher.id] : null;
@@ -532,6 +593,7 @@ const AllocationEngine = {
 
       let bestExchange = null;
       let bestDelta = -0.0001;
+      let bestSharedGroupDelta = Infinity;
       for (let i = 0; i < list.length; i++) {
         const lowT = list[i];
         for (let j = i + 1; j < list.length; j++) {
@@ -573,7 +635,9 @@ const AllocationEngine = {
               const dayCountDelta = nextLowDayCount * nextLowDayCount + nextHighDayCount * nextHighDayCount -
                 lowT.daysSet.size * lowT.daysSet.size - highT.daysSet.size * highT.daysSet.size;
               const combinedDelta = hourDelta + afternoonDelta * 0.1 + dayCountDelta * 0.15;
-              if (combinedDelta >= bestDelta) continue;
+              const fairnessImproves = combinedDelta < bestDelta - 0.0000001;
+              const nextLowSlots = lowT.slots.filter(slot => slot.uid !== cLow.uid).concat(cHigh);
+              const nextHighSlots = highT.slots.filter(slot => slot.uid !== cHigh.uid).concat(cLow);
 
               const nextLowMaxDay = Math.max(
                 ...lowT.slots.filter(s => s.uid !== cLow.uid).map(s => activeDates.indexOf(s.date)),
@@ -597,10 +661,19 @@ const AllocationEngine = {
                   nextDayCountSpread > currentDayCountSpread ||
                   nextDayEndSpread > currentDayEndSpread) continue;
 
+              const sharedGroupDelta = sharedGroupAlignmentDeltaForExchange(
+                lowT.id, nextLowSlots, highT.id, nextHighSlots
+              );
+              // Group matching can break a tie only between exchanges with
+              // the same accepted fairness delta; it can never buy worse fairness.
+              const fairnessTied = Math.abs(combinedDelta - bestDelta) <= 0.0000001;
+              if (!fairnessImproves && !(fairnessTied && sharedGroupDelta < bestSharedGroupDelta)) continue;
+
               bestExchange = {
                 lowT, highT, cLow, cHigh, lowRole, highRole
               };
               bestDelta = combinedDelta;
+              bestSharedGroupDelta = sharedGroupDelta;
             }
           }
         }
@@ -719,6 +792,8 @@ const AllocationEngine = {
       lastAcceptedExchangeType,
       invalidatedManualPinCount: invalidatedManualPins.length,
       invalidatedManualPins,
+      sharedGroupCount: activeSharedGroups.length,
+      sharedGroupPreference: 'تفضيل غير إلزامي لمطابقة اليوم والفترة، ولا يكسر تعادل العدالة إلا عند تساوي نتيجة التبادل.',
       acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، وويقبل فرق يوم مراقبة واحداً عند تعذر المساواة؛ ونقص العدد المستهدف يبقى تنبيهاً.'
     };
     return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, teacherStats: Object.values(teacherMap) };
