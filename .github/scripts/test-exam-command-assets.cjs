@@ -49,7 +49,7 @@ const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-
 const rulesScriptHref = './exam-command-rules.js?v=20261217-cross-day-exchange-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261216-committee-overrides-1';
-const allocationScriptHref = './exam-command-allocation.js?v=20261217-shared-monitor-days-2';
+const allocationScriptHref = './exam-command-allocation.js?v=20261217-shared-cohort-completion-3';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-overrides-1';
