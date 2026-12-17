@@ -201,7 +201,11 @@ function getActiveCommittees() {
         const end = setting.end || ex.end;
         const startMin = scheduleTimeMinutes(start);
         const endMin = scheduleTimeMinutes(end);
-        const rawPeriod = String(setting.periodId ?? ex.periodId ?? '');
+        // An empty per-section value means "inherit the exam's configured period".
+        // Nullish coalescing incorrectly treated '' as an override and erased an
+        // explicitly selected period from the official exam row.
+        const rawPeriod = String(String(setting.periodId ?? '').trim() ||
+          String(ex.periodId ?? ex.periodNumber ?? ex.period ?? '').trim());
         const common = {
           ...ex,
           stageId: ex.stageId || stage.id,
