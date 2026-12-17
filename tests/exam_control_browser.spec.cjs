@@ -11022,7 +11022,7 @@ test("Grade 12 proposal validation uses the same full-schedule release map as ap
     Array.from(document.scripts).map(script => script.textContent || "").join("\\n")
   );
   expect(source).toMatch(
-    /validateSchedule\\(\\s*proposedAllCommittees\\s*,\\s*grade12ReleasePlan\\.releaseMap\\s*\\|\\|\\s*releaseMap\\s*\\)/
+    /validateSchedule\(\s*proposedAllCommittees\s*,\s*grade12ReleasePlan\.releaseMap\s*\|\|\s*releaseMap\s*\)/
   );
 });
 
