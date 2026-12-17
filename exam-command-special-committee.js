@@ -8,6 +8,7 @@
   const PANEL_ID = 'edm-special-committee-panel';
   const STAGE_ORDER = ['grade9', 'grade10', 'grade11', 'grade12'];
   let proposal = null;
+  let teacherDutyDateIndexCache = null;
 
   const byId = id => document.getElementById(id);
   const root = () => byId(PANEL_ID);
@@ -230,6 +231,7 @@
 
   function saveState(next, successMessage) {
     const previous = clone(config());
+    teacherDutyDateIndexCache = null;
     state.specialCommittee = next;
     if (typeof StorageManager === 'undefined' || typeof StorageManager.save !== 'function' ||
         StorageManager.save() !== true) {
@@ -243,6 +245,34 @@
     render();
     if (typeof recomputeDerivedState === 'function') recomputeDerivedState();
     return true;
+  }
+
+  function hasTeacherDutyOnDate(teacherId, date) {
+    const id = String(teacherId || '');
+    const normalizedDate = dayKey(date);
+    if (!id || !normalizedDate || !config().enabled) return false;
+    const refs = {
+      special: state.specialCommittee,
+      examSchedule: state.examSchedule,
+      assignments: state.assignments,
+      examStages: state.examStages,
+      teachers: state.teachers
+    };
+    const cached = teacherDutyDateIndexCache;
+    if (!cached || cached.refs.special !== refs.special ||
+        cached.refs.examSchedule !== refs.examSchedule ||
+        cached.refs.assignments !== refs.assignments ||
+        cached.refs.examStages !== refs.examStages ||
+        cached.refs.teachers !== refs.teachers) {
+      const index = new Set();
+      activeRecords().forEach(record => {
+        [record.inv1Id, record.inv2Id].filter(Boolean).forEach(personId => {
+          index.add(String(personId) + '|' + dayKey(record.date));
+        });
+      });
+      teacherDutyDateIndexCache = { refs, index };
+    }
+    return teacherDutyDateIndexCache.index.has(id + '|' + normalizedDate);
   }
 
   function notify(message, tone) {
@@ -572,6 +602,7 @@
     render,
     getPrintRecords,
     augmentTeacherStats,
+    hasTeacherDutyOnDate,
     buildEventsForTest: buildEvents,
     getActiveRecords: activeRecords
   });
