@@ -13,6 +13,20 @@
     render();
   }
   function close() { $('modal-floor-monitor-manager')?.classList.add('hidden'); }
+  function namesFromRecords(records, teachers) {
+    const names = [];
+    const seen = new Set();
+    (records || []).forEach(item => {
+      const name = String(item.displayName ||
+        teachers.find(person => person.id === String(item.teacherId))?.name || '').replace(/\s+/g, ' ').trim();
+      if (!name) return;
+      const normalized = name.normalize('NFKC').toLocaleLowerCase('ar');
+      if (seen.has(normalized)) return;
+      seen.add(normalized);
+      names.push(name);
+    });
+    return names;
+  }
   function render() {
     const target = $('floor-monitor-manager-content');
     if (!target) return;
@@ -29,16 +43,30 @@
     const exams = context.exams.slice().sort((a,b) =>
       a.date.localeCompare(b.date) || a.startMin-b.startMin ||
       a.subject.localeCompare(b.subject,'ar') || a.stageId.localeCompare(b.stageId));
-    const groups = new Map();
+    const days = new Map();
     exams.forEach(exam => {
-      const key = keyOf(exam.date, exam.periodId, exam.subjectKey);
-      if (!groups.has(key)) groups.set(key, { ...exam, stages:new Set(), grades:new Set(), examIds:[] });
-      const group = groups.get(key);
-      group.stages.add(exam.stageId);
-      group.grades.add(exam.grade);
-      group.examIds.push(exam.id);
+      if (!days.has(exam.date)) days.set(exam.date, {
+        date:exam.date, day:exam.day || '', periods:new Map()
+      });
+      const day = days.get(exam.date);
+      const periodId = String(exam.periodId);
+      if (!day.periods.has(periodId)) day.periods.set(periodId, {
+        periodId, label:exam.periodLabel || ('الفترة ' + periodId),
+        startMin:exam.startMin, subjects:new Map()
+      });
+      const period = day.periods.get(periodId);
+      period.startMin = Math.min(Number(period.startMin) || Number.MAX_SAFE_INTEGER, Number(exam.startMin) || 0);
+      if (!period.subjects.has(exam.subjectKey)) {
+        period.subjects.set(exam.subjectKey, {
+          subjectKey:exam.subjectKey, subject:exam.subject,
+          grades:new Set(), stages:new Set()
+        });
+      }
+      const subject = period.subjects.get(exam.subjectKey);
+      subject.grades.add(exam.grade || exam.stageId);
+      subject.stages.add(exam.stageId);
     });
-    if (!groups.size) {
+    if (!days.size) {
       target.innerHTML = '<p class="fm-empty">لا توجد اختبارات في الجدول الحالي.</p>';
       return;
     }
@@ -59,56 +87,54 @@
         (disabled || !choices.length ? ' disabled' : '') + '>اعتماد ربط المادة</button></article>';
     }).join('');
     const legacyPanel = legacy ? '<section class="fm-legacy-review"><h3>مراجعة سجلات مراقبي الدور القديمة</h3>' +
-      '<p>لم تُنسب السجلات التالية إلى مادة بالتخمين. اختر المادة الصحيحة من الجدول ثم اعتمد الربط؛ ترك السجل دون مراجعة لا يحذفه.</p>' +
+      '<p>تبقى السجلات القديمة دون مادة محفوظة للمراجعة، ولا تُحذف تلقائياً أو تُنسب إلى مادة بالتخمين.</p>' +
       legacy + '</section>' : '';
-    target.innerHTML = legacyPanel + [...groups.values()].map(group => {
-      const selectedRecords = assignments.filter(item =>
-        item.date === group.date && String(item.periodId) === group.periodId &&
-        String(item.subjectKey || '') === group.subjectKey
-      );
-      const selected = selectedRecords.map(item => String(item.teacherId));
-      const selectedPeople = selectedRecords.map(item => context.teachers.find(person =>
-        person.id === String(item.teacherId)
-      ) || {
-        id:String(item.teacherId), name:String(item.displayName || 'معلم محفوظ سابقاً — راجع الدليل'),
-        hours:'—', subjectKey:'', missing:true
-      });
-      const lists = service.getCandidates(group.date, group.periodId, group.subjectKey);
-      const isSubjectTeacher = person => person.subjectKey === group.subjectKey;
-      const draw = (items, heading, selectedIds, subjectGroup) => {
-        const visible = items.slice();
-        selectedPeople.filter(person => !visible.some(item => item.id === person.id) &&
-          isSubjectTeacher(person) === subjectGroup).forEach(person => visible.push({ ...person, unavailableSaved:true }));
-        return '<section class="fm-candidate-group"><h4>' + esc(heading) + '</h4>' +
-          (visible.length ? visible.map(person => {
-            const checked = selectedIds.includes(person.id);
-            return '<label class="fm-candidate' + (person.unavailableSaved ? ' fm-saved-unavailable' : '') + '">' +
-              '<input type="checkbox" data-fm-person="' + esc(person.id) + '" data-fm-group="' +
-              esc(keyOf(group.date,group.periodId,group.subjectKey)) + '"' +
-              (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
-              '<span class="fm-candidate-name">' + esc(person.name) +
-              (person.unavailableSaved ? '<small>تكليف محفوظ سابقاً — لم يعد ضمن المرشحين المتاحين</small>' : '') +
-              '</span><span class="fm-candidate-hours">' +
-              (person.hours === '—' || person.hours === null ? 'النصاب غير متاح' : esc(person.hours) + ' ساعة مراقبة') +
-              '</span></label>';
-          }).join('') : '<p class="fm-no-candidates">لا يوجد مرشح متاح في هذه القائمة.</p>') + '</section>';
-      };
-      const stages = [...group.grades].join('، ');
-      return '<article class="fm-exam-card" data-fm-card="' +
-        esc(keyOf(group.date,group.periodId,group.subjectKey)) + '">' +
-        '<header><div><strong>' + esc(group.subject) + '</strong><small>' +
-        esc(group.day ? group.day + ' • ' : '') + esc(group.date) + ' • ' +
-        esc(group.periodLabel) + '</small></div><span>' + esc(stages) + '</span></header>' +
-        '<p class="fm-selection-count">' + selected.length + ' مراقب دور مختار</p>' +
-        draw(lists.subject, 'معلمو المادة — مرتّبون من الأقل إلى الأعلى في ساعات المراقبة', selected, true) +
-        '<div class="fm-separator"><span>مرشحون من بقية مواد المدرسة</span></div>' +
-        draw(lists.other, 'بقية المعلمين المتاحين — الأقل نصاباً أولاً', selected, false) +
-        '<p class="fm-card-note">يُستبعد من الترشيح من لديه تصحيح أو عذر أو مراقبة لجنة أو تكليف مراقب دور آخر في اليوم نفسه.</p>' +
-        '</article>';
+    const cards = [...days.values()].map(day => {
+      const periods = [...day.periods.values()].sort((a,b) =>
+        a.startMin-b.startMin || String(a.periodId).localeCompare(String(b.periodId),'ar'));
+      const periodCards = periods.map(period => {
+        const subjects = [...period.subjects.values()].sort((a,b) => a.subject.localeCompare(b.subject,'ar'));
+        const subjectCards = subjects.map(subject => {
+          const key = keyOf(day.date, period.periodId, subject.subjectKey);
+          const records = assignments.filter(item =>
+            item.date === day.date && String(item.periodId) === period.periodId &&
+            String(item.subjectKey || '') === subject.subjectKey
+          );
+          const names = namesFromRecords(records, context.teachers);
+          const label = context.subjectLabels?.[key] || subject.subject;
+          const grades = [...subject.grades].filter(Boolean).join('، ');
+          return '<article class="fm-subject-card" data-fm-entry data-period-id="' + esc(period.periodId) +
+            '" data-subject-key="' + esc(subject.subjectKey) + '">' +
+            '<div class="fm-subject-head"><span>المادة</span><small>' + esc(grades) + '</small></div>' +
+            '<input class="fm-subject-name" type="text" maxlength="160" data-fm-subject aria-label="اسم المادة للفترة ' +
+            esc(period.periodId) + '" value="' + esc(label) + '" ' + (disabled ? 'disabled' : '') + '>' +
+            '<label class="fm-names-label"><span>أسماء مراقبي الدور</span>' +
+            '<small>اكتب كل اسم في سطر مستقل. يمكنك كتابة اسم من أعضاء الكنترول حتى لو لم يكن في كشف مراقبي اللجان.</small></label>' +
+            '<textarea class="fm-names-input" rows="3" maxlength="5000" data-fm-names placeholder="اسم مراقب الدور الأول&#10;اسم مراقب الدور الثاني" ' +
+            (disabled ? 'disabled' : '') + '>' + esc(names.join('\n')) + '</textarea>' +
+            '<div class="fm-subject-foot">' + (names.length
+              ? '<span class="fm-name-count">' + names.length + ' اسم مدخل</span>'
+              : '<span class="fm-no-names">— لا يوجد مراقبو دور لهذه المادة والفترة</span>') +
+            '</div></article>';
+        }).join('');
+        return '<section class="fm-period-card"><header><strong>' + esc(period.label) +
+          '</strong><span>' + subjects.length + ' مادة</span></header><div class="fm-subject-grid">' +
+          subjectCards + '</div></section>';
+      }).join('');
+      return '<article class="fm-day-card" data-fm-day-card="' + esc(day.date) + '">' +
+        '<header class="fm-day-head"><div><strong>' + esc(day.day || 'يوم الاختبار') +
+        '</strong><small>' + esc(day.date) + '</small></div><span>' + periods.length + ' فترة</span></header>' +
+        periodCards + '<div class="fm-day-actions">' +
+        '<span>احفظ اليوم كاملاً؛ ترك أسماء الفترة دون إدخال يحفظها كشرطة في الكشف.</span>' +
+        '<button type="button" data-fm-save-day data-date="' + esc(day.date) + '"' +
+        (disabled ? ' disabled' : '') + '>حفظ مراقبي هذا اليوم</button></div></article>';
     }).join('');
+    target.innerHTML = legacyPanel +
+      '<p class="fm-intro">تُعرض الأيام والمواد تلقائياً من جدول الاختبارات. عدّل اسم المادة واكتب أسماء مراقبي الدور يدوياً، اسماً في كل سطر. الأسماء لا تُضاف إلى دليل مراقبي اللجان ولا تدخل في توزيعهم أو حساب ساعاتهم.</p>' +
+      cards;
     if (!context.editable) {
       target.insertAdjacentHTML('afterbegin',
-        '<p class="fm-readonly">المعاينة متاحة، أما تعديل الاختيارات وحفظها فمتاح لمدير النظام العام فقط.</p>');
+        '<p class="fm-readonly">المعاينة متاحة الآن؛ يتاح الحفظ لمدير النظام العام عند انتهاء أي عملية حفظ أو توزيع.</p>');
     }
   }
   document.addEventListener('DOMContentLoaded', () => {
@@ -122,66 +148,75 @@
     });
     $('floor-monitor-manager-content')?.addEventListener('click', async event => {
       const resolveButton = event.target.closest('button[data-fm-legacy-resolve]');
-      if (!resolveButton || resolveButton.disabled) return;
-      const card = resolveButton.closest('[data-fm-legacy-card]');
-      const select = card?.querySelector('[data-fm-legacy-subject]');
-      if (!select?.value) return;
-      resolveButton.disabled = true;
+      if (resolveButton && !resolveButton.disabled) {
+        const card = resolveButton.closest('[data-fm-legacy-card]');
+        const select = card?.querySelector('[data-fm-legacy-subject]');
+        if (!select?.value) return;
+        resolveButton.disabled = true;
+        try {
+          await api().resolveLegacySelection(resolveButton.dataset.date, resolveButton.dataset.periodId,
+            resolveButton.dataset.teacherId, select.value);
+        } catch (error) {
+          console.error('Legacy floor monitor review failed', error);
+        } finally { render(); }
+        return;
+      }
+      const saveButton = event.target.closest('button[data-fm-save-day]');
+      if (!saveButton || saveButton.disabled) return;
+      const dayCard = saveButton.closest('[data-fm-day-card]');
+      if (!dayCard) return;
+      const entries = [...dayCard.querySelectorAll('[data-fm-entry]')].map(card => ({
+        periodId:card.dataset.periodId || '',
+        subjectKey:card.dataset.subjectKey || '',
+        subjectLabel:card.querySelector('[data-fm-subject]')?.value || '',
+        names:(card.querySelector('[data-fm-names]')?.value || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean)
+      }));
+      saveButton.disabled = true;
+      saveButton.textContent = 'جارٍ حفظ اليوم...';
       try {
-        await api().resolveLegacySelection(resolveButton.dataset.date, resolveButton.dataset.periodId,
-          resolveButton.dataset.teacherId, select.value);
-      } finally { render(); }
-    });
-    $('floor-monitor-manager-content')?.addEventListener('change', async event => {
-      const input = event.target.closest('input[data-fm-person]');
-      if (!input || input.disabled) return;
-      const groupKey = input.dataset.fmGroup || '';
-      const [date, periodId, ...subjectParts] = groupKey.split('|');
-      const subjectKey = subjectParts.join('|');
-      const card = input.closest('[data-fm-card]');
-      if (!card) return;
-      const selectedIds = [...card.querySelectorAll('input[data-fm-person]:checked')]
-        .map(node => node.dataset.fmPerson);
-      card.querySelectorAll('input[data-fm-person]').forEach(node => { node.disabled = true; });
-      try {
-        const saved = await api().saveSelection(date, periodId, subjectKey, selectedIds);
-        if (!saved) render();
-        else render();
+        await api().saveManualDay(saveButton.dataset.date, entries);
       } catch (error) {
-        console.error('Floor monitor save failed', error);
+        console.error('Manual floor monitor day save failed', error);
+      } finally {
         render();
       }
     });
   });
   const style = document.createElement('style');
-  style.textContent = `
-    #modal-floor-monitor-manager{position:fixed;inset:0;z-index:10050;background:rgba(3,12,24,.82);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px}
-    #modal-floor-monitor-manager.hidden{display:none}
-    .fm-dialog{width:min(1080px,100%);max-height:92vh;overflow:auto;background:#0b192c;color:#f8fafc;border:1px solid rgba(148,163,184,.3);border-radius:22px;padding:20px;box-shadow:0 24px 80px #0008}
-    .fm-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:-20px;background:#0b192c;padding:6px 0 14px;z-index:2}
-    .fm-dialog-head h2{font-size:20px;font-weight:900}.fm-dialog-head p,.fm-card-note{font-size:12px;color:#cbd5e1}
-    .fm-close{border:1px solid #64748b;border-radius:10px;padding:8px 12px}
-    .fm-exam-card{border:1px solid #475569;background:#12243a;border-radius:16px;padding:14px;margin:12px 0}
-    .fm-exam-card>header{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid #475569;padding-bottom:10px}
-    .fm-exam-card>header strong{display:block;font-size:17px}.fm-exam-card>header small{display:block;color:#cbd5e1;font-size:12px;margin-top:4px}
-    .fm-exam-card>header>span{color:#fde68a;font-size:12px}.fm-selection-count{font-size:12px;color:#a7f3d0;margin:10px 0}
-    .fm-candidate-group h4{font-size:13px;font-weight:800;color:#e2e8f0;margin:8px 0}
-    .fm-candidate{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;background:#1e334b;margin:5px 0;cursor:pointer}
-    .fm-candidate input{width:17px;height:17px;accent-color:#10b981}.fm-candidate-name{font-weight:700;flex:1}
-    .fm-candidate-hours{font-size:12px;color:#fcd34d;white-space:nowrap}
-    .fm-candidate small{display:block;color:#fbbf24;font-size:11px;margin-top:3px}.fm-saved-unavailable{border:1px dashed #f59e0b;background:#3b2d1a}
-    .fm-legacy-review{border:1px solid #b45309;background:#2b2418;border-radius:14px;padding:14px;margin:12px 0}
-    .fm-legacy-review h3{font-size:15px;font-weight:900;color:#fcd34d}
-    .fm-legacy-review>p{font-size:12px;color:#e2e8f0;line-height:1.7;margin:6px 0 10px}
-    .fm-legacy-card{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-top:1px solid #785b2b;padding:10px 0}
-    .fm-legacy-card>div{flex:1;min-width:180px}.fm-legacy-card strong{display:block}.fm-legacy-card small{display:block;color:#cbd5e1;font-size:11px;margin-top:3px}
-    .fm-legacy-choice{display:flex;align-items:center;gap:8px;font-size:12px}.fm-legacy-choice select{color:#0f172a;background:#fff;border-radius:8px;padding:6px;max-width:220px}
-    .fm-legacy-card button{background:#b45309;color:white;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:800}.fm-legacy-card button:disabled{opacity:.45;cursor:not-allowed}
-    .fm-separator{display:flex;align-items:center;gap:10px;color:#fbbf24;font-size:12px;font-weight:800;margin:14px 0}
-    .fm-separator:before,.fm-separator:after{content:"";height:1px;background:#64748b;flex:1}
-    .fm-card-note,.fm-no-candidates,.fm-empty,.fm-readonly{padding:9px;background:#0f2034;border-radius:9px;margin-top:10px}
-    .fm-readonly{color:#fde68a}.fm-no-candidates,.fm-empty{color:#cbd5e1;font-size:13px}
-    @media(max-width:640px){.fm-dialog{padding:13px}.fm-candidate{gap:7px}.fm-candidate-hours{font-size:11px}}
-  `;
+  style.textContent = [
+    '#modal-floor-monitor-manager{position:fixed;inset:0;z-index:10050;background:rgba(3,12,24,.82);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:12px}',
+    '#modal-floor-monitor-manager.hidden{display:none}',
+    '.fm-dialog{width:min(1120px,100%);max-height:94vh;overflow:auto;background:#0b192c;color:#f8fafc;border:1px solid rgba(148,163,184,.3);border-radius:22px;padding:18px;box-shadow:0 24px 80px #0008}',
+    '.fm-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:-18px;background:#0b192c;padding:5px 0 13px;z-index:3;border-bottom:1px solid #344a61}',
+    '.fm-dialog-head h2{font-size:20px;font-weight:900}.fm-dialog-head p{font-size:12px;color:#cbd5e1}',
+    '.fm-close{border:1px solid #64748b;border-radius:10px;padding:8px 12px}',
+    '.fm-intro{padding:10px 12px;border:1px solid #35506b;border-radius:12px;background:#10243a;color:#e2e8f0;font-size:12px;line-height:1.8}',
+    '.fm-day-card{border:1px solid #49627b;background:#11243a;border-radius:17px;padding:14px;margin:13px 0}',
+    '.fm-day-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 2px 12px;border-bottom:1px solid #3b536c}',
+    '.fm-day-head strong{display:block;font-size:18px;font-weight:950;color:#f8fafc}.fm-day-head small{display:block;margin-top:4px;color:#cbd5e1;font-size:12px}',
+    '.fm-day-head>span,.fm-period-card>header>span{padding:5px 9px;border-radius:999px;background:#164e46;color:#a7f3d0;font-size:11px;font-weight:900;white-space:nowrap}',
+    '.fm-period-card{margin-top:12px;padding:12px;border:1px solid #3b536c;border-radius:13px;background:#0d1d30}',
+    '.fm-period-card>header{display:flex;justify-content:space-between;align-items:center;gap:9px;margin-bottom:10px}.fm-period-card>header strong{font-size:14px;color:#fbbf24;font-weight:950}',
+    '.fm-subject-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}',
+    '.fm-subject-card{min-width:0;padding:11px;border:1px solid #405a73;border-radius:12px;background:#142c45}',
+    '.fm-subject-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:7px}',
+    '.fm-subject-head>span,.fm-names-label>span{font-size:11px;color:#a7f3d0;font-weight:900}.fm-subject-head small{font-size:10px;color:#cbd5e1}',
+    '.fm-subject-name,.fm-names-input{width:100%;display:block;border:1px solid #57718b;border-radius:9px;background:#0b1e31;color:#f8fafc;padding:9px 10px;font:inherit;font-size:13px;font-weight:800;outline:none}',
+    '.fm-subject-name:focus,.fm-names-input:focus{border-color:#34d399;box-shadow:0 0 0 2px #10b98133}',
+    '.fm-names-label{display:flex;flex-direction:column;gap:4px;margin:11px 0 7px}.fm-names-label small{font-size:10px;line-height:1.7;color:#cbd5e1}',
+    '.fm-names-input{min-height:78px;resize:vertical;font-weight:650;line-height:1.8}',
+    '.fm-subject-foot{min-height:23px;display:flex;align-items:center;margin-top:5px}.fm-name-count{font-size:10px;color:#86efac;font-weight:850}.fm-no-names{font-size:10px;color:#fcd34d;font-weight:800}',
+    '.fm-day-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed #49627b}',
+    '.fm-day-actions>span{font-size:11px;color:#cbd5e1;line-height:1.7}.fm-day-actions button,.fm-legacy-card button{border:1px solid #0f766e;border-radius:10px;background:#0f766e;color:#fff;padding:9px 15px;font-size:12px;font-weight:950;cursor:pointer}',
+    '.fm-day-actions button:disabled,.fm-legacy-card button:disabled{opacity:.5;cursor:not-allowed}',
+    '.fm-legacy-review{border:1px solid #a16207;background:#302516;border-radius:14px;padding:13px;margin:12px 0}',
+    '.fm-legacy-review h3{font-size:14px;font-weight:900;color:#fcd34d}.fm-legacy-review>p{font-size:11px;color:#e2e8f0;line-height:1.7;margin:6px 0 10px}',
+    '.fm-legacy-card{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-top:1px solid #785b2b;padding:10px 0}',
+    '.fm-legacy-card>div{flex:1;min-width:180px}.fm-legacy-card strong{display:block}.fm-legacy-card small{display:block;color:#cbd5e1;font-size:11px;margin-top:3px}',
+    '.fm-legacy-choice{display:flex;align-items:center;gap:8px;font-size:12px}.fm-legacy-choice select{color:#0f172a;background:#fff;border-radius:8px;padding:6px;max-width:220px}',
+    '.fm-legacy-card button{background:#92400e;border-color:#b45309}.fm-card-note,.fm-empty,.fm-readonly{padding:9px;background:#0f2034;border-radius:9px;margin-top:10px}',
+    '.fm-readonly{color:#fde68a}.fm-empty{color:#cbd5e1;font-size:13px}',
+    '@media(max-width:700px){.fm-dialog{padding:12px}.fm-subject-grid{grid-template-columns:1fr}.fm-day-card{padding:10px}.fm-period-card{padding:9px}.fm-day-actions{align-items:stretch}.fm-day-actions button{width:100%}}'
+  ].join('\n');
   document.head.appendChild(style);
 })();
