@@ -47,6 +47,7 @@
   // builder expands every exam into per-committee records and is intentionally
   // not called repeatedly from nested report loops.
   var printBaseRecords = null;
+  var printSnapshotCache = null;
   var previewBuilding = false;
   function withPrintDataSnapshot(callback) {
     if (printBaseRecords !== null) return callback();
@@ -59,8 +60,15 @@
       return false;
     }
     printBaseRecords = Array.isArray(source) ? source : [];
+    // Derived report data is cached only for this synchronous print operation.
+    // This avoids rescanning and cloning the expanded committee schedule once per
+    // report date/scope while ensuring no stale data survives a later edit.
+    printSnapshotCache = { records:null, recordsByDate:null, assignments:null, rosterMaps:Object.create(null) };
     try { return callback(); }
-    finally { printBaseRecords = null; }
+    finally {
+      printBaseRecords = null;
+      printSnapshotCache = null;
+    }
   }
 
   function val(input) { return String(input == null ? '' : input).trim(); }
@@ -128,13 +136,45 @@
     // revision or a locally queued snapshot is required before official output.
     if (typeof examCloudRevision !== 'undefined' && Number(examCloudRevision) <= 0 &&
         !(typeof examCloudPendingPayload !== 'undefined' && !!examCloudPendingPayload)) return [];
-    var allowedDates = Array.isArray(dateFilter) && dateFilter.length
+    var source = printBaseRecords !== null ? printBaseRecords : getActiveCommittees();
+    if (!Array.isArray(source)) return [];
+    var byDate = null;
+    if (printSnapshotCache) {
+      if (!printSnapshotCache.records) {
+        var normalized = source.filter(function (x) {
+          return x && dateParts(x.date) && stageId(x) && val(x.uid);
+        }).map(function (x) {
+          return Object.assign({}, x, {
+            uid:val(x.uid), date:dateKey(x.date), stageId:stageId(x),
+            grade:val(x.grade), subject:val(x.subject), start:val(x.start), startMin:x.startMin,
+            end:val(x.end), periodId:val(x.periodId || x.periodNumber || x.period), room:val(x.room)
+          });
+        });
+        byDate = new Map();
+        normalized.forEach(function (record) {
+          if (!byDate.has(record.date)) byDate.set(record.date, []);
+          byDate.get(record.date).push(record);
+        });
+        printSnapshotCache.records = normalized;
+        printSnapshotCache.recordsByDate = byDate;
+      } else {
+        byDate = printSnapshotCache.recordsByDate;
+      }
+      var allowedDates = Array.isArray(dateFilter) && dateFilter.length
+        ? Array.from(new Set(dateFilter.map(dateKey).filter(Boolean))) : null;
+      if (!allowedDates) return printSnapshotCache.records.slice();
+      var selected = [];
+      allowedDates.forEach(function (date) {
+        var matches = byDate.get(date);
+        if (matches) selected.push.apply(selected, matches);
+      });
+      return selected;
+    }
+    var allowed = Array.isArray(dateFilter) && dateFilter.length
       ? new Set(dateFilter.map(dateKey).filter(Boolean)) : null;
-    var records = printBaseRecords !== null ? printBaseRecords : getActiveCommittees();
-    if (!Array.isArray(records)) return [];
-    return records.filter(function (x) {
+    return source.filter(function (x) {
       return x && dateParts(x.date) && stageId(x) && val(x.uid) &&
-        (!allowedDates || allowedDates.has(dateKey(x.date)));
+        (!allowed || allowed.has(dateKey(x.date)));
     }).map(function (x) {
       return Object.assign({}, x, {
         uid:val(x.uid), date:dateKey(x.date), stageId:stageId(x),
@@ -188,6 +228,10 @@
     return result;
   }
   function mapsForRoster(coreOnly) {
+    var cacheKey = coreOnly ? 'core' : 'all';
+    if (printSnapshotCache && printSnapshotCache.rosterMaps[cacheKey]) {
+      return printSnapshotCache.rosterMaps[cacheKey];
+    }
     var people = teacherRoster(coreOnly), byId = new Map(), byName = new Map(), duplicateNames = new Set();
     people.forEach(function (x) {
       if (x.id) byId.set(x.id, x);
@@ -195,7 +239,9 @@
       else byName.set(x.name, x);
     });
     duplicateNames.forEach(function (x) { byName.set(x, null); });
-    return { people:people, byId:byId, byName:byName };
+    var result = { people:people, byId:byId, byName:byName };
+    if (printSnapshotCache) printSnapshotCache.rosterMaps[cacheKey] = result;
+    return result;
   }
   function teacherSpecialty(teacher) {
     var source = teacher && (teacher.source || teacher) || {};
@@ -228,10 +274,12 @@
     return name ? { id:'', name:name, key:'name:'+name, source:record } : null;
   }
   function assignmentMap() {
+    if (printSnapshotCache && printSnapshotCache.assignments) return printSnapshotCache.assignments;
     var map = new Map();
     (Array.isArray(state.assignments) ? state.assignments : []).forEach(function (x) {
       if (x && val(x.uid)) map.set(val(x.uid), x);
     });
+    if (printSnapshotCache) printSnapshotCache.assignments = map;
     return map;
   }
   function resolveSavedPerson(assignment, slot, maps) {
