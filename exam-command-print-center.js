@@ -801,7 +801,9 @@
   }
 
   function releaseHtml(dateFilter) {
-    var rows = releaseModel(dateFilter);
+    var rows = releaseModel(dateFilter).filter(function(row) {
+      return row.status === 'release' && dateParts(row.releaseDate);
+    });
     if (!rows.length) return '';
     var body = rows.map(function(row) {
       var releaseLabel = row.status === 'none' ? '—' :
