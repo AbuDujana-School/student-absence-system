@@ -974,7 +974,7 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('calendarDateSpan(scheduledDates)') &&
   officialPrintCenter.includes('weekday === 5 || weekday === 6') &&
   officialPrintCenter.includes('var datePages = [model.dates.slice()]') &&
-  officialPrintCenter.includes('ti+=16') &&
+  officialPrintCenter.includes('ti+=20') &&
   officialPrintCenter.includes('direction:ltr') &&
   officialPrintCenter.includes('font-size:5.2pt') &&
   officialPrintCenter.includes('matrixColumns') &&
