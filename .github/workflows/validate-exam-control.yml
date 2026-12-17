@@ -214,6 +214,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: exam-control-day-night-visual-check
-          path: test-results/exam-control-visual-check/
+          path: |
+            test-results/exam-control-visual-check/
+            test-results/supervision-matrix-full-document.pdf
           if-no-files-found: warn
           retention-days: 14
