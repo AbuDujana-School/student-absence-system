@@ -1465,6 +1465,11 @@
           const hour = Number(parts[0]), minute = Number(parts[1]);
           return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
         };
+        const specialClockMinutes = value => {
+          if (!validSpecialTime(value)) return NaN;
+          const parts = value.split(':').map(Number);
+          return parts[0] * 60 + parts[1];
+        };
         const validManualMonitor = (manual, id) => manual == null ||
           (manual && typeof manual === 'object' && !Array.isArray(manual) &&
             manual.externalManual === true && manual.externalScope === 'committee-seat' &&
@@ -1576,15 +1581,20 @@
             new Set(parsed.specialCommittee.stageIds).size === parsed.specialCommittee.stageIds.length &&
             parsed.specialCommittee.stageIds.every(id => ['grade9','grade10','grade11','grade12'].includes(id)) &&
             Array.isArray(parsed.specialCommittee.assignments) && parsed.specialCommittee.assignments.length <= 2000 &&
+            new Set(parsed.specialCommittee.assignments.map(item => item?.uid)).size === parsed.specialCommittee.assignments.length &&
             parsed.specialCommittee.assignments.every(item => item && typeof item === 'object' && !Array.isArray(item) &&
               typeof item.uid === 'string' && /^[A-Za-z0-9_-]{1,180}$/.test(item.uid) &&
               validSpecialDate(item.date) && validSpecialTime(item.start) && validSpecialTime(item.end) &&
               Number.isSafeInteger(item.startMin) && Number.isSafeInteger(item.endMin) &&
               item.startMin >= 0 && item.endMin <= 1440 && item.endMin > item.startMin &&
+              item.startMin === specialClockMinutes(item.start) &&
+              item.endMin === specialClockMinutes(item.end) &&
               Number.isFinite(item.hours) && item.hours > 0 && item.hours <= 12 &&
+              Math.abs(item.hours - ((item.endMin - item.startMin) / 60)) < 0.0001 &&
               typeof item.periodId === 'string' && item.periodId.length <= 64 &&
               Array.isArray(item.stageIds) && item.stageIds.length >= 1 && item.stageIds.length <= 4 &&
               item.stageIds.every(id => ['grade9','grade10','grade11','grade12'].includes(id)) &&
+              new Set(item.stageIds).size === item.stageIds.length &&
               (item.inv1Id == null || typeof item.inv1Id === 'string') &&
               (item.inv2Id == null || typeof item.inv2Id === 'string') &&
               (item.inv1Manual == null || typeof item.inv1Manual === 'boolean') &&
