@@ -9290,7 +9290,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v263'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v264'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -11460,7 +11460,7 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   const payload = buildDutySwapFixture();
   const directory = [...payload.teachers.omani, ...payload.teachers.expat];
   directory.forEach((teacher, index) => {
-    teacher.subject = ["الرياضيات", "اللغة العربية", "العلوم", "الدراسات الاجتماعية"][index % 4];
+    teacher.subject = ["الرياضيات", "اللغة العربية", "الرياضيات", "الدراسات الاجتماعية"][index % 4];
   });
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -11477,16 +11477,31 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   const groupId = await groupCard.getAttribute("data-shared-group-card");
   expect(groupId).toMatch(/^shared-[a-z0-9]+-[a-z0-9]+$/);
 
-  const names = await groupCard.locator("[data-edm-shared-teacher-id]").evaluateAll(nodes =>
-    nodes.slice(0, 3).map(node => node.getAttribute("data-edm-shared-teacher-id"))
+  const options = await groupCard.locator("[data-edm-shared-teacher-id]").evaluateAll(nodes =>
+    nodes.map(node => ({
+      id: node.getAttribute("data-edm-shared-teacher-id"),
+      subject: node.closest("label")?.querySelector(".edm-shared-teacher-copy small")?.textContent?.split(" • ")[0] || ""
+    }))
   );
-  expect(names).toHaveLength(3);
+  const mathIds = options.filter(option => option.subject === "الرياضيات").map(option => option.id);
+  const arabicId = options.find(option => option.subject === "اللغة العربية")?.id;
+  const thirdSubjectId = options.find(option =>
+    option.subject && option.subject !== "الرياضيات" && option.subject !== "اللغة العربية"
+  )?.id;
+  expect(mathIds.length).toBeGreaterThanOrEqual(2);
+  expect(arabicId).toBeTruthy();
+  expect(thirdSubjectId).toBeTruthy();
+  const names = [mathIds[0], arabicId, mathIds[1]];
   await groupCard.locator('[data-edm-shared-group-name]').fill("مجموعة النقل من المناطق البعيدة");
   await groupCard.locator('[data-edm-shared-group-name]').press("Tab");
 
-  for (const teacherId of names) {
-    await page.locator('[data-edm-shared-teacher-id="' + teacherId + '"]').check();
-  }
+  // The third specialty is disabled only after the group already contains two
+  // specialties; an empty/new group must still allow the first two specialties.
+  await page.locator('[data-edm-shared-teacher-id="' + names[0] + '"]').check();
+  await page.locator('[data-edm-shared-teacher-id="' + names[1] + '"]').check();
+  await expect(groupCard.locator('[data-edm-shared-teacher-id="' + thirdSubjectId + '"]')).toBeDisabled();
+  await expect(groupCard).toContainText("تخصصين كحد أقصى");
+  await page.locator('[data-edm-shared-teacher-id="' + names[2] + '"]').check();
   await expect.poll(() => {
     const saves = calls.filter(call => call.action === "save_state");
     const group = saves.at(-1)?.payload?.sharedMonitoringGroups?.[0];
@@ -11497,8 +11512,8 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   expect(savedGroup.name).toBe("مجموعة النقل من المناطق البعيدة");
   expect(savedGroup.enabled).toBe(true);
   expect(savedGroup.teacherIds).toEqual(expect.arrayContaining(names));
-  expect(new Set(directory.filter(teacher => savedGroup.teacherIds.includes(teacher.id)).map(teacher => teacher.subject)).size)
-    .toBeGreaterThan(1);
+  expect(new Set(directory.filter(teacher => savedGroup.teacherIds.includes(teacher.id)).map(teacher => teacher.subject)))
+    .toEqual(new Set(["الرياضيات", "اللغة العربية"]));
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -11539,4 +11554,133 @@ test("delegated exam managers can view shared monitoring groups but cannot chang
   await expect(page.locator("#edm-shared-monitor-groups .edm-shared-group-card")).toHaveCount(1);
   await expect(page.locator("#edm-shared-monitor-groups input[data-edm-shared-teacher-id]").first()).toBeDisabled();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+
+test("shared monitoring group keeps correction release individual by each teacher specialty and date", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const teachers = [...payload.teachers.omani, ...payload.teachers.expat];
+  const math = teachers[0];
+  const arabic = teachers[1];
+  const secondMath = teachers[2];
+  math.subject = "الرياضيات";
+  arabic.subject = "اللغة العربية";
+  secondMath.subject = "الرياضيات";
+  payload.sharedMonitoringGroups = [{
+    id: "shared-correction-split",
+    name: "مجموعة تخصصين",
+    enabled: true,
+    teacherIds: [math.id, arabic.id, secondMath.id]
+  }];
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(({ mathId, arabicId, secondMathId }) => {
+    const directory = [...state.teachers.omani, ...state.teachers.expat];
+    const mathTeacher = directory.find(item => item.id === mathId);
+    const arabicTeacher = directory.find(item => item.id === arabicId);
+    const secondMathTeacher = directory.find(item => item.id === secondMathId);
+    const releaseMap = {
+      "2026/12/21": new Set([
+        "__release__:math|grade9|الرياضيات"
+      ]),
+      "2026/12/23": new Set([
+        "__release__:arabic|grade9|اللغة العربية"
+      ])
+    };
+    return {
+      mathReleasedMonday: ConstraintValidator.isGradingReleaseDay(mathTeacher, "2026/12/21", releaseMap),
+      arabicAvailableMonday: !ConstraintValidator.isGradingReleaseDay(arabicTeacher, "2026/12/21", releaseMap),
+      secondMathReleasedMonday: ConstraintValidator.isGradingReleaseDay(secondMathTeacher, "2026/12/21", releaseMap),
+      mathAvailableWednesday: !ConstraintValidator.isGradingReleaseDay(mathTeacher, "2026/12/23", releaseMap),
+      arabicReleasedWednesday: ConstraintValidator.isGradingReleaseDay(arabicTeacher, "2026/12/23", releaseMap),
+      groupSize: state.sharedMonitoringGroups[0].teacherIds.length
+    };
+  }, { mathId: math.id, arabicId: arabic.id, secondMathId: secondMath.id });
+
+  expect(result).toEqual({
+    mathReleasedMonday: true,
+    arabicAvailableMonday: true,
+    secondMathReleasedMonday: true,
+    mathAvailableWednesday: true,
+    arabicReleasedWednesday: true,
+    groupSize: 3
+  });
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+
+test("shared transport groups align an eligible peer with a correction-release day without adding seats", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const date = "2038/05/01";
+    const makeTeacher = (id, subject) => ({
+      id, name: id, nat: "عماني", subject, directoryGroup: subject,
+      stageIds: ["grade9"], excludedDates: [],
+      classificationNeedsReview: false, nationalityNeedsReview: false
+    });
+    const math = makeTeacher("shared-math-release", "الرياضيات");
+    const arabic = makeTeacher("shared-arabic-monitor", "اللغة العربية");
+    const outsiderA = makeTeacher("shared-outsider-a", "أخصائي");
+    const outsiderB = makeTeacher("shared-outsider-b", "أخصائي");
+    const roster = [math, arabic, outsiderA, outsiderB];
+    const releaseToken = teacher => {
+      const groupId = getTeacherGradingReleaseGroupId(teacher);
+      const subjectKey = getTeacherGradingReleaseSubjectKeys(teacher)
+        .map(value => normalizeTeacherExamSubject(value))[0];
+      return "__release__:" + groupId + "|grade9|" + subjectKey;
+    };
+    const committee = {
+      uid: "shared-transport-runtime", stageId: "grade9", grade: "تاسع",
+      date, startMin: 480, endMin: 600, hours: 2,
+      committeeNum: 1, committeeLabel: "لجنة 1",
+      subject: "العلوم البيئية", subjKeys: ["العلوم البيئية"], periodId: "1"
+    };
+    const oldCounts = state.monitorCountByStageDate;
+    const oldLocks = state.lockedCommittees;
+    state.monitorCountByStageDate = { ["grade9|" + date]: 1 };
+    state.lockedCommittees = {};
+    try {
+      const group = [{ id: "shared-transport-runtime-group", enabled: true, teacherIds: [math.id, arabic.id] }];
+      const mathOnlyRelease = { [date]: new Set([releaseToken(math)]) };
+      const aligned = AllocationEngine.runStrategy([committee], roster, mathOnlyRelease, "date_asc", group);
+      const bothReleased = {
+        [date]: new Set([releaseToken(math), releaseToken(arabic)])
+      };
+      const noReleasedMemberAssigned = AllocationEngine.runStrategy(
+        [committee], roster, bothReleased, "date_asc", group
+      );
+      const assigned = aligned.ok ? aligned.committees[0] : null;
+      const both = bothReleased.ok ? bothReleased.committees[0] : null;
+      return {
+        releaseKeysValid: ConstraintValidator.isGradingReleaseDay(math, date, mathOnlyRelease) &&
+          ConstraintValidator.isGradingReleaseDay(math, date, bothReleased) &&
+          ConstraintValidator.isGradingReleaseDay(arabic, date, bothReleased),
+        alignedOk: aligned.ok,
+        alignedFirst: assigned?.inv1?.id || null,
+        alignedSecond: assigned?.inv2?.id || null,
+        requiredSeats: getRequiredMonitorCount(committee),
+        alignedAssignedSeats: Number(!!assigned?.inv1) + Number(!!assigned?.inv2),
+        bothReleasedOk: noReleasedMemberAssigned.ok,
+        bothReleasedIds: [both?.inv1?.id, both?.inv2?.id].filter(Boolean),
+        totalCommittees: aligned.committees?.length || 0
+      };
+    } finally {
+      state.monitorCountByStageDate = oldCounts;
+      state.lockedCommittees = oldLocks;
+    }
+  });
+
+  expect(result.releaseKeysValid).toBe(true);
+  expect(result.alignedOk).toBe(true);
+  expect(result.alignedFirst).toBe("shared-arabic-monitor");
+  expect(result.alignedSecond).toBeNull();
+  expect(result.requiredSeats).toBe(1);
+  expect(result.alignedAssignedSeats).toBe(1);
+  expect(result.totalCommittees).toBe(1);
+  expect(result.bothReleasedOk).toBe(true);
+  expect(result.bothReleasedIds).not.toContain("shared-math-release");
+  expect(result.bothReleasedIds).not.toContain("shared-arabic-monitor");
 });

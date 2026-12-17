@@ -750,6 +750,16 @@
     return !canManage() || examCloudAccess?.isGeneralAdmin !== true || saving || !!activeProposal();
   }
 
+  // Group teachers by their correction-release subject family. Basic/advanced
+  // Mathematics and other officially shared departments count as one specialty,
+  // while distinct subjects remain independently releasable.
+  function sharedMonitoringSubjectKey(teacher) {
+    const subject = normalizeTeacherExamSubject(teacher?.subject || '').replace(/\s+/g, ' ').trim();
+    const family = typeof getTeacherGradingReleaseGroupId === 'function'
+      ? getTeacherGradingReleaseGroupId(teacher) : '';
+    return String(family || subject || 'unclassified');
+  }
+
   function renderSharedMonitoringGroups() {
     const target = byId('edm-shared-monitor-groups');
     const addButton = byId('edm-shared-group-add');
@@ -779,17 +789,22 @@
       const groupId = String(group.id || '');
       const memberIds = new Set((Array.isArray(group.teacherIds) ? group.teacherIds : []).map(String));
       const missingIds = [...memberIds].filter(id => !rosterIds.has(id));
+      const selectedSubjectKeys = new Set(directory.filter(teacher => memberIds.has(String(teacher.id)))
+        .map(sharedMonitoringSubjectKey));
       const members = directory.map(teacher => {
         const id = String(teacher.id);
         const selected = memberIds.has(id);
         const belongsToOther = assignedElsewhere.has(id) && assignedElsewhere.get(id) !== groupId;
         const subject = String(teacher.subject || 'تخصص غير محدد');
+        const subjectKey = sharedMonitoringSubjectKey(teacher);
+        const exceedsSubjectLimit = !selected && !selectedSubjectKeys.has(subjectKey) && selectedSubjectKeys.size >= 2;
         return '<label class="edm-shared-teacher-option' + (selected ? ' is-selected' : '') + '">' +
           '<input type="checkbox" data-edm-shared-teacher-id="' + esc(id) + '" data-group-id="' + esc(groupId) + '"' +
-          (selected ? ' checked' : '') + (disabled || belongsToOther ? ' disabled' : '') + '>' +
+          (selected ? ' checked' : '') + (disabled || belongsToOther || exceedsSubjectLimit ? ' disabled' : '') + '>' +
           '<span class="edm-shared-teacher-copy"><strong>' + esc(teacher.name || 'اسم غير متاح') + '</strong>' +
           '<small>' + esc(subject) + ' • ' + esc(teacher.nat || 'الجنسية غير محددة') + '</small></span>' +
           (belongsToOther ? '<small class="edm-shared-member-lock">ضمن مجموعة أخرى</small>' : '') +
+          (exceedsSubjectLimit ? '<small class="edm-shared-member-lock">اكتمل حد التخصصين</small>' : '') +
           '</label>';
       }).join('');
       const missing = missingIds.map(id =>
@@ -802,7 +817,7 @@
         '<div class="edm-shared-group-top">' +
         '<div class="edm-shared-group-title"><span>المجموعة ' + (index + 1) + '</span>' +
         '<strong>' + esc(group.name || ('مجموعة ' + (index + 1))) + '</strong>' +
-        '<small>' + memberCount + ' معلم</small></div>' +
+        '<small>' + memberCount + ' معلم • ' + selectedSubjectKeys.size + ' تخصصين كحد أقصى</small></div>' +
         '<button type="button" class="edm-shared-delete" data-edm-shared-group-remove="' + esc(groupId) + '"' +
         (disabled ? ' disabled' : '') + '>حذف المجموعة</button></div>' +
         '<label class="edm-shared-name-field"><span>اسم المجموعة</span>' +
@@ -811,7 +826,8 @@
         '<label class="edm-shared-enabled"><input type="checkbox" data-edm-shared-group-enabled="' + esc(groupId) + '"' +
         (group.enabled !== false ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
         '<span>مراعاة هذه المجموعة عند احتساب التوزيع</span></label>' +
-        '<p class="edm-policy-hint">حدد المعلمين من مختلف التخصصات. يحاول النظام مطابقة يوم المراقبة وفترتها، ولا يلزم أن يكونوا في اللجنة نفسها.</p>' +
+        '<p class="edm-policy-hint">يمكن أن تضم المجموعة معلمين أو أكثر من تخصص واحد أو تخصصين فقط. يُحتسب التفريغ للتصحيح لكل معلم بحسب تخصصه وتاريخه المعتمد، ويُحتسب يوم التصحيح يوم حضور للمجموعة لأغراض تنسيق النقل. يفضّل النظام جمع أيام حضور أفراد المجموعة (تصحيحًا أو مراقبةً) في الأيام نفسها، دون إنشاء تكليفات إضافية أو رفع النصاب؛ فاختيار المراقبين يبقى وفق الاحتياج وعدالة النصاب مثل بقية المعلمين، وتظل المطابقة تفضيلًا مرنًا لا يتجاوز الأهلية أو القيود.</p>' +
+        (selectedSubjectKeys.size > 2 ? '<small class="edm-shared-group-note">هذه المجموعة المحفوظة تضم ' + selectedSubjectKeys.size + ' تخصصات. أزل أعضاء التخصصات الزائدة يدويًا لتصبح تخصصين كحد أقصى؛ لم يحذف النظام أي بيانات قديمة تلقائيًا.</small>' : '') +
         '<div class="edm-shared-teacher-list">' + members + '</div>' + missing +
         (memberCount < 2 ? '<small class="edm-shared-group-note">أضف معلمين اثنين على الأقل ليطبق النظام تفضيل التوافق.</small>' : '') +
         '</article>';
@@ -904,6 +920,19 @@
     if (input.matches('[data-edm-shared-teacher-id]')) {
       const id = String(input.dataset.groupId || '');
       const teacherId = String(input.dataset.edmSharedTeacherId || '');
+      if (input.checked) {
+        const currentGroup = (state.sharedMonitoringGroups || []).find(group => String(group.id) === id);
+        const currentIds = new Set((currentGroup?.teacherIds || []).map(String));
+        const directory = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+        const selectedKeys = new Set(directory.filter(teacher => currentIds.has(String(teacher.id)))
+          .map(sharedMonitoringSubjectKey));
+        const candidate = directory.find(teacher => String(teacher.id) === teacherId);
+        if (candidate && !selectedKeys.has(sharedMonitoringSubjectKey(candidate)) && selectedKeys.size >= 2) {
+          showToast('لا يمكن إضافة تخصص ثالث إلى المجموعة. أزل معلمًا من أحد التخصصين أولاً.', 'warning');
+          renderSharedMonitoringGroups();
+          return;
+        }
+      }
       updateSharedMonitoringGroup(id, group => {
         const ids = new Set((group.teacherIds || []).map(String));
         if (input.checked) {

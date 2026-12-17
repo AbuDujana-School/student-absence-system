@@ -67,6 +67,22 @@ const AllocationEngine = {
       list.push(ids);
       sharedGroupsByTeacher.set(id, list);
     }));
+    const activeDates = [...new Set(baseCommittees.map(c => c.date))].sort();
+    // A correction-release day is still a real attendance day for a shared
+    // transport group. It must align with a peer's monitoring day, but it must
+    // never create a monitoring seat or increase anyone's workload.
+    const releaseAttendanceDatesByTeacher = new Map();
+    allTeachers.forEach(teacher => {
+      const dates = new Set(activeDates.filter(date =>
+        ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMap)
+      ));
+      releaseAttendanceDatesByTeacher.set(String(teacher.id), dates);
+    });
+    const sharedAttendanceDayKeys = (teacherId, slots) => {
+      const days = new Set((slots || []).map(slot => String(slot.date || '')).filter(Boolean));
+      (releaseAttendanceDatesByTeacher.get(String(teacherId)) || new Set()).forEach(date => days.add(date));
+      return days;
+    };
     const committeeDayPeriodKey = committee => {
       const period = String(committee.periodId || committee.periodNumber ||
         (Number(committee.startMin) >= 600 ? '2' : '1'));
@@ -84,10 +100,13 @@ const AllocationEngine = {
       const groupCost = (ids, useOverrides) => {
         let cost = 0;
         for (let i = 0; i < ids.length; i++) {
-          const left = new Set(getSlots(ids[i], useOverrides).map(committeeDayPeriodKey));
+          const left = sharedAttendanceDayKeys(ids[i], getSlots(ids[i], useOverrides));
           for (let j = i + 1; j < ids.length; j++) {
-            const right = new Set(getSlots(ids[j], useOverrides).map(committeeDayPeriodKey));
-            for (const key of left) if (!right.has(key)) cost++;
+            const right = sharedAttendanceDayKeys(ids[j], getSlots(ids[j], useOverrides));
+            for (const key of left) {
+              if (!right.has(key)) cost++;
+              else cost--; // Reward a shared attendance day without creating any extra duty.
+            }
             for (const key of right) if (!left.has(key)) cost++;
           }
         }
@@ -102,17 +121,19 @@ const AllocationEngine = {
       if (!sharedGroupsByTeacher.has(id)) return 0;
       let cost = 0;
       sharedGroupsByTeacher.get(id).forEach(groupIds => {
-        const own = new Set((slots || teacherMap[id]?.slots || []).map(committeeDayPeriodKey));
+        const own = sharedAttendanceDayKeys(id, slots || teacherMap[id]?.slots || []);
         groupIds.forEach(peerId => {
           if (peerId === id) return;
-          const peer = new Set((teacherMap[peerId]?.slots || []).map(committeeDayPeriodKey));
-          for (const key of own) if (!peer.has(key)) cost++;
+          const peer = sharedAttendanceDayKeys(peerId, teacherMap[peerId]?.slots || []);
+          for (const key of own) {
+            if (!peer.has(key)) cost++;
+            else cost--; // A correction day matched by peer monitoring is a positive transport match.
+          }
           for (const key of peer) if (!own.has(key)) cost++;
         });
       });
       return cost;
     };
-    const activeDates = [...new Set(baseCommittees.map(c => c.date))].sort();
     const activeDateIndex = new Map(activeDates.map((date, index) => [date, index]));
     const totalWorkHours = baseCommittees.reduce((sum, c) => sum + (Number(c.hours) || 0) * getRequiredMonitorCount(c), 0);
     const averageWorkHours = allTeachers.length ? totalWorkHours / allTeachers.length : 0;
