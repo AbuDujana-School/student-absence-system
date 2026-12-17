@@ -131,6 +131,13 @@ assert.match(allocation, /freeAfterSameDayRule: staticEligible\.filter\(t =>[\s\
   'Second-seat diagnostics must not subtract the first monitor twice');
 assert.match(allocation, /blockedByStrictSharedGroup:/,
   'Vacancy diagnostics must expose strict shared-group eligibility blockers');
+assert.ok(allocation.includes('teacherPatterns') &&
+  allocation.includes('capacityByDatePeriod') &&
+  allocation.includes('pinnedAssignments') &&
+  allocation.includes('eligibleFreeSeatsByTeacher'),
+  'Strict shared-group failures must report each core member pattern, pinned seats and actual eligible capacity');
+assert.match(html, /diagnostics\?\.sharedGroupAlignmentViolations/);
+assert.match(html, /failedStrategies: failures/);
 assert.ok(css.includes('.edm-shared-teacher-list') && css.includes('@media(max-width:680px)'),
   'Shared group member checklists must adapt to narrow mobile screens');
 assert.match(rules, /const mayOptimizeRecommendations = false;/,
