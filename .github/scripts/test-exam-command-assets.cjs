@@ -113,6 +113,23 @@ assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') 
   html.includes('id="edm-shared-group-add"') &&
   html.includes('id="edm-shared-monitor-groups"'),
   'Shared monitoring groups must be persisted, fingerprinted and available in the manager UI');
+assert.ok(html.includes('id="edm-special-committee-panel"') &&
+  html.includes('specialCommittee: state.specialCommittee') &&
+  html.includes('specialCommittee: { enabled: false, monitorCount: 1') &&
+  specialCommittee.includes('monitorCount === 2 ? 2 : 1') &&
+  specialCommittee.includes('examCloudAccess?.isGeneralAdmin === true') &&
+  specialCommittee.includes('function buildEvents(stageIds)') &&
+  specialCommittee.includes('function buildProposal()') &&
+  specialCommittee.includes('function augmentTeacherStats(stats)') &&
+  specialCommittee.includes('function getPrintRecords(options)'),
+  'The special committee must have an isolated schedule, one/two monitor setting, General Admin controls, proposal engine and workload projection');
+assert.ok(officialPrintCenter.includes('specialCommitteeRecordsForScope') &&
+  officialPrintCenter.includes('function specialCommitteeRecords(dateFilter)') &&
+  officialPrintCenter.includes('function specialRows') === false &&
+  officialPrintCenter.includes('specialCommittee:true') &&
+  officialPrintCenter.includes('اللجنة الخاصة') &&
+  officialPrintCenter.includes('specialCommitteeRecords().map'),
+  'The official print center must include special committee entries in signature, comprehensive, workload, matrix and WhatsApp projections');
 assert.ok(distributionManager.includes('function renderSharedMonitoringGroups()') &&
   distributionManager.includes('data-edm-shared-teacher-id') &&
   distributionManager.includes('data-edm-shared-group-remove') &&
@@ -1246,7 +1263,31 @@ const printDocument = {
   getElementById(){return null;},
   body:{innerText:'الفصل الدراسي الأول — الدور الأول'}
 };
-const printWindow = {document:null,console};
+const specialCommitteeTestRows = [
+  {
+    uid:'special_20261220_480_570_grade9',date:printDate1,day:'الأحد',
+    start:'08:00',end:'09:30',startMin:480,endMin:570,hours:1.5,
+    periodId:'special-480-570',stageIds:['grade9'],stageLabels:['تاسع'],
+    subject:'اختبارات اللجنة الخاصة',inv1:demoTeachers[3],inv2:null,requiredMonitorCount:1
+  },
+  {
+    uid:'special_20261220_630_720_grade12',date:printDate1,day:'الأحد',
+    start:'10:30',end:'12:00',startMin:630,endMin:720,hours:1.5,
+    periodId:'special-630-720',stageIds:['grade12'],stageLabels:['ثاني عشر'],
+    subject:'اختبارات اللجنة الخاصة',inv1:demoTeachers[3],inv2:demoTeachers[4],requiredMonitorCount:2
+  }
+];
+const printWindow = {
+  document:null,console,
+  ExamSpecialCommittee:{
+    getPrintRecords(options={}) {
+      return specialCommitteeTestRows.filter(record =>
+        (!options.date || record.date===String(options.date).replace(/-/g,'/')) &&
+        (!options.stageId || record.stageIds.includes(options.stageId))
+      );
+    }
+  }
+};
 const printMetrics = {activeCommitteeReads:0};
 const printSandbox = {
   window:printWindow,document:printDocument,state:demoState,
@@ -1302,6 +1343,36 @@ assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade12') &&
 const t5DayOne = twoPeriodMatrix.duties.get('id:print-t5|'+printDate1);
 assert.ok(!t4DayOne && t5DayOne && t5DayOne.floorMonitor,
   'The matrix must ignore orphaned floor-monitor periods and show only separately saved assignments linked to active periods');
+const specialSignature = printApi.signatureHtml([printDate1]);
+assert.ok(specialSignature.includes('اللجنة الخاصة') &&
+  specialSignature.includes('معلم احتياط قديم') &&
+  specialSignature.includes('مراقب ثاني عشر أول'),
+  'The daily signature sheet must append special committee monitors to the appropriate selected-grade and period sheets');
+const specialComprehensive = printApi.comprehensiveReportHtml([printDate1]);
+assert.ok(specialComprehensive.includes('اللجنة الخاصة') &&
+  specialComprehensive.includes('معلم احتياط قديم') &&
+  specialComprehensive.includes('ثاني عشر'),
+  'The comprehensive daily report must show the selected special committee in its grade-specific scope');
+const specialMatrix = printApi.matrixModel([printDate1]);
+assert.ok(specialMatrix.duties.get('id:print-t4|'+printDate1)?.assignments.some(item =>
+  item.specialCommittee && item.stageId==='grade9') &&
+  specialMatrix.duties.get('id:print-t4|'+printDate1)?.assignments.some(item =>
+    item.specialCommittee && item.stageId==='grade12'),
+  'The teacher matrix must show the special committee in every selected grade column without adding it to ordinary assignments');
+const specialCoreHours = printApi.hoursModel('core',[printDate1]);
+assert.equal(specialCoreHours.duties.get('id:print-t4|'+printDate1)?.coreMinutes,90,
+  'A special committee linked to Grade 9 must add its actual 90 minutes to the teacher core workload');
+const specialGrade12Hours = printApi.hoursModel('grade12',[printDate1]);
+assert.equal(specialGrade12Hours.duties.get('id:print-t4|'+printDate1)?.grade12Minutes,90,
+  'A special committee linked only to Grade 12 must stay in the independent Grade 12 workload projection');
+const specialWhatsApp = printApi.whatsappDailyMessage(printDate1);
+assert.ok(specialWhatsApp.includes('معلم احتياط قديم') &&
+  specialWhatsApp.includes('الفترة الأولى') && specialWhatsApp.includes('الفترة الثانية'),
+  'The daily WhatsApp message must include special committee monitors under the selected grades official exam periods');
+const specialDates = printApi.matrixModel([printDate1]);
+assert.equal(specialDates.dates[0],printDate1,
+  'Special-committee dates must participate in the daily teacher matrix even when date filters are used');
+
 const singlePeriodMatrix = printApi.matrixModel([printDate2]);
 const t1DayTwo = singlePeriodMatrix.duties.get('id:print-t1|'+printDate2);
 assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
