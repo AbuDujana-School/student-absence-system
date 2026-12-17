@@ -4944,7 +4944,7 @@
         issues.push('المعلم مخصص للصف الثاني عشر أو مكلف فيه في اليوم نفسه.');
       }
       if (!isGrade12CommitteeRecord(committee) &&
-          isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, committee.date)) {
+          isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, committee.date, committee)) {
         issues.push('المعلم مكلف باللجنة الخاصة في اليوم نفسه.');
       }
       if (ConstraintValidator.isSubjectConflict(teacher, committee)) issues.push('تعارض تخصص مع مادة الاختبار.');
