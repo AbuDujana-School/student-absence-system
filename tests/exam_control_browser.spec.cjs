@@ -12362,7 +12362,7 @@ test("Grade 11 and Grade 12 section settings inherit an explicitly selected exam
 });
 
 
-test("special committee combines simultaneous exams and separates non-overlapping sessions, pins monitors and reports net hours", async ({ page }) => {
+test("special committee creates one daily duty with multiple exam intervals and reports net hours", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
@@ -12413,17 +12413,15 @@ test("special committee combines simultaneous exams and separates non-overlappin
   await panel.locator('[data-special-stage][value="grade10"]').check();
   await panel.locator("[data-special-count]").selectOption("2");
   await panel.locator("[data-special-save-config]").click();
-  await expect(panel.locator(".edm-special-event")).toHaveCount(3);
+  await expect(panel.locator(".edm-special-event")).toHaveCount(2);
   await expect(panel.locator(".edm-special-event").first()).toContainText("2026/12/20");
   await expect(panel.locator(".edm-special-event").first()).toContainText("تاسع + عاشر");
-  await expect(panel.locator(".edm-special-event").nth(0)).toContainText("08:00 – 09:30");
-  await expect(panel.locator(".edm-special-event").nth(0)).toContainText("1.5 ساعة فعلية");
-  await expect(panel.locator(".edm-special-event").nth(1)).toContainText("11:00 – 12:30");
-  await expect(panel.locator(".edm-special-event").nth(1)).toContainText("1.5 ساعة فعلية");
+  await expect(panel.locator(".edm-special-event").first()).toContainText("08:00 – 09:30، 11:00 – 12:30");
+  await expect(panel.locator(".edm-special-event").first()).toContainText("3 ساعة فعلية");
 
-  // A regular Grade 12 duty later on the next day must not block the
-  // special committee's morning slot; resolve the saved assignment UID
-  // against the official timetable instead of treating it as all-day.
+  // A regular Grade 12 duty is already assigned to a different teacher on
+  // the following date. The selected special monitors remain reserved for
+  // their entire special-committee day, across both separated exam intervals.
   await page.evaluate(() => {
     state.examSchedule.push({
       id: "regular-grade12-gap-duty", stageId: "grade12", grade: "ثاني عشر",
@@ -12433,16 +12431,13 @@ test("special committee combines simultaneous exams and separates non-overlappin
     });
     state.assignments = [
       ...(Array.isArray(state.assignments) ? state.assignments : []),
-      { uid: "regular-grade12-gap-duty_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null }
+      { uid: "regular-grade12-gap-duty_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
     ];
   });
 
   const dayOne = panel.locator(".edm-special-event").filter({ hasText: "2026/12/20" });
-  await dayOne.nth(0).locator('[data-special-slot="inv1"]').selectOption("duty-swap-teacher-1");
-  await dayOne.nth(0).locator('[data-special-slot="inv2"]').selectOption("duty-swap-teacher-2");
-  // The same teachers may cover a later, non-overlapping session on that date.
-  await dayOne.nth(1).locator('[data-special-slot="inv1"]').selectOption("duty-swap-teacher-1");
-  await dayOne.nth(1).locator('[data-special-slot="inv2"]').selectOption("duty-swap-teacher-2");
+  await dayOne.locator('[data-special-slot="inv1"]').selectOption("duty-swap-teacher-1");
+  await dayOne.locator('[data-special-slot="inv2"]').selectOption("duty-swap-teacher-2");
   await expect.poll(() => {
     const saved = calls.filter(call => call.action === "save_state").at(-1)?.payload?.specialCommittee;
     const daily = saved?.assignments?.find(item => item.date === "2026/12/20");
@@ -12462,7 +12457,7 @@ test("special committee combines simultaneous exams and separates non-overlappin
   await expect.poll(() => {
     const saved = calls.filter(call => call.action === "save_state").at(-1)?.payload?.specialCommittee;
     return saved?.assignments?.filter(item => item.inv1Id && item.inv2Id).length || 0;
-  }, { timeout: 15000 }).toBe(3);
+  }, { timeout: 15000 }).toBe(2);
 
   const report = await page.evaluate(() => {
     const date = "2026/12/20";
@@ -12496,11 +12491,11 @@ test("special committee combines simultaneous exams and separates non-overlappin
       })
     };
   });
-  expect(report.activeSpecialRows).toBe(2);
-  expect(report.specialDays).toBe(2);
-  expect(report.duration).toBe(90);
-  expect(report.hours).toBe(1.5);
-  expect(report.intervals).toBe(1);
+  expect(report.activeSpecialRows).toBe(1);
+  expect(report.specialDays).toBe(1);
+  expect(report.duration).toBe(180);
+  expect(report.hours).toBe(3);
+  expect(report.intervals).toBe(2);
   expect(report.signatureContainsSpecial).toBe(true);
   expect(report.signatureContainsMonitor).toBe(true);
   expect(report.hoursMinutes).toBe(180);
@@ -12508,7 +12503,7 @@ test("special committee combines simultaneous exams and separates non-overlappin
   expect(report.operationalHours).toBe(0);
   expect(report.reportingHours).toBe(3);
   expect(report.helperBlocksOverlap).toBe(true);
-  expect(report.helperBlocksOtherPeriodSameDay).toBe(false);
+  expect(report.helperBlocksOtherPeriodSameDay).toBe(true);
 });
 
 test("special committee controls allow only the general administrator to edit its one-or-two monitor configuration", async ({ page }) => {
