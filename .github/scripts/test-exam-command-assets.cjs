@@ -200,6 +200,12 @@ assert.ok(reports.includes('function getSelectedPrintDates('),
   'Report module must retain selected print-date range parsing');
 assert.ok(!html.includes('function getSelectedPrintDates('),
   'Selected print-date parsing must not be duplicated in main HTML');
+assert.ok(!/if \(selectedMode === 'range'\) \{[\s\S]{0,180}renderWhatsAppDailyControls\(\)/.test(officialPrintCenter),
+  'Selecting a print date range must not rebuild WhatsApp report data as an unrelated side effect');
+assert.ok(officialPrintCenter.includes('function withPrintDataSnapshot(callback)') &&
+  officialPrintCenter.includes('return withPrintDataSnapshot(function () { return previewOfficialFromSnapshot(kind); });') &&
+  officialPrintCenter.includes('return withPrintDataSnapshot(function () { return printOfficialFromSnapshot(kind); });'),
+  'Preview and print actions must share one active-committee snapshot for the entire report build');
 assert.ok(officialPrintCenter.includes("if (mobilePrint) return previewOfficial(kind);"),
   'Mobile official print actions must open the visible preview rather than a hidden iframe');
 assert.ok(!officialPrintCenter.includes('لا تفريغ') && !officialPrintCenter.includes('لم يعتمد المدير القرار بعد'),
@@ -1229,7 +1235,8 @@ const printWindow = {document:null,console};
 const printSandbox = {
   window:printWindow,document:printDocument,state:demoState,
   examCloudRevision:3,examCloudPendingPayload:null,
-  getActiveCommittees(){return demoCommittees;},
+  printActiveCommitteeReads:0,
+  getActiveCommittees(){this.printActiveCommitteeReads++;return demoCommittees;},
   getCoreDistributionTeacherRoster(people){return people;},
   getStageClassSetting(exam,committeeNum){
     return {status:'single',subject:exam.subject,start:exam.start,end:exam.end,periodId:exam.periodId};
@@ -1324,7 +1331,10 @@ assert.ok(fullPeriodHtml.includes('الفترة: 22/12/2026 — 30/12/2026') &&
   fullPeriodHtml.includes('صفحة 1 من 1') &&
   !fullPeriodHtml.includes('الجمعة') && !fullPeriodHtml.includes('السبت'),
   'The printed matrix must show the complete requested date span without weekend columns');
+printWindow.printActiveCommitteeReads = 0;
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
+assert.equal(printWindow.printActiveCommitteeReads,1,
+  'The hours report must expand the active committee schedule once, not once per floor-monitor assignment');
 assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
   'The actual duty model must sum both committee durations in minutes');
 assert.ok(oneDayHours.roster[0].id === 'print-t2' &&
@@ -1350,7 +1360,10 @@ assert.ok(comprehensiveDay.includes('الكشف الشامل للجان والم
   !comprehensiveDay.includes('معلم احتياط قديم') &&
   !comprehensiveDay.includes('reserve-table'),
   'The comprehensive report must show only the manually saved floor-monitor assignments, without a reserve table');
+printWindow.printActiveCommitteeReads = 0;
 const rankedHoursHtml = printApi.hoursHtml([printDate1]);
+assert.equal(printWindow.printActiveCommitteeReads,1,
+  'The hours HTML renderer must reuse its single schedule snapshot for every date header and row');
 assert.ok(rankedHoursHtml.includes('أربع ساعات'),
   'The hours report must print the exact four-hour total in readable Arabic for the teacher with three saved duties');
 assert.ok(rankedHoursHtml.includes('اللغة العربية') && rankedHoursHtml.includes('الرياضيات') &&
