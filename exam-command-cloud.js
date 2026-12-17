@@ -34,26 +34,42 @@ function readExamLocalCache() {
   return null;
 }
 
-function readExamQuarantinedLocalBackup() {
+function readExamQuarantinedLocalBackups() {
   try {
     const raw = localStorage.getItem(EXAM_CONTROL_LOCAL_QUARANTINE_KEY);
-    if (!raw) return null;
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return parsed && parsed.payload && typeof parsed.payload === 'object' ? parsed : null;
+    if (Array.isArray(parsed?.snapshots)) {
+      return parsed.snapshots.filter(item => item?.payload && typeof item.payload === 'object');
+    }
+    // Backward compatibility with the original single-snapshot quarantine format.
+    return parsed?.payload && typeof parsed.payload === 'object' ? [parsed] : [];
   } catch (error) {
-    return null;
+    return [];
   }
+}
+
+function readExamQuarantinedLocalBackup() {
+  return readExamQuarantinedLocalBackups()[0] || null;
 }
 
 function preserveExamLocalBackup(localCache) {
   if (!localCache?.payload) return;
   examCloudLocalBackup = localCache;
   try {
-    // Keep the first quarantined copy intact even when the primary local cache
-    // is later refreshed from cloud or receives a newer successful save.
-    if (!localStorage.getItem(EXAM_CONTROL_LOCAL_QUARANTINE_KEY)) {
-      localStorage.setItem(EXAM_CONTROL_LOCAL_QUARANTINE_KEY, JSON.stringify(localCache));
-    }
+    // Keep a small, newest-first recovery history. A later conflict must not
+    // overwrite an earlier recovery copy, and an earlier copy must not hide
+    // the newest unsynced monitor edit from the download action.
+    const signature = item => String(item.baseRevision ?? 'legacy') + '|' + String(item.savedAt || '');
+    const nextSignature = signature(localCache);
+    const snapshots = [
+      localCache,
+      ...readExamQuarantinedLocalBackups().filter(item => signature(item) !== nextSignature)
+    ].slice(0, 10);
+    localStorage.setItem(EXAM_CONTROL_LOCAL_QUARANTINE_KEY, JSON.stringify({
+      cacheVersion: 2,
+      snapshots
+    }));
   } catch (error) {
     console.warn('Exam Control recovery backup could not be copied to its quarantine key.', error);
   }
@@ -492,7 +508,15 @@ async function bootExamCloud() {
           }
         } else {
           preserveExamLocalBackup(localCache);
-          showToast('توجد نسخة محلية غير متزامنة مع إصدار أحدث على الخادم. لم نستبدل بيانات الخادم؛ نزّل النسخة المحلية وراجعها قبل استيرادها.', 'warning');
+          // The stale cache is now safely quarantined. Keep the primary cache
+          // aligned with the authoritative server snapshot so this same old
+          // warning does not recur on every later visit.
+          const authoritativePayload = cloud.payload || StorageManager.serialize();
+          const refreshed = writeExamLocalCache(authoritativePayload, examCloudRevision);
+          showToast(refreshed
+            ? 'وجدنا نسخة محلية أقدم من بيانات الخادم. حفظناها منفصلة للمراجعة، وفتحنا أحدث بيانات الخادم دون استبدالها.'
+            : 'وجدنا نسخة محلية أقدم من بيانات الخادم. احتفظنا بها للمراجعة، لكن تعذر تحديث النسخة الأساسية على هذا الجهاز؛ تحقق من مساحة التخزين.',
+          'warning');
         }
       }
       // A quarantined backup remains available after the primary cache is refreshed
@@ -785,6 +809,14 @@ async function executeExamControlReset(kind) {
     buttons.forEach(button => { button.disabled = false; });
   }
 }
+function isExamEditableControlFocused() {
+  const active = document.activeElement;
+  if (!active || active === document.body || active === document.documentElement) return false;
+  if (active.isContentEditable) return true;
+  return /^(INPUT|TEXTAREA|SELECT)$/.test(String(active.tagName || '')) &&
+    !active.disabled && !active.readOnly;
+}
+
 async function revalidateExamAccess() {
   if (!examCloudAccess || document.visibilityState === 'hidden') return;
   if (Date.now() - lastExamAccessCheckAt < 20000) return;
@@ -799,7 +831,49 @@ async function revalidateExamAccess() {
     if ((latest.can_manage === true) !== (examCloudAccess.canManage === true) ||
         (latest.is_general_admin === true) !== (examCloudAccess.isGeneralAdmin === true)) {
       location.reload();
+      return;
     }
+
+    // Another authorized device or tab may have saved since this page opened.
+    // Refresh only while the local editor is idle; never replace a pending save,
+    // an active conflict recovery, or text currently being edited in a form.
+    if (examCloudSaving || examCloudPendingPayload || examCloudConflict ||
+        isExamEditableControlFocused()) return;
+    const cloud = await examControlRequest('get_state');
+    const latestRevision = Number(cloud.revision) || 0;
+    if (latestRevision === examCloudRevision) return;
+
+    if (cloud.payload) {
+      if (!StorageManager.hydrate(cloud.payload, { skipReleaseOptimization: true })) {
+        showToast('وصل إصدار أحدث من بيانات الكنترول، لكن تعذر التحقق من بنيته. لم نستبدل البيانات المفتوحة.', 'warning');
+        return;
+      }
+    } else {
+      state.teachers = makeSampleTeachers(0, 0);
+      state.isDemoMode = false;
+      state.assignments = null;
+      state.teacherStats = null;
+      state.auditLog = [];
+      state.distributionDirty = false;
+      state.distributionVersion = 0;
+      state.lastDistributedAt = null;
+      recomputeDerivedState();
+    }
+
+    examCloudRevision = latestRevision;
+    const authoritativePayload = cloud.payload || StorageManager.serialize();
+    if (!writeExamLocalCache(authoritativePayload, examCloudRevision)) {
+      showToast('حُدثت بيانات الكنترول من الخادم، لكن تعذر تحديث نسخة الاسترداد المحلية على هذا الجهاز.', 'warning');
+    } else {
+      showToast('تم تحديث بيانات الكنترول من الخادم بعد حفظ تعديل أحدث في جلسة أخرى.', 'info');
+    }
+    if (EXAM_COMMITTEES_VIEWER_MODE) {
+      setupExamViewer();
+    } else {
+      recomputeDerivedState({ skipReleaseOptimization: true });
+      renderAll();
+    }
+    setExamCloudStatus('متصل • إصدار ' + examCloudRevision, 'good');
   } catch (error) {
     if (error.status === 401 || error.status === 403 || error.status === 423) {
       examCloudAccess = null;
