@@ -3056,6 +3056,10 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   // Each teacher page must contain the entire examination period.
   // Friday 25 and Saturday 26 December are omitted from this report.
   await page.locator("[data-official-preview-kind=matrix]").click();
+  const previewAction = await page.evaluate(() => window.__examPrintCenterLastAction);
+  expect(previewAction?.action).toBe("preview");
+  expect(previewAction?.started).toBe(true);
+  expect(previewAction?.dialogOpened).toBe(true);
   await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
   await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة");
   await expect(page.locator("[data-preview-print]")).toBeEnabled();
