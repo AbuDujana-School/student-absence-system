@@ -3110,6 +3110,45 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   expect(committeeFlow.entryRight - committeeFlow.containerRight).toBeGreaterThan(0);
   expect(committeeFlow.entryRight - committeeFlow.containerRight).toBeLessThan(6);
   expect(Number(committeeFlow.fontWeight)).toBeGreaterThanOrEqual(800);
+
+  // Validate every real teacher sheet in the Chromium PDF pipeline. This
+  // fixture has 112 teachers, so the complete document must contain six sheets.
+  const matrixSheets = await fullRangePreview.locator(".om-page").evaluateAll(sheets => sheets.map(sheet => {
+    const table = sheet.querySelector(".om-matrix-table");
+    const footer = sheet.querySelector(".om-sheet-footer");
+    const rows = [...sheet.querySelectorAll("tbody tr")];
+    const tableRect = table.getBoundingClientRect();
+    const footerRect = footer.getBoundingClientRect();
+    const sheetRect = sheet.getBoundingClientRect();
+    return {
+      rows: rows.length,
+      tableBeforeFooter: tableRect.bottom <= footerRect.top + 1,
+      footerInsideSheet: footerRect.bottom <= sheetRect.bottom + 1,
+      rowHeights: rows.map(row => row.getBoundingClientRect().height)
+    };
+  }));
+  expect(matrixSheets).toHaveLength(6);
+  for (const sheet of matrixSheets) {
+    expect(sheet.rows).toBeGreaterThan(0);
+    expect(sheet.rows).toBeLessThanOrEqual(20);
+    expect(sheet.tableBeforeFooter).toBe(true);
+    expect(sheet.footerInsideSheet).toBe(true);
+    expect(Math.min(...sheet.rowHeights)).toBeGreaterThan(25.5);
+    expect(Math.max(...sheet.rowHeights)).toBeLessThan(27);
+  }
+  const matrixDocumentHtml = await page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]')
+    .locator("html").evaluate(element => element.ownerDocument.documentElement.outerHTML);
+  const matrixPdfPage = await page.context().newPage();
+  await matrixPdfPage.setContent("<!doctype html>" + matrixDocumentHtml, { waitUntil: "load" });
+  await matrixPdfPage.emulateMedia({ media: "print" });
+  const matrixPdfPath = path.join(REPO_ROOT, "test-results", "supervision-matrix-full-document.pdf");
+  fs.mkdirSync(path.dirname(matrixPdfPath), { recursive: true });
+  await matrixPdfPage.pdf({ path: matrixPdfPath, format: "A4", landscape: true, printBackground: true, preferCSSPageSize: true });
+  const matrixPdfBytes = fs.readFileSync(matrixPdfPath);
+  const matrixPdfPages = [...matrixPdfBytes.toString("latin1").matchAll(/\\/Type\\s*\\/Page(?!s)\\b/g)].length;
+  expect(matrixPdfPages, "all six teacher sheets must produce exactly six PDF pages").toBe(6);
+  await matrixPdfPage.close();
+
   await page.locator("[data-preview-close]").click();
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
     await expect(page.locator("[data-official-print-kind=" + JSON.stringify(kind) + "]")).toBeVisible();
