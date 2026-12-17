@@ -454,7 +454,7 @@
       ensureRosterPerson(person);
       var dutyKey = key + '|' + date;
       if (!duties.has(dutyKey)) duties.set(dutyKey, {
-        assignments:[],seenUids:new Set(),grade9:false,grade10:false,
+        assignments:[],assignmentsByStage:null,seenUids:new Set(),grade9:false,grade10:false,
         grade11:new Set(),grade12:new Set(),floorMonitor:false
       });
       return duties.get(dutyKey);
@@ -520,6 +520,14 @@
           committeeNumber(a.committee) - committeeNumber(b.committee) ||
           Number(a.periodId || 0) - Number(b.periodId || 0);
       });
+      // Build the grade lookup once after the canonical sort. Matrix rendering
+      // reads these stable arrays instead of filtering every teacher/day cell.
+      var byStage = new Map();
+      duty.assignments.forEach(function(item) {
+        if (!byStage.has(item.stageId)) byStage.set(item.stageId, []);
+        byStage.get(item.stageId).push(item);
+      });
+      duty.assignmentsByStage = byStage;
     });
     function matrixTeacherGroup(teacher) {
       var subject = teacherSpecialty(teacher).replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,'').replace(/\\s+/g,' ').trim();
@@ -624,7 +632,9 @@
             '<th class="stage-subhead floor-subhead"><span class="om-floor-head-label om-vertical-pair"><span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span></span></th>';
         }).join('');
         function gradeCell(duty,stage) {
-          var items = (duty && duty.assignments || []).filter(function(item){return item.stageId===stage;});
+          var items = duty && duty.assignmentsByStage
+            ? (duty.assignmentsByStage.get(stage) || [])
+            : (duty && duty.assignments || []).filter(function(item){return item.stageId===stage;});
           if (!items.length) {
             if (duty && duty.teacher && model.hasCorrectionRelease(duty.teacher, duty.date, stage)) {
               return '<td class="om-day-cell om-correction-cell"><strong class="om-correction-label om-vertical-label">تصحيح</strong></td>';
