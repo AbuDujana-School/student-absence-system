@@ -311,20 +311,10 @@
     const events = activeRecords();
     if (!events.length) return notify('لا توجد اختبارات فعلية للصفوف المحددة في الجدول الحالي.', 'warning');
     const teachers = directory();
-    // Reporting stats already include saved special duties. Remove them here
-    // before adding the current proposal so each hour is counted only once.
-    const savedSpecialHours = new Map();
-    events.forEach(event => {
-      const saved = current.assignments.find(item => String(item.uid) === event.uid);
-      [saved?.inv1Id, current.monitorCount === 2 ? saved?.inv2Id : ''].filter(Boolean).forEach(id => {
-        savedSpecialHours.set(String(id), (savedSpecialHours.get(String(id)) || 0) + event.hours);
-      });
-    });
+    // The operational teacherStats ledger contains ordinary assignments only.
+    // Add existing special duties exactly once as the proposal walks each daily row.
     const stats = new Map((Array.isArray(state.teacherStats) ? state.teacherStats : [])
-      .map(item => [String(item.id), {
-        ...item,
-        hours: Math.max(0, (Number(item.hours) || 0) - (savedSpecialHours.get(String(item.id)) || 0))
-      }]));
+      .map(item => [String(item.id), item]));
     const plannedHours = new Map();
     const plannedCount = new Map();
     const activeUids = new Set(events.map(event => event.uid));
