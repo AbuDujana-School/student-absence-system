@@ -21,9 +21,11 @@ on:
       - main
       - feature/admin-report-center-range-ui-20261126
       - fix/admin-reports-independent-data-20261129
+      - feat/exam-shared-monitor-days-20261217
     paths:
       - "index.html"
       - "tests/admin_report_center_range_test.mjs"
+      - "tests/admin_records_center_permission_test.mjs"
       - ".github/workflows/admin-report-center-range-tests.yml"
 
 jobs:
