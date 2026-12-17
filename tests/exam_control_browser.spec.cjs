@@ -11460,7 +11460,7 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   const payload = buildDutySwapFixture();
   const directory = [...payload.teachers.omani, ...payload.teachers.expat];
   directory.forEach((teacher, index) => {
-    teacher.subject = ["الرياضيات", "اللغة العربية", "العلوم", "الدراسات الاجتماعية"][index % 4];
+    teacher.subject = ["الرياضيات", "اللغة العربية", "الرياضيات", "الدراسات الاجتماعية"][index % 4];
   });
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -11478,9 +11478,13 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   expect(groupId).toMatch(/^shared-[a-z0-9]+-[a-z0-9]+$/);
 
   const names = await groupCard.locator("[data-edm-shared-teacher-id]").evaluateAll(nodes =>
-    nodes.slice(0, 3).map(node => node.getAttribute("data-edm-shared-teacher-id"))
+    [nodes[0], nodes[1], nodes[2]].map(node => node.getAttribute("data-edm-shared-teacher-id"))
   );
   expect(names).toHaveLength(3);
+  await expect(groupCard.locator('[data-edm-shared-teacher-id="' +
+    (await groupCard.locator("[data-edm-shared-teacher-id]").nth(3).getAttribute("data-edm-shared-teacher-id")) + '"]'))
+    .toBeDisabled();
+  await expect(groupCard).toContainText("التخصصين فقط");
   await groupCard.locator('[data-edm-shared-group-name]').fill("مجموعة النقل من المناطق البعيدة");
   await groupCard.locator('[data-edm-shared-group-name]').press("Tab");
 
@@ -11497,8 +11501,8 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   expect(savedGroup.name).toBe("مجموعة النقل من المناطق البعيدة");
   expect(savedGroup.enabled).toBe(true);
   expect(savedGroup.teacherIds).toEqual(expect.arrayContaining(names));
-  expect(new Set(directory.filter(teacher => savedGroup.teacherIds.includes(teacher.id)).map(teacher => teacher.subject)).size)
-    .toBeGreaterThan(1);
+  expect(new Set(directory.filter(teacher => savedGroup.teacherIds.includes(teacher.id)).map(teacher => teacher.subject)))
+    .toEqual(new Set(["الرياضيات", "اللغة العربية"]));
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
