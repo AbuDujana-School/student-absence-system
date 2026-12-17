@@ -12403,6 +12403,7 @@ test("special committee combines simultaneous exams and separates non-overlappin
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
   await expect(panel.locator("[data-special-count]")).toHaveValue("1");
+  await expect(panel.locator(".edm-special-note")).toContainText("يجوز تكليف المعلم بأكثر من جلسة في اليوم نفسه إذا لم تتداخل أوقاتها");
   const monitorCountOptions = await panel.locator("[data-special-count] option").evaluateAll(nodes =>
     nodes.map(node => node.value)
   );
