@@ -1683,6 +1683,30 @@
         seenFloor.add(key);
         floorNames.push(val(person.name));
       });
+      // Only explicitly selected reserve teachers are included. Suggested candidates
+      // (additionalTeachers) are deliberately excluded from public messages.
+      var standbyByPeriod = state.standbyPlan && state.standbyPlan.byPeriod &&
+        typeof state.standbyPlan.byPeriod === 'object' ? state.standbyPlan.byPeriod : {};
+      var manualStandby = state.standbyManualByPeriod &&
+        typeof state.standbyManualByPeriod === 'object' ? state.standbyManualByPeriod : {};
+      periods.forEach(function (period) {
+        var reservePlan = standbyByPeriod[date + '|' + period.id] || {};
+        var selected = Array.isArray(reservePlan.teachers) ? reservePlan.teachers : [];
+        var pinnedIds = Array.isArray(manualStandby[date + '|' + period.id])
+          ? manualStandby[date + '|' + period.id] : [];
+        var seenReserve = new Set();
+        period.reserveNames = [];
+        selected.concat(pinnedIds.map(function (id) { return {id:String(id)}; })).forEach(function (entry) {
+          var person = entry && (entry.name || entry.displayName)
+            ? {id:val(entry.id),name:val(entry.name || entry.displayName)}
+            : maps.byId.get(val(entry && entry.id));
+          if (!person || !val(person.name)) return;
+          var key = personKey(person);
+          if (!key || seenReserve.has(key) || period.seenNames.has(key)) return;
+          seenReserve.add(key);
+          period.reserveNames.push(val(person.name));
+        });
+      });
       var firstPeriod = periods.find(function (period) { return period.number === 1; });
       if (firstPeriod) {
         var firstKeys = new Set(firstPeriod.names.map(function (name) { return name.normalize('NFKC').toLocaleLowerCase('ar'); }));
@@ -1712,6 +1736,9 @@
         lines.push('');
         lines.push('*مراقبو ' + period.label + ' (يبدأ الاختبار الساعة ' + period.startLabel + ')*');
         lines.push(period.names.length ? period.names.join(' - ') : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
+        if (period.reserveNames && period.reserveNames.length) {
+          lines.push('الاحتياط: ' + period.reserveNames.join(' - '));
+        }
       });
     return lines.join('\n');
   }
