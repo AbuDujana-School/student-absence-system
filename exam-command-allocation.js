@@ -72,20 +72,30 @@ const AllocationEngine = {
         (Number(committee.startMin) >= 600 ? '2' : '1'));
       return String(committee.date || '') + '|' + period;
     };
-    const sharedGroupAlignmentCost = overrides => {
-      const getSlots = id => overrides?.get(id) || teacherMap[id]?.slots || [];
-      let cost = 0;
-      activeSharedGroups.forEach(ids => {
+    const sharedGroupAlignmentDeltaForExchange = (lowId, lowSlots, highId, highSlots) => {
+      const impactedGroups = new Set([
+        ...(sharedGroupsByTeacher.get(String(lowId)) || []),
+        ...(sharedGroupsByTeacher.get(String(highId)) || [])
+      ]);
+      if (!impactedGroups.size) return 0;
+      const overrides = new Map([[String(lowId), lowSlots], [String(highId), highSlots]]);
+      const getSlots = (id, useOverrides) =>
+        (useOverrides ? overrides.get(id) : null) || teacherMap[id]?.slots || [];
+      const groupCost = (ids, useOverrides) => {
+        let cost = 0;
         for (let i = 0; i < ids.length; i++) {
-          const left = new Set(getSlots(ids[i]).map(committeeDayPeriodKey));
+          const left = new Set(getSlots(ids[i], useOverrides).map(committeeDayPeriodKey));
           for (let j = i + 1; j < ids.length; j++) {
-            const right = new Set(getSlots(ids[j]).map(committeeDayPeriodKey));
+            const right = new Set(getSlots(ids[j], useOverrides).map(committeeDayPeriodKey));
             for (const key of left) if (!right.has(key)) cost++;
             for (const key of right) if (!left.has(key)) cost++;
           }
         }
-      });
-      return cost;
+        return cost;
+      };
+      let delta = 0;
+      impactedGroups.forEach(ids => { delta += groupCost(ids, true) - groupCost(ids, false); });
+      return delta;
     };
     const sharedGroupMismatchForTeacher = (teacherId, slots) => {
       const id = String(teacherId || '');
@@ -625,13 +635,9 @@ const AllocationEngine = {
               const dayCountDelta = nextLowDayCount * nextLowDayCount + nextHighDayCount * nextHighDayCount -
                 lowT.daysSet.size * lowT.daysSet.size - highT.daysSet.size * highT.daysSet.size;
               const combinedDelta = hourDelta + afternoonDelta * 0.1 + dayCountDelta * 0.15;
+              const fairnessImproves = combinedDelta < bestDelta - 0.0000001;
               const nextLowSlots = lowT.slots.filter(slot => slot.uid !== cLow.uid).concat(cHigh);
               const nextHighSlots = highT.slots.filter(slot => slot.uid !== cHigh.uid).concat(cLow);
-              const sharedGroupDelta = sharedGroupAlignmentCost(new Map([
-                [lowT.id, nextLowSlots],
-                [highT.id, nextHighSlots]
-              ])) - sharedGroupAlignmentCost();
-              const fairnessImproves = combinedDelta < bestDelta - 0.0000001;
 
               const nextLowMaxDay = Math.max(
                 ...lowT.slots.filter(s => s.uid !== cLow.uid).map(s => activeDates.indexOf(s.date)),
@@ -655,6 +661,9 @@ const AllocationEngine = {
                   nextDayCountSpread > currentDayCountSpread ||
                   nextDayEndSpread > currentDayEndSpread) continue;
 
+              const sharedGroupDelta = sharedGroupAlignmentDeltaForExchange(
+                lowT.id, nextLowSlots, highT.id, nextHighSlots
+              );
               // Group matching can break a tie only between exchanges with
               // the same accepted fairness delta; it can never buy worse fairness.
               const fairnessTied = Math.abs(combinedDelta - bestDelta) <= 0.0000001;
