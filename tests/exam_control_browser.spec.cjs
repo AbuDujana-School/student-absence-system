@@ -616,6 +616,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       summaryOmitsGrade12: !summary.includes("اللغة الإنجليزية"),
       releaseRowsAreIndependent: releaseRows.some(row => row.stageId === "grade9" && row.subject === "اللغة العربية" && row.status === "release" && row.releaseDate === "2026/12/23") &&
         releaseRows.some(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject) && row.status === "none"),
+      releaseRowsExcludeGrade12: releaseRows.every(row => ["grade9", "grade10", "grade11"].includes(row.stageId)) && !releaseHtml.includes("ثاني عشر"),
       releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ مواد التصحيح"),
       releaseHtmlShowsNoRelease: releaseHtml.includes("—"),
       releaseHtmlShowsInvalidDate: releaseRows.some(row => row.key === releaseInvalid.key && row.status === "invalid") &&
@@ -730,6 +731,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.summaryHasSecondPeriod).toBe(true);
   expect(result.summaryOmitsGrade12).toBe(false);
   expect(result.releaseRowsAreIndependent).toBe(true);
+  expect(result.releaseRowsExcludeGrade12).toBe(true);
   expect(result.releaseHtmlShowsChosenDate).toBe(true);
   expect(result.releaseHtmlShowsNoRelease).toBe(true);
   expect(result.releaseHtmlShowsInvalidDate).toBe(true);
