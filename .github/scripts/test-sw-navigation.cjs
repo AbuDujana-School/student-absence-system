@@ -106,11 +106,11 @@ async function navigate(path) {
   const cssUrl = scope + 'exam-command.css?v=20261217-special-committee-1';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + './exam-command-rules.js?v=20261217-cross-day-exchange-2';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261217-special-duty-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261216-committee-overrides-1';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261217-special-committee-1';
-  const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261217-special-committee-1';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261217-special-committee-2';
+  const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261217-special-committee-2';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261217-shared-monitor-days-2';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
