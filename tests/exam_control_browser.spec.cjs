@@ -2894,6 +2894,10 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
     if (frame && frame.contentWindow) frame.contentWindow.dispatchEvent(new Event("afterprint"));
   });
   await expect(page.locator('iframe[title="مستند الاختبارات الرسمي للطباعة"]')).toHaveCount(0);
+  // Printing closes the print-center dialog in the real UI; reopen it before
+  // starting the next print job so the test follows the visible user flow.
+  await page.locator("#btn-print-menu").click();
+  await expect(page.locator("#modal-print-center")).toBeVisible();
   await page.locator("[data-official-print-kind=timetable]").click();
   await expect.poll(() => page.evaluate(() => window.__officialPrintCalls)).toBe(2);
   const printedTimetable = page.frameLocator('iframe[title="مستند الاختبارات الرسمي للطباعة"]').locator("#official-exam-print-root");
