@@ -1,5 +1,5 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v258';
+const CACHE_NAME = 'abudujana-app-v259';
 const APP_SHELL = [
   './',
   './index.html',
@@ -22,7 +22,7 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261216-floor-monitor-manual-1',
+  './exam-command.css?v=20261217-vacancy-navigation-1',
   './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
   './exam-command-rules.js?v=20261216-correction-release-subject-scope-1',
@@ -38,10 +38,10 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261216-committee-overrides-1',
   './exam-command-cloud.js?v=20261214-responsive-boot-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261216-independent-floor-2',
+  './exam-command-distribution-manager.js?v=20261217-vacancy-navigation-1',
   './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v148';
+const RUNTIME_CACHE = 'abudujana-static-v149';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);

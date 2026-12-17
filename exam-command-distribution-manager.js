@@ -130,7 +130,31 @@
       '<div class="edm-kpi"><strong>' + (days.length - complete) + '</strong><span>أيام غير مكتملة</span></div>' +
       '<div class="edm-kpi"><strong>' + committees + '</strong><span>إجمالي اللجان</span></div>' +
       '<div class="edm-kpi"><strong>' + filled + '/' + required + '</strong><span>مقاعد المراقبة</span></div>';
-    cards.innerHTML = days.map(item => {
+    const vacancies = source.filter(item => {
+      const requiredCount = getRequiredMonitorCount(item);
+      return !item.inv1 || (requiredCount === 2 && !item.inv2);
+    }).sort((a, b) => dayKey(a.date).localeCompare(dayKey(b.date), 'en') ||
+      String(a.committeeLabel || '').localeCompare(String(b.committeeLabel || ''), 'ar'));
+    const vacancyRows = vacancies.map(item => {
+      const date = dayKey(item.date);
+      const summary = daySummary(date, source);
+      const missingSeat = !item.inv1 ? 'المراقب الأول' : 'المراقب الثاني';
+      const dayLabel = (summary.day ? summary.day + ' • ' : '') + dateLabel(date);
+      const examLabel = String(item.subject || 'اختبار غير محدد');
+      const committeeLabel = String(item.committeeLabel || ('لجنة ' + committeeCode(item)));
+      return '<article class="edm-vacancy-row">' +
+        '<div class="edm-vacancy-main"><strong>' + esc(committeeLabel) + '</strong>' +
+        '<span>' + esc(dayLabel) + '</span><span>الاختبار: ' + esc(examLabel) + '</span>' +
+        '<small>المقعد الناقص: ' + esc(missingSeat) + '</small></div>' +
+        '<button type="button" class="edm-vacancy-open" data-edm-vacancy-open="true" data-edm-vacancy-date="' +
+        esc(date) + '" data-edm-uid="' + esc(item.uid) + '">الوصول إلى اللجنة وتعديلها</button></article>';
+    }).join('');
+    const vacancyPanel = vacancies.length
+      ? '<section class="edm-vacancy-panel" aria-label="اللجان ذات المقاعد الشاغرة">' +
+        '<div class="edm-vacancy-heading"><strong>المقاعد الشاغرة</strong><span>' +
+        vacancies.length + ' لجنة تحتاج إلى استكمال</span></div>' + vacancyRows + '</section>'
+      : '';
+    cards.innerHTML = vacancyPanel + days.map(item => {
       const label = (item.day ? item.day + ' • ' : '') + dateLabel(item.date);
       const text = item.dirty ? 'بحاجة إلى إعادة اعتماد' : !item.complete ? 'غير مكتمل' : 'مكتمل';
       const badge = item.complete ? 'edm-pill-good' : 'edm-pill-warn';
@@ -1666,6 +1690,20 @@
       }
     });
     root()?.addEventListener('click', event => {
+      const vacancyOpen = event.target.closest('[data-edm-vacancy-open]');
+      if (vacancyOpen) {
+        event.preventDefault();
+        showDate(vacancyOpen.dataset.edmVacancyDate);
+        const uid = String(vacancyOpen.dataset.edmUid || '');
+        const row = [...(root()?.querySelectorAll('[data-edm-row]') || [])]
+          .find(item => item.getAttribute('data-edm-row') === uid);
+        if (row) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const secondSeat = row.querySelector('select[data-edm-slot="inv2"]');
+          if (secondSeat && !secondSeat.disabled) secondSeat.focus({ preventScroll: true });
+        }
+        return;
+      }
       const globalOrphanRemove = event.target.closest('#edm-floor-monitor-orphans-global [data-edm-floor-monitor-remove]');
       if (globalOrphanRemove) {
         event.preventDefault();

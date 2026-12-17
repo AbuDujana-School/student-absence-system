@@ -9197,7 +9197,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v258'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v259'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -10705,7 +10705,7 @@ test("a missing second monitor is saved as a repairable vacancy and an external 
   expect(prepared.missingSecondCount).toBe(1);
   expect(prepared.missingFirstRejected).toBe(true);
 
-  await page.locator('[data-edm-date="2026/12/23"]').click();
+  await page.locator('.edm-date-card[data-edm-date="2026/12/23"]').click();
   const externalButton = page.locator('[data-edm-external-add="true"][data-edm-uid="' + prepared.uid + '"]');
   await expect(externalButton).toBeVisible();
   page.once("dialog", dialog => dialog.accept("موظف خارجي للاختبار"));

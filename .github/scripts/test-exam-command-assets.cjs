@@ -43,7 +43,7 @@ inlineExamScripts.forEach((match, index) => {
 assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
   'Exam Control must define the Grade 12 print route only once');
 
-const stylesheetHref = './exam-command.css?v=20261216-floor-monitor-manual-1';
+const stylesheetHref = './exam-command.css?v=20261217-vacancy-navigation-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261216-correction-release-subject-scope-1';
@@ -58,7 +58,7 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261216-s
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261216-committee-overrides-1';
 const cloudScriptHref = './exam-command-cloud.js?v=20261214-responsive-boot-1';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261216-independent-floor-2';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-vacancy-navigation-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-print-center7-neutral-dash-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
@@ -69,6 +69,13 @@ assert.match(cloud, /recomputeDerivedState\(\{ skipReleaseOptimization: true \}\
   'Initial cloud boot must skip the expensive correction-release coverage search');
 assert.match(rules, /return stageId === 'grade9' \|\| stageId === 'تاسع' \? 1 : 2/,
   'Grade 9 must default to one monitor while other stages retain two unless an explicit date policy overrides it');
+assert.ok(distributionManager.includes('class="edm-vacancy-panel"') &&
+  distributionManager.includes('data-edm-vacancy-open="true"') &&
+  distributionManager.includes('showDate(vacancyOpen.dataset.edmVacancyDate)') &&
+  distributionManager.includes('select[data-edm-slot="inv2"]'),
+  'Vacant-seat alerts must show committee navigation details and focus the manual second-seat selector');
+assert.ok(css.includes('.edm-vacancy-row') && css.includes('@media(max-width:640px)'),
+  'Vacancy navigation must remain usable on narrow mobile screens');
 assert.ok(distributionManager.includes('getRequiredMonitorCount({ stageId, date })'),
   'Per-date and pre-distribution controls must use the same effective seat-count policy');
 const seatPolicySource = rules.match(/function getRequiredMonitorCount\(committee\) \{[\s\S]*?\n\}/);
@@ -633,9 +640,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v258['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v259['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v148['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v149['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -909,7 +916,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v258['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v259['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
