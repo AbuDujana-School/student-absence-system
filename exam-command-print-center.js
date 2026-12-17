@@ -1028,6 +1028,14 @@
     var grade12Scope = scope === 'grade12';
     var combinedScope = scope === 'combined';
     var allRecords = activeRecords(dateFilter);
+    // Index the expanded schedule once so each saved floor-monitor assignment
+    // resolves its date/period in constant time instead of rescanning all rows.
+    var recordsByDatePeriod = new Map();
+    allRecords.forEach(function (record) {
+      var key = record.date + '|' + getExamPeriodId(record);
+      if (!recordsByDatePeriod.has(key)) recordsByDatePeriod.set(key, []);
+      recordsByDatePeriod.get(key).push(record);
+    });
     var records = allRecords.filter(function (item) {
       return combinedScope ? true : grade12Scope ? item.stageId === 'grade12'
         : ['grade9','grade10','grade11'].includes(item.stageId);
@@ -1100,12 +1108,8 @@
       var date = dateKey(assignment && assignment.date);
       if (!dates.includes(date)) return;
       var periodId = val(assignment.periodId);
-      // Reuse the report's already-expanded committee records. Rebuilding the
-      // full schedule once per floor-monitor assignment caused quadratic work
-      // and could freeze mobile browsers on real school data.
-      var periodRecords = allRecords.filter(function (record) {
-        return record.date === date && getExamPeriodId(record) === periodId;
-      });
+      // Resolve the saved duty from the prebuilt date/period index.
+      var periodRecords = recordsByDatePeriod.get(date + '|' + periodId) || [];
       var hasCore = periodRecords.some(function (record) {
         return ['grade9','grade10','grade11'].includes(record.stageId);
       });
@@ -1175,12 +1179,12 @@
       if (!model.dates.length || !model.roster.length) return '';
       var pages = [];
       for (var i=0;i<model.roster.length;i+=12) pages.push(model.roster.slice(i,i+12));
+      var recordsByDate = new Map();
+      model.records.forEach(function (record) {
+        if (!recordsByDate.has(record.date)) recordsByDate.set(record.date, []);
+        recordsByDate.get(record.date).push(record);
+      });
       return pages.map(function (pageRows,pageIndex) {
-        var recordsByDate = new Map();
-        model.records.forEach(function (record) {
-          if (!recordsByDate.has(record.date)) recordsByDate.set(record.date, []);
-          recordsByDate.get(record.date).push(record);
-        });
         var headers = model.dates.map(function (date) {
           var first = (recordsByDate.get(date) || [])[0];
           return '<th class="oh-day-head"><span>' + esc(dayName(date,first && first.day)) +
