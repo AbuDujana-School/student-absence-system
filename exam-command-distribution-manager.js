@@ -1678,12 +1678,24 @@
     }
 
     target[slot] = selected ? (selected.externalManual === true ? { ...selected } : toTeacherAssignmentRecord(selected)) : null;
-    // External names are committee-only records, never teacher-directory IDs.
-    // Do not serialize them into the allocator's teacher lock map.
-    const firstId = target.inv1 && target.inv1.externalManual !== true ? target.inv1.id : null;
-    const secondId = target.inv2 && target.inv2.externalManual !== true ? target.inv2.id : null;
-    if (firstId || secondId) state.lockedCommittees[uid] = { inv1Id: firstId || null, inv2Id: secondId || null };
-    else delete state.lockedCommittees[uid];
+    // Pin only the seat explicitly edited by the administrator. An untouched
+    // automatic assignment must remain movable in the next allocation run.
+    // Preserve the other seat only when it was already explicitly pinned before
+    // this edit and still contains that same teacher.
+    const previousLock = oldLocks[uid] || {};
+    const firstId = slot === 'inv1'
+      ? (target.inv1 && target.inv1.externalManual !== true ? String(target.inv1.id || '') : '')
+      : (previousLock.inv1Id && String(target.inv1?.id || '') === String(previousLock.inv1Id)
+          ? String(previousLock.inv1Id) : '');
+    const secondId = slot === 'inv2'
+      ? (target.inv2 && target.inv2.externalManual !== true ? String(target.inv2.id || '') : '')
+      : (previousLock.inv2Id && String(target.inv2?.id || '') === String(previousLock.inv2Id)
+          ? String(previousLock.inv2Id) : '');
+    if (firstId || secondId) {
+      state.lockedCommittees[uid] = { inv1Id: firstId || null, inv2Id: secondId || null };
+    } else {
+      delete state.lockedCommittees[uid];
+    }
 
     recomputeDerivedState();
     const introducedHardViolations = (state.lastValidation?.violations || [])
