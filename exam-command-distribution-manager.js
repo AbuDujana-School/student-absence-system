@@ -149,12 +149,12 @@
         '<button type="button" class="edm-vacancy-open" data-edm-vacancy-open="true" data-edm-date="' +
         esc(date) + '" data-edm-uid="' + esc(item.uid) + '">الوصول إلى اللجنة وتعديلها</button></article>';
     }).join('');
-    cards.innerHTML = vacancies.length
+    const vacancyPanel = vacancies.length
       ? '<section class="edm-vacancy-panel" aria-label="اللجان ذات المقاعد الشاغرة">' +
         '<div class="edm-vacancy-heading"><strong>المقاعد الشاغرة</strong><span>' +
         vacancies.length + ' لجنة تحتاج إلى استكمال</span></div>' + vacancyRows + '</section>'
       : '';
-    cards.innerHTML = days.map(item => {
+    cards.innerHTML = vacancyPanel + days.map(item => {
       const label = (item.day ? item.day + ' • ' : '') + dateLabel(item.date);
       const text = item.dirty ? 'بحاجة إلى إعادة اعتماد' : !item.complete ? 'غير مكتمل' : 'مكتمل';
       const badge = item.complete ? 'edm-pill-good' : 'edm-pill-warn';
