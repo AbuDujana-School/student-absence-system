@@ -2244,7 +2244,7 @@
 
 
   function typedFloorMonitorId(date, periodId, subjectKey, name) {
-    const source = [date, periodId, subjectKey, String(name || '').normalize('NFKC').replace(/\\s+/g, ' ').trim()].join('|');
+    const source = [date, periodId, subjectKey, String(name || '').normalize('NFKC').replace(/\s+/g, ' ').trim()].join('|');
     let hash = 2166136261;
     for (let index = 0; index < source.length; index++) {
       hash ^= source.charCodeAt(index);
@@ -2259,7 +2259,7 @@
     }
     const keyDate = dayKey(date);
     const context = getIndependentFloorMonitorContext();
-    if (!/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(keyDate) || !Array.isArray(rawEntries) ||
+    if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) || !Array.isArray(rawEntries) ||
         !rawEntries.length || rawEntries.length > 100) {
       showToast('بيانات اليوم غير مكتملة؛ حدّث الشاشة ثم أعد المحاولة.', 'error');
       return false;
@@ -2295,7 +2295,7 @@
       const names = [];
       const seenNames = new Set();
       for (const value of rawNames) {
-        const name = String(value || '').replace(/\\s+/g, ' ').trim();
+        const name = String(value || '').replace(/\s+/g, ' ').trim();
         if (!name) continue;
         if (name.length > 160) {
           showToast('أحد الأسماء أطول من الحد المسموح (160 حرفاً).', 'warning');
