@@ -11544,3 +11544,56 @@ test("delegated exam managers can view shared monitoring groups but cannot chang
   await expect(page.locator("#edm-shared-monitor-groups input[data-edm-shared-teacher-id]").first()).toBeDisabled();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+
+test("shared monitoring group keeps correction release individual by each teacher specialty and date", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const teachers = [...payload.teachers.omani, ...payload.teachers.expat];
+  const math = teachers[0];
+  const arabic = teachers[1];
+  const secondMath = teachers[2];
+  math.subject = "الرياضيات";
+  arabic.subject = "اللغة العربية";
+  secondMath.subject = "الرياضيات";
+  payload.sharedMonitoringGroups = [{
+    id: "shared-correction-split",
+    name: "مجموعة تخصصين",
+    enabled: true,
+    teacherIds: [math.id, arabic.id, secondMath.id]
+  }];
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(({ mathId, arabicId, secondMathId }) => {
+    const directory = [...state.teachers.omani, ...state.teachers.expat];
+    const mathTeacher = directory.find(item => item.id === mathId);
+    const arabicTeacher = directory.find(item => item.id === arabicId);
+    const secondMathTeacher = directory.find(item => item.id === secondMathId);
+    const releaseMap = {
+      "2026/12/21": new Set([
+        "__release__:math|grade9|الرياضيات"
+      ]),
+      "2026/12/23": new Set([
+        "__release__:arabic|grade9|اللغة العربية"
+      ])
+    };
+    return {
+      mathReleasedMonday: ConstraintValidator.isGradingReleaseDay(mathTeacher, "2026/12/21", releaseMap),
+      arabicAvailableMonday: !ConstraintValidator.isGradingReleaseDay(arabicTeacher, "2026/12/21", releaseMap),
+      secondMathReleasedMonday: ConstraintValidator.isGradingReleaseDay(secondMathTeacher, "2026/12/21", releaseMap),
+      mathAvailableWednesday: !ConstraintValidator.isGradingReleaseDay(mathTeacher, "2026/12/23", releaseMap),
+      arabicReleasedWednesday: ConstraintValidator.isGradingReleaseDay(arabicTeacher, "2026/12/23", releaseMap),
+      groupSize: state.sharedMonitoringGroups[0].teacherIds.length
+    };
+  }, { mathId: math.id, arabicId: arabic.id, secondMathId: secondMath.id });
+
+  expect(result).toEqual({
+    mathReleasedMonday: true,
+    arabicAvailableMonday: true,
+    secondMathReleasedMonday: true,
+    mathAvailableWednesday: true,
+    arabicReleasedWednesday: true,
+    groupSize: 3
+  });
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
