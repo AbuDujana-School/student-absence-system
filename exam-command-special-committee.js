@@ -567,7 +567,7 @@
       '<div class="edm-special-config"><div class="edm-special-stage-list">' + checkboxes + '</div>' +
       countSelect + '<button type="button" data-special-save-config' + (editable ? '' : ' disabled') +
       '>حفظ إعداد اللجنة</button></div>' +
-      '<p class="edm-special-note">يُسمح باختيار مراقب عماني أو وافد ومن أي تخصص أو نطاق صف. يبقى منع التعارض الزمني والإعفاء المسجل سارياً حتى لا يُكلف المعلم في وقتين متداخلين.</p>' +
+      '<p class="edm-special-note">يُسمح باختيار مراقب عماني أو وافد ومن أي تخصص أو نطاق صف. تُحافظ اللجنة على قاعدة تكليف مراقبة واحدة للمعلم في اليوم نفسه، وتشمل اللجان العادية ومراقبة الدور والإعفاءات المسجلة.</p>' +
       (current.enabled ? (rows.length
         ? '<div class="edm-special-events"><div class="edm-special-events-heading"><strong>أيام اللجنة حسب جدول الاختبارات</strong>' +
           '<button type="button" data-special-proposal' + (editable ? '' : ' disabled') +
