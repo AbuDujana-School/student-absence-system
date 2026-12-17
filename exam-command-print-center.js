@@ -751,7 +751,7 @@
           esc(item.name || '—') + '</td><td class="floor-signature"></td></tr>';
       }).join('');
       var dutyList = model.floorMonitors.length
-        ? '<div class="floor-duty-title">مراقبو الدور حسب الفترة والمادة</div>' +
+        ? '<div class="floor-duty-title">مراقبو الدور</div><div class="floor-duty-subtitle">حسب الفترة والمادة</div>' +
           '<table class="os-table floor-duty-table"><thead><tr><th>م</th><th>الفترة / المادة</th>' +
           '<th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead><tbody>' + floorRows + '</tbody></table>'
         : '';
