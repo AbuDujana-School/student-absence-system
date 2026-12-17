@@ -2292,52 +2292,79 @@
     }
     injectCenter();
     refreshDateOptions();
-    // Capture print-center actions at the window boundary so mobile taps remain
-    // reliable even if an intermediate modal/container listener stops bubbling.
-    // This is the single interaction path for generated print and WhatsApp controls.
-    root.addEventListener('click',function (event) {
+    // Resolve official print actions from both real touch pointer-up and click.
+    // Some Android WebViews deliver a visual pressed state but fail to synthesize
+    // a dependable click after nested modal handlers have cancelled propagation.
+    function dispatchPrintCenterAction(event, isPointer) {
       var target = event.target && event.target.nodeType === 1
         ? event.target : (event.target && event.target.parentElement);
-      if (!target || !target.closest) return;
+      if (!target || !target.closest) return false;
       var dayButton = target.closest('[data-wa-date]');
       var copyButton = target.closest('[data-wa-copy]');
       var openButton = target.closest('[data-wa-open]');
       var grade12Button = target.closest('[data-official-grade12-print]');
       var previewButton = target.closest('[data-official-preview-kind]');
       var printButton = target.closest('[data-official-print-kind]');
-      if (!dayButton && !copyButton && !openButton && !grade12Button && !previewButton && !printButton) return;
+      var actionButton = dayButton || copyButton || openButton || grade12Button || previewButton || printButton;
+      if (!actionButton) return false;
+      if (!isPointer && actionButton.__examPrintPointerAt &&
+          Date.now() - actionButton.__examPrintPointerAt < 900) return true;
+      if (isPointer) actionButton.__examPrintPointerAt = Date.now();
       event.preventDefault();
       event.stopPropagation();
       if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
-      if (dayButton) {
-        renderWhatsAppDailyControls(dayButton.getAttribute('data-wa-date'));
-        return;
-      }
-      var selectedDate = (document.getElementById('official-print-center-controls') || {}).dataset?.whatsappSelectedDate || '';
-      if (copyButton) {
-        copyWhatsAppDailyMessage(selectedDate);
-        return;
-      }
-      if (openButton) {
-        if (openButton.disabled) return;
-        var message = whatsappDailyMessage(selectedDate);
-        if (message) {
-          var opened = root.open('https://wa.me/?text=' + encodeURIComponent(message), '_blank');
-          if (!opened) notify('منع المتصفح فتح واتساب. استخدم «نسخ الرسالة» ثم افتح واتساب يدوياً.', 'error');
+      try {
+        if (dayButton) {
+          renderWhatsAppDailyControls(dayButton.getAttribute('data-wa-date'));
+          return true;
         }
-        return;
+        var selectedDate = (document.getElementById('official-print-center-controls') || {}).dataset?.whatsappSelectedDate || '';
+        if (copyButton) {
+          copyWhatsAppDailyMessage(selectedDate);
+          return true;
+        }
+        if (openButton) {
+          if (openButton.disabled) return true;
+          var message = whatsappDailyMessage(selectedDate);
+          if (message) {
+            var opened = root.open('https://wa.me/?text=' + encodeURIComponent(message), '_blank');
+            if (!opened) notify('منع المتصفح فتح واتساب. استخدم «نسخ الرسالة» ثم افتح واتساب يدوياً.', 'error');
+          }
+          return true;
+        }
+        if (grade12Button) {
+          var modal = document.getElementById('modal-print-center');
+          if (modal) { modal.classList.add('hidden'); modal.style.removeProperty('display'); }
+          if (typeof root.executePrint === 'function') root.executePrint('grade12');
+          else notify('تعذر تهيئة تقرير الصف الثاني عشر المستقل.','error');
+          return true;
+        }
+        var kind = (previewButton || printButton).getAttribute(previewButton ? 'data-official-preview-kind' : 'data-official-print-kind');
+        root.__examPrintCenterLastAction = { kind:kind, action:previewButton ? 'preview' : 'print', started:true, at:Date.now() };
+        var succeeded = previewButton ? previewOfficial(kind) : printOfficial(kind);
+        root.__examPrintCenterLastAction.succeeded = !!succeeded;
+        root.__examPrintCenterLastAction.dialogOpened = !!document.getElementById('official-print-preview-dialog');
+        if (!succeeded && !root.__examPrintCenterLastAction.dialogOpened) {
+          root.__examPrintCenterLastAction.reason = 'action-returned-false';
+        }
+        return true;
+      } catch (error) {
+        root.__examPrintCenterLastAction = {
+          action:previewButton ? 'preview' : (printButton ? 'print' : 'other'),
+          error:String(error && error.message || error), at:Date.now()
+        };
+        notify('تعذر تنفيذ أمر المعاينة أو الطباعة: ' + String(error && error.message || error), 'error');
+        return true;
       }
-      if (grade12Button) {
-        var modal = document.getElementById('modal-print-center');
-        if (modal) { modal.classList.add('hidden'); modal.style.removeProperty('display'); }
-        if (typeof root.executePrint === 'function') root.executePrint('grade12');
-        else notify('تعذر تهيئة تقرير الصف الثاني عشر المستقل.','error');
-        return;
+    }
+    root.addEventListener('pointerup',function(event) {
+      if (event && (event.pointerType === 'touch' || event.pointerType === 'pen')) {
+        dispatchPrintCenterAction(event,true);
       }
-      var kind = (previewButton || printButton).getAttribute(previewButton ? 'data-official-preview-kind' : 'data-official-print-kind');
-      if (previewButton) previewOfficial(kind);
-      else printOfficial(kind);
-    }, true);
+    },true);
+    root.addEventListener('click',function(event) {
+      dispatchPrintCenterAction(event,false);
+    },true);
     // Use delegated handling because the viewer header is re-rendered after cloud hydration.
     // The print action is read-only and remains available to authenticated view-only users.
     // Capture at window level before viewer header listeners can stop bubbling.
