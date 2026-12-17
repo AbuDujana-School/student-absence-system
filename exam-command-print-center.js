@@ -1557,8 +1557,7 @@
       return single && available.includes(single.value) ? [single.value] : [];
     }
     if (selectedMode === 'range') {
-      renderWhatsAppDailyControls();
-    var from = document.getElementById('official-print-date-from');
+      var from = document.getElementById('official-print-date-from');
       var to = document.getElementById('official-print-date-to');
       var start = from && from.value, end = to && to.value;
       if (!start || !end || start > end) return [];
@@ -1747,18 +1746,26 @@
     var model = whatsappDailyModel().find(function (item) { return item.date === dateKey(date); });
     if (!model || !model.hasFirstPeriod) return '';
     var lines = [
-      '*مراقبو يوم غد — ' + model.day + ' ' + displayDate(model.date) + '*'
+      '*مراقبو يوم غد*',
+      '*' + model.day + ' ' + displayDate(model.date) + '*'
     ];
     model.periods.filter(function (period) { return period.number === 1 || period.number === 2; })
-      .forEach(function (period) {
+      .forEach(function (period, index) {
+        if (index) lines.push('', '━━━━━━━━━━━━━━━━━━━━');
         lines.push('');
-        lines.push('*مراقبو ' + period.label + ' (يبدأ الاختبار الساعة ' + period.startLabel + ')*');
+        lines.push('*مراقبو ' + period.label + '*');
+        lines.push('*(يبدأ الاختبار الساعة ' + period.startLabel + ')*');
         lines.push(period.names.length ? period.names.join(' - ') : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
         if (period.reserveNames && period.reserveNames.length) {
           lines.push('الاحتياط: ' + period.reserveNames.join(' - '));
         }
       });
     return lines.join('\n');
+  }
+
+  function whatsappPreviewHtml(message) {
+    // Show WhatsApp bold markers as real emphasis in the preview; copy/share keeps the original markers.
+    return esc(message).replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
   }
 
   function renderWhatsAppDailyControls(preferredDate) {
@@ -1783,7 +1790,7 @@
     }).join('') : '<p class="text-xs text-amber-800">لا توجد أيام مراقبة فعلية مسجلة بين 20 و30 ديسمبر 2026.</p>';
     var chosen = days.find(function (item) { return item.date === selected; });
     var message = chosen ? whatsappDailyMessage(selected) : '';
-    messageHost.textContent = message || 'لا توجد فترة أولى محددة لهذا اليوم.';
+    messageHost.innerHTML = message ? whatsappPreviewHtml(message) : 'لا توجد فترة أولى محددة لهذا اليوم.';
     var warnings = [];
     if (chosen && chosen.missingSeats.length) {
       warnings.push('تنبيه: توجد مقاعد مراقبة غير مسندة في ' +
@@ -2099,6 +2106,7 @@
       if (single && !single.value) single.value = dates[0];
     }
     updateDateFilterControls();
+    renderWhatsAppDailyControls();
   }
   function isAuthenticatedViewer() {
     return typeof EXAM_COMMITTEES_VIEWER_MODE !== 'undefined' &&
@@ -2167,6 +2175,7 @@
     var dateMode = document.getElementById('official-print-date-mode');
     if (dateMode) dateMode.value = 'all';
     refreshDateOptions();
+    renderWhatsAppDailyControls();
     if (modal) {
       modal.classList.remove('hidden');
       modal.style.setProperty('display','flex','important');
@@ -2215,7 +2224,7 @@
           '<div><h3 id="official-whatsapp-title" class="text-sm font-black text-emerald-950">واتساب المراقبين غدًا</h3></div>' +
           '<div id="official-whatsapp-days" class="flex flex-wrap gap-2" aria-label="أيام رسائل المراقبين"></div>' +
           '<p id="official-whatsapp-status" class="text-xs font-bold text-amber-800" aria-live="polite"></p>' +
-          '<pre id="official-whatsapp-message" dir="rtl" class="whitespace-pre-wrap rounded-lg border border-emerald-200 bg-white p-3 text-sm leading-7 text-slate-900 font-sans"></pre>' +
+          '<div id="official-whatsapp-message" dir="rtl" class="whitespace-pre-wrap rounded-xl border border-emerald-200 bg-white p-4 text-sm leading-8 text-slate-900 font-sans shadow-sm"></div>' +
           '<div class="flex flex-wrap gap-2"><button type="button" data-wa-copy class="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40" disabled>نسخ الرسالة</button>' +
           '<button type="button" data-wa-open class="rounded-lg border border-emerald-700 bg-white px-4 py-2 text-xs font-extrabold text-emerald-900 disabled:opacity-40" disabled>فتح واتساب</button></div>' +
         '</section>' +
