@@ -1048,15 +1048,17 @@
     var dates = Array.isArray(dateFilter) ? dateFilter.slice() :
       (dateFilter ? [dateKey(dateFilter)] : []);
     if (!dates.length) dates = uniqueDates(activeRecords());
+    dates = Array.from(new Set(dates.concat(specialCommitteeRecords().map(function (record) { return dateKey(record.date); })))).sort();
     var output = [];
     var scopes = [{key:'core',label:'الصفوف 9–11'},{key:'grade12',label:'الصف الثاني عشر — مسار مستقل'}];
     dates.forEach(function(date) {
       if (!dateParts(date)) return;
       scopes.forEach(function(scope) {
         var model = signatureModel(date,scope.key);
-        if (!model.rows.length && !model.floorMonitors.length) return;
+        if (!model.rows.length && !model.floorMonitors.length && !model.specialRows.length) return;
         var pages = [];
         for (var i=0;i<model.rows.length;i+=8) pages.push(model.rows.slice(i,i+8));
+        if (!pages.length && model.specialRows.length) pages.push([]);
         pages.forEach(function(pageRows,pageIndex) {
           var body = pageRows.map(function(record) {
             var time = record.start && record.end ? '<bdi dir="ltr">'+esc(record.start)+' – '+esc(record.end)+'</bdi>' : 'غير محدد';
@@ -1067,7 +1069,16 @@
               '<div class="cr-split">'+esc(val(record.inv2Name) || 'غير مسند')+'</div></td>'+
               '<td class="cr-signatures"><div class="cr-split"></div><div class="cr-split"></div></td>'+
               '<td class="cr-time">'+time+'</td></tr>';
-          }).join('');
+          }).join('') + (pageIndex === pages.length-1 ? model.specialRows.map(function (record) {
+            var grades = (record.stageLabels || []).join(' + ');
+            return '<tr class="cr-special-row"><td class="cr-number">اللجنة الخاصة</td>' +
+              '<td class="cr-grade">' + esc(grades || '—') + '</td>' +
+              '<td class="cr-subject">لجنة الطلبة ذوي الاحتياجات الخاصة</td>' +
+              '<td class="cr-monitors"><div class="cr-split">' + esc(record.inv1Name || '—') + '</div>' +
+              '<div class="cr-split">' + esc(record.requiredMonitorCount === 1 ? '—' : (record.inv2Name || 'غير مستكمل')) + '</div></td>' +
+              '<td class="cr-signatures"><div class="cr-split"></div><div class="cr-split"></div></td>' +
+              '<td class="cr-time"><bdi dir="ltr">' + esc(record.start) + ' – ' + esc(record.end) + '</bdi></td></tr>';
+          }).join('') : '');
           var lastPage = pageIndex === pages.length-1;
           var floorDuty = lastPage && model.floorMonitors.length
             ? '<div class="cr-section-title">مراقبو الدور — تعيين يدوي</div>' +
