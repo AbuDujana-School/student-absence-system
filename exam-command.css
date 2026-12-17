@@ -4897,3 +4897,16 @@ body.theme-light .cmd-live-block {
 }
 body.theme-light .cmd-live-block strong { color: #172536 !important; }
 body.theme-light .cmd-live-block small { color: #334155 !important; }
+
+/* Direct navigation to committees with unfilled monitor seats. */
+#exam-distribution-manager .edm-vacancy-panel{display:grid;gap:10px;margin:0 0 18px;padding:14px;border:1px solid rgba(245,158,11,.48);border-radius:18px;background:linear-gradient(135deg,rgba(120,53,15,.10),rgba(245,158,11,.06))}
+#exam-distribution-manager .edm-vacancy-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#exam-distribution-manager .edm-vacancy-heading strong{font-size:1rem;color:#B45309}
+#exam-distribution-manager .edm-vacancy-heading span{font-size:.82rem;color:var(--text-muted,#64748b)}
+#exam-distribution-manager .edm-vacancy-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid rgba(148,163,184,.28);border-radius:13px;background:var(--surface,rgba(255,255,255,.72))}
+#exam-distribution-manager .edm-vacancy-main{display:grid;gap:3px;min-width:0}
+#exam-distribution-manager .edm-vacancy-main strong{color:var(--text,#172536)}
+#exam-distribution-manager .edm-vacancy-main span,#exam-distribution-manager .edm-vacancy-main small{font-size:.83rem;color:var(--text-muted,#475569);overflow-wrap:anywhere}
+#exam-distribution-manager .edm-vacancy-main small{color:#B45309;font-weight:700}
+#exam-distribution-manager .edm-vacancy-open{flex:0 0 auto;min-height:40px;padding:8px 13px;border:1px solid #D97706;border-radius:10px;background:#FFFBEB;color:#78350F;font-weight:800;cursor:pointer}
+@media(max-width:640px){#exam-distribution-manager .edm-vacancy-row{align-items:stretch;flex-direction:column}#exam-distribution-manager .edm-vacancy-open{width:100%}}
