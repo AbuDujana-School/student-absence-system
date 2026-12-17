@@ -11948,6 +11948,81 @@ test("shared transport groups align an eligible peer with a correction-release d
   expect(result.bothReleasedIds).not.toContain("shared-arabic-monitor");
 });
 
+test("a shared correction-release date counts as the same attendance day as peers' monitoring", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  const result = await page.evaluate(() => {
+    const makeTeacher = (id, name, subject, directoryGroup) => ({
+      id, name, nat: "عماني", subject, directoryGroup,
+      stageIds: ["grade9"], excludedDates: [],
+      classificationNeedsReview: false, nationalityNeedsReview: false
+    });
+    const sports = [
+      makeTeacher("sohar-same-day-sports-1", "أحمد صالح البلوشي", "الرياضة المدرسية", "activities-sports"),
+      makeTeacher("sohar-same-day-sports-2", "معاذ مبارك النوفلي", "الرياضة المدرسية", "activities-sports"),
+      makeTeacher("sohar-same-day-sports-3", "محمد شهاب الجابري", "الرياضة المدرسية", "activities-sports")
+    ];
+    const exception = makeTeacher("sohar-same-day-islamic", "عبد الهادي", "التربية الإسلامية", "islamic");
+    const roster = [...sports, exception];
+    const sharedDate = "2038/06/01";
+    const otherDate = "2038/06/02";
+    const committees = [
+      ...[1, 2].map(number => ({
+        uid: "sohar-same-day-shared-" + number,
+        stageId: "grade9", grade: "تاسع", committeeNum: number,
+        date: sharedDate, periodId: "1", startMin: 480, endMin: 600, hours: 2,
+        subject: "اللغة العربية", subjKeys: ["اللغة العربية"]
+      })),
+      {
+        uid: "sohar-same-day-exception",
+        stageId: "grade9", grade: "تاسع", committeeNum: 3,
+        date: otherDate, periodId: "1", startMin: 480, endMin: 600, hours: 2,
+        subject: "اللغة العربية", subjKeys: ["اللغة العربية"]
+      }
+    ];
+    const releaseGroup = getTeacherGradingReleaseGroupId(sports[0]);
+    const releaseSubject = normalizeTeacherExamSubject(getTeacherGradingReleaseSubjectKeys(sports[0])[0]);
+    const releaseMap = {
+      [sharedDate]: new Set(["__release__:" + releaseGroup + "|grade9|" + releaseSubject])
+    };
+    const oldCounts = state.monitorCountByStageDate;
+    const oldLocks = state.lockedCommittees;
+    state.monitorCountByStageDate = {
+      ["grade9|" + sharedDate]: 1,
+      ["grade9|" + otherDate]: 1
+    };
+    state.lockedCommittees = {};
+    try {
+      const allocation = AllocationEngine.runStrategy(committees, roster, releaseMap, "date_asc", [{
+        id: "sohar-same-day-group", name: "مجموعة صحار", enabled: true,
+        teacherIds: roster.map(teacher => teacher.id)
+      }]);
+      const assignments = allocation.ok
+        ? allocation.committees.flatMap(committee =>
+            [committee.inv1, committee.inv2].filter(Boolean).map(teacher => ({
+              id: teacher.id, date: committee.date, periodId: committee.periodId
+            })))
+        : [];
+      return {
+        ok: allocation.ok,
+        error: allocation.error || null,
+        sportsAssignments: assignments.filter(item => item.id.startsWith("sohar-same-day-sports-")),
+        islamicAssignment: assignments.find(item => item.id === exception.id) || null,
+        firstSportsTeacherReleased: ConstraintValidator.isGradingReleaseDay(sports[0], sharedDate, releaseMap)
+      };
+    } finally {
+      state.monitorCountByStageDate = oldCounts;
+      state.lockedCommittees = oldLocks;
+    }
+  });
+
+  expect(result.firstSportsTeacherReleased).toBe(true);
+  expect(result.ok, result.error || "The correcting teacher should align by attendance with sports peers monitoring on the same date").toBe(true);
+  expect(result.sportsAssignments).toHaveLength(2);
+  expect(new Set(result.sportsAssignments.map(item => item.date + "|" + item.periodId)).size).toBe(1);
+  expect(new Set(result.sportsAssignments.map(item => item.date))).toEqual(new Set(["2038/06/01"]));
+  expect(result.islamicAssignment?.date).toBe("2038/06/02");
+});
+
 test("shared sports monitoring remains synchronized when one core member has an individual correction-release date", async ({ page }) => {
   await openExam(page, { role: "admin" });
   const result = await page.evaluate(() => {

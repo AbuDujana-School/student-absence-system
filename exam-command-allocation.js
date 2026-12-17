@@ -952,9 +952,14 @@ const AllocationEngine = {
     const sharedGroupAlignmentViolations = activeSharedGroups.filter(group => group.strict).flatMap(group => {
       const ids = group.coreIds;
       const daySets = ids.map(id => sharedMonitoringDayKeys(teacherMap[id]?.slots || []));
-      const firstDays = daySets[0] || new Set();
-      const dayMismatch = daySets.some(set =>
-        set.size !== firstDays.size || [...firstDays].some(key => !set.has(key))
+      const requiredMonitoringDays = new Set(daySets.flatMap(set => [...set]));
+      const attendanceSets = ids.map(id =>
+        sharedAttendanceDayKeys(id, teacherMap[id]?.slots || []));
+      // Every actual group-monitoring day must be a shared attendance day for
+      // every core member. An individual extra correction-release day is allowed;
+      // a correction release on a peer's monitoring day counts as aligned presence.
+      const dayMismatch = attendanceSets.some(set =>
+        [...requiredMonitoringDays].some(day => !set.has(day))
       );
       const releasedDates = new Set(ids.flatMap(id =>
         [...(releaseAttendanceDatesByTeacher.get(id) || [])]));
@@ -973,6 +978,7 @@ const AllocationEngine = {
         teacherAlignment: ids.map(id => ({
           teacherId: id,
           monitoringDays: [...sharedMonitoringDayKeys(teacherMap[id]?.slots || [])].sort(),
+          attendanceDays: [...sharedAttendanceDayKeys(id, teacherMap[id]?.slots || [])].sort(),
           monitoringPeriods: [...sharedMonitoringPeriodKeys(id, teacherMap[id]?.slots || [], releasedDates)].sort(),
           correctionReleaseDays: [...(releaseAttendanceDatesByTeacher.get(id) || [])].sort()
         }))
@@ -982,9 +988,23 @@ const AllocationEngine = {
       const names = sharedGroupAlignmentViolations.map(group =>
         group.groupName || group.groupId || 'مجموعة مشتركة'
       ).join('، ');
+      const detailText = sharedGroupAlignmentViolations.map(group => {
+        const reasons = [
+          group.dayMismatch ? 'أيام المراقبة/الحضور غير متطابقة' : '',
+          group.periodMismatch ? 'فترات المراقبة غير متطابقة' : ''
+        ].filter(Boolean).join('، ');
+        const people = (group.teacherAlignment || []).map(item => {
+          const name = String(teacherMap[item.teacherId]?.name || item.teacherId);
+          return name + ': مراقبة [' + (item.monitoringDays.join('، ') || '—') +
+            ']، حضور/تصحيح [' + (item.attendanceDays.join('، ') || '—') +
+            ']، فترات [' + (item.monitoringPeriods.join('، ') || '—') + ']';
+        }).join('؛ ');
+        return (group.groupName || group.groupId || 'مجموعة مشتركة') +
+          (reasons ? ' (' + reasons + ')' : '') + ': ' + people;
+      }).join(' | ');
       return {
         ok: false,
-        error: 'تعذر اعتماد التوزيع دون تفكيك مجموعة تخصصية مشتركة؛ راجع سعة المقاعد وأهلية أعضاء المجموعة: ' + names,
+        error: 'تعذر اعتماد التوزيع دون تفكيك المجموعة المشتركة. ' + detailText,
         diagnostics: { sharedGroupAlignmentViolations }
       };
     }
