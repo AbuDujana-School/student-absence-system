@@ -1946,13 +1946,35 @@
       var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" dir="rtl">'+html+'</main></body></html>';
       var status = toolbar.querySelector('[data-preview-status]');
       var printButton = toolbar.querySelector('[data-preview-print]');
+      var previewSettled = false;
+      var previewLoadTimer = null;
+      function clearPreviewLoadTimer() {
+        if (previewLoadTimer !== null) {
+          root.clearTimeout(previewLoadTimer);
+          previewLoadTimer = null;
+        }
+      }
+      function closePreviewDialog() {
+        clearPreviewLoadTimer();
+        try { if (dialog.open && typeof dialog.close === 'function') dialog.close(); } catch (_) {}
+        if (dialog.isConnected) dialog.remove();
+      }
+      function failPreview(message) {
+        if (previewSettled) return;
+        previewSettled = true;
+        clearPreviewLoadTimer();
+        status.textContent = message;
+        status.style.color = '#fecaca';
+        printButton.disabled = true;
+        notify(message + ' أُغلقت المعاينة لإعادة التفاعل مع مركز الطباعة.','error');
+        closePreviewDialog();
+      }
       frame.addEventListener('load',function () {
+        if (previewSettled) return;
         var renderedRoot = null;
         try { renderedRoot = frame.contentDocument && frame.contentDocument.getElementById(ROOT_ID); } catch (_) {}
         if (!renderedRoot || !renderedRoot.children.length) {
-          status.textContent = 'تعذر عرض محتوى المعاينة داخل الصفحة.';
-          status.style.color = '#fecaca';
-          notify('تعذر تحميل محتوى المعاينة. أغلق النافذة وأعد المحاولة.','error');
+          failPreview('تعذر عرض محتوى المعاينة داخل الصفحة.');
           return;
         }
         try {
@@ -1965,21 +1987,20 @@
             renderedRoot.style.transformOrigin = 'top center';
           }
         } catch (_) {}
+        previewSettled = true;
+        clearPreviewLoadTimer();
         status.textContent = 'المعاينة جاهزة';
         status.style.color = '#bbf7d0';
         printButton.disabled = false;
         printButton.style.opacity = '1';
       },{once:true});
       frame.addEventListener('error',function () {
-        status.textContent = 'حدث خطأ أثناء تحميل المعاينة.';
-        status.style.color = '#fecaca';
-        notify('حدث خطأ أثناء تحميل المعاينة.','error');
+        failPreview('حدث خطأ أثناء تحميل المعاينة.');
       },{once:true});
-      function closePreviewDialog() {
-        try { if (dialog.open && typeof dialog.close === 'function') dialog.close(); } catch (_) {}
+      dialog.addEventListener('close',function(){
+        clearPreviewLoadTimer();
         if (dialog.isConnected) dialog.remove();
-      }
-      dialog.addEventListener('close',function(){ if (dialog.isConnected) dialog.remove(); },{once:true});
+      },{once:true});
       toolbar.querySelector('[data-preview-close]').addEventListener('click',closePreviewDialog);
       dialog.addEventListener('click',function(event){if(event.target===dialog)closePreviewDialog();});
       printButton.addEventListener('click',function(){
@@ -2033,6 +2054,11 @@
       }
       // Attach the document only after the modal is visible and the iframe is mounted.
       frame.srcdoc = source;
+      // A broken embedded WebView may never dispatch iframe load. Never leave
+      // the native modal in the top layer indefinitely: restore the print center.
+      previewLoadTimer = root.setTimeout(function () {
+        failPreview('انتهت مهلة تجهيز المعاينة.');
+      },20000);
       return true;
     } catch (error) {
       var existing = document.getElementById('official-print-preview-dialog');
