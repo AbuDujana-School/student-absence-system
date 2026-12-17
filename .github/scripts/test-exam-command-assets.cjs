@@ -980,7 +980,7 @@ assert.ok(officialPrintCenter.includes("modal.style.setProperty('display','flex'
   'Viewer mode must override its body-child display lockdown and reset the override on close/print');
 assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees, grade12Source, roster, releaseMap, coreTeacherStats)') &&
   html.includes('const targetHours = teachers.length ? (totalCoreHours + totalPaidHours) / teachers.length : 0') &&
-  html.includes('const findCompensation = (recipient, paidCommittee) =>') &&
+  html.includes('const findCompensation = (paidTeacher, paidCommittee) =>') &&
   html.includes('const compensationTransfers = []') &&
   html.includes('state.lockedCommittees?.[source.uid]') &&
   html.includes('const totalSquaredDeviation = (overrides = new Map()) =>') &&
