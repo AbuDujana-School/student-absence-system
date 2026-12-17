@@ -31,6 +31,30 @@ function validMonitorNationalityByStageDate(value: unknown): boolean {
   );
 }
 
+function validSharedMonitoringGroups(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!Array.isArray(value) || value.length > 100) return false;
+  const groupIds = new Set<string>();
+  const allMemberIds = new Set<string>();
+  return value.every((rawGroup) => {
+    if (!isPlainObject(rawGroup) || typeof rawGroup.id !== "string" ||
+        !/^[A-Za-z0-9_-]{4,80}$/.test(rawGroup.id) ||
+        groupIds.has(rawGroup.id) ||
+        typeof rawGroup.name !== "string" || !rawGroup.name.trim() || rawGroup.name.trim().length > 80 ||
+        (rawGroup.enabled !== undefined && typeof rawGroup.enabled !== "boolean") ||
+        !Array.isArray(rawGroup.teacherIds) || rawGroup.teacherIds.length > 100) return false;
+    groupIds.add(rawGroup.id);
+    const localMemberIds = new Set<string>();
+    for (const rawId of rawGroup.teacherIds) {
+      if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 ||
+          localMemberIds.has(rawId) || allMemberIds.has(rawId)) return false;
+      localMemberIds.add(rawId);
+      allMemberIds.add(rawId);
+    }
+    return true;
+  });
+}
+
 function validGradingReleaseDecisions(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isPlainObject(value)) return false;
@@ -157,5 +181,6 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
   if (!validMonitorCountByStageDate(value.monitorCountByStageDate)) return false;
   if (!validMonitorNationalityByStageDate(value.monitorNationalityByStageDate)) return false;
   if (!validFloorMonitorAssignments(value.floorMonitorAssignments, teachers, value.examSchedule)) return false;
+  if (!validSharedMonitoringGroups(value.sharedMonitoringGroups)) return false;
   return true;
 }
