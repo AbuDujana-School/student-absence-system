@@ -786,7 +786,8 @@
           row.status === 'invalid' ? 'invalid' : 'pending';
         out.push({
           key:val(row.key), subject:val(row.subjectLabel || row.examLabel || row.groupLabel),
-          stage:val(row.stageLabel), stageId:val(row.stageId), examDate:examDate,
+          stage:({grade9:'التاسع',grade10:'العاشر',grade11:'الحادي عشر'})[String(row.stageId || '')] || val(row.stageLabel),
+          stageId:val(row.stageId), examDate:examDate,
           releaseDate:status === 'release' && dateParts(row.releaseDate)
             ? dateKey(row.releaseDate) : '',
           statusLabel:val(row.statusLabel),
