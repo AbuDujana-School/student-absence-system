@@ -1235,8 +1235,8 @@ const printWindow = {document:null,console};
 const printSandbox = {
   window:printWindow,document:printDocument,state:demoState,
   examCloudRevision:3,examCloudPendingPayload:null,
-  printActiveCommitteeReads:0,
-  getActiveCommittees(){this.printActiveCommitteeReads++;return demoCommittees;},
+  printMetrics:{activeCommitteeReads:0},
+  getActiveCommittees(){this.printMetrics.activeCommitteeReads++;return demoCommittees;},
   getCoreDistributionTeacherRoster(people){return people;},
   getStageClassSetting(exam,committeeNum){
     return {status:'single',subject:exam.subject,start:exam.start,end:exam.end,periodId:exam.periodId};
@@ -1331,9 +1331,9 @@ assert.ok(fullPeriodHtml.includes('الفترة: 22/12/2026 — 30/12/2026') &&
   fullPeriodHtml.includes('صفحة 1 من 1') &&
   !fullPeriodHtml.includes('الجمعة') && !fullPeriodHtml.includes('السبت'),
   'The printed matrix must show the complete requested date span without weekend columns');
-printWindow.printActiveCommitteeReads = 0;
+printSandbox.printMetrics.activeCommitteeReads = 0;
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
-assert.equal(printWindow.printActiveCommitteeReads,1,
+assert.equal(printSandbox.printMetrics.activeCommitteeReads,1,
   'The hours report must expand the active committee schedule once, not once per floor-monitor assignment');
 assert.equal(oneDayHours.duties.get('id:print-t2|'+printDate1).totalMinutes,240,
   'The actual duty model must sum both committee durations in minutes');
