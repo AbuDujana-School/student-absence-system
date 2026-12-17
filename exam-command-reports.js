@@ -214,7 +214,8 @@ function buildDailyCommitteeRows(rows, includeGradeDividers = false) {
 function buildComprehensiveDailyPrintSection(dateStr, committees, isFirst) {
   const dateKey = normalizePrintDate(dateStr);
   const rows = sortDailyCommittees(committees.filter(c => normalizePrintDate(c.date) === dateKey));
-  if (rows.length === 0) return '';
+  const specialRows = getSpecialCommitteePrintRows({ date: dateKey });
+  if (rows.length === 0 && specialRows.length === 0) return '';
   const dayLabel = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
   const monitorCount = getAssignedMonitorNames(dateKey, rows).length;
   const floorGroups = new Map();
@@ -252,12 +253,12 @@ function buildComprehensiveDailyPrintSection(dateStr, committees, isFirst) {
     : '';
   return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
     buildOfficialHeaderHtml('الكشف اليومي الشامل للمراقبة — ' + dayLabel,
-      'جميع الصفوف واللجان • ' + rows.length + ' لجنة • ' + monitorCount + ' مراقب لجنة • ' + floorMonitorCount + ' مراقب دور',
+      'جميع الصفوف واللجان • ' + (rows.length + specialRows.length) + ' لجنة • ' + monitorCount + ' مراقب لجنة • ' + floorMonitorCount + ' مراقب دور',
       { hideMeta: true }) +
     '<table class="daily-print-table w-full text-right mb-4">' +
       '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:33%"><col style="width:17%"></colgroup>' +
       '<thead><tr><th class="text-center">الصف</th><th class="text-center">المادة والتوقيت</th><th class="text-center">اللجنة</th><th class="text-center">المراقبان</th><th class="text-center">التوقيع</th></tr></thead>' +
-      '<tbody>' + buildDailyCommitteeRows(rows, true) + '</tbody>' +
+      '<tbody>' + buildDailyCommitteeRows(rows, true) + buildSpecialDailyPrintRows(specialRows) + '</tbody>' +
     '</table>' +
     floorMonitorHtml +
     '<div class="flex justify-between text-[11px] font-bold mt-4 pt-2 px-4"><div>رئيس لجنة الامتحانات: ______________________</div><div>يعتمد / مدير المدرسة: ______________________</div></div>' +
@@ -269,6 +270,10 @@ function getAssignedMonitorNames(dateStr, committees) {
   committees.filter(c => normalizePrintDate(c.date) === normalizePrintDate(dateStr)).forEach(c => {
     if (c.inv1 && c.inv1.name) names.add(String(c.inv1.name).trim());
     if (c.inv2 && c.inv2.name) names.add(String(c.inv2.name).trim());
+  });
+  getSpecialCommitteePrintRows({ date: normalizePrintDate(dateStr) }).forEach(record => {
+    if (record.inv1?.name) names.add(String(record.inv1.name).trim());
+    if (record.requiredMonitorCount === 2 && record.inv2?.name) names.add(String(record.inv2.name).trim());
   });
   return Array.from(names).filter(Boolean).sort((a, b) => a.localeCompare(b, 'ar'));
 }
@@ -290,10 +295,11 @@ function buildMonitorNamesPrintSection(dateStr, committees, isFirst) {
 function buildDetailedMonitorsPrintSection(dateStr, committees, isFirst) {
   const dateKey = normalizePrintDate(dateStr);
   const rows = sortDailyCommittees(committees.filter(c => normalizePrintDate(c.date) === dateKey));
-  if (!rows.length) return '';
+  const specialRows = getSpecialCommitteePrintRows({ date: dateKey });
+  if (!rows.length && !specialRows.length) return '';
   const label = ExamConfig.EXAM_DATES_LABELS[dateKey] || dateKey;
   return '<div class="' + (isFirst ? '' : 'print-break') + '">' +
-    buildOfficialHeaderHtml('المراقبون ليوم ' + label, 'التكليفات التفصيلية • ' + rows.length + ' لجنة', { hideMeta: true }) +
+    buildOfficialHeaderHtml('المراقبون ليوم ' + label, 'التكليفات التفصيلية • ' + (rows.length + specialRows.length) + ' لجنة', { hideMeta: true }) +
     '<table class="daily-print-table w-full text-right mb-4">' +
       '<colgroup><col style="width:12%"><col style="width:21%"><col style="width:17%"><col style="width:50%"></colgroup>' +
       '<thead><tr><th class="text-center">الصف</th><th class="text-center">المادة والتوقيت</th><th class="text-center">اللجنة</th><th class="text-center">المراقبان</th></tr></thead>' +
@@ -305,7 +311,7 @@ function buildDetailedMonitorsPrintSection(dateStr, committees, isFirst) {
           '<td class="daily-observers-cell"><div class="daily-observer-first">' + (c.inv1?.name ? SecurityUtils.escapeHtml(c.inv1.name) : '—') + '</div>' +
           (getEffectiveCommitteeRequiredMonitorCount(c) === 1 ? '' : '<div class="daily-observer-second">' + (c.inv2?.name ? SecurityUtils.escapeHtml(c.inv2.name) : 'غير مستكمل') + '</div>') + '</td>' +
         '</tr>'
-      ).join('') + '</tbody></table>' +
+      ).join('') + buildSpecialDailyPrintRows(specialRows) + '</tbody></table>' +
   '</div>';
 }
 
