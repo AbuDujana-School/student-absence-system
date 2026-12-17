@@ -1273,9 +1273,11 @@ const secondOnlyCommittee = {
   subject:'الرياضيات',start:'11:00',end:'13:00',periodId:'2',committeeNum:1
 };
 demoCommittees.push(secondOnlyCommittee);
+demoExams.push({id:'print-second-only',stageId:'grade9',grade:'تاسع',date:'2026/12/23',day:'الأربعاء',subject:'الرياضيات',start:'11:00',end:'13:00',periodId:'2'});
 demoAssignments.push({uid:'print-second-only',inv1:demoTeachers[0],inv2:demoTeachers[1]});
 const secondOnlyMessage = printApi.whatsappDailyMessage('2026/12/23');
 demoCommittees.pop();
+demoExams.pop();
 demoAssignments.pop();
 assert.ok(secondOnlyMessage.includes('*مراقبو الفترة الثانية*') &&
   secondOnlyMessage.includes('*(يبدأ الاختبار الساعة 11:00)*') &&
