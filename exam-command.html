@@ -2139,82 +2139,78 @@
     }
 
     function renderExamDistributionWorkspace() {
-      const panel = document.getElementById('exam-distribution-workspace');
-      if (!panel) return;
-      const authorized = examCloudAccess?.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE;
-      panel.classList.toggle('hidden', !authorized);
-      if (!authorized) return;
-      const workspace = examDistributionWorkspace.workspace;
+      const authorized = examCloudAccess?.canManage === true &&
+        examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE;
+      const newDraft = examDistributionWorkspace.workspace;
+      const editDraft = examDistributionWorkspace.officialEditWorkspace;
       const mode = examDistributionWorkspace.activeMode;
       const status = document.getElementById('exam-workspace-status');
+      const version = document.getElementById('edm-workspace-version');
+      const official = examDistributionWorkspace.officialSnapshot;
+      const officialVersion = Number(official?.distributionVersion || 0);
+      const staleEditDraft = !!editDraft &&
+        Number(editDraft.baseDistributionVersion) !== officialVersion;
       if (status) {
         status.textContent = mode === 'new'
-          ? 'وضع توزيع جديد: تعمل على مسودة مستقلة، ولم تتغير النسخة الرسمية.'
+          ? 'أنت تعمل على مسودة توزيع جديدة مستقلة. لم تتغير التشكيلة الرسمية أو كشوفات الطباعة.'
           : mode === 'edit'
-            ? 'وضع تعديل التوزيع الحالي: كل تغيير محلي ومسودّة حتى الاعتماد الصريح.'
-            : workspace
-              ? 'توجد مسودة محفوظة (' + (workspace.mode === 'new' ? 'توزيع جديد' : 'تعديل التوزيع') + '). النسخة الرسمية معروضة الآن.'
-              : 'النسخة الرسمية معروضة. اختر أحد وضعي العمل لبدء التعديل.';
+            ? 'أنت تعدّل نسخة مستقلة من التشكيلة الرسمية. لا تنتقل التغييرات إلى السجلات الرسمية قبل الاعتماد.'
+            : newDraft
+              ? 'توجد مسودة توزيع محفوظة. يمكنك تعديل المسودة أو فتح التشكيلة الرسمية دون خلط النسختين.'
+              : 'التشكيلة الرسمية معروضة. اختر تعديلها أو ابدأ توزيعاً جديداً.';
+      }
+      if (version) {
+        version.textContent = staleEditDraft
+          ? 'مسودة التعديل مبنية على إصدار رسمي سابق؛ يلزم إنشاء تعديل حديث قبل اعتمادها.'
+          : 'الطباعة والتقارير تقرأ النسخة الرسمية المعتمدة فقط';
       }
       const toggle = (id, show) => document.getElementById(id)?.classList.toggle('hidden', !show);
-      const canStartNewFromOfficial = examCloudAccess?.canManage === true &&
-        examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE &&
-        !examCloudConflict && !mode && !workspace;
-      const autoDistributionAllowed = mode === 'new' &&
-        examCloudAccess?.canManage === true && examCloudAccess?.isGeneralAdmin === true &&
-        !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict && !examDistributionWorkspace.opening;
-      // In edit mode this header action opens the interactive board only.
-      // Automatic allocation remains unavailable because autoDistributionAllowed
-      // is intentionally limited to a fresh "new" workspace.
-      const canOpenCurrentDistributionEditor = mode === 'edit' &&
-        examCloudAccess?.canManage === true && examCloudAccess?.isGeneralAdmin === true &&
-        !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict && !examDistributionWorkspace.opening;
-      const primaryDistributionAllowed = (autoDistributionAllowed || canStartNewFromOfficial ||
-        canOpenCurrentDistributionEditor) && !examDistributionWorkspace.opening;
+      const hasAssignments = Array.isArray(official?.assignments) &&
+        official.assignments.some(item => item?.inv1Id || item?.inv2Id);
+      const canStart = authorized && !examCloudConflict &&
+        !examDistributionWorkspace.opening && !mode;
+      const newButton = document.getElementById('exam-workspace-new');
+      const editButton = document.getElementById('exam-workspace-edit');
+      const draftButton = document.getElementById('exam-workspace-resume');
+      [newButton, editButton, draftButton].forEach(button => {
+        if (button) button.disabled = !authorized || !!examCloudConflict ||
+          examDistributionWorkspace.opening || !!examDistributionWorkspace.approving;
+      });
+      toggle('exam-workspace-new', canStart && !newDraft);
+      toggle('exam-workspace-edit', canStart && hasAssignments && mode !== 'edit');
+      toggle('exam-workspace-resume', canStart && !!newDraft && mode !== 'new');
+      toggle('exam-workspace-pause', !!mode && authorized);
+      toggle('exam-workspace-approve-edit',
+        mode === 'edit' && examCloudAccess?.isGeneralAdmin === true && !examCloudConflict);
+      const approveButton = document.getElementById('exam-workspace-approve-edit');
+      if (approveButton) approveButton.disabled = examDistributionWorkspace.approving === true ||
+        examCloudConflict === true;
+      // The page-level action now only opens the manager. It never calculates or
+      // changes an allocation; calculations are explicit inside a new draft.
+      const canOpenManager = authorized && !examCloudConflict &&
+        !examDistributionWorkspace.opening && !mode;
       ['btn-run-algo', 'btn-run-algo-empty'].forEach(id => {
         const button = document.getElementById(id);
         if (!button) return;
-        button.disabled = !primaryDistributionAllowed;
-        button.setAttribute('aria-disabled', String(!primaryDistributionAllowed));
-        button.title = primaryDistributionAllowed
-          ? (mode === 'new'
-            ? 'احتساب مقترح التوزيع داخل المسودة الحالية؛ لن يتغير التوزيع الرسمي قبل الاعتماد.'
-            : mode === 'edit'
-              ? 'فتح محرر التوزيع التفاعلي لتعديل المقاعد الحالية؛ لا يشغّل التوزيع الآلي.'
-              : 'بدء مسودة «توزيع جديد» مستقلة ثم احتساب المقترح؛ النسخة الرسمية محفوظة.')
-          : mode === 'edit'
-            ? 'يتطلب فتح محرر التعديل صلاحية مدير النظام العام واكتمال المزامنة.'
-            : workspace
-              ? 'توجد مسودة محفوظة؛ استأنفها من شريط مساحة العمل قبل متابعة التوزيع.'
-              : 'إعادة التوزيع متاحة لمدير النظام العام بعد اكتمال المزامنة.';
+        button.disabled = !canOpenManager;
+        button.setAttribute('aria-disabled', String(!canOpenManager));
+        button.title = canOpenManager
+          ? 'فتح إدارة التوزيع ومراجعة التشكيلة الرسمية أو المسودة.'
+          : mode
+            ? 'نافذة التوزيع مفتوحة في وضع تحرير؛ استخدم أدواتها لحفظ المسودة أو اعتمادها.'
+            : 'يتطلب فتح إدارة التوزيع صلاحية مدير النظام العام واكتمال المزامنة.';
       });
       ['btn-smart-rebalance', 'btn-dirty-rerun'].forEach(id => {
         const button = document.getElementById(id);
         if (!button) return;
-        button.disabled = !autoDistributionAllowed;
-        button.setAttribute('aria-disabled', String(!autoDistributionAllowed));
-        button.title = autoDistributionAllowed
-          ? 'فتح أدوات التوازن داخل مسودة «توزيع جديد».'
-          : 'إعادة التوازن متاحة بعد تفعيل مساحة عمل «توزيع جديد».';
+        const allowed = mode === 'new' && authorized && !examCloudConflict &&
+          !examDistributionWorkspace.opening;
+        button.disabled = !allowed;
+        button.setAttribute('aria-disabled', String(!allowed));
+        button.title = allowed
+          ? 'إعادة التوازن متاحة داخل مسودة التوزيع الجديد فقط.'
+          : 'إعادة التوزيع الآلي لا تعمل على التشكيلة الرسمية أو وضع تعديل المقاعد.';
       });
-      ['exam-workspace-new', 'exam-workspace-edit', 'exam-workspace-resume',
-        'exam-workspace-pause', 'exam-workspace-discard', 'exam-workspace-approve-edit']
-        .forEach(id => {
-          const button = document.getElementById(id);
-          if (button) button.disabled = examDistributionWorkspace.opening ||
-            (id === 'exam-workspace-approve-edit' && examDistributionWorkspace.approving === true);
-        });
-      toggle('exam-workspace-new', !mode && !workspace);
-      toggle('exam-workspace-edit', !mode && !workspace);
-      toggle('exam-workspace-resume', !mode && !!workspace);
-      toggle('exam-workspace-pause', !!mode);
-      toggle('exam-workspace-discard', !!workspace);
-      toggle('exam-workspace-approve-edit',
-        mode === 'edit' && examCloudAccess?.isGeneralAdmin === true);
-      const editButton = document.getElementById('exam-workspace-edit');
-      const hasAssignments = Array.isArray(examDistributionWorkspace.officialSnapshot?.assignments) &&
-        examDistributionWorkspace.officialSnapshot.assignments.some(item => item?.inv1Id || item?.inv2Id);
-      if (editButton) editButton.disabled = !hasAssignments;
       if (state?.activeTab === 'schedule' && typeof renderScheduleManager === 'function') {
         renderScheduleManager();
       }
