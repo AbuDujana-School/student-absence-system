@@ -486,7 +486,6 @@ async function bootExamCloud() {
       state.distributionDirty = false;
       state.distributionVersion = 0;
       state.lastDistributedAt = null;
-      recomputeDerivedState();
     }
 
     // Restore a draft only when its saved cloud base revision is still current
@@ -613,7 +612,11 @@ async function bootExamCloud() {
     }
     // Keep the first screen responsive: use saved decisions and baseline recommendations
     // during boot, then run coverage optimization only when the release panel is opened.
-    recomputeDerivedState({ skipReleaseOptimization: true });
+    // hydrateCore() already recomputes derived state when it restores an assignment array.
+    // Recompute here only for legacy/empty payloads that intentionally have no assignment array.
+    if (!Array.isArray(state.assignments)) {
+      recomputeDerivedState({ skipReleaseOptimization: true });
+    }
     renderAll();
     switchTab('home');
     if (new URLSearchParams(location.search).has('securityAction')) {
