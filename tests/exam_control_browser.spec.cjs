@@ -11206,7 +11206,7 @@ test("current school snapshot (64 anonymized monitors, current release decisions
   await expect.poll(() => page.evaluate(() => ({
     proposalCleared: state.pendingDistributionProposal == null,
     distributionDirty: state.distributionDirty === true,
-    assignedSeats: (state.assignments || []).filter(item => item && item.inv1Id).length,
+    assignedSeats: (state.assignments || []).reduce((count, item) => count + Number(!!(item?.inv1?.id || item?.inv1Id)) + Number(!!(item?.inv2?.id || item?.inv2Id)), 0),
     lastDistributedAt: String(state.lastDistributedAt || "")
   })), { timeout: 60000, intervals: [250, 500, 1000] }).toMatchObject({
     proposalCleared: true,
@@ -11215,7 +11215,7 @@ test("current school snapshot (64 anonymized monitors, current release decisions
   const approvedUiState = await page.evaluate(() => ({
     proposalCleared: state.pendingDistributionProposal == null,
     distributionDirty: state.distributionDirty === true,
-    assignedSeats: (state.assignments || []).filter(item => item && item.inv1Id).length,
+    assignedSeats: (state.assignments || []).reduce((count, item) => count + Number(!!(item?.inv1?.id || item?.inv1Id)) + Number(!!(item?.inv2?.id || item?.inv2Id)), 0),
     lastDistributedAt: String(state.lastDistributedAt || "")
   }));
   expect(approvedUiState.proposalCleared).toBe(true);
