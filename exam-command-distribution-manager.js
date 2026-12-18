@@ -7,7 +7,9 @@
   const pendingReleaseDateEdits = new Map();
   const byId = id => document.getElementById(id);
   const root = () => byId(rootId);
-  const canManage = () => examCloudAccess?.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE;
+  const canManage = () => examCloudAccess?.canManage === true &&
+    !EXAM_COMMITTEES_VIEWER_MODE &&
+    ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
   const esc = value => SecurityUtils.escapeHtml(String(value ?? ''));
   const dayKey = value => String(value || '').slice(0, 10).replace(/-/g, '/');
   const nextDateInput = value => {
@@ -25,6 +27,8 @@
   const roster = () => getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
 
   const activeProposal = () => state.pendingDistributionProposal || null;
+  const freshDistributionWorkspaceActive = () =>
+    window.ExamDistributionWorkspace?.activeMode === 'new';
   function records() {
     const proposal = activeProposal();
     const source = proposal?.committees || state.assignments || [];
@@ -1487,7 +1491,8 @@
       panel.classList.add('hidden');
       if (approve) approve.disabled = true;
       if (discard) discard.disabled = true;
-      if (run) run.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || saving;
+      if (run) run.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true ||
+        saving || !freshDistributionWorkspaceActive();
       return;
     }
     panel.classList.remove('hidden');
@@ -1581,20 +1586,23 @@
     renderDates();
     if (activeDate) renderDetails(activeDate);
     const button = byId('edm-auto-run');
-    if (button) button.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || saving || !!activeProposal();
+    if (button) button.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true ||
+      saving || !freshDistributionWorkspaceActive() || !!activeProposal();
     root().classList.toggle('edm-readonly', !canManage());
   }
   function openManager() {
     if (!root()) return;
     if (canManage() && !requireExamManageAccess()) return;
     // Opening the page is a read-only projection; no allocation or save occurs.
+    // Render all controls against the active workspace mode before enabling
+    // any action, especially the manager's automatic-allocation button.
     recomputeDerivedState();
-    renderPreDistributionSettings();
-    renderSharedMonitoringGroups();
-    window.ExamSpecialCommittee?.render();
     root().classList.remove('hidden');
     document.body.classList.add('edm-manager-open');
-    showDates();
+    activeDate = '';
+    byId('edm-details-panel')?.classList.add('hidden');
+    byId('edm-dates-panel')?.classList.remove('hidden');
+    renderManager();
     setStatus(state.distributionDirty ? 'التوزيع يحتاج إلى إعادة اعتماد' : 'بيانات الكنترول الحالية',
       state.distributionDirty ? 'warn' : 'neutral');
   }
@@ -1790,6 +1798,12 @@
 
   async function runAutoAllocation() {
     if (!requireExamManageAccess() || saving) return;
+    if (!freshDistributionWorkspaceActive()) {
+      const reason = 'إعادة التوزيع الآلي متاحة في مساحة «توزيع جديد» فقط. في وضع تعديل التوزيع الحالي يمكنك تعديل مقاعد اللجان يدوياً دون تغيير بقية التشكيلة.';
+      setStatus(reason, 'warn');
+      showToast(reason, 'warning');
+      return;
+    }
     if (examCloudAccess?.isGeneralAdmin !== true) {
       const reason = 'احتساب المقترح واعتماده متاحان لمدير النظام العام فقط.';
       setStatus(reason, 'bad');

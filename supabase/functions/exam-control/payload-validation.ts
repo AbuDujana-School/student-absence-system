@@ -220,7 +220,7 @@ function validFloorMonitorAssignments(
   });
 }
 
-export function validExamPayload(value: unknown): value is Record<string, unknown> {
+function validExamCorePayload(value: unknown): value is Record<string, unknown> {
   if (!isPlainObject(value) || value.schemaVersion !== 7) return false;
   if (!Array.isArray(value.examSchedule) || value.examSchedule.length > 1000) return false;
   if (!Array.isArray(value.examStages) || value.examStages.length < 1 || value.examStages.length > 100) return false;
@@ -279,5 +279,255 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
   if (!validFloorMonitorAssignments(value.floorMonitorAssignments, teachers, value.examSchedule)) return false;
   if (!validSharedMonitoringGroups(value.sharedMonitoringGroups)) return false;
   if (!validSpecialCommittee(value.specialCommittee)) return false;
+  return true;
+}
+
+export function validExamPayload(value: unknown): value is Record<string, unknown> {
+  if (!isPlainObject(value)) return false;
+  if (value.schemaVersion === 7) return validExamCorePayload(value);
+  if (value.schemaVersion !== 8) return false;
+
+  const envelopeFields = new Set(["schemaVersion", "officialSnapshot", "workspace"]);
+  if (Object.keys(value).some(key => !envelopeFields.has(key)) ||
+      !validExamCorePayload(value.officialSnapshot)) return false;
+
+  if (value.workspace === null) return true;
+  if (!isPlainObject(value.workspace)) return false;
+  const workspace = value.workspace;
+  const workspaceFields = new Set([
+    "mode", "createdAt", "updatedAt", "baseRevision",
+    "baseDistributionVersion", "payload",
+  ]);
+  if (Object.keys(workspace).some(key => !workspaceFields.has(key)) ||
+      (workspace.mode !== "new" && workspace.mode !== "edit") ||
+      typeof workspace.createdAt !== "string" || workspace.createdAt.length > 64 ||
+      !Number.isFinite(Date.parse(workspace.createdAt)) ||
+      typeof workspace.updatedAt !== "string" || workspace.updatedAt.length > 64 ||
+      !Number.isFinite(Date.parse(workspace.updatedAt)) ||
+      typeof workspace.baseRevision !== "number" ||
+      !Number.isSafeInteger(workspace.baseRevision) || workspace.baseRevision < 0 ||
+      typeof workspace.baseDistributionVersion !== "number" ||
+      !Number.isSafeInteger(workspace.baseDistributionVersion) ||
+      workspace.baseDistributionVersion < 0 ||
+      !validExamCorePayload(workspace.payload)) return false;
+
+  return true;
+}
+
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  if (isPlainObject(value)) {
+    return "{" + Object.keys(value).sort().map((key) =>
+      JSON.stringify(key) + ":" + stableJson(value[key])
+    ).join(",") + "}";
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+function releaseDecisionSignature(value: unknown): string {
+  const decisions = isPlainObject(value) ? value : {};
+  return JSON.stringify(Object.keys(decisions).sort().map((key) => {
+    const decision = decisions[key];
+    if (!isPlainObject(decision)) return [key, null, null];
+    return [key, decision.status, decision.status === "release" ? decision.date : null];
+  }));
+}
+
+const DELEGATED_PROTECTED_SETTINGS = [
+  // Delegated users edit committee seats, not the official inputs that define
+  // the schedule, grade structure, or teacher pool.
+  "examSchedule",
+  "examStages",
+  "teachers",
+  "gradingReleaseDecisions",
+  "gradingReleasePolicy",
+  "grade12DedicatedTeacherIds",
+  "specialCommittee",
+  "sharedMonitoringGroups",
+  "floorMonitorAssignments",
+  "floorMonitorSubjectLabels",
+  "monitorCountByStageDate",
+  "monitorNationalityByStageDate",
+  // Grade 11 subject/class configuration and teacher classification overrides
+  // define allocation eligibility and are not committee-seat edits.
+  "g11Selection",
+  "g11CommitteeSubjects",
+  "g11ClassSettings",
+  "teacherDirectorySubjectOverrides",
+  "enableGradingRelease",
+  "isDemoMode",
+] as const;
+
+function delegatedProtectedSettingsSignature(value: unknown): string {
+  const payload = isPlainObject(value) ? value : {};
+  const defaults: Record<string, unknown> = {
+    examSchedule: [],
+    examStages: [],
+    teachers: { omani: [], expat: [] },
+    gradingReleaseDecisions: {},
+    gradingReleasePolicy: { allowGrade12TeachersInCore: false },
+    grade12DedicatedTeacherIds: [],
+    specialCommittee: { enabled: false, monitorCount: 1, stageIds: [], assignments: [] },
+    sharedMonitoringGroups: [],
+    floorMonitorAssignments: [],
+    floorMonitorSubjectLabels: {},
+    monitorCountByStageDate: {},
+    monitorNationalityByStageDate: {},
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    g11ClassSettings: {},
+    teacherDirectorySubjectOverrides: {},
+    enableGradingRelease: true,
+    isDemoMode: false,
+  };
+  return stableJson(Object.fromEntries(DELEGATED_PROTECTED_SETTINGS.map((key) => {
+    const current = payload[key];
+    let normalized = current === undefined || current === null ? defaults[key] : current;
+    if (key === "examStages" && Array.isArray(normalized)) {
+      // Older v7 snapshots may gain the empty Grade 12 stage during hydration.
+      // Ignore only that empty placeholder; configured Grade 12 stages remain protected.
+      normalized = normalized.filter((stage) => {
+        if (!isPlainObject(stage)) return true;
+        const stageId = String(stage.id || "").trim().toLowerCase();
+        const grade = String(stage.label || "").trim().toLocaleLowerCase("ar");
+        const isGrade12 = stageId === "grade12" || stageId === "grade_12" ||
+          ["12", "ثاني عشر", "الثاني عشر", "الصف الثاني عشر"].includes(grade);
+        return !(isGrade12 && Array.isArray(stage.committeeNumbers) && stage.committeeNumbers.length === 0);
+      });
+    }
+    if (key === "teachers" && isPlainObject(normalized)) {
+      const normalizeTeachers = (records: unknown) => Array.isArray(records)
+        ? records.map((teacher) => isPlainObject(teacher)
+          ? { ...teacher, excludedDates: Array.isArray(teacher.excludedDates) ? teacher.excludedDates : [] }
+          : teacher)
+        : [];
+      normalized = {
+        omani: normalizeTeachers(normalized.omani),
+        expat: normalizeTeachers(normalized.expat),
+      };
+    }
+    return [key, normalized];
+  })));
+}
+
+function delegatedAuditHistoryPreserved(previous: unknown, requested: unknown): boolean {
+  const previousPayload = isPlainObject(previous) ? previous : {};
+  const requestedPayload = isPlainObject(requested) ? requested : {};
+  const before = Array.isArray(previousPayload.auditLog) ? previousPayload.auditLog : [];
+  const after = Array.isArray(requestedPayload.auditLog) ? requestedPayload.auditLog : [];
+  if (before.length > 100 || after.length > 100) return false;
+
+  // logAudit prepends new events and StorageManager retains the newest 100.
+  // Accept up to 20 newly recorded events while requiring the older retained
+  // history to remain byte-for-byte identical and in its original order.
+  const maximumInserted = Math.min(20, after.length);
+  for (let inserted = 0; inserted <= maximumInserted; inserted++) {
+    const retained = Math.min(before.length, 100 - inserted);
+    const expectedLength = Math.min(100, before.length + inserted);
+    if (after.length !== expectedLength) continue;
+    if (stableJson(after.slice(inserted, inserted + retained)) ===
+        stableJson(before.slice(0, retained))) return true;
+  }
+  return false;
+}
+
+function grade12AssignmentSignature(value: unknown): string {
+  const payload = isPlainObject(value) ? value : {};
+  const stages = Array.isArray(payload.examStages) ? payload.examStages : [];
+  const stageById = new Map<string, Record<string, unknown>>();
+  for (const rawStage of stages) {
+    if (isPlainObject(rawStage) && typeof rawStage.id === "string") {
+      stageById.set(rawStage.id, rawStage);
+    }
+  }
+
+  const prefixes = new Set<string>();
+  const schedule = Array.isArray(payload.examSchedule) ? payload.examSchedule : [];
+  for (const rawExam of schedule) {
+    if (!isPlainObject(rawExam) || typeof rawExam.id !== "string" ||
+        typeof rawExam.stageId !== "string") continue;
+    const stage = stageById.get(rawExam.stageId);
+    if (!stage) continue;
+    const stageId = String(stage.id || "").trim().toLowerCase();
+    const grade = String(stage.label || rawExam.grade || "").trim().toLocaleLowerCase("ar");
+    const isGrade12 = stageId === "grade12" || stageId === "grade_12" ||
+      ["12", "ثاني عشر", "الثاني عشر", "الصف الثاني عشر"].includes(grade);
+    if (!isGrade12 || !Array.isArray(stage.committeeNumbers)) continue;
+    for (const number of stage.committeeNumbers) {
+      if (typeof number === "number" && Number.isSafeInteger(number) && number > 0) {
+        prefixes.add(rawExam.id + "_c" + number);
+      }
+    }
+  }
+
+  const isGrade12Uid = (uid: unknown) => typeof uid === "string" &&
+    [...prefixes].some(prefix => uid === prefix || uid.startsWith(prefix + "_room_"));
+  const assignments = Array.isArray(payload.assignments)
+    ? payload.assignments.filter(item => isPlainObject(item) && isGrade12Uid(item.uid))
+    : [];
+  const locks = isPlainObject(payload.lockedCommittees)
+    ? Object.fromEntries(Object.entries(payload.lockedCommittees)
+        .filter(([uid]) => isGrade12Uid(uid)))
+    : {};
+  return stableJson({
+    assignments: assignments.slice().sort((a, b) => String(a.uid).localeCompare(String(b.uid))),
+    locks,
+  });
+}
+
+/**
+ * Delegated managers may edit ordinary distribution seats only. The official
+ * snapshot is immutable, and general-administrator-only inputs must remain
+ * equal to the latest saved workspace (or the official baseline if none).
+ * The original draft origin is immutable while the cloud revision advances.
+ */
+export function isDelegatedExamWorkspaceSaveAllowed(
+  currentOfficial: unknown,
+  currentWorkspace: unknown,
+  requestedEnvelope: unknown,
+  expectedRevision: unknown,
+  currentRevision: number,
+): boolean {
+  if (!validExamCorePayload(currentOfficial) || !isPlainObject(requestedEnvelope) ||
+      requestedEnvelope.schemaVersion !== 8 ||
+      !validExamCorePayload(requestedEnvelope.officialSnapshot) ||
+      stableJson(requestedEnvelope.officialSnapshot) !== stableJson(currentOfficial) ||
+      typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) ||
+      expectedRevision !== currentRevision) {
+    return false;
+  }
+
+  const savedWorkspace = isPlainObject(currentWorkspace) ? currentWorkspace : null;
+  const requestedWorkspace = requestedEnvelope.workspace;
+  if (requestedWorkspace === null) return true;
+  if (!isPlainObject(requestedWorkspace) || !validExamCorePayload(requestedWorkspace.payload)) return false;
+
+  const protectedBaseline = savedWorkspace && isPlainObject(savedWorkspace.payload)
+    ? savedWorkspace.payload
+    : currentOfficial;
+  if (delegatedProtectedSettingsSignature(requestedWorkspace.payload) !==
+      delegatedProtectedSettingsSignature(protectedBaseline) ||
+      !delegatedAuditHistoryPreserved(protectedBaseline, requestedWorkspace.payload) ||
+      grade12AssignmentSignature(requestedWorkspace.payload) !==
+      grade12AssignmentSignature(protectedBaseline)) return false;
+
+  if (savedWorkspace) {
+    if (typeof savedWorkspace.baseRevision !== "number" ||
+        !Number.isSafeInteger(savedWorkspace.baseRevision) ||
+        savedWorkspace.baseRevision > currentRevision ||
+        typeof savedWorkspace.baseDistributionVersion !== "number" ||
+        !Number.isSafeInteger(savedWorkspace.baseDistributionVersion) ||
+        savedWorkspace.baseDistributionVersion !== Number(currentOfficial.distributionVersion || 0) ||
+        requestedWorkspace.mode !== savedWorkspace.mode ||
+        requestedWorkspace.createdAt !== savedWorkspace.createdAt ||
+        requestedWorkspace.baseRevision !== savedWorkspace.baseRevision ||
+        requestedWorkspace.baseDistributionVersion !== savedWorkspace.baseDistributionVersion) {
+      return false;
+    }
+  } else if (requestedWorkspace.baseRevision !== currentRevision ||
+      requestedWorkspace.baseDistributionVersion !== Number(currentOfficial.distributionVersion || 0)) {
+    return false;
+  }
   return true;
 }

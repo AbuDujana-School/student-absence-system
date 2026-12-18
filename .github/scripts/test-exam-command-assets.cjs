@@ -49,7 +49,7 @@ const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261217-special-duty-1';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
-const reportsScriptHref = './exam-command-reports.js?v=20261216-committee-overrides-1';
+const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261218-sohar-diagnostics-2';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
@@ -57,12 +57,12 @@ const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-ov
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261216-stage-scope-hours-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-const cloudScriptHref = './exam-command-cloud.js?v=20261217-sync-recovery-1';
+const cloudScriptHref = './exam-command-cloud.js?v=20261218-dual-workspace-2';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261217-shared-release-split-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-dual-workspace-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261217-special-committee-2';
-const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261217-special-committee-7';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-dual-workspace-1';
+const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-dual-workspace-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -437,10 +437,19 @@ assert.ok(failedWriteStart >= 0 && successfulWriteStart > failedWriteStart &&
   storageSaveSource.indexOf('queueExamCloudSave(snapshot);', successfulWriteStart) > successfulWriteStart &&
   storageSaveSource.includes('return true;'),
   'StorageManager must restore the last durable snapshot and stop before cloud persistence when local recovery writing fails');
+const backupImportStart = html.indexOf("document.getElementById('input-import-json').addEventListener('change'");
+const backupImportEnd = html.indexOf('// CSV Export', backupImportStart);
+const backupImportSource = html.slice(backupImportStart, backupImportEnd);
 assert.ok(html.includes('let lastDurableExamSnapshot = null;') &&
   html.includes('options.updateRollbackAnchor !== false') &&
-  html.includes('StorageManager.hydrate(parsed, { updateRollbackAnchor: false })'),
-  'Rollback baseline must follow validated cloud hydration and must not be overwritten by an uncommitted backup import');
+  backupImportSource.includes("examDistributionWorkspace.activeMode !== 'new'") &&
+  backupImportSource.includes('const previousCore = cloneExamSnapshot(StorageManager.serializeCore());') &&
+  backupImportSource.includes('const previousWorkspace = cloneExamSnapshot(examDistributionWorkspace.workspace);') &&
+  backupImportSource.includes('StorageManager.hydrateCore(mergedCore, { skipReleaseOptimization: true })') &&
+  backupImportSource.includes('examDistributionWorkspace.workspace.payload = cloneExamSnapshot(StorageManager.serializeCore());') &&
+  backupImportSource.includes('StorageManager.hydrateCore(previousCore, { skipReleaseOptimization: true });') &&
+  !backupImportSource.includes('examDistributionWorkspace.officialSnapshot ='),
+  'Backup import must update only an active new-workspace draft, preserve the official baseline, and restore the prior draft on local-save failure');
 const approvalStart = html.indexOf('async function approveExamDistributionProposal()');
 const approvalSource = html.slice(approvalStart, approvalStart + 14000);
 assert.ok(approvalSource.includes('buildReleaseMap(allActiveCommittees, allTeachers') &&
@@ -729,7 +738,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v282['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v285['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v159['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -753,8 +762,10 @@ assert.match(officialPrintCenter, /data-official-grade12-print/ ,
   'The paid Grade 12 monitoring report must remain a separate official print section');
 assert.match(officialPrintCenter, /data-official-grade12-print/,
   'The separate Grade 12 print action must remain in the official print center');
-assert.match(html, /function executePrint\(mode, dailyDate = null\)[\s\S]*?renderPrintArea\(state\.assignments, state\.teacherStats, totalHours, mode, dailyDate\)/,
-  'The independent Grade 12 report route must remain available without restoring legacy print cards');
+assert.match(html, /function executePrint\(mode, dailyDate = null\)[\s\S]*?withOfficialRead\(printCurrentOfficialSnapshot\)/,
+  'Legacy daily and Grade 12 print routes must read the official snapshot while a draft is active');
+assert.match(html, /function executePrint\(mode, dailyDate = null\)[\s\S]*?renderPrintArea\(officialAssignments, state\.teacherStats, totalHours, mode, dailyDate\)/,
+  'The independent Grade 12 report route must render the official assignments without restoring legacy print cards');
 assert.match(reports, /mode === 'grade12'[\s\S]*?buildGradePrintSection\('ثاني عشر'/,
   'The standalone Grade 12 print route must not be merged into the three-grade general matrix');
 assert.ok(assetsMatch[1].includes(allocationScriptHref),
@@ -1026,7 +1037,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v282['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v285['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 

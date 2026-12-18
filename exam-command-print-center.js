@@ -49,7 +49,19 @@
   var printBaseRecords = null;
   var printSnapshotCache = null;
   var previewBuilding = false;
+  var printOfficialReadActive = false;
   function withPrintDataSnapshot(callback) {
+    if (!printOfficialReadActive && window.ExamDistributionWorkspace?.activeMode &&
+        typeof window.ExamDistributionWorkspace.withOfficialRead === 'function') {
+      printOfficialReadActive = true;
+      try {
+        return window.ExamDistributionWorkspace.withOfficialRead(function () {
+          return withPrintDataSnapshot(callback);
+        });
+      } finally {
+        printOfficialReadActive = false;
+      }
+    }
     if (printBaseRecords !== null) return callback();
     var source = [];
     try {

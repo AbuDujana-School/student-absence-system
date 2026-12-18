@@ -1,5 +1,5 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v282';
+const CACHE_NAME = 'abudujana-app-v285';
 const APP_SHELL = [
   './',
   './index.html',
@@ -27,8 +27,8 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-date-utils.js?v=20261212-date-utils-2',
   './exam-command-rules.js?v=20261217-special-duty-1',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
-  './exam-command-reports.js?v=20261216-committee-overrides-1',
-  './exam-command-print-center.js?v=20261217-special-committee-2',
+  './exam-command-reports.js?v=20261218-grade12-paid-print-1',
+  './exam-command-print-center.js?v=20261218-dual-workspace-1',
   './exam-command-allocation.js?v=20261218-sohar-diagnostics-2',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
@@ -36,11 +36,11 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-results-view.js?v=20261216-committee-overrides-1',
   './exam-command-management-view.js?v=20261216-stage-scope-hours-2',
   './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2',
-  './exam-command-cloud.js?v=20261217-sync-recovery-1',
+  './exam-command-cloud.js?v=20261218-dual-workspace-2',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261217-shared-release-split-1',
+  './exam-command-distribution-manager.js?v=20261218-dual-workspace-1',
   './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2',
-  './exam-command-special-committee.js?v=20261217-special-committee-7'
+  './exam-command-special-committee.js?v=20261218-dual-workspace-1'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v159';
 function fetchWithTimeout(request, timeoutMs = 7000) {

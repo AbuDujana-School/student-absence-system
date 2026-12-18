@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { validExamPayload } from "./payload-validation.ts";
+import { isDelegatedExamWorkspaceSaveAllowed, validExamPayload } from "./payload-validation.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -231,7 +231,7 @@ async function handle(req: Request): Promise<Response> {
       if (!access.can_manage) return reply(403, { error: "هذه العملية متاحة لمن يملك صلاحية إدارة كنترول الاختبارات فقط." });
       if (!validExamPayload(body.payload)) return reply(400, { error: "بنية بيانات الكنترول غير صالحة." });
       const encoded = JSON.stringify(body.payload);
-      if (encoded.length > 3_000_000) return reply(413, { error: "حجم بيانات الكنترول يتجاوز الحد المسموح." });
+      if (encoded.length > 6_000_000) return reply(413, { error: "حجم بيانات الكنترول يتجاوز الحد المسموح." });
       const expectedRevision = body.expected_revision;
       if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
         return reply(400, { error: "رقم إصدار البيانات غير صالح." });
@@ -251,11 +251,38 @@ async function handle(req: Request): Promise<Response> {
             revision: currentRevision,
           });
         }
-        const currentPayload = isPlainObject(current?.payload) ? current.payload : {};
+        const currentEnvelope = isPlainObject(current?.payload) ? current.payload : {};
+        const currentPayload = currentEnvelope.schemaVersion === 8 && isPlainObject(currentEnvelope.officialSnapshot)
+          ? currentEnvelope.officialSnapshot
+          : currentEnvelope;
+        const requestedEnvelope = isPlainObject(body.payload) ? body.payload : {};
+        const requestedPayload = requestedEnvelope.schemaVersion === 8 && isPlainObject(requestedEnvelope.officialSnapshot)
+          ? requestedEnvelope.officialSnapshot
+          : requestedEnvelope;
+        const currentWorkspace = currentEnvelope.schemaVersion === 8
+          ? currentEnvelope.workspace
+          : null;
+        if (!isDelegatedExamWorkspaceSaveAllowed(
+          currentPayload, currentWorkspace, requestedEnvelope, expectedRevision, currentRevision
+        )) {
+          return reply(403, {
+            error: "الحساب المفوّض يستطيع حفظ مسودة مرتبطة بالنسخة الحالية فقط؛ لا يمكنه تعديل النسخة الرسمية أو اعتمادها.",
+          });
+        }
+        const requestedWorkspacePayload = requestedEnvelope.schemaVersion === 8 &&
+          isPlainObject(requestedEnvelope.workspace) && isPlainObject(requestedEnvelope.workspace.payload)
+          ? requestedEnvelope.workspace.payload
+          : null;
         const currentDecisions = currentPayload.gradingReleaseDecisions;
-        const requestedDecisions = body.payload.gradingReleaseDecisions;
+        const requestedDecisions = requestedPayload.gradingReleaseDecisions;
+        const requestedWorkspaceDecisions = requestedWorkspacePayload?.gradingReleaseDecisions;
+        const savedWorkspacePayload = isPlainObject(currentWorkspace) &&
+          isPlainObject(currentWorkspace.payload) ? currentWorkspace.payload : currentPayload;
         if (gradingReleaseDecisionSignature(requestedDecisions) !==
-            gradingReleaseDecisionSignature(currentDecisions)) {
+              gradingReleaseDecisionSignature(currentDecisions) ||
+            (requestedWorkspacePayload !== null &&
+              gradingReleaseDecisionSignature(requestedWorkspaceDecisions) !==
+                gradingReleaseDecisionSignature(savedWorkspacePayload.gradingReleaseDecisions))) {
           return reply(403, {
             error: "تحديد أو تعديل تفريغ المواد للتصحيح متاح لمدير النظام العام فقط.",
           });

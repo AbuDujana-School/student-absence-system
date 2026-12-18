@@ -319,6 +319,76 @@ function buildDetailedMonitorsPrintSection(dateStr, committees, isFirst) {
   '</div>';
 }
 
+function normalizeStandbyPrintStage(value) {
+  const raw = String(value || '').trim().toLocaleLowerCase('ar');
+  const stage = (Array.isArray(state.examStages) ? state.examStages : []).find(item =>
+    String(item.id || '').trim().toLocaleLowerCase('ar') === raw ||
+    String(item.label || '').trim().toLocaleLowerCase('ar') === raw
+  );
+  const identity = [raw, String(stage?.id || '').toLocaleLowerCase('ar'),
+    String(stage?.label || '').toLocaleLowerCase('ar')].join(' ');
+  if (identity.includes('grade12') || identity.includes('grade_12') ||
+      identity.includes('ثاني عشر') || identity.includes('الثاني عشر') || raw === '12') return 'grade12';
+  if (identity.includes('grade11') || identity.includes('grade_11') ||
+      identity.includes('حادي عشر') || identity.includes('الحادي عشر') || raw === '11') return 'grade11';
+  if (identity.includes('grade10') || identity.includes('grade_10') ||
+      identity.includes('عاشر') || identity.includes('العاشر') || raw === '10') return 'grade10';
+  if (identity.includes('grade9') || identity.includes('grade_9') ||
+      identity.includes('تاسع') || identity.includes('التاسع') || raw === '9') return 'grade9';
+  return '';
+}
+
+function buildGrade12StandbyPrintSection(dateSet) {
+  const byPeriod = state.standbyPlan && state.standbyPlan.byPeriod;
+  const records = byPeriod && typeof byPeriod === 'object' ? Object.values(byPeriod) : [];
+  const independent = [];
+  let hasSharedPeriod = false;
+
+  records.forEach(record => {
+    if (!record || typeof record !== 'object') return;
+    const date = normalizePrintDate(record.date);
+    if (dateSet?.size && !dateSet.has(date)) return;
+    const stages = new Set((Array.isArray(record.stageIds) ? record.stageIds : [])
+      .map(normalizeStandbyPrintStage).filter(Boolean));
+    if (!stages.has('grade12')) return;
+    if (['grade9', 'grade10', 'grade11'].some(stage => stages.has(stage))) {
+      hasSharedPeriod = true;
+      return;
+    }
+    const teachers = Array.isArray(record.teachers) ? record.teachers : [];
+    const names = [...new Set(teachers.map(teacher => String(teacher?.name || '').trim()).filter(Boolean))];
+    independent.push({ date, record, names });
+  });
+
+  independent.sort((a, b) =>
+    a.date.localeCompare(b.date) ||
+    (Number(a.record.startMin) || 0) - (Number(b.record.startMin) || 0) ||
+    String(a.record.label || '').localeCompare(String(b.record.label || ''), 'ar')
+  );
+
+  const sharedNote = hasSharedPeriod
+    ? '<p class="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-[10px] font-bold text-amber-900">توجد فترة احتياط مشتركة مع صفوف أخرى؛ لا تُدرج أسماؤها ضمن احتياط الصف الثاني عشر المستقل.</p>'
+    : '';
+  if (!independent.length) {
+    return '<section class="mt-4"><p class="rounded border border-slate-300 bg-slate-50 p-2 text-[10px] font-bold text-slate-700">لا توجد فترات احتياط مستقلة مسجلة للصف الثاني عشر خلال الفترة المحددة.</p>' +
+      sharedNote + '</section>';
+  }
+
+  const rows = independent.map(item => {
+    const label = String(item.record.label || item.record.periodId || 'فترة غير محددة');
+    const day = ExamConfig.EXAM_DATES_LABELS[item.date] || item.record.day || item.date || '—';
+    return '<tr><td class="font-bold">' + SecurityUtils.escapeHtml(day) +
+      '<br><span class="text-[9px] text-slate-600">' + SecurityUtils.escapeHtml(item.date) + '</span></td>' +
+      '<td>' + SecurityUtils.escapeHtml(label) + '</td>' +
+      '<td class="font-bold">' + SecurityUtils.escapeHtml(item.names.length ? item.names.join('، ') : 'لم يحدد أسماء احتياط') + '</td></tr>';
+  }).join('');
+
+  return '<section class="mt-4">' +
+    '<h3 class="font-black text-xs mb-2">احتياط الصف الثاني عشر حسب الفترة</h3>' +
+    '<table class="w-full text-[10px] text-right"><thead><tr><th>اليوم والتاريخ</th><th>الفترة</th><th>أسماء الاحتياط المستقل</th></tr></thead><tbody>' +
+    rows + '</tbody></table>' + sharedNote + '</section>';
+}
+
 function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDate = null) {
   const pageStyle = document.getElementById('print-page-style');
   const isLandscape = (mode === 'general' || mode === 'teachers');
@@ -397,7 +467,8 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
           floorRows + '</tbody></table>'
         : '<p class="mt-4 rounded border border-slate-300 bg-slate-50 p-2 text-[10px] font-bold text-slate-700">لا توجد تكليفات مستقلة لمراقبي الدور في فترات الصف الثاني عشر خلال الفترة المحددة.</p>';
 
-      container.innerHTML = buildGradePrintSection('ثاني عشر', 'الصف الثاني عشر', rows, true) + '<section class="mt-4">' + floorSection + '</section>';
+      const standbySection = buildGrade12StandbyPrintSection(dateSet);
+      container.innerHTML = buildGradePrintSection('ثاني عشر', 'الصف الثاني عشر', rows, true) + standbySection + '<section class="mt-4">' + floorSection + '</section>';
     }
   } else if (mode === 'general') {
     const sorted = committees.slice().sort((a, b) =>

@@ -31,6 +31,7 @@ on:
       - ".github/scripts/test-exam-control-authorization.cjs"
       - ".github/scripts/test-exam-committees-view.cjs"
       - ".github/scripts/test-exam-command-assets.cjs"
+      - ".github/scripts/test-exam-workspace-safety.cjs"
       - "tests/exam_control_browser.spec.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
@@ -52,6 +53,7 @@ on:
       - "exam-command-special-committee.js"
       - ".github/workflows/validate-exam-control.yml"
       - ".github/scripts/test-exam-command-assets.cjs"
+      - ".github/scripts/test-exam-workspace-safety.cjs"
       - ".github/scripts/test-sw-navigation.cjs"
       - "supabase/functions/exam-control/**"
       - "exam-command-print-gates.js"
@@ -74,6 +76,7 @@ on:
       - ".github/scripts/test-exam-control-authorization.cjs"
       - ".github/scripts/test-exam-committees-view.cjs"
       - ".github/scripts/test-exam-command-assets.cjs"
+      - ".github/scripts/test-exam-workspace-safety.cjs"
       - "tests/exam_control_browser.spec.cjs"
       - "supabase/functions/exam-control/**"
       - "supabase/migrations/*exam_control*"
@@ -171,6 +174,7 @@ jobs:
           node --check sw.js
           node .github/scripts/test-sw-navigation.cjs
           node .github/scripts/test-exam-command-assets.cjs
+          node .github/scripts/test-exam-workspace-safety.cjs
           node .github/scripts/test-exam-readonly.cjs
           node .github/scripts/test-exam-control-authorization.cjs
           node .github/scripts/test-exam-committees-view.cjs
