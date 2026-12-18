@@ -992,7 +992,15 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       singlePeriodOmitsPeriodHeading: !grade12SignatureHtml.includes("sig-period-heading") && !grade12SignatureHtml.includes("الفترة الأولى"),
       signatureHasApproval: signature.includes("مسؤول الكنترول") && signature.includes("رئيس لجنة الكنترول") && signature.includes("مدير المدرسة"),
       signatureHasReserveSection: signatureWithReserve.includes("معلمو الاحتياط") && signatureWithReserve.includes("معلم ثاني عشر حصري") && signatureWithReserveModel.reserveNames.includes("معلم ثاني عشر حصري"),
-      signatureExcludesAlreadyAssignedReserve: !signatureWithReserveModel.reserveNames.includes("معلم مراقبة إضافي") && !signatureWithReserve.includes("معلم مراقبة إضافي"),
+      signatureExcludesAlreadyAssignedReserve: (() => {
+        const reserveDocument = document.createElement("div");
+        reserveDocument.innerHTML = signatureWithReserve;
+        const reserveSectionText = reserveDocument.querySelector(".reserve-signature-section")?.textContent || "";
+        // This teacher is correctly shown as a committee invigilator; only
+        // assert that the name is absent from the separate reserve section.
+        return !signatureWithReserveModel.reserveNames.includes("معلم مراقبة إضافي") &&
+          !reserveSectionText.includes("معلم مراقبة إضافي");
+      })(),
       matrixHasSelectedReserve: matrixWithReserve.includes("om-reserve-cell") && matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20")?.reserve === true,
       matrixHasFirstPeriod: matrix.includes('<td class="om-day-cell om-assigned-cell"><span class="om-duty-entry"><small class="om-duty-committee'),
       matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x") === true,
