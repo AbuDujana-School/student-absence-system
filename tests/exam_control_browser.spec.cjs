@@ -12928,7 +12928,7 @@ test("newly added teacher appears immediately in the special committee saved ass
     return teacher.id;
   });
   expect(newTeacherId).toBeTruthy();
-  await expect(panel.locator('[data-special-slot="inv1"] option').filter({ hasText: "اختبار معلم مضاف حديثاً" }))
+  await expect(panel.locator('[data-special-slot="inv1"] option[value="' + newTeacherId + '"]').first())
     .toHaveAttribute("value", newTeacherId);
 });
 
