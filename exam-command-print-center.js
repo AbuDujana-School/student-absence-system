@@ -794,7 +794,7 @@
         }).join('');
         var subHeaders = datePage.map(function() {
           return '<th class="stage-subhead">9</th><th class="stage-subhead">10</th>'+
-            '<th class="stage-subhead">11</th><th class="stage-subhead reserve-subhead"><span class="om-vertical-label">احتياط</span></th>';
+            '<th class="stage-subhead">11</th><th class="stage-subhead reserve-subhead om-floor-head-label"><span class="om-vertical-label">احتياط</span></th>';
         }).join('');
         function gradeCell(duty,stage) {
           var items = duty && duty.assignmentsByStage
@@ -1055,8 +1055,9 @@
         var byPeriod=state.standbyPlan && state.standbyPlan.byPeriod && typeof state.standbyPlan.byPeriod==='object' ? state.standbyPlan.byPeriod : {};
         var manual=state.standbyManualByPeriod && typeof state.standbyManualByPeriod==='object' ? state.standbyManualByPeriod : {};
         function resolvedPeriod(record) {
+          var savedPeriod = val(record.periodId || record.periodNumber || record.period);
           var inferred = typeof getExamPeriodId === 'function' ? val(getExamPeriodId(record)) : '';
-          return inferred || val(record.periodId || record.periodNumber || record.period);
+          return savedPeriod || inferred;
         }
         var allowedPeriods=new Set(scheduledOnDate.filter(function(record){return scope==='grade12'?record.stageId==='grade12':['grade9','grade10','grade11'].includes(record.stageId);})
           .filter(function(record){return periodId===undefined || resolvedPeriod(record)===String(periodId || '');})
