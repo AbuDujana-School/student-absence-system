@@ -469,6 +469,25 @@
       <span class="inline-flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full bg-teal-400 animate-pulse"></span> جارٍ التحقق من صلاحية إدارة الكنترول...</span>
     </section>
 
+    <section id="exam-distribution-workspace" class="hidden mb-5 rounded-2xl border border-amber-300/35 bg-slate-950/75 p-4 shadow-xl space-y-3" dir="rtl" aria-label="وضع عمل توزيع المراقبة">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-black text-white">مساحة عمل توزيع المراقبة</h2>
+          <p id="exam-workspace-status" class="mt-1 text-xs font-bold leading-6 text-slate-200" role="status" aria-live="polite">جارٍ تحميل النسخة الرسمية...</p>
+        </div>
+        <span class="rounded-full border border-amber-300/35 bg-amber-300/10 px-3 py-1 text-[11px] font-black text-amber-100">الرسمي محمي حتى الاعتماد</span>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="exam-workspace-new" type="button" class="rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white">توزيع جديد من الصفر</button>
+        <button id="exam-workspace-edit" type="button" class="rounded-xl bg-sky-700 px-4 py-2 text-xs font-extrabold text-white">تعديل التوزيع المعتمد</button>
+        <button id="exam-workspace-resume" type="button" class="hidden rounded-xl bg-amber-600 px-4 py-2 text-xs font-extrabold text-white">استئناف المسودة المحفوظة</button>
+        <button id="exam-workspace-pause" type="button" class="hidden rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-extrabold text-white">حفظ المسودة والعودة للرسمي</button>
+        <button id="exam-workspace-approve-edit" type="button" class="hidden rounded-xl bg-emerald-700 px-4 py-2 text-xs font-extrabold text-white">اعتماد تعديلات التشكيلة الحالية</button>
+        <button id="exam-workspace-discard" type="button" class="hidden rounded-xl border border-rose-300/40 bg-rose-950/45 px-4 py-2 text-xs font-extrabold text-rose-100">إلغاء المسودة</button>
+      </div>
+      <p class="text-[11px] leading-6 text-slate-300">التوزيع الجديد يحتفظ بالجدول ودليل المعلمين والتخصصات والاستثناءات ومجموعات صحار ومراقبي الدور وإعدادات المواد، ويبدأ دون تشكيلات اللجان أو أقفالها السابقة للصفوف 9–11. وضع التعديل ينسخ التوزيع الرسمي ويعدل المقاعد الحالية فقط. الطباعة الرسمية تقرأ النسخة المعتمدة وحدها.</p>
+    </section>
+
     <section id="tab-grading-release" class="tab-panel hidden space-y-5">
       <section class="edm-release-panel" aria-label="تفريغ المواد للتصحيح">
         <div class="edm-release-heading">
@@ -1936,9 +1955,373 @@
         return false;
       }
     };
+    // Official distribution and draft workspaces are persisted in one versioned
+    // envelope. The existing schema-v7 serializer/hydrator remains the core codec.
+    let examDistributionWorkspace = {
+      officialSnapshot: null,
+      workspace: null,
+      activeMode: null,
+      officialReadDepth: 0
+    };
+    const cloneExamSnapshot = value => value == null ? value : JSON.parse(JSON.stringify(value));
+    const serializeExamCore = StorageManager.serialize.bind(StorageManager);
+    const hydrateExamCoreOriginal = StorageManager.hydrate.bind(StorageManager);
+    StorageManager.serializeCore = () => serializeExamCore();
+    StorageManager.hydrateCore = (payload, options = {}) =>
+      hydrateExamCoreOriginal(payload, { ...options, updateRollbackAnchor: false });
+
+    StorageManager.serialize = () => {
+      const current = StorageManager.serializeCore();
+      if (examDistributionWorkspace.activeMode && examDistributionWorkspace.workspace) {
+        examDistributionWorkspace.workspace.payload = cloneExamSnapshot(current);
+        examDistributionWorkspace.workspace.updatedAt = new Date().toISOString();
+      }
+      return {
+        schemaVersion: 8,
+        officialSnapshot: cloneExamSnapshot(examDistributionWorkspace.officialSnapshot || current),
+        workspace: cloneExamSnapshot(examDistributionWorkspace.workspace)
+      };
+    };
+
+    StorageManager.hydrate = (payload, options = {}) => {
+      if (payload && Number(payload.schemaVersion) === 8) {
+        const workspace = payload.workspace;
+        const validWorkspace = workspace === null || (
+          workspace && typeof workspace === 'object' && !Array.isArray(workspace) &&
+          ['new', 'edit'].includes(workspace.mode) &&
+          typeof workspace.createdAt === 'string' && Number.isFinite(Date.parse(workspace.createdAt)) &&
+          typeof workspace.updatedAt === 'string' && Number.isFinite(Date.parse(workspace.updatedAt)) &&
+          Number.isSafeInteger(workspace.baseRevision) && workspace.baseRevision >= 0 &&
+          Number.isSafeInteger(workspace.baseDistributionVersion) && workspace.baseDistributionVersion >= 0 &&
+          workspace.payload && Number(workspace.payload.schemaVersion) === 7 &&
+          workspace.payload.teachers && Array.isArray(workspace.payload.teachers.omani) &&
+          Array.isArray(workspace.payload.teachers.expat)
+        );
+        if (!validWorkspace || !payload.officialSnapshot ||
+            Number(payload.officialSnapshot.schemaVersion) !== 7) return false;
+        if (!StorageManager.hydrateCore(payload.officialSnapshot, options)) return false;
+        examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(payload.officialSnapshot);
+        examDistributionWorkspace.workspace = cloneExamSnapshot(workspace);
+        examDistributionWorkspace.activeMode = null;
+      } else {
+        if (!payload || ![5, 6, 7].includes(Number(payload.schemaVersion)) ||
+            !StorageManager.hydrateCore(payload, options)) return false;
+        // Legacy cloud/local data is migrated as official only. It cannot become
+        // an active draft merely because it came from browser recovery storage.
+        examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(StorageManager.serializeCore());
+        examDistributionWorkspace.workspace = null;
+        examDistributionWorkspace.activeMode = null;
+      }
+      if (options.updateRollbackAnchor !== false && !restoringDurableExamSnapshot) {
+        lastDurableExamSnapshot = cloneExamSnapshot(StorageManager.serialize());
+      }
+      return true;
+    };
+
+    const storageSaveOriginal = StorageManager.save.bind(StorageManager);
+    StorageManager.save = () => {
+      if (!examDistributionWorkspace.activeMode || examDistributionWorkspace.officialReadDepth > 0) {
+        if (lastDurableExamSnapshot && !restoringDurableExamSnapshot) {
+          restoringDurableExamSnapshot = true;
+          try {
+            StorageManager.hydrate(lastDurableExamSnapshot, { updateRollbackAnchor: false });
+            state.selectedTeacherIds?.clear?.();
+            recomputeDerivedState({ skipReleaseOptimization: true });
+            if (typeof renderAll === 'function') renderAll();
+          } finally {
+            restoringDurableExamSnapshot = false;
+          }
+        }
+        showToast('ابدأ مساحة عمل «توزيع جديد» أو «تعديل التوزيع المعتمد» قبل تغيير بيانات الكنترول. النسخة الرسمية لم تتغير.', 'warning');
+        return false;
+      }
+      return storageSaveOriginal();
+    };
+
+    function persistExamWorkspaceEnvelope() {
+      const envelope = StorageManager.serialize();
+      if (!writeExamLocalCache(envelope, examCloudRevision)) return false;
+      lastDurableExamSnapshot = cloneExamSnapshot(envelope);
+      queueExamCloudSave(envelope);
+      return true;
+    }
+
+    function renderExamDistributionWorkspace() {
+      const panel = document.getElementById('exam-distribution-workspace');
+      if (!panel) return;
+      const authorized = examCloudAccess?.canManage === true &&
+        examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE;
+      panel.classList.toggle('hidden', !authorized);
+      if (!authorized) return;
+      const workspace = examDistributionWorkspace.workspace;
+      const mode = examDistributionWorkspace.activeMode;
+      const status = document.getElementById('exam-workspace-status');
+      if (status) {
+        status.textContent = mode === 'new'
+          ? 'وضع توزيع جديد: تعمل على مسودة مستقلة، ولم تتغير النسخة الرسمية.'
+          : mode === 'edit'
+            ? 'وضع تعديل التوزيع الحالي: كل تغيير محلي ومسودّة حتى الاعتماد الصريح.'
+            : workspace
+              ? 'توجد مسودة محفوظة (' + (workspace.mode === 'new' ? 'توزيع جديد' : 'تعديل التوزيع') + '). النسخة الرسمية معروضة الآن.'
+              : 'النسخة الرسمية معروضة. اختر أحد وضعي العمل لبدء التعديل.';
+      }
+      const toggle = (id, show) => document.getElementById(id)?.classList.toggle('hidden', !show);
+      toggle('exam-workspace-new', !mode && !workspace);
+      toggle('exam-workspace-edit', !mode && !workspace);
+      toggle('exam-workspace-resume', !mode && !!workspace);
+      toggle('exam-workspace-pause', !!mode);
+      toggle('exam-workspace-discard', !!workspace);
+      toggle('exam-workspace-approve-edit', mode === 'edit');
+      const editButton = document.getElementById('exam-workspace-edit');
+      const hasAssignments = Array.isArray(examDistributionWorkspace.officialSnapshot?.assignments) &&
+        examDistributionWorkspace.officialSnapshot.assignments.some(item => item?.inv1Id || item?.inv2Id);
+      if (editButton) editButton.disabled = !hasAssignments;
+    }
+
+    function beginExamDistributionWorkspace(mode) {
+      if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
+          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict || examCloudSaving) {
+        showToast('فتح مساحة العمل متاح لمدير النظام العام بعد اكتمال المزامنة.', 'warning');
+        return false;
+      }
+      if (!['new', 'edit'].includes(mode) || examDistributionWorkspace.activeMode ||
+          examDistributionWorkspace.workspace) return false;
+      const official = cloneExamSnapshot(
+        examDistributionWorkspace.officialSnapshot || StorageManager.serializeCore()
+      );
+      const hasOfficialAssignments = Array.isArray(official.assignments) &&
+        official.assignments.some(item => item?.inv1Id || item?.inv2Id);
+      if (mode === 'edit' && !hasOfficialAssignments) {
+        showToast('لا يوجد توزيع رسمي سابق لتعديله. ابدأ بوضع «توزيع جديد».', 'warning');
+        return false;
+      }
+      const draft = cloneExamSnapshot(official);
+      if (mode === 'new') {
+        const grade12Uids = new Set(getActiveCommittees()
+          .filter(isGrade12CommitteeRecord).map(item => String(item.uid)));
+        draft.assignments = (official.assignments || [])
+          .filter(item => grade12Uids.has(String(item.uid)));
+        draft.lockedCommittees = Object.fromEntries(
+          Object.entries(official.lockedCommittees || {}).filter(([uid]) => grade12Uids.has(String(uid)))
+        );
+        draft.specialCommittee = {
+          ...(official.specialCommittee || { enabled: false, monitorCount: 1, stageIds: [] }),
+          assignments: []
+        };
+        draft.distributionDirty = true;
+        draft.lastDistributedAt = null;
+      }
+      const stamp = new Date().toISOString();
+      examDistributionWorkspace.workspace = {
+        mode,
+        createdAt: stamp,
+        updatedAt: stamp,
+        baseRevision: examCloudRevision,
+        baseDistributionVersion: Number(official.distributionVersion || 0),
+        payload: draft
+      };
+      examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(official);
+      if (!StorageManager.hydrateCore(draft, { skipReleaseOptimization: true })) {
+        examDistributionWorkspace.workspace = null;
+        showToast('تعذر تحميل المسودة؛ بقي التوزيع الرسمي كما هو.', 'error');
+        return false;
+      }
+      examDistributionWorkspace.activeMode = mode;
+      state.pendingDistributionProposal = null;
+      recomputeDerivedState({ skipReleaseOptimization: true });
+      if (!persistExamWorkspaceEnvelope()) {
+        examDistributionWorkspace.workspace = null;
+        examDistributionWorkspace.activeMode = null;
+        StorageManager.hydrateCore(official, { skipReleaseOptimization: true });
+        showToast('تعذر حفظ بداية المسودة محلياً؛ لم تتغير النسخة الرسمية.', 'error');
+        renderExamDistributionWorkspace();
+        return false;
+      }
+      renderExamDistributionWorkspace();
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof openScheduleManager === 'function') openScheduleManager();
+      showToast(mode === 'new'
+        ? 'بدأ توزيع جديد من مدخلات المدرسة دون توريث تشكيلات 9–11 أو أقفالها السابقة.'
+        : 'فُتحت نسخة مستقلة من التوزيع الرسمي لتعديل المقاعد الحالية فقط.',
+      'success');
+      return true;
+    }
+
+    function resumeExamDistributionWorkspace() {
+      const workspace = examDistributionWorkspace.workspace;
+      if (!workspace || examDistributionWorkspace.activeMode ||
+          examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
+          examCloudConflict) return false;
+      if (!StorageManager.hydrateCore(workspace.payload, { skipReleaseOptimization: true })) {
+        showToast('تعذر استئناف المسودة؛ بقيت النسخة الرسمية دون تغيير.', 'error');
+        return false;
+      }
+      examDistributionWorkspace.activeMode = workspace.mode;
+      state.pendingDistributionProposal = null;
+      recomputeDerivedState({ skipReleaseOptimization: true });
+      renderExamDistributionWorkspace();
+      if (typeof renderAll === 'function') renderAll();
+      if (typeof openScheduleManager === 'function') openScheduleManager();
+      showToast('تم استئناف المسودة. ستبقى النسخة الرسمية كما هي حتى الاعتماد.', 'success');
+      return true;
+    }
+
+    async function pauseExamDistributionWorkspace() {
+      if (!examDistributionWorkspace.activeMode || !StorageManager.save()) return false;
+      if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
+      const result = await flushExamCloudSave();
+      if (result?.ok !== true) {
+        showToast('لم نغلق مساحة العمل لأن حفظ المسودة السحابية لم يكتمل.', 'error');
+        return false;
+      }
+      const official = cloneExamSnapshot(examDistributionWorkspace.officialSnapshot);
+      if (!StorageManager.hydrateCore(official, { skipReleaseOptimization: true })) return false;
+      examDistributionWorkspace.activeMode = null;
+      state.pendingDistributionProposal = null;
+      recomputeDerivedState({ skipReleaseOptimization: true });
+      const envelope = StorageManager.serialize();
+      writeExamLocalCache(envelope, examCloudRevision);
+      lastDurableExamSnapshot = cloneExamSnapshot(envelope);
+      renderExamDistributionWorkspace();
+      if (typeof renderAll === 'function') renderAll();
+      showToast('حُفظت المسودة وعدنا إلى عرض التوزيع الرسمي.', 'success');
+      return true;
+    }
+
+    async function discardExamDistributionWorkspace() {
+      if (!examDistributionWorkspace.workspace ||
+          !window.confirm('إلغاء المسودة نهائياً؟ لن يتغير التوزيع الرسمي، وستُحذف المسودة فقط.')) return false;
+      if (examDistributionWorkspace.activeMode) {
+        if (!StorageManager.save()) return false;
+        if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
+        const result = await flushExamCloudSave();
+        if (result?.ok !== true) {
+          showToast('تعذر إلغاء المسودة لأن حفظها السحابي لم يكتمل.', 'error');
+          return false;
+        }
+      }
+      const official = cloneExamSnapshot(examDistributionWorkspace.officialSnapshot);
+      examDistributionWorkspace.workspace = null;
+      examDistributionWorkspace.activeMode = null;
+      if (!StorageManager.hydrateCore(official, { skipReleaseOptimization: true })) return false;
+      state.pendingDistributionProposal = null;
+      recomputeDerivedState({ skipReleaseOptimization: true });
+      const envelope = StorageManager.serialize();
+      if (!writeExamLocalCache(envelope, examCloudRevision)) {
+        examDistributionWorkspace.workspace = { mode: 'edit', createdAt:new Date().toISOString(),
+          updatedAt:new Date().toISOString(), baseRevision:examCloudRevision,
+          baseDistributionVersion:Number(official.distributionVersion || 0), payload:official };
+        StorageManager.hydrateCore(official, { skipReleaseOptimization: true });
+        showToast('تعذر حفظ إلغاء المسودة محلياً؛ لم يتغير الرسمي.', 'error');
+        return false;
+      }
+      lastDurableExamSnapshot = cloneExamSnapshot(envelope);
+      queueExamCloudSave(envelope);
+      const result = await flushExamCloudSave();
+      renderExamDistributionWorkspace();
+      if (typeof renderAll === 'function') renderAll();
+      if (result?.ok !== true) {
+        preserveExamLocalBackup({cacheVersion:1,baseRevision:examCloudRevision,
+          savedAt:new Date().toISOString(),payload:envelope});
+        showToast('أُلغيَت المسودة محلياً، لكن تعذر تأكيد الإلغاء سحابياً؛ النسخة الرسمية لم تتغير.', 'warning');
+        return false;
+      }
+      showToast('أُلغيت المسودة فقط. بقي التوزيع الرسمي كما هو.', 'success');
+      return true;
+    }
+
+    function withOfficialExamRead(callback) {
+      if (typeof callback !== 'function') return false;
+      if (!examDistributionWorkspace.activeMode || !examDistributionWorkspace.officialSnapshot ||
+          examDistributionWorkspace.officialReadDepth > 0) return callback();
+      const draft = StorageManager.serializeCore();
+      const pending = state.pendingDistributionProposal;
+      examDistributionWorkspace.officialReadDepth += 1;
+      try {
+        if (!StorageManager.hydrateCore(examDistributionWorkspace.officialSnapshot, { skipReleaseOptimization:true })) return false;
+        return callback();
+      } finally {
+        StorageManager.hydrateCore(draft, { skipReleaseOptimization:true });
+        state.pendingDistributionProposal = pending;
+        examDistributionWorkspace.officialReadDepth -= 1;
+        recomputeDerivedState({ skipReleaseOptimization:true });
+      }
+    }
+
+    async function commitExamDistributionWorkspace() {
+      if (!examDistributionWorkspace.activeMode || !examDistributionWorkspace.workspace ||
+          examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
+          EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict) {
+        return { ok:false, error:'لا توجد مساحة عمل صالحة للاعتماد.' };
+      }
+      if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
+      if (examCloudSaving || examCloudPendingPayload) {
+        const flushed = await flushExamCloudSave();
+        if (flushed?.ok !== true) return { ok:false, error:flushed?.error || 'لم يكتمل حفظ المسودة قبل الاعتماد.' };
+      }
+      const officialCandidate = StorageManager.serializeCore();
+      const workspaceEnvelope = StorageManager.serialize();
+      if (Number(examDistributionWorkspace.workspace.baseDistributionVersion) !==
+          Number(examDistributionWorkspace.officialSnapshot?.distributionVersion || 0)) {
+        return { ok:false, error:'تغيّر الإصدار الرسمي الذي بدأت منه المسودة. أعد تحميل النسخة الرسمية قبل الاعتماد.' };
+      }
+      const candidate = { schemaVersion:8, officialSnapshot:officialCandidate, workspace:null };
+      try {
+        const response = await examControlRequest('save_state', {
+          expected_revision:examCloudRevision, payload:candidate
+        });
+        examCloudRevision = Number(response.revision) || examCloudRevision + 1;
+      } catch (error) {
+        let readBack = null;
+        try { readBack = await examControlRequest('get_state'); } catch (_) {}
+        if (readBack?.payload && canonicalExamJson(readBack.payload) === canonicalExamJson(candidate)) {
+          examCloudRevision = Number(readBack.revision) || examCloudRevision + 1;
+        } else {
+          if (error?.status === 409) examCloudConflict = true;
+          examCloudLastError = error;
+          preserveExamLocalBackup({
+            cacheVersion:1, baseRevision:examCloudRevision, savedAt:new Date().toISOString(),
+            payload:workspaceEnvelope
+          });
+          writeExamLocalCache(workspaceEnvelope, examCloudRevision);
+          setExamCloudStatus(error?.status === 409 ? 'تعارض نسخة • المسودة محفوظة' : 'تعذر تأكيد الاعتماد • المسودة محفوظة','bad');
+          return {ok:false,error:error?.message || 'تعذر تأكيد الاعتماد السحابي.'};
+        }
+      }
+      examCloudPendingPayload = null;
+      examCloudLastError = null;
+      examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(officialCandidate);
+      examDistributionWorkspace.workspace = null;
+      examDistributionWorkspace.activeMode = null;
+      const envelope = StorageManager.serialize();
+      const localSaved = writeExamLocalCache(envelope, examCloudRevision);
+      lastDurableExamSnapshot = cloneExamSnapshot(envelope);
+      setExamCloudStatus(localSaved ? 'اعتماد رسمي محفوظ • ' + examCloudRevision :
+        'اعتماد رسمي محفوظ سحابياً؛ تعذر تحديث النسخة المحلية', localSaved ? 'good':'bad');
+      renderExamDistributionWorkspace();
+      if (typeof renderAll === 'function') renderAll();
+      return {ok:true,revision:examCloudRevision,localSaved};
+    }
+
+    function approveExamDistributionEdits() {
+      return approveExamDistributionEditsInternal();
+    }
+
+    window.ExamDistributionWorkspace = {
+      get activeMode() { return examDistributionWorkspace.activeMode; },
+      get hasDraft() { return !!examDistributionWorkspace.workspace; },
+      get draftMode() { return examDistributionWorkspace.workspace?.mode || null; },
+      begin: beginExamDistributionWorkspace,
+      resume: resumeExamDistributionWorkspace,
+      pause: pauseExamDistributionWorkspace,
+      discard: discardExamDistributionWorkspace,
+      approve: commitExamDistributionWorkspace,
+      withOfficialRead: withOfficialExamRead
+    };
+
     // A default anchor protects the first post-boot mutation if the cloud has no
     // prior snapshot; successful cloud hydration replaces it with the server state.
-    lastDurableExamSnapshot = JSON.parse(JSON.stringify(StorageManager.serialize()));
+    lastDurableExamSnapshot = cloneExamSnapshot(StorageManager.serialize());
 
     // =========================================================================
     // MODULE 5: Derived State
@@ -2574,6 +2957,11 @@
 
     async function runDistribution(silent = false) {
       if (!requireExamManageAccess()) return { ok: false, reason: 'no_manage_access' };
+      if (examDistributionWorkspace.activeMode !== 'new') {
+        const reason = 'التوزيع الآلي متاح في وضع «توزيع جديد» فقط. وضع التعديل مخصص لتغيير المقاعد الحالية دون إعادة تشغيل الخوارزمية.';
+        if (!silent) showToast(reason, 'warning');
+        return { ok:false, reason:'wrong_workspace_mode' };
+      }
       state.pendingDistributionProposal = null;
       const configurationIssues = getScheduleConfigurationIssues({ includeGrade12: false });
       if (configurationIssues.length) {
@@ -2764,6 +3152,11 @@
     async function approveExamDistributionProposal() {
       const currentRosterIds = new Set([...state.teachers.omani, ...state.teachers.expat].map(teacher => String(teacher.id || '')).filter(Boolean));
       if (!requireExamManageAccess()) return { ok: false, reason: 'no_manage_access' };
+      if (examDistributionWorkspace.activeMode !== 'new') {
+        const reason = 'اعتماد التوزيع الآلي يتطلب وضع «توزيع جديد». في وضع التعديل استخدم اعتماد التعديلات الموضعية.';
+        showToast(reason, 'warning');
+        return { ok:false, reason:'wrong_workspace_mode' };
+      }
       if (examCloudAccess?.isGeneralAdmin !== true || EXAM_COMMITTEES_VIEWER_MODE) {
         const reason = 'اعتماد التوزيع الآلي متاح لمدير النظام العام فقط.';
         showToast(reason, 'warning');
@@ -2928,7 +3321,7 @@
 
       if (typeof window.refreshExamDistributionManager === 'function') window.refreshExamDistributionManager();
       renderAll();
-      const saved = await flushExamCloudSave();
+      const saved = await commitExamDistributionWorkspace();
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
         const vacancies = validation.missingSecondSeats || [];
         if (vacancies.length) {
@@ -2940,10 +3333,106 @@
         return { ok: true, saved: true, hasVacancies: false };
       }
       const reason = examCloudConflict
-        ? 'اعتمد التوزيع محلياً، لكن ظهرت نسخة سحابية أحدث. لم تُستبدل بيانات الخادم؛ راجع حالة المزامنة.'
-        : saved?.error || 'اعتمد التوزيع محلياً ولم يصل تأكيد الحفظ السحابي. راجع حالة المزامنة قبل أي محاولة أخرى.';
+        ? 'لم يتغير التوزيع الرسمي بسبب تعارض النسخة السحابية. بقيت النتائج في المسودة المحفوظة للمراجعة.'
+        : saved?.error || 'لم يصل تأكيد الاعتماد؛ بقيت النتائج في مساحة العمل ولم يتغير التوزيع الرسمي.';
       showToast(reason, 'error');
       return { ok: false, saved: false, reason };
+    }
+
+    async function approveExamDistributionEditsInternal() {
+      if (!requireExamManageAccess()) return {ok:false,reason:'no_manage_access'};
+      if (examCloudAccess?.isGeneralAdmin !== true || examDistributionWorkspace.activeMode !== 'edit') {
+        const reason = 'اعتماد التعديلات متاح داخل وضع تعديل التوزيع المعتمد لمدير النظام العام فقط.';
+        showToast(reason, 'warning');
+        return {ok:false,reason};
+      }
+      if (state.distributionDirty === true) {
+        const reason = 'تغير الجدول أو دليل المعلمين أو القيود الأساسية. لا يمكن اعتماد تعديل موضعي على توزيع لم يعد مطابقاً لمدخلاته؛ ابدأ توزيعاً جديداً.';
+        showToast(reason, 'error');
+        return {ok:false,reason};
+      }
+      const active = getActiveCommittees();
+      const saved = Array.isArray(state.assignments) ? state.assignments : [];
+      const byUid = new Map(saved.map(item => [String(item.uid), item]));
+      const expected = new Set(active.map(item => String(item.uid)));
+      if (byUid.size !== expected.size || [...expected].some(uid => !byUid.has(uid))) {
+        const reason = 'قائمة اللجان في المسودة لا تطابق جدول الاختبارات. لم يتم اعتماد أي تعديل.';
+        showToast(reason, 'error');
+        return {ok:false,reason};
+      }
+      const committees = active.map(committee => {
+        const row = byUid.get(String(committee.uid));
+        return {...committee,...row,
+          inv1:row?.inv1 ? {...row.inv1}:null,
+          inv2:row?.inv2 ? {...row.inv2}:null};
+      });
+      const incomplete = committees.filter(item => {
+        const needed = getRequiredMonitorCount(item);
+        return !item.inv1 || (needed === 2 && !item.inv2) || (needed === 1 && !!item.inv2);
+      });
+      if (incomplete.length) {
+        const reason = 'لا يمكن الاعتماد قبل استكمال المقاعد ومطابقة عدد المراقبين: ' +
+          incomplete.slice(0,5).map(item => item.committeeLabel || item.uid).join('، ');
+        showToast(reason,'error');
+        return {ok:false,reason,incomplete};
+      }
+      const roster = [...(state.teachers?.omani || []),...(state.teachers?.expat || [])];
+      const ids = new Set(roster.map(item=>String(item.id || '')).filter(Boolean));
+      const unknown=[];
+      committees.forEach(item=>[item.inv1,item.inv2].filter(Boolean).forEach(person=>{
+        if(person.externalManual===true){
+          const id=String(person.id || '');
+          if(!/^external:[A-Za-z0-9:_-]{1,180}$/.test(id) ||
+              person.externalScope!=='committee-seat' ||
+              !String(person.name || '').trim() || String(person.name).length>160 || ids.has(id))
+            unknown.push(String(person.name || id || 'مراقب خارجي غير صالح'));
+        } else if(!ids.has(String(person.id || ''))) {
+          unknown.push(String(person.name || person.id || 'معلم غير موجود في الدليل'));
+        }
+      }));
+      if(unknown.length){
+        const reason=[...new Set(unknown)].slice(0,5).join('؛ ');
+        showToast(reason,'error');
+        return {ok:false,reason};
+      }
+      const release = ConstraintValidator.buildReleaseMap(active,
+        getCoreDistributionTeacherRoster(roster), {skipRecommendationOptimization:true});
+      if(!release.ok){
+        const reason='تعذر التحقق من قرارات التفريغ للتصحيح؛ لم يتم اعتماد التعديلات.';
+        showToast(reason,'error');
+        return {ok:false,reason};
+      }
+      const validation=ConstraintValidator.validateSchedule(committees,release.releaseMap);
+      if(!validation.ok){
+        const reason=(validation.violations || []).slice(0,6).join('؛ ') || 'فشل فحص تعارضات التشكيلة.';
+        showToast(reason,'error');
+        return {ok:false,reason,validation};
+      }
+      const previous={version:state.distributionVersion,at:state.lastDistributedAt,
+        dirty:state.distributionDirty,audit:Array.isArray(state.auditLog)?state.auditLog.slice():[]};
+      state.assignments=committees;
+      state.distributionDirty=false;
+      state.distributionVersion=Number(state.distributionVersion || 0)+1;
+      state.lastDistributedAt=SecurityUtils.nowStamp();
+      logAudit('اعتماد تعديلات التوزيع الحالي',
+        'اعتمد مدير النظام العام تعديلات موضعية على '+committees.length+
+        ' لجنة دون إعادة تشغيل خوارزمية التوزيع.');
+      recomputeDerivedState({skipReleaseOptimization:true});
+      if(!StorageManager.save()){
+        state.distributionVersion=previous.version;
+        state.lastDistributedAt=previous.at;
+        state.distributionDirty=previous.dirty;
+        state.auditLog=previous.audit;
+        recomputeDerivedState({skipReleaseOptimization:true});
+        return {ok:false,reason:'تعذر حفظ المسودة محلياً؛ لم يتغير التوزيع الرسمي.'};
+      }
+      const committed=await commitExamDistributionWorkspace();
+      if(!committed.ok){
+        showToast(committed.error || 'تعذر تأكيد الاعتماد؛ بقيت النسخة الرسمية دون تغيير.','error');
+        return {ok:false,reason:committed.error};
+      }
+      showToast('تم اعتماد التعديلات الموضعية بعد فحص اللجان والتعارضات دون تشغيل خوارزمية التوزيع.','success');
+      return {ok:true,revision:committed.revision};
     }
 
     // =========================================================================
@@ -5509,6 +5998,12 @@
     });
     document.getElementById('btn-exam-reset-schedule')?.addEventListener('click', () => executeExamControlReset('schedule'));
     document.getElementById('btn-exam-reset-observers')?.addEventListener('click', () => executeExamControlReset('observers'));
+    document.getElementById('exam-workspace-new')?.addEventListener('click', () => beginExamDistributionWorkspace('new'));
+    document.getElementById('exam-workspace-edit')?.addEventListener('click', () => beginExamDistributionWorkspace('edit'));
+    document.getElementById('exam-workspace-resume')?.addEventListener('click', () => resumeExamDistributionWorkspace());
+    document.getElementById('exam-workspace-pause')?.addEventListener('click', () => pauseExamDistributionWorkspace());
+    document.getElementById('exam-workspace-discard')?.addEventListener('click', () => discardExamDistributionWorkspace());
+    document.getElementById('exam-workspace-approve-edit')?.addEventListener('click', () => approveExamDistributionEditsInternal());
     bootExamCloud();
   </script>
 
