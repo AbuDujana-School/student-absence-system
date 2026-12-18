@@ -2154,9 +2154,18 @@
             return String(row.id || row.examId || '') === String(exam.id || exam.examId || '');
           })) period.records.push(exam);
           if (start !== null) period.startTimes.add(start);
-          [special.inv1, special.requiredMonitorCount === 2 ? special.inv2 : null].forEach(function (person) {
+          [
+            special.inv1 || (special.inv1Name || special.inv1ExternalName
+              ? {id:'special-name:' + val(special.inv1Name || special.inv1ExternalName).toLocaleLowerCase('ar'),
+                name:val(special.inv1Name || special.inv1ExternalName)} : null),
+            special.requiredMonitorCount === 2
+              ? (special.inv2 || (special.inv2Name || special.inv2ExternalName
+                ? {id:'special-name:' + val(special.inv2Name || special.inv2ExternalName).toLocaleLowerCase('ar'),
+                  name:val(special.inv2Name || special.inv2ExternalName)} : null))
+              : null
+          ].forEach(function (person) {
             var keyOfPerson = personKey(person);
-            if (!person || !keyOfPerson || period.seenNames.has(keyOfPerson)) return;
+            if (!person || !keyOfPerson || !val(person.name) || period.seenNames.has(keyOfPerson)) return;
             period.seenNames.add(keyOfPerson);
             period.names.push(val(person.name));
           });
@@ -2183,22 +2192,35 @@
             : period.startTimes.size > 1 ? 'أوقات بدء مختلفة في الجدول' : 'وقت البدء غير مسجل في الجدول';
       });
 
-      // Floor-monitor names are manually selected by date/period/subject in the
-      // dedicated manager. The requested WhatsApp format appends them after the
-      // first-period committee monitors without exposing their role label.
-      var activePeriodIds = new Set(dayRecords.map(function (record) { return getExamPeriodId(record); }));
+      // Floor monitors are appended to the same period in which they were
+      // assigned. They remain independent assignments and are shown as names only.
       var floorNames = [], seenFloor = new Set();
+      periods.forEach(function (period) { period.floorNames = []; });
       floorSource.filter(function (item) {
-        return item && dateKey(item.date) === date && activePeriodIds.has(val(item.periodId));
+        return item && dateKey(item.date) === date;
       }).forEach(function (item) {
+        var periodId = val(item.periodId);
+        var targetPeriod = periods.find(function (period) {
+          return period.records.some(function (record) {
+            var recordPeriodId = getExamPeriodId(record);
+            return recordPeriodId === periodId || whatsappPeriodNumber(record) === Number(periodId);
+          });
+        });
+        if (!targetPeriod) return;
         var person = item.displayName
           ? {id:'manual-floor:' + val(item.displayName).toLocaleLowerCase('ar'),name:val(item.displayName)}
           : maps.byId.get(val(item.teacherId));
         if (!person || !val(person.name)) return;
         var key = personKey(person);
-        if (seenFloor.has(key)) return;
-        seenFloor.add(key);
+        var periodPersonKey = key + '|' + String(targetPeriod.id || targetPeriod.number || periodId);
+        if (!key || seenFloor.has(periodPersonKey)) return;
+        seenFloor.add(periodPersonKey);
         floorNames.push(val(person.name));
+        if (!targetPeriod.seenNames.has(key)) {
+          targetPeriod.seenNames.add(key);
+          targetPeriod.names.push(val(person.name));
+        }
+        targetPeriod.floorNames.push(val(person.name));
       });
       // Only explicitly selected reserve teachers are included. Suggested candidates
       // (additionalTeachers) are deliberately excluded from public messages.
@@ -2222,22 +2244,17 @@
           if (!key || seenReserve.has(key) || period.seenNames.has(key)) return;
           seenReserve.add(key);
           period.reserveNames.push(val(person.name));
+          period.seenNames.add(key);
+          period.names.push(val(person.name));
         });
       });
-      var firstPeriod = periods.find(function (period) { return period.number === 1; });
-      if (firstPeriod) {
-        var firstKeys = new Set(firstPeriod.names.map(function (name) { return name.normalize('NFKC').toLocaleLowerCase('ar'); }));
-        floorNames.forEach(function (name) {
-          var key = name.normalize('NFKC').toLocaleLowerCase('ar');
-          if (!firstKeys.has(key)) { firstPeriod.names.push(name); firstKeys.add(key); }
-        });
-        firstPeriod.floorNames = floorNames.slice();
-      }
+      // Keep the complete floor-monitor list available to the UI, while each
+      // name is rendered under its actual period in the daily WhatsApp message.
       return {
         date:date, day:dayName(date,(dayRecords[0] && dayRecords[0].day) ||
           (specialDayRows[0] && specialDayRows[0].day)),
         periods:periods, floorNames:floorNames,
-        hasFirstPeriod:!!firstPeriod,
+        hasFirstPeriod:periods.some(function (period) { return period.number === 1; }),
         missingSeats:periods.reduce(function (all,period) { return all.concat(period.missingSeats); },[])
       };
     });
@@ -2250,17 +2267,32 @@
       return period.number === 1 || period.number === 2;
     });
     if (!visiblePeriods.length) return '';
-    var lines = ['*مراقبو يوم غد*', '*' + model.day + ' ' + displayDate(model.date) + '*'];
+    var dateParts = model.date.split('/');
+    var formattedDate = dateParts.length === 3
+      ? dateParts[2] + ' / ' + dateParts[1] + ' / ' + dateParts[0]
+      : displayDate(model.date);
+    var lines = [
+      '*📋 كشف مراقبي الاختبارات ليوم غد*',
+      '━━━━━━━━━━━━━━',
+      '> 📅 *اليوم:* `' + model.day + '`',
+      '',
+      '> 🗓 *التاريخ:* `' + formattedDate + '`',
+      '━━━━━━━━━━━━━━'
+    ];
     visiblePeriods.forEach(function (period, index) {
-      if (index) lines.push('────────────────────');
-      lines.push('*مراقبو ' + period.label + '*');
-      lines.push('*(يبدأ الاختبار الساعة ' + period.startLabel + ')*');
-      lines.push(period.names.length ? period.names.join('\n') :
-        'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
-      if (period.reserveNames && period.reserveNames.length) {
-        lines.push('الاحتياط: ' + period.reserveNames.join('\n'));
-      }
+      if (index) lines.push('──────────────');
+      lines.push('');
+      lines.push('*' + (index + 1) + '️⃣ مراقبو ' + period.label + '*');
+      lines.push('> _⏰ يبدأ الاختبار الساعة:_ *' + period.startLabel + '*');
+      lines.push('');
+      lines.push(period.names.length
+        ? period.names.map(function (name, nameIndex) { return (nameIndex + 1) + '. ' + name; }).join('\n')
+        : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
+
     });
+    lines.push('');
+    lines.push('*والله ولي التوفيق*');
+    lines.push('━━━━━━━━━━━━━');
     return lines.join('\n');
   }
 
@@ -3027,7 +3059,8 @@
   }
   root.ExamOfficialPrintCenter = {
     timetableModel:timetableModel, timetableHtml:timetableHtml, releaseModel:releaseModel, releaseHtml:releaseHtml,
-    whatsappDailyModel:whatsappDailyModel, whatsappDailyMessage:whatsappDailyMessage, matrixModel:matrixModel,
+    whatsappDailyModel:whatsappDailyModel, whatsappDailyMessage:whatsappDailyMessage,
+    whatsappPeriodNumber:whatsappPeriodNumber, matrixModel:matrixModel,
     matrixHtml:matrixHtml, signatureModel:signatureModel, signatureHtml:signatureHtml, comprehensiveReportHtml:comprehensiveReportHtml,
     hoursModel:hoursModel, hoursHtml:hoursHtml, summaryModel:summaryModel, summaryHtml:summaryHtml,
     printOfficial:printOfficial, previewOfficial:previewOfficial, refreshDateOptions:refreshDateOptions,

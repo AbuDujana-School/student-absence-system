@@ -844,6 +844,17 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hours = ExamOfficialPrintCenter.hoursHtml();
     const whatsappDays = ExamOfficialPrintCenter.whatsappDailyModel();
     const whatsappMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    const originalSpecialCommittee = JSON.parse(JSON.stringify(state.specialCommittee || {}));
+    state.specialCommittee = { enabled:true, monitorCount:1, stageIds:["grade9"], assignments:[] };
+    const specialSeed = ExamSpecialCommittee.getPrintRecords()[0];
+    let whatsappSpecialCommitteeMessage = "";
+    if (specialSeed) {
+      state.specialCommittee.assignments = [{
+        uid:specialSeed.uid, inv1ExternalName:"مراقب اللجنة الخاصة"
+      }];
+      whatsappSpecialCommitteeMessage = ExamOfficialPrintCenter.whatsappDailyMessage(specialSeed.date);
+    }
+    state.specialCommittee = originalSpecialCommittee;
     // Regression: when period IDs are blank, the official start time alone
     // must still classify 08:00 as period 1 and 10:30 as period 2.
     const savedExamPeriodFields = state.examSchedule.map(item => ({
@@ -873,7 +884,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         item.endMin = 720;
       }
     });
-    const whatsappInferredPeriodsMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    const whatsappInfersFirstFromClock = ExamOfficialPrintCenter.whatsappPeriodNumber({periodId:"",start:"08:00",startMin:480}) === 1;
+    const whatsappInfersSecondFrom1030 = ExamOfficialPrintCenter.whatsappPeriodNumber({periodId:"",start:"10:30",startMin:630}) === 2;
     savedExamPeriodFields.forEach(original => {
       const item = state.examSchedule.find(row => row.id === original.id);
       if (item) Object.assign(item, original);
@@ -953,16 +965,23 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     return {
       whatsappDates: whatsappDays.map(item => item.date),
       whatsappMessage,
+      whatsappSpecialCommitteeMessage,
+      whatsappSpecialCommitteeNameIncluded:whatsappSpecialCommitteeMessage.includes("مراقب اللجنة الخاصة"),
+      whatsappSpecialCommitteeHasNoRoleLabel:!whatsappSpecialCommitteeMessage.includes("اللجنة الخاصة:"),
       whatsappWithReserve,
-      whatsappReserveSelectedIncluded: whatsappWithReserve.includes("الاحتياط: معلم احتياط فعلي"),
+      whatsappReserveSelectedIncluded: whatsappWithReserve.includes("معلم احتياط فعلي") &&
+        !whatsappWithReserve.includes("الاحتياط:"),
       whatsappReserveSuggestionExcluded: !whatsappWithReserve.includes("مرشح احتياط غير معتمد"),
       whatsappFirstPeriodOrder: whatsappMessage.indexOf("الفترة الأولى") < whatsappMessage.indexOf("الفترة الثانية"),
       whatsappUsesOfficialFirstTime: whatsappMessage.includes("8:00"),
       whatsappUsesOfficialSecondTime: whatsappMessage.includes("11:00"),
-      whatsappInfersFirstFromClock: whatsappInferredPeriodsMessage.includes("*مراقبو الفترة الأولى*") && whatsappInferredPeriodsMessage.includes("*(يبدأ الاختبار الساعة 8:00)*"),
-      whatsappInfersSecondFrom1030: whatsappInferredPeriodsMessage.includes("*مراقبو الفترة الثانية*") && whatsappInferredPeriodsMessage.includes("*(يبدأ الاختبار الساعة 10:30)*"),
+      whatsappInfersFirstFromClock,
+      whatsappInfersSecondFrom1030,
       whatsappIncludesFloorMonitorAtEnd: whatsappMessage.indexOf("معلم مراقب دور فعلي") > whatsappMessage.indexOf("معلم اختبار ثانٍ"),
-      whatsappNamesAreUnnumbered: !/^\\s*\\d+[.)]/m.test(whatsappMessage),
+      whatsappNamesAreNumbered: /^\s*1\. /m.test(whatsappMessage.split("مراقبو الفترة الأولى")[1] || ""),
+      whatsappUsesReferenceHeader: whatsappMessage.includes("*📋 كشف مراقبي الاختبارات ليوم غد*") &&
+        whatsappMessage.includes("> 📅 *اليوم:*") && whatsappMessage.includes("> 🗓 *التاريخ:*") &&
+        whatsappMessage.includes("*والله ولي التوفيق*"),
       subjects: timetableModel.map(row => row.subject),
       uniformMathSubjects,
       groupedElectivesArePrecise,
@@ -1149,7 +1168,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.whatsappInfersFirstFromClock).toBe(true);
   expect(result.whatsappInfersSecondFrom1030).toBe(true);
   expect(result.whatsappIncludesFloorMonitorAtEnd).toBe(true);
-  expect(result.whatsappNamesAreUnnumbered).toBe(true);
+  expect(result.whatsappNamesAreNumbered).toBe(true);
+  expect(result.whatsappUsesReferenceHeader).toBe(true);
+  expect(result.whatsappSpecialCommitteeNameIncluded).toBe(true);
+  expect(result.whatsappSpecialCommitteeHasNoRoleLabel).toBe(true);
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
   expect(result.uniformMathSubjects.length).toBeGreaterThan(0);

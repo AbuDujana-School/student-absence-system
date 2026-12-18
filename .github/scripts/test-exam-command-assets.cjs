@@ -1249,15 +1249,20 @@ assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = ne
   'Official matrix and signature reports must use only selected reserve teachers while keeping floor-monitor records separate');
 
 assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2026/12/30'])") &&
-  officialPrintCenter.includes("'*مراقبو يوم غد*'") &&
-  officialPrintCenter.includes("'*' + model.day + ' ' + displayDate(model.date) + '*'") &&
-  officialPrintCenter.includes("period.names.join('\\n')") &&
-  officialPrintCenter.includes("lines.push('────────────────────')") &&
+  officialPrintCenter.includes("'*📋 كشف مراقبي الاختبارات ليوم غد*'") &&
+  officialPrintCenter.includes("'> 📅 *اليوم:* `' + model.day + '`'") &&
+  officialPrintCenter.includes("'> 🗓 *التاريخ:* `' + formattedDate + '`'") &&
+  officialPrintCenter.includes("nameIndex + 1) + '. ' + name") &&
+  officialPrintCenter.includes("period.floorNames") &&
+  officialPrintCenter.includes("period.records.some") &&
+  officialPrintCenter.includes("special.inv1Name") &&
+  officialPrintCenter.includes("special.inv1ExternalName") &&
+  !officialPrintCenter.includes("lines.push('الاحتياط:") &&
   !officialPrintCenter.includes('official-whatsapp-message') &&
   officialPrintCenter.includes('data-wa-copy') &&
   officialPrintCenter.includes('نسخ الرسالة') &&
   officialPrintCenter.includes('فتح واتساب'),
-  'Daily WhatsApp must retain date selection, copy and share actions without an embedded message textarea');
+  'Daily WhatsApp must use the approved numbered format, include floor monitors by period, and retain copy/share actions without an embedded message textarea');
 
 
 const printDate1 = '2026/12/20';
