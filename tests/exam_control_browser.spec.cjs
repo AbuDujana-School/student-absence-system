@@ -13682,9 +13682,13 @@ test("interactive editor restores the previous committee locks when a late valid
     };
   });
 
-  await editor.locator('[data-editor-pick-seat="duty-day-one_c1|inv1"]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]').click();
-  await expect(page.locator("#toast-container")).toContainText("اختبار تعارض متأخر");
+  const sourceSeatButton = editor.locator('[data-editor-pick-seat="duty-day-one_c1|inv1"]');
+  const targetSeat = editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]');
+  await sourceSeatButton.click();
+  await expect(targetSeat).toHaveClass(/drop-ready/);
+  await expect(page.locator("#toast-container")).toContainText("تم تحديد", { timeout: 3000 });
+  await targetSeat.click();
+  await expect(page.locator("#toast-container")).toContainText("اختبار تعارض متأخر", { timeout: 5000 });
   const afterRejectedMove = await page.evaluate(() => ({
     locks: JSON.stringify(state.lockedCommittees),
     source: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
