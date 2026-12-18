@@ -575,13 +575,15 @@ async function bootExamCloud() {
       }
     }
 
-    // Upgrade a legacy cloud snapshot in place only after it has been fully
-    // hydrated and assignments have been reconstructed by their unchanged UIDs.
+    // Upgrade only legacy v5/v6 core formats immediately. A valid v7 official
+    // snapshot is not rewritten merely on page-open: its v8 envelope is created
+    // when a workspace starts or the administrator makes the first real edit.
+    // This avoids a delayed empty-envelope save racing with a newly opened draft.
     if (examCloudAccess.canManage === true && examCloudAccess.isGeneralAdmin === true &&
-        cloud.payload && Number(cloud.payload.schemaVersion) < 8 && !examCloudPendingPayload) {
+        cloud.payload && Number(cloud.payload.schemaVersion) < 7 && !examCloudPendingPayload) {
       examCloudPendingPayload = StorageManager.serialize();
       writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
-      showToast('تم تجهيز غلاف النسخة الرسمية ومساحة المسودة المنفصلة مع الحفاظ على التكليفات السابقة.', 'info');
+      showToast('تم تجهيز ترقية النسخة القديمة إلى بنية الكنترول الحالية مع الحفاظ على التكليفات السابقة.', 'info');
     }
 
     document.getElementById('chk-grading-release').checked = state.enableGradingRelease;

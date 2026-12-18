@@ -8846,7 +8846,8 @@ test("browser schema v8 envelopes and strict schema v7 core match the Edge Funct
   expect(examPage).toContain("Number(payload.schemaVersion) === 8");
   expect(examPage).toContain("Number(payload.officialSnapshot.schemaVersion) !== 7");
   expect(cloudModule).toContain("[5, 6, 7, 8].includes(parsed.payload?.schemaVersion)");
-  expect(cloudModule).toContain("Number(cloud.payload.schemaVersion) < 8");
+  expect(cloudModule).toContain("Number(cloud.payload.schemaVersion) < 7");
+  expect(cloudModule).toContain("A valid v7 official");
   expect(edgeFunction).toContain('from "./payload-validation.ts"');
   expect(payloadValidator).toContain("value.schemaVersion === 7");
   expect(payloadValidator).toContain("value.schemaVersion !== 8");

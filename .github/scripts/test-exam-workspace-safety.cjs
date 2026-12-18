@@ -8,7 +8,7 @@ const discardStart = html.indexOf('async function discardExamDistributionWorkspa
 const discardEnd = html.indexOf('\n    function withOfficialExamRead(', discardStart);
 assert.ok(discardStart >= 0 && discardEnd > discardStart, 'Discard function must be available.');
 const discardSource = html.slice(discardStart, discardEnd);
-const beginStart = html.indexOf('function beginExamDistributionWorkspace(mode)');
+const beginStart = html.indexOf('async function beginExamDistributionWorkspace(mode)');
 const beginEnd = html.indexOf('\n    function resumeExamDistributionWorkspace()', beginStart);
 assert.ok(beginStart >= 0 && beginEnd > beginStart, 'Workspace initializer must be available.');
 const beginSource = html.slice(beginStart, beginEnd);
@@ -16,6 +16,10 @@ assert.match(beginSource, /draft\.assignments\s*=\s*\(official\.assignments\s*\|
   'Fresh distribution must reset ordinary committee allocations.');
 assert.doesNotMatch(beginSource, /draft\.specialCommittee\s*=/,
   'Fresh distribution must preserve independent special-committee inputs.');
+assert.match(beginSource, /await flushExamCloudSave\(\)/,
+  'Pending recovery/migration writes must finish before a workspace is opened.');
+assert.ok(beginSource.indexOf('await flushExamCloudSave()') < beginSource.indexOf('const official ='),
+  'The official snapshot and base revision must be captured only after pending writes finish.');
 function clone(value) { return value == null ? value : JSON.parse(JSON.stringify(value)); }
 async function verifyDiscardFailureRestores(mode) {
   const official = { schemaVersion: 7, marker: 'official-snapshot', distributionVersion: 4,
