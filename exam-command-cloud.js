@@ -142,7 +142,7 @@ function setExamCloudStatus(label, tone = 'neutral') {
   el.style.cssText = `min-width:120px;text-align:center;border:1px solid;padding:.5rem .75rem;border-radius:.75rem;font-size:10px;font-weight:900;${styles[tone] || styles.neutral}`;
   // A revision conflict immediately locks visible editors while keeping their
   // read-only projections available for diagnosis and recovery.
-  try { window.refreshExamControlWorkspaceLocks?.(); } catch (error) {
+  try { if (typeof window !== 'undefined') window.refreshExamControlWorkspaceLocks?.(); } catch (error) {
     console.warn('Exam Control editor lock refresh failed.', error);
   }
 }
