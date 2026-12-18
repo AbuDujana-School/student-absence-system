@@ -2194,8 +2194,7 @@
         var targetPeriod = periods.find(function (period) {
           return period.records.some(function (record) {
             var recordPeriodId = getExamPeriodId(record);
-            return recordPeriodId === periodId ||
-              (!recordPeriodId && whatsappPeriodNumber(record) === Number(periodId));
+            return recordPeriodId === periodId || whatsappPeriodNumber(record) === Number(periodId);
           });
         });
         if (!targetPeriod) return;
@@ -2204,8 +2203,9 @@
           : maps.byId.get(val(item.teacherId));
         if (!person || !val(person.name)) return;
         var key = personKey(person);
-        if (!key || seenFloor.has(key)) return;
-        seenFloor.add(key);
+        var periodPersonKey = key + '|' + String(targetPeriod.id || targetPeriod.number || periodId);
+        if (!key || seenFloor.has(periodPersonKey)) return;
+        seenFloor.add(periodPersonKey);
         floorNames.push(val(person.name));
         if (!targetPeriod.seenNames.has(key)) {
           targetPeriod.seenNames.add(key);
