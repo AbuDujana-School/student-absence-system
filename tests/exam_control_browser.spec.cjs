@@ -1067,6 +1067,92 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       }
       printDocuments[kind] = html;
     });
+    // Exercise the real signature renderer with 15 committees in one period.
+    // The synthetic state is isolated and restored before any other print checks.
+    let signaturePaginationAudit = null;
+    let signaturePaginationDocument = "";
+    const paginationSnapshot = {
+      stages: state.examStages, schedule: state.examSchedule, assignments: state.assignments,
+      floor: state.floorMonitorAssignments, omani: state.teachers.omani, standby: state.standbyPlan,
+      standbyManual: state.standbyManualByPeriod, floorLabels: state.floorMonitorSubjectLabels,
+      special: state.specialCommittee, getCommittees: getActiveCommittees, cloudRevision: examCloudRevision
+    };
+    const paginationRecords = Array.from({ length: 15 }, (_, index) => ({
+      uid: "signature-pagination-exam_c" + (index + 1),
+      id: "signature-pagination-exam", examId: "signature-pagination-exam",
+      stageId: "grade9", grade: "تاسع", date: "2026/12/20", day: "الأحد",
+      committeeNum: index + 1, subject: "اللغة العربية", subjKeys: ["اللغة العربية"],
+      periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600
+    }));
+    try {
+      state.examStages = [{
+        id: "grade9", label: "تاسع", sections: 15,
+        committeeNumbers: Array.from({ length: 15 }, (_, index) => index + 1),
+        sortOrder: 9, tone: "grade9"
+      }];
+      state.examSchedule = [{
+        id: "signature-pagination-exam", stageId: "grade9", grade: "تاسع",
+        date: "2026/12/20", day: "الأحد", subject: "اللغة العربية",
+        periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600
+      }];
+      state.assignments = [];
+      state.floorMonitorAssignments = [{
+        date: "2026/12/20", periodId: "1", displayName: "مراقب دور اختبار التقسيم",
+        manualOnly: true, subjectKey: "اللغة العربية"
+      }];
+      state.teachers.omani = paginationSnapshot.omani.concat([{
+        id: "signature-pagination-reserve", name: "معلم احتياط اختبار التقسيم", nat: "عماني"
+      }]);
+      state.standbyPlan = {
+        byPeriod: {
+          "2026/12/20|1": {
+            teachers: [{ id: "signature-pagination-reserve", name: "معلم احتياط اختبار التقسيم" }]
+          }
+        }
+      };
+      state.standbyManualByPeriod = {};
+      state.floorMonitorSubjectLabels = {};
+      state.specialCommittee = { enabled: false, assignments: [], stageIds: [] };
+      getActiveCommittees = () => paginationRecords;
+      examCloudRevision = 1;
+      const paginationHtml = ExamOfficialPrintCenter.signatureHtml("2026/12/20");
+      const paginationDom = document.createElement("div");
+      paginationDom.innerHTML = paginationHtml;
+      const paginationPages = [...paginationDom.querySelectorAll(".os-page")];
+      const paginationCounts = paginationPages.map(section =>
+        section.querySelectorAll(".sig-committee-row").length
+      );
+      const paginationCommitteeCodes = [...paginationDom.querySelectorAll(".sig-grade-pair")]
+        .map(node => node.textContent.trim());
+      const finalPageText = paginationPages.at(-1)?.textContent || "";
+      const sourceDoc = new DOMParser().parseFromString(printDocuments.signature, "text/html");
+      const printRoot = sourceDoc.getElementById("official-exam-print-root");
+      if (!printRoot) throw new Error("The signature print stylesheet root was not found for the 14-row pagination test");
+      printRoot.innerHTML = paginationHtml;
+      signaturePaginationDocument = "<!doctype html>" + sourceDoc.documentElement.outerHTML;
+      signaturePaginationAudit = {
+        pageCounts: paginationCounts,
+        committeeCodes: paginationCommitteeCodes,
+        allCommitteesExactlyOnce: paginationCommitteeCodes.length === 15 &&
+          paginationCommitteeCodes.every((value, index) => value === "9/" + (index + 1)),
+        floorMonitorOnFinalPage: finalPageText.includes("مراقبو الدور") &&
+          finalPageText.includes("مراقب دور اختبار التقسيم"),
+        reserveOnFinalPage: finalPageText.includes("معلمو الاحتياط المختارون") &&
+          finalPageText.includes("معلم احتياط اختبار التقسيم")
+      };
+    } finally {
+      state.examStages = paginationSnapshot.stages;
+      state.examSchedule = paginationSnapshot.schedule;
+      state.assignments = paginationSnapshot.assignments;
+      state.floorMonitorAssignments = paginationSnapshot.floor;
+      state.teachers.omani = paginationSnapshot.omani;
+      state.standbyPlan = paginationSnapshot.standby;
+      state.standbyManualByPeriod = paginationSnapshot.standbyManual;
+      state.floorMonitorSubjectLabels = paginationSnapshot.floorLabels;
+      state.specialCommittee = paginationSnapshot.special;
+      getActiveCommittees = paginationSnapshot.getCommittees;
+      examCloudRevision = paginationSnapshot.cloudRevision;
+    }
     console.log("[official-print-summary-audit]", JSON.stringify(summaryModel.map(row => ({ date: row.date, stageId: row.stageId, subject: row.subject, committeeCount: row.committeeCount, committees: row.committees }))));
     const grade11Exam = state.examSchedule.find(item => item.id === "official-g11-math");
     state.g11ClassSettings["official-g11-math"]._mode = "all";
@@ -1138,12 +1224,37 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         signature.indexOf("<th>الصف</th>") < signature.indexOf("<th>المادة</th>") &&
         signature.indexOf("<th>المادة</th>") < signature.indexOf("<th>أسماء المراقبين</th>") &&
         signature.indexOf("<th>أسماء المراقبين</th>") < signature.indexOf("<th>التوقيع</th>"),
-      signatureGradeVisualOrder: signature.includes('<span class="sig-grade-pair" dir="ltr">9/1</span>') && printDocuments.signature.includes(".sig-grade-pair{display:inline-block;direction:ltr;unicode-bidi:isolate;"),
+      signatureGradeVisualOrder: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        const grade = doc.querySelector(".sig-grade-pair");
+        return !!grade && grade.tagName === "BDI" && grade.getAttribute("dir") === "ltr" &&
+          grade.textContent.trim() === "9/1" &&
+          /unicode-bidi:bidi-override/.test(grade.getAttribute("style") || "") &&
+          printDocuments.signature.includes(".sig-grade-pair{display:inline-block;direction:ltr!important;unicode-bidi:bidi-override!important;");
+      })(),
       specialCommitteeMergedColumns: specialSignatureHtml.includes('<td class="sig-special-label" colspan="3">اللجنة الخاصة</td>') &&
         specialSignatureHtml.includes("مراقب اللجنة الخاصة الأول") && specialSignatureHtml.includes("مراقب اللجنة الخاصة الثاني"),
       signatureHasGrade12Separate: grade12SignatureHtml.includes("لجنة رقم 31") && grade12SignatureHtml.includes("معلم ثاني عشر حصري") && !grade12SignatureHtml.includes("معلم اختبار أول"),
       grade12HasNoSheetWithoutExam: grade12NoExamSignatureHtml === "",
-      signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري للبنين") && signature.includes('<span class="sig-school-range" dir="ltr">(9-12)</span>') && printDocuments.signature.includes(".sig-school-range{display:inline-block;direction:ltr;unicode-bidi:isolate;") && signature.includes("sig-school-name"),
+      signatureHasSchool: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        const header = doc.querySelector(".os-page .header-right");
+        const school = doc.querySelector(".sig-school-name");
+        const range = doc.querySelector(".sig-school-range");
+        const lines = [...(header?.children || [])]
+          .filter(element => element.tagName === "SPAN")
+          .map(element => element.textContent.trim()).filter(Boolean);
+        return lines[0] === "سلطنة عُمان" && lines[1] === "وزارة التعليم" &&
+          lines[2]?.startsWith("مدرسة أبو دجانة الأنصاري للبنين") &&
+          !!school && !!range && range.tagName === "BDI" &&
+          range.textContent.trim() === "(9-12)" && range.getAttribute("dir") === "ltr" &&
+          /unicode-bidi:bidi-override/.test(range.getAttribute("style") || "") &&
+          printDocuments.signature.includes(".os-page .header-right{width:38%;flex:0 0 38%;display:flex!important;flex-direction:column!important;") &&
+          printDocuments.signature.includes(".os-page .header-right>.sig-header-line{display:block!important;width:100%;") &&
+          printDocuments.signature.includes(".sig-school-name{display:block!important;width:100%;");
+      })(),
       signatureIsSingleDailySheet: (signature.match(/<section class="os-page">/g) || []).length >= 2 &&
         signature.includes("الفترة الأولى") && signature.includes("الفترة الثانية") &&
         signature.includes("لجنة رقم 1") && signature.includes("لجنة رقم 15"),
@@ -1245,6 +1356,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         !releaseHtml.includes("<td>" + releaseInvalid.subject + "</td>") &&
         !releaseHtml.includes("تاريخ التفريغ المحدد غير صالح") &&
         (releaseHtml.match(/<tr>/g) || []).length === 2,
+      signaturePaginationAudit,
+      signaturePaginationDocument,
       printDocuments
     };
   });
@@ -1339,6 +1452,31 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     expect(fs.statSync(imagePath).size).toBeGreaterThan(1000);
     await renderPage.close();
   }
+  expect(result.signaturePaginationAudit).toEqual({
+    pageCounts: [14, 1],
+    committeeCodes: Array.from({ length: 15 }, (_, index) => "9/" + (index + 1)),
+    allCommitteesExactlyOnce: true,
+    floorMonitorOnFinalPage: true,
+    reserveOnFinalPage: true
+  });
+  // Print the synthetic 15-committee day through Chromium's A4 pipeline.
+  const paginationPage = await page.context().newPage();
+  await paginationPage.setContent(result.signaturePaginationDocument, { waitUntil: "load" });
+  await paginationPage.locator("#official-exam-print-root .os-page").first().waitFor();
+  await paginationPage.emulateMedia({ media: "print" });
+  const paginationPdfPath = path.join(printOutput, "official-print-signature-14-pagination.pdf");
+  await paginationPage.pdf({
+    path: paginationPdfPath, format: "A4", landscape: false,
+    printBackground: true, preferCSSPageSize: true
+  });
+  const paginationPdfBytes = fs.readFileSync(paginationPdfPath);
+  const paginationPdfPages = [...paginationPdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
+  expect(paginationPdfPages, "15 committees should fit in two intended A4 pages at 14 rows on page one").toBe(2);
+  await paginationPage.screenshot({
+    path: path.join(printOutput, "official-print-signature-14-pagination.png"),
+    fullPage: true, animations: "disabled"
+  });
+  await paginationPage.close();
   expect(Object.keys(result.printDocuments).sort()).toEqual(["comprehensive", "hours", "matrix", "release", "signature", "summary", "timetable"]);
 
   expect(result.whatsappDates).toEqual(["2026/12/20", "2026/12/27", "2026/12/29"]);

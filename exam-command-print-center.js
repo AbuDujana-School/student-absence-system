@@ -1157,7 +1157,11 @@
     var match = code.match(/^(\d+)\/(\d+)$/);
     if (!match) return '<span class="sig-grade-value" dir="rtl">' + esc(code || '—') + '</span>';
     // Keep the stored grade/section order (for example 9/1) and isolate it as LTR text.
-    return '<span class="sig-grade-pair" dir="ltr">' + esc(match[1] + '/' + match[2]) + '</span>';
+    // Match the explicit LTR override used by examClassCodeMarkup. dir alone
+    // is not sufficient for slash-separated digits embedded in Arabic table cells.
+    return '<bdi class="sig-grade-pair" dir="ltr" lang="en" style="direction:ltr;unicode-bidi:bidi-override">' +
+      '<span dir="ltr">' + esc(match[1]) + '</span><span dir="ltr">/</span><span dir="ltr">' +
+      esc(match[2]) + '</span></bdi>';
   }
   function signaturePeriods(date,scope) {
     var groups = new Map();
@@ -1179,12 +1183,11 @@
   }
   function signaturePages(date,scope,title,periodId,periodHeading) {
     var model = signatureModel(date,scope,periodId), pages = [];
-    // Reserve physical page space for the daily floor-monitor list, special
-    // committee rows, optional reserve list and the two approval signatures.
-    // Twenty-one committees remain the maximum target, not a forced overflow.
-    // Eleven committees per sheet keeps signature areas comfortable.
-    // Twenty-one/twenty-two committees therefore span two physical pages.
-    var rowsPerPage = 11;
+    // Fourteen 15mm committee rows use the portrait A4 page more effectively
+    // while leaving the final page room for floor monitors, special duties and reserve.
+    // The daily schedule currently tops out at 21 committees: 14 + 7 keeps the
+    // supplemental sections with the final page and avoids cramped signatures.
+    var rowsPerPage = 14;
     for (var i=0;i<model.rows.length;i+=rowsPerPage) {
       pages.push(model.rows.slice(i,i+rowsPerPage));
     }
@@ -1207,7 +1210,7 @@
         var secondName = x.requiredMonitorCount === 1 || !val(x.inv2Name) || val(x.inv2Name) === 'غير مطلوب'
           ? '—' : val(x.inv2Name);
         var names = [val(x.inv1Name) || '—', secondName];
-        var zebra = ((page * 21 + index) % 2) ? 'sig-row-even' : 'sig-row-odd';
+        var zebra = ((page * rowsPerPage + index) % 2) ? 'sig-row-even' : 'sig-row-odd';
         return '<tr class="sig-committee-row ' + zebra + '">' +
           '<td class="sig-committee">لجنة رقم ' + esc(x.committeeNum) + '</td>' +
           '<td class="sig-grade">' + signatureGradeHtml(x) + '</td>' +
@@ -1241,7 +1244,10 @@
           '</tbody></table></section>'
         : '';
       return '<section class="os-page"><header class="official-header">' +
-        '<div class="header-right" dir="rtl">سلطنة عُمان<br>وزارة التعليم<br><span class="sig-school-name">مدرسة أبو دجانة الأنصاري للبنين <span class="sig-school-range" dir="ltr">(9-12)</span></span></div>' +
+        '<div class="header-right" dir="rtl"><span class="sig-header-line">سلطنة عُمان</span>' +
+        '<span class="sig-header-line">وزارة التعليم</span>' +
+        '<span class="sig-school-name">مدرسة أبو دجانة الأنصاري للبنين ' +
+        '<bdi class="sig-school-range" dir="ltr" lang="en" style="direction:ltr;unicode-bidi:bidi-override">(9-12)</bdi></span></div>' +
         '<div class="header-center"><h1>' + esc(title || 'كشف التوقيع على المراقبة') + '</h1>' +
         (periodHeading ? '<div class="sig-period-heading">' + esc(periodHeading) + '</div>' : '') +
         '</div><div class="header-left" dir="rtl">' + esc(termLabel()) +
@@ -1851,8 +1857,10 @@
       '#'+ROOT_ID+' .os-page .os-table .sig-signatures{width:32%;padding:0;}',
       '#'+ROOT_ID+' .os-page .os-table tbody tr{height:auto;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .os-page .official-header{display:flex;direction:rtl;align-items:center;gap:1mm;padding:1.5mm 2mm;margin-bottom:2mm;}',
-      '#'+ROOT_ID+' .os-page .header-right{width:34%;flex:0 0 34%;font-size:8.5pt;line-height:1.35;text-align:right;}',
-      '#'+ROOT_ID+' .os-page .header-center{width:36%;flex:0 0 36%;min-width:0;padding:0 1mm;text-align:center;}',
+      '#'+ROOT_ID+' .os-page .header-right{width:38%;flex:0 0 38%;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:center;font-size:8.2pt;line-height:1.25;text-align:right;white-space:normal;}',
+      '#'+ROOT_ID+' .os-page .header-right>.sig-header-line{display:block!important;width:100%;white-space:nowrap;}',
+      '#'+ROOT_ID+' .os-page .header-right>.sig-school-name{display:block!important;width:100%;font-size:7.6pt;line-height:1.25;text-align:right;white-space:nowrap;}',
+      '#'+ROOT_ID+' .os-page .header-center{width:32%;flex:0 0 32%;min-width:0;padding:0 1mm;text-align:center;}',
       '#'+ROOT_ID+' .os-page .header-left{width:30%;flex:0 0 30%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:right;font-size:8.2pt;line-height:1.35;}',
       '#'+ROOT_ID+' .os-page .header-center h1{font-size:12.5pt;margin:0 0 1mm;text-decoration:none;white-space:normal;}',
       '#'+ROOT_ID+' .os-page .sig-period-heading{font-size:10pt;margin:0;padding:.5mm 2mm;border:0;border-radius:0;background:transparent!important;}',
@@ -1866,8 +1874,9 @@
       '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee-row td{border-bottom:1.7px solid #334155;}',
       '#'+ROOT_ID+' .os-page .sig-row-even td{background:#f8fafc!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .os-page .sig-row-odd td{background:#fff!important;}',
-      '#'+ROOT_ID+' .os-page .sig-grade-pair{display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-weight:800;}',
-      '#'+ROOT_ID+' .os-page .sig-school-name{display:inline;white-space:normal;}#'+ROOT_ID+' .os-page .sig-school-range{display:inline-block;direction:ltr;unicode-bidi:isolate;margin-inline-start:1mm;font-weight:800;}',
+      '#'+ROOT_ID+' .os-page .sig-grade-pair{display:inline-block;direction:ltr!important;unicode-bidi:bidi-override!important;white-space:nowrap;font-weight:800;}',
+      '#'+ROOT_ID+' .os-page .sig-grade-pair span{direction:ltr!important;unicode-bidi:bidi-override!important;}',
+      '#'+ROOT_ID+' .os-page .sig-school-name{display:inline;white-space:nowrap;}#'+ROOT_ID+' .os-page .sig-school-range{display:inline-block;direction:ltr!important;unicode-bidi:bidi-override!important;white-space:nowrap;margin-inline-start:1mm;font-weight:800;}',
       '#'+ROOT_ID+' .os-page .sig-special-label{text-align:center;font-weight:800;font-size:9pt;background:#f1f5f9!important;}',
       '#'+ROOT_ID+' .os-page .sig-invigilators .split-row,#'+ROOT_ID+' .os-page .sig-signatures .split-row{min-height:4.6mm!important;height:auto!important;padding:.35mm 1mm!important;line-height:1.1!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-section{margin-top:2mm;break-inside:avoid;page-break-inside:avoid;}',
