@@ -1,5 +1,5 @@
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v294';
+const CACHE_NAME = 'abudujana-app-v295';
 const APP_SHELL = [
   './',
   './index.html',
@@ -38,12 +38,12 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2',
   './exam-command-cloud.js?v=20261218-merged-permission-boot-1',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261218-merged-workspace-editor-1',
-  './exam-command-interactive-editor.js?v=20261218-interactive-editor-2',
+  './exam-command-distribution-manager.js?v=20261218-deferred-board-render-1',
+  './exam-command-interactive-editor.js?v=20261218-deferred-board-render-1',
   './exam-command-floor-monitor-manager.js?v=20261218-floor-readonly-2',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v163';
+const RUNTIME_CACHE = 'abudujana-static-v164';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
