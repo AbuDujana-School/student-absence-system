@@ -3751,6 +3751,10 @@ test("Grade 12 paid-monitoring print mode renders a separate Grade 12-only sheet
     const roster = [...state.teachers.omani, ...state.teachers.expat];
     const firstTeacher = roster[110];
     const secondTeacher = roster[111];
+    state.standbyPlan = {
+      ...(state.standbyPlan || {}),
+      byPeriod: { ...(state.standbyPlan?.byPeriod || {}) }
+    };
     state.standbyPlan.byPeriod["2026/12/20|grade12-test"] = {
       date: "2026/12/20", label: "الفترة الثانية", stageIds: ["ثاني عشر"], required: 1, startMin: 600,
       teachers: [{ id: roster[10].id, name: "احتياط ثاني عشر خاص" }]
@@ -10098,7 +10102,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v284'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v285'");
   expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v159'");
 });
 
