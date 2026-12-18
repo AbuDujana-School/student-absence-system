@@ -772,7 +772,7 @@
         ((academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year-1)+1) : '';
     var semesterLabel = termLabel().split(' • العام الدراسي')[0];
     var floorColumnWidth = 3;
-    var gradeColumnWidth = Math.max(4.1,
+    var gradeColumnWidth = Math.max(3.4,
       (281 - 27 - (model.dates.length * (floorColumnWidth + 5))) / (model.dates.length * 4));
     var matrixColumns = '<colgroup><col style="width:27mm">';
     model.dates.forEach(function () {
