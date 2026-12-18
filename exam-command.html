@@ -4500,6 +4500,15 @@
       });
     }
 
+    function refreshExamControlWorkspaceLocks() {
+      updateTeacherDirectoryWorkspaceAccess();
+      if (typeof state !== 'undefined' && state.activeTab === 'schedule' &&
+          typeof renderScheduleManager === 'function') {
+        renderScheduleManager();
+      }
+    }
+    window.refreshExamControlWorkspaceLocks = refreshExamControlWorkspaceLocks;
+
     function renderAll() {
       renderDirtyState();
       const approvedRosterButton = document.getElementById('btn-apply-approved-teacher-roster');
