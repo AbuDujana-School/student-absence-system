@@ -313,3 +313,52 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
 
   return true;
 }
+
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  if (isPlainObject(value)) {
+    return "{" + Object.keys(value).sort().map((key) =>
+      JSON.stringify(key) + ":" + stableJson(value[key])
+    ).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
+function releaseDecisionSignature(value: unknown): string {
+  const decisions = isPlainObject(value) ? value : {};
+  return JSON.stringify(Object.keys(decisions).sort().map((key) => {
+    const decision = decisions[key];
+    if (!isPlainObject(decision)) return [key, null, null];
+    return [key, decision.status, decision.status === "release" ? decision.date : null];
+  }));
+}
+
+/**
+ * Delegated exam managers may save only a draft envelope. The official
+ * baseline must be byte-semantically identical to the server snapshot and
+ * the draft must still be based on the current revision/distribution version.
+ */
+export function isDelegatedExamWorkspaceSaveAllowed(
+  currentOfficial: unknown,
+  requestedEnvelope: unknown,
+  expectedRevision: unknown,
+  currentRevision: number,
+): boolean {
+  if (!validExamCorePayload(currentOfficial) || !isPlainObject(requestedEnvelope) ||
+      requestedEnvelope.schemaVersion !== 8 || !isPlainObject(requestedEnvelope.workspace)) {
+    return false;
+  }
+  const workspace = requestedEnvelope.workspace;
+  if (!validExamCorePayload(requestedEnvelope.officialSnapshot) ||
+      !validExamCorePayload(workspace.payload) ||
+      stableJson(requestedEnvelope.officialSnapshot) !== stableJson(currentOfficial) ||
+      typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) ||
+      expectedRevision !== currentRevision ||
+      workspace.baseRevision !== currentRevision ||
+      workspace.baseDistributionVersion !== Number(currentOfficial.distributionVersion || 0)) {
+    return false;
+  }
+  return releaseDecisionSignature(workspace.payload.gradingReleaseDecisions) ===
+    releaseDecisionSignature(currentOfficial.gradingReleaseDecisions);
+}

@@ -577,8 +577,8 @@ async function bootExamCloud() {
 
     // Upgrade a legacy cloud snapshot in place only after it has been fully
     // hydrated and assignments have been reconstructed by their unchanged UIDs.
-    if (examCloudAccess.canManage === true && cloud.payload &&
-        Number(cloud.payload.schemaVersion) < 8 && !examCloudPendingPayload) {
+    if (examCloudAccess.canManage === true && examCloudAccess.isGeneralAdmin === true &&
+        cloud.payload && Number(cloud.payload.schemaVersion) < 8 && !examCloudPendingPayload) {
       examCloudPendingPayload = StorageManager.serialize();
       writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
       showToast('تم تجهيز غلاف النسخة الرسمية ومساحة المسودة المنفصلة مع الحفاظ على التكليفات السابقة.', 'info');

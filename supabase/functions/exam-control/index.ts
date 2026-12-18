@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { validExamPayload } from "./payload-validation.ts";
+import { isDelegatedExamWorkspaceSaveAllowed, validExamPayload } from "./payload-validation.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -259,6 +259,13 @@ async function handle(req: Request): Promise<Response> {
         const requestedPayload = requestedEnvelope.schemaVersion === 8 && isPlainObject(requestedEnvelope.officialSnapshot)
           ? requestedEnvelope.officialSnapshot
           : requestedEnvelope;
+        if (!isDelegatedExamWorkspaceSaveAllowed(
+          currentPayload, requestedEnvelope, expectedRevision, currentRevision
+        )) {
+          return reply(403, {
+            error: "الحساب المفوّض يستطيع حفظ مسودة مرتبطة بالنسخة الحالية فقط؛ لا يمكنه تعديل النسخة الرسمية أو اعتمادها.",
+          });
+        }
         const requestedWorkspacePayload = requestedEnvelope.schemaVersion === 8 &&
           isPlainObject(requestedEnvelope.workspace) && isPlainObject(requestedEnvelope.workspace.payload)
           ? requestedEnvelope.workspace.payload

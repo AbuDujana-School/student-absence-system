@@ -2009,7 +2009,11 @@
             !StorageManager.hydrateCore(payload, options)) return false;
         // Legacy cloud/local data is migrated as official only. It cannot become
         // an active draft merely because it came from browser recovery storage.
-        examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(StorageManager.serializeCore());
+        // Keep the exact v7 cloud baseline for delegated-save verification.
+        // v5/v6 browser backups still require normalization through the current codec.
+        examDistributionWorkspace.officialSnapshot = Number(payload.schemaVersion) === 7
+          ? cloneExamSnapshot(payload)
+          : cloneExamSnapshot(StorageManager.serializeCore());
         examDistributionWorkspace.workspace = null;
         examDistributionWorkspace.activeMode = null;
       }
