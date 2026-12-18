@@ -513,7 +513,9 @@
     if (!events.length) return notify('لا توجد اختبارات فعلية للصفوف المحددة في الجدول الحالي.', 'warning');
 
     const teachers = directory();
-    const stats = new Map((Array.isArray(state.teacherStats) ? state.teacherStats : [])
+    // Special-committee support for Grades 9–11 is balanced against the core
+    // workload only. Paid Grade 12 hours remain outside this fairness ledger.
+    const stats = new Map((Array.isArray(state.coreTeacherStats) ? state.coreTeacherStats : [])
       .map(item => [String(item.id), item]));
     const plannedHours = new Map();
     const plannedDays = new Map();
