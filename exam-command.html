@@ -2234,7 +2234,11 @@
           return false;
         }
         renderExamDistributionWorkspace();
-        if (typeof renderAll === 'function') renderAll();
+        // Reusing the already-hydrated official snapshot means no dashboard data changed.
+        // Avoid a second full application render on edit-entry; it is redundant and can
+        // block input on school-sized rosters. New mode or a required re-hydration still
+        // gets the complete render pass.
+        if (typeof renderAll === 'function' && !canReuseHydratedOfficialState) renderAll();
         showToast(mode === 'new'
           ? 'بدأ توزيع جديد من مدخلات المدرسة دون توريث تشكيلات 9–11 أو أقفالها السابقة.'
           : 'فُتحت نسخة مستقلة من التوزيع الرسمي لتعديل المقاعد الحالية فقط.',
