@@ -1418,6 +1418,25 @@ async function seedFloorMonitorsForTest(page) {
   });
 }
 
+async function waitForInteractiveProposal(page, timeout = 30000) {
+  await expect.poll(async () => {
+    if (await page.locator("#edm-proposal-notice").isVisible()) return "legacy-proposal";
+    const mode = await page.evaluate(() => window.ExamInteractiveAssignmentEditor?.getMode?.() || "");
+    return mode === "proposal" ? "interactive-proposal" : "";
+  }, { timeout }).not.toBe("");
+}
+
+async function approveInteractiveProposal(page) {
+  const editorApprove = page.locator("#edm-interactive-editor [data-editor-approve]");
+  if (await editorApprove.isVisible()) {
+    await expect(editorApprove).toBeEnabled();
+    await editorApprove.click();
+    return;
+  }
+  await expect(page.locator("#edm-interactive-editor [data-editor-approve]")).toBeEnabled();
+  await approveInteractiveProposal(page);
+}
+
 async function runDistributionThroughManager(page) {
   await seedFloorMonitorsForTest(page);
   await page.locator("#btn-run-algo").click();
@@ -1429,14 +1448,16 @@ async function runDistributionThroughManager(page) {
   await page.locator("#edm-auto-run").click();
   await expect.poll(async () => {
     if (await proposalNotice.isVisible()) return "proposal";
+    const editorMode = await page.evaluate(() => window.ExamInteractiveAssignmentEditor?.getMode?.() || "");
+    if (editorMode === "proposal") return "proposal";
     const tone = await saveStatus.getAttribute("data-tone");
     const currentText = (await saveStatus.textContent())?.trim() || "";
     return tone === "bad" && currentText !== previousStatusText ? "rejected" : "";
   }, { timeout: 30000 }).not.toBe("");
   // A rejected plan must not be approved or persisted; the caller checks the validation toast.
-  if (!(await proposalNotice.isVisible())) return;
-  await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
-  await page.locator("#edm-proposal-approve").click();
+  const editorMode = await page.evaluate(() => window.ExamInteractiveAssignmentEditor?.getMode?.() || "");
+  if (!(await proposalNotice.isVisible()) && editorMode !== "proposal") return;
+  await approveInteractiveProposal(page);
   await expect(page.locator("#modal-confirm")).toBeVisible();
   await page.locator("#btn-confirm-ok").click();
   await expect.poll(async () => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
@@ -8560,7 +8581,7 @@ test("automatic allocation stays preview-only until system administrator approva
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await seedFloorMonitorsForTest(page);
   await page.locator("#edm-auto-run").click();
-  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
+  await waitForInteractiveProposal(page, 30000);
 
   const preview = await page.evaluate(() => ({
     assignments: JSON.parse(JSON.stringify(state.assignments || [])),
@@ -8575,7 +8596,7 @@ test("automatic allocation stays preview-only until system administrator approva
   expect(preview.version).toBe(0);
   expect(calls.filter(call => call.action === "save_state").length).toBe(savesBefore);
 
-  await page.locator("#edm-proposal-approve").click();
+  await approveInteractiveProposal(page);
   await expect(page.locator("#modal-confirm")).toBeVisible();
   await page.locator("#btn-confirm-ok").click();
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 30000 })
@@ -10287,7 +10308,7 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
   await page.locator("#edm-auto-run").click();
   await page.waitForTimeout(2500);
   const allocationDiagnostic = await page.evaluate(() => ({
-    proposalVisible: !document.getElementById("edm-proposal-notice")?.classList.contains("hidden"),
+    proposalVisible: window.ExamInteractiveAssignmentEditor?.getMode?.() === "proposal" || !document.getElementById("edm-proposal-notice")?.classList.contains("hidden"),
     toast: document.getElementById("toast-container")?.innerText || "",
     saveStatus: document.getElementById("edm-save-status")?.innerText || "",
     releasePlanOk: state.coreGradingReleasePlanOk,
@@ -10297,11 +10318,11 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
     teachers: getCoreDistributionTeacherRoster([...state.teachers.omani, ...state.teachers.expat]).length
   }));
   console.log("MANUAL_MONITOR_ALLOCATION_DIAGNOSTIC " + JSON.stringify(allocationDiagnostic));
-  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
-  await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
+  await waitForInteractiveProposal(page, 30000);
+  await expect(page.locator("#edm-interactive-editor [data-editor-approve]")).toBeEnabled();
   await expect(page.locator("#edm-committee-body")).toContainText("ساعة");
   expect(calls.filter(call => call.action === "save_state").length).toBe(savesBeforeAllocation);
-  await page.locator("#edm-proposal-approve").click();
+  await approveInteractiveProposal(page);
   await expect(page.locator("#modal-confirm")).toBeVisible();
   await page.locator("#btn-confirm-ok").click();
   await expect.poll(() => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
@@ -11102,6 +11123,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   await page.locator("#edm-auto-run").click({ timeout: 180000 });
   await expect.poll(async () => {
     if (await page.locator("#edm-proposal-notice").isVisible()) return "proposal";
+    if (await page.evaluate(() => window.ExamInteractiveAssignmentEditor?.getMode?.() === "proposal")) return "proposal";
     const tone = await page.locator("#edm-save-status").getAttribute("data-tone");
     const message = (await page.locator("#edm-save-status").textContent())?.trim() || "";
     return tone === "bad" && message ? "rejected:" + message : "";
@@ -11207,7 +11229,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   expect(proposal.releaseSummary.unresolved).toHaveLength(0);
   expect(proposal.unassignedTeachers).toHaveLength(0);
 
-  await page.locator("#edm-proposal-approve").click();
+  await approveInteractiveProposal(page);
   await expect(page.locator("#modal-confirm")).toBeVisible();
   await page.locator("#btn-confirm-ok").click();
   await expect.poll(()=>page.locator("#edm-save-status").getAttribute("data-tone"),{timeout:30000}).toBe("good");
@@ -11702,9 +11724,9 @@ test.skip("standby is recommendation-only until the administrator manually selec
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator("#edm-auto-run").click();
-  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
-  await expect(page.locator("#edm-proposal-approve")).toBeEnabled();
-  await page.locator("#edm-proposal-approve").click();
+  await waitForInteractiveProposal(page, 30000);
+  await expect(page.locator("#edm-interactive-editor [data-editor-approve]")).toBeEnabled();
+  await approveInteractiveProposal(page);
   await expect(page.locator("#modal-confirm")).toBeVisible();
   await page.locator("#btn-confirm-ok").click();
   await expect.poll(() => page.locator("#edm-save-status").getAttribute("data-tone"), { timeout: 30000 })
@@ -11988,7 +12010,7 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator("#edm-auto-run").click();
-  await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
+  await waitForInteractiveProposal(page, 30000);
 
   const preview = await page.evaluate(assignmentsBeforeValue => ({
     coreCount: state.pendingDistributionProposal?.committees?.length || 0,
@@ -12008,7 +12030,7 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
   expect(preview.untouched).toBe(true);
   expect(preview.version).toBe(0);
 
-  await page.locator("#edm-proposal-approve").click();
+  await approveInteractiveProposal(page);
   await expect(page.locator("#modal-confirm")).toBeVisible();
   await page.locator("#btn-confirm-ok").click();
   await expect.poll(() => calls.some(call =>
