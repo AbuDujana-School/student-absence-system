@@ -1562,7 +1562,8 @@ const demoState = {
   teachers:{omani:demoTeachers,expat:[]},
   floorMonitorAssignments:[
     {date:printDate1,periodId:'1',teacherId:'print-t5'},
-    {date:printDate1,periodId:'99',teacherId:'print-t4'}
+    {date:printDate1,periodId:'99',teacherId:'print-t4'},
+    {date:printDate1,periodId:'1',displayName:'هشام البدوي',manualOnly:true,subjectKey:'الرياضيات'}
   ],
 };
 const printDocument = {
@@ -1625,10 +1626,10 @@ const printSandbox = {
     return record.uid === 'print-g11-single_c17' ? 1 : 2;
   },
   examClassCode(grade,committeeNum){
-    if(grade==='حادي عشر') return '11/'+String(Number(committeeNum)-14);
-    if(grade==='عاشر') return '10/1';
-    if(grade==='تاسع') return '9/1';
-    return String(grade);
+    const stage = demoStages.find(item => item.label === grade);
+    const prefix = ({'تاسع':'9','عاشر':'10','حادي عشر':'11','ثاني عشر':'12'})[grade];
+    const index = stage ? stage.committeeNumbers.map(String).indexOf(String(committeeNum)) : -1;
+    return prefix && index >= 0 ? prefix + '/' + (index + 1) : String(grade);
   }
 };
 vm.runInNewContext(officialPrintCenter,{...printSandbox},{filename:'exam-command-print-center.test.js'});
@@ -1706,8 +1707,11 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>') &&
   dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>') &&
   !dayMatrixHtml.includes('om-duty-subject') &&
-  !dayMatrixHtml.includes('om-reserve-cell'),
-  'The daily reference matrix shows all grade/floor cells with serial numbers and LTR committee codes, without subject labels or reserve substitution');
+  !dayMatrixHtml.includes('om-reserve-cell') &&
+  dayMatrixHtml.includes('om-reference-warning no-print') &&
+  dayMatrixHtml.includes('هشام البدوي') &&
+  !dayMatrixHtml.includes('<td class="om-teacher">هشام البدوي</td>'),
+  'The daily reference matrix shows all grade/floor cells with serial numbers and LTR committee codes, keeps unmatched floor names in an on-screen warning, and never creates a duplicate teacher row');
 assert.ok(officialPrintCenter.includes("if (kind === 'matrix') return '4.5mm';") &&
   officialPrintCenter.includes('width:287.95mm!important') &&
   officialPrintCenter.includes('background:#1E3A5F!important') &&
@@ -1727,12 +1731,53 @@ assert.equal(fullPeriodMatrix.dates.join('|'),
 const fullPeriodHtml = printApi.matrixHtml([matrixRangeStart,matrixRangeEnd]);
 assert.equal((fullPeriodHtml.match(/class="day-head om-day-head /g) || []).length,7,
   'Every teacher page must display all seven examination-period weekdays on the same sheet');
+const nineDayHtml = printApi.matrixHtml([printDate1,matrixRangeStart,matrixRangeEnd]);
+assert.equal((nineDayHtml.match(/class="day-head om-day-head /g) || []).length,9,
+  'The nine-day reference matrix must keep all nine dates on every page');
+assert.equal((nineDayHtml.match(/<col style="width:5\\.7000mm">/g) || []).length,36,
+  'The nine-day reference matrix must use exactly 36 grade columns at 5.70mm each');
+assert.equal((nineDayHtml.match(/<col style="width:3\\.7500mm">/g) || []).length,9,
+  'The nine-day reference matrix must use exactly nine floor-monitor columns at 3.75mm each');
+assert.ok(nineDayHtml.includes('<col style="width:6mm">') && nineDayHtml.includes('<col style="width:43mm">'),
+  'The nine-day reference matrix must keep the 6mm serial and 43mm teacher-name columns');
 assert.ok(fullPeriodHtml.includes('الفترة: 22/12/2026 — 30/12/2026') &&
   fullPeriodHtml.includes('class="om-index-head"') &&
   !fullPeriodHtml.includes('صفحة 1 من 1') &&
   !fullPeriodHtml.includes('الجمعة') && !fullPeriodHtml.includes('السبت'),
   'The printed matrix must show the complete requested date span without weekend columns');
 printMetrics.activeCommitteeReads = 0;
+const savedReferenceRoster = demoState.teachers;
+const savedReferenceAssignments = demoState.assignments;
+const savedReferenceFloor = demoState.floorMonitorAssignments;
+const savedSpecialPrintRecords = printWindow.ExamSpecialCommittee.getPrintRecords;
+demoState.teachers = {
+  omani:Array.from({length:64},(_,index)=>({id:'reference-teacher-'+(index+1),name:'معلم مرجعي '+(index+1)})),
+  expat:[]
+};
+demoState.assignments = [];
+demoState.floorMonitorAssignments = [];
+printWindow.ExamSpecialCommittee.getPrintRecords = () => [];
+const reference64Html = printApi.matrixHtml([printDate1,matrixRangeStart,matrixRangeEnd]);
+const reference64Pages = reference64Html.split('<section class="om-page om-reference-page ').slice(1)
+  .map(section => section.split('</section>')[0]);
+assert.equal(reference64Pages.length,3,'Sixty-four teachers must occupy exactly three A4 landscape pages');
+assert.deepEqual(reference64Pages.map(page => (page.match(/class="om-reference-row"/g)||[]).length),[20,22,22],
+  'The 64-teacher reference must paginate 20 rows, then 22, then 22');
+assert.ok(reference64Pages[0].includes('وزارة التعليم') && reference64Pages[0].includes('om-reference-legend') &&
+  !reference64Pages[1].includes('وزارة التعليم') && !reference64Pages[1].includes('om-reference-legend') &&
+  !reference64Pages[2].includes('وزارة التعليم') && !reference64Pages[2].includes('om-reference-legend'),
+  'The ministry header and three-item legend must appear on the first page only');
+assert.ok(reference64Pages.every(page => (page.match(/class="day-head om-day-head /g)||[]).length===9) &&
+  reference64Pages.every(page => (page.match(/class="stage-subhead/g)||[]).length===45),
+  'All nine dates and all 45 grade/floor headings must appear on each page');
+assert.ok(reference64Pages[2].includes('<td class="om-index">64</td>') &&
+  !reference64Html.includes('تاريخ الطباعة') && !reference64Html.includes('سجل التكليفات'),
+  'The third page must end at serial 64 without footer text');
+demoState.teachers = savedReferenceRoster;
+demoState.assignments = savedReferenceAssignments;
+demoState.floorMonitorAssignments = savedReferenceFloor;
+printWindow.ExamSpecialCommittee.getPrintRecords = savedSpecialPrintRecords;
+
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
 assert.equal(printMetrics.activeCommitteeReads,1,
   'The hours report must expand the active committee schedule once, not once per floor-monitor assignment');
