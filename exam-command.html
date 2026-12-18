@@ -3544,11 +3544,13 @@
       }
       examDistributionWorkspace.approving = true;
       renderExamDistributionWorkspace();
+      window.ExamInteractiveAssignmentEditor?.render?.();
       try {
         return await approveExamDistributionEditsOnce();
       } finally {
         examDistributionWorkspace.approving = false;
         renderExamDistributionWorkspace();
+        window.ExamInteractiveAssignmentEditor?.render?.();
       }
     }
 
