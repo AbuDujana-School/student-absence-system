@@ -4831,7 +4831,7 @@ test("teacher directory filters and department cards remain readable in dark and
   const output = path.join(process.cwd(), "test-results", "exam-control-visual-check");
   fs.mkdirSync(output, { recursive: true });
   const dark = await page.evaluate(() => {
-    const card = document.querySelector("#teacher-group-overview > section");
+    const card = document.querySelector("#teacher-group-overview > section:not(#teacher-monitoring-assignment-overview)");
     const title = card?.querySelector("b");
     const groupHeader = document.querySelector("#tbody-manage-teachers tr.teacher-directory-group-heading");
     const groupTitle = groupHeader?.querySelector("b");
