@@ -891,6 +891,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         additionalTeachers:[{ id:"official-print-6", name:"مرشح احتياط غير معتمد" }]
       }
     }};
+    state.standbyPlan.byPeriod["2026/12/20|2"].teachers.push({ id:"official-print-12-only", name:"معلم ثاني عشر حصري" });
+    const matrixWithReserveModel = ExamOfficialPrintCenter.matrixModel();
+    const matrixWithReserve = ExamOfficialPrintCenter.matrixHtml();
+    const signatureWithReserveModel = ExamOfficialPrintCenter.signatureModel("2026/12/20", "core", "2");
+    const signatureWithReserve = ExamOfficialPrintCenter.signatureHtml("2026/12/20");
     const whatsappWithReserve = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
     state.teachers.omani = originalOmaniRoster;
     state.standbyPlan = originalStandbyPlan;
@@ -945,9 +950,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true,
       matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>'),
-      matrixHasYellowDuty: printDocuments.matrix.includes("#fff2b3"),
-      matrixHasReadableFloorMonitor: printDocuments.matrix.includes(".om-floor-indicator{display:inline-block;font-size:6pt;line-height:1;color:#991b1b!important;"),
-      matrixHasRedFloorMonitor: printDocuments.matrix.includes(".om-monitor-cell{background:#f7c6c7!important;") && printDocuments.matrix.includes(".om-monitor-key{background:#f7c6c7!important;"),
+      matrixHasYellowDuty: printDocuments.matrix.includes("tbody tr:nth-child(even) td{background:#f0f0f0!important;") && printDocuments.matrix.includes(".om-assigned-cell{background:transparent!important;"),
+      matrixHasReadableFloorMonitor: printDocuments.matrix.includes(".om-floor-indicator{display:inline-block;font-size:6pt;line-height:1;color:#000!important;"),
+      matrixHasRedFloorMonitor: printDocuments.matrix.includes(".om-monitor-cell{background:transparent!important;") && printDocuments.matrix.includes(".om-reserve-cell{font-weight:700;background:#e7e7e7!important;"),
       matrixHasVerticalCorrectionStyle: printDocuments.matrix.includes('.om-correction-label') && printDocuments.matrix.includes('om-vertical-label'),
       matrixHasVerticalCommittee: printDocuments.matrix.includes('class="om-duty-committee om-vertical-pair"') && printDocuments.matrix.includes('<span class="om-vertical-label">لجنة</span>'),
       matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري"),
@@ -960,11 +965,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
       signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
       signatureHasGrade12Separate: grade12SignatureHtml.includes("لجنة رقم 31") && grade12SignatureHtml.includes("معلم ثاني عشر حصري") && !grade12SignatureHtml.includes("معلم اختبار أول"),
-      signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(تاسع - 12)"),
+      signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري للبنين") && signature.includes("(9-12)"),
       signatureHasPeriodHeading: signature.includes("الفترة الأولى —") && signature.includes("sig-period-heading"),
       signatureFloorDutySeparated: signature.includes("مراقبو الدور") && signature.includes("معلم مراقب دور فعلي") && !signature.includes("فترة التكليف"),
       singlePeriodOmitsPeriodHeading: !grade12SignatureHtml.includes("sig-period-heading") && !grade12SignatureHtml.includes("الفترة الأولى"),
-      signatureHasApproval: !signature.includes("مسؤول الكنترول") && !signature.includes("رئيس لجنة الكنترول") && !signature.includes("مدير المدرسة"),
+      signatureHasApproval: signature.includes("مسؤول الكنترول") && signature.includes("رئيس لجنة الكنترول") && signature.includes("مدير المدرسة"),
+      signatureHasReserveSection: signatureWithReserve.includes("معلمو الاحتياط") && signatureWithReserve.includes("معلم ثاني عشر حصري") && signatureWithReserveModel.reserveNames.includes("معلم ثاني عشر حصري"),
+      matrixHasSelectedReserve: matrixWithReserve.includes("om-reserve-cell") && matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20")?.reserve === true,
       matrixHasFirstPeriod: matrix.includes('<td class="om-day-cell om-assigned-cell"><span class="om-duty-entry"><small class="om-duty-committee'),
       matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x1") === true,
       matrixGrade9SecondPeriod: matrixModel.duties.get("id:official-print-5|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x2") === true,
