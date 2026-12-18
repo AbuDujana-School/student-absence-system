@@ -576,6 +576,7 @@
 
     <!-- Official editable exam schedule: manager-only -->
     <section id="tab-schedule" class="tab-panel hidden space-y-5">
+      <p id="schedule-workspace-notice" class="hidden rounded-xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm font-bold text-amber-100" role="status" aria-live="polite"></p>
       <div class="glass-panel rounded-2xl p-5 border border-teal-300/30">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -1282,15 +1283,15 @@
 <script src="./exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-3"></script>
 <script src="./exam-command-dashboard.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-results-view.js?v=20261216-committee-overrides-1"></script>
-<script src="./exam-command-management-view.js?v=20261218-teacher-picker-refresh-2"></script>
+<script src="./exam-command-management-view.js?v=20261218-workspace-guards-teacher-picker-3"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261218-boot-recompute-3"></script>
-<script src="./exam-command-distribution-manager.js?v=20261218-dual-workspace-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261218-workspace-distribution-editor-3"></script>
 <script src="./exam-command-interactive-editor.js?v=20261218-interactive-editor-2"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
-<script src="./exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2"></script>
+<script src="./exam-command-floor-monitor-manager.js?v=20261218-floor-readonly-2"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-print-center.js?v=20261218-dual-workspace-1"></script>
+<script src="./exam-command-print-center.js?v=20261218-official-print-2"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -2138,15 +2139,37 @@
               : 'النسخة الرسمية معروضة. اختر أحد وضعي العمل لبدء التعديل.';
       }
       const toggle = (id, show) => document.getElementById(id)?.classList.toggle('hidden', !show);
-      const autoDistributionAllowed = mode === 'new' && !examDistributionWorkspace.opening;
-      ['btn-run-algo', 'btn-run-algo-empty', 'btn-smart-rebalance', 'btn-dirty-rerun'].forEach(id => {
+      const canStartNewFromOfficial = examCloudAccess?.canManage === true &&
+        examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE &&
+        !examCloudConflict && !mode && !workspace;
+      const autoDistributionAllowed = mode === 'new' &&
+        examCloudAccess?.canManage === true && examCloudAccess?.isGeneralAdmin === true &&
+        !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict && !examDistributionWorkspace.opening;
+      const primaryDistributionAllowed = (autoDistributionAllowed || canStartNewFromOfficial) &&
+        !examDistributionWorkspace.opening;
+      ['btn-run-algo', 'btn-run-algo-empty'].forEach(id => {
+        const button = document.getElementById(id);
+        if (!button) return;
+        button.disabled = !primaryDistributionAllowed;
+        button.setAttribute('aria-disabled', String(!primaryDistributionAllowed));
+        button.title = primaryDistributionAllowed
+          ? (mode === 'new'
+            ? 'احتساب مقترح التوزيع داخل المسودة الحالية؛ لن يتغير التوزيع الرسمي قبل الاعتماد.'
+            : 'بدء مسودة «توزيع جديد» مستقلة ثم احتساب المقترح؛ النسخة الرسمية محفوظة.')
+          : mode === 'edit'
+            ? 'وضع التعديل مخصص للمقاعد الحالية. لإعادة التوزيع الشامل أغلق مسودة التعديل ثم ابدأ «توزيع جديد».'
+            : workspace
+              ? 'توجد مسودة محفوظة؛ استأنفها من شريط مساحة العمل قبل متابعة التوزيع.'
+              : 'إعادة التوزيع متاحة لمدير النظام العام بعد اكتمال المزامنة.';
+      });
+      ['btn-smart-rebalance', 'btn-dirty-rerun'].forEach(id => {
         const button = document.getElementById(id);
         if (!button) return;
         button.disabled = !autoDistributionAllowed;
         button.setAttribute('aria-disabled', String(!autoDistributionAllowed));
         button.title = autoDistributionAllowed
-          ? 'تشغيل خوارزمية التوزيع في مساحة عمل جديدة'
-          : 'إعادة التوزيع الشامل متاحة في وضع «توزيع جديد» فقط.';
+          ? 'فتح أدوات التوازن داخل مسودة «توزيع جديد».'
+          : 'إعادة التوازن متاحة بعد تفعيل مساحة عمل «توزيع جديد».';
       });
       ['exam-workspace-new', 'exam-workspace-edit', 'exam-workspace-resume',
         'exam-workspace-pause', 'exam-workspace-discard', 'exam-workspace-approve-edit']
@@ -2166,6 +2189,9 @@
       const hasAssignments = Array.isArray(examDistributionWorkspace.officialSnapshot?.assignments) &&
         examDistributionWorkspace.officialSnapshot.assignments.some(item => item?.inv1Id || item?.inv2Id);
       if (editButton) editButton.disabled = !hasAssignments;
+      if (state?.activeTab === 'schedule' && typeof renderScheduleManager === 'function') {
+        renderScheduleManager();
+      }
     }
 
     async function beginExamDistributionWorkspace(mode) {
@@ -4138,6 +4164,18 @@
     let scheduleEditorBaseline = null;
     let scheduleManagerStageId = 'grade9';
     let grade12ManualEntryOpen = false;
+    function isExamScheduleWorkspaceEditable() {
+      return examCloudAccess?.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE &&
+        ['new', 'edit'].includes(examDistributionWorkspace.activeMode);
+    }
+    function requireExamScheduleWorkspace() {
+      if (!requireExamManageAccess()) return false;
+      if (!isExamScheduleWorkspaceEditable()) {
+        showToast('النسخة الرسمية للعرض والطباعة فقط. ابدأ وضع «توزيع جديد» أو «تعديل التوزيع المعتمد» من شريط مساحة العمل قبل تعديل الجدول.', 'warning');
+        return false;
+      }
+      return true;
+    }
     function findScheduleConflicts(committees) {
       const conflicts = [];
       for (let i = 0; i < committees.length; i++) {
@@ -4201,6 +4239,13 @@
       const status = document.getElementById('schedule-save-status');
       const saveButton = document.getElementById('btn-schedule-save');
       if (!status || !saveButton) return;
+      if (!isExamScheduleWorkspaceEditable()) {
+        status.textContent = 'الجدول الرسمي للمعاينة فقط. فعّل مساحة عمل مستقلة قبل إجراء أي تعديل؛ لن تتغير النسخة الرسمية من شاشة المعاينة.';
+        status.className = 'text-xs font-extrabold text-amber-800 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2';
+        saveButton.disabled = true;
+        saveButton.setAttribute('aria-disabled', 'true');
+        return;
+      }
       const conflicts = getScheduleEditorConflicts();
       if (conflicts.length) {
         status.dataset.scheduleConflict = 'true';
@@ -4376,7 +4421,7 @@
     }
 
     function saveScheduleManager() {
-      if (!requireExamManageAccess()) return;
+      if (!requireExamScheduleWorkspace()) return;
       const scheduleConflicts = getScheduleEditorConflicts();
       if (scheduleConflicts.length) {
         updateScheduleConflictFeedback();
@@ -4473,7 +4518,7 @@
     }
 
     function captureScheduleEditorRows() {
-      if (!requireExamManageAccess()) return false;
+      if (!requireExamScheduleWorkspace()) return false;
       document.querySelectorAll('.schedule-exam-row').forEach(row => {
         const id = row.dataset.examId;
         const existing = state.examSchedule.find(ex => ex.id === id);
@@ -4504,7 +4549,7 @@
     }
 
     function addScheduleExam() {
-      if (!requireExamManageAccess()) return;
+      if (!requireExamScheduleWorkspace()) return;
       captureScheduleEditorRows();
       const stageId = scheduleManagerStageId || document.getElementById('schedule-new-exam-stage').value;
       const stage = state.examStages.find(item => item.id === stageId);
@@ -4547,7 +4592,7 @@
     }
 
     function addGrade12ManualExam() {
-      if (!requireExamManageAccess()) return;
+      if (!requireExamScheduleWorkspace()) return;
       const stage = state.examStages.find(item => item.id === 'grade12');
       if (!stage || !Array.isArray(stage.committeeNumbers) || !stage.committeeNumbers.length) {
         showToast('حدد عدد شعب الصف الثاني عشر من بطاقة إعداد المرحلة أولاً.', 'warning');
@@ -4598,7 +4643,7 @@
     }
 
     function updateScheduleStage(id) {
-      if (!requireExamManageAccess()) return;
+      if (!requireExamScheduleWorkspace()) return;
       captureScheduleEditorRows();
       const stage = state.examStages.find(item => item.id === id);
       if (!stage) return;
@@ -4650,7 +4695,7 @@
     }
 
     function addScheduleStage() {
-      if (!requireExamManageAccess()) return;
+      if (!requireExamScheduleWorkspace()) return;
       captureScheduleEditorRows();
       const input = document.getElementById('schedule-new-stage-label');
       const label = input.value.trim();
@@ -4670,7 +4715,7 @@
     }
 
     function removeScheduleExam(id) {
-      if (!requireExamManageAccess()) return;
+      if (!requireExamScheduleWorkspace()) return;
       const targetExam = state.examSchedule.find(exam => exam.id === id);
       if (state.examSchedule.length <= 1) { showToast('يجب أن يبقى في الجدول اختبار واحد على الأقل.', 'error'); return; }
       const assigned = (state.assignments || []).some(c => c.examId === id);
@@ -4777,10 +4822,10 @@
     document.getElementById('btn-schedule-add-stage').addEventListener('click', addScheduleStage);
     document.getElementById('schedule-exam-rows').addEventListener('click', event => {
       const removeExam = event.target.closest('[data-remove-exam]');
-      if (removeExam) { if (!requireExamManageAccess()) return; removeScheduleExam(removeExam.dataset.removeExam); return; }
+      if (removeExam) { if (!requireExamScheduleWorkspace()) return; removeScheduleExam(removeExam.dataset.removeExam); return; }
       const modeToggle = event.target.closest('[data-stage-all-classes]');
       if (modeToggle) {
-        if (!requireExamManageAccess()) return;
+        if (!requireExamScheduleWorkspace()) return;
         captureScheduleEditorRows();
         const exam = state.examSchedule.find(item => item.id === modeToggle.dataset.examId);
         const stage = state.examStages.find(item => item.id === exam?.stageId);
@@ -4801,7 +4846,7 @@
       }
       const addGroup = event.target.closest('[data-g11-add-group]');
       if (addGroup) {
-        if (!requireExamManageAccess()) return;
+        if (!requireExamScheduleWorkspace()) return;
         captureScheduleEditorRows();
         const exam = state.examSchedule.find(item => item.id === addGroup.dataset.examId);
         const num = Number(addGroup.dataset.classNum);
@@ -4823,7 +4868,7 @@
       }
       const removeGroup = event.target.closest('[data-g11-remove-group]');
       if (removeGroup) {
-        if (!requireExamManageAccess()) return;
+        if (!requireExamScheduleWorkspace()) return;
         captureScheduleEditorRows();
         const exam = state.examSchedule.find(item => item.id === removeGroup.dataset.examId);
         const num = Number(removeGroup.dataset.classNum);
@@ -4842,7 +4887,7 @@
       }
     });
     function applyG11ScheduleField(source, shouldRender) {
-      if (!requireExamManageAccess()) return;
+      if (!requireExamScheduleWorkspace()) return;
       captureScheduleEditorRows();
       const exam = state.examSchedule.find(item => item.id === source.dataset.examId);
       const num = Number(source.dataset.classNum);
@@ -4925,7 +4970,7 @@
       }
       const button = event.target.closest('[data-schedule-stage]');
       if (!button) return;
-      captureScheduleEditorRows();
+      if (isExamScheduleWorkspaceEditable()) captureScheduleEditorRows();
       scheduleManagerStageId = button.dataset.scheduleStage;
       if (scheduleManagerStageId !== 'grade12') grade12ManualEntryOpen = false;
       renderScheduleManager();
