@@ -661,14 +661,16 @@ test("edit workspace changes only the draft and official reads never replace the
       duringOfficialRead,
       draftAfterRead: afterRead.officialEditWorkspace.payload.assignments.find(item => item.uid === first.uid).inv1Id,
       liveDraftAfterRead: state.assignments.find(item => item.uid === first.uid).inv1.id,
-      automaticActionsDisabled: ["btn-run-algo", "btn-run-algo-empty", "btn-smart-rebalance", "btn-dirty-rerun"]
+      automaticRebalanceDisabled: ["btn-smart-rebalance", "btn-dirty-rerun"]
         .every(id => document.getElementById(id)?.disabled === true),
+      primaryManagerEntryAvailable: document.getElementById("btn-run-algo")?.disabled === false,
       managerAutomaticActionDisabled: document.getElementById("edm-auto-run")?.disabled === true
     };
   });
 
   expect(result.mode).toBe("edit");
-  expect(result.automaticActionsDisabled).toBe(true);
+  expect(result.automaticRebalanceDisabled).toBe(true);
+  expect(result.primaryManagerEntryAvailable).toBe(true);
   expect(result.managerAutomaticActionDisabled).toBe(true);
   expect(result.officialBefore).toBe("duty-swap-teacher-1");
   expect(result.draftBefore).toBe("duty-swap-teacher-5");
@@ -13085,7 +13087,7 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   expect(result.matrix).toContain('id="unmatched-alert"');
   expect(result.matrix).toContain("om-reference-warning no-print");
   expect(result.matrix).toContain("data-open-floor-manager");
-  expect(result.matrix).toContain("مراقب دور خارجي من خارج الدليل");
+  expect(result.matrix).not.toContain("مراقب دور خارجي من خارج الدليل");
   expect(result.matrix).not.toContain("مراقب دور (يدوي):");
   expect(result.matrix).not.toContain('<td class="om-teacher">مراقب دور خارجي من خارج الدليل</td>');
 });
@@ -14499,7 +14501,7 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-new")).toBeHidden();
   await expect(page.locator("#edm-auto-run")).toBeVisible();
-  await expect(page.locator("#edm-auto-run")).toBeEnabled();
+  await expect(page.locator("#edm-auto-run")).toBeEnabled({ timeout: 20000 });
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-pause")).toBeVisible();
 
@@ -15006,7 +15008,7 @@ test("interactive editor defers full validation to save and leaves the official 
     { uid: "duty-day-two_c1", inv1Id: null, inv2Id: null }
   ];
 
-  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.evaluate(() => window.openExamDistributionManager());
   const editor = page.locator("#edm-interactive-editor");

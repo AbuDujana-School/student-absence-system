@@ -855,11 +855,8 @@
           if (!floorWarningKeys.has(warningKey)) {
             floorWarningKeys.add(warningKey);
             floorWarnings.push(matched.status === 'ambiguous'
-              ? 'اسم مراقب الدور «' + String(assignment.displayName) + '» بتاريخ ' + displayDate(date) +
-                ' يطابق أكثر من معلم (' + matched.candidates.map(function (person) { return person.name; }).join(' / ') +
-                ')؛ يلزم تحديد المعلم من دليل الكنترول.'
-              : 'تعذر مطابقة مراقب الدور «' + String(assignment.displayName) + '» بتاريخ ' +
-                displayDate(date) + ' مع دليل المعلمين؛ لم يُدرج كصف مكرر.');
+              ? 'يوجد اسم خارجي لمراقب الدور يطابق أكثر من معلم؛ يلزم تحديد المراقب من دليل الكنترول.'
+              : 'يوجد اسم خارجي لمراقب الدور غير مرتبط بدليل المعلمين؛ سيظهر في كشف التوقيع اليومي فقط.');
           }
         }
       }
