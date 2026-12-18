@@ -13690,6 +13690,63 @@ test("interactive editor refuses approval when an assigned teacher has an active
 });
 
 
+test("interactive edit releases same-day floor-monitor duty into the draft before assigning a committee", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.floorMonitorAssignments = [{
+    teacherId: "duty-swap-teacher-3",
+    date: "2026/12/21",
+    periodId: "unrelated-period"
+  }];
+  payload.distributionDirty = false;
+  payload.distributionVersion = 9;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-2", inv2Id: null }
+  ];
+
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+  await editor.locator("[data-editor-day]").selectOption("2026/12/21");
+  await expect(editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]'))
+    .toContainText("متاح بعد إلغاء مراقبة الدور في المسودة");
+  await editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]').click();
+
+  const afterMove = await page.evaluate(() => ({
+    assigned: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || "",
+    floor: (state.floorMonitorAssignments || []).some(item =>
+      item.teacherId === "duty-swap-teacher-3" && item.date === "2026/12/21"),
+    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  }));
+  expect(afterMove).toEqual({
+    assigned: "duty-swap-teacher-3",
+    floor: false,
+    held: ["duty-swap-teacher-2"]
+  });
+
+  await editor.locator("[data-editor-undo]").click();
+  const afterUndo = await page.evaluate(() => ({
+    assigned: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || "",
+    floor: (state.floorMonitorAssignments || []).some(item =>
+      item.teacherId === "duty-swap-teacher-3" && item.date === "2026/12/21"),
+    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  }));
+  expect(afterUndo).toEqual({
+    assigned: "duty-swap-teacher-2",
+    floor: true,
+    held: []
+  });
+});
+
 test("interactive editor can replace a paid Grade 12 monitor and persist the new paid recipient", async ({ page }) => {
   const teachers = Array.from({ length: 6 }, (_, index) => ({
     id: "interactive-paid-teacher-" + (index + 1),
