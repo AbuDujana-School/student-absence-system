@@ -1972,6 +1972,28 @@
       opening: false,
       approving: false
     };
+    // The official state is hydrated before the administrator can enter edit mode.
+    // Track persisted root identities so opening the editor never canonicalizes the
+    // complete school snapshot merely to prove that the official state is unchanged.
+    const examOfficialStateIdentityKeys = [
+      'examSchedule', 'examStages', 'monitorCountByStageDate', 'monitorNationalityByStageDate',
+      'floorMonitorAssignments', 'floorMonitorSubjectLabels', 'g11Selection',
+      'g11CommitteeSubjects', 'g11ClassSettings', 'teachers',
+      'teacherDirectorySubjectOverrides', 'enableGradingRelease', 'gradingReleasePolicy',
+      'gradingReleaseDecisions', 'grade12DedicatedTeacherIds', 'sharedMonitoringGroups',
+      'specialCommittee', 'isDemoMode', 'distributionDirty', 'distributionVersion',
+      'lastDistributedAt', 'lockedCommittees', 'auditLog', 'assignments'
+    ];
+    let examOfficialStateIdentity = null;
+    function captureExamOfficialStateIdentity() {
+      const identity = {};
+      examOfficialStateIdentityKeys.forEach(key => { identity[key] = state[key]; });
+      examOfficialStateIdentity = identity;
+    }
+    function isExamOfficialStateIdentityCurrent() {
+      return !!examOfficialStateIdentity &&
+        examOfficialStateIdentityKeys.every(key => state[key] === examOfficialStateIdentity[key]);
+    }
     // Only the explicit editor save action may promote live in-memory edits
     // into the persisted workspace payload.
     let examInteractiveDraftSaveAuthorized = false;
@@ -2040,6 +2062,9 @@
           : cloneExamSnapshot(StorageManager.serializeCore());
         examDistributionWorkspace.workspace = null;
         examDistributionWorkspace.activeMode = null;
+      }
+      if (examDistributionWorkspace.activeMode === null) {
+        captureExamOfficialStateIdentity();
       }
       if (options.updateRollbackAnchor !== false && !restoringDurableExamSnapshot) {
         lastDurableExamSnapshot = cloneExamSnapshot(StorageManager.serialize());
@@ -2208,8 +2233,7 @@
         // New mode always hydrates because it deliberately removes Grade 9–11 seats.
         const canReuseHydratedOfficialState = mode === 'edit' &&
           Array.isArray(state.assignments) &&
-          typeof canonicalExamJson === 'function' &&
-          canonicalExamJson(StorageManager.serializeCore()) === canonicalExamJson(official);
+          isExamOfficialStateIdentityCurrent();
         if (!canReuseHydratedOfficialState &&
             !StorageManager.hydrateCore(draft, { skipReleaseOptimization: true })) {
           examDistributionWorkspace.workspace = null;
@@ -2289,6 +2313,7 @@
       const official = cloneExamSnapshot(examDistributionWorkspace.officialSnapshot);
       if (!StorageManager.hydrateCore(official, { skipReleaseOptimization: true })) return false;
       examDistributionWorkspace.activeMode = null;
+      captureExamOfficialStateIdentity();
       state.pendingDistributionProposal = null;
       recomputeDerivedState({ skipReleaseOptimization: true });
       const envelope = StorageManager.serialize();
@@ -2321,6 +2346,7 @@
       if (!StorageManager.hydrateCore(official, { skipReleaseOptimization: true })) return false;
       examDistributionWorkspace.workspace = null;
       examDistributionWorkspace.activeMode = null;
+      captureExamOfficialStateIdentity();
       state.pendingDistributionProposal = null;
       recomputeDerivedState({ skipReleaseOptimization: true });
       const envelope = StorageManager.serialize();
@@ -2453,6 +2479,7 @@
       examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(officialCandidate);
       examDistributionWorkspace.workspace = null;
       examDistributionWorkspace.activeMode = null;
+      captureExamOfficialStateIdentity();
       window.ExamInteractiveAssignmentEditor?.resetState?.();
       const envelope = StorageManager.serialize();
       const localSaved = writeExamLocalCache(envelope, examCloudRevision);
