@@ -44,6 +44,7 @@ on:
       - "feature/exam-command-isolation-20261209"
       - "feat/exam-shared-monitor-days-20261217"
       - "feat/exam-special-committee-20261217"
+      - "feat/exam-interactive-assignment-editor-20261218"
     paths:
       - "exam-command.html"
       - "exam-command.css"
