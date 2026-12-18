@@ -844,6 +844,17 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hours = ExamOfficialPrintCenter.hoursHtml();
     const whatsappDays = ExamOfficialPrintCenter.whatsappDailyModel();
     const whatsappMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    const originalSpecialCommittee = JSON.parse(JSON.stringify(state.specialCommittee || {}));
+    state.specialCommittee = { enabled:true, monitorCount:1, stageIds:["grade9"], assignments:[] };
+    const specialSeed = ExamSpecialCommittee.getPrintRecords()[0];
+    let whatsappSpecialCommitteeMessage = "";
+    if (specialSeed) {
+      state.specialCommittee.assignments = [{
+        uid:specialSeed.uid, inv1ExternalName:"مراقب اللجنة الخاصة"
+      }];
+      whatsappSpecialCommitteeMessage = ExamOfficialPrintCenter.whatsappDailyMessage(specialSeed.date);
+    }
+    state.specialCommittee = originalSpecialCommittee;
     // Regression: when period IDs are blank, the official start time alone
     // must still classify 08:00 as period 1 and 10:30 as period 2.
     const savedExamPeriodFields = state.examSchedule.map(item => ({
@@ -953,6 +964,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     return {
       whatsappDates: whatsappDays.map(item => item.date),
       whatsappMessage,
+      whatsappSpecialCommitteeMessage,
+      whatsappSpecialCommitteeNameIncluded:whatsappSpecialCommitteeMessage.includes("مراقب اللجنة الخاصة"),
+      whatsappSpecialCommitteeHasNoRoleLabel:!whatsappSpecialCommitteeMessage.includes("اللجنة الخاصة:"),
       whatsappWithReserve,
       whatsappReserveSelectedIncluded: whatsappWithReserve.includes("الاحتياط: معلم احتياط فعلي"),
       whatsappReserveSuggestionExcluded: !whatsappWithReserve.includes("مرشح احتياط غير معتمد"),
@@ -1154,6 +1168,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.whatsappIncludesFloorMonitorAtEnd).toBe(true);
   expect(result.whatsappNamesAreNumbered).toBe(true);
   expect(result.whatsappUsesReferenceHeader).toBe(true);
+  expect(result.whatsappSpecialCommitteeNameIncluded).toBe(true);
+  expect(result.whatsappSpecialCommitteeHasNoRoleLabel).toBe(true);
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
   expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
