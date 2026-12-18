@@ -2538,6 +2538,8 @@
       pause: pauseExamDistributionWorkspace,
       saveDraft: async function() {
         if (!['new','edit'].includes(examDistributionWorkspace.activeMode)) return false;
+        // Flush editor-derived projections once, at the explicit save boundary.
+        if (window.ExamInteractiveAssignmentEditor?.prepareForSave?.() === false) return false;
         examDistributionWorkspace.workspace.editorState =
           window.ExamInteractiveAssignmentEditor?.getPersistentState?.() || { temporaryHoldIds: [] };
         examInteractiveDraftSaveAuthorized = true;
@@ -2548,6 +2550,7 @@
         if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
         const result = await flushExamCloudSave();
         if (result?.ok !== true) return false;
+        window.refreshExamDistributionManager?.();
         renderExamDistributionWorkspace();
         if (typeof renderAll === 'function') renderAll();
         return true;
