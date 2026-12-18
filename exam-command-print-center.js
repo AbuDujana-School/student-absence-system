@@ -1873,7 +1873,18 @@
   }
 
   function printCss() {
+    var fontBase = new URL('./assets/fonts/noto-sans-arabic/', root.location.href).href;
+    var fontVersion = '?v=20261218-noto-local-1';
+    var localFontFaces = [500,600,700,800].map(function (weight) {
+      var arabicUrl = fontBase + 'noto-sans-arabic-arabic-' + weight + '-normal.woff2' + fontVersion;
+      var latinUrl = fontBase + 'noto-sans-arabic-latin-' + weight + '-normal.woff2' + fontVersion;
+      return "@font-face{font-family:'Noto Sans Arabic';font-style:normal;font-weight:" + weight +
+        ";font-display:swap;src:url('" + arabicUrl + "') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF,U+10E60-10E7E,U+1EE00-1EEFF;}" +
+        "@font-face{font-family:'Noto Sans Arabic';font-style:normal;font-weight:" + weight +
+        ";font-display:swap;src:url('" + latinUrl + "') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}";
+    }).join('');
     return [
+      localFontFaces,
       '@media screen{#'+ROOT_ID+'{display:none!important;}}',
       'body.exam-official-print-mode{margin:0!important;padding:0!important;background:#fff!important;}',
       '#'+ROOT_ID+'{font-family:"Times New Roman",serif!important;color:#000!important;background:#fff!important;direction:rtl;}',
@@ -2666,9 +2677,9 @@
         ? '@page{size:297mm 210mm;margin:4.5mm;}@media print{@page{size:297mm 210mm;margin:4.5mm;}}'
         : '@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
       var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#d1d5db!important;min-height:100%!important;}body{overflow:auto!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;padding:9mm!important;margin:10px auto!important;background:#fff!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;overflow:visible!important;}}@media screen and (max-width:700px){html,body{width:100%!important;overflow-x:hidden!important;}#'+ROOT_ID+'{width:'+pageWidth+'!important;max-width:none!important;transform-origin:top center!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{margin:8px auto!important;box-shadow:0 1px 6px rgba(0,0,0,.18)!important;}}';
-      var matrixFontLinks = kind === 'matrix' ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@500;600;700;800&display=swap" rel="stylesheet">' : '';
+      
       if (kind === 'matrix') screenRules += '@media screen{#'+ROOT_ID+'{width:297mm!important;max-width:none!important;margin:0 auto!important;}#'+ROOT_ID+' .om-page.om-reference-page{width:287.95mm!important;min-height:0!important;height:auto!important;max-height:none!important;padding:0!important;margin:0 auto 10px!important;overflow:visible!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;}}';
-      var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+matrixFontLinks+'<title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" dir="rtl">'+html+'</main></body></html>';
+      var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'<title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+screenRules+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" dir="rtl">'+html+'</main></body></html>';
       var status = toolbar.querySelector('[data-preview-status]');
       var printButton = toolbar.querySelector('[data-preview-print]');
       var previewSettled = false;
@@ -2885,8 +2896,8 @@
     var pageRules = kind === 'matrix'
       ? '@page{size:297mm 210mm;margin:4.5mm;}@media print{@page{size:297mm 210mm;margin:4.5mm;}}'
       : '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
-    var matrixFontLinks = kind === 'matrix' ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@500;600;700;800&display=swap" rel="stylesheet">' : '';
-    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+matrixFontLinks+'<title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
+    
+    var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'<title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
     var cleaned = false;
     var printStarted = false;
     var printFontsPending = false;
