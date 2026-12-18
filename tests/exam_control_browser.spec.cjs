@@ -13489,9 +13489,9 @@ test("interactive edit approval is single-flight while the cloud save is pending
   await calls.waitForHeldFirstSave();
   await expect(page.locator("#exam-workspace-approve-edit")).toBeDisabled();
 
-  // The editor surface may still be visible, but the underlying authorized
-  // action is disabled and the in-flight guard must reject another attempt.
-  await editor.locator("[data-editor-approve]").click();
+  // Both the underlying approval action and its editor mirror must be
+  // disabled while the one official commit is in flight.
+  await expect(editor.locator("[data-editor-approve]")).toBeDisabled();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
 
   calls.resolveHeldFirstSaveAsSuccess();
