@@ -529,7 +529,7 @@ test("new distribution starts without prior core committee pins while retaining 
   expect(draft.releaseDecision).toBe("none");
   expect(draft.official.assignments).toEqual(officialBefore.cloudSnapshot.assignments);
   expect(draft.official.distributionVersion).toBe(3);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(saveCallsBeforePrint);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
 test("edit workspace changes only the draft and official reads never replace the draft snapshot", async ({ page }) => {
@@ -1386,7 +1386,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.releaseRowsAreIndependent).toBe(true);
   expect(result.releaseHtmlShowsChosenDate).toBe(true);
   expect(result.releaseHtmlHidesNoReleaseAndInvalidRows).toBe(true);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(saveCallsBeforePrint);
 });
 
 test("incomplete same-revision local recovery is quarantined while valid cloud data still opens", async ({ page }) => {
