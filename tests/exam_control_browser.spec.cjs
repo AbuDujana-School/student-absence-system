@@ -13649,16 +13649,25 @@ test("interactive editor refuses final approval for a teacher assigned to the sp
     const grade9 = window.ExamSpecialCommittee.getPrintRecords({ stageId: "grade9" });
     const grade10 = window.ExamSpecialCommittee.getPrintRecords({ stageId: "grade10" });
     const person = state.teachers.omani.find(item => item.id === "duty-swap-teacher-3");
-    const stats = window.ExamSpecialCommittee.augmentTeacherStats([{
+    const baseStats = [{
       id: person.id, hours: 0, daysSet: new Set(), slots: []
-    }])[0];
+    }];
+    const stats = window.ExamSpecialCommittee.augmentTeacherStats(baseStats)[0];
+    const coreStats = window.ExamSpecialCommittee.augmentTeacherStats(baseStats, {
+      stageIds: ["grade9", "grade10", "grade11"]
+    })[0];
+    const grade12OnlyStats = window.ExamSpecialCommittee.augmentTeacherStats(baseStats, {
+      stageIds: ["grade12"]
+    })[0];
     return {
       recordCount: records.length,
       grade9Count: grade9.length,
       grade10Count: grade10.length,
       grade: grade9[0]?.grade || "",
       countedAsDuty: Number(stats?.specialCommitteeDuties || 0) > 0 &&
-        Number(stats?.hours || 0) > 0
+        Number(stats?.hours || 0) > 0,
+      includedInCoreFairness: Number(coreStats?.specialCommitteeDuties || 0) > 0,
+      excludedFromGrade12Projection: Number(grade12OnlyStats?.specialCommitteeDuties || 0) === 0
     };
   });
   expect(specialPlacement.recordCount).toBeGreaterThan(0);
@@ -13666,6 +13675,8 @@ test("interactive editor refuses final approval for a teacher assigned to the sp
   expect(specialPlacement.grade10Count).toBe(0);
   expect(specialPlacement.grade).toContain("الصف التاسع");
   expect(specialPlacement.countedAsDuty).toBe(true);
+  expect(specialPlacement.includedInCoreFairness).toBe(true);
+  expect(specialPlacement.excludedFromGrade12Projection).toBe(true);
 
   await editor.locator("[data-editor-approve]").click();
   await expect(page.locator("#toast-container")).toContainText("اللجنة الخاصة");
