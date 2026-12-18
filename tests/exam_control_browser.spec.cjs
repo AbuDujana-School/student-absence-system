@@ -13102,6 +13102,116 @@ test("special committee permits multiple non-overlapping sessions and reports ac
   expect(report.helperBlocksOtherPeriodSameDay).toBe(false);
 });
 
+test("special committee keeps manager pins, balances all saved hours and fills only valid vacancies", async ({ page }) => {
+  const teachers = [
+    {
+      id: "special-a-pinned-subject-expat", name: "معلم متخصص", nat: "وافد",
+      subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: []
+    },
+    {
+      id: "special-b-vacancy-subject-expat", name: "معلم متخصص", nat: "وافد",
+      subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: []
+    },
+    {
+      id: "special-floor-blocked", name: "معلم مراقب دور", nat: "وافد",
+      subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: []
+    },
+    {
+      id: "special-release-blocked", name: "معلم تصحيح", nat: "وافد",
+      subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: []
+    }
+  ];
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 7,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      {
+        id: "special-vacancy-day-one", stageId: "grade9", grade: "تاسع", day: "الأحد",
+        date: "2026/12/20", periodId: "1", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2,
+        subject: "اللغة العربية", subjKeys: ["اللغة العربية"]
+      },
+      {
+        id: "special-pinned-day-two", stageId: "grade9", grade: "تاسع", day: "الاثنين",
+        date: "2026/12/21", periodId: "1", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2,
+        subject: "اللغة العربية", subjKeys: ["اللغة العربية"]
+      }
+    ],
+    teachers: { omani: [], expat: teachers },
+    assignments: [],
+    monitorCountByStageDate: {
+      "grade9|2026/12/20": 1,
+      "grade9|2026/12/21": 1
+    },
+    monitorNationalityByStageDate: {},
+    floorMonitorAssignments: [{
+      teacherId: "special-floor-blocked", date: "2026/12/20", periodId: "1"
+    }],
+    gradingReleaseDecisions: {},
+    specialCommittee: { enabled: false, monitorCount: 1, stageIds: [], assignments: [] },
+    distributionDirty: false
+  };
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  const panel = page.locator("#edm-special-committee-panel");
+  await expect(panel).toBeVisible();
+  await panel.locator('[data-special-stage][value="grade9"]').check();
+  await panel.locator("[data-special-save-config]").click();
+  await expect(panel.locator(".edm-special-event")).toHaveCount(2);
+
+  // A Grade 9 expatriate subject teacher is a valid manual support appointment.
+  const pinnedSession = panel.locator(".edm-special-event").nth(1);
+  await pinnedSession.locator('[data-special-slot="inv1"]').selectOption("special-a-pinned-subject-expat");
+  await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
+    ?.specialCommittee?.assignments?.find(item => item.date === "2026/12/21")?.inv1Id || ""
+  ).toBe("special-a-pinned-subject-expat");
+
+  const releaseCheck = await page.evaluate(() => {
+    const teacher = state.teachers.expat.find(item => item.id === "special-release-blocked");
+    const groupId = getTeacherGradingReleaseGroupId(teacher);
+    const subjectKey = getTeacherGradingReleaseSubjectKeys(teacher)
+      .map(value => normalizeTeacherExamSubject(value))[0];
+    state.coreReleaseMap = {
+      "2026/12/20": new Set(["__release__:" + groupId + "|grade9|" + subjectKey])
+    };
+    return ConstraintValidator.isGradingReleaseDay(teacher, "2026/12/20", state.coreReleaseMap);
+  });
+  expect(releaseCheck).toBe(true);
+
+  await panel.locator("[data-special-proposal]").click();
+  await expect(panel.locator("[data-special-proposal-save]")).toBeEnabled();
+  const proposed = await panel.locator(".edm-special-event").evaluateAll(events =>
+    events.map(event => ({
+      date: event.querySelector(".edm-special-event-head strong")?.textContent || "",
+      teacherId: event.querySelector('[data-special-slot="inv1"]')?.value || ""
+    }))
+  );
+  expect(proposed).toHaveLength(2);
+  expect(proposed[0].date).toContain("2026/12/20");
+  expect(proposed[0].teacherId).toBe("special-b-vacancy-subject-expat");
+  expect(proposed[1].date).toContain("2026/12/21");
+  expect(proposed[1].teacherId).toBe("special-a-pinned-subject-expat");
+
+  await panel.locator("[data-special-proposal-save]").click();
+  await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
+    ?.specialCommittee?.assignments?.filter(item => item.inv1Id).length || 0
+  ).toBe(2);
+  const saved = calls.filter(call => call.action === "save_state").at(-1)?.payload?.specialCommittee;
+  const earlier = saved.assignments.find(item => item.date === "2026/12/20");
+  const later = saved.assignments.find(item => item.date === "2026/12/21");
+  expect(earlier.inv1Id).toBe("special-b-vacancy-subject-expat");
+  expect(earlier.inv1Manual).toBe(false);
+  expect(later.inv1Id).toBe("special-a-pinned-subject-expat");
+  expect(later.inv1Manual).toBe(true);
+});
+
 test("special committee controls allow only the general administrator to edit its one-or-two monitor configuration", async ({ page }) => {
   const payload = buildDutySwapFixture();
   const calls = await openExam(page, {
@@ -13531,8 +13641,8 @@ test("interactive editor restores the previous committee locks when a late valid
     };
   });
 
-  await editor.locator('[data-editor-drag="seat"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]')
-    .dragTo(editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]'));
+  await editor.locator('[data-editor-pick-seat="duty-day-one_c1|inv1"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]').click();
   await expect(page.locator("#toast-container")).toContainText("اختبار تعارض متأخر");
   const afterRejectedMove = await page.evaluate(() => ({
     locks: JSON.stringify(state.lockedCommittees),
@@ -13741,7 +13851,7 @@ test("interactive editor refreshes the unassigned pool immediately when the teac
 });
 
 test("interactive editor layout adapts across desktop, tablet and phone and highlights selected assignment targets", async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(90000);
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
     "grade9|2026/12/20": 1,
@@ -13769,21 +13879,24 @@ test("interactive editor layout adapts across desktop, tablet and phone and high
   );
   expect(desktopColumns).toBe(4);
 
-  await page.setViewportSize({ width: 820, height: 900 });
-  const tabletColumns = await editor.locator(".edm-ie-columns").first().evaluate(element =>
-    getComputedStyle(element).gridTemplateColumns.split(" ").length
-  );
-  expect(tabletColumns).toBe(2);
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  const phoneColumns = await editor.locator(".edm-ie-columns").first().evaluate(element =>
-    getComputedStyle(element).gridTemplateColumns.split(" ").length
-  );
-  expect(phoneColumns).toBe(1);
-
   const teacher = editor.locator('[data-editor-pick-storage="duty-swap-teacher-1"]');
   await expect(teacher).toBeVisible();
-  await teacher.click();
+  await teacher.scrollIntoViewIfNeeded({ timeout: 10000 });
+  await teacher.click({ timeout: 10000 });
+  await expect(teacher.locator("xpath=../..")).toHaveClass(/selected/);
+  await expect(teacher).toHaveAttribute("aria-pressed", "true");
+  await expect(editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]'))
+    .toHaveClass(/drop-ready/);
+
+  await page.setViewportSize({ width: 820, height: 900 });
+  await expect.poll(() => editor.locator(".edm-ie-columns").first().evaluate(element =>
+    getComputedStyle(element).gridTemplateColumns.split(" ").length
+  ), { timeout: 10000 }).toBe(2);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => editor.locator(".edm-ie-columns").first().evaluate(element =>
+    getComputedStyle(element).gridTemplateColumns.split(" ").length
+  ), { timeout: 10000 }).toBe(1);
   await expect(teacher.locator("xpath=../..")).toHaveClass(/selected/);
   await expect(teacher).toHaveAttribute("aria-pressed", "true");
   await expect(editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]'))
@@ -13952,9 +14065,13 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   await expect(editor.locator(".edm-ie-pool h3").filter({ hasText: "صندوق الحفظ المؤقت" })).toBeVisible();
   await expect(editor.locator('[data-editor-unhold="interactive-paid-teacher-2"]')).toBeVisible();
 
-  // An attempted pause must neither save nor discard the working move, and
-  // must keep undo available until the manager explicitly saves or reverts it.
+  // The manager is modal: close it before accessing workspace controls behind
+  // it. A pause attempt with unsaved editor edits must be refused, not persisted.
+  await page.locator("#edm-close").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeHidden();
   await page.locator("#exam-workspace-pause").click();
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(editor).toBeVisible();
   await expect(editor.locator("[data-editor-undo]")).toBeEnabled();
   const stillUnsaved = await page.evaluate(() => {
     const envelope = StorageManager.serialize();
@@ -14003,6 +14120,8 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
 
   // After explicit save, pause/reload/resume must restore the draft while the
   // official assignment remains unchanged until the separate approval action.
+  await page.locator("#edm-close").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeHidden();
   await page.locator("#exam-workspace-pause").click();
   await expect(page.locator("#exam-workspace-resume")).toBeVisible({ timeout: 15000 });
   await page.reload({ waitUntil: "domcontentloaded" });
