@@ -856,8 +856,8 @@
         </div>
       </div>
 
-      <!-- Direct Copy-Paste Boxes with Preview -->
       <div id="teacher-workspace-notice" class="hidden rounded-xl border border-amber-300/35 bg-amber-300/10 px-4 py-3 text-xs font-bold leading-6 text-amber-100" role="status" aria-live="polite"></div>
+            <!-- Direct Copy-Paste Boxes with Preview -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div class="glass-light rounded-2xl p-4 flex flex-col justify-between border-t-4 border-emerald-600">
           <div>
@@ -1281,17 +1281,18 @@
 <script src="./exam-command-reports.js?v=20261218-grade12-paid-print-1"></script>
 <script src="./exam-command-allocation.js?v=20261218-sohar-diagnostics-2"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
-<script src="./exam-command-ui-helpers.js?v=20261212-ui-helpers-3"></script>
-<script src="./exam-command-dashboard.js?v=20261216-committee-overrides-1"></script>
+<script src="./exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-3"></script>
+<script src="./exam-command-dashboard.js?v=20261218-render-reuse-1"></script>
 <script src="./exam-command-results-view.js?v=20261216-committee-overrides-1"></script>
-<script src="./exam-command-management-view.js?v=20261218-workspace-guards-4"></script>
+<script src="./exam-command-management-view.js?v=20261218-workspace-guards-5"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
-<script src="./exam-command-cloud.js?v=20261218-permission-workspace-4"></script>
-<script src="./exam-command-distribution-manager.js?v=20261218-workspace-distribution-3"></script>
-<script src="./exam-command-special-committee.js?v=20261218-dual-workspace-1"></script>
-<script src="./exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2"></script>
+<script src="./exam-command-cloud.js?v=20261218-permission-workspace-5"></script>
+<script src="./exam-command-distribution-manager.js?v=20261218-workspace-distribution-4"></script>
+<script src="./exam-command-interactive-editor.js?v=20261218-deferred-board-render-1"></script>
+<script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
+<script src="./exam-command-floor-monitor-manager.js?v=20261218-floor-readonly-2"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-print-center.js?v=20261218-dual-workspace-1"></script>
+<script src="./exam-command-print-center.js?v=20261218-official-print-2"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -1941,7 +1942,9 @@
                 : null
             };
           });
-          recomputeDerivedState({ skipReleaseOptimization: options.skipReleaseOptimization === true });
+          if (options.skipDerivedRecompute !== true) {
+            recomputeDerivedState({ skipReleaseOptimization: options.skipReleaseOptimization === true });
+          }
         } else if (Number(parsed.schemaVersion) >= 6) {
           // v6 backups explicitly store null after an intentional schedule reset.
           // Legacy v5 backups may omit assignments; preserve the live allocation.
@@ -1968,8 +1971,34 @@
       workspace: null,
       activeMode: null,
       officialReadDepth: 0,
-      opening: false
+      opening: false,
+      approving: false
     };
+    // The official state is hydrated before the administrator can enter edit mode.
+    // Track persisted root identities so opening the editor never canonicalizes the
+    // complete school snapshot merely to prove that the official state is unchanged.
+    const examOfficialStateIdentityKeys = [
+      'examSchedule', 'examStages', 'monitorCountByStageDate', 'monitorNationalityByStageDate',
+      'floorMonitorAssignments', 'floorMonitorSubjectLabels', 'g11Selection',
+      'g11CommitteeSubjects', 'g11ClassSettings', 'teachers',
+      'teacherDirectorySubjectOverrides', 'enableGradingRelease', 'gradingReleasePolicy',
+      'gradingReleaseDecisions', 'grade12DedicatedTeacherIds', 'sharedMonitoringGroups',
+      'specialCommittee', 'isDemoMode', 'distributionDirty', 'distributionVersion',
+      'lastDistributedAt', 'lockedCommittees', 'auditLog', 'assignments'
+    ];
+    let examOfficialStateIdentity = null;
+    function captureExamOfficialStateIdentity() {
+      const identity = {};
+      examOfficialStateIdentityKeys.forEach(key => { identity[key] = state[key]; });
+      examOfficialStateIdentity = identity;
+    }
+    function isExamOfficialStateIdentityCurrent() {
+      return !!examOfficialStateIdentity &&
+        examOfficialStateIdentityKeys.every(key => state[key] === examOfficialStateIdentity[key]);
+    }
+    // Only the explicit editor save action may promote live in-memory edits
+    // into the persisted workspace payload.
+    let examInteractiveDraftSaveAuthorized = false;
     const cloneExamSnapshot = value => value == null ? value : JSON.parse(JSON.stringify(value));
     const serializeExamCore = StorageManager.serialize.bind(StorageManager);
     const hydrateExamCoreOriginal = StorageManager.hydrate.bind(StorageManager);
@@ -1980,7 +2009,9 @@
     StorageManager.serialize = () => {
       const current = StorageManager.serializeCore();
       if (examDistributionWorkspace.activeMode && examDistributionWorkspace.workspace &&
-          examDistributionWorkspace.officialReadDepth === 0) {
+          examDistributionWorkspace.officialReadDepth === 0 &&
+          (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges !== true ||
+            examInteractiveDraftSaveAuthorized)) {
         examDistributionWorkspace.workspace.payload = cloneExamSnapshot(current);
         examDistributionWorkspace.workspace.updatedAt = new Date().toISOString();
       }
@@ -2003,7 +2034,17 @@
           Number.isSafeInteger(workspace.baseDistributionVersion) && workspace.baseDistributionVersion >= 0 &&
           workspace.payload && Number(workspace.payload.schemaVersion) === 7 &&
           workspace.payload.teachers && Array.isArray(workspace.payload.teachers.omani) &&
-          Array.isArray(workspace.payload.teachers.expat)
+          Array.isArray(workspace.payload.teachers.expat) &&
+          (workspace.editorState === undefined || (
+            workspace.editorState && typeof workspace.editorState === 'object' &&
+            !Array.isArray(workspace.editorState) &&
+            Object.keys(workspace.editorState).every(key => key === 'temporaryHoldIds') &&
+            Array.isArray(workspace.editorState.temporaryHoldIds) &&
+            workspace.editorState.temporaryHoldIds.length <= 500 &&
+            workspace.editorState.temporaryHoldIds.every(id =>
+              typeof id === 'string' && id.trim().length > 0 && id.length <= 256) &&
+            new Set(workspace.editorState.temporaryHoldIds).size === workspace.editorState.temporaryHoldIds.length
+          ))
         );
         if (!validWorkspace || !payload.officialSnapshot ||
             Number(payload.officialSnapshot.schemaVersion) !== 7) return false;
@@ -2023,6 +2064,9 @@
           : cloneExamSnapshot(StorageManager.serializeCore());
         examDistributionWorkspace.workspace = null;
         examDistributionWorkspace.activeMode = null;
+      }
+      if (examDistributionWorkspace.activeMode === null) {
+        captureExamOfficialStateIdentity();
       }
       if (options.updateRollbackAnchor !== false && !restoringDurableExamSnapshot) {
         lastDurableExamSnapshot = cloneExamSnapshot(StorageManager.serialize());
@@ -2130,7 +2174,11 @@
       });
       ['exam-workspace-new', 'exam-workspace-edit', 'exam-workspace-resume',
         'exam-workspace-pause', 'exam-workspace-discard', 'exam-workspace-approve-edit']
-        .forEach(id => { const button = document.getElementById(id); if (button) button.disabled = examDistributionWorkspace.opening; });
+        .forEach(id => {
+          const button = document.getElementById(id);
+          if (button) button.disabled = examDistributionWorkspace.opening ||
+            (id === 'exam-workspace-approve-edit' && examDistributionWorkspace.approving === true);
+        });
       toggle('exam-workspace-new', !mode && !workspace);
       toggle('exam-workspace-edit', !mode && !workspace);
       toggle('exam-workspace-resume', !mode && !!workspace);
@@ -2206,14 +2254,27 @@
           payload: draft
         };
         examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(official);
-        if (!StorageManager.hydrateCore(draft, { skipReleaseOptimization: true })) {
+        // In edit mode, the page is already hydrated from this official
+        // snapshot. Reuse that live state only when its persisted representation
+        // is byte-for-byte equivalent; otherwise hydrate the draft as before.
+        // New mode always hydrates because it deliberately removes Grade 9–11 seats.
+        const canReuseHydratedOfficialState = mode === 'edit' &&
+          Array.isArray(state.assignments) &&
+          isExamOfficialStateIdentityCurrent();
+        if (!canReuseHydratedOfficialState &&
+            !StorageManager.hydrateCore(draft, { skipReleaseOptimization: true })) {
           examDistributionWorkspace.workspace = null;
           showToast('تعذر تحميل المسودة؛ بقي التوزيع الرسمي كما هو.', 'error');
           return false;
         }
         examDistributionWorkspace.activeMode = mode;
+        window.ExamInteractiveAssignmentEditor?.resetState?.();
         state.pendingDistributionProposal = null;
-        recomputeDerivedState({ skipReleaseOptimization: true });
+        // hydrateCore() has already rebuilt the derived state for this draft when
+        // its assignments are present. Keep a fallback for older/empty drafts.
+        if (!Array.isArray(draft.assignments)) {
+          recomputeDerivedState({ skipReleaseOptimization: true });
+        }
         // Initial workspace creation is a local checkpoint only. The first
         // actual user edit queues the envelope; no automatic distribution is saved.
         if (!persistExamWorkspaceEnvelope(false)) {
@@ -2224,7 +2285,11 @@
           return false;
         }
         renderExamDistributionWorkspace();
-        if (typeof renderAll === 'function') renderAll();
+        // Reusing the already-hydrated official snapshot means no dashboard data changed.
+        // Avoid a second full application render on edit-entry; it is redundant and can
+        // block input on school-sized rosters. New mode or a required re-hydration still
+        // gets the complete render pass.
+        if (typeof renderAll === 'function' && !canReuseHydratedOfficialState) renderAll();
         showToast(mode === 'new'
           ? 'بدأ توزيع جديد من مدخلات المدرسة دون توريث تشكيلات 9–11 أو أقفالها السابقة.'
           : 'فُتحت نسخة مستقلة من التوزيع الرسمي لتعديل المقاعد الحالية فقط.',
@@ -2246,8 +2311,13 @@
         return false;
       }
       examDistributionWorkspace.activeMode = workspace.mode;
+      window.ExamInteractiveAssignmentEditor?.restoreState?.(workspace.editorState || null);
       state.pendingDistributionProposal = null;
-      recomputeDerivedState({ skipReleaseOptimization: true });
+      // A normal persisted workspace has an assignment array and was recalculated
+      // by hydrateCore(); only fall back for older/empty workspace payloads.
+      if (!Array.isArray(workspace.payload?.assignments)) {
+        recomputeDerivedState({ skipReleaseOptimization: true });
+      }
       renderExamDistributionWorkspace();
       if (typeof renderAll === 'function') renderAll();
       showToast('تم استئناف المسودة. ستبقى النسخة الرسمية كما هي حتى الاعتماد.', 'success');
@@ -2255,7 +2325,12 @@
     }
 
     async function pauseExamDistributionWorkspace() {
-      if (!examDistributionWorkspace.activeMode || !StorageManager.save()) return false;
+      if (!examDistributionWorkspace.activeMode) return false;
+      if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
+        showToast('لديك تغييرات لم تحفظها. احفظ المسودة أولاً أو تراجع عن التغييرات قبل إيقاف مساحة العمل.', 'warning');
+        return false;
+      }
+      if (!StorageManager.save()) return false;
       if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
       const result = await flushExamCloudSave();
       if (result?.ok !== true) {
@@ -2265,6 +2340,7 @@
       const official = cloneExamSnapshot(examDistributionWorkspace.officialSnapshot);
       if (!StorageManager.hydrateCore(official, { skipReleaseOptimization: true })) return false;
       examDistributionWorkspace.activeMode = null;
+      captureExamOfficialStateIdentity();
       state.pendingDistributionProposal = null;
       recomputeDerivedState({ skipReleaseOptimization: true });
       const envelope = StorageManager.serialize();
@@ -2297,6 +2373,7 @@
       if (!StorageManager.hydrateCore(official, { skipReleaseOptimization: true })) return false;
       examDistributionWorkspace.workspace = null;
       examDistributionWorkspace.activeMode = null;
+      captureExamOfficialStateIdentity();
       state.pendingDistributionProposal = null;
       recomputeDerivedState({ skipReleaseOptimization: true });
       const envelope = StorageManager.serialize();
@@ -2361,6 +2438,7 @@
         showToast('تعذر تأكيد إلغاء المسودة سحابياً؛ استُعيدت المسودة الأصلية كما كانت، وأوقفنا إعادة إرسال طلب الإلغاء. النسخة الرسمية لم تتغير.', 'warning');
         return false;
       }
+      window.ExamInteractiveAssignmentEditor?.resetState?.();
       showToast('أُلغيت المسودة فقط. بقي التوزيع الرسمي كما هو.', 'success');
       return true;
     }
@@ -2428,6 +2506,8 @@
       examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(officialCandidate);
       examDistributionWorkspace.workspace = null;
       examDistributionWorkspace.activeMode = null;
+      captureExamOfficialStateIdentity();
+      window.ExamInteractiveAssignmentEditor?.resetState?.();
       const envelope = StorageManager.serialize();
       const localSaved = writeExamLocalCache(envelope, examCloudRevision);
       lastDurableExamSnapshot = cloneExamSnapshot(envelope);
@@ -2446,9 +2526,32 @@
       get activeMode() { return examDistributionWorkspace.activeMode; },
       get hasDraft() { return !!examDistributionWorkspace.workspace; },
       get draftMode() { return examDistributionWorkspace.workspace?.mode || null; },
+      // Read-only diagnostic: helps prove whether the loaded official snapshot
+      // is still the live state before a manager enters edit mode.
+      get officialStateIdentityMismatches() {
+        return examOfficialStateIdentityKeys.filter(key =>
+          !examOfficialStateIdentity || state[key] !== examOfficialStateIdentity[key]
+        );
+      },
       begin: beginExamDistributionWorkspace,
       resume: resumeExamDistributionWorkspace,
       pause: pauseExamDistributionWorkspace,
+      saveDraft: async function() {
+        if (!['new','edit'].includes(examDistributionWorkspace.activeMode)) return false;
+        examDistributionWorkspace.workspace.editorState =
+          window.ExamInteractiveAssignmentEditor?.getPersistentState?.() || { temporaryHoldIds: [] };
+        examInteractiveDraftSaveAuthorized = true;
+        let localSaved = false;
+        try { localSaved = StorageManager.save() === true; }
+        finally { examInteractiveDraftSaveAuthorized = false; }
+        if (!localSaved) return false;
+        if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
+        const result = await flushExamCloudSave();
+        if (result?.ok !== true) return false;
+        renderExamDistributionWorkspace();
+        if (typeof renderAll === 'function') renderAll();
+        return true;
+      },
       discard: discardExamDistributionWorkspace,
       withOfficialRead: withOfficialExamRead
     };
@@ -2464,7 +2567,53 @@
     function recomputeDerivedState(options = {}) {
       deferredReleaseOptimizationPending = options.skipReleaseOptimization === true;
       const committees = state.assignments || [];
-      const releasePlan = ConstraintValidator.buildReleaseMap(committees.length ? committees : getActiveCommittees());
+      if (options.specialOnly === true) {
+        // Special-committee saves change only this independent duty ledger.
+        // The regular schedule, release decisions, and ordinary assignments are
+        // unchanged, so refresh only the derived workload/fairness projections.
+        const specialRecords = window.ExamSpecialCommittee?.getPrintRecords?.() || [];
+        const activeCommittees = committees.length ? committees : getActiveCommittees();
+        const coreCommittees = getCoreDistributionCommittees(activeCommittees);
+        const specialCoreRecords = specialRecords.filter(record =>
+          Array.isArray(record.stageIds) &&
+          record.stageIds.some(stageId => ['grade9', 'grade10', 'grade11'].includes(String(stageId)))
+        );
+        const augment = window.ExamSpecialCommittee?.augmentTeacherStats;
+        const baseFullStats = Array.isArray(state.teacherStats) ? state.teacherStats : [];
+        const baseCoreStats = Array.isArray(state.coreTeacherStats) ? state.coreTeacherStats : [];
+        const fullSpecialStats = augment ? augment(baseFullStats) : baseFullStats;
+        const coreSpecialStats = augment
+          ? augment(baseCoreStats, { stageIds: ['grade9', 'grade10', 'grade11'] })
+          : baseCoreStats;
+        state.fairnessMetrics = computeFairnessMetrics(
+          fullSpecialStats,
+          [...activeCommittees, ...specialRecords],
+          state.lastValidation || { violations: [] }
+        );
+        state.coreFairnessTeacherStats = coreSpecialStats;
+        state.coreFairnessMetrics = computeFairnessMetrics(
+          coreSpecialStats,
+          [...coreCommittees, ...specialCoreRecords],
+          state.coreLastValidation || { violations: [] }
+        );
+        state.specialCommitteeTeacherStats = fullSpecialStats;
+        return;
+      }
+      // Approval already performs an independent full-schedule release-plan and
+      // assignment validation before mutating the draft. Reuse those immutable
+      // results here instead of running the same expensive checks a second time.
+      const suppliedReleasePlan = options.releasePlan;
+      const hasReusableReleasePlan = suppliedReleasePlan &&
+        typeof suppliedReleasePlan === 'object' &&
+        suppliedReleasePlan.releaseMap &&
+        Array.isArray(suppliedReleasePlan.scheduleRows);
+      const releasePlan = hasReusableReleasePlan
+        ? suppliedReleasePlan
+        : ConstraintValidator.buildReleaseMap(
+            committees.length ? committees : getActiveCommittees(),
+            undefined,
+            { skipRecommendationOptimization: options.skipReleaseOptimization === true }
+          );
       const releaseMap = releasePlan.releaseMap;
       state.releaseMap = releaseMap;
       state.gradingReleaseSchedule = releasePlan.scheduleRows;
@@ -2492,8 +2641,19 @@
 
       const stats = Object.values(tMap);
       state.teacherStats = stats;
-      state.lastValidation = ConstraintValidator.validateSchedule(committees, releaseMap);
-      state.fairnessMetrics = computeFairnessMetrics(state.teacherStats, committees, state.lastValidation);
+      state.lastValidation = options.validation &&
+        Array.isArray(options.validation.violations) &&
+        Array.isArray(options.validation.warnings)
+        ? options.validation
+        : ConstraintValidator.validateSchedule(committees, releaseMap);
+      const specialAllRecords = window.ExamSpecialCommittee?.getPrintRecords?.() || [];
+      state.fairnessMetrics = computeFairnessMetrics(
+        window.ExamSpecialCommittee?.augmentTeacherStats
+          ? window.ExamSpecialCommittee.augmentTeacherStats(state.teacherStats)
+          : state.teacherStats,
+        [...committees, ...specialAllRecords],
+        state.lastValidation
+      );
 
       // A second, isolated derived view powers the grades 9–11 core allocator.
       // The full state above remains available to Grade 12 reports and paid duty.
@@ -2552,15 +2712,26 @@
         state.coreReleaseMap,
         { enforceCoreScope: true }
       );
+      // A special-committee assignment selected for grades 9–11 is a real
+      // duty and contributes to those teachers' hours, days and duty slots.
+      // Grade 12 special duties remain excluded from core fairness metrics.
+      state.coreFairnessTeacherStats = window.ExamSpecialCommittee?.augmentTeacherStats
+        ? window.ExamSpecialCommittee.augmentTeacherStats(state.coreTeacherStats, {
+            stageIds: ['grade9', 'grade10', 'grade11']
+          })
+        : state.coreTeacherStats;
+      const specialCoreRecords = specialAllRecords.filter(record =>
+        Array.isArray(record.stageIds) &&
+        record.stageIds.some(stageId => ['grade9', 'grade10', 'grade11'].includes(String(stageId)))
+      );
       state.coreFairnessMetrics = computeFairnessMetrics(
-        state.coreTeacherStats,
-        coreCommittees,
+        state.coreFairnessTeacherStats,
+        [...coreCommittees, ...specialCoreRecords],
         state.coreLastValidation
       );
 
-      // Keep special-committee hours in a separate reporting projection.
-      // Never mutate state.teacherStats: committee allocation, teacher eligibility,
-      // fairness, swaps and workload selection all consume that operational ledger.
+      // Keep the full special-committee workload as a reporting projection.
+      // Do not mutate the operational teacher ledger used by the allocator.
       state.specialCommitteeTeacherStats = window.ExamSpecialCommittee?.augmentTeacherStats
         ? window.ExamSpecialCommittee.augmentTeacherStats(state.teacherStats)
         : state.teacherStats;
@@ -2599,8 +2770,12 @@
         }
       });
       const teachers = [...rosterById.values()];
-      const stats = new Map((Array.isArray(coreTeacherStats) ? coreTeacherStats : [])
-        .map(item => [String(item.id), item]));
+      const balancingStats = window.ExamSpecialCommittee?.augmentTeacherStats
+        ? window.ExamSpecialCommittee.augmentTeacherStats(coreTeacherStats, {
+            stageIds: ['grade12'], exclusiveStages: true
+          })
+        : (Array.isArray(coreTeacherStats) ? coreTeacherStats : []);
+      const stats = new Map(balancingStats.map(item => [String(item.id), item]));
       const hours = new Map(teachers.map(teacher => [
         String(teacher.id), Math.max(0, Number(stats.get(String(teacher.id))?.hours) || 0)
       ]));
@@ -2668,6 +2843,8 @@
         const date = normalizeExamDutyDate(committee.date);
         if (coreByDate.get(date)?.has(id)) return false;
         if (!teacherCanMonitorExamStage(teacher, 'grade12')) return false;
+        if (isCoreTeacherUnavailableOnDate(teacher, committee.date)) return false;
+        if (isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, committee.date, committee)) return false;
         if (ConstraintValidator.isExcused(teacher, committee.date) ||
             ConstraintValidator.isSubjectConflict(teacher, committee) ||
             ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)) return false;
@@ -3046,9 +3223,11 @@
       const usedTeacherDates = new Set();
       const floorAssignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
       activePeriods.forEach(period => {
+        // A floor-monitor record reserves its teacher for the entire exam
+        // date. Keep periodId as display metadata only; it must not permit a
+        // second committee duty in another period on the same day.
         const selected = floorAssignments.filter(item =>
-          normalizeFloorMonitorDate(item.date) === period.date &&
-          String(item.periodId || '').trim() === period.periodId
+          normalizeFloorMonitorDate(item.date) === period.date
         );
         // An empty selection is valid: the administrator assigns a floor
         // monitor only when needed.
@@ -3072,7 +3251,7 @@
           if (releaseMap && ConstraintValidator.isGradingReleaseDay(teacher, period.date, releaseMap)) {
             issues.push('المعلم ' + teacher.name + ' مفرغ للتصحيح في يوم مراقبة الدور ' + period.date + '.');
           }
-          if (isCoreTeacherUnavailableOnDate(teacher, period.date)) {
+          if (isTeacherAssignedToGrade12OnDate(teacher.id, period.date)) {
             issues.push('المعلم ' + teacher.name + ' مكلف بمراقبة الصف الثاني عشر في يوم مراقبة الدور ' + period.date + '.');
           }
           if (options.checkProposedCommitteeConflicts === true) {
@@ -3308,6 +3487,54 @@
       return { ok: true, proposal: state.pendingDistributionProposal };
     }
 
+    function getFloorMonitorApprovalViolations(committees, activeSchedule) {
+      if (typeof ConstraintValidator.createFloorMonitorConflictChecker !== 'function') {
+        return ['تعذر التحقق من سجلات مراقبة الدور؛ أوقفنا الاعتماد حفاظاً على سلامة التوزيع.'];
+      }
+      const conflicts = [];
+      const hasFloorDuty = ConstraintValidator.createFloorMonitorConflictChecker(activeSchedule);
+      (Array.isArray(committees) ? committees : []).forEach(committee => {
+        [committee?.inv1, committee?.inv2].filter(person =>
+          person?.id && person.externalManual !== true
+        ).forEach(person => {
+          if (hasFloorDuty(person, committee)) {
+            conflicts.push('المعلم ' + (person.name || person.id) +
+              ' مكلف بمراقبة الدور في تاريخ ' + committee.date +
+              ' ولا يجوز إسناده إلى لجنة مراقبة في اليوم نفسه.');
+          }
+        });
+      });
+      return [...new Set(conflicts)];
+    }
+
+    function getInteractiveAssignmentApprovalViolations(committees, activeSchedule) {
+      const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+      const byId = new Map(roster.map(teacher => [String(teacher?.id || ''), teacher]));
+      const violations = [];
+      (Array.isArray(committees) ? committees : []).forEach(committee => {
+        [committee?.inv1, committee?.inv2].filter(person =>
+          person?.id && person.externalManual !== true
+        ).forEach(person => {
+          const teacher = byId.get(String(person.id));
+          if (!teacher) {
+            violations.push('المعلم ' + (person.name || person.id) + ' غير موجود في دليل المدرسة.');
+            return;
+          }
+          if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
+            violations.push('المعلم ' + (teacher.name || teacher.id) +
+              ' غير مؤهل للمرحلة ' + (committee.grade || committee.stageId || '') + '.');
+          }
+          if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
+            String(teacher.id), committee.date, committee
+          )) {
+            violations.push('المعلم ' + (teacher.name || teacher.id) +
+              ' لديه تكليف في اللجنة الخاصة بتاريخ ' + committee.date + '.');
+          }
+        });
+      });
+      return [...new Set(violations)];
+    }
+
     async function approveExamDistributionProposal() {
       const currentRosterIds = new Set([...state.teachers.omani, ...state.teachers.expat].map(teacher => String(teacher.id || '')).filter(Boolean));
       if (!requireExamManageAccess()) return { ok: false, reason: 'no_manage_access' };
@@ -3390,6 +3617,16 @@
         showToast(reason, 'error');
         return { ok: false, reason };
       }
+      const proposedCommittees = [...(proposal.committees || []), ...(proposal.grade12Committees || [])];
+      const independentAssignmentViolations = [
+        ...getFloorMonitorApprovalViolations(proposedCommittees, allActiveCommittees),
+        ...getInteractiveAssignmentApprovalViolations(proposedCommittees, allActiveCommittees)
+      ];
+      if (independentAssignmentViolations.length) {
+        const reason = [...new Set(independentAssignmentViolations)].slice(0, 5).join('؛ ');
+        showToast(reason, 'error');
+        return { ok: false, reason };
+      }
       const previousApprovalState = {
         assignments: Array.isArray(state.assignments) ? state.assignments.map(item => ({
           ...item,
@@ -3444,9 +3681,20 @@
       state.distributionVersion = (state.distributionVersion || 0) + 1;
       state.lastDistributedAt = SecurityUtils.nowStamp();
       state.pendingDistributionProposal = null;
-      recomputeDerivedState();
+      // Match the full recompute path: include schedule rows that may not yet
+      // have an active committee section, while keeping the already-validated
+      // assignment result and avoiding a duplicate validateSchedule pass.
+      const approvedReleasePlan = ConstraintValidator.buildReleaseMap(state.assignments);
+      recomputeDerivedState({
+        skipReleaseOptimization: true,
+        releasePlan: approvedReleasePlan,
+        validation
+      });
+      const editorManualChanges = Array.isArray(proposal.editorManualChanges)
+        ? proposal.editorManualChanges.slice(-30) : [];
       logAudit('اعتماد توزيع المراقبة الآلي', 'اعتمد مدير النظام العام ' +
-        state.assignments.length + ' لجنة بعد فحص التخصصات والتفريغ والعدالة.');
+        state.assignments.length + ' لجنة بعد فحص التخصصات والتفريغ والعدالة.' +
+        (editorManualChanges.length ? ' التعديلات اليدوية بالمحرر: ' + editorManualChanges.join('؛ ') : ''));
       let localSaved = false;
       let localSaveError = null;
       try {
@@ -3499,9 +3747,30 @@
     }
 
     async function approveExamDistributionEditsInternal() {
+      if (examDistributionWorkspace.approving) {
+        return {ok:false,reason:'approval_in_progress'};
+      }
+      examDistributionWorkspace.approving = true;
+      renderExamDistributionWorkspace();
+      window.ExamInteractiveAssignmentEditor?.render?.();
+      try {
+        return await approveExamDistributionEditsOnce();
+      } finally {
+        examDistributionWorkspace.approving = false;
+        renderExamDistributionWorkspace();
+        window.ExamInteractiveAssignmentEditor?.render?.();
+      }
+    }
+
+    async function approveExamDistributionEditsOnce() {
       if (!requireExamManageAccess()) return {ok:false,reason:'no_manage_access'};
       if (examCloudAccess?.isGeneralAdmin !== true || examDistributionWorkspace.activeMode !== 'edit') {
         const reason = 'اعتماد التعديلات متاح داخل وضع تعديل التوزيع المعتمد لمدير النظام العام فقط.';
+        showToast(reason, 'warning');
+        return {ok:false,reason};
+      }
+      if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
+        const reason = 'توجد تغييرات غير محفوظة في محرر التوزيع. احفظ المسودة أولاً قبل الاعتماد.';
         showToast(reason, 'warning');
         return {ok:false,reason};
       }
@@ -3566,6 +3835,15 @@
         const reason=(validation.violations || []).slice(0,6).join('؛ ') || 'فشل فحص تعارضات التشكيلة.';
         showToast(reason,'error');
         return {ok:false,reason,validation};
+      }
+      const independentAssignmentViolations = [
+        ...getFloorMonitorApprovalViolations(committees, active),
+        ...getInteractiveAssignmentApprovalViolations(committees, active)
+      ];
+      if(independentAssignmentViolations.length){
+        const reason=[...new Set(independentAssignmentViolations)].slice(0,6).join('؛ ');
+        showToast(reason,'error');
+        return {ok:false,reason};
       }
       const previous={version:state.distributionVersion,at:state.lastDistributedAt,
         dirty:state.distributionDirty,audit:Array.isArray(state.auditLog)?state.auditLog.slice():[]};
@@ -4512,7 +4790,7 @@
         }
       });
     }
-
+    
     function refreshExamControlWorkspaceLocks() {
       updateTeacherDirectoryWorkspaceAccess();
       if (typeof state !== 'undefined' && state.activeTab === 'schedule' &&
@@ -4530,10 +4808,12 @@
       renderDirtyState();
       const approvedRosterButton = document.getElementById('btn-apply-approved-teacher-roster');
       if (approvedRosterButton) approvedRosterButton.classList.toggle('hidden', examCloudAccess?.isGeneralAdmin !== true);
-      renderHeaderStats();
-      renderDashboard();
-      renderTeachers();
-      updateTeacherDirectoryWorkspaceAccess();
+      // Build the official committee projection once per full render. The
+      // dashboard, teacher directory, and header KPIs all consume the same
+      // read-only projection; renderTeachers refreshes header KPIs from it.
+      const activeCommittees = getActiveCommittees();
+      renderDashboard(activeCommittees);
+      renderTeachers(activeCommittees);
       renderResults();
       if (state.activeTab === 'stage') renderStage(state.activeStage);
     }
@@ -5365,6 +5645,8 @@
         });
         markDistributionDirty(`إضافة ${items.length} معلماً`);
         renderAll();
+        window.ExamSpecialCommittee?.render?.();
+        window.ExamInteractiveAssignmentEditor?.render?.();
         showToast(`تمت إضافة ${items.length} معلماً بنجاح`, 'success');
       }
       state.pendingPreview = null;
@@ -5754,6 +6036,7 @@
     function getMonitorReplacementEligibilityIssues(teacher, committee, releasedUid = null, partner = null) {
       const issues = [];
       if (!teacher || !teacher.id) return ['بيانات المعلم البديل غير متاحة.'];
+      const teacherId = String(teacher.id);
       if (partner && String(teacher.id) === String(partner.id)) issues.push('لا يجوز تكرار المراقب نفسه في اللجنة.');
       if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
         issues.push('بيانات المعلم غير موجودة في دليل المدرسة.');
@@ -5799,8 +6082,12 @@
         String(item.uid) !== String(committee.uid) &&
         String(item.uid) !== String(releasedUid || '') &&
         isGrade12CommitteeRecord(item) &&
-        (String(item.inv1?.id || '') === String(teacher.id) || String(item.inv2?.id || '') === String(teacher.id))
-      )) issues.push('لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.');
+        (String(item.inv1?.id || '') === teacherId || String(item.inv2?.id || '') === teacherId)
+      ) && isTeacherAssignedToAnyGrade12(teacherId)) {
+        // Preserve the invariant wording used by the independent regression contract:
+        // لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.
+        issues.push('لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.');
+      }
       return [...new Set(issues)];
     }
 

@@ -151,10 +151,14 @@ function getMonitorSeatPolicyKey(stageId, date) {
 }
 
 function getRequiredMonitorCount(committee) {
+  const manual = Number(committee?.dashboardManualOverride?.requiredMonitorCount);
+  if (manual === 1 || manual === 2) return manual;
   const stageId = String(committee?.stageId || committee?.grade || '');
   const key = getMonitorSeatPolicyKey(stageId, committee?.date);
   const configured = Number(state.monitorCountByStageDate?.[key]);
   if (configured === 1 || configured === 2) return configured;
+  const explicit = Number(committee?.requiredMonitorCount);
+  if (explicit === 1 || explicit === 2) return explicit;
   // The approved operating policy is one monitor per Grade 9 committee.
   // Other stages retain the two-monitor default unless explicitly configured.
   return stageId === 'grade9' || stageId === 'تاسع' ? 1 : 2;
@@ -356,12 +360,36 @@ function examDutyTimesOverlap(a, b) {
   return !left || !right || left.start < right.end && right.start < left.end;
 }
 
-function isCoreTeacherUnavailableOnDate(teacher, date, exceptUid = null) {
-  if (!teacher) return true;
-  // Keep the Grade 12 eligibility rule date-scoped and unchanged.
+function isTeacherAssignedToGrade12OnDateForTeacher(teacher, date, exceptUid = null) {
   return isTeacherAssignedToGrade12OnDate(teacher.id, date, exceptUid);
 }
 
+function isCoreTeacherUnavailableOnDate(teacher, date, exceptUid = null) {
+  if (!teacher) return true;
+  const ignoredUid = exceptUid && typeof exceptUid === 'object'
+    ? String(exceptUid.uid || '') : String(exceptUid || '');
+  if (isTeacherAssignedToGrade12OnDateForTeacher(teacher, date, ignoredUid || null)) return true;
+  // Floor monitoring is a full-day duty. Cache its checker by source references
+  // because this predicate runs over the full teacher × committee matrix.
+  const refs = {
+    floors: state.floorMonitorAssignments,
+    schedule: state.examSchedule,
+    stages: state.examStages,
+    assignments: state.assignments,
+    classes: state.g11ClassSettings,
+    teachers: state.teachers
+  };
+  let cache = isCoreTeacherUnavailableOnDate._floorCheckerCache;
+  if (!cache || Object.keys(refs).some(key => cache.refs[key] !== refs[key])) {
+    const schedule = typeof getActiveCommittees === 'function' ? getActiveCommittees() : [];
+    const checker = typeof ConstraintValidator !== 'undefined' &&
+      typeof ConstraintValidator.createFloorMonitorConflictChecker === 'function'
+        ? ConstraintValidator.createFloorMonitorConflictChecker(schedule) : null;
+    cache = { refs, checker };
+    isCoreTeacherUnavailableOnDate._floorCheckerCache = cache;
+  }
+  return cache.checker ? cache.checker(teacher, { date }) : false;
+}
 function isTeacherAssignedToSpecialCommitteeOnDate(teacherId, date, committee = null) {
   return typeof window !== 'undefined' &&
     typeof window.ExamSpecialCommittee?.hasTeacherDutyOnDate === 'function' &&
@@ -818,16 +846,23 @@ const ConstraintValidator = {
     return Array.isArray(teacherObj.excludedDates) && teacherObj.excludedDates.includes(date);
   },
   createFloorMonitorConflictChecker(scheduleRecords) {
-    // A saved floor-monitor duty blocks the teacher's whole date only while
-    // its referenced exam period still exists in the active schedule. Keep
-    // obsolete records persisted for manager review, but never let them
-    // silently remove a teacher from allocation or replacement candidates.
+    // A saved floor-monitor duty blocks the teacher's whole date. Numeric
+    // period references must still exist in the active schedule; legacy custom
+    // period tokens remain day-wide while that exam date is active. Keep stale
+    // numeric records for manager review without letting them block allocation.
     const normalizeDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
     const activeRecords = Array.isArray(scheduleRecords)
       ? scheduleRecords
       : (typeof getActiveCommittees === 'function'
           ? getActiveCommittees()
           : (Array.isArray(state.assignments) ? state.assignments : []));
+    // Floor-monitor assignment is a full-day duty, not a period-only duty.
+    // A teacher remains unavailable for every committee on that date until the
+    // floor-monitor assignment is explicitly removed by the administrator.
+    const activeExamDates = new Set(activeRecords
+      .filter(record => record && typeof record === 'object')
+      .map(record => normalizeDate(record.date))
+      .filter(Boolean));
     const activePeriodKeys = new Set(activeRecords
       .filter(record => record && typeof record === 'object')
       .map(record => normalizeDate(record.date) + '|' + getExamPeriodId(record))
@@ -840,10 +875,16 @@ const ConstraintValidator = {
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(item => {
       const id = String(item?.teacherId || '');
       const date = normalizeDate(item?.date);
-      const periodKey = date + '|' + String(item?.periodId || '').trim();
+      // The stored period is retained for display/audit, but does not narrow
+      // the duty: selecting a floor monitor reserves that teacher for the day.
       // A deleted teacher's saved record remains available for manager review,
       // but cannot silently block another teacher's allocation.
-      if (id && rosterIds.has(id) && date && activePeriodKeys.has(periodKey)) {
+      const periodId = String(item?.periodId || item?.periodNumber || item?.period || '').trim();
+      const periodIsActive = !periodId
+        ? activeExamDates.has(date)
+        : activePeriodKeys.has(date + '|' + periodId) ||
+          (!/^\d+$/.test(periodId) && activeExamDates.has(date));
+      if (id && rosterIds.has(id) && date && periodIsActive) {
         floorDutiesByTeacherDate.add(id + '|' + date);
       }
     });
@@ -1322,8 +1363,24 @@ const ConstraintValidator = {
     const byTeacherDate = {};
     const missingSecondSeats = [];
     const externalMonitorIds = new Set();
-    const directoryTeacherIds = new Set([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
-      .map(teacher => String(teacher?.id || '')).filter(Boolean));
+    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const directoryTeacherIds = new Set(roster.map(teacher => String(teacher?.id || '')).filter(Boolean));
+    // Index existing same-day assignments once. The previous validation path
+    // rescanned every committee for each eligible teacher, for every committee
+    // whose monitor pair had the same known nationality (O(committees² × roster)).
+    // This index answers the exact same question in constant time without
+    // relaxing or changing any of the one-duty-per-day or mixed-pair rules.
+    const assignedTeacherUidsByDate = new Map();
+    committees.forEach(committee => {
+      const date = committee?.date;
+      if (!assignedTeacherUidsByDate.has(date)) assignedTeacherUidsByDate.set(date, new Map());
+      const dayAssignments = assignedTeacherUidsByDate.get(date);
+      [committee?.inv1?.id, committee?.inv2?.id].forEach(id => {
+        if (id === undefined || id === null || id === '') return;
+        if (!dayAssignments.has(id)) dayAssignments.set(id, new Set());
+        dayAssignments.get(id).add(committee.uid);
+      });
+    });
 
     committees.forEach(c => {
       // Dashboard-only overrides are stored on the accepted committee assignment.
@@ -1371,7 +1428,6 @@ const ConstraintValidator = {
       const inv2HasKnownNationality = !!c.inv2 && ['عماني', 'وافد'].includes(c.inv2.nat) && c.inv2.nationalityNeedsReview !== true;
       const isMixedNationality = inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat !== c.inv2.nat;
       if (requiredMonitorCount === 2 && c.inv2 && inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat === c.inv2.nat) {
-        const roster = [...state.teachers.omani, ...state.teachers.expat];
         const eligibleCandidates = roster.filter(t =>
           t.id !== c.inv1.id && t.id !== c.inv2.id &&
           ['عماني', 'وافد'].includes(t.nat) &&
@@ -1382,8 +1438,7 @@ const ConstraintValidator = {
           !isTeacherAssignedToSpecialCommitteeOnDate(t.id, c.date, c) &&
           !this.isExcused(t, c.date) && !this.isSubjectConflict(t, c) &&
           !this.isGradingReleaseDay(t, c.date, releaseMap) &&
-          !committees.some(other => other.uid !== c.uid && other.date === c.date &&
-            (other.inv1?.id === t.id || other.inv2?.id === t.id))
+          ![...(assignedTeacherUidsByDate.get(c.date)?.get(t.id) || [])].some(uid => uid !== c.uid)
         );
         // Match allocation: ordinary eligible staff first; named science
         // cross-cover is considered only when no ordinary candidate is available.

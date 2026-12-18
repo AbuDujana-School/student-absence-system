@@ -52,7 +52,10 @@ const AllocationEngine = {
     const committees = baseCommittees.map(c => ({ ...c, inv1: null, inv2: null }));
     const teacherMap = {};
     allTeachers.forEach(t => {
-      teacherMap[t.id] = { ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1, afternoonCount: 0, slots: [] };
+      teacherMap[t.id] = {
+        ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1,
+        afternoonCount: 0, slots: [], specialSlots: []
+      };
     });
 
     const isAfternoon = c => c.startMin >= 600;
@@ -112,13 +115,18 @@ const AllocationEngine = {
       releaseAttendanceDatesByTeacher.set(String(teacher.id), dates);
     });
     const sharedAttendanceDayKeys = (teacherId, slots) => {
+      const id = String(teacherId);
       const days = new Set((slots || []).map(slot => String(slot.date || '')).filter(Boolean));
-      (releaseAttendanceDatesByTeacher.get(String(teacherId)) || new Set()).forEach(date => days.add(date));
+      (teacherMap[id]?.specialSlots || []).forEach(slot => days.add(String(slot.date || '')));
+      (releaseAttendanceDatesByTeacher.get(id) || new Set()).forEach(date => days.add(date));
       return days;
     };
-    const sharedMonitoringPeriodKeys = (teacherId, slots, ignoredDates = new Set()) =>
-      new Set((slots || []).filter(slot => !ignoredDates.has(String(slot.date || '')))
+    const sharedMonitoringPeriodKeys = (teacherId, slots, ignoredDates = new Set()) => {
+      const id = String(teacherId);
+      const combined = [...(slots || []), ...(teacherMap[id]?.specialSlots || [])];
+      return new Set(combined.filter(slot => !ignoredDates.has(String(slot.date || '')))
         .map(committeeDayPeriodKey));
+    };
     const setAlignmentCost = (left, right, weight) => {
       let cost = 0;
       for (const key of left) cost += right.has(key) ? -weight : weight;
@@ -190,11 +198,66 @@ const AllocationEngine = {
       });
       return cost;
     };
-    const activeDateIndex = new Map(activeDates.map((date, index) => [date, index]));
-    const totalWorkHours = baseCommittees.reduce((sum, c) => sum + (Number(c.hours) || 0) * getRequiredMonitorCount(c), 0);
+
+    const coreStageIds = new Set(['grade9', 'grade10', 'grade11']);
+    const specialCoreRecords = (typeof window !== 'undefined'
+      ? (window.ExamSpecialCommittee?.getPrintRecords?.() || []) : [])
+      .filter(record => Array.isArray(record.stageIds) &&
+        record.stageIds.some(stageId => coreStageIds.has(String(stageId))))
+      .map(record => {
+        const selectedStage = record.stageIds.map(String).find(stageId => coreStageIds.has(stageId));
+        return {
+          ...record,
+          stageId: selectedStage,
+          grade: String((state.examStages || []).find(stage => stage.id === selectedStage)?.label || selectedStage),
+          committeeNum: 'خاصة',
+          committeeLabel: 'اللجنة الخاصة',
+          requiredMonitorCount: Number(record.requiredMonitorCount) === 2 ? 2 : 1,
+          specialCommittee: true
+        };
+      });
+    // Include special-committee dates in the fairness span as well as ordinary exam days.
+    const fairnessDates = [...new Set([
+      ...activeDates,
+      ...specialCoreRecords.map(record => String(record.date || '')).filter(Boolean)
+    ])].sort();
+    const activeDateIndex = new Map(fairnessDates.map((date, index) => [date, index]));
+    const specialSlotsByTeacher = new Map();
+    specialCoreRecords.forEach(record => {
+      [record.inv1, record.inv2].filter(Boolean).forEach(person => {
+        const id = String(person.id || '');
+        const tm = teacherMap[id];
+        if (!tm) return;
+        const date = String(record.date || '');
+        const hours = Number(record.hours) || 0;
+        tm.hours += hours;
+        tm.daysSet.add(date);
+        tm.maxDayIdx = Math.max(tm.maxDayIdx, activeDateIndex.get(date) ?? -1);
+        if (Number(record.startMin) >= 600) tm.afternoonCount++;
+        tm.specialSlots.push(record);
+        const slots = specialSlotsByTeacher.get(id) || [];
+        slots.push(record);
+        specialSlotsByTeacher.set(id, slots);
+      });
+    });
+    const specialMonitorHours = specialCoreRecords.reduce((sum, record) =>
+      sum + (Number(record.hours) || 0) * getRequiredMonitorCount(record), 0);
+    const totalWorkHours = baseCommittees.reduce((sum, c) =>
+      sum + (Number(c.hours) || 0) * getRequiredMonitorCount(c), 0) + specialMonitorHours;
     const averageWorkHours = allTeachers.length ? totalWorkHours / allTeachers.length : 0;
-    const hasSameDay = (tm, c) => tm.daysSet.has(c.date);
-    const hasOverlap = (tm, c) => tm.slots.some(s => s.date === c.date && Math.max(s.startMin, c.startMin) < Math.min(s.endMin, c.endMin));
+    // A special-committee duty may share a calendar day with an ordinary
+    // committee when the sessions do not overlap. The ordinary one-duty-per-day
+    // rule still applies to the ordinary allocation slots themselves.
+    const hasSameDay = (tm, c) =>
+      (tm?.slots || []).some(slot => String(slot.date || '') === String(c.date || ''));
+    const hasOverlap = (tm, c) =>
+      [...(tm?.slots || []), ...(tm?.specialSlots || [])].some(slot =>
+        String(slot.date || '') === String(c.date || '') &&
+        Number.isFinite(Number(slot.startMin)) && Number.isFinite(Number(slot.endMin)) &&
+        Number.isFinite(Number(c.startMin)) && Number.isFinite(Number(c.endMin)) &&
+        Math.max(Number(slot.startMin), Number(c.startMin)) <
+          Math.min(Number(slot.endMin), Number(c.endMin))
+      );
 
     function assignSlot(t, c, role) {
       if (role === 1) c.inv1 = { ...t };
@@ -334,6 +397,7 @@ const AllocationEngine = {
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
       !hasSameDay(teacherMap[teacher.id], c) &&
+      !hasOverlap(teacherMap[teacher.id], c) &&
       sharedGroupAllowsAssignment(String(teacher.id), c);
 
     // A majority-specialty cohort may open a new day/period only when every
@@ -565,10 +629,14 @@ const AllocationEngine = {
 
     const recomputeOne = id => {
       const t = teacherMap[id];
-      t.hours = t.slots.reduce((s, x) => s + x.hours, 0);
-      t.daysSet = new Set(t.slots.map(x => x.date));
-      t.maxDayIdx = t.slots.reduce((m, x) => Math.max(m, activeDates.indexOf(x.date)), -1);
-      t.afternoonCount = t.slots.filter(x => isAfternoon(x)).length;
+      // Rebuild from both ledgers: otherwise a fairness swap silently erases
+      // the already-approved special-committee hours from the core workload.
+      const dutySlots = [...t.slots, ...(t.specialSlots || [])];
+      t.hours = dutySlots.reduce((sum, slot) => sum + (Number(slot.hours) || 0), 0);
+      t.daysSet = new Set(dutySlots.map(slot => String(slot.date || '')).filter(Boolean));
+      t.maxDayIdx = dutySlots.reduce((max, slot) =>
+        Math.max(max, activeDateIndex.get(String(slot.date || '')) ?? -1), -1);
+      t.afternoonCount = dutySlots.filter(slot => isAfternoon(slot)).length;
     };
 
     // Coverage pass: if the roster is smaller than the available monitor slots,
@@ -699,7 +767,7 @@ const AllocationEngine = {
         const lateIsInv1 = cLate.inv1.id === lateT.id;
         const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cLate, lateRole)) continue;
-        if (activeDates.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
+        if ((activeDateIndex.get(String(cLate.date || '')) ?? -1) !== lateT.maxDayIdx) continue;
         if (!isBaseEligibleForCommittee(earlyT, cLate)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2?.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
@@ -708,7 +776,7 @@ const AllocationEngine = {
           const earlyRole = earlyIsInv1 ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
           if (Math.abs(cLate.hours - cEarly.hours) > 0.01) continue;
-          if (activeDates.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
+          if ((activeDateIndex.get(String(cEarly.date || '')) ?? -1) >= lateT.maxDayIdx - 1) continue;
           if (!isBaseEligibleForCommittee(lateT, cEarly)) continue;
           if (cEarly.inv1.id === lateT.id || cEarly.inv2?.id === lateT.id) continue;
           const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = earlyIsInv1;
@@ -743,14 +811,57 @@ const AllocationEngine = {
       values.forEach(value => counts.set(value, (counts.get(value) || 0) + 1));
       return counts;
     };
+    // Build the immutable part of each teacher's date ledger once per sweep.
+    // Pass 5 evaluates hundreds of thousands of candidate exchanges; creating
+    // fresh Sets and scanning every slot for every candidate was the dominant
+    // cost, while the exact day-count and last-day constraints can be projected
+    // from these compact indexes in constant time.
+    const buildExchangeProjection = teacher => {
+      const dutySlots = [...teacher.slots, ...(teacher.specialSlots || [])];
+      const dateCounts = new Map();
+      dutySlots.forEach(slot => {
+        const date = String(slot.date || '');
+        if (date) dateCounts.set(date, (dateCounts.get(date) || 0) + 1);
+      });
+      const maxIndexWithoutSlot = new Map();
+      teacher.slots.forEach(removedSlot => {
+        let maxIndex = -1;
+        dutySlots.forEach(slot => {
+          if (slot === removedSlot) return;
+          maxIndex = Math.max(maxIndex, activeDateIndex.get(String(slot.date || '')) ?? -1);
+        });
+        maxIndexWithoutSlot.set(removedSlot, maxIndex);
+      });
+      return { dateCounts, maxIndexWithoutSlot, dayCount: dateCounts.size };
+    };
+    const projectedDayCount = (projection, removedSlot, incomingSlot) => {
+      const fromDate = String(removedSlot.date || '');
+      const toDate = String(incomingSlot.date || '');
+      if (!fromDate || !toDate || fromDate === toDate) return projection.dayCount;
+      const fromCount = projection.dateCounts.get(fromDate) || 0;
+      const toCount = projection.dateCounts.get(toDate) || 0;
+      return projection.dayCount - Number(fromCount === 1) + Number(toCount === 0);
+    };
     const spreadAfterExchange = (counts, oldA, oldB, newA, newB) => {
-      const values = new Set([...counts.keys(), newA, newB]);
+      // Avoid allocating a Set for each of the four spread checks performed
+      // on every candidate pair. Existing buckets are scanned once; only
+      // genuinely new buckets need separate consideration.
       let min = Infinity, max = -Infinity;
-      for (const value of values) {
-        const count = (counts.get(value) || 0) -
-          (oldA === value ? 1 : 0) - (oldB === value ? 1 : 0) +
-          (newA === value ? 1 : 0) + (newB === value ? 1 : 0);
-        if (count > 0) { min = Math.min(min, value); max = Math.max(max, value); }
+      for (const [value, current] of counts) {
+        const projected = current -
+          Number(oldA === value) - Number(oldB === value) +
+          Number(newA === value) + Number(newB === value);
+        if (projected > 0) { min = Math.min(min, value); max = Math.max(max, value); }
+      }
+      if (!counts.has(newA)) {
+        const projected = Number(newA === newA) + Number(newB === newA) -
+          Number(oldA === newA) - Number(oldB === newA);
+        if (projected > 0) { min = Math.min(min, newA); max = Math.max(max, newA); }
+      }
+      if (newB !== newA && !counts.has(newB)) {
+        const projected = Number(newA === newB) + Number(newB === newB) -
+          Number(oldA === newB) - Number(oldB === newB);
+        if (projected > 0) { min = Math.min(min, newB); max = Math.max(max, newB); }
       }
       return max - min;
     };
@@ -774,6 +885,9 @@ const AllocationEngine = {
       const afternoonCounts = countValues(list.map(t => t.afternoonCount));
       const dayCountCounts = countValues(list.map(t => t.daysSet.size));
       const dayEndCounts = countValues(list.map(t => t.maxDayIdx));
+      const exchangeProjections = new Map(list.map(teacher =>
+        [String(teacher.id), buildExchangeProjection(teacher)]
+      ));
       const currentHourSpread = spreadAfterExchange(hourCounts,
         Math.min(...hourCounts.keys()), Math.min(...hourCounts.keys()),
         Math.min(...hourCounts.keys()), Math.min(...hourCounts.keys()));
@@ -822,12 +936,10 @@ const AllocationEngine = {
               const nextHighAfternoon = highT.afternoonCount - Number(isAfternoon(cHigh)) + Number(isAfternoon(cLow));
               const afternoonDelta = nextLowAfternoon * nextLowAfternoon + nextHighAfternoon * nextHighAfternoon -
                 lowT.afternoonCount * lowT.afternoonCount - highT.afternoonCount * highT.afternoonCount;
-              const nextLowDates = new Set(lowT.slots.filter(slot => slot.uid !== cLow.uid).map(slot => slot.date));
-              const nextHighDates = new Set(highT.slots.filter(slot => slot.uid !== cHigh.uid).map(slot => slot.date));
-              nextLowDates.add(cHigh.date);
-              nextHighDates.add(cLow.date);
-              const nextLowDayCount = nextLowDates.size;
-              const nextHighDayCount = nextHighDates.size;
+              const lowProjection = exchangeProjections.get(String(lowT.id));
+              const highProjection = exchangeProjections.get(String(highT.id));
+              const nextLowDayCount = projectedDayCount(lowProjection, cLow, cHigh);
+              const nextHighDayCount = projectedDayCount(highProjection, cHigh, cLow);
               const dayCountDelta = nextLowDayCount * nextLowDayCount + nextHighDayCount * nextHighDayCount -
                 lowT.daysSet.size * lowT.daysSet.size - highT.daysSet.size * highT.daysSet.size;
               const combinedDelta = hourDelta + afternoonDelta * 0.1 + dayCountDelta * 0.15;
@@ -836,12 +948,12 @@ const AllocationEngine = {
               const nextHighSlots = highT.slots.filter(slot => slot.uid !== cHigh.uid).concat(cLow);
 
               const nextLowMaxDay = Math.max(
-                ...lowT.slots.filter(s => s.uid !== cLow.uid).map(s => activeDates.indexOf(s.date)),
-                activeDates.indexOf(cHigh.date)
+                lowProjection.maxIndexWithoutSlot.get(cLow) ?? -1,
+                activeDateIndex.get(String(cHigh.date || '')) ?? -1
               );
               const nextHighMaxDay = Math.max(
-                ...highT.slots.filter(s => s.uid !== cHigh.uid).map(s => activeDates.indexOf(s.date)),
-                activeDates.indexOf(cLow.date)
+                highProjection.maxIndexWithoutSlot.get(cHigh) ?? -1,
+                activeDateIndex.get(String(cLow.date || '')) ?? -1
               );
               const nextHourSpread = spreadAfterExchange(hourCounts,
                 Math.round(lowT.hours * 100), Math.round(highT.hours * 100),
@@ -1087,7 +1199,8 @@ const AllocationEngine = {
     }
     const validation = ConstraintValidator.validateSchedule(committees, releaseMap);
     if (!validation.ok) return { ok: false, error: validation.violations.slice(0, 4).join('؛ ') || 'فشل التحقق المستقل من التوزيع' };
-    const metrics = computeFairnessMetrics(Object.values(teacherMap), committees, validation);
+    const fairnessCommittees = [...committees, ...specialCoreRecords];
+    const metrics = computeFairnessMetrics(Object.values(teacherMap), fairnessCommittees, validation);
     const compositeScore = metrics.safetyPct * 10 + metrics.hoursPct * 3 + metrics.daysPct * 2 + metrics.afternoonPct;
     const optimizationDiagnostics = {
       pass: 'Pass 5 / 2-Opt Local Search',
@@ -1106,6 +1219,13 @@ const AllocationEngine = {
       sharedGroupPreference: 'تطابق إلزامي لأيام وفترات المجموعة ذات أغلبية تخصصية واضحة؛ وتبقى التخصصات الأقل عدداً استثناءً مرناً.',
       acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، وويقبل فرق يوم مراقبة واحداً عند تعذر المساواة؛ ونقص العدد المستهدف يبقى تنبيهاً.'
     };
-    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, teacherStats: Object.values(teacherMap) };
+    const teacherStats = Object.values(teacherMap).map(person => ({
+      ...person,
+      slots: [...person.slots, ...(specialSlotsByTeacher.get(String(person.id)) || [])],
+      specialCommitteeHours: (specialSlotsByTeacher.get(String(person.id)) || [])
+        .reduce((sum, record) => sum + (Number(record.hours) || 0), 0),
+      specialCommitteeDuties: (specialSlotsByTeacher.get(String(person.id)) || []).length
+    }));
+    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, teacherStats };
   }
 };

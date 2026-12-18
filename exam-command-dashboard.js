@@ -11,11 +11,17 @@ function renderDirtyState() {
   document.getElementById('hdr-demo-pill').classList.toggle('hidden', !state.isDemoMode);
 }
 
-function renderHeaderStats() {
-  const committees = getActiveCommittees();
+function renderHeaderStats(committeesOverride) {
+  const committees = Array.isArray(committeesOverride) ? committeesOverride : getActiveCommittees();
   const { peak } = computePeakConcurrent(committees);
   const dailyRequirement = computeDailyStaffRequirement(committees);
-  const totalT = state.teachers.omani.length + state.teachers.expat.length;
+  const directoryCounts = computeTeacherMonitoringCounts(
+    [...state.teachers.omani, ...state.teachers.expat],
+    state.assignments,
+    committees,
+    window.ExamSpecialCommittee?.getPrintRecords?.() || []
+  );
+  const totalT = directoryCounts.directoryTotal;
   const peakEl = document.getElementById('hdr-peak-concurrent');
   if (peakEl) peakEl.textContent = peak;
   document.getElementById('nav-teacher-count').textContent = totalT;
@@ -376,8 +382,8 @@ function renderCommandPriorityQueue(committees) {
     : '');
 }
 
-function renderDashboard() {
-  const committees = getActiveCommittees();
+function renderDashboard(committeesOverride) {
+  const committees = Array.isArray(committeesOverride) ? committeesOverride : getActiveCommittees();
   const managerPanel = document.getElementById('cmd-dashboard-committee-manager');
   const managerSelect = document.getElementById('cmd-dashboard-committee-select');
   const managerCanEdit = typeof examCloudAccess !== 'undefined' &&

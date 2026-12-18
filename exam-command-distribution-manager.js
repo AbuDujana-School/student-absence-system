@@ -224,6 +224,7 @@
     if (ConstraintValidator.isExcused(teacher, committee.date)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
     if (ConstraintValidator.isSubjectConflict(teacher, committee)) return 'تخصص المعلم يتعارض مع مادة الاختبار.';
     if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, activeProposal()?.releaseMap || state.coreReleaseMap || {})) return 'هذا يوم تصحيح مادة المعلم.';
+    if (isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, committee.date, committee)) return 'المعلم مكلف باللجنة الخاصة في اليوم نفسه.';
     if ((floorDutyChecker || ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees()))(teacher, committee)) return 'لدى المعلم تكليف مراقب دور في اليوم نفسه؛ يُمنع تكرار أي تكليف مراقبة في التاريخ ذاته.';
     return '';
   }
@@ -1543,6 +1544,11 @@
       Number(item.paidHours || 0).toFixed(1) + ' س = ' +
       Number(item.projectedHours || 0).toFixed(1) + ' س</li>'
     ).join('');
+    const grade12PreservedHtml = grade12Diagnostics.preservedExistingAssignments === true
+      ? '<li>تم الحفاظ على ' + Number(grade12Diagnostics.assignedCommitteeCount || 0) +
+        ' من أصل ' + Number(grade12Diagnostics.committeeCount || 0) +
+        ' لجنة مدفوعة سابقة كما هي؛ لا يعاد توزيعها ضمن موازنة 9–11.</li>'
+      : '';
     const grade12BalanceWarningsHtml = (grade12Diagnostics.balanceWarnings || []).map(warning =>
       '<li>' + esc(warning) + '</li>'
     ).join('');
@@ -1565,9 +1571,10 @@
         ? '<details class="edm-invalidated-pins"><summary>تثبيتات يدوية استُبعدت وأُعيد توزيع مقاعدها (' +
           invalidatedPins.length + ')</summary><ul>' + invalidatedPinsHtml + '</ul></details>'
         : '') +
-      '<details><summary>موازنة الثاني عشر المدفوعة — المستوى المستهدف ' +
-      Number(grade12Diagnostics.targetCoreHours || 0).toFixed(1) + ' ساعة</summary><ul>' +
-      (grade12RecipientsHtml || '<li>لا توجد لجان مدفوعة نشطة للصف الثاني عشر.</li>') +
+      '<details><summary>' + (grade12Diagnostics.preservedExistingAssignments === true
+        ? 'الصف الثاني عشر المدفوع — التكليفات محفوظة'
+        : 'موازنة الثاني عشر المدفوعة — المستوى المستهدف ' + Number(grade12Diagnostics.targetCoreHours || 0).toFixed(1) + ' ساعة') + '</summary><ul>' +
+      (grade12RecipientsHtml || grade12PreservedHtml || '<li>لا توجد لجان مدفوعة نشطة للصف الثاني عشر.</li>') +
       '</ul>' +
       (grade12Recipients.length
         ? (grade12BalanceWarningsHtml
@@ -1610,16 +1617,23 @@
   function openManager() {
     if (!root()) return;
     if (examCloudAccess?.canManage === true && !requireExamManagePermission()) return;
-    // Opening the page is a read-only projection; no allocation or save occurs.
-    // Render all controls against the active workspace mode before enabling
+    // Opening the official board is a read-only projection. Its derived
+    // release/fairness projections were already built during boot; repeating the
+    // two full release planners here can monopolize the UI thread on a large roster.
+    // Recompute only inside an active draft, where workspace state may have changed.
+    const activeMode = window.ExamDistributionWorkspace?.activeMode;
+    if (activeMode === 'new' || activeMode === 'edit') recomputeDerivedState();
+    // Render every control against the current workspace mode before enabling
     // any action, especially the manager's automatic-allocation button.
-    recomputeDerivedState();
     root().classList.remove('hidden');
     document.body.classList.add('edm-manager-open');
     activeDate = '';
     byId('edm-details-panel')?.classList.add('hidden');
     byId('edm-dates-panel')?.classList.remove('hidden');
     renderManager();
+    // Render the all-days interactive editor only after the manager is visible.
+    // Its renderer is intentionally cheap while this manager is closed.
+    window.ExamInteractiveAssignmentEditor?.render?.();
     setStatus(state.distributionDirty ? 'التوزيع يحتاج إلى إعادة اعتماد' : 'بيانات الكنترول الحالية',
       state.distributionDirty ? 'warn' : 'neutral');
   }
@@ -1844,6 +1858,9 @@
       button.textContent = 'احتساب توزيع مقترح';
       renderManager();
     }
+    // Refresh the teacher-count mirror from the proposal just produced by the
+    // allocation engine, or back to saved assignments when calculation fails.
+    if (typeof renderTeachers === 'function') renderTeachers();
     if (!result?.ok) {
       const reason = result?.reason || 'تعذر إنشاء مقترح صالح. لم يتم تغيير التوزيع المحفوظ.';
       setStatus(reason, 'bad');
@@ -1903,6 +1920,7 @@
     if (saving) return;
     state.pendingDistributionProposal = null;
     renderManager();
+    if (typeof renderTeachers === 'function') renderTeachers();
     setStatus('تم إلغاء المعاينة دون تغيير التوزيع المحفوظ.', 'neutral');
     showToast('أُلغي المقترح. لم تُحفظ أو تُحذف أي تكليفات.', 'info');
   }
@@ -2119,8 +2137,6 @@
     // explicitly with the manager's own "احتساب توزيع مقترح" button.
     // Opening the manager never runs allocation or changes the official snapshot.
     async function handleDistributionTrigger() {
-      // Starting a new draft is the action that creates the workspace, so do not
-      // require an existing workspace before reaching begin('new').
       if (!requireExamManagePermission()) return;
       if (examCloudAccess?.isGeneralAdmin !== true) {
         showToast('إعادة التوزيع الآلي متاحة لمدير النظام العام فقط.', 'warning');

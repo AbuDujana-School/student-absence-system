@@ -272,8 +272,8 @@ async function getSchoolAppSessionToken() {
   return examControlSessionTokenPromise;
 }
 
-// Shared authorization gate for every state-changing entry point.
-// The Edge Function remains the final authority; this also blocks local mutation
+// Shared authorization gates for administrative navigation and state-changing actions.
+// The Edge Function remains the final authority; these guards also block local mutation
 // through alternate event paths, keyboard dispatch, or direct function calls.
 // Permission gate for opening administrative sections and read-only projections.
 // It deliberately does not require a draft: the official snapshot remains browsable.
@@ -285,7 +285,6 @@ function requireExamManagePermission() {
   return true;
 }
 
-// Mutation gate: callers must have administrative permission AND an active isolated workspace.
 function requireExamManageAccess() {
   if (!requireExamManagePermission()) return false;
   if (examCloudConflict) {
@@ -491,7 +490,10 @@ async function bootExamCloud() {
     const cloud = await examControlRequest('get_state');
     examCloudRevision = Number(cloud.revision) || 0;
     if (cloud.payload) {
-      if (!StorageManager.hydrate(cloud.payload, { skipReleaseOptimization: true })) {
+      if (!StorageManager.hydrate(cloud.payload, {
+        skipReleaseOptimization: true,
+        skipDerivedRecompute: EXAM_COMMITTEES_VIEWER_MODE === true
+      })) {
         throw new Error('نسخة بيانات الكنترول الموجودة على الخادم غير مكتملة. أوقفنا التحميل منعاً لاستبدال البيانات.');
       }
     } else {
@@ -503,7 +505,6 @@ async function bootExamCloud() {
       state.distributionDirty = false;
       state.distributionVersion = 0;
       state.lastDistributedAt = null;
-      recomputeDerivedState();
     }
 
     // Restore a draft only when its saved cloud base revision is still current
@@ -630,7 +631,11 @@ async function bootExamCloud() {
     }
     // Keep the first screen responsive: use saved decisions and baseline recommendations
     // during boot, then run coverage optimization only when the release panel is opened.
-    recomputeDerivedState({ skipReleaseOptimization: true });
+    // hydrateCore() already recomputes derived state when it restores an assignment array.
+    // Recompute here only for legacy/empty payloads that intentionally have no assignment array.
+    if (!Array.isArray(state.assignments)) {
+      recomputeDerivedState({ skipReleaseOptimization: true });
+    }
     renderAll();
     switchTab('home');
     if (new URLSearchParams(location.search).has('securityAction')) {

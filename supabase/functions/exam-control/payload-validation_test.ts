@@ -41,6 +41,40 @@ Deno.test("accepts schema v8 envelopes with an official snapshot and no draft", 
   assert(validExamPayload(envelope), "A v8 envelope must accept a validated v7 official snapshot.");
 });
 
+Deno.test("validates persisted temporary-hold editor state in workspace envelopes", () => {
+  const validEnvelope = () => ({
+    schemaVersion: 8,
+    officialSnapshot: basePayload(),
+    workspace: {
+      mode: "edit",
+      createdAt: "2026-12-18T04:00:00.000Z",
+      updatedAt: "2026-12-18T04:01:00.000Z",
+      baseRevision: 12,
+      baseDistributionVersion: 4,
+      payload: basePayload(),
+      editorState: { temporaryHoldIds: ["teacher-1", "teacher-2"] },
+    },
+  });
+  assert(validExamPayload(validEnvelope()),
+    "Unique bounded temporary-hold teacher IDs must be accepted.");
+
+  const duplicate = validEnvelope();
+  duplicate.workspace.editorState.temporaryHoldIds = ["teacher-1", "teacher-1"];
+  assert(!validExamPayload(duplicate), "Duplicate temporary-hold IDs must be rejected.");
+
+  const invalidId = validEnvelope();
+  invalidId.workspace.editorState.temporaryHoldIds = [" "];
+  assert(!validExamPayload(invalidId), "Blank temporary-hold IDs must be rejected.");
+
+  const oversized = validEnvelope();
+  oversized.workspace.editorState.temporaryHoldIds = Array.from({ length: 501 }, (_, i) => "teacher-" + i);
+  assert(!validExamPayload(oversized), "More than 500 temporary-hold IDs must be rejected.");
+
+  const unknown = validEnvelope();
+  (unknown.workspace.editorState as Record<string, unknown>).untrusted = true;
+  assert(!validExamPayload(unknown), "Unknown editor-state properties must be rejected.");
+});
+
 Deno.test("accepts isolated new and edit workspaces without changing the official snapshot", () => {
   const official = basePayload();
   const draft = basePayload();
@@ -684,6 +718,7 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
     mode: string; createdAt: string; updatedAt: string;
     baseRevision: number; baseDistributionVersion: number;
     payload: MutableExamPayload;
+    editorState?: { temporaryHoldIds: string[] };
   };
   type EnvelopeFixture = {
     schemaVersion: number;

@@ -23,6 +23,7 @@ const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8'
 const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+const interactiveEditor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
 const specialCommittee = fs.readFileSync('exam-command-special-committee.js', 'utf8');
 const floorMonitorManager = fs.readFileSync('exam-command-floor-monitor-manager.js', 'utf8');
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
@@ -52,17 +53,18 @@ const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-override
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261218-sohar-diagnostics-2';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
-const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
-const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-overrides-1';
+const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-3';
+const dashboardScriptHref = './exam-command-dashboard.js?v=20261218-render-reuse-1';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
-const managementViewScriptHref = './exam-command-management-view.js?v=20261218-workspace-guards-4';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261218-workspace-guards-5';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-4';
+const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-workspace-distribution-3';
-const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-dual-workspace-1';
-const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-dual-workspace-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-workspace-distribution-4';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261218-deferred-board-render-1';
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-floor-readonly-2';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-official-print-2';
+const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
 assert.match(html, /function recomputeDerivedState\(options = \{\}\)[\s\S]*?skipRecommendationOptimization: options\.skipReleaseOptimization === true/,
@@ -113,13 +115,17 @@ assert.ok(html.includes('sharedMonitoringGroups: state.sharedMonitoringGroups') 
   html.includes('id="edm-shared-group-add"') &&
   html.includes('id="edm-shared-monitor-groups"'),
   'Shared monitoring groups must be persisted, fingerprinted and available in the manager UI');
+assert.ok(managementView.includes('window.ExamSpecialCommittee?.render?.()') &&
+  specialCommittee.includes('directory().map(teacher =>'),
+  'Every teacher-directory refresh must immediately refresh the saved special-committee teacher selectors');
 assert.ok(specialCommittee.includes("function hasRegularDutyConflict") &&
   specialCommittee.includes("function hasFloorDutyConflict") &&
   specialCommittee.includes("function hasSpecialDutyConflict") &&
   specialCommittee.includes("dutyIntervalsOverlap(event, record)") &&
   specialCommittee.includes("interval.startMin >= last.endMin") &&
   specialCommittee.includes("periodId: 'special-session'") &&
-  specialCommittee.includes("if (!candidateDuty) return true") &&
+  specialCommittee.includes("const teacherId = String(teacher.id || '')") &&
+  specialCommittee.includes("if (hasFloorDutyConflict(teacherId, event))") &&
   specialCommittee.includes("actualMinutes / 60") &&
   officialPrintCenter.includes("var lastRelevant = scheduled.filter") &&
   officialPrintCenter.includes("getExamPeriodId(lastRelevant)") &&
@@ -135,7 +141,7 @@ assert.ok(html.includes('id="edm-special-committee-panel"') &&
   specialCommittee.includes('examCloudAccess?.isGeneralAdmin === true') &&
   specialCommittee.includes('function buildEvents(stageIds)') &&
   specialCommittee.includes('function buildProposal()') &&
-  specialCommittee.includes('function augmentTeacherStats(stats)') &&
+  specialCommittee.includes('function augmentTeacherStats(stats, options = {})') &&
   specialCommittee.includes('function getPrintRecords(options)') &&
   specialCommittee.includes('function hasTeacherDutyOnDate(teacherId, date, candidateDuty = null)') &&
   rules.includes('function isTeacherAssignedToSpecialCommitteeOnDate(teacherId, date, committee = null)') &&
@@ -312,7 +318,7 @@ assert.doesNotMatch(html, /function computeFairnessMetrics\(/,
   'Pure fairness metrics must not be duplicated in the inline HTML');
 assert.match(fairness, /function computeFairnessMetrics\(/,
   'Fairness module must retain the pure fairness metrics function');
-assert.ok(html.includes('state.fairnessMetrics = computeFairnessMetrics(state.teacherStats, committees, state.lastValidation);'),
+assert.match(html, /state\.fairnessMetrics = computeFairnessMetrics\([\s\S]*?state\.lastValidation\s*\);/,
   'Derived-state orchestration must continue to publish computed fairness metrics');
 assert.ok(!fairness.includes('state.') && !fairness.includes('StorageManager') && !fairness.includes('requireExamManageAccess'),
   'Pure fairness module must not read or write application state, storage or authorization');
@@ -356,6 +362,36 @@ assert.ok(html.includes('src="' + printGatesScriptHref + '"'),
   'Exam Control must load the versioned print gate calculator');
 assert.equal(html.split(distributionManagerScriptHref).length - 1, 1,
   'Exam Control must load exactly one dedicated distribution manager');
+assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
+  'Exam Control must load the versioned interactive distribution editor');
+assert.ok(interactiveEditor.includes('function candidateIssue') &&
+  interactiveEditor.includes('dashboardManualOverride') &&
+  interactiveEditor.includes('data-editor-store') &&
+  interactiveEditor.includes('data-editor-day') &&
+  interactiveEditor.includes('ExamSpecialCommittee?.getActiveRecords') &&
+  interactiveEditor.includes('available-special'),
+  'The interactive editor must enforce assignment constraints, support Grade 9 manual exceptions, storage, paid duties and interval-aware special-committee availability');
+assert.ok(['.edm-ie-kpis','.edm-ie-board','.edm-ie-day','.edm-ie-columns','.edm-ie-column','.edm-ie-committee','.edm-ie-seat','.edm-ie-person','.edm-ie-meta','.edm-ie-storage','.edm-ie-storage-list'].every(selector => interactiveEditor.includes("id+' " + selector)),
+  'Every interactive board, KPI and storage component must have a matching scoped layout selector');
+const interactiveFontSizes = [...interactiveEditor.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)]
+  .map(match => Number(match[1])).filter(size => size < 9);
+assert.deepEqual(interactiveFontSizes, [],
+  'Interactive committee names, workload details, dates and controls must remain at least 9px for readability');
+assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr)"),
+  'Each committee must stack its two monitor seats vertically so names and teacher workload details remain readable');
+assert.ok(interactiveEditor.includes('previousStorageDay') && interactiveEditor.includes('storageDay=dateKey(row.date)'),
+  'Moving a monitor to storage must focus the storage pool on the exact date that was released');
+assert.ok(interactiveEditor.includes("event.target.closest('[data-editor-storage-drop]')") &&
+  interactiveEditor.includes('sendToStorage(data.fromUid,data.fromSlot)'),
+  'Dragging a committee monitor into the storage pool must release that exact seat');
+const storageSelectionPolicy = interactiveEditor.split('function dayStatus')[1]?.split('function dropMove')[0] || '';
+assert.ok(storageSelectionPolicy.includes('available-special') && storageSelectionPolicy.includes('specialDuty(teacher,row)'),
+  'A special-committee duty must remain selectable only for non-overlapping target periods');
+assert.ok(interactiveEditor.includes('data-editor-cancel-proposal') && interactiveEditor.includes("byId('edm-proposal-discard')"),
+  'The interactive proposal editor must preserve the existing cancel-preview action');
+assert.ok(interactiveEditor.includes('approvalDisabled=!approvalButton||approvalButton.disabled||approvalButton.classList.contains(\'hidden\')') &&
+  interactiveEditor.includes("data-editor-approve'+(approvalDisabled?' disabled':'')"),
+  'The editor approval control must mirror the general-administrator authorization state');
 assert.ok(html.includes('src="' + distributionManagerScriptHref + '"'),
   'Exam Control must load the versioned distribution manager');
 assert.ok(html.includes('id="exam-distribution-manager"') &&
@@ -571,6 +607,171 @@ for (const helper of ['renderTeacherDirectoryOverview', 'applyTeacherDirectoryGr
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Teacher directory presentation helper must not be duplicated in HTML: ' + helper);
 }
+assert.ok(uiHelpers.includes('function computeTeacherMonitoringCounts(') &&
+  uiHelpers.includes('function buildTeacherMonitoringOverviewModel(') &&
+  uiHelpers.includes('data-source-mode=') &&
+  managementView.includes('buildTeacherMonitoringOverviewModel(') &&
+  managementView.includes('state.pendingDistributionProposal') &&
+  distributionManager.includes("if (typeof renderTeachers === 'function') renderTeachers();"),
+  'Teacher directory overview must mirror the live algorithm proposal and revert to saved assignments on cancellation');
+
+const monitoringCountSource = uiHelpers.match(
+  /function computeTeacherMonitoringCounts\(teachers, assignments, committees, specialRecords\) \{[\s\S]*?\n\}/
+);
+const monitoringModelSource = uiHelpers.match(
+  /function buildTeacherMonitoringOverviewModel\([\s\S]*?\n\}/
+);
+assert.ok(monitoringCountSource, 'Pure actual teacher-monitoring count function must remain available');
+assert.ok(monitoringModelSource, 'Proposal/saved monitoring projection model must remain available');
+const monitoringCountSandbox = {};
+vm.runInNewContext(
+  monitoringCountSource[0] + '\n' + monitoringModelSource[0] +
+    '\nthis.computeTeacherMonitoringCounts = computeTeacherMonitoringCounts;' +
+    '\nthis.buildTeacherMonitoringOverviewModel = buildTeacherMonitoringOverviewModel;',
+  monitoringCountSandbox
+);
+const monitoringCountResult = JSON.parse(JSON.stringify(
+  monitoringCountSandbox.computeTeacherMonitoringCounts(
+    [
+      { id: 'count-1', name: 'معلم 1', nat: 'عماني' },
+      { id: 'count-2', name: 'معلم 2', nat: 'وافد' },
+      { id: 'count-3', name: 'معلم 3', nat: 'عماني' },
+      { id: 'count-4', name: 'معلم 4', nat: 'وافد' },
+      { id: 'count-5', name: 'معلم 5', nat: 'عماني' },
+      { id: 'count-1', name: 'نسخة مكررة', nat: 'وافد' },
+      { name: 'سجل بلا معرّف', nat: 'عماني' }
+    ],
+    [
+      { uid: 'count-g9', inv1Id: 'count-1', inv2Id: 'removed-teacher' },
+      { uid: 'count-g10', inv1Id: 'count-1', inv2Id: 'removed-teacher' },
+      { uid: 'count-g11', inv1Id: 'count-3', inv2Id: null },
+      { uid: 'count-g12', inv1Id: 'count-4', inv2Id: null },
+      { uid: 'old-inactive-record', inv1Id: 'count-5', inv2Id: null }
+    ],
+    [
+      { uid: 'count-g9', stageId: 'grade9', requiredMonitorCount: 1 },
+      { uid: 'count-g10', stageId: 'grade10', requiredMonitorCount: 2 },
+      { uid: 'count-g11', stageId: 'grade11', requiredMonitorCount: 2 },
+      { uid: 'count-g12', stageId: 'grade12', requiredMonitorCount: 2 }
+    ],
+    [
+      { stageIds: ['grade9', 'grade10'], requiredMonitorCount: 2, inv1Id: 'count-5', inv2Id: 'count-2' }
+    ]
+  )
+));
+assert.deepEqual(monitoringCountResult, {
+  directoryTotal: 5,
+  assignedTotal: 5,
+  unassignedTotal: 0,
+  assignedCore: 4,
+  assignedGrade12: 1,
+  grade9: 3,
+  grade10: 3,
+  grade11: 1,
+  grade12: 1,
+  specialTotal: 2,
+  assignedOmani: 3,
+  assignedExpat: 2,
+  assignedUnknownNationality: 0,
+  staleAssignmentIds: 1,
+  invalidDirectoryEntries: 1
+}, 'Monitoring counts must use unique live teacher IDs, include special duties, ignore inactive UID rows, and separate paid Grade 12');
+
+const previewTeachers = [
+  { id: 'preview-1', nat: 'عماني' },
+  { id: 'preview-2', nat: 'وافد' },
+  { id: 'preview-3', nat: 'عماني' },
+  { id: 'preview-4', nat: 'وافد' },
+  { id: 'preview-5', nat: 'عماني' }
+];
+const previewSpecial = [{
+  stageIds: ['grade9','grade10'], requiredMonitorCount: 2,
+  inv1Id: 'preview-5', inv2Id: 'preview-2'
+}];
+const proposalModel = JSON.parse(JSON.stringify(
+  monitoringCountSandbox.buildTeacherMonitoringOverviewModel(
+    previewTeachers, [], [], previewSpecial, {
+      createdAt: '2026-12-18T09:00:00.000Z',
+      committees: [
+        { uid: 'proposal-g9', stageId: 'grade9', requiredMonitorCount: 1,
+          inv1: { id: 'preview-1' }, inv2: null },
+        { uid: 'proposal-g10', stageId: 'grade10', requiredMonitorCount: 2,
+          inv1: { id: 'preview-2' }, inv2: null },
+        { uid: 'proposal-g11', stageId: 'grade11', requiredMonitorCount: 2,
+          inv1: null, inv2: { id: 'external:monitor-preview', name: 'مراقب خارجي', externalManual: true } }
+      ],
+      grade12Committees: [
+        { uid: 'proposal-g12', stageId: 'grade12', requiredMonitorCount: 2,
+          inv1: { id: 'preview-4' }, inv2: null }
+      ]
+    }
+  )
+));
+assert.equal(proposalModel.isProposalPreview, true);
+assert.equal(proposalModel.source, 'proposal');
+assert.equal(proposalModel.createdAt, '2026-12-18T09:00:00.000Z');
+assert.deepEqual(proposalModel.counts, {
+  directoryTotal: 5,
+  assignedTotal: 4,
+  unassignedTotal: 1,
+  assignedCore: 3,
+  assignedGrade12: 1,
+  grade9: 3,
+  grade10: 2,
+  grade11: 0,
+  grade12: 1,
+  specialTotal: 2,
+  assignedOmani: 2,
+  assignedExpat: 2,
+  assignedUnknownNationality: 0,
+  staleAssignmentIds: 0,
+  invalidDirectoryEntries: 0
+}, 'The teacher card must show the unapproved algorithm proposal, not stale saved assignments');
+
+const savedModel = JSON.parse(JSON.stringify(
+  monitoringCountSandbox.buildTeacherMonitoringOverviewModel(
+    previewTeachers,
+    [
+      { uid: 'saved-g9', inv1Id: 'preview-1', inv2Id: null },
+      { uid: 'saved-g10', inv1Id: 'preview-3', inv2Id: null },
+      { uid: 'saved-g12', inv1Id: 'preview-4', inv2Id: null }
+    ],
+    [
+      { uid: 'saved-g9', stageId: 'grade9', requiredMonitorCount: 1 },
+      { uid: 'saved-g10', stageId: 'grade10', requiredMonitorCount: 2 },
+      { uid: 'saved-g12', stageId: 'grade12', requiredMonitorCount: 2 }
+    ],
+    previewSpecial,
+    null
+  )
+));
+assert.equal(savedModel.isProposalPreview, false);
+assert.equal(savedModel.source, 'saved');
+assert.equal(savedModel.counts.assignedTotal, 5);
+
+const draftModel = JSON.parse(JSON.stringify(
+  monitoringCountSandbox.buildTeacherMonitoringOverviewModel(
+    previewTeachers,
+    [
+      { uid: 'saved-g9', inv1Id: 'preview-1', inv2Id: null },
+      { uid: 'saved-g10', inv1Id: 'preview-3', inv2Id: null },
+      { uid: 'saved-g12', inv1Id: 'preview-4', inv2Id: null }
+    ],
+    [
+      { uid: 'saved-g9', stageId: 'grade9', requiredMonitorCount: 1 },
+      { uid: 'saved-g10', stageId: 'grade10', requiredMonitorCount: 2 },
+      { uid: 'saved-g12', stageId: 'grade12', requiredMonitorCount: 2 }
+    ],
+    previewSpecial,
+    null,
+    'edit'
+  )
+));
+assert.equal(draftModel.isProposalPreview, false);
+assert.equal(draftModel.isWorkspaceDraft, true);
+assert.equal(draftModel.source, 'draft');
+assert.equal(draftModel.workspaceMode, 'edit');
+assert.equal(draftModel.counts.assignedTotal, 5);
 assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
   'Teacher-directory presentation helpers must remain independent from application state and authorization');
 assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
@@ -738,9 +939,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v288['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v296['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v162['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v165['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -788,6 +989,8 @@ assert.ok(assetsMatch[1].includes(printGatesScriptHref),
   'Service Worker must precache the exact versioned print gate calculator URL');
 assert.ok(assetsMatch[1].includes(distributionManagerScriptHref),
   'Service Worker must precache the exact versioned distribution manager URL');
+assert.ok(assetsMatch[1].includes(interactiveEditorScriptHref),
+  'Service Worker must precache the interactive editor for offline operation');
 assert.ok(html.includes('id="btn-floor-monitor-manager"') &&
   html.includes('title="مراقبو الدور"') &&
   html.includes('aria-label="مراقبو الدور"') &&
@@ -1060,7 +1263,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v288['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v296['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 

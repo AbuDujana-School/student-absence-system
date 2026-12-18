@@ -1,6 +1,7 @@
 name: Validate isolated exam control
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "exam-command.html"
@@ -19,6 +20,7 @@ on:
       - "exam-command-reports.js"
       - "exam-command-allocation.js"
       - "exam-command-distribution-manager.js"
+      - "exam-command-interactive-editor.js"
       - "exam-command-floor-monitor-manager.js"
       - "exam-command-special-committee.js"
       - "exam-command-ui-helpers.js"
@@ -42,6 +44,7 @@ on:
       - "feature/exam-command-isolation-20261209"
       - "feat/exam-shared-monitor-days-20261217"
       - "feat/exam-special-committee-20261217"
+      - "feat/exam-interactive-assignment-editor-20261218"
     paths:
       - "exam-command.html"
       - "exam-command.css"
@@ -115,6 +118,7 @@ jobs:
           node --check exam-command-reports.js
           node --check exam-command-allocation.js
           node --check exam-command-distribution-manager.js
+          node --check exam-command-interactive-editor.js
           node --check exam-command-floor-monitor-manager.js
           node --check exam-command-special-committee.js
           node --check exam-command-ui-helpers.js
@@ -193,7 +197,7 @@ jobs:
     # Pin the known-compatible image; Playwright's --with-deps package list
     # currently fails on the rolling ubuntu-latest (26.04) image.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Check out isolated Exam Control branch
         uses: actions/checkout@v4
@@ -217,18 +221,27 @@ jobs:
             fi
           done
           npx playwright install --with-deps chromium
-      - name: Run mocked Exam Control role and persistence tests
-        # openExam intercepts this official origin and serves files from the checked-out branch.
-        # Keep the real hostname so the production-host guard does not classify tests as preview.
+      - name: Run focused regressions for the previously blocked interfaces
+        # Keep resource-heavy browser work isolated: these paths exercise the UI thread directly.
         env:
           EXAM_CONTROL_TEST_ORIGIN: https://abudujana-school.github.io
           EXAM_CONTROL_TEST_BASE: /student-absence-system/
-        run: npx playwright test tests/exam_control_browser.spec.cjs --reporter=line --fully-parallel --workers=2
-      - name: Upload Exam Control visual verification screenshots
+        run: >-
+          npx playwright test tests/exam_control_browser.spec.cjs
+          --reporter=line --workers=1
+          --grep "exam viewer maps Latin and Arabic numeric grade labels safely|same-day nationality validation uses an indexed schedule|full render shares one active committee projection|official interactive board defers all-days rendering|large official snapshot enters edit mode|exam viewer adapts grade columns|official Print Center keeps Grade 12|direct official print ignores|official print preview opens|preview ignores the iframe|preview load timeout closes|Grade 12 paid-monitoring print mode|special committee keeps manager pins"
+      - name: Run full mocked Exam Control regression suite
+        # One Chromium worker prevents large-roster simulation/print rendering from starving
+        # unrelated pages and turning input/boot timeouts into false failures.
+        env:
+          EXAM_CONTROL_TEST_ORIGIN: https://abudujana-school.github.io
+          EXAM_CONTROL_TEST_BASE: /student-absence-system/
+        run: npx playwright test tests/exam_control_browser.spec.cjs --reporter=line --workers=1
+      - name: Upload Exam Control browser diagnostics and visual verification
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: exam-control-day-night-visual-check
-          path: test-results/exam-control-visual-check/
+          name: exam-control-browser-results
+          path: test-results/
           if-no-files-found: warn
           retention-days: 14
