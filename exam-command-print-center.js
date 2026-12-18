@@ -641,6 +641,12 @@
         .forEach(function(record){
           var saved=assignments.get(record.uid);
           ['inv1','inv2'].forEach(function(slot){
+            // Exclude by the persisted teacher ID even when the roster lookup
+            // cannot resolve a legacy/temporarily missing directory entry.
+            var rawId=val(saved && (saved[slot+'Id'] || (saved[slot] && saved[slot].id)));
+            if(rawId) assignedInPeriod.add('id:'+rawId);
+            var rawName=val(saved && (saved[slot+'Name'] || (saved[slot] && saved[slot].name))).replace(/\\s+/g,' ');
+            if(rawName) assignedInPeriod.add('name:'+rawName);
             var assignedPerson=resolveSavedPerson(saved,slot,reserveMaps);
             var assignedKey=personKey(assignedPerson);
             if(assignedKey) assignedInPeriod.add(assignedKey);
