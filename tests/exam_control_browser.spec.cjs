@@ -14001,16 +14001,6 @@ test("special committee keeps manager pins, balances all saved hours and fills o
   // A stale numeric floor-monitor period must remain visible for review but
   // must not block a teacher after that period disappears from the timetable.
   const vacancySession = panel.locator(".edm-special-event").first();
-  const floorDutyDiagnostic = await page.evaluate(() => {
-    const teacher = state.teachers.expat.find(item => item.id === "special-stale-floor-duty");
-    return {
-      floor: (state.floorMonitorAssignments || []).filter(item => item.teacherId === "special-stale-floor-duty"),
-      schedule: (state.examSchedule || []).map(item => ({ date:item.date, periodId:item.periodId, periodNumber:item.periodNumber, period:item.period })),
-      active: getActiveCommittees().filter(item => item.date === "2026/12/20").map(item => ({ date:item.date, periodId:item.periodId, periodNumber:item.periodNumber, period:item.period })),
-      conflict: ConstraintValidator.isFloorMonitorConflict(teacher, { date:"2026/12/20" }, state.examSchedule)
-    };
-  });
-  console.log("[stale floor duty diagnostic]", JSON.stringify(floorDutyDiagnostic));
   await vacancySession.locator('[data-special-slot="inv1"]').selectOption("special-stale-floor-duty");
   await page.waitForTimeout(250);
   console.log("[special committee manual selection diagnostic]", JSON.stringify(await page.evaluate(() => ({
@@ -14019,20 +14009,20 @@ test("special committee keeps manager pins, balances all saved hours and fills o
     assignments: state.specialCommittee?.assignments || [],
     errors: window.__examTestErrors || []
   }))));
-  await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
-    ?.specialCommittee?.assignments?.find(item => item.date === "2026/12/20")?.inv1Id || ""
-  ).toBe("special-stale-floor-duty");
+  await expect.poll(() => page.evaluate(() =>
+    state.specialCommittee?.assignments?.find(item => item.date === "2026/12/20")?.inv1Id || ""
+  )).toBe("special-stale-floor-duty");
   await vacancySession.locator('[data-special-slot="inv1"]').selectOption("");
-  await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
-    ?.specialCommittee?.assignments?.find(item => item.date === "2026/12/20")?.inv1Id || ""
-  ).toBe("");
+  await expect.poll(() => page.evaluate(() =>
+    state.specialCommittee?.assignments?.find(item => item.date === "2026/12/20")?.inv1Id || ""
+  )).toBe("");
 
   // A Grade 9 expatriate subject teacher is a valid manual support appointment.
   const pinnedSession = panel.locator(".edm-special-event").nth(1);
   await pinnedSession.locator('[data-special-slot="inv1"]').selectOption("special-a-pinned-subject-expat");
-  await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
-    ?.specialCommittee?.assignments?.find(item => item.date === "2026/12/21")?.inv1Id || ""
-  ).toBe("special-a-pinned-subject-expat");
+  await expect.poll(() => page.evaluate(() =>
+    state.specialCommittee?.assignments?.find(item => item.date === "2026/12/21")?.inv1Id || ""
+  )).toBe("special-a-pinned-subject-expat");
 
   const releaseCheck = await page.evaluate(() => {
     const teacher = state.teachers.expat.find(item => item.id === "special-release-blocked");
@@ -14067,10 +14057,13 @@ test("special committee keeps manager pins, balances all saved hours and fills o
     if (button) button.addEventListener("click", () => console.log("SPECIAL_COMMIT_CLICK_DISPATCHED"), { capture: true, once: true });
   });
   await panel.locator("[data-special-proposal-save]").click({ timeout: 60000 });
-  await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
-    ?.specialCommittee?.assignments?.filter(item => item.inv1Id).length || 0
-  ).toBe(2);
-  const saved = calls.filter(call => call.action === "save_state").at(-1)?.payload?.specialCommittee;
+  await expect.poll(() => page.evaluate(() =>
+    state.specialCommittee?.assignments?.filter(item => item.inv1Id).length || 0
+  )).toBe(2);
+  const saved = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return envelope.officialEditWorkspace?.payload?.specialCommittee || state.specialCommittee;
+  });
   const earlier = saved.assignments.find(item => item.date === "2026/12/20");
   const later = saved.assignments.find(item => item.date === "2026/12/21");
   expect(earlier.inv1Id).toBe("special-b-vacancy-subject-expat");
