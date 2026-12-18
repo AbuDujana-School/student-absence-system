@@ -3597,9 +3597,13 @@
       state.distributionVersion = (state.distributionVersion || 0) + 1;
       state.lastDistributedAt = SecurityUtils.nowStamp();
       state.pendingDistributionProposal = null;
+      // Match the full recompute path: include schedule rows that may not yet
+      // have an active committee section, while keeping the already-validated
+      // assignment result and avoiding a duplicate validateSchedule pass.
+      const approvedReleasePlan = ConstraintValidator.buildReleaseMap(state.assignments);
       recomputeDerivedState({
         skipReleaseOptimization: true,
-        releasePlan: freshReleasePlan,
+        releasePlan: approvedReleasePlan,
         validation
       });
       const editorManualChanges = Array.isArray(proposal.editorManualChanges)
