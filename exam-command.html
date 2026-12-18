@@ -2222,8 +2222,8 @@
         showToast('فتح مساحة العمل متاح لمدير الكنترول بعد اكتمال المزامنة.', 'warning');
         return false;
       }
-      if (!['new', 'edit'].includes(mode) || examDistributionWorkspace.activeMode ||
-          examDistributionWorkspace.workspace) return false;
+      if (!['new', 'edit'].includes(mode) || examDistributionWorkspace.activeMode) return false;
+      if (getExamWorkspaceForMode(mode)) return resumeExamDistributionWorkspace(mode);
 
       // Drain any pending recovery/migration write before capturing the official
       // base revision. A late empty envelope must never erase a newly opened draft.
@@ -2266,14 +2266,14 @@
           draft.lastDistributedAt = null;
         }
         const stamp = new Date().toISOString();
-        examDistributionWorkspace.workspace = {
+        setExamWorkspaceForMode(mode, {
           mode,
           createdAt: stamp,
           updatedAt: stamp,
           baseRevision: examCloudRevision,
           baseDistributionVersion: Number(official.distributionVersion || 0),
           payload: draft
-        };
+        });
         examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(official);
         // In edit mode, the page is already hydrated from this official
         // snapshot. Reuse that live state only when its persisted representation
@@ -2284,7 +2284,7 @@
           isExamOfficialStateIdentityCurrent();
         if (!canReuseHydratedOfficialState &&
             !StorageManager.hydrateCore(draft, { skipReleaseOptimization: true })) {
-          examDistributionWorkspace.workspace = null;
+          setExamWorkspaceForMode(mode, null);
           showToast('تعذر تحميل المسودة؛ بقي التوزيع الرسمي كما هو.', 'error');
           return false;
         }
@@ -2299,7 +2299,7 @@
         // Initial workspace creation is a local checkpoint only. The first
         // actual user edit queues the envelope; no automatic distribution is saved.
         if (!persistExamWorkspaceEnvelope(false)) {
-          examDistributionWorkspace.workspace = null;
+          setExamWorkspaceForMode(mode, null);
           examDistributionWorkspace.activeMode = null;
           StorageManager.hydrateCore(official, { skipReleaseOptimization: true });
           showToast('تعذر حفظ بداية المسودة محلياً؛ لم تتغير النسخة الرسمية.', 'error');
@@ -2322,26 +2322,35 @@
       }
     }
 
-    function resumeExamDistributionWorkspace() {
-      const workspace = examDistributionWorkspace.workspace;
+    function resumeExamDistributionWorkspace(mode) {
+      const targetMode = mode || (examDistributionWorkspace.workspace ? 'new' :
+        examDistributionWorkspace.officialEditWorkspace ? 'edit' : null);
+      const workspace = targetMode ? getExamWorkspaceForMode(targetMode) : null;
       if (!workspace || examDistributionWorkspace.activeMode ||
           examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE ||
           examCloudConflict) return false;
-      if (!StorageManager.hydrateCore(workspace.payload, { skipReleaseOptimization: true })) {
-        showToast('تعذر استئناف المسودة؛ بقيت النسخة الرسمية دون تغيير.', 'error');
+      if (targetMode === 'edit' &&
+          Number(workspace.baseDistributionVersion) !==
+            Number(examDistributionWorkspace.officialSnapshot?.distributionVersion || 0)) {
+        showToast('مسودة التعديل محفوظة لكنها مبنية على إصدار رسمي أقدم. لم نفتحها حتى لا نطبق تغييرات على تشكيلية مختلفة؛ ابدأ تعديلاً حديثاً بعد مراجعة النسخة الرسمية.', 'warning');
         return false;
       }
-      examDistributionWorkspace.activeMode = workspace.mode;
+      if (!StorageManager.hydrateCore(workspace.payload, { skipReleaseOptimization: true })) {
+        showToast('تعذر فتح المسودة؛ بقي التوزيع الرسمي دون تغيير.', 'error');
+        return false;
+      }
+      examDistributionWorkspace.activeMode = targetMode;
       window.ExamInteractiveAssignmentEditor?.restoreState?.(workspace.editorState || null);
       state.pendingDistributionProposal = null;
-      // A normal persisted workspace has an assignment array and was recalculated
-      // by hydrateCore(); only fall back for older/empty workspace payloads.
       if (!Array.isArray(workspace.payload?.assignments)) {
         recomputeDerivedState({ skipReleaseOptimization: true });
       }
       renderExamDistributionWorkspace();
       if (typeof renderAll === 'function') renderAll();
-      showToast('تم استئناف المسودة. ستبقى النسخة الرسمية كما هي حتى الاعتماد.', 'success');
+      showToast(targetMode === 'edit'
+        ? 'تم فتح مسودة تعديل التشكيلة الرسمية. لا تتغير الكشوفات قبل الاعتماد.'
+        : 'تم فتح مسودة التوزيع المحفوظة. النسخة الرسمية لم تتغير.',
+      'success');
       return true;
     }
 
@@ -2373,94 +2382,67 @@
       return true;
     }
 
-    async function discardExamDistributionWorkspace() {
-      if (!examDistributionWorkspace.workspace ||
-          !window.confirm('إلغاء المسودة نهائياً؟ لن يتغير التوزيع الرسمي، وستُحذف المسودة فقط.')) return false;
-      if (examDistributionWorkspace.activeMode) {
+    async function discardExamDistributionWorkspace(mode) {
+      const targetMode = mode || examDistributionWorkspace.activeMode ||
+        (examDistributionWorkspace.workspace ? 'new' : 'edit');
+      const previousWorkspace = cloneExamSnapshot(getExamWorkspaceForMode(targetMode));
+      if (!previousWorkspace ||
+          !window.confirm('إلغاء المسودة نهائياً؟ لن يتغير التوزيع الرسمي، وستُحذف المسودة المختارة فقط.')) return false;
+      const previousActiveMode = examDistributionWorkspace.activeMode;
+      const previousPendingProposal = state.pendingDistributionProposal;
+      if (previousActiveMode === targetMode) {
         if (!StorageManager.save()) return false;
         if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
-        const result = await flushExamCloudSave();
-        if (result?.ok !== true) {
-          showToast('تعذر إلغاء المسودة لأن حفظها السحابي لم يكتمل.', 'error');
+        const flushed = await flushExamCloudSave();
+        if (flushed?.ok !== true) {
+          showToast('تعذر إلغاء المسودة لأن الحفظ السحابي لم يكتمل.', 'error');
           return false;
         }
       }
       const official = cloneExamSnapshot(examDistributionWorkspace.officialSnapshot);
-      const previousWorkspace = cloneExamSnapshot(examDistributionWorkspace.workspace);
-      const previousActiveMode = examDistributionWorkspace.activeMode;
-      const previousPendingProposal = state.pendingDistributionProposal;
-      // Hydrate the official snapshot before clearing the draft reference. If hydration
-      // fails, the original workspace remains intact and active.
       if (!StorageManager.hydrateCore(official, { skipReleaseOptimization: true })) return false;
-      examDistributionWorkspace.workspace = null;
-      examDistributionWorkspace.activeMode = null;
+      setExamWorkspaceForMode(targetMode, null);
+      if (examDistributionWorkspace.activeMode === targetMode) examDistributionWorkspace.activeMode = null;
       captureExamOfficialStateIdentity();
       state.pendingDistributionProposal = null;
       recomputeDerivedState({ skipReleaseOptimization: true });
       const envelope = StorageManager.serialize();
-      if (!writeExamLocalCache(envelope, examCloudRevision)) {
-        // The cloud still contains the pre-discard workspace. Restore that exact
-        // draft (mode, payload and active/paused state) instead of fabricating an
-        // "edit" draft from the official snapshot and losing unsaved user input.
-        examDistributionWorkspace.workspace = previousWorkspace;
+      const restorePrevious = message => {
+        setExamWorkspaceForMode(targetMode, previousWorkspace);
         examDistributionWorkspace.activeMode = previousActiveMode;
-        const restoreDraft = ['new', 'edit'].includes(previousActiveMode) &&
-          previousWorkspace && previousWorkspace.payload;
-        StorageManager.hydrateCore(
-          restoreDraft ? previousWorkspace.payload : official,
-          { skipReleaseOptimization: true }
-        );
+        const restoreDraft = previousActiveMode === targetMode && previousWorkspace?.payload;
+        StorageManager.hydrateCore(restoreDraft ? previousWorkspace.payload : official,
+          { skipReleaseOptimization: true });
         state.pendingDistributionProposal = previousPendingProposal;
         recomputeDerivedState({ skipReleaseOptimization: true });
+        const restoredEnvelope = {
+          schemaVersion:8,
+          officialSnapshot:cloneExamSnapshot(official),
+          workspace:cloneExamSnapshot(examDistributionWorkspace.workspace),
+          officialEditWorkspace:cloneExamSnapshot(examDistributionWorkspace.officialEditWorkspace)
+        };
+        writeExamLocalCache(restoredEnvelope, examCloudRevision);
+        lastDurableExamSnapshot = cloneExamSnapshot(restoredEnvelope);
         renderExamDistributionWorkspace();
         if (typeof renderAll === 'function') renderAll();
-        showToast('تعذر حفظ إلغاء المسودة محلياً؛ استُعيدت المسودة الأصلية كما كانت، ولم يتغير الرسمي.', 'error');
+        showToast(message, 'warning');
         return false;
+      };
+      if (!writeExamLocalCache(envelope, examCloudRevision)) {
+        return restorePrevious('تعذر حفظ إلغاء المسودة محلياً؛ استُعيدت المسودة كما كانت، ولم يتغير الرسمي.');
       }
       lastDurableExamSnapshot = cloneExamSnapshot(envelope);
       queueExamCloudSave(envelope);
       const result = await flushExamCloudSave();
-      renderExamDistributionWorkspace();
-      if (typeof renderAll === 'function') renderAll();
       if (result?.ok !== true) {
-        // The server may still contain the original draft. Never leave the local
-        // screen showing a cleared workspace when the cloud did not acknowledge it.
-        // Cancel the failed clear retry and restore the exact prior draft payload.
-        if (examCloudSaveTimer) {
-          clearTimeout(examCloudSaveTimer);
-          examCloudSaveTimer = null;
-        }
+        if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
         examCloudPendingPayload = null;
-        examDistributionWorkspace.workspace = previousWorkspace;
-        examDistributionWorkspace.activeMode = previousActiveMode;
-        const restoreDraft = ['new', 'edit'].includes(previousActiveMode) &&
-          previousWorkspace && previousWorkspace.payload;
-        StorageManager.hydrateCore(
-          restoreDraft ? previousWorkspace.payload : official,
-          { skipReleaseOptimization: true }
-        );
-        state.pendingDistributionProposal = previousPendingProposal;
-        recomputeDerivedState({ skipReleaseOptimization: true });
-        const restoredEnvelope = {
-          schemaVersion: 8,
-          officialSnapshot: cloneExamSnapshot(official),
-          workspace: cloneExamSnapshot(previousWorkspace)
-        };
-        writeExamLocalCache(restoredEnvelope, examCloudRevision);
-        lastDurableExamSnapshot = cloneExamSnapshot(restoredEnvelope);
-        preserveExamLocalBackup({
-          cacheVersion: 1,
-          baseRevision: examCloudRevision,
-          savedAt: new Date().toISOString(),
-          payload: restoredEnvelope
-        });
-        renderExamDistributionWorkspace();
-        if (typeof renderAll === 'function') renderAll();
-        showToast('تعذر تأكيد إلغاء المسودة سحابياً؛ استُعيدت المسودة الأصلية كما كانت، وأوقفنا إعادة إرسال طلب الإلغاء. النسخة الرسمية لم تتغير.', 'warning');
-        return false;
+        return restorePrevious('تعذر تأكيد إلغاء المسودة سحابياً؛ استُعيدت المسودة كما كانت، والنسخة الرسمية لم تتغير.');
       }
       window.ExamInteractiveAssignmentEditor?.resetState?.();
-      showToast('أُلغيت المسودة فقط. بقي التوزيع الرسمي كما هو.', 'success');
+      renderExamDistributionWorkspace();
+      if (typeof renderAll === 'function') renderAll();
+      showToast('أُلغيت المسودة المختارة فقط. بقيت النسخة الرسمية كما هي.', 'success');
       return true;
     }
 
