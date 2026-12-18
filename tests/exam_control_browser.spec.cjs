@@ -14012,6 +14012,13 @@ test("special committee keeps manager pins, balances all saved hours and fills o
   });
   console.log("[stale floor duty diagnostic]", JSON.stringify(floorDutyDiagnostic));
   await vacancySession.locator('[data-special-slot="inv1"]').selectOption("special-stale-floor-duty");
+  await page.waitForTimeout(250);
+  console.log("[special committee manual selection diagnostic]", JSON.stringify(await page.evaluate(() => ({
+    selected: document.querySelector('#edm-special-committee-panel [data-special-slot="inv1"]')?.value || "",
+    toast: document.querySelector("#toast-container")?.innerText || "",
+    assignments: state.specialCommittee?.assignments || [],
+    errors: window.__examTestErrors || []
+  }))));
   await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
     ?.specialCommittee?.assignments?.find(item => item.date === "2026/12/20")?.inv1Id || ""
   ).toBe("special-stale-floor-duty");
