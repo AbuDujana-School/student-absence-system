@@ -2008,7 +2008,17 @@
           Number.isSafeInteger(workspace.baseDistributionVersion) && workspace.baseDistributionVersion >= 0 &&
           workspace.payload && Number(workspace.payload.schemaVersion) === 7 &&
           workspace.payload.teachers && Array.isArray(workspace.payload.teachers.omani) &&
-          Array.isArray(workspace.payload.teachers.expat)
+          Array.isArray(workspace.payload.teachers.expat) &&
+          (workspace.editorState === undefined || (
+            workspace.editorState && typeof workspace.editorState === 'object' &&
+            !Array.isArray(workspace.editorState) &&
+            Object.keys(workspace.editorState).every(key => key === 'temporaryHoldIds') &&
+            Array.isArray(workspace.editorState.temporaryHoldIds) &&
+            workspace.editorState.temporaryHoldIds.length <= 500 &&
+            workspace.editorState.temporaryHoldIds.every(id =>
+              typeof id === 'string' && id.trim().length > 0 && id.length <= 256) &&
+            new Set(workspace.editorState.temporaryHoldIds).size === workspace.editorState.temporaryHoldIds.length
+          ))
         );
         if (!validWorkspace || !payload.officialSnapshot ||
             Number(payload.officialSnapshot.schemaVersion) !== 7) return false;
