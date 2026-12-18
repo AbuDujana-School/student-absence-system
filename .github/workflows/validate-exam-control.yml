@@ -229,7 +229,7 @@ jobs:
         run: >-
           npx playwright test tests/exam_control_browser.spec.cjs
           --reporter=line --workers=1
-          --grep "exam viewer maps Latin and Arabic numeric grade labels safely|exam viewer adapts grade columns|official Print Center keeps Grade 12|direct official print ignores|official print preview opens|preview ignores the iframe|preview load timeout closes|Grade 12 paid-monitoring print mode|special committee keeps manager pins"
+          --grep "exam viewer maps Latin and Arabic numeric grade labels safely|same-day nationality validation uses an indexed schedule|exam viewer adapts grade columns|official Print Center keeps Grade 12|direct official print ignores|official print preview opens|preview ignores the iframe|preview load timeout closes|Grade 12 paid-monitoring print mode|special committee keeps manager pins"
       - name: Run full mocked Exam Control regression suite
         # One Chromium worker prevents large-roster simulation/print rendering from starving
         # unrelated pages and turning input/boot timeouts into false failures.
