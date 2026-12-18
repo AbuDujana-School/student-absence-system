@@ -651,7 +651,13 @@ Deno.test("rejects invalid special committee monitor counts, stages, times and d
 
 
 Deno.test("delegated managers can edit seats but cannot change administrator-only inputs", () => {
-  const current = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  type MutableExamPayload = Record<string, unknown> & {
+    schemaVersion: 7;
+    distributionVersion: number;
+    teachers: { omani: Array<Record<string, unknown>>; expat: Array<Record<string, unknown>> };
+    assignments: Array<Record<string, unknown>> | null;
+  };
+  const current = basePayload() as unknown as MutableExamPayload;
   current.distributionVersion = 4;
   current.gradingReleaseDecisions = { "grade9|Math": { status: "none" } };
   current.gradingReleasePolicy = { allowGrade12TeachersInCore: false };
@@ -669,11 +675,11 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
   type WorkspaceFixture = {
     mode: string; createdAt: string; updatedAt: string;
     baseRevision: number; baseDistributionVersion: number;
-    payload: ExamPayloadFixture & Record<string, unknown>;
+    payload: MutableExamPayload;
   };
   type EnvelopeFixture = {
     schemaVersion: number;
-    officialSnapshot: ExamPayloadFixture & Record<string, unknown>;
+    officialSnapshot: MutableExamPayload;
     workspace: WorkspaceFixture | null;
   };
 
@@ -714,7 +720,7 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
 
 
   const secondDraft = structuredClone(draft);
-  secondDraft.assignments[0].inv1Id = "teacher-2";
+  secondDraft.assignments![0].inv1Id = "teacher-2";
   const secondSave: EnvelopeFixture = {
     schemaVersion: 8, officialSnapshot: structuredClone(current),
     workspace: { ...structuredClone(savedWorkspace), updatedAt: "2026-12-18T04:02:00.000Z", payload: secondDraft },
