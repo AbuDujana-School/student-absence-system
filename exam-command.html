@@ -3302,6 +3302,34 @@
       return [...new Set(conflicts)];
     }
 
+    function getInteractiveAssignmentApprovalViolations(committees, activeSchedule) {
+      const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+      const byId = new Map(roster.map(teacher => [String(teacher?.id || ''), teacher]));
+      const violations = [];
+      (Array.isArray(committees) ? committees : []).forEach(committee => {
+        [committee?.inv1, committee?.inv2].filter(person =>
+          person?.id && person.externalManual !== true
+        ).forEach(person => {
+          const teacher = byId.get(String(person.id));
+          if (!teacher) {
+            violations.push('المعلم ' + (person.name || person.id) + ' غير موجود في دليل المدرسة.');
+            return;
+          }
+          if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
+            violations.push('المعلم ' + (teacher.name || teacher.id) +
+              ' غير مؤهل للمرحلة ' + (committee.grade || committee.stageId || '') + '.');
+          }
+          if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
+            String(teacher.id), committee.date, committee
+          )) {
+            violations.push('المعلم ' + (teacher.name || teacher.id) +
+              ' لديه تكليف في اللجنة الخاصة بتاريخ ' + committee.date + '.');
+          }
+        });
+      });
+      return [...new Set(violations)];
+    }
+
     async function approveExamDistributionProposal() {
       const currentRosterIds = new Set([...state.teachers.omani, ...state.teachers.expat].map(teacher => String(teacher.id || '')).filter(Boolean));
       if (!requireExamManageAccess()) return { ok: false, reason: 'no_manage_access' };
@@ -3384,12 +3412,13 @@
         showToast(reason, 'error');
         return { ok: false, reason };
       }
-      const floorMonitorViolations = getFloorMonitorApprovalViolations(
-        [...(proposal.committees || []), ...(proposal.grade12Committees || [])],
-        allActiveCommittees
-      );
-      if (floorMonitorViolations.length) {
-        const reason = floorMonitorViolations.slice(0, 5).join('؛ ');
+      const proposedCommittees = [...(proposal.committees || []), ...(proposal.grade12Committees || [])];
+      const independentAssignmentViolations = [
+        ...getFloorMonitorApprovalViolations(proposedCommittees, allActiveCommittees),
+        ...getInteractiveAssignmentApprovalViolations(proposedCommittees, allActiveCommittees)
+      ];
+      if (independentAssignmentViolations.length) {
+        const reason = [...new Set(independentAssignmentViolations)].slice(0, 5).join('؛ ');
         showToast(reason, 'error');
         return { ok: false, reason };
       }
@@ -3573,9 +3602,12 @@
         showToast(reason,'error');
         return {ok:false,reason,validation};
       }
-      const floorMonitorViolations = getFloorMonitorApprovalViolations(committees, active);
-      if(floorMonitorViolations.length){
-        const reason=floorMonitorViolations.slice(0,6).join('؛ ');
+      const independentAssignmentViolations = [
+        ...getFloorMonitorApprovalViolations(committees, active),
+        ...getInteractiveAssignmentApprovalViolations(committees, active)
+      ];
+      if(independentAssignmentViolations.length){
+        const reason=[...new Set(independentAssignmentViolations)].slice(0,6).join('؛ ');
         showToast(reason,'error');
         return {ok:false,reason};
       }
