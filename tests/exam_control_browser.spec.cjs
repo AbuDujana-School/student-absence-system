@@ -13319,3 +13319,88 @@ test("interactive editor allows audited expatriate Grade 9 exception and persist
   });
   expect(official.distributionVersion).toBe(5);
 });
+
+
+test("interactive editor can replace a paid Grade 12 monitor and persist the new paid recipient", async ({ page }) => {
+  const teachers = Array.from({ length: 6 }, (_, index) => ({
+    id: "interactive-paid-teacher-" + (index + 1),
+    name: "معلم مدفوع " + (index + 1),
+    nat: index % 2 === 0 ? "عماني" : "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: [],
+    stageIds: ["grade9", "grade10", "grade11", "grade12"]
+  }));
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 7,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ],
+    examSchedule: [
+      { id: "interactive-core-exam", stageId: "grade9", grade: "تاسع",
+        day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اختبار عام", subjKeys: ["اختبار عام"] },
+      { id: "interactive-paid-exam", stageId: "grade12", grade: "ثاني عشر",
+        day: "الاثنين", date: "2026/12/21", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"] }
+    ],
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    assignments: [
+      { uid: "interactive-core-exam_c1", inv1Id: "interactive-paid-teacher-1", inv2Id: null },
+      { uid: "interactive-paid-exam_c22", inv1Id: "interactive-paid-teacher-2", inv2Id: null }
+    ],
+    lockedCommittees: {},
+    monitorCountByStageDate: {
+      "grade9|2026/12/20": 1,
+      "grade12|2026/12/21": 1
+    },
+    monitorNationalityByStageDate: {},
+    floorMonitorAssignments: [],
+    gradingReleaseDecisions: {},
+    distributionDirty: false,
+    distributionVersion: 6,
+    lastDistributedAt: "2026-12-10T06:00:00.000Z"
+  };
+
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+
+  await editor.locator('[data-editor-day]').selectOption("2026/12/21");
+  await editor.locator('[data-editor-store="interactive-paid-exam_c22|inv1"]').click();
+  await expect(editor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]')).toBeVisible();
+  await editor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]').click();
+
+  const draft = await page.evaluate(() => {
+    const row = state.assignments.find(item => item.uid === "interactive-paid-exam_c22");
+    return {
+      first: row?.inv1?.id || "",
+      count: window.ExamInteractiveAssignmentEditor.getRows()
+        .filter(item => item.stageId === "grade12")
+        .reduce((sum, item) => sum + Number(!!item.inv1?.id) + Number(!!item.inv2?.id), 0)
+    };
+  });
+  expect(draft.first).toBe("interactive-paid-teacher-3");
+  expect(draft.count).toBe(1);
+
+  await editor.locator("[data-editor-approve]").click();
+  await expect.poll(() => {
+    const saved = calls.latestCloudPayload()?.officialSnapshot?.assignments || [];
+    return saved.find(item => item.uid === "interactive-paid-exam_c22")?.inv1Id || "";
+  }, { timeout: 30000 }).toBe("interactive-paid-teacher-3");
+
+  const official = calls.latestCloudPayload().officialSnapshot;
+  expect(official.assignments.find(item => item.uid === "interactive-paid-exam_c22")?.inv1Id)
+    .toBe("interactive-paid-teacher-3");
+  expect(official.distributionVersion).toBe(7);
+});
