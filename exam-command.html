@@ -1972,7 +1972,8 @@
 
     StorageManager.serialize = () => {
       const current = StorageManager.serializeCore();
-      if (examDistributionWorkspace.activeMode && examDistributionWorkspace.workspace) {
+      if (examDistributionWorkspace.activeMode && examDistributionWorkspace.workspace &&
+          examDistributionWorkspace.officialReadDepth === 0) {
         examDistributionWorkspace.workspace.payload = cloneExamSnapshot(current);
         examDistributionWorkspace.workspace.updatedAt = new Date().toISOString();
       }
