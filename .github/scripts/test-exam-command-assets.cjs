@@ -1154,6 +1154,8 @@ assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
 assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date, stage, records)') &&
   officialPrintCenter.includes("['grade9','grade10','grade11','grade12'].forEach(function(stage)") &&
   officialPrintCenter.includes("var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x'") &&
+  officialPrintCenter.includes("committee.stageId === 'grade11' && doublePeriodStageDates.has") &&
+  officialPrintCenter.includes("stage === 'grade11' && doublePeriodStageDates.has") &&
   officialPrintCenter.includes("duty.grade12.add(periodMark)") &&
   officialPrintCenter.includes('class="day-head day-group" colspan="4"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
@@ -1445,7 +1447,7 @@ const dayMatrixHtml = printApi.matrixHtml([printDate1]);
 assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('الكيمياء') &&
   dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">3</span>') &&
   dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">4</span>') &&
-  dayMatrixHtml.includes('class="om-floor-head-label om-vertical-pair"') && dayMatrixHtml.includes('<span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span>') &&
+  dayMatrixHtml.includes('سجل مراقبي الدور') && dayMatrixHtml.includes('om-floor-indicator') &&
   dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الأولى">x<sub>1</sub></span>') &&
   dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الثانية">x<sub>2</sub></span>') &&
   dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
