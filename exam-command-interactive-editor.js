@@ -499,7 +499,6 @@
     }
     if(source.fromUid===String(targetUid)&&sourceSlot===targetSlot){selected=null;render();return false;}
     const targetPerson=clonePerson(target[targetSlot]);
-    if(targetPerson?.id&&!sourceRow){notify('المقعد مشغول. حدد معلماً من لجنة أخرى للتبديل أو اختر مقعداً شاغراً.','warning');return false;}
     const ignored=new Set([String(targetUid)]);if(source.fromUid)ignored.add(String(source.fromUid));
     const person=rosterTeacher(source.teacherId);if(!person){notify('لم نعثر على المعلم في دليل المدرسة.','error');return false;}
     const issue=candidateIssue(person,target,rows,ignored,targetSlot);
@@ -510,8 +509,9 @@
     }
     const before=makeSnapshot(rowsCache),beforeErrors=violationSet(rowsCache);
     if(targetPerson?.id&&sourceRow){sourceRow[sourceSlot]=clonePerson(targetPerson);markNationalityException(sourceRow);setLock(sourceRow.uid,sourceSlot,targetPerson,which);}
-    else if(!sourceRow)temporaryHoldIds.delete(String(person.id));
+    else if(targetPerson?.id&&!sourceRow){temporaryHoldIds.add(String(targetPerson.id));}
     else if(sourceRow&&sourceSlot){sourceRow[sourceSlot]=null;markNationalityException(sourceRow);setLock(sourceRow.uid,sourceSlot,null,which);}
+    if(!sourceRow)temporaryHoldIds.delete(String(person.id));
     target[targetSlot]=clonePerson(person);markNationalityException(target);setLock(target.uid,targetSlot,person,which);
     const newErrors=[...violationSet(rows)].filter(value=>!beforeErrors.has(value));
     if(newErrors.length){
@@ -524,7 +524,9 @@
     const targetLabel=target.committeeLabel||target.uid;
     const actionText=targetPerson?.id&&sourceRow
       ? 'تبديل '+teacherName(person)+' من '+sourceLabel+' مع '+teacherName(targetPerson)+' من '+targetLabel+'.'
-      : 'نقل '+teacherName(person)+' من '+sourceLabel+' إلى '+targetLabel+'، '+dateKey(target.date)+'.';
+      : targetPerson?.id
+        ? 'استبدال '+teacherName(targetPerson)+' في '+targetLabel+' بالمعلم '+teacherName(person)+'؛ نُقل المستبدل إلى الحفظ المؤقت.'
+        : 'نقل '+teacherName(person)+' من '+sourceLabel+' إلى '+targetLabel+'، '+dateKey(target.date)+'.';
     const ok=saveRows(rows,which,before,actionText);
     if(!ok){history.pop();temporaryHoldIds=new Set(before.holds||[]);}
     if(ok&&issue.startsWith('استثناء إداري:'))notify(issue+' سُجل الاستثناء على لجنة التاسع.','warning');
