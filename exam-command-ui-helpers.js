@@ -160,11 +160,13 @@ function computeTeacherMonitoringCounts(teachers, assignments, committees, speci
 // the allocation engine. While a proposal exists, its 9–11 and paid Grade 12
 // rows take precedence; the official saved assignments remain untouched.
 function buildTeacherMonitoringOverviewModel(
-  teachers, savedAssignments, activeCommittees, specialRecords, pendingProposal
+  teachers, savedAssignments, activeCommittees, specialRecords, pendingProposal, workspaceMode
 ) {
   const isProposalPreview = !!pendingProposal &&
     Array.isArray(pendingProposal.committees) &&
     Array.isArray(pendingProposal.grade12Committees);
+  const isWorkspaceDraft = !isProposalPreview &&
+    ['new', 'edit'].includes(String(workspaceMode || ''));
   const proposalRows = isProposalPreview
     ? [...pendingProposal.committees, ...pendingProposal.grade12Committees]
     : null;
@@ -175,7 +177,9 @@ function buildTeacherMonitoringOverviewModel(
       teachers, sourceAssignments, sourceCommittees, specialRecords
     ),
     isProposalPreview,
-    source: isProposalPreview ? 'proposal' : 'saved',
+    isWorkspaceDraft,
+    source: isProposalPreview ? 'proposal' : isWorkspaceDraft ? 'draft' : 'saved',
+    workspaceMode: isWorkspaceDraft ? String(workspaceMode) : '',
     createdAt: isProposalPreview ? String(pendingProposal.createdAt || '') : ''
   };
 }
@@ -189,16 +193,24 @@ function renderTeacherDirectoryOverview(groups, monitoringModel) {
   const model = monitoringModel && monitoringModel.counts
     ? monitoringModel
     : { counts: monitoringModel || computeTeacherMonitoringCounts(teachers, [], [], []),
-        isProposalPreview: false, source: 'saved', createdAt: '' };
+        isProposalPreview: false, isWorkspaceDraft: false, source: 'saved', workspaceMode: '', createdAt: '' };
   const counts = model.counts;
   const isProposalPreview = model.isProposalPreview === true;
-  const sourceLabel = isProposalPreview ? 'معاينة خوارزمية التوزيع' : 'التوزيع المحفوظ';
+  const isWorkspaceDraft = model.source === 'draft' || model.isWorkspaceDraft === true;
+  const sourceLabel = isProposalPreview ? 'معاينة خوارزمية التوزيع'
+    : isWorkspaceDraft
+      ? (model.workspaceMode === 'edit' ? 'مسودة تعديل التوزيع' : 'مسودة توزيع جديد')
+      : 'التوزيع الرسمي المعتمد';
   const sourceBadge = isProposalPreview
     ? '<span class="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[10px] font-black text-amber-900">معاينة غير معتمدة</span>'
-    : '<span class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[10px] font-black text-emerald-800">بيانات محفوظة</span>';
+    : isWorkspaceDraft
+      ? '<span class="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[10px] font-black text-amber-900">مسودة غير معتمدة — النسخة الرسمية لم تتغير</span>'
+      : '<span class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[10px] font-black text-emerald-800">اعتماد رسمي محفوظ</span>';
   const sourceNote = isProposalPreview
     ? 'هذه الأرقام مستخرجة مباشرة من مقترح الخوارزمية الحالي، وتشمل الصفوف 9–11 والثاني عشر المدفوع واللجنة الخاصة. لا تصبح تكليفات رسمية إلا بعد الاعتماد والحفظ.'
-    : 'هذه الأرقام مستخرجة من المقاعد المحفوظة في التوزيع النشط، وتشمل الصفوف 9–11 والثاني عشر المدفوع واللجنة الخاصة.';
+    : isWorkspaceDraft
+      ? 'هذه الأرقام تمثل حالة مساحة العمل الحالية بعد التعديل أو الحفظ المحلي، ولا تعني أن التوزيع أصبح رسمياً. يبقى التوزيع الرسمي السابق كما هو حتى اكتمال الاعتماد السحابي.'
+      : 'هذه الأرقام مستخرجة من التوزيع الرسمي المحفوظ سحابياً، وتشمل الصفوف 9–11 والثاني عشر المدفوع واللجنة الخاصة.';
   const number = value => Number(value || 0).toLocaleString('en');
   const stageCards = [
     ['grade9', 'التاسع', counts.grade9],
@@ -220,7 +232,8 @@ function renderTeacherDirectoryOverview(groups, monitoringModel) {
       number(counts.invalidDirectoryEntries) +
       ' سجل في الدليل بلا معرّف ثابت، لذلك لا يمكن احتسابه كمعلم قابل للإسناد.</p>' : '';
   const overview =
-    '<section id="teacher-monitoring-assignment-overview" data-source-mode="' + (isProposalPreview ? 'proposal' : 'saved') +
+    '<section id="teacher-monitoring-assignment-overview" data-source-mode="' + String(model.source || 'saved') +
+      '" data-workspace-mode="' + SecurityUtils.escapeHtml(model.workspaceMode || '') +
       '" data-directory-total="' + counts.directoryTotal + '" data-assigned-total="' + counts.assignedTotal +
       '" data-assigned-core="' + counts.assignedCore + '" data-assigned-grade12="' + counts.assignedGrade12 +
       '" data-special-total="' + counts.specialTotal + '" data-created-at="' + SecurityUtils.escapeHtml(model.createdAt || '') +
