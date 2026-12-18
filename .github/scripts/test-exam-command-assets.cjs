@@ -1797,11 +1797,9 @@ const dailySignatureChecks = {
   specialRow: daySignatureHtml.includes('special-signature-row'),
   ministry: daySignatureHtml.includes('وزارة التعليم'),
   school: daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري'),
-  gradeRange: daySignatureHtml.includes('(9-12)'),
+  gradeRange: daySignatureHtml.includes('(12-9)') && daySignatureHtml.includes('sig-school-name'),
   country: daySignatureHtml.includes('سلطنة عُمان'),
-  classCode: daySignatureHtml.includes('class="sig-grade-pair"') &&
-    daySignatureHtml.includes('class="sig-grade-number" dir="ltr">11</span>') &&
-    daySignatureHtml.includes('class="sig-class-number" dir="ltr">1</span>'),
+  classCode: daySignatureHtml.includes('<span class="sig-grade-pair" dir="rtl">1/11</span>'),
   noPlainCountry: !daySignatureHtml.includes('سلطنة عمان'),
   noOldMinistry: !daySignatureHtml.includes('وزارة التربية والتعليم'),
   noOldDuty: !daySignatureHtml.includes('التكليف البديل'),
