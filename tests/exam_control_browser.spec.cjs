@@ -1148,6 +1148,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasYellowDuty).toBe(true);
   expect(result.matrixHasReadableFloorMonitor).toBe(true);
   expect(result.matrixHasRedFloorMonitor).toBe(true);
+  expect(result.matrixHasSelectedReserve).toBe(true);
+  expect(result.signatureHasReserveSection).toBe(true);
   expect(result.matrixHasVerticalCorrectionStyle).toBe(true);
   expect(result.matrixHasVerticalCommittee).toBe(true);
   expect(result.matrixGradeOrder[0]).toBe("grade9");
