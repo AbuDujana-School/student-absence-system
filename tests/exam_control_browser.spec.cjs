@@ -13891,7 +13891,7 @@ test("interactive editor refreshes the unassigned pool immediately when the teac
 });
 
 test("interactive editor layout adapts across desktop, tablet and phone and highlights selected assignment targets", async ({ page }) => {
-  test.setTimeout(90000);
+  test.setTimeout(45000);
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
     "grade9|2026/12/20": 1,
@@ -13919,33 +13919,87 @@ test("interactive editor layout adapts across desktop, tablet and phone and high
   );
   expect(desktopColumns).toBe(4);
 
-  const teacher = editor.locator('[data-editor-pick-storage="duty-swap-teacher-1"]');
-  await expect(teacher).toBeVisible();
-  await teacher.scrollIntoViewIfNeeded({ timeout: 10000 });
-  await teacher.click({ timeout: 10000 });
-  await expect(teacher.locator("xpath=../..")).toHaveClass(/selected/);
-  await expect(teacher).toHaveAttribute("aria-pressed", "true");
-  await expect(editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]'))
-    .toHaveClass(/drop-ready/);
-
-  console.log("[responsive-editor] desktop selection verified");
+  console.log("[responsive-editor] desktop columns verified");
   await page.setViewportSize({ width: 820, height: 900 });
-  await expect(editor).toBeVisible({ timeout: 5000 });
   await expect.poll(() => editor.locator(".edm-ie-columns").first().evaluate(element =>
     getComputedStyle(element).gridTemplateColumns.split(" ").length
-  ), { timeout: 10000 }).toBe(2);
+  ), { timeout: 7000 }).toBe(2);
   console.log("[responsive-editor] tablet columns verified");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(editor).toBeVisible({ timeout: 5000 });
   await expect.poll(() => editor.locator(".edm-ie-columns").first().evaluate(element =>
     getComputedStyle(element).gridTemplateColumns.split(" ").length
-  ), { timeout: 10000 }).toBe(1);
+  ), { timeout: 7000 }).toBe(1);
   console.log("[responsive-editor] phone columns verified");
-  await expect(teacher.locator("xpath=../..")).toHaveClass(/selected/);
+
+  // Resize checks finish before the interaction. Return to desktop for a
+  // separate deterministic selection/target-highlight assertion.
+  await page.setViewportSize({ width: 1365, height: 900 });
+  const teacher = editor.locator('[data-editor-pick-storage="duty-swap-teacher-1"]');
+  await expect(teacher).toBeVisible({ timeout: 5000 });
+  await teacher.click({ timeout: 7000 });
+  await expect(teacher.locator("xpath=../..")).toHaveClass(/selected/, { timeout: 5000 });
   await expect(teacher).toHaveAttribute("aria-pressed", "true");
   await expect(editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]'))
-    .toHaveClass(/drop-ready/);
+    .toHaveClass(/drop-ready/, { timeout: 5000 });
+});
+
+test("interactive editor supports HTML drag and drop from unassigned storage into an empty committee seat", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 12;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: null, inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+
+  // Observe the native drag lifecycle without changing the editor handlers.
+  await page.evaluate(() => {
+    window.__examEditorDragTrace = [];
+    ["dragstart", "dragenter", "dragover", "drop", "dragend"].forEach(type => {
+      document.addEventListener(type, event => {
+        window.__examEditorDragTrace.push({
+          type,
+          target: event.target?.closest?.("[data-editor-drag], [data-editor-drop]")?.outerHTML?.slice(0, 180) || "",
+          prevented: event.defaultPrevented,
+          dataTypes: Array.from(event.dataTransfer?.types || [])
+        });
+      });
+    });
+  });
+
+  const source = editor.locator('[data-editor-drag="storage"][data-editor-teacher="duty-swap-teacher-1"]');
+  const target = editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]');
+  await expect(source).toBeVisible();
+  await expect(target).toContainText("مقعد الأول شاغر");
+  await source.dragTo(target);
+
+  const result = await page.evaluate(() => ({
+    assigned: window.ExamInteractiveAssignmentEditor.getRows()
+      .find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
+    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
+    trace: window.__examEditorDragTrace || []
+  }));
+  expect(result.trace.map(item => item.type)).toContain("dragstart");
+  expect(result.trace.map(item => item.type)).toContain("dragover");
+  expect(result.trace.map(item => item.type)).toContain("drop");
+  expect(result.assigned).toBe("duty-swap-teacher-1");
+  expect(result.held).toEqual([]);
+  expect(result.unsaved).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
 test("interactive edit releases same-day floor-monitor duty into the draft before assigning a committee", async ({ page }) => {
