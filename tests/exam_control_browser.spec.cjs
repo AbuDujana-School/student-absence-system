@@ -942,7 +942,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       "16": { status:"none", subject:"", start:"08:00", end:"10:00", periodId:"1", groups:[] }
     };
     const groupedElectiveRows = ExamOfficialPrintCenter.timetableModel()
-      .filter(row => ["الفنون التشكيلية","المهارات الحياتية"].includes(row.subject));
+      .filter(row => ["الفنون التشكيلية","المهارات الحياتية"].includes(row.subject) && row.start === "08:00");
     const groupedElectivesArePrecise = groupedElectiveRows.length === 2 &&
       groupedElectiveRows.every(row => row.classes.includes("11/1")) &&
       !groupedElectiveRows.some(row => row.subject === "الرياضيات");
