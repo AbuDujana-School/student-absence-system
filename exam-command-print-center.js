@@ -620,7 +620,7 @@
       return all.indexOf(key)===index;
     }).forEach(function(key){
       var parts=String(key).split('|'), date=parts.shift();
-      var periodId=parts.slice(1).join('|');
+      var periodId=parts.join('|');
       if (!dates.includes(date) || !records.some(function(record){return dateKey(record.date)===date && getExamPeriodId(record)===periodId;})) return;
       var plan=standbyByPeriod[key] || {};
       var selected=Array.isArray(plan.teachers) ? plan.teachers : [];
@@ -1753,7 +1753,7 @@
       '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{background:transparent!important;}',
       '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{padding:0!important;}',
       '#'+ROOT_ID+' .om-floor-indicator{display:inline-block;font-size:6pt;line-height:1;color:#000!important;font-weight:900;}',
-      '#'+ROOT_ID+' .om-legend-floor{display:inline-block;font-size:7pt;color:#991b1b!important;font-weight:900;margin-left:.7mm;}',
+      '#'+ROOT_ID+' .om-legend-floor{display:inline-block;font-size:7pt;color:#000!important;font-weight:900;margin-left:.7mm;}',
       '#'+ROOT_ID+' .om-legend-period{display:inline-block;font-size:6pt;line-height:1;border:.5pt solid #555;padding:0 .6mm;margin-left:.7mm;}',
       '#'+ROOT_ID+' .om-correction-key{background:#b9e8c5!important;}',
       '#'+ROOT_ID+' .om-monitor-key{background:#f7c6c7!important;}',
