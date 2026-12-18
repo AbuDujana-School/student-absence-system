@@ -983,26 +983,97 @@ const AllocationEngine = {
 
     const sharedGroupAlignmentViolations = activeSharedGroups.filter(group => group.strict).flatMap(group => {
       const ids = group.coreIds;
-      const daySets = ids.map(id => sharedAttendanceDayKeys(id, teacherMap[id]?.slots || []));
+      const releasedDates = new Set(ids.flatMap(id =>
+        [...(releaseAttendanceDatesByTeacher.get(id) || [])]));
+      const slotsFor = id => teacherMap[id]?.slots || [];
+      const daySets = ids.map(id => sharedAttendanceDayKeys(id, slotsFor(id)));
       const firstDays = daySets[0] || new Set();
       const dayMismatch = daySets.some(set =>
         set.size !== firstDays.size || [...firstDays].some(key => !set.has(key))
       );
-      const releasedDates = new Set(ids.flatMap(id =>
-        [...(releaseAttendanceDatesByTeacher.get(id) || [])]));
-      const periodSets = ids.map(id => sharedMonitoringPeriodKeys(
-        id, teacherMap[id]?.slots || [], releasedDates));
+      const periodSets = ids.map(id => sharedMonitoringPeriodKeys(id, slotsFor(id), releasedDates));
       const firstPeriods = periodSets[0] || new Set();
       const periodMismatch = periodSets.some(set =>
         set.size !== firstPeriods.size || [...firstPeriods].some(key => !set.has(key))
       );
-      return dayMismatch || periodMismatch ? [{
+      if (!dayMismatch && !periodMismatch) return [];
+
+      // Keep the failed proposal read-only, but expose enough evidence to tell
+      // whether the mismatch came from locked seats, missing capacity or
+      // subject/stage eligibility. This diagnostic is never used to weaken rules.
+      const teacherPatterns = ids.map(id => {
+        const teacher = teacherMap[id];
+        const assignments = slotsFor(id).map(slot => {
+          const role = slot.inv1?.id === id ? 'inv1' : (slot.inv2?.id === id ? 'inv2' : '');
+          return {
+            uid: String(slot.uid || ''),
+            date: String(slot.date || ''),
+            periodId: committeeDayPeriodKey(slot).split('|').slice(1).join('|'),
+            committeeNum: slot.committeeNum ?? null,
+            subject: String(slot.subject || ''),
+            role,
+            pinned: !!role && isMonitorSeatPinned(slot, role)
+          };
+        }).sort((a, b) => a.date.localeCompare(b.date) ||
+          a.periodId.localeCompare(b.periodId) || String(a.uid).localeCompare(String(b.uid)));
+        return {
+          teacherId: id,
+          teacherName: String(teacher?.name || id),
+          attendanceDays: [...sharedAttendanceDayKeys(id, slotsFor(id))].sort(),
+          monitoringDays: [...new Set(slotsFor(id).map(slot => String(slot.date || '')).filter(Boolean))].sort(),
+          monitoringPeriods: [...sharedMonitoringPeriodKeys(id, slotsFor(id), releasedDates)].sort(),
+          releaseAttendanceDays: [...(releaseAttendanceDatesByTeacher.get(id) || [])].sort(),
+          pinnedAssignments: assignments.filter(item => item.pinned),
+          assignments
+        };
+      });
+      // Include every scheduled alternative period on dates touched by this
+      // cohort, not only periods where a core teacher already has an assignment.
+      // Otherwise diagnostics can hide a viable empty period and falsely suggest
+      // that the current pattern is the only available capacity.
+      const relevantDates = new Set(teacherPatterns.flatMap(item => [
+        ...item.attendanceDays, ...item.monitoringDays, ...item.releaseAttendanceDays
+      ]));
+      const relevantPeriodKeys = new Set(committees
+        .filter(committee => relevantDates.has(String(committee.date || '')))
+        .map(committeeDayPeriodKey));
+      const capacityByDatePeriod = [...relevantPeriodKeys].sort().map(key => {
+        const periodCommittees = committees.filter(committee => committeeDayPeriodKey(committee) === key);
+        const seats = periodCommittees.flatMap(committee => [
+          ...(!committee.inv1 ? [{ committee, role: 'inv1' }] : []),
+          ...(getRequiredMonitorCount(committee) === 2 && !committee.inv2
+            ? [{ committee, role: 'inv2' }] : [])
+        ]);
+        const assignedCoreTeacherIds = ids.filter(id =>
+          slotsFor(id).some(slot => committeeDayPeriodKey(slot) === key));
+        const eligibleFreeSeatsByTeacher = ids.map(id => ({
+          teacherId: id,
+          count: seats.filter(seat =>
+            isBaseEligibleForCommittee(teacherMap[id], seat.committee) &&
+            !hasSameDay(teacherMap[id], seat.committee)
+          ).length
+        }));
+        return {
+          key,
+          date: key.split('|')[0] || '',
+          periodId: key.split('|').slice(1).join('|'),
+          requiredCoreMembers: ids.length,
+          totalSeats: periodCommittees.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0),
+          freeSeats: seats.length,
+          assignedCoreTeacherIds,
+          eligibleFreeSeatsByTeacher
+        };
+      });
+      return [{
         groupId: group.id,
         groupName: group.name,
         coreTeacherIds: ids,
+        exceptionTeacherIds: group.ids.filter(id => !ids.includes(id)),
         dayMismatch,
-        periodMismatch
-      }] : [];
+        periodMismatch,
+        teacherPatterns,
+        capacityByDatePeriod
+      }];
     });
     if (sharedGroupAlignmentViolations.length) {
       const names = sharedGroupAlignmentViolations.map(group =>
