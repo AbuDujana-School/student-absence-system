@@ -2423,6 +2423,15 @@
           workspace:cloneExamSnapshot(examDistributionWorkspace.workspace),
           officialEditWorkspace:cloneExamSnapshot(examDistributionWorkspace.officialEditWorkspace)
         };
+        // Preserve a quarantined copy before attempting local restoration so
+        // a failed cloud discard can never leave the administrator without
+        // the exact draft snapshot and metadata.
+        preserveExamLocalBackup({
+          cacheVersion:1,
+          baseRevision:examCloudRevision,
+          savedAt:new Date().toISOString(),
+          payload:restoredEnvelope
+        });
         writeExamLocalCache(restoredEnvelope, examCloudRevision);
         lastDurableExamSnapshot = cloneExamSnapshot(restoredEnvelope);
         renderExamDistributionWorkspace();
