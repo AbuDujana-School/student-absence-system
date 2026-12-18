@@ -160,6 +160,21 @@ const AllocationEngine = {
       return [...impactedGroups].reduce((delta, group) =>
         delta + sharedGroupCost(group, afterSlots) - sharedGroupCost(group, beforeSlots), 0);
     };
+    // A seat replacement must be checked against the current strict-cohort pattern
+    // before mutating either teacher's slot list. A final validator remains as a
+    // backstop, not as the first place this violation is discovered.
+    const strictSharedGroupReplacementIsSafe = (currentId, replacementId, committee) => {
+      const currentStats = teacherMap[String(currentId)];
+      const replacementStats = teacherMap[String(replacementId)];
+      if (!currentStats || !replacementStats || String(currentId) === String(replacementId)) return false;
+      const currentNextSlots = currentStats.slots.filter(slot => slot.uid !== committee.uid);
+      const replacementNextSlots = [...replacementStats.slots, committee];
+      return sharedGroupAlignmentDeltaForExchange(
+        String(currentId), currentNextSlots,
+        String(replacementId), replacementNextSlots,
+        true
+      ) <= 0;
+    };
     const sharedGroupMismatchForTeacher = (teacherId, slots) => {
       const id = String(teacherId || '');
       if (!sharedGroupsByTeacher.has(id)) return 0;
@@ -431,7 +446,14 @@ const AllocationEngine = {
           : 0,
         staticEligible: staticEligible.length,
         alreadyAssignedToday: assignedToday.length,
-        freeAfterSameDayRule: staticEligible.length - assignedToday.length - Number(staticEligible.some(t => String(t.id) === String(excludeId))),
+        freeAfterSameDayRule: staticEligible.filter(t =>
+          String(t.id) !== String(excludeId) && !hasSameDay(teacherMap[t.id], committee)
+        ).length,
+        blockedByStrictSharedGroup: staticEligible.filter(t =>
+          String(t.id) !== String(excludeId) && !hasSameDay(teacherMap[t.id], committee) &&
+          strictSharedGroupTeacherIds.has(String(t.id)) &&
+          !sharedGroupAllowsAssignment(String(t.id), committee)
+        ).length,
         blockedByStage: allTeachers.filter(t => !teacherCanMonitorExamStage(t, committee.stageId || committee.grade)).length,
         blockedByOwnSubject: allTeachers.filter(t => ConstraintValidator.isSubjectConflict(t, committee)).length,
         blockedByCorrectionRelease: allTeachers.filter(t => ConstraintValidator.isGradingReleaseDay(t, committee.date, releaseMap)).length,
@@ -576,6 +598,7 @@ const AllocationEngine = {
             const current = c[slotKey];
             const other = c[role === 1 ? 'inv2' : 'inv1'];
             if (!current || !teacherMap[current.id] || teacherMap[current.id].slots.length <= 1) continue;
+            if (!strictSharedGroupReplacementIsSafe(current.id, candidate.id, c)) continue;
             const preservesMixedPair = hasKnownNationality(candidateRecord) &&
               hasKnownNationality(other) && candidateRecord.nat !== other.nat;
             replacementOptions.push({ c, slotKey, current, preservesMixedPair });
@@ -906,7 +929,7 @@ const AllocationEngine = {
               !isBaseEligibleForCommittee(candidate, c) ||
               hasSameDay(teacherMap[candidate.id], c)) return false;
           const candidateStats = teacherMap[candidate.id];
-          if (!candidateStats) return false;
+          if (!candidateStats || !strictSharedGroupReplacementIsSafe(current.id, candidate.id, c)) return false;
           // Nationality repair must never worsen the workload spread. Moving a
           // seat from a teacher with only slightly more hours can otherwise
           // create a new underloaded teacher and fail the fairness invariant.
