@@ -14966,7 +14966,8 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
   expect(after.floorCheckerBuilds).toBeLessThanOrEqual(1);
   expect(after.fullManagerRefreshes).toBe(0);
   expect(after.fullDashboardRenders).toBe(0);
-  expect(after.dropHandlerMs).toBeLessThan(2500);
+  console.log("[school-size drag] synchronous drop-to-next-task latency:", Number(after.dropHandlerMs.toFixed(1)), "ms");
+  expect(after.dropHandlerMs).toBeLessThan(500);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
