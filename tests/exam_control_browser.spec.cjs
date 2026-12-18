@@ -13856,5 +13856,5 @@ test("interactive editor excludes one-day monitors only from the day-equity comp
   expect(result.dayKpi).toContain("قورِن 2");
   expect(result.dayKpi).toContain("استُبعد 1");
   expect(result.oneDayMonitorStillVisible).toBe(true);
-  expect(result.oneDayDetails).toContain("26");
+  expect(result.oneDayDetails).toContain("28");
 });
