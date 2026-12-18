@@ -13273,7 +13273,7 @@ test("new-distribution proposal editor applies and permanently saves a Grade 9 e
 
   await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
   await editor.locator('[data-editor-pick-storage="' + choice.replacementId + '"]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"] .edm-ie-person > div').first().click();
 
   const preview = await page.evaluate(() => {
     const row = state.pendingDistributionProposal?.committees?.find(item => item.uid === "duty-day-one_c1");
