@@ -2114,9 +2114,10 @@
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && root() && !root().classList.contains('hidden')) closeManager();
     });
-    // A deliberate click on "توزيع المراقبة" starts an isolated new draft
-    // when needed, opens the manager, and calculates a proposal for review.
-    // It never approves or writes over the official assignment snapshot.
+    // A deliberate click on "توزيع المراقبة" prepares an isolated new draft
+    // when needed and opens the manager. The administrator starts calculation
+    // explicitly with the manager's own "احتساب توزيع مقترح" button.
+    // Opening the manager never runs allocation or changes the official snapshot.
     async function handleDistributionTrigger() {
       if (!requireExamManageAccess()) return;
       if (examCloudAccess?.isGeneralAdmin !== true) {
@@ -2143,7 +2144,6 @@
         if (started !== true) return;
       }
       openManager();
-      await runAutoAllocation();
     }
     document.addEventListener('click', event => {
       const trigger = event.target.closest('#btn-run-algo, #btn-run-algo-empty, #btn-dirty-rerun, #btn-smart-rebalance');
