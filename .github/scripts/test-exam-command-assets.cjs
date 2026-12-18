@@ -1738,29 +1738,31 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
-assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('الكيمياء') &&
-  dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
-  dayMatrixHtml.includes('class="day-head om-day-head day-a"') &&
-  dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">9</th>') &&
-  dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">10</th>') &&
-  dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">11</th>') &&
-  dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">12</th>') &&
-  dayMatrixHtml.includes('class="stage-subhead floor-subhead om-floor-head">د</th>') &&
-  dayMatrixHtml.includes('class="om-index"') &&
-  dayMatrixHtml.includes('class="om-reference-legend"') &&
-  (dayMatrixHtml.match(/class="om-floor-indicator"/g) || []).length === 1 &&
-  !dayMatrixHtml.includes('اختبار أول') &&
-  !dayMatrixHtml.includes('معلم اختبار') &&
-  !dayMatrixHtml.includes('هشام البدوي') &&
-  dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>') &&
-  dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>') &&
-  !dayMatrixHtml.includes('om-duty-subject') &&
-  !dayMatrixHtml.includes('om-reserve-cell') &&
-  dayMatrixHtml.includes('om-reference-warning no-print') &&
-  dayMatrixHtml.includes('سيظهر في كشف التوقيع اليومي فقط') &&
-  !dayMatrixHtml.includes('هشام البدوي') &&
-  !dayMatrixHtml.includes('<td class="om-teacher">هشام البدوي</td>'),
-  'The daily reference matrix shows all grade/floor cells with serial numbers and LTR committee codes, keeps unmatched floor names in an on-screen warning, and never creates a duplicate teacher row');
+const dailyMatrixChecks = {
+  excludesPhysicsAndChemistry: !dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('الكيمياء'),
+  includesFloorAndAssignedCells: dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell'),
+  dayHeader: dayMatrixHtml.includes('class="day-head om-day-head day-a"'),
+  grade9Header: dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">9</th>'),
+  grade10Header: dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">10</th>'),
+  grade11Header: dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">11</th>'),
+  grade12Header: dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">12</th>'),
+  floorHeader: dayMatrixHtml.includes('class="stage-subhead floor-subhead om-floor-head">د</th>'),
+  serialColumn: dayMatrixHtml.includes('class="om-index"'),
+  legend: dayMatrixHtml.includes('class="om-reference-legend"'),
+  oneDirectoryFloorDot: (dayMatrixHtml.match(/class="om-floor-indicator"/g) || []).length === 1,
+  externalNameMissingFromMatrix: !dayMatrixHtml.includes('اختبار أول') &&
+    !dayMatrixHtml.includes('معلم اختبار') && !dayMatrixHtml.includes('هشام البدوي'),
+  committeeCode9_1: dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>'),
+  committeeCode9_2: dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>'),
+  noDutySubjectOrReserve: !dayMatrixHtml.includes('om-duty-subject') && !dayMatrixHtml.includes('om-reserve-cell'),
+  genericDailyOnlyWarning: dayMatrixHtml.includes('om-reference-warning no-print') &&
+    dayMatrixHtml.includes('سيظهر في كشف التوقيع اليومي فقط'),
+  noDuplicateTeacherRow: !dayMatrixHtml.includes('<td class="om-teacher">هشام البدوي</td>')
+};
+const failedDailyMatrixChecks = Object.entries(dailyMatrixChecks)
+  .filter(([, passed]) => !passed).map(([name]) => name);
+assert.deepEqual(failedDailyMatrixChecks, [],
+  'Daily reference matrix failed named checks: ' + failedDailyMatrixChecks.join(', '));
 assert.ok(officialPrintCenter.includes("if (kind === 'matrix') return '4.5mm';") &&
   officialPrintCenter.includes('width:287.95mm!important') &&
   officialPrintCenter.includes('background:#1E3A5F!important') &&
