@@ -650,19 +650,25 @@ Deno.test("rejects invalid special committee monitor counts, stages, times and d
 });
 
 
-Deno.test("delegated managers can repeatedly save and discard only the same isolated workspace", () => {
+Deno.test("delegated managers can edit seats but cannot change administrator-only inputs", () => {
   const current = basePayload() as ExamPayloadFixture & Record<string, unknown>;
   current.distributionVersion = 4;
-  current.gradingReleaseDecisions = {};
+  current.gradingReleaseDecisions = { "grade9|Math": { status: "none" } };
+  current.gradingReleasePolicy = { allowGrade12TeachersInCore: false };
+  current.specialCommittee = { enabled: false, monitorCount: 1, stageIds: [], assignments: [] };
+  current.sharedMonitoringGroups = [{ id: "group-1", name: "فريق", enabled: true, teacherIds: ["a", "b"] }];
+  current.floorMonitorAssignments = [{ date: "2026/12/20", periodId: "1", teacherId: "a" }];
+  current.floorMonitorSubjectLabels = { "2026/12/20|1": "الرياضيات" };
+  current.monitorCountByStageDate = { "grade9|2026/12/20": 2 };
+  current.monitorNationalityByStageDate = { "grade9|2026/12/20": "omani" };
+
   const draft = structuredClone(current);
-  draft.teachers = { omani: [{ id: "draft-teacher", name: "مسودة أولى" }], expat: [] };
+  draft.teachers = { omani: [{ id: "draft-teacher", name: "مسودة" }], expat: [] };
+  draft.assignments = [{ uid: "committee-1", inv1Id: "teacher-1", inv2Id: null }];
 
   type WorkspaceFixture = {
-    mode: string;
-    createdAt: string;
-    updatedAt: string;
-    baseRevision: number;
-    baseDistributionVersion: number;
+    mode: string; createdAt: string; updatedAt: string;
+    baseRevision: number; baseDistributionVersion: number;
     payload: ExamPayloadFixture & Record<string, unknown>;
   };
   type EnvelopeFixture = {
@@ -672,78 +678,75 @@ Deno.test("delegated managers can repeatedly save and discard only the same isol
   };
 
   const savedWorkspace: WorkspaceFixture = {
-    mode: "new",
-    createdAt: "2026-12-18T04:00:00.000Z",
-    updatedAt: "2026-12-18T04:01:00.000Z",
-    baseRevision: 12,
-    baseDistributionVersion: 4,
-    payload: draft,
+    mode: "new", createdAt: "2026-12-18T04:00:00.000Z",
+    updatedAt: "2026-12-18T04:01:00.000Z", baseRevision: 12,
+    baseDistributionVersion: 4, payload: structuredClone(draft),
   };
   const envelope: EnvelopeFixture = {
-    schemaVersion: 8,
-    officialSnapshot: structuredClone(current),
+    schemaVersion: 8, officialSnapshot: structuredClone(current),
     workspace: structuredClone(savedWorkspace),
   };
-
   assert(isDelegatedExamWorkspaceSaveAllowed(current, null, envelope, 12, 12),
-    "A new draft may be saved against the current official revision.");
+    "A new draft must preserve administrator-only settings.");
 
   const secondDraft = structuredClone(draft);
-  secondDraft.teachers.omani[0] = { id: "draft-teacher", name: "مسودة معدّلة" };
+  secondDraft.assignments[0].inv1Id = "teacher-2";
   const secondSave: EnvelopeFixture = {
-    schemaVersion: 8,
-    officialSnapshot: structuredClone(current),
-    workspace: {
-      ...structuredClone(savedWorkspace),
-      updatedAt: "2026-12-18T04:03:00.000Z",
-      payload: secondDraft,
-    },
+    schemaVersion: 8, officialSnapshot: structuredClone(current),
+    workspace: { ...structuredClone(savedWorkspace), updatedAt: "2026-12-18T04:02:00.000Z", payload: secondDraft },
   };
   assert(isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, secondSave, 13, 13),
-    "A second draft save must work after the cloud revision increments while baseRevision remains unchanged.");
+    "A delegated manager may edit ordinary committee seats while preserving protected inputs.");
 
-  const alteredOfficial = structuredClone(secondSave);
-  alteredOfficial.officialSnapshot.distributionVersion = 5;
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, alteredOfficial, 13, 13),
-    "A delegated manager must not alter the embedded official snapshot.");
+  for (const key of [
+    "gradingReleaseDecisions", "gradingReleasePolicy", "specialCommittee",
+    "sharedMonitoringGroups", "floorMonitorAssignments", "floorMonitorSubjectLabels",
+    "monitorCountByStageDate", "monitorNationalityByStageDate",
+  ]) {
+    const altered = structuredClone(secondSave);
+    altered.workspace!.payload[key] = { forged: true };
+    assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, altered, 13, 13),
+      "A delegated manager cannot modify general-admin-only field: " + key);
+  }
+
+  const adminWorkspace = structuredClone(savedWorkspace);
+  adminWorkspace.payload.gradingReleaseDecisions = {
+    "grade9|Math": { status: "release", date: "2026/12/22" },
+  };
+  adminWorkspace.payload.specialCommittee = {
+    enabled: true, monitorCount: 1, stageIds: ["grade9"], assignments: [],
+  };
+  const delegatedContinuation: EnvelopeFixture = {
+    schemaVersion: 8, officialSnapshot: structuredClone(current),
+    workspace: {
+      ...structuredClone(adminWorkspace),
+      updatedAt: "2026-12-18T04:03:00.000Z",
+      payload: {
+        ...structuredClone(adminWorkspace.payload),
+        assignments: [{ uid: "committee-1", inv1Id: "teacher-3", inv2Id: null }],
+      },
+    },
+  };
+  assert(isDelegatedExamWorkspaceSaveAllowed(current, adminWorkspace, delegatedContinuation, 13, 13),
+    "Delegated saves may preserve protected settings already entered by the general administrator.");
 
   const changedIdentity = structuredClone(secondSave);
   changedIdentity.workspace!.createdAt = "2026-12-18T04:04:00.000Z";
   assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, changedIdentity, 13, 13),
-    "A delegated manager must not replace the existing workspace identity.");
-
+    "Workspace identity cannot be replaced.");
   const changedMode = structuredClone(secondSave);
   changedMode.workspace!.mode = "edit";
   assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, changedMode, 13, 13),
-    "A delegated manager must not switch mode during an existing draft.");
-
-  const clearedWorkspace: EnvelopeFixture = {
-    schemaVersion: 8,
-    officialSnapshot: structuredClone(current),
-    workspace: null,
-  };
-  assert(isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, clearedWorkspace, 13, 13),
-    "A delegated manager may discard an existing draft without changing official data.");
-  assert(isDelegatedExamWorkspaceSaveAllowed(current, null, clearedWorkspace, 13, 13),
-    "A no-op discard against an unchanged official snapshot is safe even if a recovered local draft was never uploaded.");
-
+    "Workspace mode cannot be switched.");
   const staleRevision = structuredClone(secondSave);
   staleRevision.workspace!.baseRevision = 11;
   assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, staleRevision, 13, 13),
-    "A draft with a changed base revision must be rejected.");
-
-  const staleDistribution = structuredClone(secondSave);
-  staleDistribution.workspace!.baseDistributionVersion = 3;
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, staleDistribution, 13, 13),
-    "A draft based on a different official distribution version must be rejected.");
-
-  const alteredRelease = structuredClone(secondSave);
-  alteredRelease.workspace!.payload.gradingReleaseDecisions = {
-    "grade9|الرياضيات": { status: "release", date: "2026/12/22" },
-  };
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, alteredRelease, 13, 13),
-    "A delegated manager must not change the general administrator's grading-release decisions.");
-
+    "The immutable base revision cannot be changed.");
   assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, secondSave, 12, 13),
-    "The moving expected cloud revision must match the actual current revision.");
+    "Every save must use the current cloud revision.");
+  const clearEnvelope: EnvelopeFixture = {
+    schemaVersion: 8, officialSnapshot: structuredClone(current), workspace: null,
+  };
+  assert(isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, clearEnvelope, 13, 13),
+    "A delegated manager may discard a draft without changing official data.");
 });

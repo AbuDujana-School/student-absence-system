@@ -334,15 +334,29 @@ function releaseDecisionSignature(value: unknown): string {
   }));
 }
 
+const DELEGATED_PROTECTED_SETTINGS = [
+  "gradingReleaseDecisions",
+  "gradingReleasePolicy",
+  "specialCommittee",
+  "sharedMonitoringGroups",
+  "floorMonitorAssignments",
+  "floorMonitorSubjectLabels",
+  "monitorCountByStageDate",
+  "monitorNationalityByStageDate",
+] as const;
+
+function delegatedProtectedSettingsSignature(value: unknown): string {
+  const payload = isPlainObject(value) ? value : {};
+  return stableJson(Object.fromEntries(DELEGATED_PROTECTED_SETTINGS.map((key) =>
+    [key, payload[key] === undefined ? null : payload[key]]
+  )));
+}
+
 /**
- * A delegated manager may mutate only a workspace whose official snapshot is
- * still exactly the server's current official snapshot. Its baseRevision is
- * immutable across repeated draft saves; expectedRevision is the moving cloud
- * revision and must match the server revision for every save.
- *
- * Clearing an existing workspace is allowed as a discard operation, but only
- * when the official snapshot remains unchanged and the revision is current.
- * A delegated manager can therefore never promote a draft into official data.
+ * Delegated managers may edit ordinary distribution seats only. The official
+ * snapshot is immutable, and general-administrator-only inputs must remain
+ * equal to the latest saved workspace (or the official baseline if none).
+ * The original draft origin is immutable while the cloud revision advances.
  */
 export function isDelegatedExamWorkspaceSaveAllowed(
   currentOfficial: unknown,
@@ -362,13 +376,16 @@ export function isDelegatedExamWorkspaceSaveAllowed(
 
   const savedWorkspace = isPlainObject(currentWorkspace) ? currentWorkspace : null;
   const requestedWorkspace = requestedEnvelope.workspace;
-
-  // Delegated discard: only an existing draft may be removed.
   if (requestedWorkspace === null) return true;
   if (!isPlainObject(requestedWorkspace) || !validExamCorePayload(requestedWorkspace.payload)) return false;
 
+  const protectedBaseline = savedWorkspace && isPlainObject(savedWorkspace.payload)
+    ? savedWorkspace.payload
+    : currentOfficial;
+  if (delegatedProtectedSettingsSignature(requestedWorkspace.payload) !==
+      delegatedProtectedSettingsSignature(protectedBaseline)) return false;
+
   if (savedWorkspace) {
-    // Repeated saves/resumes must continue the same draft identity and origin.
     if (typeof savedWorkspace.baseRevision !== "number" ||
         !Number.isSafeInteger(savedWorkspace.baseRevision) ||
         savedWorkspace.baseRevision > currentRevision ||
@@ -381,14 +398,9 @@ export function isDelegatedExamWorkspaceSaveAllowed(
         requestedWorkspace.baseDistributionVersion !== savedWorkspace.baseDistributionVersion) {
       return false;
     }
-  } else {
-    // A new workspace must start from the current server revision and official version.
-    if (requestedWorkspace.baseRevision !== currentRevision ||
-        requestedWorkspace.baseDistributionVersion !== Number(currentOfficial.distributionVersion || 0)) {
-      return false;
-    }
+  } else if (requestedWorkspace.baseRevision !== currentRevision ||
+      requestedWorkspace.baseDistributionVersion !== Number(currentOfficial.distributionVersion || 0)) {
+    return false;
   }
-
-  return releaseDecisionSignature(requestedWorkspace.payload.gradingReleaseDecisions) ===
-    releaseDecisionSignature(currentOfficial.gradingReleaseDecisions);
+  return true;
 }

@@ -276,11 +276,13 @@ async function handle(req: Request): Promise<Response> {
         const currentDecisions = currentPayload.gradingReleaseDecisions;
         const requestedDecisions = requestedPayload.gradingReleaseDecisions;
         const requestedWorkspaceDecisions = requestedWorkspacePayload?.gradingReleaseDecisions;
+        const savedWorkspacePayload = isPlainObject(currentWorkspace) &&
+          isPlainObject(currentWorkspace.payload) ? currentWorkspace.payload : currentPayload;
         if (gradingReleaseDecisionSignature(requestedDecisions) !==
               gradingReleaseDecisionSignature(currentDecisions) ||
             (requestedWorkspacePayload !== null &&
               gradingReleaseDecisionSignature(requestedWorkspaceDecisions) !==
-                gradingReleaseDecisionSignature(currentDecisions))) {
+                gradingReleaseDecisionSignature(savedWorkspacePayload.gradingReleaseDecisions))) {
           return reply(403, {
             error: "تحديد أو تعديل تفريغ المواد للتصحيح متاح لمدير النظام العام فقط.",
           });
