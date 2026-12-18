@@ -1079,10 +1079,12 @@ assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
 assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(date)') &&
   officialPrintCenter.includes('class="om-matrix-table"') &&
   officialPrintCenter.includes('class="om-teacher-head" rowspan="2">اسم المعلم') &&
-  officialPrintCenter.includes('class="day-head day-group" colspan="4"') &&
+  officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
   officialPrintCenter.includes('class="stage-subhead">10</th>') &&
   officialPrintCenter.includes('class="stage-subhead">11</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">12</th>') &&
+  officialPrintCenter.includes('class="stage-subhead reserve-subhead floor-subhead"') &&
   officialPrintCenter.includes('om-grade12-matrix-table') && officialPrintCenter.includes("gradeCell(duty,'grade12')") &&
   officialPrintCenter.includes('om-duty-period-mark') &&
   officialPrintCenter.includes('om-floor-indicator') &&
