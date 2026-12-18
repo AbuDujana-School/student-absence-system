@@ -1372,6 +1372,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     await renderPage.setContent(html, { waitUntil: "load" });
     await renderPage.locator("#official-exam-print-root").waitFor();
     if (kind === "matrix") {
+      await renderPage.evaluate(async () => { await document.fonts.ready; });
       await renderPage.emulateMedia({ media: "print" });
       const matrixSheetLayout = await renderPage.evaluate(() => {
         const sheet = document.querySelector("#official-exam-print-root .om-reference-page");
@@ -1409,18 +1410,31 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const baseName = "official-print-" + kind;
     const pdfPath = path.join(printOutput, baseName + ".pdf");
     const imagePath = path.join(printOutput, baseName + ".png");
-    await renderPage.pdf({
+    const pdfOptions = {
       path: pdfPath,
-      format: "A4",
-      landscape,
       printBackground: true,
       preferCSSPageSize: true
-    });
+    };
+    if (kind !== "matrix") {
+      pdfOptions.format = "A4";
+      pdfOptions.landscape = landscape;
+    }
+    await renderPage.pdf(pdfOptions);
     expect(fs.statSync(pdfPath).size).toBeGreaterThan(1000);
     if (kind === "matrix") {
       // Twenty teacher rows and the footer must remain on one landscape A4 sheet.
       const pdfBytes = fs.readFileSync(pdfPath);
-      const pdfPageCount = [...pdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
+      const pdfSource = pdfBytes.toString("latin1");
+      const pdfPageCount = [...pdfSource.matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
+      const mediaBoxes = [...pdfSource.matchAll(/\/MediaBox\s*\[([^\]]+)\]/g)]
+        .map(match => match[1].trim().split(/\s+/).map(Number));
+      expect((pdfSource.match(/\/Subtype\s*\/Image\b/g) || []).length,
+        "the supervision matrix must remain vector-only with no embedded page images").toBe(0);
+      expect(mediaBoxes).toHaveLength(pdfPageCount);
+      for (const box of mediaBoxes) {
+        expect(Math.abs(box[2] - 841.89)).toBeLessThan(1);
+        expect(Math.abs(box[3] - 595.28)).toBeLessThan(1);
+      }
       const intendedRegisterPages = (html.match(/<section class="om-page"/g) || []).length;
       expect(intendedRegisterPages).toBeGreaterThan(0);
       expect(pdfPageCount, "the supervision matrix must print every intended register page without adding spill pages").toBe(intendedRegisterPages);
@@ -3887,23 +3901,31 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
     const columns = [...page.querySelectorAll(".om-reference-table colgroup col")];
     return {
       rowHeights: rows.map(row => row.getBoundingClientRect().height),
+      columnCount: columns.length,
+      numberColumnWidth: columns[0].getBoundingClientRect().width,
       nameColumnWidth: page.querySelector(".om-teacher-head").getBoundingClientRect().width,
       gradeColumnWidth: columns[2].getBoundingClientRect().width,
       floorColumnWidth: columns[6].getBoundingClientRect().width,
       tableWidth: page.querySelector(".om-reference-table").getBoundingClientRect().width,
-      pageWidth: page.getBoundingClientRect().width
+      pageWidth: page.getBoundingClientRect().width,
+      pageScrollWidth: page.scrollWidth,
+      tableRight: page.querySelector(".om-reference-table").getBoundingClientRect().right,
+      pageRight: page.getBoundingClientRect().right
     };
   });
   expect(Math.max(...matrixGeometry.rowHeights)).toBeLessThan(32);
   expect(Math.min(...matrixGeometry.rowHeights)).toBeGreaterThan(28);
   expect(Math.max(...matrixGeometry.rowHeights) - Math.min(...matrixGeometry.rowHeights)).toBeLessThan(1);
-  expect(matrixGeometry.nameColumnWidth).toBeGreaterThan(155);
-  expect(matrixGeometry.nameColumnWidth).toBeLessThan(168);
-  expect(matrixGeometry.gradeColumnWidth).toBeGreaterThan(19);
-  expect(matrixGeometry.gradeColumnWidth).toBeLessThan(31);
-  expect(matrixGeometry.floorColumnWidth).toBeLessThan(16);
+  const pxPerMm = 96 / 25.4;
+  expect(matrixGeometry.columnCount).toBe(47);
+  expect(Math.abs(matrixGeometry.numberColumnWidth - 6 * pxPerMm)).toBeLessThan(1);
+  expect(Math.abs(matrixGeometry.nameColumnWidth - 43 * pxPerMm)).toBeLessThan(1);
+  expect(Math.abs(matrixGeometry.gradeColumnWidth - 5.7 * pxPerMm)).toBeLessThan(1);
+  expect(Math.abs(matrixGeometry.floorColumnWidth - 3.75 * pxPerMm)).toBeLessThan(1);
+  expect(Math.abs(matrixGeometry.tableWidth - 287.95 * pxPerMm)).toBeLessThan(2);
+  expect(matrixGeometry.pageScrollWidth).toBeLessThanOrEqual(matrixGeometry.pageWidth + 1);
+  expect(matrixGeometry.tableRight).toBeLessThanOrEqual(matrixGeometry.pageRight + 1);
   expect(matrixGeometry.floorColumnWidth).toBeLessThan(matrixGeometry.gradeColumnWidth);
-  expect(matrixGeometry.tableWidth).toBeLessThanOrEqual(matrixGeometry.pageWidth + 1);
   await expect.poll(() => firstDateSheet.locator(".om-floor-head").first().evaluate(element => getComputedStyle(element).writingMode)).toBe("horizontal-tb");
   const committeeLabel = firstDateSheet.locator(".om-ref-committee-code").first();
   await expect(committeeLabel).toBeVisible();
@@ -12833,7 +12855,10 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   expect(result.distributionVersion).toBe(committeeStateBefore.distributionVersion);
   expect(result.printed.some(item => item.name === "مراقب دور خارجي من خارج الدليل" &&
     item.periodLabel.includes("اللغة الإنجليزية"))).toBe(true);
-  expect(result.matrix).toContain("مراقب دور (يدوي): مراقب دور خارجي من خارج الدليل");
+  expect(result.matrix).toContain("om-reference-warning no-print");
+  expect(result.matrix).toContain("مراقب دور خارجي من خارج الدليل");
+  expect(result.matrix).not.toContain("مراقب دور (يدوي):");
+  expect(result.matrix).not.toContain('<td class="om-teacher">مراقب دور خارجي من خارج الدليل</td>');
 });
 
 test("manual floor-monitor edit remains downloadable when the cloud rejects its stale revision", async ({ page }) => {
