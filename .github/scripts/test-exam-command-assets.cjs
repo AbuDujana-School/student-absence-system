@@ -1779,7 +1779,7 @@ demoState.floorMonitorAssignments = referenceSupervisorRoster.map(teacher => ({
 printWindow.ExamSpecialCommittee.getPrintRecords = () => [];
 const reference64Html = printApi.matrixHtml([printDate1,matrixRangeStart,matrixRangeEnd]);
 const referenceFloorDots = (reference64Html.match(/class="om-floor-indicator"/g) || []).length;
-const referenceUnmatchedAlert = reference64Html.match(/<aside id="unmatched-alert"[\\s\\S]*?<\\/aside>/);
+const referenceUnmatchedAlert = reference64Html.match(/<aside id="unmatched-alert"[\s\S]*?<\/aside>/);
 assert.equal(referenceFloorDots,17,'The 64-teacher reference matrix must show exactly 17 matched floor-monitor dots');
 assert.ok(referenceUnmatchedAlert && (referenceUnmatchedAlert[0].match(/<li>/g)||[]).length===1 &&
   referenceUnmatchedAlert[0].includes('هشام البدوي') &&
