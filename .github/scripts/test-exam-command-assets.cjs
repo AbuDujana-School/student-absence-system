@@ -958,7 +958,7 @@ assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
   'Preview and direct print must commit populated srcdoc before mounting, reject an empty initial document, remain usable on laptop and mobile, and scale A4 to phone width');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
-  officialPrintCenter.includes("'كشف توزيع المراقبين ومراقبي الدور'") &&
+  officialPrintCenter.includes("'كشف توزيع المراقبين والاحتياط'") &&
   officialPrintCenter.includes("'كشف التوقيع على المراقبة'") &&
   officialPrintCenter.includes("'كشف رصد ساعات المراقبة الفعلية للمعلمين'"),
   'Each isolated PDF document must use its own report heading as its suggested filename');
@@ -1081,12 +1081,18 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('class="om-teacher-head" rowspan="2">اسم المعلم') &&
   officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">10</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">11</th>') &&
   officialPrintCenter.includes('class="stage-subhead">12</th>') &&
+  officialPrintCenter.includes('class="stage-subhead reserve-subhead floor-subhead"') &&
+  officialPrintCenter.includes('om-grade12-matrix-table') && officialPrintCenter.includes("gradeCell(duty,'grade12')") &&
   officialPrintCenter.includes('om-duty-period-mark') &&
   officialPrintCenter.includes('om-floor-indicator') &&
   officialPrintCenter.includes('width:27mm') &&
   officialPrintCenter.includes('font-size:7pt') &&
-  officialPrintCenter.includes('background:#fff2b3') &&
+  officialPrintCenter.includes('background:#f0f0f0!important') &&
+  officialPrintCenter.includes('om-reserve-cell') &&
+  officialPrintCenter.includes('om-assigned-cell{background:#d9d9d9!important') && officialPrintCenter.includes('om-correction-cell{background:#e4e4e4!important') &&
   officialPrintCenter.includes('writing-mode:vertical-rl') &&
   officialPrintCenter.includes('white-space:nowrap') &&
   officialPrintCenter.includes('om-correction-label') &&
@@ -1152,12 +1158,18 @@ assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
 assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date, stage, records)') &&
   officialPrintCenter.includes("['grade9','grade10','grade11','grade12'].forEach(function(stage)") &&
   officialPrintCenter.includes("var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x'") &&
+  officialPrintCenter.includes("doublePeriodStageDates.has(committee.date+'|'+committee.stageId)") &&
+  officialPrintCenter.includes("doublePeriodStageDates.has(dateKey(record.date)+'|'+stage)") &&
   officialPrintCenter.includes("duty.grade12.add(periodMark)") &&
   officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">10</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">11</th>') &&
   officialPrintCenter.includes('class="stage-subhead">12</th>') &&
+  officialPrintCenter.includes('class="stage-subhead reserve-subhead floor-subhead"') &&
+  officialPrintCenter.includes('om-grade12-matrix-table') && officialPrintCenter.includes("gradeCell(duty,'grade12')") &&
   !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-duty-subject'),
-  'The duty matrix must show four grade columns, stage-specific x1/x2 markers and committee numbers without subject names');
+  'The unified daily matrix must show Grades 9–12 plus reserve in five columns, retain the independent Grade 12 and floor-monitor registers, and reserve x1/x2 for Grade 11');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
   'Preview and direct printing must apply the daily signature approval gate to signature and comprehensive reports for every selected date');
@@ -1184,8 +1196,8 @@ assert.ok(officialPrintCenter.includes("code = printClassLabel(x)") &&
 const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
 const signatureMarkupEnd = officialPrintCenter.indexOf('function approvalHtml(', signatureMarkupStart);
 const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
-assert.ok(signatureMarkup.includes('رقم اللجنة') &&
-  signatureMarkup.includes('أسماء المراقبين') &&
+assert.ok(signatureMarkup.includes("<th>اللجنة</th>") &&
+  signatureMarkup.includes("<th>المراقبان</th>") &&
   signatureMarkup.includes('التوقيع') &&
   !signatureMarkup.includes('وقت الاختبار') &&
   !signatureMarkup.includes('وقت الحضور') &&
@@ -1198,13 +1210,13 @@ const signatureFloorPageSource = officialPrintCenter.slice(signatureFloorPageSta
 const signatureHtmlStart = officialPrintCenter.indexOf('function signatureHtml(');
 const signatureHtmlEnd = officialPrintCenter.indexOf('function comprehensiveReportHtml(', signatureHtmlStart);
 const signatureHtmlSource = officialPrintCenter.slice(signatureHtmlStart, signatureHtmlEnd);
-assert.ok(signatureFloorPageSource.includes('if (!pages.length && model.floorMonitors.length) pages.push([]);') &&
-  signatureHtmlSource.includes('if (modelWithoutPeriods.floorMonitors.length)'),
+assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMonitors.length || model.reserveNames.length)) pages.push([]);') &&
+  signatureHtmlSource.includes('!model.floorMonitors.length && !model.reserveNames.length'),
   'A saved floor monitor must produce an official signature page even when no committee rows exist in that scope');
 assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
   officialPrintCenter.includes('class="floor-duty-title"') &&
   officialPrintCenter.includes('class="os-table floor-duty-table"') &&
-  officialPrintCenter.includes("(lastPage ? dutyList : '')") &&
+  officialPrintCenter.includes("(lastPage ? dutyList + reserveSection + approvalHtml() : '')") &&
   officialPrintCenter.includes(".floor-duty-title{display:block!important") &&
   officialPrintCenter.includes(".floor-duty-table{display:table!important"),
   'The daily signature sheet must print the saved floor-monitor names and periods visibly, only once on the final page');
@@ -1225,11 +1237,16 @@ const whatsappModelSource = officialPrintCenter.slice(
 assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = new Map()') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
   officialPrintCenter.includes('model.floorMonitors.length') &&
-  !matrixModelSource.includes('standby') &&
-  !signatureModelSource.includes('standby') &&
+  matrixModelSource.includes('state.standbyPlan') &&
+  matrixModelSource.includes('state.standbyManualByPeriod') &&
+  !matrixModelSource.includes('plan.additionalTeachers') &&
+  signatureModelSource.includes('state.standbyPlan') &&
+  signatureModelSource.includes('state.standbyManualByPeriod') &&
+  !signatureModelSource.includes('plan.additionalTeachers') &&
   whatsappModelSource.includes('state.standbyPlan') &&
-  whatsappModelSource.includes('reservePlan.teachers'),
-  'Floor-monitor print reports must remain isolated from reserve data; WhatsApp may include only explicitly selected reserve teachers');
+  whatsappModelSource.includes('reservePlan.teachers') &&
+  !whatsappModelSource.includes('reservePlan.additionalTeachers'),
+  'Official matrix and signature reports must use only selected reserve teachers while keeping floor-monitor records separate');
 
 assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2026/12/30'])") &&
   officialPrintCenter.includes("'*مراقبو يوم غد*'") &&
@@ -1391,6 +1408,7 @@ assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade9') &&
   'Grade 9 must show x1 and x2 when both periods are explicitly configured');
 const t6DayOne = twoPeriodMatrix.duties.get('id:print-g12-t2|'+printDate1);
 assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade12') &&
+  t6DayOne.assignments.filter(x=>x.stageId==='grade12').length===2 &&
   t6DayOne.assignments.some(x=>x.stageId==='grade12' && x.periodMark==='x1') &&
   t6DayOne.assignments.some(x=>x.stageId==='grade12' && x.periodMark==='x2'),
   'Grade 12 must show x1 and x2 when both periods are explicitly configured');
@@ -1438,15 +1456,17 @@ const dayMatrixHtml = printApi.matrixHtml([printDate1]);
 assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('الكيمياء') &&
   dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">3</span>') &&
   dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">4</span>') &&
-  dayMatrixHtml.includes('<span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span>') &&
-  dayMatrixHtml.includes('<sup class="om-duty-period-mark" aria-label="الفترة الثانية">2</sup>') &&
-  !dayMatrixHtml.includes('x<sub>1</sub>') && !dayMatrixHtml.includes('x<sub>2</sub>') &&
+  dayMatrixHtml.includes('سجل مراقبي الدور') && dayMatrixHtml.includes('om-floor-indicator') &&
+  dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الأولى">x<sub>1</sub></span>') &&
+  dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الثانية">x<sub>2</sub></span>') &&
   dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
   dayMatrixHtml.includes('class="day-head day-group" colspan="5"') &&
   dayMatrixHtml.includes('class="stage-subhead">9</th>') &&
+  dayMatrixHtml.includes('class="stage-subhead">10</th>') &&
+  dayMatrixHtml.includes('class="stage-subhead">11</th>') &&
   dayMatrixHtml.includes('class="stage-subhead">12</th>') &&
   !dayMatrixHtml.includes('om-duty-subject') &&
-  !/>\\s*ال?احتياط\\s*</.test(dayMatrixHtml),
+  dayMatrixHtml.includes('class="stage-subhead reserve-subhead floor-subhead"><span class="om-vertical-label">احتياط</span></th>'),
   'The daily matrix must show grade columns, committee numbers and period markers without subject names or legacy reserve labels');
 assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
   'Weekday labels must be derived from the actual date rather than stale stored weekday text');
@@ -1457,7 +1477,7 @@ assert.ok(officialPrintCenter.includes('.om-matrix-table{width:100%;height:auto;
   officialPrintCenter.includes('width:27mm;text-align:right') &&
   officialPrintCenter.includes('tbody td{padding:0 .45mm;height:6.5mm;max-height:6.5mm;overflow:hidden;}') &&
   officialPrintCenter.includes('margin-top:auto;padding-top:1mm') &&
-  officialPrintCenter.includes('background:#f7c6c7!important') &&
+  officialPrintCenter.includes('.om-matrix-table .om-monitor-cell{background:transparent!important;}') &&
   officialPrintCenter.includes('direction:rtl;white-space:nowrap;vertical-align:middle;') &&
   officialPrintCenter.includes('right:.7mm;left:auto;top:50%') &&
   officialPrintCenter.includes('height:188mm;min-height:188mm;max-height:188mm;box-sizing:border-box;') &&
@@ -1517,23 +1537,27 @@ const singleSeatSignatureHtml = printApi.signatureHtml([printDate2]);
 assert.ok(singleSeatSignatureHtml.includes('<div class="split-row">—</div>'),
   'A single-monitor committee must print a dash instead of implying that a second monitor is missing');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
-assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
-  daySignatureHtml.includes('معلم مراقب دور فعلي') &&
-  daySignatureHtml.includes('معلم احتياط قديم') &&
-  daySignatureHtml.includes('اللجنة الخاصة') &&
-  daySignatureHtml.includes('special-signature-row') &&
-  daySignatureHtml.includes('وزارة التعليم') &&
-  daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري') &&
-  daySignatureHtml.includes('(تاسع - 12)') &&
-  daySignatureHtml.includes('سلطنة عُمان') &&
-  daySignatureHtml.includes('11/1') &&
-  !daySignatureHtml.includes('سلطنة عمان') &&
-  !daySignatureHtml.includes('وزارة التربية والتعليم') &&
-  !daySignatureHtml.includes('التكليف البديل') &&
-  !daySignatureHtml.includes('توقيع مسؤول الكنترول') &&
-  !daySignatureHtml.includes('معلم اختبار ثان</td>') &&
-  !daySignatureHtml.includes('08:00') &&
-  !daySignatureHtml.includes('وقت الحضور'),
+const dailySignatureChecks = {
+  floorTitle: daySignatureHtml.includes('مراقبو الدور'),
+  floorTeacher: daySignatureHtml.includes('معلم مراقب دور فعلي'),
+  specialMonitor: daySignatureHtml.includes('معلم احتياط قديم'),
+  specialTitle: daySignatureHtml.includes('اللجنة الخاصة'),
+  specialRow: daySignatureHtml.includes('special-signature-row'),
+  ministry: daySignatureHtml.includes('وزارة التعليم'),
+  school: daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري'),
+  gradeRange: daySignatureHtml.includes('(9-12)'),
+  country: daySignatureHtml.includes('سلطنة عُمان'),
+  classCode: daySignatureHtml.includes('11/1'),
+  noPlainCountry: !daySignatureHtml.includes('سلطنة عمان'),
+  noOldMinistry: !daySignatureHtml.includes('وزارة التربية والتعليم'),
+  noOldDuty: !daySignatureHtml.includes('التكليف البديل'),
+  noControllerSignature: !daySignatureHtml.includes('توقيع مسؤول الكنترول'),
+  noWrongMonitorCell: !daySignatureHtml.includes('معلم اختبار ثان</td>'),
+  noExamTime: !daySignatureHtml.includes('08:00'),
+  noArrivalTime: !daySignatureHtml.includes('وقت الحضور')
+};
+console.log('[daily signature checks]', dailySignatureChecks);
+assert.ok(Object.values(dailySignatureChecks).every(Boolean),
   'The daily signature sheet must use the requested school header and numeric class code, show only the explicitly saved floor monitor, and omit legacy reserve/approval/time fields');
 const filteredTimetable = printApi.timetableModel([printDate2]);
 assert.equal(filteredTimetable.length,1,
