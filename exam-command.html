@@ -2190,7 +2190,7 @@
       // The page-level action now only opens the manager. It never calculates or
       // changes an allocation; calculations are explicit inside a new draft.
       const canOpenManager = authorized && !examCloudConflict &&
-        !examDistributionWorkspace.opening && !mode;
+        !examDistributionWorkspace.opening;
       ['btn-run-algo', 'btn-run-algo-empty'].forEach(id => {
         const button = document.getElementById(id);
         if (!button) return;

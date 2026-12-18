@@ -1011,11 +1011,13 @@ assert.ok(distributionManager.includes('const canOpen = examCloudAccess?.canMana
 const distributionTriggerStart = distributionManager.indexOf('async function handleDistributionTrigger');
 const distributionTriggerEnd = distributionManager.indexOf("document.addEventListener('click'", distributionTriggerStart);
 const distributionTrigger = distributionManager.slice(distributionTriggerStart, distributionTriggerEnd);
-assert.ok(distributionManager.includes("await workspace?.begin?.('new')") &&
-  distributionTrigger.includes('openManager();') &&
+assert.ok(distributionTrigger.includes('openManager();') &&
   !distributionTrigger.includes('runAutoAllocation(') &&
-  distributionManager.includes("trigger.matches('#btn-run-algo, #btn-run-algo-empty')"),
-  'The primary action starts an isolated draft and opens the manager; calculation remains an explicit action inside the manager');
+  !distributionTrigger.includes("workspace?.begin?.('new')") &&
+  html.includes('id="exam-workspace-new"') &&
+  html.includes('id="exam-workspace-edit"') &&
+  html.includes('id="exam-workspace-resume"'),
+  'The primary action opens the manager; new/edit/resume are explicit choices inside it');
 assert.ok(html.includes('function requireExamScheduleWorkspace()') &&
   html.includes('if (!isExamScheduleWorkspaceEditable())') &&
   html.includes('schedule-workspace-notice'),

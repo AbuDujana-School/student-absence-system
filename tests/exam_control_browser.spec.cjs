@@ -445,23 +445,24 @@ async function openExam(page, options = {}) {
     const cloudCore = cloudPayload?.schemaVersion === 8
       ? (cloudPayload.workspace?.payload || cloudPayload.officialSnapshot)
       : cloudPayload;
-    if (cloudPayload?.schemaVersion === 8 && cloudPayload.workspace && options.workspaceMode !== false) {
-      const mode = cloudPayload.workspace.mode;
-      await page.locator("#exam-workspace-resume").waitFor({ state: "visible", timeout: 15000 });
-      await page.locator("#exam-workspace-resume").click();
-      await page.waitForFunction(expected =>
-        window.ExamDistributionWorkspace?.activeMode === expected, mode, { timeout: 15000 });
-    } else {
-      const hasOfficialDuty = Array.isArray(cloudCore?.assignments) &&
-        cloudCore.assignments.some(item => item && (item.inv1Id || item.inv2Id));
-      const mode = options.workspaceMode ||
-        (hasOfficialDuty ? "edit" : "new");
-      await page.locator(mode === "new" ? "#exam-workspace-new" : "#exam-workspace-edit")
-        .waitFor({ state: "visible", timeout: 15000 });
-      await page.locator(mode === "new" ? "#exam-workspace-new" : "#exam-workspace-edit").click();
-      await page.waitForFunction(expected =>
-        window.ExamDistributionWorkspace?.activeMode === expected, mode, { timeout: 15000 });
-    }
+    const persistedWorkspace = cloudPayload?.schemaVersion === 8
+      ? (cloudPayload.officialEditWorkspace || cloudPayload.workspace || null)
+      : null;
+    const hasOfficialDuty = Array.isArray(cloudCore?.assignments) &&
+      cloudCore.assignments.some(item => item && (item.inv1Id || item.inv2Id));
+    const mode = persistedWorkspace?.mode || options.workspaceMode ||
+      (hasOfficialDuty ? "edit" : "new");
+    const opened = await page.evaluate(async (requestedMode, resumeExisting) => {
+      const api = window.ExamDistributionWorkspace;
+      if (!api) return false;
+      if (api.activeMode === requestedMode) return true;
+      return resumeExisting
+        ? await api.resume(requestedMode)
+        : await api.begin(requestedMode);
+    }, mode, !!persistedWorkspace);
+    if (!opened) throw new Error("Could not open exam workspace mode: " + mode);
+    await page.waitForFunction(expected =>
+      window.ExamDistributionWorkspace?.activeMode === expected, mode, { timeout: 15000 });
   }
   return calls;
 }
@@ -3679,6 +3680,8 @@ test("large official snapshot enters edit mode without a second full hydration",
   );
   expect(mismatches, "Official-state references changed after read-only boot").toEqual([]);
 
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible({ timeout: 15000 });
   await page.locator("#exam-workspace-edit").click();
   await page.waitForFunction(() =>
     window.ExamDistributionWorkspace?.activeMode === "edit"
