@@ -3503,13 +3503,15 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   const fullRangePreview = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]').locator("#official-exam-print-root");
   await expect(fullRangePreview.locator(".om-page")).toHaveCount(6);
   const firstDateSheet = fullRangePreview.locator(".om-page").first();
-  await expect(firstDateSheet.locator("thead .day-head")).toHaveCount(9);
-  await expect(firstDateSheet).toContainText("20/12/2026");
-  await expect(firstDateSheet).toContainText("30/12/2026");
-  await expect(firstDateSheet).not.toContainText("25/12/2026");
-  await expect(firstDateSheet).not.toContainText("26/12/2026");
-  await expect(firstDateSheet).not.toContainText("الجمعة");
-  await expect(firstDateSheet).not.toContainText("السبت");
+  const dayHeaderDates = await firstDateSheet.locator("thead .day-head").evaluateAll(headers =>
+    headers.map(header => header.querySelector("bdi")?.textContent.trim() || "")
+  );
+  expect(dayHeaderDates).toEqual([
+    "20/12/2026", "21/12/2026", "22/12/2026", "23/12/2026", "24/12/2026",
+    "27/12/2026", "28/12/2026", "29/12/2026", "30/12/2026"
+  ]);
+  // Assert the actual report columns, not arbitrary text elsewhere on a sheet.
+  expect(dayHeaderDates.some(date => date === "25/12/2026" || date === "26/12/2026")).toBe(false);
   for (let pageIndex = 0; pageIndex < 6; pageIndex++) {
     await expect(fullRangePreview.locator(".om-page").nth(pageIndex).locator("thead .day-head")).toHaveCount(9);
   }
@@ -13632,7 +13634,8 @@ test("special committee keeps manager pins, balances all saved hours and fills o
   );
   expect(proposed).toHaveLength(2);
   expect(proposed[0].date).toContain("2026/12/20");
-  const proposalIssues = await panel.locator(".edm-special-issues").innerText().catch(() => "");
+  const issueList = panel.locator(".edm-special-issues");
+  const proposalIssues = await issueList.count() ? await issueList.innerText() : "";
   expect(proposed[0].teacherId, "Special committee proposal issues: " + proposalIssues).toBe("special-b-vacancy-subject-expat");
   expect(proposed[1].date).toContain("2026/12/21");
   expect(proposed[1].teacherId).toBe("special-a-pinned-subject-expat");
