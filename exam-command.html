@@ -4756,14 +4756,16 @@
       }
     });
     document.getElementById('schedule-stage-list').addEventListener('click', event => {
-      if (!requireExamManageAccess()) return;
       const updateButton = event.target.closest('[data-update-stage]');
       if (updateButton) {
+        if (!requireExamManageAccess()) return;
         updateScheduleStage(updateButton.dataset.updateStage);
         return;
       }
       const button = event.target.closest('[data-schedule-stage]');
-      if (!button) return;
+      if (!button || !requireExamManagePermission()) return;
+      // Selecting a stage is navigation, not a mutation. Keep it available while
+      // the official schedule is read-only; capture pending edits only in a draft.
       if (isExamScheduleWorkspaceEditable()) captureScheduleEditorRows();
       scheduleManagerStageId = button.dataset.scheduleStage;
       if (scheduleManagerStageId !== 'grade12') grade12ManualEntryOpen = false;
