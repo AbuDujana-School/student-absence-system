@@ -1760,14 +1760,31 @@ const savedReferenceRoster = demoState.teachers;
 const savedReferenceAssignments = demoState.assignments;
 const savedReferenceFloor = demoState.floorMonitorAssignments;
 const savedSpecialPrintRecords = printWindow.ExamSpecialCommittee.getPrintRecords;
+const referenceSupervisorRoster = Array.from({length:17},(_,index)=>({
+  id:'reference-floor-teacher-'+(index+1),
+  name:'مراقب اختبار '+String(index+1).padStart(2,'0')
+}));
 demoState.teachers = {
-  omani:Array.from({length:64},(_,index)=>({id:'reference-teacher-'+(index+1),name:'معلم مرجعي '+(index+1)})),
+  omani:referenceSupervisorRoster.concat(Array.from({length:47},(_,index)=>({
+    id:'reference-teacher-'+(index+1),name:'معلم مرجعي '+(index+1)
+  }))),
   expat:[]
 };
 demoState.assignments = [];
-demoState.floorMonitorAssignments = [];
+demoState.floorMonitorAssignments = referenceSupervisorRoster.map(teacher => ({
+  date:printDate1,periodId:'1',displayName:teacher.name,manualOnly:true,subjectKey:'الرياضيات'
+})).concat([{
+  date:printDate1,periodId:'1',displayName:'هشام البدوي',manualOnly:true,subjectKey:'الرياضيات'
+}]);
 printWindow.ExamSpecialCommittee.getPrintRecords = () => [];
 const reference64Html = printApi.matrixHtml([printDate1,matrixRangeStart,matrixRangeEnd]);
+const referenceFloorDots = (reference64Html.match(/class="om-floor-indicator"/g) || []).length;
+const referenceUnmatchedAlert = reference64Html.match(/<aside id="unmatched-alert"[\\s\\S]*?<\\/aside>/);
+assert.equal(referenceFloorDots,17,'The 64-teacher reference matrix must show exactly 17 matched floor-monitor dots');
+assert.ok(referenceUnmatchedAlert && (referenceUnmatchedAlert[0].match(/<li>/g)||[]).length===1 &&
+  referenceUnmatchedAlert[0].includes('هشام البدوي') &&
+  referenceUnmatchedAlert[0].includes('data-open-floor-manager'),
+  'The 17 matched floor-monitor names must create one on-screen-only alert for هشام البدوي, with a link to teacher selection');
 const reference64Pages = reference64Html.split('<section class="om-page om-reference-page ').slice(1)
   .map(section => section.split('</section>')[0]);
 assert.equal(reference64Pages.length,3,'Sixty-four teachers must occupy exactly three A4 landscape pages');
