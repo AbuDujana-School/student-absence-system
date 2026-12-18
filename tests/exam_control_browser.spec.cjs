@@ -13404,4 +13404,37 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   expect(official.assignments.find(item => item.uid === "interactive-paid-exam_c22")?.inv1Id)
     .toBe("interactive-paid-teacher-3");
   expect(official.distributionVersion).toBe(7);
+
+  // The approved assignment must survive a full page reload and be the
+  // starting point for the next edit session, without running distribution again.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const restoredEditor = page.locator("#edm-interactive-editor");
+  await expect(restoredEditor).toBeVisible();
+  const restoredOfficial = await page.evaluate(() => {
+    const row = window.ExamInteractiveAssignmentEditor.getRows()
+      .find(item => item.uid === "interactive-paid-exam_c22");
+    return {
+      mode: window.ExamInteractiveAssignmentEditor.getMode(),
+      activeMode: window.ExamDistributionWorkspace.activeMode,
+      hasDraft: window.ExamDistributionWorkspace.hasDraft,
+      monitorId: row?.inv1?.id || ""
+    };
+  });
+  expect(restoredOfficial).toEqual({
+    mode: "official",
+    activeMode: null,
+    hasDraft: false,
+    monitorId: "interactive-paid-teacher-3"
+  });
+
+  await restoredEditor.locator("[data-editor-start-edit]").click();
+  await page.waitForFunction(() =>
+    window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
+  const reopenedEdit = await page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.getRows()
+      .find(item => item.uid === "interactive-paid-exam_c22")?.inv1?.id || ""
+  );
+  expect(reopenedEdit).toBe("interactive-paid-teacher-3");
 });
