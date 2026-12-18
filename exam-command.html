@@ -2362,6 +2362,7 @@
         showToast('تعذر تأكيد إلغاء المسودة سحابياً؛ استُعيدت المسودة الأصلية كما كانت، وأوقفنا إعادة إرسال طلب الإلغاء. النسخة الرسمية لم تتغير.', 'warning');
         return false;
       }
+      window.ExamInteractiveAssignmentEditor?.resetState?.();
       showToast('أُلغيت المسودة فقط. بقي التوزيع الرسمي كما هو.', 'success');
       return true;
     }
