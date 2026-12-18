@@ -13516,7 +13516,7 @@ test("interactive editor restores the previous committee locks when a late valid
   });
 
   await editor.locator('[data-editor-pick-seat="duty-day-one_c1|inv1"]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"] .edm-ie-person > div').first().click();
   await expect(page.locator("#toast-container")).toContainText("اختبار تعارض متأخر");
   const afterRejectedMove = await page.evaluate(() => ({
     locks: JSON.stringify(state.lockedCommittees),
@@ -13863,7 +13863,7 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   expect(afterSeatDrag.held, "Drag feedback: "+afterSeatDrag.toast).toContain("interactive-paid-teacher-2");
   await expect(editor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]')).toBeVisible();
   await editor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"] .edm-ie-person > div').first().click();
 
   const draft = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "interactive-paid-exam_c22");
@@ -13970,7 +13970,7 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   // Replacing an occupied seat from the unassigned pool must put the displaced
   // teacher in temporary hold; undo must restore both the seat and the pool.
   await resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-4"]').click();
-  await resumedEditor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]').click();
+  await resumedEditor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"] .edm-ie-person > div').first().click();
   const replaced = await page.evaluate(() => ({
     seat: window.ExamInteractiveAssignmentEditor.getRows()
       .find(item => item.uid === "interactive-paid-exam_c22")?.inv1?.id || "",
