@@ -515,6 +515,15 @@
   function render() {
     if(renderBusy)return;
     const panel=ensureRoot();if(!panel)return;
+    // The interactive board is a heavy, all-dates projection. Do not calculate
+    // it during normal Exam Control boot or report/print navigation while its
+    // owning distribution manager is closed. The manager explicitly requests
+    // a render after it opens; draft/proposal state remains safely in memory.
+    const managerPanel=byId('exam-distribution-manager');
+    if(!managerPanel||managerPanel.classList.contains('hidden')){
+      panel.classList.add('hidden');
+      return;
+    }
     mode=currentMode();
     const proposalNotice=byId('edm-proposal-notice');
     if(mode==='proposal'&&proposalNotice)proposalNotice.classList.add('hidden');
