@@ -1243,7 +1243,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         const header = doc.querySelector(".os-page .header-right");
         const school = doc.querySelector(".sig-school-name");
         const range = doc.querySelector(".sig-school-range");
-        const lines = (header?.innerText || "").split(/\\n+/).map(value => value.trim()).filter(Boolean);
+        const lines = (header?.innerText || "").split(/\n+/).map(value => value.trim()).filter(Boolean);
         return lines[0] === "سلطنة عُمان" && lines[1] === "وزارة التعليم" &&
           lines[2]?.startsWith("مدرسة أبو دجانة الأنصاري للبنين") &&
           !!school && !!range && range.tagName === "BDI" &&
@@ -1466,7 +1466,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     printBackground: true, preferCSSPageSize: true
   });
   const paginationPdfBytes = fs.readFileSync(paginationPdfPath);
-  const paginationPdfPages = [...paginationPdfBytes.toString("latin1").matchAll(/\\/Type\\s*\\/Page(?!s)\\b/g)].length;
+  const paginationPdfPages = [...paginationPdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
   expect(paginationPdfPages, "15 committees should fit in two intended A4 pages at 14 rows on page one").toBe(2);
   await paginationPage.screenshot({
     path: path.join(printOutput, "official-print-signature-14-pagination.png"),
