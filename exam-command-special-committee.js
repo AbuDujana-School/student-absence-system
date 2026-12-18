@@ -164,13 +164,39 @@
     const events = buildEvents(current.stageIds);
     const eventsByDate = new Map();
     events.forEach(event => eventsByDate.set(event.date, (eventsByDate.get(event.date) || 0) + 1));
+    const claimed = new Set();
+    const stageSet = record => new Set(
+      Array.isArray(record?.stageIds) ? record.stageIds.map(String) :
+        (record?.stageId ? [String(record.stageId)] : [])
+    );
+    const overlapsEvent = (record, event) => {
+      const stages = stageSet(record);
+      if (stages.size && !event.stageIds.some(stage => stages.has(String(stage)))) return false;
+      const start = Number.isFinite(Number(record?.startMin))
+        ? Number(record.startMin) : clockMinutes(record?.start);
+      const end = Number.isFinite(Number(record?.endMin))
+        ? Number(record.endMin) : clockMinutes(record?.end);
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+        return start < event.endMin && end > event.startMin;
+      }
+      return eventsByDate.get(event.date) === 1;
+    };
     return events.map(event => {
       const legacyUid = 'special_' + event.date.replaceAll('/', '') + '_' +
         [...current.stageIds].sort((a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b)).join('-');
-      // A former single daily assignment can safely carry forward only when
-      // the new timetable still has exactly one session that day.
-      const item = saved.get(event.uid) ||
-        (eventsByDate.get(event.date) === 1 ? saved.get(legacyUid) : null) || {};
+      // Prefer the exact current UID, then the former one-session-per-day UID.
+      // Older/manual records can carry opaque UIDs; recover them by date, stage
+      // and overlapping session interval without reusing one record twice.
+      let item = saved.get(event.uid) ||
+        (eventsByDate.get(event.date) === 1 ? saved.get(legacyUid) : null) || null;
+      if (item && claimed.has(item)) item = null;
+      if (!item) item = source.find(candidate =>
+        candidate && !claimed.has(candidate) &&
+        dayKey(candidate.date) === event.date &&
+        overlapsEvent(candidate, event)
+      ) || null;
+      if (item) claimed.add(item);
+      item = item || {};
       return {
         ...event,
         inv1Id: String(item.inv1Id || ''),
