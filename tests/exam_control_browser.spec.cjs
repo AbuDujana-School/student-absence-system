@@ -968,7 +968,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappSpecialCommitteeNameIncluded:whatsappSpecialCommitteeMessage.includes("مراقب اللجنة الخاصة"),
       whatsappSpecialCommitteeHasNoRoleLabel:!whatsappSpecialCommitteeMessage.includes("اللجنة الخاصة:"),
       whatsappWithReserve,
-      whatsappReserveSelectedIncluded: whatsappWithReserve.includes("الاحتياط: معلم احتياط فعلي"),
+      whatsappReserveSelectedIncluded: whatsappWithReserve.includes("معلم احتياط فعلي") &&
+        !whatsappWithReserve.includes("الاحتياط:"),
       whatsappReserveSuggestionExcluded: !whatsappWithReserve.includes("مرشح احتياط غير معتمد"),
       whatsappFirstPeriodOrder: whatsappMessage.indexOf("الفترة الأولى") < whatsappMessage.indexOf("الفترة الثانية"),
       whatsappUsesOfficialFirstTime: whatsappMessage.includes("8:00"),
