@@ -4,6 +4,10 @@
   let root = null, rowsCache = [], selected = null, storageDay = '', storageFilter = 'all';
   let searchQuery = '', history = [], mode = 'hidden', renderBusy = false, dragPayload = null, hasUnsavedChanges = false;
   let temporaryHoldIds = new Set();
+  // Reuse the schedule-derived floor-duty index throughout one editor render.
+  // Rebuilding it for every teacher/date badge made a single render quadratic.
+  let renderFloorDutyChecker = null;
+  let derivedStateDirty = false;
 
   const byId = id => document.getElementById(id);
   const esc = value => typeof SecurityUtils !== 'undefined' && SecurityUtils.escapeHtml
@@ -55,10 +59,11 @@
     }
     return Array.isArray(state.assignments)?state.assignments:[];
   }
-  function getRows(which) {
+  function getRows(which, activeCommittees) {
     const byUid=new Map(sourceRows(which).map(row=>[String(row.uid),row]));
     const people=rosterMap();
-    return getActiveCommittees().map(committee=>{
+    const committees=Array.isArray(activeCommittees)?activeCommittees:getActiveCommittees();
+    return committees.map(committee=>{
       const saved=byUid.get(String(committee.uid))||{};
       const firstId=saved.inv1?.id||saved.inv1Id||'', secondId=saved.inv2?.id||saved.inv2Id||'';
       return {...saved,...committee,
@@ -71,8 +76,8 @@
     const copy=cloneRows(rows);
     if(which==='proposal'){
       const p=state.pendingDistributionProposal;if(!p)return false;
-      p.committees=copy.filter(row=>!paid(row));p.grade12Committees=copy.filter(paid);
-      p.metrics=summary(copy).metrics;p.validation=validateRows(copy,false);return true;
+      // Metrics and validation are recalculated once by the scheduled editor render.
+      p.committees=copy.filter(row=>!paid(row));p.grade12Committees=copy.filter(paid);return true;
     }
     if(which==='edit'){state.assignments=copy;return true;}
     return false;
@@ -133,7 +138,10 @@
     );
   }
   function floorDuty(teacher,committee) {
-    return !!ConstraintValidator.isFloorMonitorConflict?.(teacher,committee,getActiveCommittees());
+    // During rendering, all teacher cards share one prebuilt O(1) checker.
+    // Outside rendering (a single manual move), build one short-lived checker.
+    const checker=renderFloorDutyChecker||ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
+    return !!checker?.(teacher,committee);
   }
   function specialDuty(teacher,committee) {
     return !!window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(String(teacher?.id||''),dateKey(committee?.date),committee);
@@ -200,8 +208,8 @@
     return {...base,violations,ok:violations.length===0,complete:violations.length===0&&!base.hasVacancies};
   }
   function violationSet(rows) {return new Set(validateRows(rows,false).violations||[]);}
-  function summary(rows) {
-    const stats=statsFor(rows),core=rows.filter(row=>!paid(row)),valid=validateRows(rows,false);
+  function summary(rows,stats=statsFor(rows)) {
+    const core=rows.filter(row=>!paid(row)),valid=validateRows(rows,false);
     // Fairness is compared among teachers who actually have a 9–11 committee duty.
     // Teachers assigned on one day remain visible and included in all workload data,
     // but are excluded only from the displayed day-equity calculation as requested.
@@ -230,7 +238,7 @@
     const hours=input.map(item=>item.hours),minHours=hours.length?Math.min(...hours):0,maxHours=hours.length?Math.max(...hours):0;
     const vacancies=rows.reduce((sum,row)=>sum+(row.inv1?.id?0:1)+(requiredSeats(row)===2&&!row.inv2?.id?1:0),0);
     const paidCount=rows.filter(paid).reduce((sum,row)=>sum+Number(!!row.inv1?.id)+Number(!!row.inv2?.id),0);
-    return {metrics,excludedOne,measured:measured.length,activeTeachers:eligible.length,
+    return {metrics,validation:valid,excludedOne,measured:measured.length,activeTeachers:eligible.length,
       minHours,maxHours,spreadHours:maxHours-minHours,vacancies,paidCount,total:rows.length};
   }
   function teacherMeta(teacher,stat,rows) {
@@ -350,8 +358,8 @@
       (held.map(item=>renderPerson(item,true)).join('')||'<div class="edm-ie-empty">لا يوجد معلمون في الحفظ المؤقت.</div>')+'</section></div>'+
       '<footer><span>ت = تصحيح</span><span>ط = مراقبة الدور</span><span>خ = اللجنة الخاصة</span><span>م = تكليف مدفوع للثاني عشر</span></footer></aside>';
   }
-  function renderKpis(rows) {
-    const s=summary(rows),m=s.metrics;
+  function renderKpis(rows,computed) {
+    const s=computed||summary(rows),m=s.metrics;
     const dayEquityValue=s.measured>=2?m.daysPct+'%':'—';
     const dayEquityNote=s.measured>=2
       ? 'قورِن '+s.measured+' · استُبعد '+s.excludedOne+' (يوم واحد)'
@@ -540,8 +548,16 @@
       return;
     }
     renderBusy=true;
+    const previousFloorDutyChecker=renderFloorDutyChecker;
     try{
-      rowsCache=getRows(mode);const stats=statsFor(rowsCache);
+      const activeCommittees=getActiveCommittees();
+      renderFloorDutyChecker=ConstraintValidator.createFloorMonitorConflictChecker(activeCommittees);
+      rowsCache=getRows(mode,activeCommittees);const stats=statsFor(rowsCache);
+      const renderSummary=summary(rowsCache,stats);
+      if(mode==='proposal'&&state.pendingDistributionProposal){
+        state.pendingDistributionProposal.metrics=renderSummary.metrics;
+        state.pendingDistributionProposal.validation=renderSummary.validation;
+      }
       const editable=mode==='proposal'||mode==='edit';
       const approvalButton=byId(mode==='proposal'?'edm-proposal-approve':'exam-workspace-approve-edit');
       const approvalDisabled=!approvalButton||approvalButton.disabled||approvalButton.classList.contains('hidden')||(mode==='edit'&&hasUnsavedChanges);
@@ -551,9 +567,8 @@
       const discardDisabled=!discardButton||discardButton.disabled;
       const label=mode==='proposal'?'مسودة مقترح — لم تتغير التكليفات الرسمية':
         mode==='edit'?'تعديل التوزيع المعتمد — مسودة حتى الاعتماد':'التوزيع الرسمي المعتمد — عرض فقط حتى بدء التعديل';
-      const s=summary(rowsCache);
       panel.innerHTML='<div class="head"><div><h2>محرر التوزيع التفاعلي</h2><p class="hint">جميع اللجان حسب التاريخ والصف، مع ساعات المعلمين والتصحيح ومراقبة الدور والتكليفات المدفوعة.</p></div><span class="status">'+esc(label)+'</span></div>'+
-        renderKpis(rowsCache)+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
+        renderKpis(rowsCache,renderSummary)+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
         '<button type="button" class="btn" data-editor-undo'+(!history.length?' disabled':'')+'>تراجع عن آخر حركة</button>'+
         (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal'+(discardDisabled?' disabled':'')+'>إلغاء المعاينة</button>':'')+
         (editable?(mode==='edit'?'<button type="button" class="btn" data-editor-save-draft'+(!hasUnsavedChanges?' disabled':'')+'>حفظ المسودة</button>':'')+'<button type="button" class="btn primary" data-editor-approve'+(approvalDisabled?' disabled':'')+'>'+(mode==='proposal'?'اعتماد المقترح وحفظه':'اعتماد التعديلات وحفظها')+'</button>':
@@ -565,7 +580,7 @@
         ' قاعدة السلامة: لا تكليفين للمعلم في التاريخ نفسه، ولا نقل في أيام التصحيح أو مراقبة الدور أو الاستثناءات أو تعارض التخصص.</div>'+
         '<div class="main"><div class="edm-ie-board-wrap">'+renderBoard(rowsCache,stats,mode)+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>';
       panel.classList.toggle('readonly',!editable);
-    }finally{renderBusy=false;}
+    }finally{renderBusy=false;renderFloorDutyChecker=previousFloorDutyChecker;}
   }
   function notify(message,type){if(typeof showToast==='function')showToast(message,type||'info');}
   function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],floorMonitorAssignments:JSON.parse(JSON.stringify(state.floorMonitorAssignments||[])),proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice(),holds:[...temporaryHoldIds]};}
@@ -588,12 +603,13 @@
     if(which!=='edit')return false;
     state.assignments=cloneRows(rows);
     if(details&&typeof logAudit==='function')logAudit('تعديل تفاعلي للتوزيع',String(details).slice(0,240));
-    recomputeDerivedState({skipReleaseOptimization:true});
+    // Assignments are a local working draft. Do not rebuild release plans,
+    // dashboard reports and manager tables after every drag/drop operation.
+    // Their derived projections are refreshed once when the administrator saves.
+    derivedStateDirty=true;
     hasUnsavedChanges=true;
     selected=null;render();
-    if(typeof window.refreshExamDistributionManager==='function')window.refreshExamDistributionManager();
-    if(typeof renderAll==='function')renderAll();
-    notify('التغيير ظاهر في المحرر فقط ولم يُحفظ. اضغط «حفظ المسودة» لحفظه؛ الاعتماد خطوة منفصلة.','info');
+    notify('التغيير محفوظ في مساحة العمل المحلية فقط؛ تُحدَّث المؤشرات وتتم المزامنة عند حفظ المسودة.','info');
     return true;
   }
   function move(source,targetUid,targetSlot) {
@@ -737,8 +753,15 @@
     } else ok=await api.begin('edit');
     if(ok){history=[];selected=null;hasUnsavedChanges=false;render();notify('فُتحت التشكيلة الرسمية في محرر التعديل.','success');}
   }
+  function prepareForSave() {
+    if(currentMode()!=='edit'||!derivedStateDirty)return true;
+    recomputeDerivedState({skipReleaseOptimization:true});
+    derivedStateDirty=false;
+    return true;
+  }
   async function saveDraft() {
     if(currentMode()!=='edit'||!hasUnsavedChanges)return false;
+    if(!prepareForSave())return false;
     const api=window.ExamDistributionWorkspace;
     if(typeof api?.saveDraft!=='function'){notify('ميزة حفظ المسودة غير متاحة في هذه النسخة.','error');return false;}
     const ok=await api.saveDraft();
@@ -866,6 +889,6 @@
         },600);
     },true);
   }
-  window.ExamInteractiveAssignmentEditor={render,getMode:currentMode,getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({temporaryHoldIds:[...temporaryHoldIds]}),restoreState:value=>{temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);render();},resetState:()=>{temporaryHoldIds.clear();hasUnsavedChanges=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.2.0'};
+  window.ExamInteractiveAssignmentEditor={render,prepareForSave,getMode:currentMode,getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({temporaryHoldIds:[...temporaryHoldIds]}),restoreState:value=>{temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);render();},resetState:()=>{temporaryHoldIds.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.2.0'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
