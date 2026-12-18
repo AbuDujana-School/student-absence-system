@@ -3025,9 +3025,11 @@
       const usedTeacherDates = new Set();
       const floorAssignments = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
       activePeriods.forEach(period => {
+        // A floor-monitor record reserves its teacher for the entire exam
+        // date. Keep periodId as display metadata only; it must not permit a
+        // second committee duty in another period on the same day.
         const selected = floorAssignments.filter(item =>
-          normalizeFloorMonitorDate(item.date) === period.date &&
-          String(item.periodId || '').trim() === period.periodId
+          normalizeFloorMonitorDate(item.date) === period.date
         );
         // An empty selection is valid: the administrator assigns a floor
         // monitor only when needed.
