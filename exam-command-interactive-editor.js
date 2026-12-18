@@ -369,8 +369,10 @@
     panel.classList.toggle('hidden',!hasRows);
     // The interactive editor replaces the legacy date cards and single-day table
     // while a proposal or approved distribution is being reviewed.
-    byId('edm-dates-panel')?.classList.toggle('hidden',hasRows);
-    byId('edm-details-panel')?.classList.toggle('hidden',hasRows);
+    // Keep the existing date selector and day-policy tools available as secondary controls.
+    // The all-days interactive board remains the primary assignment editor.
+    byId('edm-dates-panel')?.classList.toggle('hidden',mode==='proposal');
+    // The manager owns the selected-day detail panel visibility; do not override it here.
     if(!hasRows){
       panel.innerHTML=mode==='new'?'<div class="head"><h2>محرر التوزيع التفاعلي</h2></div><p class="hint">احتسب المقترح في وضع «توزيع جديد» لتظهر جميع اللجان هنا. بعد الاعتماد ستتمكن من العودة للتشكيلة نفسها وتعديلها دون إعادة التوزيع من الصفر.</p>':'';
       return;
