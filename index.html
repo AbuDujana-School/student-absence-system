@@ -10835,7 +10835,59 @@ async function backToClasses() { if (attendanceDirty) { const ok = await showCon
 async function backToBehaviorClasses() { if (behaviorDirty) { const ok = await showConfirm('مغادرة؟', { danger: true }); if (!ok) return; } behaviorDirty = false; behaviorUndoStack = []; selectedBehaviorClass = null; document.getElementById('behaviorSessionView').classList.add('hidden'); document.getElementById('behaviorClassesView').classList.remove('hidden'); renderBehaviorClassesGrid(); }
 
 /* ============ Attendance Session ============ */
-function loadSessionAttendance() {
+async function refreshStudentRosterForClass(className) {
+  const targetClass = String(className || '').trim();
+  if (!targetClass || !activeUser || localOnlySession) return false;
+  const token = appAuthSession?.token || readAppAuthToken();
+  if (!token) return false;
+  try {
+    const rows = [];
+    let offset = 0;
+    while (true) {
+      const result = await appAuthRequest({
+        action: 'app_data_gateway_read',
+        table: 'students',
+        class_name: targetClass,
+        offset,
+        limit: 500
+      }, token);
+      if (!Array.isArray(result?.rows)) throw new Error('استجابة قائمة الطلاب غير صالحة.');
+      if (result.rows.some(row => String(row?.class_name || '').trim() !== targetClass)) {
+        throw new Error('تضمن الرد أسماء من صف آخر؛ أُوقف تحديث القائمة لحماية البيانات.');
+      }
+      rows.push(...result.rows);
+      if (result.next_offset === null || result.next_offset === undefined) break;
+      const nextOffset = Number(result.next_offset);
+      if (!Number.isSafeInteger(nextOffset) || nextOffset <= offset || nextOffset > 100000) {
+        throw new Error('ترقيم صفحات قائمة الطلاب غير صالح.');
+      }
+      offset = nextOffset;
+    }
+    const names = [...new Set(rows.map(row => String(row?.student_name || '').trim()).filter(Boolean))];
+    // Never replace a roster with an empty response. A transient or incomplete response
+    // must not erase a previously loaded list or affect attendance/behavior records.
+    if (!names.length) throw new Error('لم يُرجع الخادم أسماء لهذا الصف؛ بقيت القائمة المحلية كما هي.');
+    if (!db.students || typeof db.students !== 'object') db.students = {};
+    db.students[targetClass] = arabicSort(names);
+    console.info('[AUTH_TRACE] roster:class-refreshed', { className: targetClass, count: names.length });
+    return true;
+  } catch (error) {
+    console.warn('[AUTH_TRACE] roster:class-refresh-failed', {
+      className: targetClass, message: error?.message || String(error)
+    });
+    return false;
+  }
+}
+async function loadSessionAttendance() {
+  if (!(Array.isArray(db.students?.[selectedClass]) && db.students[selectedClass].length)) {
+    const refreshed = await refreshStudentRosterForClass(selectedClass);
+    if (!refreshed) {
+      const container = document.getElementById('studentsListContainer');
+      if (container) container.innerHTML = '<div class="text-center py-10 text-amber-600 text-xs font-bold">تعذر تحميل أسماء هذا الصف من الخادم. لم تُمسح أي بيانات؛ أعد فتح الصف للمحاولة مجدداً.</div>';
+      const count = document.getElementById('studentsCount'); if (count) count.textContent = 'تعذر تحميل القائمة';
+      return;
+    }
+  }
   const period = document.getElementById('sessionPeriodSelect').value;
   const today = getOmanLocalDate();
   const key = `${today}_${selectedClass}_p${period}`;
@@ -11377,7 +11429,16 @@ function normalizeBehaviorRecord(record){
   const types=getBehaviorTypesFromRecord(record);
   return {types,type:types[0]||"normal",note:String(record&&typeof record==="object"?record.note||"":"")};
 }
-function loadSessionBehavior() {
+async function loadSessionBehavior() {
+  if (!(Array.isArray(db.students?.[selectedBehaviorClass]) && db.students[selectedBehaviorClass].length)) {
+    const refreshed = await refreshStudentRosterForClass(selectedBehaviorClass);
+    if (!refreshed) {
+      const container = document.getElementById('behaviorStudentsListContainer');
+      if (container) container.innerHTML = '<div class="text-center py-10 text-amber-600 text-xs font-bold">تعذر تحميل أسماء هذا الصف من الخادم. لم تُمسح أي بيانات؛ أعد فتح الصف للمحاولة مجدداً.</div>';
+      const count = document.getElementById('behaviorStudentsCount'); if (count) count.textContent = 'تعذر تحميل القائمة';
+      return;
+    }
+  }
   const period = document.getElementById('behaviorPeriodSelect').value;
   const today = getOmanLocalDate();
   const key = `${today}_${selectedBehaviorClass}_p${period}`;
