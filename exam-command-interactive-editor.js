@@ -207,7 +207,8 @@
       g11Subjects:state?.g11CommitteeSubjects,g11Settings:state?.g11ClassSettings};
     if(floorDutyCheckerCache&&Object.keys(refs).every(key=>floorDutyCheckerCache.refs[key]===refs[key]))
       return floorDutyCheckerCache.checker;
-    const checker=ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
+    const floorSchedule=Array.isArray(state?.examSchedule)?state.examSchedule:getActiveCommittees();
+    const checker=ConstraintValidator.createFloorMonitorConflictChecker(floorSchedule);
     floorDutyCheckerCache={refs,checker};
     return checker;
   }
@@ -419,7 +420,8 @@
       const statusLabel=item.status.label;
       const isSelected=String(selected?.teacherId||'')===String(teacher.id);
       return '<article class="edm-ie-storage-person '+(available?'available':'busy')+(isSelected?' selected':'')+'"'+
-        (canUse?' draggable="true" data-editor-drag="storage" data-editor-teacher="'+esc(teacher.id)+'" data-editor-held="'+(isHeld?'true':'false')+'"':'')+'>'+
+        ' data-editor-teacher="'+esc(teacher.id)+'"'+
+        (canUse?' draggable="true" data-editor-drag="storage" data-editor-held="'+(isHeld?'true':'false')+'"':'')+'>'+
         '<div><strong>'+esc(teacherName(teacher))+'</strong><small>'+esc(teacher.subject||'التخصص غير محدد')+' · '+
         esc(teacherNat(teacher)||'الجنسية غير مؤكدة')+'</small><b>'+esc(statusLabel)+'</b></div>'+
         teacherMeta(teacher,stat,rows)+'<div class="edm-ie-pool-actions">'+
@@ -634,7 +636,8 @@
     const previousFloorDutyChecker=renderFloorDutyChecker;
     try{
       const activeCommittees=getActiveCommittees();
-      renderFloorDutyChecker=ConstraintValidator.createFloorMonitorConflictChecker(activeCommittees);
+      const floorSchedule=Array.isArray(state?.examSchedule)?state.examSchedule:activeCommittees;
+      renderFloorDutyChecker=ConstraintValidator.createFloorMonitorConflictChecker(floorSchedule);
       rowsCache=getRows(mode,activeCommittees);
       activeRenderContext=buildRenderContext(rowsCache);
       const stats=statsFor(rowsCache);

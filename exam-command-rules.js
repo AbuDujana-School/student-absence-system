@@ -381,7 +381,9 @@ function isCoreTeacherUnavailableOnDate(teacher, date, exceptUid = null) {
   };
   let cache = isCoreTeacherUnavailableOnDate._floorCheckerCache;
   if (!cache || Object.keys(refs).some(key => cache.refs[key] !== refs[key])) {
-    const schedule = typeof getActiveCommittees === 'function' ? getActiveCommittees() : [];
+    const schedule = Array.isArray(state.examSchedule)
+      ? state.examSchedule
+      : (typeof getActiveCommittees === 'function' ? getActiveCommittees() : []);
     const checker = typeof ConstraintValidator !== 'undefined' &&
       typeof ConstraintValidator.createFloorMonitorConflictChecker === 'function'
         ? ConstraintValidator.createFloorMonitorConflictChecker(schedule) : null;

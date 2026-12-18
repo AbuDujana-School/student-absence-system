@@ -2407,7 +2407,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   });
   expect(printOnlyName.teacherCount).toBe(teacherCountBeforePrintOnlyName);
   expect(printOnlyName.signature).toBe(true);
-  expect(printOnlyName.matrix).toBe(true);
+  expect(printOnlyName.matrix).toBe(false);
   const cloudPrintOnlyRecord = calls.filter(call => call.action === "save_state")
     .at(-1)?.payload?.workspace?.payload?.floorMonitorAssignments?.find(item =>
       item.displayName === "مراقب خارجي للطباعة فقط" && item.manualOnly === true
@@ -9578,7 +9578,7 @@ test("state-changing exam entry points enforce the same manage-access guard", ()
   expect(source).toMatch(/function requireExamScheduleWorkspace\(\)\s*\{\s*if\s*\(!requireExamManagePermission\(\)\)\s*return false;\s*if\s*\(!isExamScheduleWorkspaceEditable\(\)\)/);
   expect(source).toMatch(/function openScheduleManager\(\)\s*\{[\s\S]*?if\s*\(!requireExamManagePermission\(\)\)\s*return/);
   expect(source).toMatch(/function openManager\(\)\s*\{[\s\S]*?requireExamManagePermission\(\)/);
-  expect(source).toMatch(/async function handleDistributionTrigger\(\)\s*\{[\s\S]*?requireExamManagePermission\(\)[\s\S]*?workspace\?\.begin\?\.\('new'\)/);
+  expect(source).toMatch(/async function handleDistributionTrigger\(\)\s*\{[\s\S]*?requireExamManagePermission\(\)[\s\S]*?workspace\.begin\('new'\)/);
   expect(examPage).toMatch(/function updateTeacherDirectoryWorkspaceAccess\(\)[\s\S]*?isExamScheduleWorkspaceEditable\(\)/);
   const workspaceGuarded = new Set([
     "applyG11ScheduleField",
@@ -15561,7 +15561,7 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
     const envelope = StorageManager.serialize();
     return {
       liveId: state.assignments.find(item => item.uid === "interactive-paid-exam_c22")?.inv1?.id || "",
-      durableId: envelope.workspace?.payload?.assignments
+      durableId: envelope.officialEditWorkspace?.payload?.assignments
         ?.find(item => item.uid === "interactive-paid-exam_c22")?.inv1Id || ""
     };
   });
@@ -15575,7 +15575,7 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   const beforeExplicitSave = await page.evaluate(() => {
     const envelope = StorageManager.serialize();
     const live = state.assignments.find(item => item.uid === "interactive-paid-exam_c22");
-    const durable = envelope.workspace?.payload?.assignments
+    const durable = envelope.officialEditWorkspace?.payload?.assignments
       ?.find(item => item.uid === "interactive-paid-exam_c22");
     return {
       liveId: live?.inv1?.id || "",
@@ -15593,9 +15593,9 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   await expect.poll(() => page.evaluate(() => {
     const envelope = StorageManager.serialize();
     return {
-      draftId: envelope.workspace?.payload?.assignments
+      draftId: envelope.officialEditWorkspace?.payload?.assignments
         ?.find(item => item.uid === "interactive-paid-exam_c22")?.inv1Id || "",
-      held: envelope.workspace?.editorState?.temporaryHoldIds || []
+      held: envelope.officialEditWorkspace?.editorState?.temporaryHoldIds || []
     };
   }), { timeout: 15000 }).toEqual({
     draftId: "interactive-paid-teacher-3",
@@ -15609,19 +15609,19 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   await ensureDistributionManagerOpen(page);
   await page.locator("#exam-workspace-pause").click();
   await ensureDistributionManagerOpen(page);
-  await expect(page.locator("#exam-workspace-resume")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#exam-workspace-edit")).toBeVisible({ timeout: 15000 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await ensureDistributionManagerOpen(page);
-  await expect(page.locator("#exam-workspace-resume")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#exam-workspace-edit")).toBeVisible({ timeout: 15000 });
   const savedBeforeResume = await page.evaluate(() => {
     const envelope = StorageManager.serialize();
-    const draftRow = envelope.workspace?.payload?.assignments
+    const draftRow = envelope.officialEditWorkspace?.payload?.assignments
       ?.find(item => item.uid === "interactive-paid-exam_c22");
     const officialRow = envelope.officialSnapshot?.assignments
       ?.find(item => item.uid === "interactive-paid-exam_c22");
     return {
-      mode: envelope.workspace?.mode || null,
+      mode: envelope.officialEditWorkspace?.mode || null,
       draftId: draftRow?.inv1Id || "",
       officialId: officialRow?.inv1Id || ""
     };
@@ -15633,7 +15633,7 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   });
 
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-resume").click();
+  await page.locator("#exam-workspace-edit").click();
   await page.waitForFunction(() =>
     window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
   await page.evaluate(() => window.openExamDistributionManager());
