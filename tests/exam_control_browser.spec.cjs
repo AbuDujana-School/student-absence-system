@@ -12979,6 +12979,9 @@ test("core allocator counts special workload and allows only non-overlapping sam
   const result = await page.evaluate((teacherId) => {
     const teacher = [...state.teachers.omani, ...state.teachers.expat]
       .find(item => item.id === teacherId);
+    const minuteClock = value =>
+      String(Math.floor(value / 60)).padStart(2, "0") + ":" +
+      String(value % 60).padStart(2, "0");
     const makeCommittee = (uid, startMin, endMin) => ({
       uid,
       stageId: "grade9",
@@ -12986,8 +12989,8 @@ test("core allocator counts special workload and allows only non-overlapping sam
       date: "2026/12/20",
       day: "الأحد",
       periodId: "1",
-      start: String(Math.floor(startMin / 60)).padStart(2, "0") + ":00",
-      end: String(Math.floor(endMin / 60)).padStart(2, "0") + ":00",
+      start: minuteClock(startMin),
+      end: minuteClock(endMin),
       startMin,
       endMin,
       hours: (endMin - startMin) / 60,
