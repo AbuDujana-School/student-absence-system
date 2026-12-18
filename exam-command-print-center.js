@@ -1156,7 +1156,7 @@
     var code = val(classCode(record));
     var match = code.match(/^(\d+)\/(\d+)$/);
     if (!match) return '<span class="sig-grade-value" dir="ltr">' + esc(code || '—') + '</span>';
-    return '<span class="sig-grade-pair" dir="rtl"><span class="sig-grade-number" dir="ltr">' +
+    return '<span class="sig-grade-pair" dir="ltr"><span class="sig-grade-number" dir="ltr">' +
       esc(match[1]) + '</span><span class="sig-grade-separator">/</span><span class="sig-class-number" dir="ltr">' +
       esc(match[2]) + '</span></span>';
   }
@@ -1876,7 +1876,7 @@
       '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee-row td{border-bottom:1.7px solid #334155;}',
       '#'+ROOT_ID+' .os-page .sig-row-even td{background:#f8fafc!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .os-page .sig-row-odd td{background:#fff!important;}',
-      '#'+ROOT_ID+' .os-page .sig-grade-pair{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:1px;direction:rtl;unicode-bidi:isolate;white-space:nowrap;font-weight:800;}',
+      '#'+ROOT_ID+' .os-page .sig-grade-pair{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:1px;direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-weight:800;}',
       '#'+ROOT_ID+' .os-page .sig-grade-pair span{direction:ltr;unicode-bidi:isolate;}',
       '#'+ROOT_ID+' .os-page .sig-special-label{text-align:center;font-weight:800;font-size:9pt;background:#f1f5f9!important;}',
       '#'+ROOT_ID+' .os-page .sig-invigilators .split-row,#'+ROOT_ID+' .os-page .sig-signatures .split-row{min-height:4.6mm!important;height:auto!important;padding:.35mm 1mm!important;line-height:1.1!important;}',
