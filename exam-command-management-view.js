@@ -216,7 +216,7 @@ function renderG11SectionSettingsEditor(exam, stage) {
       if (typeof updateScheduleConflictFeedback === 'function') updateScheduleConflictFeedback();
       const scheduleControls = document.querySelectorAll(
         '#tab-schedule input,#tab-schedule select,#tab-schedule textarea,' +
-        '#tab-schedule button:not([data-schedule-stage]):not(#btn-schedule-save)'
+        '#tab-schedule button:not([data-schedule-stage])'
       );
       scheduleControls.forEach(control => {
         if (!scheduleWorkspaceEditable) {
