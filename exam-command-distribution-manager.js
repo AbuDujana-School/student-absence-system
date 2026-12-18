@@ -12,18 +12,27 @@
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
   const hasEditableExamWorkspace = () =>
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
-  function requireFloorMonitorEditAccess() {
+  async function requireFloorMonitorEditAccess() {
     if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
       showToast('إدارة مراقبي الدور مخصصة لمدير النظام العام فقط.', 'warning');
-      return false;
-    }
-    if (!hasEditableExamWorkspace()) {
-      showToast('لفتح تعديل مراقبي الدور، اختر «تعديل التشكيلة الرسمية» أو «تعديل المسودة» من نافذة توزيع المراقبة. تبقى الكشوفات الرسمية دون تغيير حتى الاعتماد.', 'warning');
       return false;
     }
     if (saving || activeProposal()) {
       showToast('يتعذر تعديل مراقبي الدور أثناء الحفظ أو وجود مقترح توزيع مفتوح.', 'warning');
       return false;
+    }
+    // Opening Floor Monitor Management from the approved view creates/resumes
+    // an isolated official-edit draft. It never runs an allocation algorithm
+    // and its changes remain non-official until the administrator approves.
+    if (!hasEditableExamWorkspace()) {
+      const workspace = window.ExamDistributionWorkspace;
+      const opened = typeof workspace?.switchTo === 'function'
+        ? await workspace.switchTo('edit')
+        : false;
+      if (!opened || !hasEditableExamWorkspace()) {
+        showToast('تعذر فتح مسودة تعديل مستقلة لمراقبي الدور؛ لم تتغير السجلات الرسمية.', 'error');
+        return false;
+      }
     }
     return true;
   }
@@ -2259,11 +2268,11 @@
         ? { ...state.floorMonitorSubjectLabels } : {},
       legacyAssignments,
       canOpen,
-      editable: canOpen && hasEditableExamWorkspace() && !saving && !activeProposal()
+      editable: canOpen && !saving && !activeProposal()
     };
   }
   async function saveIndependentFloorMonitorSelection(date, periodId, subjectKey, selectedIds) {
-    if (!requireFloorMonitorEditAccess()) return false;
+    if (!await requireFloorMonitorEditAccess()) return false;
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : []).map(String).filter(Boolean))];
     const floorContext = getIndependentFloorMonitorContext();
@@ -2366,7 +2375,7 @@
     return 'manual-floor:typed-' + (hash >>> 0).toString(36);
   }
   async function saveManualFloorMonitorDay(date, rawEntries) {
-    if (!requireFloorMonitorEditAccess()) return false;
+    if (!await requireFloorMonitorEditAccess()) return false;
     const keyDate = dayKey(date);
     const context = getIndependentFloorMonitorContext();
     if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) || !Array.isArray(rawEntries) ||
@@ -2489,7 +2498,7 @@
   }
 
   async function resolveLegacyFloorMonitorSelection(date, periodId, teacherId, subjectKey) {
-    if (!requireFloorMonitorEditAccess()) return false;
+    if (!await requireFloorMonitorEditAccess()) return false;
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const context = getIndependentFloorMonitorContext();
     if (!keySubject || !context.exams.some(exam => exam.date === keyDate &&
@@ -2562,6 +2571,7 @@
         !specialDutyIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
         !ConstraintValidator.isExcused(source, keyDate) &&
         !ConstraintValidator.isGradingReleaseDay(source, keyDate, releaseMap) &&
+        !ConstraintValidator.isSubjectConflict(source, exams[0]) &&
         !isCoreTeacherUnavailableOnDate(source, keyDate);
     }).sort((a,b) => (hasKnownHours(a.hours) ? Number(a.hours) : Infinity) -
       (hasKnownHours(b.hours) ? Number(b.hours) : Infinity) || a.name.localeCompare(b.name, 'ar'));
