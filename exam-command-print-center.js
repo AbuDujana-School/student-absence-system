@@ -1244,7 +1244,8 @@
           '</tbody></table></section>'
         : '';
       return '<section class="os-page"><header class="official-header">' +
-        '<div class="header-right" dir="rtl"><span>سلطنة عُمان</span><br><span>وزارة التعليم</span><br>' +
+        '<div class="header-right" dir="rtl"><span class="sig-header-line">سلطنة عُمان</span>' +
+        '<span class="sig-header-line">وزارة التعليم</span>' +
         '<span class="sig-school-name">مدرسة أبو دجانة الأنصاري للبنين ' +
         '<bdi class="sig-school-range" dir="ltr" lang="en" style="direction:ltr;unicode-bidi:bidi-override">(9-12)</bdi></span></div>' +
         '<div class="header-center"><h1>' + esc(title || 'كشف التوقيع على المراقبة') + '</h1>' +
@@ -1856,8 +1857,10 @@
       '#'+ROOT_ID+' .os-page .os-table .sig-signatures{width:32%;padding:0;}',
       '#'+ROOT_ID+' .os-page .os-table tbody tr{height:auto;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .os-page .official-header{display:flex;direction:rtl;align-items:center;gap:1mm;padding:1.5mm 2mm;margin-bottom:2mm;}',
-      '#'+ROOT_ID+' .os-page .header-right{width:34%;flex:0 0 34%;font-size:8.5pt;line-height:1.35;text-align:right;}',
-      '#'+ROOT_ID+' .os-page .header-center{width:36%;flex:0 0 36%;min-width:0;padding:0 1mm;text-align:center;}',
+      '#'+ROOT_ID+' .os-page .header-right{width:38%;flex:0 0 38%;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:center;font-size:8.2pt;line-height:1.25;text-align:right;white-space:normal;}',
+      '#'+ROOT_ID+' .os-page .header-right>.sig-header-line{display:block!important;width:100%;white-space:nowrap;}',
+      '#'+ROOT_ID+' .os-page .header-right>.sig-school-name{display:block!important;width:100%;font-size:7.6pt;line-height:1.25;text-align:right;white-space:nowrap;}',
+      '#'+ROOT_ID+' .os-page .header-center{width:32%;flex:0 0 32%;min-width:0;padding:0 1mm;text-align:center;}',
       '#'+ROOT_ID+' .os-page .header-left{width:30%;flex:0 0 30%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:right;font-size:8.2pt;line-height:1.35;}',
       '#'+ROOT_ID+' .os-page .header-center h1{font-size:12.5pt;margin:0 0 1mm;text-decoration:none;white-space:normal;}',
       '#'+ROOT_ID+' .os-page .sig-period-heading{font-size:10pt;margin:0;padding:.5mm 2mm;border:0;border-radius:0;background:transparent!important;}',
