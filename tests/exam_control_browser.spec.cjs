@@ -3686,6 +3686,53 @@ test("large official snapshot enters edit mode without a second full hydration",
   expect(await page.locator("#exam-workspace-status").innerText()).toContain("تعديل التوزيع");
 });
 
+test("header opens the interactive editor after entering approved-distribution edit mode", async ({ page }) => {
+  await openExam(page, {
+    role: "admin",
+    payload: buildPrintCenterPayload(),
+    workspaceMode: false
+  });
+  await expectExamBootComplete(page, 20000);
+
+  await page.locator("#exam-workspace-edit").click();
+  await page.waitForFunction(() =>
+    window.ExamDistributionWorkspace?.activeMode === "edit"
+  , null, { timeout: 15000 });
+
+  // Edit mode must leave the header action available to open the editor,
+  // while avoiding the duplicate full derived-state recomputation on entry.
+  const instrumentation = await page.evaluate(() => {
+    window.__editOpenDerivedRecomputes = 0;
+    const original = window.recomputeDerivedState;
+    if (typeof original !== "function") throw new Error("recomputeDerivedState is not exposed");
+    window.recomputeDerivedState = function (...args) {
+      window.__editOpenDerivedRecomputes += 1;
+      return original.apply(this, args);
+    };
+    return {
+      mode: window.ExamDistributionWorkspace?.activeMode,
+      buttonDisabled: document.getElementById("btn-run-algo")?.disabled
+    };
+  });
+  expect(instrumentation.mode).toBe("edit");
+  expect(instrumentation.buttonDisabled).toBe(false);
+
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible({ timeout: 15000 });
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible({ timeout: 15000 });
+  await expect(editor.locator(".edm-ie-committee").first()).toBeVisible({ timeout: 15000 });
+
+  const result = await page.evaluate(() => ({
+    activeMode: window.ExamDistributionWorkspace?.activeMode,
+    derivedRecomputesWhileOpening: window.__editOpenDerivedRecomputes,
+    autoRunDisabled: document.getElementById("edm-auto-run")?.disabled
+  }));
+  expect(result.activeMode).toBe("edit");
+  expect(result.derivedRecomputesWhileOpening).toBe(0);
+  expect(result.autoRunDisabled).toBe(true);
+});
+
 test("official Print Center keeps Grade 12 inside the unified daily monitoring matrix", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
