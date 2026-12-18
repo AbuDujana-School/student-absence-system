@@ -1061,9 +1061,9 @@
     var specialBody = model.specialRows.map(function (record) {
       var grades = (record.stageLabels || []).join(' + ');
       var second = record.requiredMonitorCount === 1 ? '—' : (record.inv2Name || '—');
-      return '<tr class="special-signature-row"><td class="sig-committee">اللجنة الخاصة</td>' +
-        '<td class="sig-grade">' + esc(grades || '—') + '</td>' +
+      return '<tr class="special-signature-row"><td class="sig-grade">' + esc(grades || '—') + '</td>' +
         '<td class="sig-subject">لجنة الطلبة ذوي الاحتياجات الخاصة</td>' +
+        '<td class="sig-committee">اللجنة الخاصة</td>' +
         '<td class="sig-invigilators"><div class="split-row">' + esc(record.inv1Name || '—') +
         '</div><div class="split-row">' + esc(second) + '</div></td>' +
         '<td class="sig-signatures"><div class="split-row"></div><div class="split-row">' +
@@ -1071,10 +1071,9 @@
     }).join('');
     return pages.map(function (pageRows,page) {
       var body = pageRows.map(function (x) {
-        return '<tr><td class="sig-committee">' +
-          (val(x.committeeNum) ? 'لجنة رقم ' + esc(x.committeeNum) : '') +
-          '</td><td class="sig-grade" dir="ltr"><bdi dir="ltr">' + esc(classCode(x)) + '</bdi></td>' +
+        return '<tr><td class="sig-grade" dir="ltr"><bdi dir="ltr">' + esc(classCode(x)) + '</bdi></td>' +
           '<td class="sig-subject">' + esc(x.subject) + '</td>' +
+          '<td class="sig-committee">' + (val(x.committeeNum) ? 'لجنة رقم ' + esc(x.committeeNum) : '') + '</td>' +
           '<td class="sig-invigilators" aria-label="المراقب الأول: ' + esc(x.inv1Name) +
           '؛ المراقب الثاني: ' + esc(x.requiredMonitorCount === 1 ? '—' : (x.inv2Name || '—')) +
           '"><div class="split-row">' + esc(x.inv1Name || '—') +
@@ -1108,8 +1107,8 @@
         (periodHeading ? '<div class="sig-period-heading">' + esc(periodHeading) + '</div>' : '') +
         '<p>اليوم: ' + esc(model.day) + ' | التاريخ: ' + esc(displayDate(date)) + '</p>' + dailyStats + '</div>' +
         '<div class="header-left" dir="rtl">' + esc(termLabel()) + '</div></header>' +
-        '<table class="os-table"><thead><tr><th>رقم اللجنة</th><th>الصف</th><th>المادة</th>' +
-        '<th>أسماء المراقبين</th><th>التوقيع</th></tr></thead><tbody>' + body +
+        '<table class="os-table"><thead><tr><th>الصف</th><th>المادة</th><th>اللجنة</th>' +
+        '<th>المراقبان</th><th>التوقيع</th></tr></thead><tbody>' + body +
         '</tbody></table>' + (lastPage ? dutyList + reserveSection + approvalHtml() : '') + '</section>';
     }).join('');
   }
