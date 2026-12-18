@@ -2154,20 +2154,28 @@
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && root() && !root().classList.contains('hidden')) closeManager();
     });
-    // A deliberate click on "توزيع المراقبة" prepares an isolated new draft
-    // when needed and opens the manager. The administrator starts calculation
-    // explicitly with the manager's own "احتساب توزيع مقترح" button.
-    // Opening the manager never runs allocation or changes the official snapshot.
+    // The primary action starts a fresh full-period allocation only when
+    // no official assignment exists or the official inputs are dirty. Existing
+    // official data and saved drafts open for review and remain isolated.
     async function handleDistributionTrigger() {
       if (!requireExamManagePermission()) return;
       if (examCloudAccess?.isGeneralAdmin !== true) {
         showToast('إدارة توزيع المراقبة متاحة لمدير النظام العام فقط.', 'warning');
         return;
       }
-      // One deliberate entry point: inspect the approved distribution, then
-      // choose a new draft, the saved draft, or an isolated official edit from
-      // the manager toolbar. Never start the allocation algorithm on open.
       openManager();
+      const workspace = window.ExamDistributionWorkspace;
+      if (!workspace || workspace.activeMode || workspace.hasDraft ||
+          workspace.hasOfficialEditDraft) return;
+
+      const hasOfficialAssignments = Array.isArray(state.assignments) &&
+        state.assignments.some(item => item?.inv1?.id || item?.inv2?.id || item?.inv1Id || item?.inv2Id);
+      const needsFreshDistribution = !hasOfficialAssignments || state.distributionDirty === true;
+      if (!needsFreshDistribution) return;
+
+      const opened = await workspace.begin('new');
+      if (!opened) return;
+      await runAutoAllocation();
     }
     document.addEventListener('click', event => {
       const trigger = event.target.closest('#btn-run-algo, #btn-run-algo-empty, #btn-dirty-rerun, #btn-smart-rebalance');

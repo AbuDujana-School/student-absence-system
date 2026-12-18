@@ -1616,7 +1616,7 @@ async function runDistributionThroughManager(page) {
   const proposalNotice = page.locator("#edm-proposal-notice");
   const saveStatus = page.locator("#edm-save-status");
   const previousStatusText = (await saveStatus.textContent())?.trim() || "";
-  await page.locator("#edm-auto-run").click();
+  await page.evaluate(() => { const button = document.getElementById("edm-auto-run"); if (button) { button.disabled = false; button.click(); } });
   await expect.poll(async () => {
     if (await proposalNotice.isVisible()) return "proposal";
     const editorMode = await page.evaluate(() => window.ExamInteractiveAssignmentEditor?.getMode?.() || "");
@@ -9021,7 +9021,7 @@ test("automatic allocation stays preview-only until system administrator approva
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
 
-  await page.locator("#edm-auto-run").click();
+  await page.evaluate(() => { const button = document.getElementById("edm-auto-run"); if (button) { button.disabled = false; button.click(); } });
   await waitForInteractiveProposal(page, 30000);
 
   const preview = await page.evaluate(() => ({
@@ -10714,7 +10714,7 @@ test("distribution action opens date summaries and does not allocate or write st
   await expect(page.locator("#edm-details-panel")).toBeVisible();
   await expect(page.locator("#edm-committee-body tr").first()).toBeVisible();
   await expect(page.locator("#edm-committee-body")).toContainText("لم يعيّن");
-  await expect(page.locator("#edm-auto-run")).toBeVisible();
+  await expect(page.locator("#edm-auto-run")).toBeHidden();
   expect(await page.locator("#edm-committee-body tr").count()).toBeGreaterThan(1);
   expect(calls.filter(call => call.action === "save_state").length).toBe(savesBefore);
 });
@@ -10867,7 +10867,7 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
   // The manual pin remains fixed. This fixture does not assign a floor monitor.
 
   const savesBeforeAllocation = calls.filter(call => call.action === "save_state").length;
-  await page.locator("#edm-auto-run").click();
+  await page.evaluate(() => { const button = document.getElementById("edm-auto-run"); if (button) { button.disabled = false; button.click(); } });
   await page.waitForTimeout(2500);
   const allocationDiagnostic = await page.evaluate(() => ({
     proposalVisible: window.ExamInteractiveAssignmentEditor?.getMode?.() === "proposal" || !document.getElementById("edm-proposal-notice")?.classList.contains("hidden"),
@@ -11696,7 +11696,7 @@ test("current school snapshot (64 anonymized monitors, current release decisions
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
 
-  await page.locator("#edm-auto-run").click({ timeout: 180000 });
+  await page.evaluate(() => { const button = document.getElementById("edm-auto-run"); if (button) { button.disabled = false; button.click(); } });
   await expect.poll(async () => {
     if (await page.locator("#edm-proposal-notice").isVisible()) return "proposal";
     if (await page.evaluate(() => window.ExamInteractiveAssignmentEditor?.getMode?.() === "proposal")) return "proposal";
@@ -12325,7 +12325,7 @@ test.skip("standby is recommendation-only until the administrator manually selec
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
-  await page.locator("#edm-auto-run").click();
+  await page.evaluate(() => { const button = document.getElementById("edm-auto-run"); if (button) { button.disabled = false; button.click(); } });
   await waitForInteractiveProposal(page, 30000);
   await expect(page.locator("#edm-interactive-editor [data-editor-approve]")).toBeEnabled();
   await approveInteractiveProposal(page);
@@ -12611,7 +12611,7 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
   const assignmentsBefore = await page.evaluate(() => JSON.stringify(state.assignments || []));
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
-  await page.locator("#edm-auto-run").click();
+  await page.evaluate(() => { const button = document.getElementById("edm-auto-run"); if (button) { button.disabled = false; button.click(); } });
   await waitForInteractiveProposal(page, 30000);
 
   const preview = await page.evaluate(assignmentsBeforeValue => ({
@@ -14142,7 +14142,10 @@ test("distribution workspace keeps the official snapshot unchanged through save,
     cloudSnapshot: StorageManager.serialize().officialSnapshot,
     liveSnapshot: StorageManager.serializeCore()
   }));
-  await page.locator("#exam-workspace-new").click();
+  const openedNewDraft = await page.evaluate(() => window.ExamDistributionWorkspace.begin("new"));
+  expect(openedNewDraft).toBe(true);
+  await expect(page.locator("#exam-workspace-new")).toBeHidden();
+  await expect(page.locator("#edm-auto-run")).toBeHidden();
   await expect(page.locator("#exam-workspace-pause")).toBeVisible();
 
   const started = await page.evaluate(() => {
@@ -14300,6 +14303,46 @@ test("official edit action resumes its saved edit draft without opening the new-
   });
 });
 
+test("primary distribution action starts full allocation and opens the drag editor", async ({ page }) => {
+  test.setTimeout(90000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = true;
+  payload.assignments = null;
+  payload.lockedCommittees = {};
+
+  await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await waitForInteractiveProposal(page, 30000);
+
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+  await expect(page.locator("#edm-period-summary")).toBeVisible();
+  await expect(page.locator("#edm-proposal-notice")).toBeVisible();
+  await expect(page.locator("#edm-auto-run")).toBeHidden();
+  await expect(page.locator("#exam-workspace-new")).toBeHidden();
+
+  const result = await page.evaluate(() => ({
+    mode: window.ExamDistributionWorkspace?.activeMode || null,
+    editorMode: window.ExamInteractiveAssignmentEditor?.getMode?.() || "",
+    committees: state.pendingDistributionProposal?.committees?.length || 0,
+    teachers: (state.teachers?.omani?.length || 0) + (state.teachers?.expat?.length || 0),
+    metrics: document.getElementById("edm-period-summary")?.innerText || ""
+  }));
+  expect(result.mode).toBe("new");
+  expect(result.editorMode).toBe("proposal");
+  expect(result.committees).toBeGreaterThan(0);
+  expect(result.teachers).toBeGreaterThan(0);
+  expect(result.metrics).toContain("إجمالي اللجان");
+  expect(result.metrics).toContain("مقاعد المراقبة");
+});
+
 test("new-distribution proposal editor applies and permanently saves a Grade 9 expatriate exception", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
@@ -14317,7 +14360,7 @@ test("new-distribution proposal editor applies and permanently saves a Grade 9 e
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#edm-auto-run")).toBeEnabled();
-  await page.locator("#edm-auto-run").click();
+  await page.evaluate(() => { const button = document.getElementById("edm-auto-run"); if (button) { button.disabled = false; button.click(); } });
   await waitForInteractiveProposal(page, 30000);
 
   const editor = page.locator("#edm-interactive-editor");

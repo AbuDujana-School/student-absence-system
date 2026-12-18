@@ -1176,7 +1176,7 @@
         </div>
         <div class="edm-header-actions">
           <span id="edm-save-status" data-tone="neutral" role="status" aria-live="polite">بيانات الكنترول الحالية</span>
-          <button id="edm-auto-run" type="button">احتساب توزيع مقترح</button>
+          <button id="edm-auto-run" class="hidden" type="button" aria-hidden="true" tabindex="-1">احتساب توزيع مقترح</button>
           <button id="edm-close" type="button" aria-label="إغلاق إدارة التوزيع">إغلاق</button>
         </div>
       </header>
@@ -1184,7 +1184,7 @@
         <p id="exam-workspace-status" class="sr-only" role="status" aria-live="polite">التشكيلة الرسمية معروضة للقراءة والطباعة.</p>
         <span id="edm-workspace-version" class="sr-only">الطباعة تقرأ النسخة الرسمية فقط</span>
         <div class="edm-workspace-action-list">
-          <button id="exam-workspace-new" class="edm-workspace-action edm-action-primary" type="button">توزيع جديد</button>
+          <button id="exam-workspace-new" class="edm-workspace-action edm-action-primary hidden" type="button" aria-hidden="true" tabindex="-1">توزيع جديد</button>
           <button id="exam-workspace-edit" class="edm-workspace-action edm-action-official" type="button">تعديل التشكيلة الحالية</button>
           <button id="exam-workspace-resume" class="edm-workspace-action edm-action-draft hidden" type="button">تعديل المسودة</button>
           <button id="exam-workspace-pause" class="edm-workspace-action edm-action-neutral hidden" type="button">حفظ المسودة والعودة للتشكيلة الرسمية</button>
@@ -2212,7 +2212,7 @@
         button.disabled = !canOpenManager;
         button.setAttribute('aria-disabled', String(!canOpenManager));
         button.title = canOpenManager
-          ? 'فتح إدارة التوزيع ومراجعة التشكيلة الرسمية أو المسودة.'
+          ? 'احتساب توزيع المراقبة الجديد عند الحاجة، أو فتح التشكيلة الرسمية للمراجعة.'
           : mode
             ? 'نافذة التوزيع مفتوحة في وضع تحرير؛ استخدم أدواتها لحفظ المسودة أو اعتمادها.'
             : 'يتطلب فتح إدارة التوزيع صلاحية مدير النظام العام واكتمال المزامنة.';
