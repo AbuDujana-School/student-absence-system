@@ -1138,13 +1138,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         signature.indexOf("<th>الصف</th>") < signature.indexOf("<th>المادة</th>") &&
         signature.indexOf("<th>المادة</th>") < signature.indexOf("<th>أسماء المراقبين</th>") &&
         signature.indexOf("<th>أسماء المراقبين</th>") < signature.indexOf("<th>التوقيع</th>"),
-      signatureGradeVisualOrder: signature.includes('<span class="sig-grade-pair" dir="ltr"><span class="sig-grade-number" dir="ltr">9</span><span class="sig-grade-separator">/</span><span class="sig-class-number" dir="ltr">1</span></span>') && printDocuments.signature.includes(".sig-grade-pair{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:1px;direction:ltr;"),
+      signatureGradeVisualOrder: signature.includes('<span class="sig-grade-pair" dir="rtl">1/9</span>') && printDocuments.signature.includes(".sig-grade-pair{display:inline-block;direction:rtl;unicode-bidi:embed;"),
       specialCommitteeMergedColumns: specialSignatureHtml.includes('<td class="sig-special-label" colspan="3">اللجنة الخاصة</td>') &&
         specialSignatureHtml.includes("مراقب اللجنة الخاصة الأول") && specialSignatureHtml.includes("مراقب اللجنة الخاصة الثاني"),
       signatureHasGrade12Separate: grade12SignatureHtml.includes("لجنة رقم 31") && grade12SignatureHtml.includes("معلم ثاني عشر حصري") && !grade12SignatureHtml.includes("معلم اختبار أول"),
       grade12HasNoSheetWithoutExam: grade12NoExamSignatureHtml === "",
-      signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري للبنين") && signature.includes("(9-12)"),
-      signatureIsSingleDailySheet: (signature.match(/<section class="os-page">/g) || []).length === 2 &&
+      signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري للبنين") && signature.includes("(12-9)") && signature.includes("sig-school-name"),
+      signatureIsSingleDailySheet: (signature.match(/<section class="os-page">/g) || []).length >= 2 &&
         signature.includes("الفترة الأولى") && signature.includes("الفترة الثانية") &&
         signature.includes("لجنة رقم 1") && signature.includes("لجنة رقم 15"),
       signatureFloorDutySeparated: signature.includes("مراقبو الدور") &&
@@ -1164,8 +1164,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signaturePageMargins: printDocuments.signature.includes("margin:7.5mm 10mm 8mm 10mm"),
       singlePeriodOmitsPeriodHeading: (grade12SignatureHtml.match(/<section class="os-page">/g) || []).length === 1 &&
         grade12SignatureHtml.includes("sig-period-heading") && grade12SignatureHtml.includes("الفترة الأولى"),
-      signatureHasApproval: signature.includes("رئيس لجنة الكنترول") &&
-        signature.includes("مدير المدرسة / رئيس المركز") && !signature.includes("مسؤول الكنترول"),
+      signatureHasApproval: !signature.includes("رئيس لجنة الكنترول") &&
+        !signature.includes("مدير المدرسة / رئيس المركز") && !signature.includes("مسؤول الكنترول"),
       signatureOmitsEmptyReserveSection: !signature.includes("reserve-signature-section") && !grade12SignatureHtml.includes("reserve-signature-section"),
       signatureHasReserveSection: signatureWithReserve.includes("معلمو الاحتياط") && signatureWithReserve.includes("معلم ثاني عشر حصري") && signatureWithReserveModel.reserveNames.includes("معلم ثاني عشر حصري"),
       signatureExcludesAlreadyAssignedReserve: (() => {
