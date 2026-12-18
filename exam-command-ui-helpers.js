@@ -72,6 +72,14 @@ function computeTeacherMonitoringCounts(teachers, assignments, committees, speci
   const assignmentByUid = new Map(
     (Array.isArray(assignments) ? assignments : []).map(item => [String(item?.uid || ''), item])
   );
+  const seatTeacherId = (record, slot) => {
+    const person = record?.[slot] || record?.[slot + 'Manual'] || null;
+    const value = String(record?.[slot + 'Id'] || person?.id || '').trim();
+    // External name-only monitors are valid committee entries, but are not
+    // teachers from the school directory and must not inflate its headcount.
+    return person?.externalManual === true || person?.external === true ||
+      value.startsWith('external:') ? '' : value;
+  };
 
   const addDuty = (rawIds, rawStages, isSpecial) => {
     const ids = [...new Set((Array.isArray(rawIds) ? rawIds : [rawIds])
@@ -101,8 +109,8 @@ function computeTeacherMonitoringCounts(teachers, assignments, committees, speci
     );
     const requiredSeats = configuredSeats === 1 || configuredSeats === 2
       ? configuredSeats : (stage === 'grade9' ? 1 : 2);
-    const ids = [saved?.inv1Id || saved?.inv1?.id];
-    if (requiredSeats === 2) ids.push(saved?.inv2Id || saved?.inv2?.id);
+    const ids = [seatTeacherId(saved, 'inv1')];
+    if (requiredSeats === 2) ids.push(seatTeacherId(saved, 'inv2'));
     addDuty(ids, stages, false);
   });
 
@@ -111,8 +119,8 @@ function computeTeacherMonitoringCounts(teachers, assignments, committees, speci
       ? record.stageIds : [record?.stageId || record?.grade || ''];
     const configuredSeats = Number(record?.requiredMonitorCount ?? record?.monitorCount ?? 1);
     const requiredSeats = configuredSeats === 2 ? 2 : 1;
-    const ids = [record?.inv1Id || record?.inv1?.id];
-    if (requiredSeats === 2) ids.push(record?.inv2Id || record?.inv2?.id);
+    const ids = [seatTeacherId(record, 'inv1')];
+    if (requiredSeats === 2) ids.push(seatTeacherId(record, 'inv2'));
     addDuty(ids, stages, true);
   });
 
