@@ -562,7 +562,7 @@
         duty.seenUids.add(committee.uid);
         var periodRecord = Object.assign({},committee,{periodId:val(committee.periodId || saved.periodId || saved.periodNumber || saved.period)});
         var period = periodNumber(Object.assign({},periodRecord,{periodId:getExamPeriodId(periodRecord)}));
-        var hasTwoPeriods = doublePeriodStageDates.has(committee.date+'|'+committee.stageId);
+        var hasTwoPeriods = committee.stageId === 'grade11' && doublePeriodStageDates.has(committee.date+'|'+committee.stageId);
         var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x';
         if (committee.stageId === 'grade9') duty.grade9 = true;
         if (committee.stageId === 'grade10') duty.grade10 = true;
@@ -606,7 +606,7 @@
           }).filter(function (number) { return number === 1 || number === 2; })));
           if (!marks.length) marks = [0];
           marks.forEach(function (number) {
-            var hasTwoPeriods = doublePeriodStageDates.has(dateKey(record.date)+'|'+stage);
+            var hasTwoPeriods = stage === 'grade11' && doublePeriodStageDates.has(dateKey(record.date)+'|'+stage);
             var mark = hasTwoPeriods && (number === 1 || number === 2) ? 'x'+number : 'x';
             if (stage === 'grade9') duty.grade9 = true;
             if (stage === 'grade10') duty.grade10 = true;
