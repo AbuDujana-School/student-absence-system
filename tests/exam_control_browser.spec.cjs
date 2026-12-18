@@ -962,7 +962,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappInfersFirstFromClock: whatsappInferredPeriodsMessage.includes("*مراقبو الفترة الأولى*") && whatsappInferredPeriodsMessage.includes("*(يبدأ الاختبار الساعة 8:00)*"),
       whatsappInfersSecondFrom1030: whatsappInferredPeriodsMessage.includes("*مراقبو الفترة الثانية*") && whatsappInferredPeriodsMessage.includes("*(يبدأ الاختبار الساعة 10:30)*"),
       whatsappIncludesFloorMonitorAtEnd: whatsappMessage.indexOf("معلم مراقب دور فعلي") > whatsappMessage.indexOf("معلم اختبار ثانٍ"),
-      whatsappNamesAreUnnumbered: !/^\\s*\\d+[.)]/m.test(whatsappMessage),
+      whatsappNamesAreNumbered: /^1\\. /.test(whatsappMessage.split("مراقبو الفترة الأولى")[1] || ""),
+      whatsappUsesReferenceHeader: whatsappMessage.includes("*📋 كشف مراقبي الاختبارات ليوم غد*") &&
+        whatsappMessage.includes("> 📅 *اليوم:*") && whatsappMessage.includes("> 🗓 *التاريخ:*") &&
+        whatsappMessage.includes("*والله ولي التوفيق*"),
       subjects: timetableModel.map(row => row.subject),
       uniformMathSubjects,
       groupedElectivesArePrecise,
@@ -1149,7 +1152,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.whatsappInfersFirstFromClock).toBe(true);
   expect(result.whatsappInfersSecondFrom1030).toBe(true);
   expect(result.whatsappIncludesFloorMonitorAtEnd).toBe(true);
-  expect(result.whatsappNamesAreUnnumbered).toBe(true);
+  expect(result.whatsappNamesAreNumbered).toBe(true);
+  expect(result.whatsappUsesReferenceHeader).toBe(true);
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
   expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
