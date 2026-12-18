@@ -656,7 +656,19 @@ Deno.test("delegated managers can save only drafts based on an unchanged current
   current.gradingReleaseDecisions = {};
   const draft = structuredClone(current);
   draft.teachers = { omani: [{ id: "draft-teacher", name: "مسودة" }], expat: [] };
-  const envelope = {
+  type TestEnvelope = {
+    schemaVersion: number;
+    officialSnapshot: ExamPayloadFixture & Record<string, unknown>;
+    workspace: null | {
+      mode: string;
+      createdAt: string;
+      updatedAt: string;
+      baseRevision: number;
+      baseDistributionVersion: number;
+      payload: ExamPayloadFixture & Record<string, unknown>;
+    };
+  };
+  const envelope: TestEnvelope = {
     schemaVersion: 8,
     officialSnapshot: structuredClone(current),
     workspace: {
@@ -683,17 +695,17 @@ Deno.test("delegated managers can save only drafts based on an unchanged current
     "A delegated manager must never clear the workspace to promote a new official snapshot.");
 
   const staleRevision = structuredClone(envelope);
-  staleRevision.workspace.baseRevision = 11;
+  staleRevision.workspace!.baseRevision = 11;
   assert(!isDelegatedExamWorkspaceSaveAllowed(current, staleRevision, 12, 12),
     "A draft with an obsolete base revision must be rejected.");
 
   const staleDistribution = structuredClone(envelope);
-  staleDistribution.workspace.baseDistributionVersion = 3;
+  staleDistribution.workspace!.baseDistributionVersion = 3;
   assert(!isDelegatedExamWorkspaceSaveAllowed(current, staleDistribution, 12, 12),
     "A draft based on an obsolete official distribution version must be rejected.");
 
   const alteredRelease = structuredClone(envelope);
-  alteredRelease.workspace.payload.gradingReleaseDecisions = {
+  alteredRelease.workspace!.payload.gradingReleaseDecisions = {
     "grade9|الرياضيات": { status: "release", date: "2026/12/22" },
   };
   assert(!isDelegatedExamWorkspaceSaveAllowed(current, alteredRelease, 12, 12),
