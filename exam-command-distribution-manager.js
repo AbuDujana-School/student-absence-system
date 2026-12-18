@@ -1561,7 +1561,7 @@
     panel.innerHTML =
       '<div class="edm-proposal-heading"><strong>مقترح توزيع — لم يُحفظ بعد</strong>' +
       '<span>' + esc(proposal.createdAt || '') + '</span></div>' +
-      '<p>اللجان: ' + proposal.committees.length +
+      '<p id="edm-proposal-summary">اللجان: ' + proposal.committees.length +
       ' • عدالة الساعات: ' + Number(metrics.hoursPct || 0) + '%' +
       ' • عدالة الأيام: ' + Number(metrics.daysPct || 0) + '%' +
       ' • عدالة الفترات: ' + Number(metrics.afternoonPct || 0) + '%' +
@@ -1597,6 +1597,19 @@
     }
     if (discard) discard.disabled = saving;
     if (run) run.disabled = true;
+  }
+
+  function refreshProposalMetricsOnly() {
+    const proposal=activeProposal();
+    const panel=byId('edm-proposal-notice');
+    const summary=panel?.querySelector('#edm-proposal-summary');
+    if(!proposal||!summary)return;
+    const metrics=proposal.metrics||{};
+    summary.textContent='اللجان: '+proposal.committees.length+
+      ' • عدالة الساعات: '+Number(metrics.hoursPct||0)+'%'+
+      ' • عدالة الأيام: '+Number(metrics.daysPct||0)+'%'+
+      ' • عدالة الفترات: '+Number(metrics.afternoonPct||0)+'%'+
+      ' • السلامة: '+Number(metrics.safetyPct||0)+'%';
   }
 
   function renderManager() {
@@ -2553,6 +2566,7 @@
 
   window.openExamDistributionManager = openManager;
   window.refreshExamDistributionManager = renderManager;
+  window.refreshExamDistributionProposalSummary = refreshProposalMetricsOnly;
   window.refreshExamGradingReleaseControls = renderGradingReleaseControls;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindEvents, { once: true });
   else bindEvents();
