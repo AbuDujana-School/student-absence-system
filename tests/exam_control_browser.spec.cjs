@@ -13785,3 +13785,76 @@ test("interactive editor displays correction dates that have no active exam comm
 
   expect(correctionTag).toContain("30");
 });
+
+
+test("interactive editor excludes one-day monitors only from the day-equity comparison", async ({ page }) => {
+  const dates = [
+    "2026/12/20", "2026/12/21", "2026/12/22",
+    "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/28"
+  ];
+  const teachers = [
+    { id: "day-equity-teacher-1", name: "معلم ثلاثة أيام 1", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+    { id: "day-equity-teacher-2", name: "معلم ثلاثة أيام 2", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+    { id: "day-equity-teacher-3", name: "معلم يوم واحد", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+  ];
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 7,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: dates.map((date, index) => ({
+      id: "day-equity-exam-" + (index + 1),
+      stageId: "grade9",
+      grade: "تاسع",
+      day: "يوم اختبار",
+      date,
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "اختبار عام",
+      subjKeys: ["اختبار عام"]
+    })),
+    teachers: { omani: teachers, expat: [] },
+    assignments: dates.map((date, index) => ({
+      uid: "day-equity-exam-" + (index + 1) + "_c1",
+      inv1Id: index < 3 ? teachers[0].id : index < 6 ? teachers[1].id : teachers[2].id,
+      inv2Id: null
+    })),
+    lockedCommittees: {},
+    monitorCountByStageDate: Object.fromEntries(dates.map(date => ["grade9|" + date, 1])),
+    monitorNationalityByStageDate: {},
+    floorMonitorAssignments: [],
+    gradingReleaseDecisions: {},
+    distributionDirty: false,
+    distributionVersion: 12,
+    lastDistributedAt: "2026-12-10T06:00:00.000Z"
+  };
+
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+
+  const result = await editor.evaluate(root => {
+    const dayKpi = [...root.querySelectorAll(".edm-ie-kpis > div")]
+      .find(item => item.textContent.includes("عدالة الأيام"));
+    const oneDaySeat = [...root.querySelectorAll(".edm-ie-seat.occupied")]
+      .find(item => item.textContent.includes("معلم يوم واحد"));
+    return {
+      dayKpi: dayKpi?.textContent || "",
+      oneDayMonitorStillVisible: !!oneDaySeat,
+      oneDayDetails: oneDaySeat?.textContent || ""
+    };
+  });
+
+  expect(result.dayKpi).toContain("100%");
+  expect(result.dayKpi).toContain("قورِن 2");
+  expect(result.dayKpi).toContain("استُبعد 1");
+  expect(result.oneDayMonitorStillVisible).toBe(true);
+  expect(result.oneDayDetails).toContain("26");
+});
