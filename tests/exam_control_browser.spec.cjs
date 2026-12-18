@@ -3457,6 +3457,54 @@ function buildAllocationPolicyPayload() {
   };
 }
 
+test("full render shares one active committee projection across dashboard, teachers and header", async ({ page }) => {
+  const payload = buildPrintCenterPayload();
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expectExamBootComplete(page, 20000);
+
+  const projection = await page.evaluate(() => {
+    const originalDashboard = window.renderDashboard;
+    const originalTeachers = window.renderTeachers;
+    const originalHeader = window.renderHeaderStats;
+    const seen = { dashboard: null, teachers: null, header: null };
+    window.renderDashboard = function (committees) {
+      seen.dashboard = committees;
+      return originalDashboard.call(window, committees);
+    };
+    window.renderTeachers = function (committees) {
+      seen.teachers = committees;
+      return originalTeachers.call(window, committees);
+    };
+    window.renderHeaderStats = function (committees) {
+      seen.header = committees;
+      return originalHeader.call(window, committees);
+    };
+    try {
+      window.renderAll();
+    } finally {
+      window.renderDashboard = originalDashboard;
+      window.renderTeachers = originalTeachers;
+      window.renderHeaderStats = originalHeader;
+    }
+    return {
+      dashboardReceivedProjection: Array.isArray(seen.dashboard),
+      teachersReceivedProjection: Array.isArray(seen.teachers),
+      headerReceivedProjection: Array.isArray(seen.header),
+      sameDashboardAndTeachers: seen.dashboard === seen.teachers,
+      sameTeachersAndHeader: seen.teachers === seen.header,
+      committeeCount: seen.dashboard?.length || 0
+    };
+  });
+
+  expect(projection.dashboardReceivedProjection).toBe(true);
+  expect(projection.teachersReceivedProjection).toBe(true);
+  expect(projection.headerReceivedProjection).toBe(true);
+  expect(projection.sameDashboardAndTeachers).toBe(true);
+  expect(projection.sameTeachersAndHeader).toBe(true);
+  expect(projection.committeeCount).toBeGreaterThan(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("large official snapshot enters edit mode without a second full hydration", async ({ page }) => {
   await openExam(page, {
     role: "admin",
