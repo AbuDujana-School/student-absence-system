@@ -134,8 +134,10 @@ assert.match(allocation, /blockedByStrictSharedGroup:/,
 assert.ok(allocation.includes('teacherPatterns') &&
   allocation.includes('capacityByDatePeriod') &&
   allocation.includes('pinnedAssignments') &&
-  allocation.includes('eligibleFreeSeatsByTeacher'),
-  'Strict shared-group failures must report each core member pattern, pinned seats and actual eligible capacity');
+  allocation.includes('eligibleFreeSeatsByTeacher') &&
+  allocation.includes('const relevantDates = new Set(teacherPatterns.flatMap') &&
+  allocation.includes('.filter(committee => relevantDates.has(String(committee.date || \'\')))'),
+  'Strict shared-group failures must report each core member pattern, pinned seats, actual eligible capacity and alternative periods on affected dates');
 assert.match(html, /diagnostics\?\.sharedGroupAlignmentViolations/);
 assert.match(html, /failedStrategies: failures/);
 assert.ok(css.includes('.edm-shared-teacher-list') && css.includes('@media(max-width:680px)'),
