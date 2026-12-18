@@ -7,6 +7,7 @@
   // Reuse the schedule-derived floor-duty index throughout one editor render.
   // Rebuilding it for every teacher/date badge made a single render quadratic.
   let renderFloorDutyChecker = null;
+  let activeRenderContext = null;
   let derivedStateDirty = false;
 
   const byId = id => document.getElementById(id);
@@ -113,29 +114,85 @@
     return map;
   }
   function corrections(teacher,rows) {
-    // Show every saved release date, including dates with no active exam committee.
-    // Correction is a teacher commitment, not a property of the current committee list.
-    const releaseMap=getReleaseMap();
-    const dates=[...new Set(Object.keys(releaseMap||{}).map(dateKey).filter(Boolean))].sort();
-    return dates.filter(date=>ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMap));
+    // Reuse a teacher's correction dates across all of their rendered seats/cards.
+    const id=String(teacher?.id||'');
+    if(activeRenderContext?.rows===rows&&id&&activeRenderContext.correctionsByTeacher.has(id))
+      return activeRenderContext.correctionsByTeacher.get(id);
+    const releaseMap=activeRenderContext?.rows===rows?activeRenderContext.releaseMap:getReleaseMap();
+    const dates=activeRenderContext?.rows===rows
+      ? activeRenderContext.releaseDates
+      : [...new Set(Object.keys(releaseMap||{}).map(dateKey).filter(Boolean))].sort();
+    const result=dates.filter(date=>ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMap));
+    if(activeRenderContext?.rows===rows&&id)activeRenderContext.correctionsByTeacher.set(id,result);
+    return result;
   }
   function floorDates(teacher,rows) {
-    // Use a real active session from each date so numeric floor-duty period
-    // tokens can be checked against the current timetable. Once active, the
-    // duty remains a whole-day commitment regardless of that session's period.
-    const activeDates=[...new Set(rows.map(row=>dateKey(row.date)).filter(Boolean))];
-    return activeDates.filter(date=>rows.some(row=>
-      dateKey(row.date)===date&&floorDuty(teacher,row)
-    ));
+    // Floor-monitor duties block a whole day. One representative live session
+    // per date is enough; the shared indexed checker makes this O(days), not
+    // repeated scans of every committee for every teacher card.
+    const id=String(teacher?.id||'');
+    if(activeRenderContext?.rows===rows&&id&&activeRenderContext.floorDatesByTeacher.has(id))
+      return activeRenderContext.floorDatesByTeacher.get(id);
+    const dates=activeRenderContext?.rows===rows
+      ? activeRenderContext.dateEntries
+      : [...new Set(rows.map(row=>dateKey(row.date)).filter(Boolean))].map(date=>[date,rows.find(row=>dateKey(row.date)===date)]);
+    const result=dates.filter(([,sample])=>sample&&floorDuty(teacher,sample)).map(([date])=>dayNo(date));
+    if(activeRenderContext?.rows===rows&&id)activeRenderContext.floorDatesByTeacher.set(id,result);
+    return result;
   }
   function specialDuties(teacher) {
     const id=String(teacher?.id||'');
     if(!id)return [];
+    if(activeRenderContext?.specialDutiesByTeacher.has(id))return activeRenderContext.specialDutiesByTeacher.get(id);
     const records=window.ExamSpecialCommittee?.getActiveRecords?.()||[];
     return records.filter(item=>
       String(item.inv1Id||item.inv1?.id||'')===id ||
       String(item.inv2Id||item.inv2?.id||'')===id
     );
+  }
+  function buildRenderContext(rows) {
+    const context={
+      rows,roster:roster(),rowsByDate:new Map(),dateEntries:[],
+      assignedByTeacherDate:new Map(),assignedAnywhere:new Set(),
+      paidTeachers:new Set(),overrideTeachers:new Set(),
+      correctionsByTeacher:new Map(),floorDatesByTeacher:new Map(),
+      specialDutiesByTeacher:new Map(),specialOverlapByTeacherDate:new Map(),
+      metaByTeacher:new Map(),statusByTeacherDate:new Map(),
+      releaseMap:getReleaseMap(),releaseDates:[],
+      specialRecords:window.ExamSpecialCommittee?.getActiveRecords?.()||[]
+    };
+    context.releaseDates=[...new Set(Object.keys(context.releaseMap||{}).map(dateKey).filter(Boolean))].sort();
+    rows.forEach(row=>{
+      const date=dateKey(row.date);
+      if(date){if(!context.rowsByDate.has(date))context.rowsByDate.set(date,[]);context.rowsByDate.get(date).push(row);}
+      ['inv1','inv2'].forEach(slot=>{
+        const id=String(row[slot]?.id||'');if(!id)return;
+        context.assignedAnywhere.add(id);
+        const key=id+'|'+date;
+        if(!context.assignedByTeacherDate.has(key))context.assignedByTeacherDate.set(key,[]);
+        context.assignedByTeacherDate.get(key).push(row);
+        if(paid(row))context.paidTeachers.add(id);
+        if(row.dashboardManualOverride?.nationalityOverride)context.overrideTeachers.add(id);
+      });
+    });
+    context.dateEntries=[...context.rowsByDate.entries()];
+    context.specialRecords.forEach(item=>['inv1Id','inv2Id'].forEach((field,index)=>{
+      const id=String(item[field]||item[index===0?'inv1':'inv2']?.id||'');if(!id)return;
+      if(!context.specialDutiesByTeacher.has(id))context.specialDutiesByTeacher.set(id,[]);
+      context.specialDutiesByTeacher.get(id).push(item);
+    }));
+    return context;
+  }
+  function hasSpecialDutyOverlapOnDate(teacher,date,rows) {
+    const id=String(teacher?.id||''),day=dateKey(date),context=activeRenderContext;
+    if(context?.rows===rows&&id){
+      const key=id+'|'+day;
+      if(context.specialOverlapByTeacherDate.has(key))return context.specialOverlapByTeacherDate.get(key);
+      const result=(context.rowsByDate.get(day)||[]).some(row=>specialDuty(teacher,row));
+      context.specialOverlapByTeacherDate.set(key,result);
+      return result;
+    }
+    return rows.some(row=>dateKey(row.date)===day&&specialDuty(teacher,row));
   }
   function floorDuty(teacher,committee) {
     // During rendering, all teacher cards share one prebuilt O(1) checker.
@@ -147,10 +204,14 @@
     return !!window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(String(teacher?.id||''),dateKey(committee?.date),committee);
   }
   function assignmentsOnDate(rows,id,date,ignored) {
+    if(activeRenderContext?.rows===rows&&(!ignored||ignored.size===0))
+      return activeRenderContext.assignedByTeacherDate.get(String(id)+'|'+date)||[];
     return rows.filter(row=>dateKey(row.date)===date&&!ignored.has(String(row.uid))&&
       [row.inv1?.id,row.inv2?.id].some(value=>String(value||'')===String(id)));
   }
   function paidElsewhere(rows,id,ignored) {
+    if(activeRenderContext?.rows===rows&&(!ignored||ignored.size===0))
+      return activeRenderContext.paidTeachers.has(String(id));
     return rows.some(row=>paid(row)&&!ignored.has(String(row.uid))&&
       [row.inv1?.id,row.inv2?.id].some(value=>String(value||'')===String(id)));
   }
@@ -243,6 +304,9 @@
   }
   function teacherMeta(teacher,stat,rows) {
     if(!teacher)return '';
+    const teacherId=String(teacher.id||'');
+    if(activeRenderContext?.rows===rows&&teacherId&&activeRenderContext.metaByTeacher.has(teacherId))
+      return activeRenderContext.metaByTeacher.get(teacherId);
     const core=[...(stat?.coreDays||[])],paidDays=[...(stat?.paidDays||[])],all=dayNumbers([...core,...paidDays]);
     const tags=[],correction=dayNumbers(corrections(teacher,rows)),floor=dayNumbers(floorDates(teacher,rows));
     const special=specialDuties(teacher);
@@ -253,11 +317,15 @@
     if(specialDayNumbers.length)tags.push('<span class="edm-ie-tag special">خ × '+special.length+' ('+specialDayNumbers.join('، ')+')'+
       (specialHours?' · '+fmtHours(specialHours)+' س':'')+'</span>');
     if(stat?.paidCount)tags.push('<span class="edm-ie-tag paid">م × '+stat.paidCount+' ('+dayNumbers(paidDays).join('، ')+')</span>');
-    if(rows.some(row=>row.dashboardManualOverride?.nationalityOverride&&[row.inv1?.id,row.inv2?.id].some(id=>String(id||'')===String(teacher.id))))
-      tags.push('<span class="edm-ie-tag override">استثناء التاسع</span>');
-    return '<div class="edm-ie-meta"><strong>'+fmtHours(stat?.coreHours)+' س</strong> أساسي'+
+    const hasOverride=activeRenderContext?.rows===rows
+      ? activeRenderContext.overrideTeachers.has(teacherId)
+      : rows.some(row=>row.dashboardManualOverride?.nationalityOverride&&[row.inv1?.id,row.inv2?.id].some(id=>String(id||'')===teacherId));
+    if(hasOverride)tags.push('<span class="edm-ie-tag override">استثناء التاسع</span>');
+    const markup='<div class="edm-ie-meta"><strong>'+fmtHours(stat?.coreHours)+' س</strong> أساسي'+
       (stat?.paidCount?' · <strong>'+fmtHours(stat.paidHours)+' س</strong> مدفوع':'')+
       ' · الأيام: '+(all.length?all.join('، '):'—')+(tags.length?'<div class="edm-ie-tags">'+tags.join('')+'</div>':'')+'</div>';
+    if(activeRenderContext?.rows===rows&&teacherId)activeRenderContext.metaByTeacher.set(teacherId,markup);
+    return markup;
   }
   function statusOnDay(teacher,date,rows) {
     // Match the target-specific validator: a separate, non-overlapping special
@@ -312,7 +380,8 @@
     if(!dates.length)return '<aside class="edm-ie-storage"><strong>المعلمون بلا تكليف والحفظ المؤقت</strong><p>لا توجد أيام اختبار.</p></aside>';
     if(!storageDay||!dates.includes(storageDay))storageDay=dates[0];
     const query=searchQuery.trim().toLocaleLowerCase('ar');
-    const availableForDay=roster().filter(teacher=>
+    const people=activeRenderContext?.rows===rows?activeRenderContext.roster:roster();
+    const availableForDay=people.filter(teacher=>
       !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length
     ).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
     const matches=item=>{
@@ -322,11 +391,13 @@
       if(query&&!(''+teacherName(item.teacher)+' '+String(item.teacher.subject||'')).toLocaleLowerCase('ar').includes(query))return false;
       return true;
     };
-    const held=roster().filter(teacher=>temporaryHoldIds.has(String(teacher.id)))
+    const held=people.filter(teacher=>temporaryHoldIds.has(String(teacher.id)))
       .map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)})).filter(matches);
     const unassigned=availableForDay.filter(item=>
       !temporaryHoldIds.has(String(item.teacher.id))&&
-      !rows.some(row=>['inv1','inv2'].some(slot=>String(row[slot]?.id||'')===String(item.teacher.id)))
+      !(activeRenderContext?.rows===rows
+        ? activeRenderContext.assignedAnywhere.has(String(item.teacher.id))
+        : rows.some(row=>['inv1','inv2'].some(slot=>String(row[slot]?.id||'')===String(item.teacher.id))))
     ).filter(matches);
     const renderPerson=(item,isHeld)=>{
       const teacher=item.teacher,stat=stats.get(String(teacher.id));
@@ -552,7 +623,9 @@
     try{
       const activeCommittees=getActiveCommittees();
       renderFloorDutyChecker=ConstraintValidator.createFloorMonitorConflictChecker(activeCommittees);
-      rowsCache=getRows(mode,activeCommittees);const stats=statsFor(rowsCache);
+      rowsCache=getRows(mode,activeCommittees);
+      activeRenderContext=buildRenderContext(rowsCache);
+      const stats=statsFor(rowsCache);
       const renderSummary=summary(rowsCache,stats);
       if(mode==='proposal'&&state.pendingDistributionProposal){
         state.pendingDistributionProposal.metrics=renderSummary.metrics;
@@ -580,7 +653,7 @@
         ' قاعدة السلامة: لا تكليفين للمعلم في التاريخ نفسه، ولا نقل في أيام التصحيح أو مراقبة الدور أو الاستثناءات أو تعارض التخصص.</div>'+
         '<div class="main"><div class="edm-ie-board-wrap">'+renderBoard(rowsCache,stats,mode)+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>';
       panel.classList.toggle('readonly',!editable);
-    }finally{renderBusy=false;renderFloorDutyChecker=previousFloorDutyChecker;}
+    }finally{renderBusy=false;renderFloorDutyChecker=previousFloorDutyChecker;activeRenderContext=null;}
   }
   function notify(message,type){if(typeof showToast==='function')showToast(message,type||'info');}
   function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],floorMonitorAssignments:JSON.parse(JSON.stringify(state.floorMonitorAssignments||[])),proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice(),holds:[...temporaryHoldIds]};}
@@ -724,17 +797,21 @@
     notify(releasableFloor?'سيُلغى تكليف مراقبة الدور لهذا اليوم داخل المسودة عند إسناد المعلم.':'تم تحديد '+teacherName(teacher)+' من التخزين؛ اختر المقعد الهدف.','info');
   }
   function dayStatus(teacher,date,rows) {
-    if(assignmentsOnDate(rows,teacher.id,date,new Set()).length)return {type:'busy',label:'مكلف بلجنة'};
-    if(ConstraintValidator.isGradingReleaseDay(teacher,date,getReleaseMap()))return {type:'busy',label:'ت — تصحيح'};
-    const sample=rows.find(row=>dateKey(row.date)===date);
-    if(sample&&floorDuty(teacher,sample))return {type:'busy',label:'مراقب دور'};
-    if(ConstraintValidator.isExcused(teacher,date))return {type:'busy',label:'استثناء/إعفاء'};
-    // A special-committee duty is not a full-day lock when sessions do not overlap.
-    // The target committee's exact time interval is checked by candidateIssue().
-    if(rows.some(row=>dateKey(row.date)===date&&specialDuty(teacher,row)))
-      return {type:'available-special',label:'لجنة خاصة — راعِ الفترة'};
-    if(paidElsewhere(rows,teacher.id,new Set()))return {type:'available-paid',label:'متاح 9–11 · لديه م مدفوع'};
-    return {type:'available',label:'متاح'};
+    const context=activeRenderContext,id=String(teacher?.id||''),day=dateKey(date),cacheKey=id+'|'+day;
+    if(context?.rows===rows&&context.statusByTeacherDate.has(cacheKey))return context.statusByTeacherDate.get(cacheKey);
+    let result;
+    if(assignmentsOnDate(rows,id,day,new Set()).length)result={type:'busy',label:'مكلف بلجنة'};
+    else if(ConstraintValidator.isGradingReleaseDay(teacher,day,context?.rows===rows?context.releaseMap:getReleaseMap()))result={type:'busy',label:'ت — تصحيح'};
+    else {
+      const sample=context?.rows===rows?context.rowsByDate.get(day)?.[0]:rows.find(row=>dateKey(row.date)===day);
+      if(sample&&floorDuty(teacher,sample))result={type:'busy',label:'مراقب دور'};
+      else if(ConstraintValidator.isExcused(teacher,day))result={type:'busy',label:'استثناء/إعفاء'};
+      else if(hasSpecialDutyOverlapOnDate(teacher,day,rows))result={type:'available-special',label:'لجنة خاصة — راعِ الفترة'};
+      else if(paidElsewhere(rows,id,new Set()))result={type:'available-paid',label:'متاح 9–11 · لديه م مدفوع'};
+      else result={type:'available',label:'متاح'};
+    }
+    if(context?.rows===rows)context.statusByTeacherDate.set(cacheKey,result);
+    return result;
   }
   function dropMove(data,uid,slot) {
     if(data?.kind==='storage')move({teacherId:data.teacherId,fromUid:null,fromSlot:null},uid,slot);
