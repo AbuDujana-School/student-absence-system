@@ -796,7 +796,8 @@
     var start = dateParts(model.dates[0]);
     var startYear = start ? (start.month >= 8 ? start.year : start.year - 1) : 2026;
     var academicYear = startYear + ' / ' + (startYear + 1);
-    var semesterLabel = termLabel() || 'الفصل الدراسي الأول • الدور الأول';
+    var semesterSource = termLabel() || 'الفصل الدراسي الأول • الدور الأول';
+    var semesterLabel = semesterSource.replace(/^الفصل الدراسي\s*/, '').trim() || 'الأول • الدور الأول';
     var periodRange = displayDate(model.dates[0]) +
       (model.dates.length > 1 ? ' — ' + displayDate(model.dates[model.dates.length - 1]) : '');
 
@@ -2102,7 +2103,7 @@
       '#'+ROOT_ID+' .om-page.om-reference-page,#'+ROOT_ID+' .om-page.om-reference-page *{font-family:"Noto Sans Arabic","Cairo","Segoe UI",Tahoma,Arial,sans-serif!important;}',
       '#'+ROOT_ID+' .om-reference-warning.no-print{margin:0 0 2mm;padding:1.5mm 2mm;border-right:1mm solid #DC2626;background:#FEF2F2!important;color:#7F1D1D!important;font-size:7.5pt;line-height:1.5;}',
       '#'+ROOT_ID+' .om-reference-warning.no-print ul{margin:1mm 0 0;padding-right:4mm;}',
-      '#'+ROOT_ID+' .om-page.om-reference-page{display:block!important;direction:rtl!important;width:287.95mm!important;height:auto!important;min-height:0!important;max-height:none!important;box-sizing:border-box!important;margin:0 auto!important;padding:0!important;overflow:visible!important;page-break-after:always;break-after:page;}',
+      '#'+ROOT_ID+' .om-page.om-reference-page{display:block!important;direction:rtl!important;width:287.95mm!important;height:auto!important;min-height:0!important;max-height:none!important;box-sizing:border-box!important;margin:0 auto!important;padding:0!important;overflow:hidden!important;page-break-after:always;break-after:page;}',
       '#'+ROOT_ID+' .om-page.om-reference-page:last-child{page-break-after:auto;break-after:auto;}',
       '#'+ROOT_ID+' .om-reference-header{display:table!important;width:100%!important;table-layout:fixed;border-bottom:1.5pt solid #1E3A5F;padding-bottom:2.2mm;margin-bottom:2.2mm;direction:rtl;}',
       '#'+ROOT_ID+' .om-reference-header>div{display:table-cell!important;vertical-align:middle;}',
@@ -2148,7 +2149,7 @@
       '#'+ROOT_ID+' .om-reference-table tbody td.om-floor-cell{font-size:7.4pt!important;line-height:1!important;}',
       '#'+ROOT_ID+' .om-reference-table tbody td.om-monitor-cell,#'+ROOT_ID+' .om-reference-table tbody td.om-floor-active{background:#FFF1F2!important;color:#DC2626!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-reference-table .om-floor-indicator{display:inline-block!important;font-size:7.4pt!important;line-height:1!important;color:#DC2626!important;font-weight:900;}',
-      '@media print{#'+ROOT_ID+' .no-print{display:none!important;}#'+ROOT_ID+' .om-page.om-reference-page{height:auto!important;min-height:0!important;max-height:none!important;width:287.95mm!important;margin:0!important;padding:0!important;overflow:visible!important;}}',
+      '@media print{#'+ROOT_ID+' .no-print{display:none!important;}#'+ROOT_ID+' .om-page.om-reference-page{height:auto!important;min-height:0!important;max-height:none!important;width:287.95mm!important;margin:0!important;padding:0!important;overflow:hidden!important;}}',
     ].join('');
   }
   function renderRoot(html,kind) {
@@ -2579,7 +2580,7 @@
   function officialDocumentTitle(kind) {
     return ({
       timetable: 'جداول الاختبارات لجميع اللجان',
-      matrix: 'كشف توزيع المراقبين والاحتياط',
+      matrix: 'الكشف العام للمراقبة واللجان',
       signature: 'كشف المراقبة اليومي',
       hours: 'كشف رصد ساعات المراقبة الفعلية للمعلمين',
       comprehensive: 'الكشف الشامل للجان والمراقبين (9–12)',
@@ -2642,7 +2643,7 @@
       dialog.style.cssText = 'position:fixed;inset:0;z-index:2147483647;border:0;border-radius:0;margin:0;padding:12px;max-width:none;max-height:none;width:100vw;height:100vh;height:100dvh;background:rgba(15,23,42,.98);color:#fff;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;overflow:hidden;overscroll-behavior:contain;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(8px + env(safe-area-inset-bottom));';
       var toolbar = document.createElement('div');
       toolbar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;flex:0 0 auto;color:#fff;font:700 14px Arial,sans-serif;';
-      toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'كشف توزيع المراقبين والاحتياط',signature:'كشف المراقبة اليومي',hours:'كشف رصد ساعات المراقبة الفعلية للمعلمين',comprehensive:'الكشف الشامل للجان والمراقبين (9–12)',summary:'ملخص جدول الاختبارات واللجان',release:'كشف تفريغ المواد للتصحيح'}[kind] || 'المستند')) +
+      toolbar.innerHTML = '<strong>معاينة — ' + esc(({timetable:'جداول الاختبارات لجميع اللجان',matrix:'الكشف العام للمراقبة واللجان',signature:'كشف المراقبة اليومي',hours:'كشف رصد ساعات المراقبة الفعلية للمعلمين',comprehensive:'الكشف الشامل للجان والمراقبين (9–12)',summary:'ملخص جدول الاختبارات واللجان',release:'كشف تفريغ المواد للتصحيح'}[kind] || 'المستند')) +
         ' | ' + esc(printDateRangeLabel(dates)) + '</strong><span style="display:flex;gap:8px;align-items:center"><span data-preview-status role="status" aria-live="polite" style="font-size:11px;color:#dbeafe">جارٍ تجهيز المعاينة…</span><button type="button" data-preview-print disabled style="border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;background:#fff;color:#111;font-weight:800;opacity:.55">طباعة / حفظ PDF</button><button type="button" data-preview-close style="border:1px solid #94a3b8;border-radius:8px;padding:8px 14px;background:#334155;color:#fff;font-weight:800">إغلاق المعاينة</button></span>';
       var frame = document.createElement('iframe');
       frame.title = 'معاينة المستند الرسمي قبل الطباعة';
