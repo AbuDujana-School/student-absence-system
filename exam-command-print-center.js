@@ -1028,8 +1028,9 @@
           var plan=byPeriod[key] || {}, selected=Array.isArray(plan.teachers)?plan.teachers:[];
           var periodId=key.slice(date.length+1);
           var assignedInPeriod=new Set();
-          scheduledOnDate.filter(function(record){return val(record.periodId)===periodId &&
-            (scope==='grade12'?record.stageId==='grade12':['grade9','grade10','grade11'].includes(record.stageId));})
+          // A reserve teacher cannot be printed as available if assigned to
+          // any committee in the same period, including the separate Grade 12 scope.
+          scheduledOnDate.filter(function(record){return val(record.periodId)===periodId;})
             .forEach(function(record){
               var saved=assignments.get(record.uid);
               ['inv1','inv2'].forEach(function(slot){
