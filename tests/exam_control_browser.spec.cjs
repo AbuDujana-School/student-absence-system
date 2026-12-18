@@ -3742,7 +3742,7 @@ test("legacy general reports are absent while separate Grade 12 print action and
   expect(await page.evaluate(() => typeof window.ExamGeneralReports)).toBe("undefined");
 });
 
-test.skip("Grade 12 paid-monitoring print mode renders a separate Grade 12-only sheet", async ({ page }) => {
+test("Grade 12 paid-monitoring print mode renders a separate Grade 12-only sheet", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
