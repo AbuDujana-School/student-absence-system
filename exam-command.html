@@ -2525,6 +2525,13 @@
       get activeMode() { return examDistributionWorkspace.activeMode; },
       get hasDraft() { return !!examDistributionWorkspace.workspace; },
       get draftMode() { return examDistributionWorkspace.workspace?.mode || null; },
+      // Read-only diagnostic: helps prove whether the loaded official snapshot
+      // is still the live state before a manager enters edit mode.
+      get officialStateIdentityMismatches() {
+        return examOfficialStateIdentityKeys.filter(key =>
+          !examOfficialStateIdentity || state[key] !== examOfficialStateIdentity[key]
+        );
+      },
       begin: beginExamDistributionWorkspace,
       resume: resumeExamDistributionWorkspace,
       pause: pauseExamDistributionWorkspace,
