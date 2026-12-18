@@ -1630,12 +1630,12 @@
   function openManager() {
     if (!root()) return;
     if (examCloudAccess?.canManage === true && !requireExamManagePermission()) return;
-    // Opening the official board is a read-only projection. Its derived
-    // release/fairness projections were already built during boot; repeating the
-    // two full release planners here can monopolize the UI thread on a large roster.
-    // Recompute only inside an active draft, where workspace state may have changed.
+    // Edit entry already reuses the hydrated official snapshot. Re-running the
+    // release/fairness planners here is redundant and can block the UI before the
+    // interactive editor appears. Keep the existing refresh for a new workspace;
+    // edit-mode derived state is prepared by workspace hydration and editor save.
     const activeMode = window.ExamDistributionWorkspace?.activeMode;
-    if (activeMode === 'new' || activeMode === 'edit') recomputeDerivedState();
+    if (activeMode === 'new') recomputeDerivedState();
     // Render every control against the current workspace mode before enabling
     // any action, especially the manager's automatic-allocation button.
     root().classList.remove('hidden');
