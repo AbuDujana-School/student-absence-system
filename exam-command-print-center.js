@@ -763,10 +763,10 @@
     var semesterLabel = termLabel().split(' • العام الدراسي')[0];
     var floorColumnWidth = 3;
     var gradeColumnWidth = Math.max(4.1,
-      (281 - 27 - (model.dates.length * (floorColumnWidth + 4))) / (model.dates.length * 5));
+      (281 - 27 - (model.dates.length * (floorColumnWidth + 4))) / (model.dates.length * 4));
     var matrixColumns = '<colgroup><col style="width:27mm">';
     model.dates.forEach(function () {
-      for (var gradeColumn = 0; gradeColumn < 5; gradeColumn++) {
+      for (var gradeColumn = 0; gradeColumn < 4; gradeColumn++) {
         matrixColumns += '<col style="width:' + gradeColumnWidth.toFixed(2) + 'mm">';
       }
       matrixColumns += '<col style="width:' + floorColumnWidth + 'mm"><col style="width:4mm">';
