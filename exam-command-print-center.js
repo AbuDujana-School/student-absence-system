@@ -812,7 +812,8 @@
           var html = items.map(function(item) {
             // Ordinary single-period duty is shown by the shaded cell only.
             var mark = item.periodMark === 'x1' || item.periodMark === 'x2'
-              ? '<sub class="om-duty-period-mark" aria-label="الفترة '+(item.periodMark === 'x1' ? 'الأولى' : 'الثانية')+'">'+(item.periodMark === 'x1' ? '1' : '2')+'</sub>' : '';
+              ? '<span class="om-duty-period-mark" aria-label="تكليف الفترة '+(item.periodMark === 'x1' ? 'الأولى' : 'الثانية')+'">x<sub>'+(item.periodMark === 'x1' ? '1' : '2')+'</sub></span>'
+              : '<span class="om-duty-period-mark" aria-label="تكليف مراقبة">x</span>';
             var committee = item.committeeNumber
               ? '<small class="om-duty-committee om-vertical-pair"><span class="om-vertical-label">لجنة</span><span class="om-vertical-label">'+esc(item.committeeNumber)+'</span></small>' : '';
             return '<span class="om-duty-entry">'+committee+mark+'</span>';
@@ -1753,7 +1754,7 @@
       '#'+ROOT_ID+' .om-matrix-table .day-head span,#'+ROOT_ID+' .om-matrix-table .day-head bdi,#'+ROOT_ID+' .om-matrix-table .day-head small{display:block;}',
       '#'+ROOT_ID+' .om-matrix-table .day-head small{font-size:6.5pt;font-weight:600;margin-top:.4mm;}',
       '#'+ROOT_ID+' .om-matrix-table .om-day-cell{min-height:22px;height:auto;font-size:7.2pt;line-height:1.15;border-left:1pt solid #000;border-right:1pt solid #000;}#'+ROOT_ID+' .om-matrix-table tbody tr:nth-child(even) td{background:#f0f0f0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}#'+ROOT_ID+' .om-matrix-table .om-reserve-cell{font-weight:700;background:#e7e7e7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .om-matrix-table .om-assigned-cell{background:transparent!important;font-weight:700;}',
+      '#'+ROOT_ID+' .om-matrix-table .om-assigned-cell{background:#d9d9d9!important;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{background:transparent!important;}',
       '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{padding:0!important;}',
       '#'+ROOT_ID+' .om-floor-indicator{display:inline-block;font-size:6pt;line-height:1;color:#000!important;font-weight:900;}',
@@ -1762,13 +1763,13 @@
       '#'+ROOT_ID+'  .om-correction-key{background:#e4e4e4!important;}',
       '#'+ROOT_ID+'  .om-monitor-key{background:#d8d8d8!important;}',
       '#'+ROOT_ID+'  .om-duty-key{background:#f0f0f0!important;}',
-      '#'+ROOT_ID+'  .om-matrix-table .om-correction-cell{background:transparent!important;color:#000!important;font-weight:800;}',
+      '#'+ROOT_ID+'  .om-matrix-table .om-correction-cell{background:#e4e4e4!important;color:#000!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-duty-entry{display:flex;position:relative;flex-direction:row;align-items:center;justify-content:flex-start;gap:.2mm;width:100%;min-height:0;height:100%;padding:0;}',
       '#'+ROOT_ID+' .om-duty-subject{display:block;font-size:7.2pt;font-weight:700;}#'+ROOT_ID+' .om-duty-committee{display:inline-flex;font-size:5.2pt;font-weight:900;}',
       '#'+ROOT_ID+' .om-vertical-pair{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:.45mm;direction:rtl;white-space:nowrap;vertical-align:middle;}#'+ROOT_ID+' .om-vertical-label{display:inline-block;writing-mode:vertical-rl;text-orientation:mixed;white-space:nowrap;line-height:.82;font-size:5.2pt;font-weight:900;transform:none;transform-origin:center center;}',
       '#'+ROOT_ID+' .om-duty-committee{position:absolute;right:.7mm;left:auto;top:50%;transform:translateY(-50%);}',
-      '#'+ROOT_ID+' .om-duty-period-mark{position:absolute;right:.45mm;top:auto;bottom:.35mm;font-size:5.2pt;line-height:1;font-weight:900;color:#111!important;vertical-align:sub;}',
-      '#'+ROOT_ID+' .om-correction-cell{text-align:right!important;padding-right:.7mm!important;}#'+ROOT_ID+' .om-correction-label{color:#14532d!important;font-size:4.4pt!important;direction:rtl;}#'+ROOT_ID+' .om-floor-head-label{font-size:4.4pt;gap:.1mm;}#'+ROOT_ID+' .om-floor-head-label .om-vertical-label{font-size:3.8pt;font-weight:900;}',
+      '#'+ROOT_ID+' .om-duty-period-mark{position:absolute;right:.35mm;top:auto;bottom:.2mm;font-size:5.2pt;line-height:1;font-weight:900;color:#000!important;white-space:nowrap;}#'+ROOT_ID+' .om-duty-period-mark sub{font-size:4pt;line-height:1;vertical-align:sub;}',
+      '#'+ROOT_ID+' .om-correction-cell{text-align:right!important;padding-right:.7mm!important;}#'+ROOT_ID+' .om-correction-label{color:#000!important;font-size:4.4pt!important;direction:rtl;}#'+ROOT_ID+' .om-floor-head-label{font-size:4.4pt;gap:.1mm;}#'+ROOT_ID+' .om-floor-head-label .om-vertical-label{font-size:3.8pt;font-weight:900;}',
       '#'+ROOT_ID+' .om-floor-monitor{display:inline-flex;align-items:center;justify-content:center;margin:0 auto;padding:.1mm 0;font-size:4.4pt;line-height:.9;font-weight:800;}#'+ROOT_ID+' .om-empty-cell{font-size:7pt;}',
       '#'+ROOT_ID+' .om-sheet-footer{display:flex;justify-content:space-between;gap:2mm;margin-top:auto;padding-top:1mm;border-top:.6pt solid #000;font-size:7.5pt;font-weight:700;}',
       '#'+ROOT_ID+' .os-page{direction:rtl;width:100%;min-height:277mm;}',
