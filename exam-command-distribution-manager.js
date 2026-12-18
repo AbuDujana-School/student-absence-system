@@ -2152,28 +2152,12 @@
     async function handleDistributionTrigger() {
       if (!requireExamManagePermission()) return;
       if (examCloudAccess?.isGeneralAdmin !== true) {
-        showToast('إعادة التوزيع الآلي متاحة لمدير النظام العام فقط.', 'warning');
+        showToast('إدارة توزيع المراقبة متاحة لمدير النظام العام فقط.', 'warning');
         return;
       }
-      const workspace = window.ExamDistributionWorkspace;
-      if (workspace?.activeMode === 'edit') {
-        openManager();
-        const reason = 'أنت في وضع «تعديل التوزيع المعتمد». هذا الوضع يتيح تعديل المقاعد الحالية فقط؛ لإعادة التوزيع الشامل أغلق مسودة التعديل ثم ابدأ «توزيع جديد».';
-        setStatus(reason, 'warn');
-        showToast(reason, 'warning');
-        return;
-      }
-      if (!workspace?.activeMode) {
-        if (workspace?.hasDraft) {
-          openManager();
-          const reason = 'توجد مسودة محفوظة غير مستأنفة. استأنفها من شريط مساحة العمل قبل احتساب التوزيع.';
-          setStatus(reason, 'warn');
-          showToast(reason, 'warning');
-          return;
-        }
-        const started = await workspace?.begin?.('new');
-        if (started !== true) return;
-      }
+      // One deliberate entry point: inspect the approved distribution, then
+      // choose a new draft, the saved draft, or an isolated official edit from
+      // the manager toolbar. Never start the allocation algorithm on open.
       openManager();
     }
     document.addEventListener('click', event => {
