@@ -13694,8 +13694,7 @@ test("interactive editor refuses approval when an assigned teacher has an active
   payload.floorMonitorAssignments = [{
     teacherId: "duty-swap-teacher-3",
     date: "2026/12/21",
-    periodId: "1",
-    displayName: "معلم تبديل 3"
+    periodId: "1"
   }];
   payload.distributionDirty = false;
   payload.distributionVersion = 8;
