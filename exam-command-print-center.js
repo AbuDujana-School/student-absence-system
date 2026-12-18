@@ -778,7 +778,7 @@
       for (var gradeColumn = 0; gradeColumn < 3; gradeColumn++) {
         matrixColumns += '<col style="width:' + gradeColumnWidth.toFixed(2) + 'mm">';
       }
-      matrixColumns += '<col style="width:5mm">';
+      matrixColumns += '<col style="width:0.5mm">';
     });
     matrixColumns += '</colgroup>';
     datePages.forEach(function(datePage) {
@@ -1147,8 +1147,7 @@
     }).join('');
   }
   function approvalHtml() {
-    return '<div class="os-approvals"><div><strong>توقيع مسؤول الكنترول</strong>' +
-      '<span class="approval-line">........................................</span></div>' +
+    return '<div class="os-approvals">' +
       '<div><strong>رئيس لجنة الكنترول</strong><span class="approval-line">........................................</span></div>' +
       '<div><strong>اعتماد مدير المدرسة</strong><span class="approval-line">........................................</span></div></div>';
   }
