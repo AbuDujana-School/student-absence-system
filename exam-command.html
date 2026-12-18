@@ -4480,7 +4480,7 @@
       const lockedSelectors = [
         '#tab-teachers textarea',
         '#tab-teachers input[type="file"]',
-        '#tab-teachers input[type="text"]:not(#t-filter-search)',
+        '#tab-teachers input:not(#t-filter-search):not([data-sel-teacher])',
         '#tab-teachers select:not(#t-filter-nat):not(#t-filter-subject):not(#t-filter-excuse)',
         '#tab-teachers button:not(#btn-export-json):not(#btn-select-visible):not(#btn-unselect-all):not([data-open-excuse])',
         '#tbody-manage-teachers [data-row-name]',
