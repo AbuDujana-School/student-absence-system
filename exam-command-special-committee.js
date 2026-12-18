@@ -370,14 +370,12 @@
             })
           : '';
       }).filter(Boolean))];
-    if (requiredNationalities.length > 1 &&
-        !requiredNationalities.includes(String(teacher.nat || ''))) {
-      return 'تتطلب سياسة جنسية المراحل المحددة مراقباً من الفئات: ' +
-        requiredNationalities.join(' أو ') + '.';
-    }
-    if (requiredNationalities.length === 1 &&
-        String(teacher.nat || '') !== requiredNationalities[0]) {
-      return 'إعداد المرحلة يتطلب مراقباً من فئة ' + requiredNationalities[0] + '.';
+    const incompatibleNationalities = requiredNationalities.filter(required =>
+      String(teacher.nat || '') !== required
+    );
+    if (incompatibleNationalities.length) {
+      return 'إعداد المرحلة يتطلب جنسية ' +
+        [...new Set(incompatibleNationalities)].join(' أو ') + '.';
     }
 
     const otherSlot = slot === 'inv1' ? 'inv2Id' : 'inv1Id';
@@ -801,7 +799,7 @@
       '<div class="edm-special-config"><div class="edm-special-stage-list">' + checkboxes + '</div>' +
       countSelect + '<button type="button" data-special-save-config' + (editable ? '' : ' disabled') +
       '>حفظ إعداد اللجنة</button></div>' +
-      '<p class="edm-special-note">تُضاف ساعات اللجنة الخاصة إلى عبء المعلم وعدالة الساعات في الصفوف 9–11، وتُحفظ ساعات الصف الثاني عشر في تقاريره المستقلة. تبقى التكليفات التي يحددها المدير العام ثابتة؛ ويملأ التوزيع الذكي المقاعد الشاغرة فقط. يجوز إسناد معلم المادة والوافد في التاسع، مع استمرار منع الفترات المتداخلة ومراقبة الدور والتصحيح والإعفاءات.</p>' +
+      '<p class="edm-special-note">تُضاف ساعات اللجنة الخاصة إلى عبء المعلم وعدالة الساعات في الصفوف 9–11، وتُحفظ ساعات الصف الثاني عشر في تقاريره المستقلة. تبقى التكليفات التي يحددها المدير العام ثابتة؛ ويملأ التوزيع الذكي المقاعد الشاغرة فقط. يجوز إسناد معلم المادة والوافد في التاسع، كما يجوز تكليف المعلم بأكثر من جلسة في اليوم نفسه إذا لم تتداخل أوقاتها. وتظل مراقبة الدور والتصحيح والإعفاءات والتعارضات الزمنية موانع للتكليف.</p>' +
       (current.enabled ? (rows.length
         ? '<div class="edm-special-events"><div class="edm-special-events-heading"><strong>أيام اللجنة حسب جدول الاختبارات</strong>' +
           '<button type="button" data-special-proposal' + (editable ? '' : ' disabled') +
