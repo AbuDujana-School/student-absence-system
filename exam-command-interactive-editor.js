@@ -404,6 +404,7 @@
       panel.innerHTML='<div class="head"><div><h2>محرر التوزيع التفاعلي</h2><p class="hint">جميع اللجان حسب التاريخ والصف، مع ساعات المعلمين والتصحيح ومراقبة الدور والتكليفات المدفوعة.</p></div><span class="status">'+esc(label)+'</span></div>'+
         renderKpis(rowsCache)+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
         '<button type="button" class="btn" data-editor-undo'+(!history.length?' disabled':'')+'>تراجع عن آخر حركة</button>'+
+        (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal>إلغاء المعاينة</button>':'')+
         (editable?'<button type="button" class="btn primary" data-editor-approve>'+(mode==='proposal'?'اعتماد المقترح وحفظه':'اعتماد التعديلات وحفظها')+'</button>':
           '<button type="button" class="btn primary" data-editor-start-edit>تعديل التوزيع المعتمد</button>')+
         '</div></div><div class="notice">'+
@@ -551,6 +552,7 @@
       if(button.matches('[data-editor-pick-seat]')){const p=button.dataset.editorPickSeat.split('|');chooseSeat(p[0],p[1]);return;}
       if(button.matches('[data-editor-pick-storage]')){chooseStorage(button.dataset.editorPickStorage);return;}
       if(button.matches('[data-editor-undo]')){undo();return;}
+      if(button.matches('[data-editor-cancel-proposal]')){const discard=byId('edm-proposal-discard');if(discard&&!discard.disabled)discard.click();else notify('لا يمكن إلغاء المعاينة أثناء الحفظ.','warning');return;}
       if(button.matches('[data-editor-approve]')){approve();return;}
       if(button.matches('[data-editor-start-edit]')){startEdit();return;}
       if(button.matches('[data-editor-filter]')){storageFilter=button.dataset.editorFilter;render();return;}
