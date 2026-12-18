@@ -753,8 +753,10 @@ assert.match(officialPrintCenter, /data-official-grade12-print/ ,
   'The paid Grade 12 monitoring report must remain a separate official print section');
 assert.match(officialPrintCenter, /data-official-grade12-print/,
   'The separate Grade 12 print action must remain in the official print center');
-assert.match(html, /function executePrint\(mode, dailyDate = null\)[\s\S]*?renderPrintArea\(state\.assignments, state\.teacherStats, totalHours, mode, dailyDate\)/,
-  'The independent Grade 12 report route must remain available without restoring legacy print cards');
+assert.match(html, /function executePrint\(mode, dailyDate = null\)[\s\S]*?window\.ExamDistributionWorkspace\?\.withOfficialRead\(printCurrentOfficialSnapshot\)/,
+  'Legacy daily and Grade 12 print routes must read the official snapshot while a draft is active');
+assert.match(html, /function executePrint\(mode, dailyDate = null\)[\s\S]*?renderPrintArea\(officialAssignments, state\.teacherStats, totalHours, mode, dailyDate\)/,
+  'The independent Grade 12 report route must render the official assignments without restoring legacy print cards');
 assert.match(reports, /mode === 'grade12'[\s\S]*?buildGradePrintSection\('ثاني عشر'/,
   'The standalone Grade 12 print route must not be merged into the three-grade general matrix');
 assert.ok(assetsMatch[1].includes(allocationScriptHref),
