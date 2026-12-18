@@ -133,8 +133,12 @@
       '<p class="fm-intro">تُعرض الأيام والمواد تلقائياً من جدول الاختبارات. عدّل اسم المادة واكتب أسماء مراقبي الدور يدوياً، اسماً في كل سطر. الأسماء لا تُضاف إلى دليل مراقبي اللجان ولا تدخل في توزيعهم أو حساب ساعاتهم.</p>' +
       cards;
     if (!context.editable) {
+      const hasWorkspace = ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
+      const notice = !hasWorkspace
+        ? 'البيانات الرسمية معروضة للمعاينة فقط. ابدأ «تعديل التوزيع المعتمد» من شريط مساحة العمل أعلى الصفحة لتمكين حفظ تغييرات مراقبي الدور.'
+        : 'المعاينة متاحة الآن؛ يتاح الحفظ بعد انتهاء أي عملية حفظ أو مراجعة مقترح التوزيع.';
       target.insertAdjacentHTML('afterbegin',
-        '<p class="fm-readonly">المعاينة متاحة الآن؛ يتاح الحفظ لمدير النظام العام عند انتهاء أي عملية حفظ أو توزيع.</p>');
+        '<p class="fm-readonly">' + esc(notice) + '</p>');
     }
   }
   document.addEventListener('DOMContentLoaded', () => {
