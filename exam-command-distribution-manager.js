@@ -18,7 +18,7 @@
       return false;
     }
     if (!hasEditableExamWorkspace()) {
-      showToast('المعاينة متاحة الآن. ابدأ وضع «تعديل التوزيع المعتمد» من شريط مساحة العمل لتمكين تعديل مراقبي الدور؛ النسخة الرسمية لم تتغير.', 'warning');
+      showToast('لفتح تعديل مراقبي الدور، اختر «تعديل التشكيلة الرسمية» أو «تعديل المسودة» من نافذة توزيع المراقبة. تبقى الكشوفات الرسمية دون تغيير حتى الاعتماد.', 'warning');
       return false;
     }
     if (saving || activeProposal()) {
@@ -2537,7 +2537,11 @@
     const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
     const activeFloorPeriodKeys = new Set(context.exams.map(exam => exam.date + '|' + exam.periodId));
     const coreIds = new Set((state.assignments || []).filter(item => dayKey(item.date) === keyDate)
-      .flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean).map(String));
+      .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id]).filter(Boolean).map(String));
+    const specialDutyIds = new Set((state.specialCommittee?.assignments || [])
+      .filter(item => dayKey(item.date) === keyDate)
+      .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id])
+      .filter(Boolean).map(String));
     const assignedElsewhere = new Set(existing.filter(item => dayKey(item.date) === keyDate &&
       activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || '')) &&
       !(String(item.periodId || '') === keyPeriod && floorSubjectKey(item.subjectKey || '') === keySubject))
@@ -2554,7 +2558,8 @@
       ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
       const repeatAllowed = !previousFloorDays.size ||
         (hasKnownHours(teacher.hours) && Number(teacher.hours) <= highestHours - 5);
-      return source && repeatAllowed && !coreIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
+      return source && repeatAllowed && !coreIds.has(teacher.id) &&
+        !specialDutyIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
         !ConstraintValidator.isExcused(source, keyDate) &&
         !ConstraintValidator.isGradingReleaseDay(source, keyDate, releaseMap) &&
         !isCoreTeacherUnavailableOnDate(source, keyDate);
