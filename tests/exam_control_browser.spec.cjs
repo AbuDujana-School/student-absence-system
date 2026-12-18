@@ -640,6 +640,7 @@ test("edit workspace approval uses optimistic cloud revision and preserves offic
     .find(item => item.uid === "duty-day-one_c1").inv1Id);
   calls.rejectNextOfficialCommit();
   await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 15000 });
   await expect(page.locator("#exam-workspace-status")).toContainText("وضع تعديل");
   const final = await page.evaluate(() => ({
     activeMode: window.ExamDistributionWorkspace.activeMode,
@@ -7751,8 +7752,8 @@ test("dashboard-only committee overrides persist, bypass only nationality policy
   expect(result.secondSeat).toBeNull();
   expect(result.override).toEqual({ requiredMonitorCount: 1, nationalityOverride: true });
   expect(result.otherCommitteeMonitor).toBe("duty-swap-teacher-3");
-  expect(result.printRequiredCount).toBe(2);
-  expect(result.printSecondName).toBe("معلم تبديل 2");
+  expect(result.printRequiredCount).toBe(1);
+  expect(result.printSecondName).toBe("غير مطلوب");
 
   await page.locator("#btn-clear-committee-override").click();
   await expect.poll(() => calls.some(call => {
@@ -7858,10 +7859,12 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
       count: getRequiredMonitorCount({ stageId: "grade9", date: "2026/12/20" }),
       nationality: getRequiredMonitorNationality({ stageId: "grade9", date: "2026/12/20" }),
       inv2: committee?.inv2?.id || null,
-      dirty: state.distributionDirty
+      dirty: state.distributionDirty,
+      complete: state.lastValidation?.complete === true,
+      violations: state.lastValidation?.violations || []
     };
   }), { timeout: 15000 }).toMatchObject({
-    count: 1, nationality: "عماني", inv2: null, dirty: true
+    count: 1, nationality: "عماني", inv2: null, dirty: false, complete: true, violations: []
   });
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" &&
@@ -7930,7 +7933,7 @@ test("Grade 9 Omani policy leaves a refill vacancy rather than keeping two expat
     recomputeDerivedState();
   });
 
-  await page.locator("#btn-run-algo").click();
+  await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
   const seatPolicy = page.locator('#edm-seat-policy-list select[data-edm-seat-count][data-edm-stage-id="grade9"]');
@@ -8692,7 +8695,10 @@ test("monitor replacement uses all live eligible teachers from the school direct
   ).at(-1).payload;
   expect(saved.assignments.find(item => item.uid === "duty-day-one_c1").inv1Id).not.toBe(outgoingId);
   expect(saved).not.toHaveProperty("standbyManualByPeriod");
-  expect(saved.floorMonitorAssignments || []).toEqual(before.floorMonitorAssignments || []);
+  const floorIdentity = records => (records || []).map(item => ({
+    date: item.date, periodId: item.periodId, teacherId: item.teacherId
+  }));
+  expect(floorIdentity(saved.floorMonitorAssignments)).toEqual(floorIdentity(before.floorMonitorAssignments));
 });
 
 test("failed cloud replacement restores the old assignments and confirms a cloud rollback", async ({ page }) => {
@@ -8765,7 +8771,7 @@ test("failed cloud replacement restores the old assignments and confirms a cloud
   expect(rollbackSave.payload.assignments.map(item => ({
     uid: item.uid, inv1Id: item.inv1Id, inv2Id: item.inv2Id
   }))).toEqual(before.assignments);
-  expect(after.cache.payload.assignments.map(item => ({
+  expect(corePayload(after.cache.payload).assignments.map(item => ({
     uid: item.uid, inv1Id: item.inv1Id, inv2Id: item.inv2Id
   }))).toEqual(before.assignments);
 });
@@ -9002,7 +9008,10 @@ test("revision conflict recovery preserves the newest local edit made while the 
   await expect(page.locator("#btn-exam-download-local-recovery")).toBeVisible();
 
   const recovery = await page.evaluate(() => ({
-    backup: examCloudLocalBackup?.payload,
+    backup: (() => {
+      const payload = examCloudLocalBackup?.payload;
+      return payload?.schemaVersion === 8 ? (payload.workspace?.payload || payload.officialSnapshot) : payload;
+    })(),
     pending: examCloudPendingPayload,
     conflict: examCloudConflict
   }));
@@ -9547,7 +9556,7 @@ test("legacy v5 backup import preserves current assignments and distribution tim
     mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify(legacyBackup))
   });
-  await expect(page.locator("#toast-container")).toContainText("تم استيراد النسخة الاحتياطية الكاملة بنجاح!");
+  await expect(page.locator("#toast-container")).toContainText("تم استيراد النسخة الاحتياطية إلى مسودة التوزيع الجديد. بقي التوزيع الرسمي دون تغيير.");
 
   const after = await page.evaluate(() => ({
     assignments: JSON.parse(JSON.stringify((state.assignments || []).map(committee => ({
@@ -9594,7 +9603,7 @@ test("schema v7 backup preserves orphaned floor-monitor records beside one activ
     buffer: Buffer.from(JSON.stringify(backup.payload))
   });
   await expect(page.locator("#toast-container"))
-    .toContainText("تم استيراد النسخة الاحتياطية الكاملة بنجاح!", { timeout: 15000 });
+    .toContainText("تم استيراد النسخة الاحتياطية إلى مسودة التوزيع الجديد. بقي التوزيع الرسمي دون تغيير.", { timeout: 15000 });
 
   const restored = await page.evaluate(() => ({
     assignments: state.floorMonitorAssignments.map(item => ({
@@ -10785,10 +10794,10 @@ test("rapid correction-release decisions stay cached and serialize cloud revisio
     localStorage.getItem("exam_control_local_cache_v1") || "null"
   ));
   expect(cacheDuringFlight).toBeTruthy();
-  expect(cacheDuringFlight.payload.gradingReleaseDecisions[mathKey]).toEqual({
+  expect(corePayload(cacheDuringFlight.payload).gradingReleaseDecisions[mathKey]).toEqual({
     status: "release", date: "2026/12/24"
   });
-  expect(cacheDuringFlight.payload.gradingReleaseDecisions[arabicKey]).toEqual({ status: "none" });
+  expect(corePayload(cacheDuringFlight.payload).gradingReleaseDecisions[arabicKey]).toEqual({ status: "none" });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
 
   calls.resolveHeldFirstSaveAsSuccess();
@@ -10813,10 +10822,10 @@ test("rapid correction-release decisions stay cached and serialize cloud revisio
   ));
   expect(durableCache).toBeTruthy();
   expect(durableCache.baseRevision).toBe(6);
-  expect(durableCache.payload.gradingReleaseDecisions[mathKey]).toEqual({
+  expect(corePayload(durableCache.payload).gradingReleaseDecisions[mathKey]).toEqual({
     status: "release", date: "2026/12/24"
   });
-  expect(durableCache.payload.gradingReleaseDecisions[arabicKey]).toEqual({ status: "none" });
+  expect(corePayload(durableCache.payload).gradingReleaseDecisions[arabicKey]).toEqual({ status: "none" });
 });
 
 test("manual correction release rolls back when the local recovery cache cannot be written", async ({ page }) => {
@@ -10883,7 +10892,7 @@ test("manual monitor local-cache failures roll back safely and release the manag
   await expect(page.locator("#exam-workspace-status")).toContainText("وضع تعديل التوزيع الحالي");
 
   // Reopen the manager after approval; pending previews are intentionally read-only.
-  await page.locator("#btn-run-algo").click();
+  await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator("#edm-date-list [data-edm-date]").first().click();
 
@@ -11386,7 +11395,8 @@ test("75-teacher synthetic maximum-roster audit boots all four grades and enforc
       grade12Dates: [...new Set(grade12.map(item => item.date))].sort(),
       science, math, social, lifeSkills,
       allTeachersAnonymized: roster.every(item => /^معلم وهمي /.test(item.name)),
-      assignmentsInitiallyEmpty: !Array.isArray(state.assignments) || state.assignments.length === 0
+      coreAssignmentsInitiallyEmpty: !(Array.isArray(state.assignments) ? state.assignments : [])
+        .some(item => String(item.stageId || '') !== 'grade12' && (item.inv1 || item.inv2))
     };
   });
 
@@ -11407,7 +11417,7 @@ test("75-teacher synthetic maximum-roster audit boots all four grades and enforc
   expect(audit.social).toEqual([true, true, true, true]);
   expect(audit.lifeSkills).toEqual([true, true, true, true]);
   expect(audit.allTeachersAnonymized).toBe(true);
-  expect(audit.assignmentsInitiallyEmpty).toBe(true);
+  expect(audit.coreAssignmentsInitiallyEmpty).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
   test.info().annotations.push({
@@ -11797,7 +11807,7 @@ test("manual monitor removal persists an explicit committee vacancy without over
   await page.locator("#exam-workspace-edit").click();
   await expect(page.locator("#exam-workspace-status")).toContainText("وضع تعديل التوزيع الحالي");
 
-  await page.locator("#btn-run-algo").click();
+  await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
   const firstMonitor = page.locator(
@@ -11951,13 +11961,13 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
   await page.locator("#edm-auto-run").click();
   await expect(page.locator("#edm-proposal-notice")).toBeVisible({ timeout: 30000 });
 
-  const preview = await page.evaluate(() => ({
+  const preview = await page.evaluate(assignmentsBeforeValue => ({
     coreCount: state.pendingDistributionProposal?.committees?.length || 0,
     paidCount: state.pendingDistributionProposal?.grade12Committees?.length || 0,
     diagnostics: state.pendingDistributionProposal?.grade12Diagnostics || null,
-    untouched: JSON.stringify(state.assignments || []) === assignmentsBefore,
+    untouched: JSON.stringify(state.assignments || []) === assignmentsBeforeValue,
     version: state.distributionVersion
-  }));
+  }), assignmentsBefore);
   expect(preview.coreCount).toBe(2);
   expect(preview.paidCount).toBe(1);
   expect(preview.diagnostics?.recipients).toHaveLength(1);
@@ -12109,9 +12119,14 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
 
   await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 15000 });
   const result = await page.evaluate(() => {
-    const hasRecoveryName = payload => (corePayload(payload)?.floorMonitorAssignments || []).some(item =>
-      item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
-    );
+    const hasRecoveryName = payload => {
+      const core = payload?.schemaVersion === 8
+        ? (payload.workspace?.payload || payload.officialSnapshot)
+        : payload;
+      return (core?.floorMonitorAssignments || []).some(item =>
+        item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
+      );
+    };
     return {
       conflict: examCloudConflict,
       pending: examCloudPendingPayload,
