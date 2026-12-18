@@ -1740,11 +1740,11 @@ assert.equal((nineDayHtml.match(/<col style="width:3\.7500mm">/g) || []).length,
   'The nine-day reference matrix must use exactly nine floor-monitor columns at 3.75mm each');
 assert.ok(nineDayHtml.includes('<col style="width:6mm">') && nineDayHtml.includes('<col style="width:43mm">'),
   'The nine-day reference matrix must keep the 6mm serial and 43mm teacher-name columns');
-assert.ok(fullPeriodHtml.includes('الفترة: 22/12/2026 — 30/12/2026') &&
+assert.ok(fullPeriodHtml.includes('الفترة: <bdi dir="ltr">22/12/2026 — 30/12/2026</bdi>') &&
   fullPeriodHtml.includes('class="om-index-head"') &&
   !fullPeriodHtml.includes('صفحة 1 من 1') &&
   !fullPeriodHtml.includes('الجمعة') && !fullPeriodHtml.includes('السبت'),
-  'The printed matrix must show the complete requested date span without weekend columns');
+  'The printed matrix must show the complete requested date span in an isolated LTR date label without weekend columns');
 const savedReferenceRoster = demoState.teachers;
 const savedReferenceAssignments = demoState.assignments;
 const savedReferenceFloor = demoState.floorMonitorAssignments;
