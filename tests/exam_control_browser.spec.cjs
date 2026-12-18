@@ -13110,7 +13110,7 @@ test("special committee keeps manager pins, balances all saved hours and fills o
     },
     {
       id: "special-b-vacancy-subject-expat", name: "معلم متخصص", nat: "وافد",
-      subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade12"], excludedDates: []
+      subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9", "grade12"], excludedDates: []
     },
     {
       id: "special-floor-blocked", name: "معلم مراقب دور", nat: "وافد",
