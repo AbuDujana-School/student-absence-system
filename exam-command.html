@@ -2105,10 +2105,8 @@
         draft.lockedCommittees = Object.fromEntries(
           Object.entries(official.lockedCommittees || {}).filter(([uid]) => grade12Uids.has(String(uid)))
         );
-        draft.specialCommittee = {
-          ...(official.specialCommittee || { enabled: false, monitorCount: 1, stageIds: [] }),
-          assignments: []
-        };
+        // Special-committee settings and manual monitor slots are independent school inputs,
+        // not ordinary allocator output. Preserve them when starting a fresh 9–11 distribution.
         draft.distributionDirty = true;
         draft.lastDistributedAt = null;
       }
@@ -2204,18 +2202,34 @@
         }
       }
       const official = cloneExamSnapshot(examDistributionWorkspace.officialSnapshot);
+      const previousWorkspace = cloneExamSnapshot(examDistributionWorkspace.workspace);
+      const previousActiveMode = examDistributionWorkspace.activeMode;
+      const previousPendingProposal = state.pendingDistributionProposal;
+      // Hydrate the official snapshot before clearing the draft reference. If hydration
+      // fails, the original workspace remains intact and active.
+      if (!StorageManager.hydrateCore(official, { skipReleaseOptimization: true })) return false;
       examDistributionWorkspace.workspace = null;
       examDistributionWorkspace.activeMode = null;
-      if (!StorageManager.hydrateCore(official, { skipReleaseOptimization: true })) return false;
       state.pendingDistributionProposal = null;
       recomputeDerivedState({ skipReleaseOptimization: true });
       const envelope = StorageManager.serialize();
       if (!writeExamLocalCache(envelope, examCloudRevision)) {
-        examDistributionWorkspace.workspace = { mode: 'edit', createdAt:new Date().toISOString(),
-          updatedAt:new Date().toISOString(), baseRevision:examCloudRevision,
-          baseDistributionVersion:Number(official.distributionVersion || 0), payload:official };
-        StorageManager.hydrateCore(official, { skipReleaseOptimization: true });
-        showToast('تعذر حفظ إلغاء المسودة محلياً؛ لم يتغير الرسمي.', 'error');
+        // The cloud still contains the pre-discard workspace. Restore that exact
+        // draft (mode, payload and active/paused state) instead of fabricating an
+        // "edit" draft from the official snapshot and losing unsaved user input.
+        examDistributionWorkspace.workspace = previousWorkspace;
+        examDistributionWorkspace.activeMode = previousActiveMode;
+        const restoreDraft = ['new', 'edit'].includes(previousActiveMode) &&
+          previousWorkspace && previousWorkspace.payload;
+        StorageManager.hydrateCore(
+          restoreDraft ? previousWorkspace.payload : official,
+          { skipReleaseOptimization: true }
+        );
+        state.pendingDistributionProposal = previousPendingProposal;
+        recomputeDerivedState({ skipReleaseOptimization: true });
+        renderExamDistributionWorkspace();
+        if (typeof renderAll === 'function') renderAll();
+        showToast('تعذر حفظ إلغاء المسودة محلياً؛ استُعيدت المسودة الأصلية كما كانت، ولم يتغير الرسمي.', 'error');
         return false;
       }
       lastDurableExamSnapshot = cloneExamSnapshot(envelope);
