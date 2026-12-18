@@ -12526,7 +12526,8 @@ test("special committee permits multiple non-overlapping sessions and reports ac
   expect(report.hoursMinutes).toBe(180);
   expect(report.matrixGrades).toEqual(["grade10", "grade9"]);
   expect(report.operationalHours).toBe(0);
-  expect(report.reportingHours).toBe(3);
+  // Reporting stats aggregate every assigned special session, including the next-day morning session above.
+  expect(report.reportingHours).toBe(4.5);
   expect(report.helperBlocksOverlap).toBe(true);
   expect(report.helperBlocksOtherPeriodSameDay).toBe(false);
 });
