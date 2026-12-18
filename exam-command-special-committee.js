@@ -173,10 +173,12 @@
       const stages = stageSet(record);
       if (!stages.size && current.stageIds.length > 1) return false;
       if (stages.size && !event.stageIds.some(stage => stages.has(String(stage)))) return false;
-      const start = Number.isFinite(Number(record?.startMin))
-        ? Number(record.startMin) : clockMinutes(record?.start);
-      const end = Number.isFinite(Number(record?.endMin))
-        ? Number(record.endMin) : clockMinutes(record?.end);
+      const hasStartMin = record?.startMin !== null && record?.startMin !== undefined &&
+        Number.isFinite(Number(record.startMin));
+      const hasEndMin = record?.endMin !== null && record?.endMin !== undefined &&
+        Number.isFinite(Number(record.endMin));
+      const start = hasStartMin ? Number(record.startMin) : clockMinutes(record?.start);
+      const end = hasEndMin ? Number(record.endMin) : clockMinutes(record?.end);
       if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
         return start < event.endMin && end > event.startMin;
       }
