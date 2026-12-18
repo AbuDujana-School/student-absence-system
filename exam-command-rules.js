@@ -839,10 +839,13 @@ const ConstraintValidator = {
       : (typeof getActiveCommittees === 'function'
           ? getActiveCommittees()
           : (Array.isArray(state.assignments) ? state.assignments : []));
-    const activePeriodKeys = new Set(activeRecords
+    // Floor-monitor assignment is a full-day duty, not a period-only duty.
+    // A teacher remains unavailable for every committee on that date until the
+    // floor-monitor assignment is explicitly removed by the administrator.
+    const activeExamDates = new Set(activeRecords
       .filter(record => record && typeof record === 'object')
-      .map(record => normalizeDate(record.date) + '|' + getExamPeriodId(record))
-      .filter(key => !key.startsWith('|')));
+      .map(record => normalizeDate(record.date))
+      .filter(Boolean));
     const rosterIds = new Set([
       ...(state.teachers?.omani || []),
       ...(state.teachers?.expat || [])
@@ -851,10 +854,11 @@ const ConstraintValidator = {
     (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(item => {
       const id = String(item?.teacherId || '');
       const date = normalizeDate(item?.date);
-      const periodKey = date + '|' + String(item?.periodId || '').trim();
+      // The stored period is retained for display/audit, but does not narrow
+      // the duty: selecting a floor monitor reserves that teacher for the day.
       // A deleted teacher's saved record remains available for manager review,
       // but cannot silently block another teacher's allocation.
-      if (id && rosterIds.has(id) && date && activePeriodKeys.has(periodKey)) {
+      if (id && rosterIds.has(id) && date && activeExamDates.has(date)) {
         floorDutiesByTeacherDate.add(id + '|' + date);
       }
     });
