@@ -13321,6 +13321,48 @@ test("interactive editor allows audited expatriate Grade 9 exception and persist
 });
 
 
+test("interactive editor refuses approval when an assigned teacher has an active floor-monitor duty that day", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.floorMonitorAssignments = [{
+    teacherId: "duty-swap-teacher-3",
+    date: "2026/12/21",
+    periodId: "1",
+    displayName: "معلم تبديل 3"
+  }];
+  payload.distributionDirty = false;
+  payload.distributionVersion = 8;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+
+  await editor.locator("[data-editor-approve]").click();
+  await expect(page.locator("#toast-container")).toContainText("مراقبة الدور");
+
+  const blockedState = await page.evaluate(() => ({
+    activeMode: window.ExamDistributionWorkspace.activeMode,
+    assignedTeacher: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || ""
+  }));
+  expect(blockedState).toEqual({
+    activeMode: "edit",
+    assignedTeacher: "duty-swap-teacher-3"
+  });
+  expect(calls.latestCloudPayload().schemaVersion).toBe(7);
+});
+
+
 test("interactive editor can replace a paid Grade 12 monitor and persist the new paid recipient", async ({ page }) => {
   const teachers = Array.from({ length: 6 }, (_, index) => ({
     id: "interactive-paid-teacher-" + (index + 1),
