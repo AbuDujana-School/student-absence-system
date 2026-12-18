@@ -781,13 +781,10 @@
       matrixColumns += '<col style="width:5mm">';
     });
     matrixColumns += '</colgroup>';
-    var pageTotal = teacherPages.length*datePages.length;
-    var pageNumber = 0;
     datePages.forEach(function(datePage) {
       var firstDate = datePage[0], lastDate = datePage[datePage.length-1];
       var periodRange = displayDate(firstDate)+(datePage.length>1?' — '+displayDate(lastDate):'');
       teacherPages.forEach(function(teacherPage,teacherPageIndex) {
-        pageNumber++;
         var dayHeaders = datePage.map(function(date) {
           var first = model.records.find(function(record){return record.date===date;});
           return '<th class="day-head day-group" colspan="4"><span>'+esc(dayName(date,first&&first.day))+
