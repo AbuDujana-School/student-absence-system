@@ -163,6 +163,7 @@
     const source = Array.isArray(sourceAssignments) ? sourceAssignments : current.assignments;
     const saved = new Map(source.map(item => [String(item.uid || ''), item]));
     const events = buildEvents(current.stageIds);
+    const teacherLookup = new Map(directory().map(teacher => [String(teacher.id), teacher]));
     const eventsByDate = new Map();
     events.forEach(event => eventsByDate.set(event.date, (eventsByDate.get(event.date) || 0) + 1));
     const claimed = new Set();
@@ -205,13 +206,13 @@
         ...event,
         inv1Id: String(item.inv1Id || ''),
         inv2Id: current.monitorCount === 2 ? String(item.inv2Id || '') : '',
-        inv1: teacherById(item.inv1Id) || null,
-        inv2: current.monitorCount === 2 ? teacherById(item.inv2Id) || null : null,
+        inv1: teacherLookup.get(String(item.inv1Id || '')) || null,
+        inv2: current.monitorCount === 2 ? (teacherLookup.get(String(item.inv2Id || '')) || null) : null,
         inv1ExternalName: String(item.inv1ExternalName || '').trim(),
         inv2ExternalName: current.monitorCount === 2 ? String(item.inv2ExternalName || '').trim() : '',
-        inv1Name: teacherById(item.inv1Id)?.name || String(item.inv1ExternalName || '').trim(),
+        inv1Name: teacherLookup.get(String(item.inv1Id || ''))?.name || String(item.inv1ExternalName || '').trim(),
         inv2Name: current.monitorCount === 2
-          ? (teacherById(item.inv2Id)?.name || String(item.inv2ExternalName || '').trim()) : '',
+          ? (teacherLookup.get(String(item.inv2Id || ''))?.name || String(item.inv2ExternalName || '').trim()) : '',
         inv1Manual: item.inv1Manual === true,
         inv2Manual: current.monitorCount === 2 && item.inv2Manual === true
       };
@@ -929,17 +930,21 @@
       '>مراقب واحد</option><option value="2"' + (current.monitorCount === 2 ? ' selected' : '') +
       '>مراقبان</option></select></label>';
     const events = current.enabled ? activeRecords(proposal?.assignments) : [];
+    // A single render may contain many exam sessions. Resolve/sort the school
+    // directory once, not once per teacher slot on every session card.
+    const teachersForRender = directory();
+    const teacherByIdForRender = new Map(teachersForRender.map(teacher => [String(teacher.id), teacher]));
     const rows = events.map(event => {
       const slot = (name, label) => {
         const activeId = event[name + 'Id'];
         const externalName = String(event[name + 'ExternalName'] || '').trim();
         const selectedOther = !!externalName;
         const options = '<option value="">— اختر من دليل المعلمين —</option>' +
-          directory().map(teacher => '<option value="' + esc(teacher.id) + '"' +
+          teachersForRender.map(teacher => '<option value="' + esc(teacher.id) + '"' +
             (String(teacher.id) === activeId ? ' selected' : '') + '>' +
             esc(teacher.name) + '</option>').join('') +
           '<option value="__other__"' + (selectedOther ? ' selected' : '') + '>آخر</option>';
-        const invalid = activeId && !event[name] ? '<small class="edm-special-warning">المعلم المحفوظ لم يعد موجوداً في دليل المدرسة.</small>' : '';
+        const invalid = activeId && !teacherByIdForRender.has(String(activeId)) ? '<small class="edm-special-warning">المعلم المحفوظ لم يعد موجوداً في دليل المدرسة.</small>' : '';
         const externalInput = selectedOther
           ? '<input type="text" maxlength="160" data-special-external="' + name +
             '" data-special-uid="' + esc(event.uid) + '" value="' + esc(externalName) +
@@ -994,7 +999,15 @@
       const generate = event.target.closest('[data-special-proposal]');
       if (generate) { event.preventDefault(); buildProposal(); return; }
       const approve = event.target.closest('[data-special-proposal-save]');
-      if (approve) { event.preventDefault(); commitProposal(); return; }
+      if (approve) {
+        event.preventDefault();
+        // This is an independent commit action. Stop the event here so outer
+        // manager/document handlers cannot reinterpret the same click.
+        event.stopPropagation();
+        approve.disabled = true;
+        commitProposal();
+        return;
+      }
       const cancel = event.target.closest('[data-special-proposal-cancel]');
       if (cancel) { event.preventDefault(); proposal = null; render(); return; }
     });
