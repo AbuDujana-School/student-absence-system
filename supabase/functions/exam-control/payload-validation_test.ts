@@ -660,7 +660,7 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
   current.floorMonitorAssignments = [{ date: "2026/12/20", periodId: "1", teacherId: "a" }];
   current.floorMonitorSubjectLabels = { "2026/12/20|1": "الرياضيات" };
   current.monitorCountByStageDate = { "grade9|2026/12/20": 2 };
-  current.monitorNationalityByStageDate = { "grade9|2026/12/20": "omani" };
+  current.monitorNationalityByStageDate = { "grade9|2026/12/20": "عماني" };
 
   const draft = structuredClone(current);
   draft.teachers = { omani: [{ id: "draft-teacher", name: "مسودة" }], expat: [] };
@@ -688,6 +688,30 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
   };
   assert(isDelegatedExamWorkspaceSaveAllowed(current, null, envelope, 12, 12),
     "A new draft must preserve administrator-only settings.");
+
+  const legacyOfficial = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  legacyOfficial.distributionVersion = 0;
+  const normalizedDraft = structuredClone(legacyOfficial);
+  normalizedDraft.gradingReleaseDecisions = {};
+  normalizedDraft.gradingReleasePolicy = { allowGrade12TeachersInCore: false };
+  normalizedDraft.specialCommittee = { enabled: false, monitorCount: 1, stageIds: [], assignments: [] };
+  normalizedDraft.sharedMonitoringGroups = [];
+  normalizedDraft.floorMonitorAssignments = [];
+  normalizedDraft.floorMonitorSubjectLabels = {};
+  normalizedDraft.monitorCountByStageDate = {};
+  normalizedDraft.monitorNationalityByStageDate = {};
+  const normalizedEnvelope = {
+    schemaVersion: 8,
+    officialSnapshot: structuredClone(legacyOfficial),
+    workspace: {
+      mode: "new", createdAt: "2026-12-18T04:00:00.000Z",
+      updatedAt: "2026-12-18T04:01:00.000Z", baseRevision: 0,
+      baseDistributionVersion: 0, payload: normalizedDraft,
+    },
+  };
+  assert(isDelegatedExamWorkspaceSaveAllowed(legacyOfficial, null, normalizedEnvelope, 0, 0),
+    "Schema-v7 records with omitted optional settings must allow normalized browser defaults.");
+
 
   const secondDraft = structuredClone(draft);
   secondDraft.assignments[0].inv1Id = "teacher-2";

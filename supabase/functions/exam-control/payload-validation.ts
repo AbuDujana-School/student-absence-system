@@ -347,9 +347,20 @@ const DELEGATED_PROTECTED_SETTINGS = [
 
 function delegatedProtectedSettingsSignature(value: unknown): string {
   const payload = isPlainObject(value) ? value : {};
-  return stableJson(Object.fromEntries(DELEGATED_PROTECTED_SETTINGS.map((key) =>
-    [key, payload[key] === undefined ? null : payload[key]]
-  )));
+  const defaults: Record<string, unknown> = {
+    gradingReleaseDecisions: {},
+    gradingReleasePolicy: { allowGrade12TeachersInCore: false },
+    specialCommittee: { enabled: false, monitorCount: 1, stageIds: [], assignments: [] },
+    sharedMonitoringGroups: [],
+    floorMonitorAssignments: [],
+    floorMonitorSubjectLabels: {},
+    monitorCountByStageDate: {},
+    monitorNationalityByStageDate: {},
+  };
+  return stableJson(Object.fromEntries(DELEGATED_PROTECTED_SETTINGS.map((key) => {
+    const current = payload[key];
+    return [key, current === undefined || current === null ? defaults[key] : current];
+  })));
 }
 
 /**
