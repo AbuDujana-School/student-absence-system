@@ -296,36 +296,48 @@ function validWorkspaceEditorState(value: unknown): boolean {
   return true;
 }
 
+function validExamWorkspaceRecord(value: unknown): value is Record<string, unknown> {
+  if (!isPlainObject(value)) return false;
+  const workspace = value;
+  const workspaceFields = new Set([
+    "mode", "createdAt", "updatedAt", "baseRevision",
+    "baseDistributionVersion", "payload", "editorState",
+  ]);
+  return !Object.keys(workspace).some(key => !workspaceFields.has(key)) &&
+    (workspace.mode === "new" || workspace.mode === "edit") &&
+    typeof workspace.createdAt === "string" && workspace.createdAt.length <= 64 &&
+    Number.isFinite(Date.parse(workspace.createdAt)) &&
+    typeof workspace.updatedAt === "string" && workspace.updatedAt.length <= 64 &&
+    Number.isFinite(Date.parse(workspace.updatedAt)) &&
+    typeof workspace.baseRevision === "number" &&
+    Number.isSafeInteger(workspace.baseRevision) && workspace.baseRevision >= 0 &&
+    typeof workspace.baseDistributionVersion === "number" &&
+    Number.isSafeInteger(workspace.baseDistributionVersion) &&
+    workspace.baseDistributionVersion >= 0 &&
+    validExamCorePayload(workspace.payload) &&
+    validWorkspaceEditorState(workspace.editorState);
+}
+
 export function validExamPayload(value: unknown): value is Record<string, unknown> {
   if (!isPlainObject(value)) return false;
   if (value.schemaVersion === 7) return validExamCorePayload(value);
   if (value.schemaVersion !== 8) return false;
 
-  const envelopeFields = new Set(["schemaVersion", "officialSnapshot", "workspace"]);
+  const envelopeFields = new Set([
+    "schemaVersion", "officialSnapshot", "workspace", "officialEditWorkspace",
+  ]);
   if (Object.keys(value).some(key => !envelopeFields.has(key)) ||
       !validExamCorePayload(value.officialSnapshot)) return false;
 
-  if (value.workspace === null) return true;
-  if (!isPlainObject(value.workspace)) return false;
-  const workspace = value.workspace;
-  const workspaceFields = new Set([
-    "mode", "createdAt", "updatedAt", "baseRevision",
-    "baseDistributionVersion", "payload", "editorState",
-  ]);
-  if (Object.keys(workspace).some(key => !workspaceFields.has(key)) ||
-      (workspace.mode !== "new" && workspace.mode !== "edit") ||
-      typeof workspace.createdAt !== "string" || workspace.createdAt.length > 64 ||
-      !Number.isFinite(Date.parse(workspace.createdAt)) ||
-      typeof workspace.updatedAt !== "string" || workspace.updatedAt.length > 64 ||
-      !Number.isFinite(Date.parse(workspace.updatedAt)) ||
-      typeof workspace.baseRevision !== "number" ||
-      !Number.isSafeInteger(workspace.baseRevision) || workspace.baseRevision < 0 ||
-      typeof workspace.baseDistributionVersion !== "number" ||
-      !Number.isSafeInteger(workspace.baseDistributionVersion) ||
-      workspace.baseDistributionVersion < 0 ||
-      !validExamCorePayload(workspace.payload) ||
-      !validWorkspaceEditorState(workspace.editorState)) return false;
-
+  const workspace = value.workspace ?? null;
+  const officialEditWorkspace = value.officialEditWorkspace ?? null;
+  if (workspace !== null && !validExamWorkspaceRecord(workspace)) return false;
+  if (officialEditWorkspace !== null &&
+      (!validExamWorkspaceRecord(officialEditWorkspace) ||
+        officialEditWorkspace.mode !== "edit")) return false;
+  // Old v8 payloads used workspace.mode="edit". Continue accepting them, but
+  // never accept two simultaneous official-edit workspaces.
+  if (workspace?.mode === "edit" && officialEditWorkspace !== null) return false;
   return true;
 }
 
@@ -500,6 +512,7 @@ function grade12AssignmentSignature(value: unknown): string {
 export function isDelegatedExamWorkspaceSaveAllowed(
   currentOfficial: unknown,
   currentWorkspace: unknown,
+  currentOfficialEditWorkspace: unknown,
   requestedEnvelope: unknown,
   expectedRevision: unknown,
   currentRevision: number,
@@ -513,8 +526,14 @@ export function isDelegatedExamWorkspaceSaveAllowed(
     return false;
   }
 
+  // Delegated managers may not create, edit, or erase the separately protected
+  // general-administrator official-edit draft.
+  const requestedOfficialEditWorkspace = requestedEnvelope.officialEditWorkspace ?? null;
+  const currentOfficialEdit = currentOfficialEditWorkspace ?? null;
+  if (stableJson(requestedOfficialEditWorkspace) !== stableJson(currentOfficialEdit)) return false;
+
   const savedWorkspace = isPlainObject(currentWorkspace) ? currentWorkspace : null;
-  const requestedWorkspace = requestedEnvelope.workspace;
+  const requestedWorkspace = requestedEnvelope.workspace ?? null;
   if (requestedWorkspace === null) return true;
   if (!isPlainObject(requestedWorkspace) || !validExamCorePayload(requestedWorkspace.payload)) return false;
 
