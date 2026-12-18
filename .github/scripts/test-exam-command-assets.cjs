@@ -61,7 +61,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-d
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-dual-workspace-2';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-dual-workspace-1';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261218-interactive-editor-1';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261218-interactive-editor-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-dual-workspace-1';
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
