@@ -58,7 +58,7 @@ const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-ov
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261218-teacher-picker-refresh-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-const cloudScriptHref = './exam-command-cloud.js?v=20261218-dual-workspace-2';
+const cloudScriptHref = './exam-command-cloud.js?v=20261218-boot-recompute-3';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-dual-workspace-1';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261218-interactive-editor-2';
@@ -941,7 +941,7 @@ assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML cl
 
 assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v291['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v160['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v161['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
