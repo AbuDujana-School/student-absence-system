@@ -263,11 +263,11 @@
   function seatMarkup(row,slot,stats,which,rows) {
     if(slot==='inv2'&&requiredSeats(row)===1)return '';
     const teacher=row[slot],editable=which==='proposal'||which==='edit',uid=esc(row.uid);
-    if(!teacher?.id)return '<div class="edm-ie-seat empty" data-editor-drop="true" data-editor-uid="'+uid+
-      '" data-editor-slot="'+slot+'"><strong>مقعد '+(slot==='inv1'?'الأول':'الثاني')+' شاغر</strong>'+
+    if(!teacher?.id)return '<div class="edm-ie-seat empty'+(selected?' drop-ready':'')+'" data-editor-drop="true" data-editor-uid="'+uid+
+      '" data-editor-slot="'+slot+'"'+(selected?' aria-label="مقعد متاح لإسناد المعلم المحدد"':'')+'><strong>مقعد '+(slot==='inv1'?'الأول':'الثاني')+' شاغر</strong>'+
       '<small>'+(selected?'اضغط هنا لإسناد المعلم المحدد':'اسحب معلماً أو حدده ثم اختر المقعد')+'</small></div>';
     const override=row.dashboardManualOverride?.nationalityOverride===true&&stageKey(row)==='grade9'&&teacherNat(teacher)==='وافد';
-    return '<div class="edm-ie-seat occupied'+(override?' override':'')+'" data-editor-drop="true" data-editor-uid="'+uid+
+    return '<div class="edm-ie-seat occupied'+(override?' override':'')+(selected?' drop-ready':'')+'" data-editor-drop="true" data-editor-uid="'+uid+
       '" data-editor-slot="'+slot+'"><div class="edm-ie-person" '+(editable?'draggable="true" data-editor-drag="seat" data-editor-uid="'+uid+
       '" data-editor-slot="'+slot+'"':'')+'><div><strong>'+esc(teacherName(teacher))+'</strong><small>'+
       esc(teacher.subject||'التخصص غير محدد')+' · '+esc(teacherNat(teacher)||'الجنسية غير مؤكدة')+
@@ -330,12 +330,13 @@
       const available=item.status.type!=='busy'||(floorOnly&&which==='edit');
       const canUse=available&&(which==='proposal'||which==='edit');
       const statusLabel=floorOnly&&which==='edit'?'متاح بعد إلغاء مراقبة الدور في المسودة':item.status.label;
-      return '<article class="edm-ie-storage-person '+(available?'available':'busy')+'"'+
+      const isSelected=String(selected?.teacherId||'')===String(teacher.id);
+      return '<article class="edm-ie-storage-person '+(available?'available':'busy')+(isSelected?' selected':'')+'"'+
         (canUse?' draggable="true" data-editor-drag="storage" data-editor-teacher="'+esc(teacher.id)+'" data-editor-held="'+(isHeld?'true':'false')+'"':'')+'>'+
         '<div><strong>'+esc(teacherName(teacher))+'</strong><small>'+esc(teacher.subject||'التخصص غير محدد')+' · '+
         esc(teacherNat(teacher)||'الجنسية غير مؤكدة')+'</small><b>'+esc(statusLabel)+'</b></div>'+
         teacherMeta(teacher,stat,rows)+'<div class="edm-ie-pool-actions">'+
-        '<button type="button" data-editor-pick-storage="'+esc(teacher.id)+'"'+(canUse?'':' disabled')+'>تحديد للنقل</button>'+
+        '<button type="button" data-editor-pick-storage="'+esc(teacher.id)+'" aria-pressed="'+(isSelected?'true':'false')+'"'+(canUse?'':' disabled')+'>'+(isSelected?'تم التحديد ✓':'تحديد للنقل')+'</button>'+
         (isHeld?'<button type="button" class="store" data-editor-unhold="'+esc(teacher.id)+'">إعادة إلى بلا تكليف</button>':'')+
         '</div></article>';
     };
@@ -506,6 +507,12 @@
       '@media(max-width:900px){'+id+' .edm-ie-columns{grid-template-columns:repeat(2,minmax(0,1fr))}'+id+' .edm-ie-board{min-width:0}}',
       '@media(max-width:560px){'+id+'{padding:9px;border-radius:13px}'+id+' .head{padding:12px}'+id+' .head h2{font-size:16px}'+id+' .edm-ie-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}'+id+' .edm-ie-kpis>div{min-height:67px;padding:8px}'+id+' .edm-ie-kpis strong{font-size:18px}'+id+' .edm-ie-columns{grid-template-columns:1fr}'+id+' .edm-ie-board{min-width:0}'+id+' .tools{align-items:stretch}'+id+' .tools input{min-width:100%}'+id+' .actions{width:100%}'+id+' .actions .btn{flex:1}}',
       '@media(prefers-reduced-motion:reduce){'+id+' *, '+id+' *:before, '+id+' *:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}'
+    );
+    lines.push(
+      id+' .edm-ie-seat.drop-ready{border:2px dashed #059669;background:linear-gradient(135deg,#ecfdf5,#fff);box-shadow:0 0 0 2px rgba(5,150,105,.08),0 5px 12px rgba(5,150,105,.08);cursor:pointer}',
+      id+' .edm-ie-seat.drop-ready:after{content:"مقعد هدف";display:block;margin-top:4px;color:#047857;font-size:9px;font-weight:900;text-align:center}',
+      id+' .edm-ie-storage-person.selected{border:2px solid #059669!important;background:linear-gradient(135deg,#d1fae5,#fff)!important;box-shadow:0 0 0 3px rgba(5,150,105,.12),0 6px 13px rgba(6,78,59,.09)}',
+      id+' .edm-ie-storage-person.selected .edm-ie-pool-actions button[aria-pressed="true"]{border-color:#047857;background:#047857;color:#fff}'
     );
     const style=document.createElement('style');style.id='edm-ie-style';style.textContent=lines.join('\n');document.head.appendChild(style);
   }
