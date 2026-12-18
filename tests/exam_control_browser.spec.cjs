@@ -834,8 +834,20 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   };
   const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin", workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  // Correction-release decisions are seeded in the fixture before boot so they belong
-  // to the immutable official snapshot, not the editable draft workspace.
+  // Add an invalid correction date to the in-memory official fixture before the
+  // edit workspace starts. The report must exclude it, without causing a cloud
+  // save from an incidental draft mutation during this print-only regression.
+  await page.evaluate(() => {
+    const rows = ExamOfficialPrintCenter.releaseModel();
+    const arabic = rows.find(row => row.stageId === "grade9" && row.subject === "اللغة العربية");
+    const maths = rows.find(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject));
+    const invalid = rows.find(row => row.key !== arabic?.key && row.key !== maths?.key);
+    if (!arabic || !maths || !invalid) throw new Error("Correction-release fixture rows are incomplete");
+    state.gradingReleaseDecisions = {
+      ...(state.gradingReleaseDecisions || {}),
+      [invalid.key]: { status:"release", date:"2026/99/99" }
+    };
+  });
   // Manual floor-monitor edits are gated by the same explicit workspace as other
   // official distribution changes; the test must enter edit mode before editing.
   await page.locator("#exam-workspace-edit").click();
@@ -976,11 +988,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const releaseMath = initialReleaseRows.find(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject));
     const releaseInvalid = initialReleaseRows.find(row => row.key !== releaseArabic?.key && row.key !== releaseMath?.key);
     if (!releaseArabic || !releaseMath || !releaseInvalid) throw new Error("Correction release rows were not built from the current schedule");
-    state.gradingReleaseDecisions = {
-      [releaseArabic.key]: { status: "release", date: "2026/12/23" },
-      [releaseMath.key]: { status: "none" },
-      [releaseInvalid.key]: { status: "release", date: "2026/99/99" }
-    };
+    // The invalid-date decision was placed in the official fixture before edit mode.
+    // Do not mutate state here: this test must remain print-only and issue no save_state.
     const releaseRows = ExamOfficialPrintCenter.releaseModel();
     const releaseHtml = ExamOfficialPrintCenter.releaseHtml();
     const printDocuments = {};
