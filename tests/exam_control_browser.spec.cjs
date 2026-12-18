@@ -12973,7 +12973,7 @@ test("special committee permits multiple non-overlapping sessions and reports ac
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
   await expect(panel.locator("[data-special-count]")).toHaveValue("1");
-  await expect(panel.locator(".edm-special-note")).toContainText("يجوز تكليف المعلم بأكثر من جلسة في اليوم نفسه إذا لم تتداخل أوقاتها");
+  await expect(panel.locator(".edm-special-note")).toContainText("كما يجوز تكليف المعلم بأكثر من جلسة في اليوم نفسه إذا لم تتداخل أوقاتها");
   const monitorCountOptions = await panel.locator("[data-special-count] option").evaluateAll(nodes =>
     nodes.map(node => node.value)
   );
@@ -13110,7 +13110,7 @@ test("special committee keeps manager pins, balances all saved hours and fills o
     },
     {
       id: "special-b-vacancy-subject-expat", name: "معلم متخصص", nat: "وافد",
-      subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9", "grade12"], excludedDates: []
+      subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade12"], excludedDates: []
     },
     {
       id: "special-floor-blocked", name: "معلم مراقب دور", nat: "وافد",
@@ -13168,9 +13168,11 @@ test("special committee keeps manager pins, balances all saved hours and fills o
     distributionDirty: false
   };
 
-  const calls = await openExam(page, { role: "admin", payload });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
+  // Enter edit mode directly so ordinary allocation cannot claim the teacher
+  // before this focused special-committee vacancy test runs.
+  await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
@@ -14181,14 +14183,19 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
 
   // Replacing an occupied seat from the unassigned pool must hold the displaced
   // teacher; Undo must restore the seat and the exact previous hold set.
-  await resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-4"]').click();
-  await resumedEditor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]').click();
+  const replacementButton = resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-4"]');
+  await replacementButton.click();
+  await expect(replacementButton).toHaveAttribute("aria-pressed", "true");
+  const replacementTarget = resumedEditor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]');
+  await expect(replacementTarget).toHaveClass(/drop-ready/);
+  await replacementTarget.click();
   const replaced = await page.evaluate(() => ({
     seat: window.ExamInteractiveAssignmentEditor.getRows()
       .find(item => item.uid === "interactive-paid-exam_c22")?.inv1?.id || "",
-    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    toast: document.querySelector("#toast-container")?.innerText || ""
   }));
-  expect(replaced.seat).toBe("interactive-paid-teacher-4");
+  expect(replaced.seat, "Replacement feedback: "+replaced.toast).toBe("interactive-paid-teacher-4");
   expect(replaced.held).toContain("interactive-paid-teacher-3");
   await expect(resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-3"]')).toBeVisible();
   await resumedEditor.locator("[data-editor-undo]").click();
@@ -14204,7 +14211,9 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
 
   // Reapply the replacement, return the displaced teacher to the unassigned
   // pool, then deliberately assign that teacher again from the pool.
-  await resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-4"]').click();
+  const secondReplacementButton = resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-4"]');
+  await secondReplacementButton.click();
+  await expect(secondReplacementButton).toHaveAttribute("aria-pressed", "true");
   await resumedEditor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]').click();
   await expect(resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-3"]')).toBeVisible();
   await resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-3"]').click();
