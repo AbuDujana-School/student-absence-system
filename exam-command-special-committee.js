@@ -693,15 +693,28 @@
     const working = clone(current.assignments);
     const byUid = new Map(working.map(item => [String(item.uid || ''), item]));
     const issues = [];
-    const plannedRecords = () => events.map(event => {
-      const record = byUid.get(event.uid) || {};
-      return {
-        ...event,
-        inv1Id: String(record.inv1Id || ''),
-        inv2Id: current.monitorCount === 2 ? String(record.inv2Id || '') : ''
-      };
-    });
     const validationContext = buildProposalValidationContext(events, teachers);
+    // Keep one stable record array so the WeakMap index is reused across
+    // validations. Refresh only the two mutable monitor IDs before each check.
+    const plannedRecordSnapshots = events.map(event => ({
+      ...event,
+      inv1Id: '',
+      inv2Id: ''
+    }));
+    const plannedRecordsByUid = new Map(plannedRecordSnapshots.map(record => [
+      String(record.uid), record
+    ]));
+    const plannedRecords = () => {
+      plannedRecordSnapshots.forEach(record => {
+        const saved = byUid.get(String(record.uid)) || {};
+        record.inv1Id = String(saved.inv1Id || '');
+        record.inv2Id = current.monitorCount === 2 ? String(saved.inv2Id || '') : '';
+      });
+      return plannedRecordSnapshots;
+    };
+    const invalidatePlannedDutyIndex = () => {
+      validationContext.specialDutyIndices = new WeakMap();
+    };
     proposalValidationContext = validationContext;
     const baseHoursById = new Map(teachers.map(teacher => [
       String(teacher.id), Math.max(0, Number(stats.get(String(teacher.id))?.hours) || 0)
@@ -776,7 +789,10 @@
         }
 
         // Only automatic selections may be released and recalculated.
-        if (rawId) saved[idKey] = '';
+        if (rawId) {
+          saved[idKey] = '';
+          invalidatePlannedDutyIndex();
+        }
         saved[manualKey] = false;
       }
     });
@@ -819,6 +835,7 @@
         }
         saved[idKey] = String(chosen.id);
         saved[manualKey] = false;
+        invalidatePlannedDutyIndex();
         addPlannedDuty(chosen.id, event);
       }
     });
