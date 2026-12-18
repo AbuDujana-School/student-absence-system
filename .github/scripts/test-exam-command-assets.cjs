@@ -1459,13 +1459,13 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الأولى">x<sub>1</sub></span>') &&
   dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الثانية">x<sub>2</sub></span>') &&
   dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
-  dayMatrixHtml.includes('class="day-head day-group" colspan="4"') &&
+  dayMatrixHtml.includes('class="day-head day-group" colspan="5"') &&
   dayMatrixHtml.includes('class="stage-subhead">9</th>') &&
   dayMatrixHtml.includes('class="stage-subhead">10</th>') &&
   dayMatrixHtml.includes('class="stage-subhead">11</th>') &&
-  !dayMatrixHtml.includes('class="stage-subhead">12</th>') &&
+  dayMatrixHtml.includes('class="stage-subhead">12</th>') &&
   !dayMatrixHtml.includes('om-duty-subject') &&
-  dayMatrixHtml.includes('class="stage-subhead reserve-subhead"><span class="om-vertical-label">احتياط</span></th>'),
+  dayMatrixHtml.includes('class="stage-subhead reserve-subhead floor-subhead"><span class="om-vertical-label">احتياط</span></th>'),
   'The daily matrix must show grade columns, committee numbers and period markers without subject names or legacy reserve labels');
 assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
   'Weekday labels must be derived from the actual date rather than stale stored weekday text');
