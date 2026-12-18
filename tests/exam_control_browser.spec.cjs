@@ -13295,6 +13295,97 @@ test("distribution workspace keeps the official snapshot unchanged through save,
 });
 
 
+
+
+test("new-distribution proposal editor applies and permanently saves a Grade 9 expatriate exception", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = true;
+  payload.assignments = null;
+  payload.lockedCommittees = {};
+
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "new" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await seedFloorMonitorsForTest(page);
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await expect(page.locator("#edm-auto-run")).toBeEnabled();
+  await page.locator("#edm-auto-run").click();
+  await waitForInteractiveProposal(page, 30000);
+
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+  const choice = await page.evaluate(() => {
+    const rows = window.ExamInteractiveAssignmentEditor.getRows();
+    const target = rows.find(row => row.uid === "duty-day-one_c1");
+    const assigned = new Set(rows.flatMap(row => [row.inv1?.id, row.inv2?.id]).filter(Boolean));
+    const replacement = state.teachers.expat.find(teacher =>
+      !assigned.has(String(teacher.id)) &&
+      !(state.floorMonitorAssignments || []).some(item =>
+        String(item.teacherId || "") === String(teacher.id) && String(item.date || "").replace(/-/g, "/") === "2026/12/20"
+      ) &&
+      !ConstraintValidator.isExcused(teacher, "2026/12/20") &&
+      !ConstraintValidator.isGradingReleaseDay(teacher, "2026/12/20", state.coreReleaseMap || {})
+    );
+    return {
+      targetTeacherId: target?.inv1?.id || "",
+      targetNationality: target?.inv1?.nat || "",
+      replacementId: replacement?.id || ""
+    };
+  });
+  expect(choice.targetTeacherId).toBeTruthy();
+  expect(choice.targetNationality).toBe("عماني");
+  expect(choice.replacementId).toBeTruthy();
+
+  await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
+  await editor.locator('[data-editor-pick-storage="' + choice.replacementId + '"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
+
+  const preview = await page.evaluate(() => {
+    const row = state.pendingDistributionProposal?.committees?.find(item => item.uid === "duty-day-one_c1");
+    return {
+      mode: window.ExamInteractiveAssignmentEditor.getMode(),
+      teacherId: row?.inv1?.id || "",
+      override: row?.dashboardManualOverride || null,
+      officialStillUnchanged: !state.assignments?.some(item => item.uid === "duty-day-one_c1" && item.inv1?.id === row?.inv1?.id)
+    };
+  });
+  expect(preview.mode).toBe("proposal");
+  expect(preview.teacherId).toBe(choice.replacementId);
+  expect(preview.override).toEqual({ requiredMonitorCount: 1, nationalityOverride: true });
+  expect(preview.officialStillUnchanged).toBe(true);
+
+  await approveInteractiveProposal(page);
+  await expect(page.locator("#modal-confirm")).toBeVisible();
+  await page.locator("#btn-confirm-ok").click();
+  await expect.poll(() => {
+    const row = calls.latestCloudPayload()?.officialSnapshot?.assignments
+      ?.find(item => item.uid === "duty-day-one_c1");
+    return row?.inv1Id || "";
+  }, { timeout: 30000 }).toBe(choice.replacementId);
+
+  const saved = calls.latestCloudPayload().officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1");
+  expect(saved.dashboardManualOverride).toEqual({
+    requiredMonitorCount: 1,
+    nationalityOverride: true
+  });
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-interactive-editor")).toBeVisible();
+  const restored = await page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.getRows()
+      .find(item => item.uid === "duty-day-one_c1")?.inv1?.id || ""
+  );
+  expect(restored).toBe(choice.replacementId);
+});
+
 test("interactive editor allows audited expatriate Grade 9 exception and persists it in the official snapshot", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
