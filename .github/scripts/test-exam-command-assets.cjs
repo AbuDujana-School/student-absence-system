@@ -608,17 +608,26 @@ for (const helper of ['renderTeacherDirectoryOverview', 'applyTeacherDirectoryGr
     'Teacher directory presentation helper must not be duplicated in HTML: ' + helper);
 }
 assert.ok(uiHelpers.includes('function computeTeacherMonitoringCounts(') &&
-  uiHelpers.includes('data-monitor-count="assigned-total"') &&
-  managementView.includes('computeTeacherMonitoringCounts('),
-  'Teacher directory overview must show the live unique teacher count derived from saved monitoring seats');
+  uiHelpers.includes('function buildTeacherMonitoringOverviewModel(') &&
+  uiHelpers.includes('data-source-mode=') &&
+  managementView.includes('buildTeacherMonitoringOverviewModel(') &&
+  managementView.includes('state.pendingDistributionProposal') &&
+  distributionManager.includes("if (typeof renderTeachers === 'function') renderTeachers();"),
+  'Teacher directory overview must mirror the live algorithm proposal and revert to saved assignments on cancellation');
 
 const monitoringCountSource = uiHelpers.match(
   /function computeTeacherMonitoringCounts\(teachers, assignments, committees, specialRecords\) \{[\s\S]*?\n\}/
 );
+const monitoringModelSource = uiHelpers.match(
+  /function buildTeacherMonitoringOverviewModel\([\s\S]*?\n\}/
+);
 assert.ok(monitoringCountSource, 'Pure actual teacher-monitoring count function must remain available');
+assert.ok(monitoringModelSource, 'Proposal/saved monitoring projection model must remain available');
 const monitoringCountSandbox = {};
 vm.runInNewContext(
-  monitoringCountSource[0] + '\nthis.computeTeacherMonitoringCounts = computeTeacherMonitoringCounts;',
+  monitoringCountSource[0] + '\n' + monitoringModelSource[0] +
+    '\nthis.computeTeacherMonitoringCounts = computeTeacherMonitoringCounts;' +
+    '\nthis.buildTeacherMonitoringOverviewModel = buildTeacherMonitoringOverviewModel;',
   monitoringCountSandbox
 );
 const monitoringCountResult = JSON.parse(JSON.stringify(
@@ -667,6 +676,78 @@ assert.deepEqual(monitoringCountResult, {
   staleAssignmentIds: 1,
   invalidDirectoryEntries: 1
 }, 'Monitoring counts must use unique live teacher IDs, include special duties, ignore inactive UID rows, and separate paid Grade 12');
+
+const previewTeachers = [
+  { id: 'preview-1', nat: 'عماني' },
+  { id: 'preview-2', nat: 'وافد' },
+  { id: 'preview-3', nat: 'عماني' },
+  { id: 'preview-4', nat: 'وافد' },
+  { id: 'preview-5', nat: 'عماني' }
+];
+const previewSpecial = [{
+  stageIds: ['grade9','grade10'], requiredMonitorCount: 2,
+  inv1Id: 'preview-5', inv2Id: 'preview-2'
+}];
+const proposalModel = JSON.parse(JSON.stringify(
+  monitoringCountSandbox.buildTeacherMonitoringOverviewModel(
+    previewTeachers, [], [], previewSpecial, {
+      createdAt: '2026-12-18T09:00:00.000Z',
+      committees: [
+        { uid: 'proposal-g9', stageId: 'grade9', requiredMonitorCount: 1,
+          inv1: { id: 'preview-1' }, inv2: null },
+        { uid: 'proposal-g10', stageId: 'grade10', requiredMonitorCount: 2,
+          inv1: { id: 'preview-2' }, inv2: null },
+        { uid: 'proposal-g11', stageId: 'grade11', requiredMonitorCount: 2,
+          inv1: null, inv2: null }
+      ],
+      grade12Committees: [
+        { uid: 'proposal-g12', stageId: 'grade12', requiredMonitorCount: 2,
+          inv1: { id: 'preview-4' }, inv2: null }
+      ]
+    }
+  )
+));
+assert.equal(proposalModel.isProposalPreview, true);
+assert.equal(proposalModel.source, 'proposal');
+assert.equal(proposalModel.createdAt, '2026-12-18T09:00:00.000Z');
+assert.deepEqual(proposalModel.counts, {
+  directoryTotal: 5,
+  assignedTotal: 4,
+  unassignedTotal: 1,
+  assignedCore: 3,
+  assignedGrade12: 1,
+  grade9: 2,
+  grade10: 2,
+  grade11: 0,
+  grade12: 1,
+  specialTotal: 2,
+  assignedOmani: 2,
+  assignedExpat: 2,
+  assignedUnknownNationality: 0,
+  staleAssignmentIds: 0,
+  invalidDirectoryEntries: 0
+}, 'The teacher card must show the unapproved algorithm proposal, not stale saved assignments');
+
+const savedModel = JSON.parse(JSON.stringify(
+  monitoringCountSandbox.buildTeacherMonitoringOverviewModel(
+    previewTeachers,
+    [
+      { uid: 'saved-g9', inv1Id: 'preview-1', inv2Id: null },
+      { uid: 'saved-g10', inv1Id: 'preview-3', inv2Id: null },
+      { uid: 'saved-g12', inv1Id: 'preview-4', inv2Id: null }
+    ],
+    [
+      { uid: 'saved-g9', stageId: 'grade9', requiredMonitorCount: 1 },
+      { uid: 'saved-g10', stageId: 'grade10', requiredMonitorCount: 2 },
+      { uid: 'saved-g12', stageId: 'grade12', requiredMonitorCount: 2 }
+    ],
+    previewSpecial,
+    null
+  )
+));
+assert.equal(savedModel.isProposalPreview, false);
+assert.equal(savedModel.source, 'saved');
+assert.equal(savedModel.counts.assignedTotal, 4);
 assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
   'Teacher-directory presentation helpers must remain independent from application state and authorization');
 assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
