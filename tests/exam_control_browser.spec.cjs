@@ -651,6 +651,8 @@ test("legacy daily and Grade 12 print execution reads official assignments while
   const payload = buildWorkspaceApprovalFixture();
   await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator("#exam-workspace-edit").click();
 
   const result = await page.evaluate(() => {
@@ -14122,7 +14124,8 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await expect(page.locator("#exam-distribution-workspace")).toBeVisible();
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#exam-cloud-status")).toContainText("متصل", { timeout: 15000 });
   await expect(page.locator("#exam-workspace-discard")).toHaveCount(0);
   expect(await page.evaluate(() => typeof window.ExamDistributionWorkspace.discard)).toBe("undefined");
