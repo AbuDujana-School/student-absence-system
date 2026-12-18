@@ -13454,7 +13454,44 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   expect(draft.first).toBe("interactive-paid-teacher-3");
   expect(draft.count).toBe(1);
 
-  await editor.locator("[data-editor-approve]").click();
+  // Pause the draft, reload the whole application, and resume it. The paid
+  // replacement must remain in the saved draft while the official seat stays unchanged.
+  await page.locator("#exam-workspace-pause").click();
+  await expect(page.locator("#exam-workspace-resume")).toBeVisible({ timeout: 15000 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#exam-workspace-resume")).toBeVisible({ timeout: 15000 });
+  const savedBeforeResume = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    const draftRow = envelope.workspace?.payload?.assignments
+      ?.find(item => item.uid === "interactive-paid-exam_c22");
+    const officialRow = envelope.officialSnapshot?.assignments
+      ?.find(item => item.uid === "interactive-paid-exam_c22");
+    return {
+      mode: envelope.workspace?.mode || null,
+      draftId: draftRow?.inv1Id || "",
+      officialId: officialRow?.inv1Id || ""
+    };
+  });
+  expect(savedBeforeResume).toEqual({
+    mode: "edit",
+    draftId: "interactive-paid-teacher-3",
+    officialId: "interactive-paid-teacher-2"
+  });
+
+  await page.locator("#exam-workspace-resume").click();
+  await page.waitForFunction(() =>
+    window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const resumedEditor = page.locator("#edm-interactive-editor");
+  await expect(resumedEditor).toBeVisible();
+  const resumedTeacher = await page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.getRows()
+      .find(item => item.uid === "interactive-paid-exam_c22")?.inv1?.id || ""
+  );
+  expect(resumedTeacher).toBe("interactive-paid-teacher-3");
+
+  await resumedEditor.locator("[data-editor-approve]").click();
   await expect.poll(() => {
     const saved = calls.latestCloudPayload()?.officialSnapshot?.assignments || [];
     return saved.find(item => item.uid === "interactive-paid-exam_c22")?.inv1Id || "";
