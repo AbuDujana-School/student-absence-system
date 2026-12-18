@@ -12,7 +12,7 @@ const REPO_ROOT = path.join(__dirname, "..");
 
 function corePayload(payload) {
   return payload?.schemaVersion === 8
-    ? (payload.workspace?.payload || payload.officialSnapshot)
+    ? (payload.workspace?.payload || payload.officialEditWorkspace?.payload || payload.officialSnapshot)
     : payload;
 }
 const examCoreContext = { URLSearchParams, location: { search: "" } };
@@ -320,7 +320,7 @@ async function openExam(page, options = {}) {
     try { body = request.postDataJSON() || {}; } catch (_) {}
     if (body.payload?.schemaVersion === 8) {
       const envelope = body.payload;
-      const corePayload = envelope.workspace?.payload || envelope.officialSnapshot;
+      const corePayload = envelope.workspace?.payload || envelope.officialEditWorkspace?.payload || envelope.officialSnapshot;
       body.payload = new Proxy(envelope, {
         get(target, property, receiver) {
           if (Reflect.has(target, property)) return Reflect.get(target, property, receiver);
@@ -443,7 +443,7 @@ async function openExam(page, options = {}) {
     // is redundant and can mask the actual boot failure in fixed-clock tests.
     await expectExamBootComplete(page, 20000);
     const cloudCore = cloudPayload?.schemaVersion === 8
-      ? (cloudPayload.workspace?.payload || cloudPayload.officialSnapshot)
+      ? (cloudPayload.workspace?.payload || cloudPayload.officialEditWorkspace?.payload || cloudPayload.officialSnapshot)
       : cloudPayload;
     const persistedWorkspace = cloudPayload?.schemaVersion === 8
       ? (cloudPayload.officialEditWorkspace || cloudPayload.workspace || null)
@@ -9529,7 +9529,7 @@ test("revision conflict recovery preserves the newest local edit made while the 
   const recovery = await page.evaluate(() => ({
     backup: (() => {
       const payload = examCloudLocalBackup?.payload;
-      return payload?.schemaVersion === 8 ? (payload.workspace?.payload || payload.officialSnapshot) : payload;
+      return payload?.schemaVersion === 8 ? (payload.workspace?.payload || payload.officialEditWorkspace?.payload || payload.officialSnapshot) : payload;
     })(),
     pending: examCloudPendingPayload,
     conflict: examCloudConflict
@@ -12825,7 +12825,7 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
   const result = await page.evaluate(() => {
     const hasRecoveryName = payload => {
       const core = payload?.schemaVersion === 8
-        ? (payload.workspace?.payload || payload.officialSnapshot)
+        ? (payload.workspace?.payload || payload.officialEditWorkspace?.payload || payload.officialSnapshot)
         : payload;
       return (core?.floorMonitorAssignments || []).some(item =>
         item.displayName === "مراقب دور لم يصل حفظه سحابياً" && item.manualOnly === true
