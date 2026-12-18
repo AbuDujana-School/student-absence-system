@@ -263,11 +263,13 @@
   }
 
   function hasRegularDutyConflict(teacherId, event) {
-    // A committee is a daily assignment, not merely a time interval.
+    // Only overlapping intervals conflict. Separate sessions on the same
+    // exam date are valid and contribute their actual hours independently.
     return (Array.isArray(state.assignments) ? state.assignments : []).some(record =>
       dutyDate(record) === event.date &&
       [record?.inv1Id, record?.inv2Id, record?.inv1?.id, record?.inv2?.id]
-        .some(personId => String(personId || '') === teacherId)
+        .some(personId => String(personId || '') === teacherId) &&
+      dutyIntervalsOverlap(event, record)
     );
   }
 
@@ -286,7 +288,8 @@
 
   function hasSpecialDutyConflict(teacherId, event, records) {
     return records.some(record => record.uid !== event.uid && dayKey(record.date) === event.date &&
-      (record.inv1Id === teacherId || record.inv2Id === teacherId));
+      (record.inv1Id === teacherId || record.inv2Id === teacherId) &&
+      dutyIntervalsOverlap(event, record));
   }
 
   function validationIssue(teacher, event, slot, records) {
@@ -324,32 +327,16 @@
     const id = String(teacherId || '');
     const normalizedDate = dayKey(date);
     if (!id || !normalizedDate || !config().enabled) return false;
-    const refs = {
-      special: state.specialCommittee,
-      examSchedule: state.examSchedule,
-      assignments: state.assignments,
-      examStages: state.examStages,
-      teachers: state.teachers
-    };
-    const cached = teacherDutyDateIndexCache;
-    if (!cached || cached.refs.special !== refs.special ||
-        cached.refs.examSchedule !== refs.examSchedule ||
-        cached.refs.assignments !== refs.assignments ||
-        cached.refs.examStages !== refs.examStages ||
-        cached.refs.teachers !== refs.teachers) {
-      const index = new Set();
-      activeRecords().forEach(record => {
-        [record.inv1Id, record.inv2Id].filter(Boolean).forEach(personId => {
-          index.add(String(personId) + '|' + dayKey(record.date));
-        });
-      });
-      teacherDutyDateIndexCache = { refs, index };
-    }
-    if (!teacherDutyDateIndexCache.index.has(id + '|' + normalizedDate)) return false;
-    // The special committee is a real daily assignment in the selected
-    // grade(s). It consumes the teacher's one-monitoring-duty-per-day allowance
-    // even when another session on that date has a different clock interval.
-    return true;
+    const records = activeRecords().filter(record =>
+      dayKey(record.date) === normalizedDate &&
+      [record.inv1Id, record.inv2Id].some(personId => String(personId || '') === id)
+    );
+    if (!records.length) return false;
+    // With a target interval, block only a real overlap. Without one,
+    // preserve the broad same-day availability query.
+    return candidateDuty
+      ? records.some(record => dutyIntervalsOverlap(candidateDuty, record))
+      : true;
   }
 
   function notify(message, tone) {
@@ -571,13 +558,13 @@
         grade10: 'الصف العاشر',
         grade11: 'الصف الحادي عشر',
         grade12: 'الصف الثاني عشر'
-      })[String(record.stageId || '')] || 'صف غير محدد',
+      })[String(record.stageId || record.stageIds?.[0] || '')] || 'صف غير محدد',
       grade: (({
         grade9: 'الصف التاسع',
         grade10: 'الصف العاشر',
         grade11: 'الصف الحادي عشر',
         grade12: 'الصف الثاني عشر'
-      })[String(record.stageId || '')] || 'صف غير محدد') + ' — اللجنة الخاصة',
+      })[String(record.stageId || record.stageIds?.[0] || '')] || 'صف غير محدد') + ' — اللجنة الخاصة',
       specialCommittee: true,
       requiredMonitorCount: config().monitorCount
     }));
@@ -688,7 +675,7 @@
       '<div class="edm-special-config"><div class="edm-special-stage-list">' + checkboxes + '</div>' +
       countSelect + '<button type="button" data-special-save-config' + (editable ? '' : ' disabled') +
       '>حفظ إعداد اللجنة</button></div>' +
-      '<p class="edm-special-note">تُضاف اللجنة الخاصة إلى الصفوف المحددة أعلاه، ويُحتسب تكليفها ضمن عبء المعلم في تلك الصفوف. لا يجمع المعلم بين اللجنة الخاصة وأي تكليف مراقبة آخر في اليوم نفسه؛ ويجب إخلاء التكليف السابق أولاً. تُراعى مراقبة الدور والإعفاءات المسجلة.</p>' +
+      '<p class="edm-special-note">تُضاف اللجنة الخاصة إلى الصفوف المحددة أعلاه، ويُحتسب تكليفها ضمن عبء المعلم في تلك الصفوف. يجوز تكليف المعلم بأكثر من جلسة في اليوم نفسه إذا لم تتداخل أوقاتها؛ ويُمنع الجمع بين الفترات المتداخلة أو مع مراقبة الدور والإعفاءات المسجلة.</p>' +
       (current.enabled ? (rows.length
         ? '<div class="edm-special-events"><div class="edm-special-events-heading"><strong>أيام اللجنة حسب جدول الاختبارات</strong>' +
           '<button type="button" data-special-proposal' + (editable ? '' : ' disabled') +
