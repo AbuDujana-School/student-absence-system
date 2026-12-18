@@ -32,6 +32,62 @@ function basePayload(): ExamPayloadFixture {
   };
 }
 
+Deno.test("accepts schema v8 envelopes with an official snapshot and no draft", () => {
+  const envelope = {
+    schemaVersion: 8,
+    officialSnapshot: basePayload(),
+    workspace: null,
+  };
+  assert(validExamPayload(envelope), "A v8 envelope must accept a validated v7 official snapshot.");
+});
+
+Deno.test("accepts isolated new and edit workspaces without changing the official snapshot", () => {
+  const official = basePayload();
+  const draft = basePayload();
+  const envelope = {
+    schemaVersion: 8,
+    officialSnapshot: official,
+    workspace: {
+      mode: "new",
+      createdAt: "2026-12-18T04:00:00.000Z",
+      updatedAt: "2026-12-18T04:01:00.000Z",
+      baseRevision: 12,
+      baseDistributionVersion: 4,
+      payload: draft,
+    },
+  };
+  assert(validExamPayload(envelope), "A valid new-distribution workspace must pass.");
+  envelope.workspace.mode = "edit";
+  assert(validExamPayload(envelope), "A valid current-distribution edit workspace must pass.");
+});
+
+Deno.test("rejects malformed v8 workspace metadata or nested snapshots", () => {
+  const validEnvelope = () => ({
+    schemaVersion: 8,
+    officialSnapshot: basePayload(),
+    workspace: {
+      mode: "new",
+      createdAt: "2026-12-18T04:00:00.000Z",
+      updatedAt: "2026-12-18T04:01:00.000Z",
+      baseRevision: 12,
+      baseDistributionVersion: 4,
+      payload: basePayload(),
+    },
+  });
+  const invalidMode = validEnvelope();
+  invalidMode.workspace.mode = "rebuild-everything";
+  assert(!validExamPayload(invalidMode), "Unknown workspace modes must be rejected.");
+  const invalidRevision = validEnvelope();
+  invalidRevision.workspace.baseRevision = -1;
+  assert(!validExamPayload(invalidRevision), "Negative base revisions must be rejected.");
+  const invalidDraft = validEnvelope();
+  invalidDraft.workspace.payload.schemaVersion = 6;
+  assert(!validExamPayload(invalidDraft), "The workspace must contain a validated v7 core snapshot.");
+  const missingOfficial = validEnvelope();
+  delete missingOfficial.officialSnapshot;
+  assert(!validExamPayload(missingOfficial), "A workspace must never be accepted without its official baseline.");
+});
+
 Deno.test("accepts schema v7 and the intentionally unconfigured Grade 12 stage", () => {
   assert(validExamPayload(basePayload()), "A schema v7 zero-section Grade 12 stage must be accepted before school configuration.");
 });

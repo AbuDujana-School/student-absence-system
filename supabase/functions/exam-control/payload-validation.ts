@@ -220,7 +220,7 @@ function validFloorMonitorAssignments(
   });
 }
 
-export function validExamPayload(value: unknown): value is Record<string, unknown> {
+function validExamCorePayload(value: unknown): value is Record<string, unknown> {
   if (!isPlainObject(value) || value.schemaVersion !== 7) return false;
   if (!Array.isArray(value.examSchedule) || value.examSchedule.length > 1000) return false;
   if (!Array.isArray(value.examStages) || value.examStages.length < 1 || value.examStages.length > 100) return false;
@@ -279,5 +279,37 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
   if (!validFloorMonitorAssignments(value.floorMonitorAssignments, teachers, value.examSchedule)) return false;
   if (!validSharedMonitoringGroups(value.sharedMonitoringGroups)) return false;
   if (!validSpecialCommittee(value.specialCommittee)) return false;
+  return true;
+}
+
+export function validExamPayload(value: unknown): value is Record<string, unknown> {
+  if (!isPlainObject(value)) return false;
+  if (value.schemaVersion === 7) return validExamCorePayload(value);
+  if (value.schemaVersion !== 8) return false;
+
+  const envelopeFields = new Set(["schemaVersion", "officialSnapshot", "workspace"]);
+  if (Object.keys(value).some(key => !envelopeFields.has(key)) ||
+      !validExamCorePayload(value.officialSnapshot)) return false;
+
+  if (value.workspace === null) return true;
+  if (!isPlainObject(value.workspace)) return false;
+  const workspace = value.workspace;
+  const workspaceFields = new Set([
+    "mode", "createdAt", "updatedAt", "baseRevision",
+    "baseDistributionVersion", "payload",
+  ]);
+  if (Object.keys(workspace).some(key => !workspaceFields.has(key)) ||
+      (workspace.mode !== "new" && workspace.mode !== "edit") ||
+      typeof workspace.createdAt !== "string" || workspace.createdAt.length > 64 ||
+      !Number.isFinite(Date.parse(workspace.createdAt)) ||
+      typeof workspace.updatedAt !== "string" || workspace.updatedAt.length > 64 ||
+      !Number.isFinite(Date.parse(workspace.updatedAt)) ||
+      typeof workspace.baseRevision !== "number" ||
+      !Number.isSafeInteger(workspace.baseRevision) || workspace.baseRevision < 0 ||
+      typeof workspace.baseDistributionVersion !== "number" ||
+      !Number.isSafeInteger(workspace.baseDistributionVersion) ||
+      workspace.baseDistributionVersion < 0 ||
+      !validExamCorePayload(workspace.payload)) return false;
+
   return true;
 }
