@@ -422,6 +422,28 @@ function buildWorkspaceApprovalFixture() {
     enabled: true,
     teacherIds: ["duty-swap-teacher-1", "duty-swap-teacher-2"]
   }];
+  payload.specialCommittee = {
+    enabled: true,
+    monitorCount: 1,
+    stageIds: ["grade9"],
+    assignments: [{
+      uid: "special-manual-workspace",
+      date: "2026/12/20",
+      start: "08:00",
+      end: "09:00",
+      startMin: 480,
+      endMin: 540,
+      actualMinutes: 60,
+      hours: 1,
+      segments: [{ start: "08:00", end: "09:00", startMin: 480, endMin: 540 }],
+      periodId: "1",
+      stageIds: ["grade9"],
+      inv1Id: "duty-swap-teacher-7",
+      inv2Id: "",
+      inv1Manual: true,
+      inv2Manual: false
+    }]
+  };
   payload.gradingReleaseDecisions = {
     '["grade9","workspace-test","اختبار تجريبي","test"]': { status: "none" }
   };
@@ -447,6 +469,11 @@ test("new distribution starts without prior core committee pins while retaining 
     teachers: state.teachers.omani.length + state.teachers.expat.length,
     schedule: state.examSchedule.length,
     groups: state.sharedMonitoringGroups.map(item => item.id),
+    specialEnabled: state.specialCommittee.enabled,
+    specialMonitorCount: state.specialCommittee.monitorCount,
+    specialAssignments: state.specialCommittee.assignments.map(item => ({
+      uid: item.uid, inv1Id: item.inv1Id, inv1Manual: item.inv1Manual
+    })),
     releaseDecision: state.gradingReleaseDecisions['["grade9","workspace-test","اختبار تجريبي","test"]']?.status,
     official: StorageManager.serialize().officialSnapshot
   }));
@@ -457,6 +484,11 @@ test("new distribution starts without prior core committee pins while retaining 
   expect(draft.teachers).toBeGreaterThan(0);
   expect(draft.schedule).toBe(2);
   expect(draft.groups).toEqual(["shared-workspace-group"]);
+  expect(draft.specialEnabled).toBe(true);
+  expect(draft.specialMonitorCount).toBe(1);
+  expect(draft.specialAssignments).toEqual([{
+    uid: "special-manual-workspace", inv1Id: "duty-swap-teacher-7", inv1Manual: true
+  }]);
   expect(draft.releaseDecision).toBe("none");
   expect(draft.official.assignments).toEqual(officialBefore.assignments);
   expect(draft.official.distributionVersion).toBe(3);
@@ -1659,12 +1691,15 @@ test("general system administrator edits Grade 11 participation through the four
   await expect.poll(() => calls.filter((call) => call.action === "save_state").length).toBe(2);
   const saveCalls = calls.filter((call) => call.action === "save_state");
   const saveCall = saveCalls[1];
-  expect(saveCalls[0].payload.schemaVersion).toBe(7); // Safe one-time legacy v5 -> current v7 schedule migration.
+  expect(saveCalls[0].payload.schemaVersion).toBe(8); // v7 official-core migration inside the v8 envelope.
+  expect(saveCalls[0].payload.workspace).toBeNull();
   expect(saveCall.expected_revision).toBe(5);
-  expect(saveCall.payload.schemaVersion).toBe(7);
-  expect(saveCall.payload.examSchedule).toHaveLength(29);
-  expect(saveCall.payload.examSchedule.map((exam) => exam.id)).toContain("g11_13");
-  expect(saveCall.payload.g11ClassSettings[firstGrade11ExamId]["15"].status).toBe("none");
+  expect(saveCall.payload.schemaVersion).toBe(8);
+  expect(saveCall.payload.workspace.mode).toBe("new");
+  expect(saveCall.payload.workspace.payload.schemaVersion).toBe(7);
+  expect(saveCall.payload.workspace.payload.examSchedule).toHaveLength(29);
+  expect(saveCall.payload.workspace.payload.examSchedule.map((exam) => exam.id)).toContain("g11_13");
+  expect(saveCall.payload.workspace.payload.g11ClassSettings[firstGrade11ExamId]["15"].status).toBe("none");
   expect(calls.filter((call) => call.action === "get_state")).toHaveLength(1);
 });
 
@@ -2000,7 +2035,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
       signatureHtmlContainsVisibleFloorDutyTable:
         ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]).includes("floor-duty-table"),
       schemaVersion: payload.schemaVersion,
-      serializedFloorAssignment: payload.floorMonitorAssignments?.find(item =>
+      serializedFloorAssignment: payload.workspace?.payload?.floorMonitorAssignments?.find(item =>
         item.date === "2026/12/20" && String(item.teacherId) === String(assignment?.teacherId)
       ) || null
     };
@@ -2020,7 +2055,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(after.printSignatureContainsFloorTeacher).toBe(true);
   expect(after.signatureHtmlContainsFloorTeacher).toBe(true);
   expect(after.signatureHtmlContainsVisibleFloorDutyTable).toBe(true);
-  expect(after.schemaVersion).toBe(7);
+  expect(after.schemaVersion).toBe(8);
   expect(after.serializedFloorAssignment).toMatchObject({
     date: "2026/12/20",
     periodId: "1",
@@ -2054,7 +2089,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(printOnlyName.signature).toBe(true);
   expect(printOnlyName.matrix).toBe(true);
   const cloudPrintOnlyRecord = calls.filter(call => call.action === "save_state")
-    .at(-1)?.payload?.floorMonitorAssignments?.find(item =>
+    .at(-1)?.payload?.workspace?.payload?.floorMonitorAssignments?.find(item =>
       item.displayName === "مراقب خارجي للطباعة فقط" && item.manualOnly === true
     );
   expect(cloudPrintOnlyRecord).toMatchObject({
@@ -2069,7 +2104,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   );
 
   const cloudPayload = calls.filter(call => call.action === "save_state")
-    .at(-1)?.payload;
+    .at(-1)?.payload?.workspace?.payload;
   expect(cloudPayload?.floorMonitorAssignments).toContainEqual({
     date: "2026/12/20",
     periodId: "1",
@@ -7732,8 +7767,10 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload?.monitorCountByStageDate?.["grade9|2026/12/20"] === 1
   ), { timeout: 15000 }).toBe(true);
-  const saved = calls.filter(call => call.action === "save_state" && call.payload?.monitorCountByStageDate)
+  const savedEnvelope = calls.filter(call => call.action === "save_state" && call.payload?.workspace?.payload?.monitorCountByStageDate)
     .at(-1)?.payload;
+  const saved = savedEnvelope?.workspace?.payload;
+  expect(savedEnvelope?.schemaVersion).toBe(8);
   expect(saved?.schemaVersion).toBe(7);
   expect(saved?.monitorCountByStageDate?.["grade9|2026/12/20"]).toBe(1);
   expect(saved?.assignments?.find(item => item.uid === "duty-day-one_c1")?.inv2Id).toBeNull();
@@ -8790,7 +8827,7 @@ test("exam page honors a same-document authenticated session bridge when availab
   expect(calls.some(call => call.action === "get_state")).toBe(true);
 });
 
-test("browser payload schema version matches the exam-control Edge Function contract", () => {
+test("browser schema v8 envelopes and strict schema v7 core match the Edge Function contract", () => {
   const edgeFunction = fs.readFileSync(
     path.join(REPO_ROOT, "supabase", "functions", "exam-control", "index.ts"),
     "utf8"
@@ -8799,18 +8836,20 @@ test("browser payload schema version matches the exam-control Edge Function cont
     path.join(REPO_ROOT, "supabase", "functions", "exam-control", "payload-validation.ts"),
     "utf8"
   );
-
-  // Legacy v5/v6 snapshots remain readable, while every new serialized cloud write uses v7.
   const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   const cloudModule = fs.readFileSync(path.join(REPO_ROOT, "exam-command-cloud.js"), "utf8");
   expect(EMPTY_EXAM_PAYLOAD.schemaVersion).toBe(7);
   expect(LEGACY_V5_EXAM_PAYLOAD.schemaVersion).toBe(5);
-  expect(examPage).toMatch(/serialize\(\)\s*\{[\s\S]*?schemaVersion:\s*7/);
-  expect(examPage).toMatch(/!\[5, 6, 7\]\.includes\(Number\(parsed\.schemaVersion\)\)/);
-  expect(cloudModule).toContain("[5, 6, 7].includes(parsed.payload?.schemaVersion)");
-  expect(cloudModule).toContain("Number(cloud.payload.schemaVersion) < 7");
+  expect(examPage).toContain("schemaVersion: 8");
+  expect(examPage).toContain("officialSnapshot:");
+  expect(examPage).toContain("workspace:");
+  expect(examPage).toContain("Number(payload.schemaVersion) === 8");
+  expect(examPage).toContain("Number(payload.officialSnapshot.schemaVersion) !== 7");
+  expect(cloudModule).toContain("[5, 6, 7, 8].includes(parsed.payload?.schemaVersion)");
+  expect(cloudModule).toContain("Number(cloud.payload.schemaVersion) < 8");
   expect(edgeFunction).toContain('from "./payload-validation.ts"');
-  expect(payloadValidator).toMatch(/value\.schemaVersion\s*!==\s*7/);
+  expect(payloadValidator).toContain("value.schemaVersion === 7");
+  expect(payloadValidator).toContain("value.schemaVersion !== 8");
   expect(payloadValidator).toContain('rawStage.id !== "grade12"');
   expect(payloadValidator).toContain('stage.committeeNumbers.length === 0');
 });
@@ -8880,7 +8919,7 @@ test("revision conflict preserves a downloadable local recovery snapshot and nev
   await expect(page.locator("#btn-exam-download-local-recovery")).toBeVisible();
 
   const localRecovery = await page.evaluate(() => JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null"));
-  expect(localRecovery?.payload?.schemaVersion).toBe(7);
+  expect(localRecovery?.payload?.schemaVersion).toBe(8);
   expect(localRecovery?.baseRevision).toBe(4);
 
   await page.waitForTimeout(1100);
@@ -9089,7 +9128,7 @@ test("failed cloud save is retained and retried with the same revision when the 
   const firstSave = calls.find(call => call.action === "save_state");
   expect(firstSave).toBeTruthy();
   expect(firstSave.expected_revision).toBe(4);
-  expect(firstSave.payload.schemaVersion).toBe(7);
+  expect(firstSave.payload.schemaVersion).toBe(8);
 
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
 
