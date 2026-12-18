@@ -369,6 +369,9 @@ assert.ok(['.edm-ie-kpis','.edm-ie-board','.edm-ie-day','.edm-ie-columns','.edm-
   'Every interactive board, KPI and storage component must have a matching scoped layout selector');
 assert.ok(interactiveEditor.includes('previousStorageDay') && interactiveEditor.includes('storageDay=dateKey(row.date)'),
   'Moving a monitor to storage must focus the storage pool on the exact date that was released');
+assert.ok(interactiveEditor.includes("event.target.closest('[data-editor-storage-drop]')") &&
+  interactiveEditor.includes('sendToStorage(data.fromUid,data.fromSlot)'),
+  'Dragging a committee monitor into the storage pool must release that exact seat');
 assert.ok(html.includes('src="' + distributionManagerScriptHref + '"'),
   'Exam Control must load the versioned distribution manager');
 assert.ok(html.includes('id="exam-distribution-manager"') &&
