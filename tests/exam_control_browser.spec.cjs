@@ -14044,4 +14044,22 @@ test("interactive editor excludes one-day monitors only from the day-equity comp
   expect(result.dayKpi).toContain("استُبعد 1");
   expect(result.oneDayMonitorStillVisible).toBe(true);
   expect(result.oneDayDetails).toContain("28");
+
+  const insufficientComparison = await page.evaluate(() => {
+    const one = state.teachers.omani.find(item => item.id === "day-equity-teacher-1");
+    const single = state.teachers.omani.find(item => item.id === "day-equity-teacher-2");
+    state.assignments.forEach((row, index) => {
+      const teacher = index < 2 ? one : index === 2 ? single : null;
+      row.inv1 = teacher ? { ...teacher } : null;
+      row.inv1Id = teacher?.id || null;
+      row.inv2 = null;
+      row.inv2Id = null;
+    });
+    recomputeDerivedState({ skipReleaseOptimization: true });
+    window.ExamInteractiveAssignmentEditor.render();
+    return [...document.querySelectorAll("#edm-interactive-editor .edm-ie-kpis > div")]
+      .find(item => item.textContent.includes("عدالة الأيام"))?.textContent || "";
+  });
+  expect(insufficientComparison).toContain("—");
+  expect(insufficientComparison).toContain("لا توجد مقارنة كافية");
 });
