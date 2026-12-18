@@ -3597,6 +3597,11 @@
         showToast(reason, 'warning');
         return {ok:false,reason};
       }
+      if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
+        const reason = 'توجد تغييرات غير محفوظة في محرر التوزيع. احفظ المسودة أولاً قبل الاعتماد.';
+        showToast(reason, 'warning');
+        return {ok:false,reason};
+      }
       if (state.distributionDirty === true) {
         const reason = 'تغير الجدول أو دليل المعلمين أو القيود الأساسية. لا يمكن اعتماد تعديل موضعي على توزيع لم يعد مطابقاً لمدخلاته؛ ابدأ توزيعاً جديداً.';
         showToast(reason, 'error');
