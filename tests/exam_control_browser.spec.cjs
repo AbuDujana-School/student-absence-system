@@ -542,6 +542,52 @@ test("edit workspace changes only the draft and official reads never replace the
   expect(result.liveDraftAfterRead).toBe("duty-swap-teacher-5");
 });
 
+test("legacy daily and Grade 12 print execution reads official assignments while a draft is active", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#exam-workspace-edit").click();
+
+  const result = await page.evaluate(() => {
+    const committeeUid = "duty-day-one_c1";
+    const committee = state.assignments.find(item => item.uid === committeeUid);
+    const officialTeacherId = committee?.inv1?.id || "";
+    const replacement = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-5");
+    if (!committee || !replacement) throw new Error("Print fixture committee or replacement teacher is missing.");
+    committee.inv1 = { ...replacement };
+
+    let printedTeacherId = "";
+    let printedMode = "";
+    const originalRenderPrintArea = window.renderPrintArea;
+    const originalPrint = window.print;
+    window.renderPrintArea = (assignments, teacherStats, totalHours, mode) => {
+      const printed = assignments.find(item => item.uid === committeeUid);
+      printedTeacherId = printed?.inv1?.id || "";
+      printedMode = mode;
+    };
+    window.print = () => {};
+    try {
+      executePrint("daily", "2026/12/20");
+    } finally {
+      window.renderPrintArea = originalRenderPrintArea;
+      window.print = originalPrint;
+    }
+    return {
+      mode: window.ExamDistributionWorkspace.activeMode,
+      officialTeacherId,
+      printedTeacherId,
+      printedMode,
+      liveDraftTeacherId: state.assignments.find(item => item.uid === committeeUid)?.inv1?.id || ""
+    };
+  });
+
+  expect(result.mode).toBe("edit");
+  expect(result.printedMode).toBe("daily");
+  expect(result.printedTeacherId).toBe("duty-swap-teacher-1");
+  expect(result.liveDraftTeacherId).toBe("duty-swap-teacher-5");
+});
+
 test("edit workspace approval uses optimistic cloud revision and preserves official data on conflict", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   await openExam(page, { role: "admin", payload, workspaceMode: false });

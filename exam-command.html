@@ -5999,11 +5999,24 @@
     // The shared official print-center module owns the five document controls and their date filters.
     // Keep the independent Grade 12 print route: it is not part of the legacy card interface.
     function executePrint(mode, dailyDate = null) {
-      const gateAction = mode === 'daily' ? 'daily' : mode;
-      if (!checkPrintAllowed(gateAction, dailyDate ? [dailyDate] : null)) return;
-      const totalHours = state.assignments.reduce((sum, committee) => sum + committee.hours, 0);
-      renderPrintArea(state.assignments, state.teacherStats, totalHours, mode, dailyDate);
-      window.print();
+      const printCurrentOfficialSnapshot = () => {
+        const gateAction = mode === 'daily' ? 'daily' : mode;
+        if (!checkPrintAllowed(gateAction, dailyDate ? [dailyDate] : null)) return false;
+        const officialAssignments = Array.isArray(state.assignments) ? state.assignments : [];
+        const totalHours = officialAssignments.reduce(
+          (sum, committee) => sum + Number(committee.hours || 0), 0
+        );
+        renderPrintArea(officialAssignments, state.teacherStats, totalHours, mode, dailyDate);
+        window.print();
+        return true;
+      };
+      // The legacy daily shortcut and the independent Grade 12 print route
+      // must obey the same official-snapshot rule as the shared print center.
+      if (window.ExamDistributionWorkspace?.activeMode &&
+          typeof window.ExamDistributionWorkspace.withOfficialRead === 'function') {
+        return window.ExamDistributionWorkspace.withOfficialRead(printCurrentOfficialSnapshot);
+      }
+      return printCurrentOfficialSnapshot();
     }
 
     function openPrintCenter() {
