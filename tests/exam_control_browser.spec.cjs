@@ -13119,6 +13119,10 @@ test("special committee keeps manager pins, balances all saved hours and fills o
     {
       id: "special-release-blocked", name: "معلم تصحيح", nat: "وافد",
       subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: []
+    },
+    {
+      id: "special-stale-floor-duty", name: "معلم سجل دور قديم", nat: "وافد",
+      subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: []
     }
   ];
   const payload = {
@@ -13160,9 +13164,10 @@ test("special committee keeps manager pins, balances all saved hours and fills o
       "grade12|2026/12/27": 1
     },
     monitorNationalityByStageDate: {},
-    floorMonitorAssignments: [{
-      teacherId: "special-floor-blocked", date: "2026/12/20", periodId: "1"
-    }],
+    floorMonitorAssignments: [
+      { teacherId: "special-floor-blocked", date: "2026/12/20", periodId: "1" },
+      { teacherId: "special-stale-floor-duty", date: "2026/12/20", periodId: "99" }
+    ],
     gradingReleaseDecisions: {},
     specialCommittee: { enabled: false, monitorCount: 1, stageIds: [], assignments: [] },
     distributionDirty: false
@@ -13188,6 +13193,18 @@ test("special committee keeps manager pins, balances all saved hours and fills o
       item.id === "special-b-vacancy-subject-expat")?.hours || 0)
   }));
   expect(separatedWorkload).toEqual({ overallHours: 6, coreHours: 0 });
+
+  // A stale numeric floor-monitor period must remain visible for review but
+  // must not block a teacher after that period disappears from the timetable.
+  const vacancySession = panel.locator(".edm-special-event").first();
+  await vacancySession.locator('[data-special-slot="inv1"]').selectOption("special-stale-floor-duty");
+  await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
+    ?.specialCommittee?.assignments?.find(item => item.date === "2026/12/20")?.inv1Id || ""
+  ).toBe("special-stale-floor-duty");
+  await vacancySession.locator('[data-special-slot="inv1"]').selectOption("");
+  await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
+    ?.specialCommittee?.assignments?.find(item => item.date === "2026/12/20")?.inv1Id || ""
+  ).toBe("");
 
   // A Grade 9 expatriate subject teacher is a valid manual support appointment.
   const pinnedSession = panel.locator(".edm-special-event").nth(1);
