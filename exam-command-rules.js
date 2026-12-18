@@ -861,6 +861,10 @@ const ConstraintValidator = {
       .filter(record => record && typeof record === 'object')
       .map(record => normalizeDate(record.date))
       .filter(Boolean));
+    const activePeriodKeys = new Set(activeRecords
+      .filter(record => record && typeof record === 'object')
+      .map(record => normalizeDate(record.date) + '|' + getExamPeriodId(record))
+      .filter(key => !key.startsWith('|')));
     const rosterIds = new Set([
       ...(state.teachers?.omani || []),
       ...(state.teachers?.expat || [])
@@ -873,7 +877,11 @@ const ConstraintValidator = {
       // the duty: selecting a floor monitor reserves that teacher for the day.
       // A deleted teacher's saved record remains available for manager review,
       // but cannot silently block another teacher's allocation.
-      if (id && rosterIds.has(id) && date && activeExamDates.has(date)) {
+      const periodId = String(item?.periodId || item?.periodNumber || item?.period || '').trim();
+      const periodIsActive = !periodId
+        ? activeExamDates.has(date)
+        : activePeriodKeys.has(date + '|' + periodId);
+      if (id && rosterIds.has(id) && date && periodIsActive) {
         floorDutiesByTeacherDate.add(id + '|' + date);
       }
     });
