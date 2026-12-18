@@ -1227,11 +1227,16 @@ const whatsappModelSource = officialPrintCenter.slice(
 assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = new Map()') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
   officialPrintCenter.includes('model.floorMonitors.length') &&
-  !matrixModelSource.includes('standby') &&
-  !signatureModelSource.includes('standby') &&
+  matrixModelSource.includes('state.standbyPlan') &&
+  matrixModelSource.includes('state.standbyManualByPeriod') &&
+  !matrixModelSource.includes('additionalTeachers') &&
+  signatureModelSource.includes('state.standbyPlan') &&
+  signatureModelSource.includes('state.standbyManualByPeriod') &&
+  !signatureModelSource.includes('additionalTeachers') &&
   whatsappModelSource.includes('state.standbyPlan') &&
-  whatsappModelSource.includes('reservePlan.teachers'),
-  'Floor-monitor print reports must remain isolated from reserve data; WhatsApp may include only explicitly selected reserve teachers');
+  whatsappModelSource.includes('reservePlan.teachers') &&
+  !whatsappModelSource.includes('reservePlan.additionalTeachers'),
+  'Official matrix and signature reports must use only selected reserve teachers while keeping floor-monitor records separate');
 
 assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2026/12/30'])") &&
   officialPrintCenter.includes("'*مراقبو يوم غد*'") &&
