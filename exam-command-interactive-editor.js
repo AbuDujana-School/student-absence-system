@@ -367,6 +367,10 @@
     if(mode==='proposal'&&proposalNotice)proposalNotice.classList.add('hidden');
     const hasRows=['proposal','edit','official'].includes(mode);
     panel.classList.toggle('hidden',!hasRows);
+    // The interactive editor replaces the legacy date cards and single-day table
+    // while a proposal or approved distribution is being reviewed.
+    byId('edm-dates-panel')?.classList.toggle('hidden',hasRows);
+    byId('edm-details-panel')?.classList.toggle('hidden',hasRows);
     if(!hasRows){
       panel.innerHTML=mode==='new'?'<div class="head"><h2>محرر التوزيع التفاعلي</h2></div><p class="hint">احتسب المقترح في وضع «توزيع جديد» لتظهر جميع اللجان هنا. بعد الاعتماد ستتمكن من العودة للتشكيلة نفسها وتعديلها دون إعادة التوزيع من الصفر.</p>':'';
       return;
