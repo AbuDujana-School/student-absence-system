@@ -732,8 +732,8 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
     "A delegated manager may edit ordinary committee seats while preserving protected inputs.");
 
   for (const key of [
-    "gradingReleaseDecisions", "gradingReleasePolicy", "specialCommittee",
-    "sharedMonitoringGroups", "floorMonitorAssignments", "floorMonitorSubjectLabels",
+    "gradingReleaseDecisions", "gradingReleasePolicy", "grade12DedicatedTeacherIds",
+    "specialCommittee", "sharedMonitoringGroups", "floorMonitorAssignments", "floorMonitorSubjectLabels",
     "monitorCountByStageDate", "monitorNationalityByStageDate",
   ]) {
     const altered = structuredClone(secondSave);

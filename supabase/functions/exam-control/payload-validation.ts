@@ -337,6 +337,7 @@ function releaseDecisionSignature(value: unknown): string {
 const DELEGATED_PROTECTED_SETTINGS = [
   "gradingReleaseDecisions",
   "gradingReleasePolicy",
+  "grade12DedicatedTeacherIds",
   "specialCommittee",
   "sharedMonitoringGroups",
   "floorMonitorAssignments",
@@ -350,6 +351,7 @@ function delegatedProtectedSettingsSignature(value: unknown): string {
   const defaults: Record<string, unknown> = {
     gradingReleaseDecisions: {},
     gradingReleasePolicy: { allowGrade12TeachersInCore: false },
+    grade12DedicatedTeacherIds: [],
     specialCommittee: { enabled: false, monitorCount: 1, stageIds: [], assignments: [] },
     sharedMonitoringGroups: [],
     floorMonitorAssignments: [],
