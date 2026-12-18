@@ -60,10 +60,10 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261218-w
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-workspace-distribution-4';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-floor-save-4';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261218-deferred-board-render-1';
-const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-floor-readonly-2';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-official-print-2';
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-daily-signature-2';
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -939,9 +939,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v296['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v297['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v165['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v166['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1172,7 +1172,7 @@ const directPrintStart = officialPrintCenter.indexOf("function printOfficialFrom
 const directPrintSrcdocIndex = officialPrintCenter.indexOf("frame.srcdoc = source", directPrintStart);
 const directPrintMountIndex = officialPrintCenter.indexOf("document.body.appendChild(frame)", directPrintStart);
 assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
-  previewBuildStart >= 0 && previewSrcdocIndex > previewBuildStart && previewMountIndex > previewSrcdocIndex &&
+  previewBuildStart >= 0 && previewMountIndex > previewBuildStart && previewSrcdocIndex > previewMountIndex &&
   directPrintStart >= 0 && directPrintSrcdocIndex > directPrintStart && directPrintMountIndex > directPrintSrcdocIndex &&
   officialPrintCenter.includes("printDocument.URL === 'about:blank'") &&
   officialPrintCenter.includes("printableRoot.children.length") &&
@@ -1181,7 +1181,7 @@ assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
   officialPrintCenter.includes("@media screen and (max-width:700px)") &&
   officialPrintCenter.includes("renderedRoot.style.transform = 'scale('") &&
   officialPrintCenter.includes("overscroll-behavior:contain"),
-  'Preview and direct print must commit populated srcdoc before mounting, reject an empty initial document, remain usable on laptop and mobile, and scale A4 to phone width');
+  'Preview must attach its iframe before srcdoc navigation; direct print must commit srcdoc before mounting, reject an empty initial document, remain usable on laptop and mobile, and scale A4 to phone width');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
   officialPrintCenter.includes("'كشف توزيع المراقبين والاحتياط'") &&
@@ -1201,10 +1201,14 @@ assert.ok(officialPrintCenter.includes('function matrixModel(') &&
   'Monitor matrix must use saved assignments for all grades and independent persisted floor-monitor records, never reserve pools');
 assert.ok(officialPrintCenter.includes('function signatureModel(') &&
   officialPrintCenter.includes('getRequiredMonitorCount(x)') &&
-  officialPrintCenter.includes("x.requiredMonitorCount === 1 ? '—'"),
+  officialPrintCenter.includes("x.requiredMonitorCount === 1 || !val(x.inv2Name)") &&
+  officialPrintCenter.includes("val(x.inv2Name) === 'غير مطلوب'"),
   'Daily signature report must show a dash in the unused second monitor slot for one-monitor committees');
-assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
-  'Daily signature report must retain the existing print approval gate');
+assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
+  officialPrintCenter.includes('Array.isArray(dates) && dates.length > 0') &&
+  officialPrintCenter.includes('dateParts(date)') &&
+  !officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
+  'Daily signature report must validate real exam dates without inheriting the legacy readiness gate');
 assert.ok(officialPrintCenter.includes(".header-right{width:30%;font-size:9.5pt;line-height:1.3;white-space:nowrap;}") &&
   officialPrintCenter.includes(".header-left{width:23%;}"),
   'Official school and administration header blocks must remain on clean, readable lines without breaking the school grade label');
@@ -1263,7 +1267,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v296['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v297['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1282,6 +1286,14 @@ assert.ok(officialPrintCenter.includes("else if (kind === 'comprehensive') html 
   'The sixth official document must be available through its own preview and print actions');
 assert.ok(officialPrintCenter.includes('function hoursModel('),
   'Actual monitoring hours must use saved committee assignments');
+const hoursModelStart = officialPrintCenter.indexOf('function hoursModel(');
+const hoursModelEnd = officialPrintCenter.indexOf('function hoursHtml(', hoursModelStart);
+const hoursModelSource = officialPrintCenter.slice(hoursModelStart, hoursModelEnd);
+assert.ok(hoursModelSource.includes('var externalFloorName = val(assignment && assignment.displayName)') &&
+  hoursModelSource.includes("teacherId.indexOf('manual-floor:') === 0") &&
+  hoursModelSource.includes('assignment.manualOnly === true') &&
+  !hoursModelSource.includes("id:'manual-floor:' + String(assignment.displayName"),
+  'External floor-monitor names must never enter the teacher workload or hours roster after backup hydration');
 assert.ok(officialPrintCenter.includes('function summaryModel('),
   'The grade and period summary must use active timetable records');
 assert.ok(officialPrintCenter.includes('ساعات المراقبة (9–11)') &&
@@ -1422,8 +1434,8 @@ assert.ok(officialPrintCenter.includes("code = printClassLabel(x)") &&
 const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
 const signatureMarkupEnd = officialPrintCenter.indexOf('function approvalHtml(', signatureMarkupStart);
 const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
-assert.ok(signatureMarkup.includes("<th>اللجنة</th>") &&
-  signatureMarkup.includes("<th>المراقبان</th>") &&
+assert.ok(signatureMarkup.includes("<th>رقم اللجنة</th>") &&
+  signatureMarkup.includes("<th>أسماء المراقبين</th>") &&
   signatureMarkup.includes('التوقيع') &&
   !signatureMarkup.includes('وقت الاختبار') &&
   !signatureMarkup.includes('وقت الحضور') &&
@@ -1436,8 +1448,13 @@ const signatureFloorPageSource = officialPrintCenter.slice(signatureFloorPageSta
 const signatureHtmlStart = officialPrintCenter.indexOf('function signatureHtml(');
 const signatureHtmlEnd = officialPrintCenter.indexOf('function comprehensiveReportHtml(', signatureHtmlStart);
 const signatureHtmlSource = officialPrintCenter.slice(signatureHtmlStart, signatureHtmlEnd);
-assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMonitors.length || model.reserveNames.length)) pages.push([]);') &&
-  signatureHtmlSource.includes('!model.floorMonitors.length && !model.reserveNames.length'),
+assert.ok(officialPrintCenter.includes('function signatureGradeHtml(') &&
+  officialPrintCenter.includes('.sig-grade-pair{display:inline-flex;flex-direction:row;') &&
+  officialPrintCenter.includes('direction:ltr;'),
+  'Signature class labels must preserve grade/section visual order in RTL print output');
+assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMonitors.length || model.specialRows.length)) pages.push([]);') &&
+  signatureHtmlSource.includes("if (!periods.length && entry.scope !== 'grade12')") &&
+  signatureHtmlSource.includes("model.floorMonitors.some(function(item){return val(item.name) && val(item.name)!=='—';})"),
   'A saved floor monitor must produce an official signature page even when no committee rows exist in that scope');
 assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
   officialPrintCenter.includes('class="floor-duty-title"') &&
@@ -1533,7 +1550,7 @@ const demoAssignments = [
   { uid:'print-g10_c7',inv1:demoTeachers[0],inv2:demoTeachers[2] },
   { uid:'print-g11-p1_c15',inv1:demoTeachers[1],inv2:demoTeachers[2] },
   { uid:'print-g11-p2_c16',inv1:demoTeachers[1],inv2:demoTeachers[2] },
-  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:null },
+  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:null,dashboardManualOverride:{requiredMonitorCount:1} },
   { uid:'print-g12_c3',inv1:demoTeachers[5],inv2:demoTeachers[6] },
   { uid:'print-g12-p2_c4',inv1:demoTeachers[5],inv2:demoTeachers[6] },
   { uid:'print-g9-p2_c2',inv1:demoTeachers[4],inv2:demoTeachers[5] },
@@ -1765,7 +1782,7 @@ assert.ok(rankedHoursHtml.includes('اللغة العربية') && rankedHoursHt
   rankedHoursHtml.includes('oh-specialty'),
   'The hours report must show each teacher specialty from the live teacher directory');
 const singleSeatSignatureHtml = printApi.signatureHtml([printDate2]);
-assert.ok(singleSeatSignatureHtml.includes('<div class="split-row">—</div>'),
+assert.ok(singleSeatSignatureHtml.includes('aria-label="المراقب الثاني: —">—</div>'),
   'A single-monitor committee must print a dash instead of implying that a second monitor is missing');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
 const dailySignatureChecks = {
@@ -1778,7 +1795,9 @@ const dailySignatureChecks = {
   school: daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري'),
   gradeRange: daySignatureHtml.includes('(9-12)'),
   country: daySignatureHtml.includes('سلطنة عُمان'),
-  classCode: daySignatureHtml.includes('11/1'),
+  classCode: daySignatureHtml.includes('class="sig-grade-pair"') &&
+    daySignatureHtml.includes('class="sig-grade-number" dir="ltr">11</span>') &&
+    daySignatureHtml.includes('class="sig-class-number" dir="ltr">1</span>'),
   noPlainCountry: !daySignatureHtml.includes('سلطنة عمان'),
   noOldMinistry: !daySignatureHtml.includes('وزارة التربية والتعليم'),
   noOldDuty: !daySignatureHtml.includes('التكليف البديل'),
