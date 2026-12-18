@@ -1605,9 +1605,14 @@
       var hasGrade12 = periodRecords.some(function (record) { return record.stageId === 'grade12'; });
       var inScope = combinedScope ? (hasCore || hasGrade12) : grade12Scope ? (hasGrade12 && !hasCore) : hasCore;
       if (!inScope) return;
-      var person = assignment.displayName
-        ? { id:'manual-floor:' + String(assignment.displayName).trim().toLocaleLowerCase('ar'), name:String(assignment.displayName).trim() }
-        : maps.byId.get(String(assignment.teacherId || ''));
+      // External floor-monitor names are printed on the daily signature sheet
+      // but are not teacher-directory records. Do not add them to workload,
+      // fairness or hours rosters after hydration/backup restoration.
+      var teacherId = val(assignment && assignment.teacherId);
+      var externalFloorName = val(assignment && assignment.displayName);
+      if (!teacherId || externalFloorName || teacherId.indexOf('manual-floor:') === 0 ||
+          assignment.manualOnly === true) return;
+      var person = maps.byId.get(teacherId);
       if (!person) return;
       var duty = ensureDuty(person,date);
       if (duty) duty.floorMonitor = true;
