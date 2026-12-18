@@ -811,6 +811,37 @@ const AllocationEngine = {
       values.forEach(value => counts.set(value, (counts.get(value) || 0) + 1));
       return counts;
     };
+    // Build the immutable part of each teacher's date ledger once per sweep.
+    // Pass 5 evaluates hundreds of thousands of candidate exchanges; creating
+    // fresh Sets and scanning every slot for every candidate was the dominant
+    // cost, while the exact day-count and last-day constraints can be projected
+    // from these compact indexes in constant time.
+    const buildExchangeProjection = teacher => {
+      const dutySlots = [...teacher.slots, ...(teacher.specialSlots || [])];
+      const dateCounts = new Map();
+      dutySlots.forEach(slot => {
+        const date = String(slot.date || '');
+        if (date) dateCounts.set(date, (dateCounts.get(date) || 0) + 1);
+      });
+      const maxIndexWithoutSlot = new Map();
+      teacher.slots.forEach(removedSlot => {
+        let maxIndex = -1;
+        dutySlots.forEach(slot => {
+          if (slot === removedSlot) return;
+          maxIndex = Math.max(maxIndex, activeDateIndex.get(String(slot.date || '')) ?? -1);
+        });
+        maxIndexWithoutSlot.set(removedSlot, maxIndex);
+      });
+      return { dateCounts, maxIndexWithoutSlot, dayCount: dateCounts.size };
+    };
+    const projectedDayCount = (projection, removedSlot, incomingSlot) => {
+      const fromDate = String(removedSlot.date || '');
+      const toDate = String(incomingSlot.date || '');
+      if (!fromDate || !toDate || fromDate === toDate) return projection.dayCount;
+      const fromCount = projection.dateCounts.get(fromDate) || 0;
+      const toCount = projection.dateCounts.get(toDate) || 0;
+      return projection.dayCount - Number(fromCount === 1) + Number(toCount === 0);
+    };
     const spreadAfterExchange = (counts, oldA, oldB, newA, newB) => {
       const values = new Set([...counts.keys(), newA, newB]);
       let min = Infinity, max = -Infinity;
@@ -842,6 +873,9 @@ const AllocationEngine = {
       const afternoonCounts = countValues(list.map(t => t.afternoonCount));
       const dayCountCounts = countValues(list.map(t => t.daysSet.size));
       const dayEndCounts = countValues(list.map(t => t.maxDayIdx));
+      const exchangeProjections = new Map(list.map(teacher =>
+        [String(teacher.id), buildExchangeProjection(teacher)]
+      ));
       const currentHourSpread = spreadAfterExchange(hourCounts,
         Math.min(...hourCounts.keys()), Math.min(...hourCounts.keys()),
         Math.min(...hourCounts.keys()), Math.min(...hourCounts.keys()));
@@ -890,18 +924,10 @@ const AllocationEngine = {
               const nextHighAfternoon = highT.afternoonCount - Number(isAfternoon(cHigh)) + Number(isAfternoon(cLow));
               const afternoonDelta = nextLowAfternoon * nextLowAfternoon + nextHighAfternoon * nextHighAfternoon -
                 lowT.afternoonCount * lowT.afternoonCount - highT.afternoonCount * highT.afternoonCount;
-              const nextLowDates = new Set([
-                ...lowT.slots.filter(slot => slot.uid !== cLow.uid).map(slot => slot.date),
-                ...(lowT.specialSlots || []).map(slot => slot.date)
-              ]);
-              const nextHighDates = new Set([
-                ...highT.slots.filter(slot => slot.uid !== cHigh.uid).map(slot => slot.date),
-                ...(highT.specialSlots || []).map(slot => slot.date)
-              ]);
-              nextLowDates.add(cHigh.date);
-              nextHighDates.add(cLow.date);
-              const nextLowDayCount = nextLowDates.size;
-              const nextHighDayCount = nextHighDates.size;
+              const lowProjection = exchangeProjections.get(String(lowT.id));
+              const highProjection = exchangeProjections.get(String(highT.id));
+              const nextLowDayCount = projectedDayCount(lowProjection, cLow, cHigh);
+              const nextHighDayCount = projectedDayCount(highProjection, cHigh, cLow);
               const dayCountDelta = nextLowDayCount * nextLowDayCount + nextHighDayCount * nextHighDayCount -
                 lowT.daysSet.size * lowT.daysSet.size - highT.daysSet.size * highT.daysSet.size;
               const combinedDelta = hourDelta + afternoonDelta * 0.1 + dayCountDelta * 0.15;
@@ -910,15 +936,11 @@ const AllocationEngine = {
               const nextHighSlots = highT.slots.filter(slot => slot.uid !== cHigh.uid).concat(cLow);
 
               const nextLowMaxDay = Math.max(
-                ...lowT.slots.filter(s => s.uid !== cLow.uid)
-                  .map(s => activeDateIndex.get(String(s.date || '')) ?? -1),
-                ...(lowT.specialSlots || []).map(s => activeDateIndex.get(String(s.date || '')) ?? -1),
+                lowProjection.maxIndexWithoutSlot.get(cLow) ?? -1,
                 activeDateIndex.get(String(cHigh.date || '')) ?? -1
               );
               const nextHighMaxDay = Math.max(
-                ...highT.slots.filter(s => s.uid !== cHigh.uid)
-                  .map(s => activeDateIndex.get(String(s.date || '')) ?? -1),
-                ...(highT.specialSlots || []).map(s => activeDateIndex.get(String(s.date || '')) ?? -1),
+                highProjection.maxIndexWithoutSlot.get(cHigh) ?? -1,
                 activeDateIndex.get(String(cLow.date || '')) ?? -1
               );
               const nextHourSpread = spreadAfterExchange(hourCounts,
