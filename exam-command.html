@@ -4480,7 +4480,7 @@
       const lockedSelectors = [
         '#tab-teachers textarea',
         '#tab-teachers input[type="file"]',
-        '#tab-teachers input:not(#t-filter-search):not([data-sel-teacher])',
+        '#tab-teachers input:not(#t-filter-search):not(#chk-grading-release):not([data-sel-teacher])',
         '#tab-teachers select:not(#t-filter-nat):not(#t-filter-subject):not(#t-filter-excuse)',
         '#tab-teachers button:not(#btn-export-json):not(#btn-select-visible):not(#btn-unselect-all):not([data-open-excuse])',
         '#tbody-manage-teachers [data-row-name]',
@@ -4494,9 +4494,22 @@
         '#btn-confirm-preview'
       ].join(',');
       document.querySelectorAll(lockedSelectors).forEach(control => {
-        control.disabled = !editable;
-        if (editable) control.removeAttribute('aria-disabled');
-        else control.setAttribute('aria-disabled', 'true');
+        if (!editable) {
+          if (control.dataset.examWorkspaceLock !== 'true') {
+            control.dataset.examWorkspaceWasDisabled = String(control.disabled === true);
+          }
+          control.dataset.examWorkspaceLock = 'true';
+          control.disabled = true;
+          control.setAttribute('aria-disabled', 'true');
+          return;
+        }
+        if (control.dataset.examWorkspaceLock === 'true') {
+          control.disabled = control.dataset.examWorkspaceWasDisabled === 'true';
+          delete control.dataset.examWorkspaceLock;
+          delete control.dataset.examWorkspaceWasDisabled;
+          if (control.disabled) control.setAttribute('aria-disabled', 'true');
+          else control.removeAttribute('aria-disabled');
+        }
       });
     }
 
