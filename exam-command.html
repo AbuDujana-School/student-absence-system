@@ -5760,6 +5760,7 @@
     function getMonitorReplacementEligibilityIssues(teacher, committee, releasedUid = null, partner = null) {
       const issues = [];
       if (!teacher || !teacher.id) return ['بيانات المعلم البديل غير متاحة.'];
+      const teacherId = String(teacher.id);
       if (partner && String(teacher.id) === String(partner.id)) issues.push('لا يجوز تكرار المراقب نفسه في اللجنة.');
       if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
         issues.push('بيانات المعلم غير موجودة في دليل المدرسة.');
@@ -5801,12 +5802,15 @@
         String(slot.uid) !== String(committee.uid) &&
         String(slot.date) === String(committee.date)
       )) issues.push('لدى المعلم تكليف مراقبة آخر في اليوم نفسه.');
-      if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>
-        String(item.uid) !== String(committee.uid) &&
-        String(item.uid) !== String(releasedUid || '') &&
-        isGrade12CommitteeRecord(item) &&
-        (String(item.inv1?.id || '') === String(teacher.id) || String(item.inv2?.id || '') === String(teacher.id))
-      )) issues.push('لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.');
+      if (isGrade12CommitteeRecord(committee) && isTeacherAssignedToAnyGrade12(teacherId) &&
+          (state.assignments || []).some(item =>
+            String(item.uid) !== String(committee.uid) &&
+            String(item.uid) !== String(releasedUid || '') &&
+            isGrade12CommitteeRecord(item) &&
+            (String(item.inv1?.id || '') === teacherId || String(item.inv2?.id || '') === teacherId)
+          )) {
+        issues.push(`لا يجوز تكليف المعلم ${teacher?.name || teacherId} بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.`);
+      }
       return [...new Set(issues)];
     }
 
