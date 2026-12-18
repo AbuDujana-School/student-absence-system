@@ -661,7 +661,7 @@
     const pool=event.target.closest('[data-editor-pool]');
     const seat=event.target.closest('[data-editor-drop="true"]');
     if(['proposal','edit'].includes(currentMode())&&pool?.dataset.editorPool==='unassigned'&&dragPayload?.kind==='storage'&&dragPayload.fromHeld){event.preventDefault();pool.classList.add('drop-active');return;}
-    if(['proposal','edit'].includes(currentMode())&&storage&&dragPayload?.kind==='seat'){
+    if(['proposal','edit'].includes(currentMode())&&storage&&pool?.dataset.editorPool==='held'&&dragPayload?.kind==='seat'){
       event.preventDefault();storage.classList.add('drop-active');return;
     }
     if(seat&&['proposal','edit'].includes(currentMode())){event.preventDefault();seat.classList.add('drop-active');}
@@ -681,7 +681,7 @@
     if(pool?.dataset.editorPool==='unassigned'&&data?.kind==='storage'&&data.fromHeld){
       event.preventDefault();pool.classList.remove('drop-active');returnToUnassigned(data.teacherId);dragPayload=null;return;
     }
-    if(storage&&data?.kind==='seat'){
+    if(storage&&pool?.dataset.editorPool==='held'&&data?.kind==='seat'){
       event.preventDefault();storage.classList.remove('drop-active');
       sendToStorage(data.fromUid,data.fromSlot);dragPayload=null;return;
     }
