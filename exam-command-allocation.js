@@ -1026,7 +1026,16 @@ const AllocationEngine = {
           assignments
         };
       });
-      const relevantPeriodKeys = new Set(teacherPatterns.flatMap(item => item.monitoringPeriods));
+      // Include every scheduled alternative period on dates touched by this
+      // cohort, not only periods where a core teacher already has an assignment.
+      // Otherwise diagnostics can hide a viable empty period and falsely suggest
+      // that the current pattern is the only available capacity.
+      const relevantDates = new Set(teacherPatterns.flatMap(item => [
+        ...item.attendanceDays, ...item.monitoringDays, ...item.releaseAttendanceDays
+      ]));
+      const relevantPeriodKeys = new Set(committees
+        .filter(committee => relevantDates.has(String(committee.date || '')))
+        .map(committeeDayPeriodKey));
       const capacityByDatePeriod = [...relevantPeriodKeys].sort().map(key => {
         const periodCommittees = committees.filter(committee => committeeDayPeriodKey(committee) === key);
         const seats = periodCommittees.flatMap(committee => [
