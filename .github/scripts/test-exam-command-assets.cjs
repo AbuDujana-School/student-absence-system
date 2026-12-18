@@ -1539,7 +1539,7 @@ assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
   daySignatureHtml.includes('special-signature-row') &&
   daySignatureHtml.includes('وزارة التعليم') &&
   daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري') &&
-  daySignatureHtml.includes('(تاسع - 12)') &&
+  daySignatureHtml.includes('(9-12)') &&
   daySignatureHtml.includes('سلطنة عُمان') &&
   daySignatureHtml.includes('11/1') &&
   !daySignatureHtml.includes('سلطنة عمان') &&
