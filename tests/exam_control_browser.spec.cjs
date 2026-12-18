@@ -14900,6 +14900,67 @@ test("interactive editor keeps drag-to-storage responsive and defers full draft 
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
+test("interactive editor handles school-size drag-to-storage without rebuilding control reports", async ({ page }) => {
+  test.setTimeout(90000);
+  const payload = buildPrintCenterPayload();
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 20000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible({ timeout: 20000 });
+
+  await page.evaluate(() => {
+    const original = ConstraintValidator.createFloorMonitorConflictChecker.bind(ConstraintValidator);
+    window.__schoolSizeFloorCheckerBuilds = 0;
+    ConstraintValidator.createFloorMonitorConflictChecker = (...args) => {
+      window.__schoolSizeFloorCheckerBuilds += 1;
+      return original(...args);
+    };
+    window.__schoolSizeFullManagerRefreshes = 0;
+    const managerRefresh = window.refreshExamDistributionManager;
+    window.refreshExamDistributionManager = (...args) => {
+      window.__schoolSizeFullManagerRefreshes += 1;
+      return managerRefresh?.(...args);
+    };
+    window.__schoolSizeFullDashboardRenders = 0;
+    const dashboardRender = window.renderAll;
+    window.renderAll = (...args) => {
+      window.__schoolSizeFullDashboardRenders += 1;
+      return dashboardRender?.(...args);
+    };
+  });
+
+  const source = editor.locator('[data-editor-drag="seat"][data-editor-uid="g9_1_c1"][data-editor-slot="inv1"]');
+  const heldPool = editor.locator('[data-editor-pool="held"]');
+  await expect(source).toBeVisible();
+  const before = await page.evaluate(() => ({
+    teachers: state.teachers.omani.length + state.teachers.expat.length,
+    committees: window.ExamInteractiveAssignmentEditor.getRows().length
+  }));
+  expect(before.teachers).toBe(112);
+  expect(before.committees).toBeGreaterThan(150);
+
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await source.dragTo(heldPool, { timeout: 15000 });
+
+  const after = await page.evaluate(() => ({
+    assigned: window.ExamInteractiveAssignmentEditor.getRows()
+      .find(item => item.uid === "g9_1_c1")?.inv1?.id || "",
+    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
+    floorCheckerBuilds: window.__schoolSizeFloorCheckerBuilds,
+    fullManagerRefreshes: window.__schoolSizeFullManagerRefreshes,
+    fullDashboardRenders: window.__schoolSizeFullDashboardRenders
+  }));
+  expect(after.assigned).toBe("");
+  expect(after.held).toContain("print-teacher-1");
+  expect(after.unsaved).toBe(true);
+  expect(after.floorCheckerBuilds).toBeLessThanOrEqual(1);
+  expect(after.fullManagerRefreshes).toBe(0);
+  expect(after.fullDashboardRenders).toBe(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
+});
+
 test("interactive edit releases same-day floor-monitor duty into the draft before assigning a committee", async ({ page }) => {
   test.setTimeout(60000);
   const payload = buildDutySwapFixture();
