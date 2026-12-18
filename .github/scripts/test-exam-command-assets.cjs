@@ -1079,14 +1079,16 @@ assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
 assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(date)') &&
   officialPrintCenter.includes('class="om-matrix-table"') &&
   officialPrintCenter.includes('class="om-teacher-head" rowspan="2">اسم المعلم') &&
-  officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
+  officialPrintCenter.includes('class="day-head day-group" colspan="6"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
   officialPrintCenter.includes('class="stage-subhead">12</th>') &&
   officialPrintCenter.includes('om-duty-period-mark') &&
   officialPrintCenter.includes('om-floor-indicator') &&
   officialPrintCenter.includes('width:27mm') &&
   officialPrintCenter.includes('font-size:7pt') &&
-  officialPrintCenter.includes('background:#fff2b3') &&
+  officialPrintCenter.includes('background:#f0f0f0!important') &&
+  officialPrintCenter.includes('om-reserve-cell') &&
+  officialPrintCenter.includes('om-assigned-cell{background:transparent!important') &&
   officialPrintCenter.includes('writing-mode:vertical-rl') &&
   officialPrintCenter.includes('white-space:nowrap') &&
   officialPrintCenter.includes('om-correction-label') &&
@@ -1153,7 +1155,7 @@ assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date
   officialPrintCenter.includes("['grade9','grade10','grade11','grade12'].forEach(function(stage)") &&
   officialPrintCenter.includes("var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x'") &&
   officialPrintCenter.includes("duty.grade12.add(periodMark)") &&
-  officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
+  officialPrintCenter.includes('class="day-head day-group" colspan="6"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
   officialPrintCenter.includes('class="stage-subhead">12</th>') &&
   !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-duty-subject'),
@@ -1442,7 +1444,7 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   dayMatrixHtml.includes('<sup class="om-duty-period-mark" aria-label="الفترة الثانية">2</sup>') &&
   !dayMatrixHtml.includes('x<sub>1</sub>') && !dayMatrixHtml.includes('x<sub>2</sub>') &&
   dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
-  dayMatrixHtml.includes('class="day-head day-group" colspan="5"') &&
+  dayMatrixHtml.includes('class="day-head day-group" colspan="6"') &&
   dayMatrixHtml.includes('class="stage-subhead">9</th>') &&
   dayMatrixHtml.includes('class="stage-subhead">12</th>') &&
   !dayMatrixHtml.includes('om-duty-subject') &&
