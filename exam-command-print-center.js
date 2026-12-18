@@ -930,8 +930,9 @@
 
     var output = [];
     if (floorWarnings.length) {
-      output.push('<aside class="om-reference-warning no-print" role="status"><strong>تنبيه مطابقة مراقبي الدور:</strong><ul>' +
-        floorWarnings.map(function (warning) { return '<li>' + esc(warning) + '</li>'; }).join('') + '</ul></aside>');
+      output.push('<aside id="unmatched-alert" class="om-reference-warning no-print" role="status"><strong>تنبيه مطابقة مراقبي الدور:</strong><ul>' +
+        floorWarnings.map(function (warning) { return '<li>' + esc(warning) + '</li>'; }).join('') +
+        '</ul><button type="button" class="om-reference-warning-action" data-open-floor-manager>فتح إدارة مراقبي الدور لاختيار المعلم الصحيح من الدليل</button></aside>');
     }
     var serial = 1;
     pages.forEach(function (teacherPage, pageIndex) {
@@ -2105,7 +2106,8 @@
       '#'+ROOT_ID+' .om-page:last-child,#'+ROOT_ID+' .os-page:last-child,#'+ROOT_ID+' .oh-page:last-child{break-after:auto;page-break-after:auto;}}',
       '#'+ROOT_ID+' .om-page.om-reference-page,#'+ROOT_ID+' .om-page.om-reference-page *{font-family:"Noto Sans Arabic","Cairo","Segoe UI",Tahoma,Arial,sans-serif!important;}',
       '#'+ROOT_ID+' .om-reference-warning.no-print{margin:0 0 2mm;padding:1.5mm 2mm;border-right:1mm solid #DC2626;background:#FEF2F2!important;color:#7F1D1D!important;font-size:7.5pt;line-height:1.5;}',
-      '#'+ROOT_ID+' .om-reference-warning.no-print ul{margin:1mm 0 0;padding-right:4mm;}',
+      '#'+ROOT_ID+' .om-reference-warning.no-print ul{margin:1mm 0 1.5mm;padding-right:4mm;}',
+      '#'+ROOT_ID+' .om-reference-warning-action{margin-top:1mm;padding:1.2mm 2.5mm;border:1px solid #991B1B;border-radius:5px;background:#7F1D1D!important;color:#FFFFFF!important;font:700 7.5pt "Noto Sans Arabic",Tahoma,sans-serif;cursor:pointer;}',
       '#'+ROOT_ID+' .om-page.om-reference-page{display:block!important;direction:rtl!important;width:287.95mm!important;height:auto!important;min-height:0!important;max-height:none!important;box-sizing:border-box!important;margin:0 auto!important;padding:0!important;overflow:hidden!important;page-break-after:always;break-after:page;}',
       '#'+ROOT_ID+' .om-page.om-reference-page:last-child{page-break-after:auto;break-after:auto;}',
       '#'+ROOT_ID+' .om-reference-header{display:table!important;width:100%!important;table-layout:fixed;border-bottom:1.5pt solid #1E3A5F;padding-bottom:2.2mm;margin-bottom:2.2mm;direction:rtl;}',
@@ -2723,6 +2725,15 @@
           return;
         }
         try {
+          var floorManagerAction = previewDocument.querySelector('[data-open-floor-manager]');
+          if (floorManagerAction && !floorManagerAction.dataset.bound) {
+            floorManagerAction.dataset.bound = 'true';
+            floorManagerAction.addEventListener('click',function () {
+              closePreviewDialog();
+              var managerButton = document.getElementById('btn-floor-monitor-manager');
+              if (managerButton) managerButton.click();
+            });
+          }
           var viewportWidth = previewDocument.documentElement.clientWidth || frame.clientWidth;
           var naturalWidth = renderedRoot.getBoundingClientRect().width;
           if (root.matchMedia && root.matchMedia('(max-width: 700px)').matches && viewportWidth > 0 && naturalWidth > viewportWidth) {
