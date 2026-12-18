@@ -93,20 +93,29 @@ function computeTeacherMonitoringCounts(teachers, assignments, committees, speci
   (Array.isArray(committees) ? committees : []).forEach(committee => {
     const saved = assignmentByUid.get(String(committee?.uid || ''));
     if (!saved) return;
-    const stages = [committee?.stageId || committee?.grade || committee?.stageLabel || ''];
-    addDuty([
-      saved?.inv1Id || saved?.inv1?.id,
-      saved?.inv2Id || saved?.inv2?.id
-    ], stages, false);
+    const rawStage = committee?.stageId || committee?.grade || committee?.stageLabel || '';
+    const stages = [rawStage];
+    const stage = stageOf(rawStage);
+    const configuredSeats = Number(
+      saved?.dashboardManualOverride?.requiredMonitorCount ??
+      committee?.dashboardManualOverride?.requiredMonitorCount ??
+      committee?.requiredMonitorCount
+    );
+    const requiredSeats = configuredSeats === 1 || configuredSeats === 2
+      ? configuredSeats : (stage === 'grade9' ? 1 : 2);
+    const ids = [saved?.inv1Id || saved?.inv1?.id];
+    if (requiredSeats === 2) ids.push(saved?.inv2Id || saved?.inv2?.id);
+    addDuty(ids, stages, false);
   });
 
   (Array.isArray(specialRecords) ? specialRecords : []).forEach(record => {
     const stages = Array.isArray(record?.stageIds) && record.stageIds.length
       ? record.stageIds : [record?.stageId || record?.grade || ''];
-    addDuty([
-      record?.inv1Id || record?.inv1?.id,
-      record?.inv2Id || record?.inv2?.id
-    ], stages, true);
+    const configuredSeats = Number(record?.requiredMonitorCount ?? record?.monitorCount ?? 1);
+    const requiredSeats = configuredSeats === 2 ? 2 : 1;
+    const ids = [record?.inv1Id || record?.inv1?.id];
+    if (requiredSeats === 2) ids.push(record?.inv2Id || record?.inv2?.id);
+    addDuty(ids, stages, true);
   });
 
   const coreIds = new Set([
