@@ -148,6 +148,7 @@ async function openExam(page, options = {}) {
   let resolveFirstSaveSuccessfully = null;
   let signalFirstSaveStarted = null;
   const firstSaveStarted = new Promise(resolve => { signalFirstSaveStarted = resolve; });
+  let rejectNextOfficialCommit = false;
   // A missed save trigger must fail this test promptly, not hold the entire
   // browser job until its 20-minute workflow timeout.
   calls.waitForHeldFirstSave = (timeoutMs = 15000) => new Promise((resolve, reject) => {
@@ -175,6 +176,8 @@ async function openExam(page, options = {}) {
     cloudRevision = Number(revision);
   };
   calls.currentCloudRevision = () => cloudRevision;
+  calls.rejectNextOfficialCommit = () => { rejectNextOfficialCommit = true; };
+  calls.latestCloudPayload = () => cloudPayload;
   const token = options.withToken === false ? "" : "a".repeat(64);
 
   attachExamDiagnostics(page);
@@ -333,6 +336,14 @@ async function openExam(page, options = {}) {
 
     if (body.action === "save_state") {
       saveAttempts += 1;
+      if (body.payload?.schemaVersion === 8 && body.payload.workspace === null &&
+          rejectNextOfficialCommit) {
+        rejectNextOfficialCommit = false;
+        return jsonResponse(route, 409, {
+          error: "هناك نسخة سحابية أحدث من هذه النسخة.",
+          revision: cloudRevision + 1
+        });
+      }
       if (options.holdFirstSave && saveAttempts === 1) {
         return new Promise(resolve => {
           resolveFirstSaveConflict = () => resolve(jsonResponse(route, 409, {
@@ -393,6 +404,165 @@ async function openExam(page, options = {}) {
   return calls;
 }
 
+
+function buildWorkspaceApprovalFixture() {
+  const payload = buildDutySwapFixture();
+  payload.distributionDirty = false;
+  payload.monitorCountByStageDate = {};
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  payload.lockedCommittees = {};
+  payload.distributionVersion = 3;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.sharedMonitoringGroups = [{
+    id: "shared-workspace-group",
+    name: "مجموعة عمل محفوظة",
+    enabled: true,
+    teacherIds: ["duty-swap-teacher-1", "duty-swap-teacher-2"]
+  }];
+  payload.gradingReleaseDecisions = {
+    '["grade9","workspace-test","اختبار تجريبي","test"]': { status: "none" }
+  };
+  return payload;
+}
+
+test("new distribution starts without prior core committee pins while retaining school inputs", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const officialBefore = await page.evaluate(() => StorageManager.serializeCore());
+  await page.locator("#exam-workspace-new").click();
+  await expect(page.locator("#exam-workspace-status")).toContainText("وضع توزيع جديد");
+
+  const draft = await page.evaluate(() => ({
+    mode: window.ExamDistributionWorkspace.activeMode,
+    assignments: state.assignments.map(item => ({
+      uid: item.uid,
+      inv1: item.inv1?.id || null,
+      inv2: item.inv2?.id || null
+    })),
+    teachers: state.teachers.omani.length + state.teachers.expat.length,
+    schedule: state.examSchedule.length,
+    groups: state.sharedMonitoringGroups.map(item => item.id),
+    releaseDecision: state.gradingReleaseDecisions['["grade9","workspace-test","اختبار تجريبي","test"]']?.status,
+    official: StorageManager.serialize().officialSnapshot
+  }));
+
+  expect(draft.mode).toBe("new");
+  expect(draft.assignments).toHaveLength(2);
+  expect(draft.assignments.every(item => item.inv1 === null && item.inv2 === null)).toBe(true);
+  expect(draft.teachers).toBeGreaterThan(0);
+  expect(draft.schedule).toBe(2);
+  expect(draft.groups).toEqual(["shared-workspace-group"]);
+  expect(draft.releaseDecision).toBe("none");
+  expect(draft.official.assignments).toEqual(officialBefore.assignments);
+  expect(draft.official.distributionVersion).toBe(3);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("edit workspace changes only the draft and official reads never replace the draft snapshot", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#exam-workspace-edit").click();
+
+  const result = await page.evaluate(() => {
+    const first = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const replacement = state.teachers.omani.find(item => item.id === "duty-swap-teacher-5") ||
+      state.teachers.expat.find(item => item.id === "duty-swap-teacher-5");
+    first.inv1 = { ...replacement };
+    const firstSerialization = StorageManager.serialize();
+    const officialBefore = firstSerialization.officialSnapshot.assignments.find(item => item.uid === first.uid).inv1Id;
+    const draftBefore = firstSerialization.workspace.payload.assignments.find(item => item.uid === first.uid).inv1Id;
+    let duringOfficialRead = "";
+    window.ExamDistributionWorkspace.withOfficialRead(() => {
+      duringOfficialRead = state.assignments.find(item => item.uid === first.uid)?.inv1?.id || "";
+      // This serialization used to overwrite the draft payload with the official
+      // state while the print center temporarily loaded its read-only snapshot.
+      StorageManager.serialize();
+    });
+    const afterRead = StorageManager.serialize();
+    return {
+      mode: window.ExamDistributionWorkspace.activeMode,
+      officialBefore,
+      draftBefore,
+      duringOfficialRead,
+      draftAfterRead: afterRead.workspace.payload.assignments.find(item => item.uid === first.uid).inv1Id,
+      liveDraftAfterRead: state.assignments.find(item => item.uid === first.uid).inv1.id
+    };
+  });
+
+  expect(result.mode).toBe("edit");
+  expect(result.officialBefore).toBe("duty-swap-teacher-1");
+  expect(result.draftBefore).toBe("duty-swap-teacher-5");
+  expect(result.duringOfficialRead).toBe("duty-swap-teacher-1");
+  expect(result.draftAfterRead).toBe("duty-swap-teacher-5");
+  expect(result.liveDraftAfterRead).toBe("duty-swap-teacher-5");
+});
+
+test("edit workspace approval uses optimistic cloud revision and preserves official data on conflict", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#exam-workspace-edit").click();
+
+  await page.evaluate(() => {
+    const first = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const replacement = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-5");
+    first.inv1 = { ...replacement };
+    StorageManager.save();
+  });
+  await expect(page.locator("#exam-workspace-status")).toContainText("وضع تعديل");
+  await page.waitForFunction(() => document.getElementById("exam-cloud-status")?.dataset.tone === "good", null, { timeout: 15000 });
+  const officialBefore = await page.evaluate(() => StorageManager.serialize().officialSnapshot.assignments
+    .find(item => item.uid === "duty-day-one_c1").inv1Id);
+  calls.rejectNextOfficialCommit();
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#exam-workspace-status")).toContainText("وضع تعديل");
+  const final = await page.evaluate(() => ({
+    activeMode: window.ExamDistributionWorkspace.activeMode,
+    draftMonitor: state.assignments.find(item => item.uid === "duty-day-one_c1").inv1.id,
+    officialMonitor: StorageManager.serialize().officialSnapshot.assignments
+      .find(item => item.uid === "duty-day-one_c1").inv1Id,
+    conflict: document.getElementById("exam-cloud-status")?.textContent || ""
+  }));
+  expect(final.activeMode).toBe("edit");
+  expect(final.draftMonitor).toBe("duty-swap-teacher-5");
+  expect(final.officialMonitor).toBe(officialBefore);
+  expect(final.conflict).toContain("تعارض نسخة");
+});
+
+test("edit workspace approval publishes the validated draft and closes the workspace", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#exam-workspace-edit").click();
+
+  await page.evaluate(() => {
+    const first = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const replacement = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "duty-swap-teacher-5");
+    first.inv1 = { ...replacement };
+  });
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#exam-workspace-status")).toContainText("النسخة الرسمية معروضة", { timeout: 20000 });
+  const persisted = calls.latestCloudPayload();
+  expect(persisted.schemaVersion).toBe(8);
+  expect(persisted.workspace).toBeNull();
+  expect(persisted.officialSnapshot.assignments.find(item => item.uid === "duty-day-one_c1").inv1Id)
+    .toBe("duty-swap-teacher-5");
+  const stateAfter = await page.evaluate(() => ({
+    mode: window.ExamDistributionWorkspace.activeMode,
+    draft: window.ExamDistributionWorkspace.hasDraft,
+    official: StorageManager.serialize().officialSnapshot.assignments
+      .find(item => item.uid === "duty-day-one_c1").inv1Id
+  }));
+  expect(stateAfter).toEqual({ mode: null, draft: false, official: "duty-swap-teacher-5" });
+});
 
 test("official print center is available in the administrator control panel", async ({ page }) => {
   await openExam(page, { role: "admin" });
