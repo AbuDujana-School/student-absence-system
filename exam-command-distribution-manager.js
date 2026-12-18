@@ -2179,7 +2179,8 @@
       // The administrator must still explicitly run the proposal calculation
       // in the manager; this entry point never allocates or changes official data.
       if (!hasOfficialAssignments || state.distributionDirty === true) {
-        await workspace.begin('new');
+        const opened = await workspace.begin('new');
+        if (opened) window.refreshExamDistributionManager?.();
       }
     }
     document.addEventListener('click', event => {

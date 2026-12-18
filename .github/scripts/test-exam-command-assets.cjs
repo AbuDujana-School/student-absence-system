@@ -1014,6 +1014,7 @@ const distributionTriggerEnd = distributionManager.indexOf("document.addEventLis
 const distributionTrigger = distributionManager.slice(distributionTriggerStart, distributionTriggerEnd);
 assert.ok(distributionTrigger.includes('openManager();') &&
   distributionTrigger.includes("await workspace.begin('new')") &&
+  distributionTrigger.includes('window.refreshExamDistributionManager?.()') &&
   !distributionTrigger.includes('runAutoAllocation(') &&
   html.includes('id="exam-workspace-new" class="edm-workspace-action edm-action-primary hidden"') &&
   html.includes('id="exam-workspace-edit"') &&
