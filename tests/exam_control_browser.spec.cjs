@@ -1243,7 +1243,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         const header = doc.querySelector(".os-page .header-right");
         const school = doc.querySelector(".sig-school-name");
         const range = doc.querySelector(".sig-school-range");
-        const lines = (header?.innerText || "").split(/\n+/).map(value => value.trim()).filter(Boolean);
+        const lines = [...(header?.children || [])]
+          .filter(element => element.tagName === "SPAN")
+          .map(element => element.textContent.trim()).filter(Boolean);
         return lines[0] === "سلطنة عُمان" && lines[1] === "وزارة التعليم" &&
           lines[2]?.startsWith("مدرسة أبو دجانة الأنصاري للبنين") &&
           !!school && !!range && range.tagName === "BDI" &&
