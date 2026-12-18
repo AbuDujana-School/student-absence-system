@@ -812,7 +812,7 @@
           var html = items.map(function(item) {
             // Ordinary single-period duty is shown by the shaded cell only.
             var mark = item.periodMark === 'x1' || item.periodMark === 'x2'
-              ? '<sub class="om-duty-period-mark" aria-label="الفترة '+(item.periodMark === 'x1' ? 'الأولى' : 'الثانية')+'">'+(item.periodMark === 'x1' ? '1' : '2')+'</sup>' : '';
+              ? '<sub class="om-duty-period-mark" aria-label="الفترة '+(item.periodMark === 'x1' ? 'الأولى' : 'الثانية')+'">'+(item.periodMark === 'x1' ? '1' : '2')+'</sub>' : '';
             var committee = item.committeeNumber
               ? '<small class="om-duty-committee om-vertical-pair"><span class="om-vertical-label">لجنة</span><span class="om-vertical-label">'+esc(item.committeeNumber)+'</span></small>' : '';
             return '<span class="om-duty-entry">'+committee+mark+'</span>';
