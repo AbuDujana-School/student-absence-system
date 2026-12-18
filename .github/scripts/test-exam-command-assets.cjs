@@ -1316,7 +1316,10 @@ assert.ok(officialPrintCenter.includes('ساعات المراقبة (9–11)') &
 assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
-assert.ok(officialPrintCenter.includes('var pages = [model.roster.slice(0, 20)]') &&
+assert.ok(officialPrintCenter.includes('function computeColumnWidthsMm(dayCount)') &&
+  officialPrintCenter.includes('dayCount === 9 ? 3.75') &&
+  officialPrintCenter.includes('function normalizeArabicName(name)') &&
+  officialPrintCenter.includes('var pages = [model.roster.slice(0, 20)]') &&
   officialPrintCenter.includes('pageOffset += 22') &&
   officialPrintCenter.includes('width:287.95mm!important') &&
   officialPrintCenter.includes('class="om-matrix-table om-reference-table"') &&
