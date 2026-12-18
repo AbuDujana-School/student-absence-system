@@ -470,7 +470,11 @@
     else if(sourceRow&&sourceSlot){sourceRow[sourceSlot]=null;markNationalityException(sourceRow);setLock(sourceRow.uid,sourceSlot,null,which);}
     target[targetSlot]=clonePerson(person);markNationalityException(target);setLock(target.uid,targetSlot,person,which);
     const newErrors=[...violationSet(rows)].filter(value=>!beforeErrors.has(value));
-    if(newErrors.length){notify('رُفض النقل لأنه ينشئ تعارضاً: '+newErrors[0],'error');return false;}
+    if(newErrors.length){
+      state.lockedCommittees=JSON.parse(JSON.stringify(before.locks||{}));
+      notify('رُفض النقل لأنه ينشئ تعارضاً: '+newErrors[0],'error');
+      return false;
+    }
     history.push(before);if(history.length>40)history.shift();
     const sourceLabel=sourceRow?(sourceRow.committeeLabel||sourceRow.uid):'التخزين';
     const targetLabel=target.committeeLabel||target.uid;
