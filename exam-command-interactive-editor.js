@@ -101,6 +101,15 @@
       String(item.teacherId||'')===String(teacher?.id||'')&&active.has(dateKey(item.date)+'|'+String(item.periodId||''))
     ).map(item=>dateKey(item.date)))];
   }
+  function specialDuties(teacher) {
+    const id=String(teacher?.id||'');
+    if(!id)return [];
+    const records=window.ExamSpecialCommittee?.getActiveRecords?.()||[];
+    return records.filter(item=>
+      String(item.inv1Id||item.inv1?.id||'')===id ||
+      String(item.inv2Id||item.inv2?.id||'')===id
+    );
+  }
   function floorDuty(teacher,committee) {
     return !!ConstraintValidator.isFloorMonitorConflict?.(teacher,committee,getActiveCommittees());
   }
@@ -198,8 +207,13 @@
     if(!teacher)return '';
     const core=[...(stat?.coreDays||[])],paidDays=[...(stat?.paidDays||[])],all=dayNumbers([...core,...paidDays]);
     const tags=[],correction=dayNumbers(corrections(teacher,rows)),floor=dayNumbers(floorDates(teacher,rows));
+    const special=specialDuties(teacher);
+    const specialDayNumbers=dayNumbers(special.map(item=>item.date));
+    const specialHours=special.reduce((sum,item)=>sum+(Number(item.hours)||0),0);
     if(correction.length)tags.push('<span class="edm-ie-tag correction">ت × '+correction.length+' ('+correction.join('، ')+')</span>');
     if(floor.length)tags.push('<span class="edm-ie-tag floor">ط × '+floor.length+' ('+floor.join('، ')+')</span>');
+    if(specialDayNumbers.length)tags.push('<span class="edm-ie-tag special">خ × '+special.length+' ('+specialDayNumbers.join('، ')+')'+
+      (specialHours?' · '+fmtHours(specialHours)+' س':'')+'</span>');
     if(stat?.paidCount)tags.push('<span class="edm-ie-tag paid">م × '+stat.paidCount+' ('+dayNumbers(paidDays).join('، ')+')</span>');
     if(rows.some(row=>row.dashboardManualOverride?.nationalityOverride&&[row.inv1?.id,row.inv2?.id].some(id=>String(id||'')===String(teacher.id))))
       tags.push('<span class="edm-ie-tag override">استثناء التاسع</span>');
@@ -347,7 +361,7 @@
       id+' .edm-ie-person{display:flex;justify-content:space-between;gap:4px;align-items:flex-start}'+id+' .edm-ie-person[draggable=true]{cursor:grab}'+id+' .edm-ie-person strong{display:block;color:#0f172a;font-size:9px;line-height:1.5}'+id+' .edm-ie-person small{display:block;color:#64748b;font-size:8px;line-height:1.45}'+id+' .edm-ie-person b{color:#0369a1}',
       id+' .edm-ie-seat-actions{display:flex;flex-direction:column;gap:3px}'+id+' .edm-ie-seat-actions button{padding:2px 4px;border:1px solid #cbd5e1;border-radius:5px;background:#fff;color:#164e3a;font-size:7px;font-weight:900}'+id+' .edm-ie-seat-actions .store{border-color:#fcd34d;background:#fffbeb;color:#92400e}',
       id+' .edm-ie-meta{margin-top:4px;padding-top:3px;border-top:1px solid #e2e8f0;color:#475569;font-size:8px;line-height:1.5}'+id+' .edm-ie-meta strong{color:#065f46;font-size:9px}'+id+' .edm-ie-tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}',
-      id+' .edm-ie-tag{padding:1px 4px;border-radius:5px;font-size:7px;font-weight:900}'+id+' .edm-ie-tag.correction{background:#fef3c7;color:#92400e}'+id+' .edm-ie-tag.floor{background:#e0f2fe;color:#075985}'+id+' .edm-ie-tag.paid{background:#dcfce7;color:#166534}'+id+' .edm-ie-tag.override{background:#dbeafe;color:#1d4ed8}',
+      id+' .edm-ie-tag{padding:1px 4px;border-radius:5px;font-size:8px;font-weight:900}'+id+' .edm-ie-tag.correction{background:#fef3c7;color:#92400e}'+id+' .edm-ie-tag.floor{background:#e0f2fe;color:#075985}'+id+' .edm-ie-tag.special{background:#f3e8ff;color:#6b21a8}'+id+' .edm-ie-tag.paid{background:#dcfce7;color:#166534}'+id+' .edm-ie-tag.override{background:#dbeafe;color:#1d4ed8}',
       id+' .edm-ie-storage{position:sticky;top:8px;border:1px solid #cbded4;border-radius:12px;background:#fff;overflow:hidden}'+id+' .edm-ie-storage-head{padding:8px;background:#e7f5ed;border-bottom:1px solid #cfe4d8}'+id+' .edm-ie-storage-head>strong{display:block;color:#064e3b;font-size:11px}',
       id+' .edm-ie-storage-head label{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:6px 0;font-size:9px}'+id+' .edm-ie-storage-head select{max-width:150px;padding:4px;border:1px solid #b7d4c8;border-radius:6px;font-size:9px}',
       id+' .filters{display:flex;gap:3px;margin:5px 0}'+id+' .filters button{flex:1;padding:4px;border:1px solid #cbd5e1;border-radius:5px;background:white;color:#475569;font-size:8px}'+id+' .filters button.active{background:#047857;color:white;border-color:#047857}',
