@@ -1422,22 +1422,28 @@ assert.ok(officialPrintCenter.includes("code = printClassLabel(x)") &&
 const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
 const signatureMarkupEnd = officialPrintCenter.indexOf('function approvalHtml(', signatureMarkupStart);
 const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
-assert.ok(signatureMarkup.includes("<th>اللجنة</th>") &&
-  signatureMarkup.includes("<th>المراقبان</th>") &&
+assert.ok(signatureMarkup.includes("<th>رقم اللجنة</th>") &&
+  signatureMarkup.includes("<th>أسماء المراقبين</th>") &&
   signatureMarkup.includes('التوقيع') &&
   !signatureMarkup.includes('وقت الاختبار') &&
   !signatureMarkup.includes('وقت الحضور') &&
   !signatureMarkup.includes('ملاحظات') &&
   !signatureMarkup.includes('الشريط التنبيهي'),
   'The daily signature form must omit test times, arrival times, notes and alert strips');
+assert.ok(signatureMarkup.includes('class="sig-grade-pair"') &&
+  officialPrintCenter.includes('.sig-grade-pair{display:inline-flex;flex-direction:row;') &&
+  officialPrintCenter.includes('direction:ltr;') &&
+  signatureHtmlSource.includes('signatureGradeHtml'),
+  'Signature class labels must preserve grade/section visual order in RTL print output');
 const signatureFloorPageStart = officialPrintCenter.indexOf('function signaturePages(');
 const signatureFloorPageEnd = officialPrintCenter.indexOf('function approvalHtml(', signatureFloorPageStart);
 const signatureFloorPageSource = officialPrintCenter.slice(signatureFloorPageStart, signatureFloorPageEnd);
 const signatureHtmlStart = officialPrintCenter.indexOf('function signatureHtml(');
 const signatureHtmlEnd = officialPrintCenter.indexOf('function comprehensiveReportHtml(', signatureHtmlStart);
 const signatureHtmlSource = officialPrintCenter.slice(signatureHtmlStart, signatureHtmlEnd);
-assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMonitors.length || model.reserveNames.length)) pages.push([]);') &&
-  signatureHtmlSource.includes('!model.floorMonitors.length && !model.reserveNames.length'),
+assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMonitors.length || model.specialRows.length)) pages.push([]);') &&
+  signatureHtmlSource.includes("if (!periods.length && entry.scope !== 'grade12')") &&
+  signatureHtmlSource.includes("model.floorMonitors.some(function(item){return val(item.name) && val(item.name)!=='—';})"),
   'A saved floor monitor must produce an official signature page even when no committee rows exist in that scope');
 assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
   officialPrintCenter.includes('class="floor-duty-title"') &&
