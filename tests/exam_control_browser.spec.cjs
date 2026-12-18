@@ -10301,7 +10301,7 @@ test("distribution action opens date summaries and does not allocate or write st
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   expect(await page.evaluate(() => window.ExamDistributionWorkspace.activeMode)).toBeNull();
 
-  const assignmentsBefore = await page.evaluate(() => JSON.stringify(state.assignments || []));
+  const officialBefore = await page.evaluate(() => JSON.stringify(StorageManager.serialize().officialSnapshot));
   const savesBefore = calls.filter(call => call.action === "save_state").length;
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
@@ -10309,12 +10309,14 @@ test("distribution action opens date summaries and does not allocate or write st
   await expect(page.locator("#edm-date-list [data-edm-date]").first()).toBeVisible();
 
   const stateAfterOpen = await page.evaluate(() => ({
-    assignments: JSON.stringify(state.assignments || []),
+    mode: window.ExamDistributionWorkspace.activeMode,
+    official: JSON.stringify(StorageManager.serialize().officialSnapshot),
     vacant: (state.assignments || []).every(item => !item.inv1 && !item.inv2),
     dates: [...document.querySelectorAll("#edm-date-list [data-edm-date]")].map(item => item.dataset.edmDate),
     saves: window.__examControlDiagnostics.requests.filter(item => item.action === "save_state").length
   }));
-  expect(stateAfterOpen.assignments).toBe(assignmentsBefore);
+  expect(stateAfterOpen.mode).toBe("new");
+  expect(stateAfterOpen.official).toBe(officialBefore);
   expect(stateAfterOpen.vacant).toBe(true);
   expect(stateAfterOpen.dates.length).toBeGreaterThan(1);
   expect(stateAfterOpen.saves).toBe(savesBefore);
