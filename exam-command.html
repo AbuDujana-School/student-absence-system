@@ -457,8 +457,8 @@
     <!-- Dirty State Warning Banner -->
     <div id="dirty-banner" class="hidden bg-rose-600/95 text-white px-4 py-2 text-xs font-extrabold border-t border-rose-400/50">
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-        <span>⚠️ تنبيه هام: تم تعديل بيانات المعلمين أو اللجان منذ آخر توزيع — النتائج الحالية قديمة ولن يُسمح بالطباعة الرسمية حتى إعادة التوزيع.</span>
-        <button id="btn-dirty-rerun" class="bg-white text-rose-700 hover:bg-rose-50 px-3 py-1 rounded-lg font-black cursor-pointer">⚡ إعادة التوزيع الآن</button>
+        <span>⚠️ تنبيه هام: تم تعديل بيانات المعلمين أو اللجان منذ آخر توزيع — النتائج الحالية قديمة ولن يُسمح بالطباعة الرسمية حتى اعتماد توزيع محدث من نافذة «توزيع المراقبة».</span>
+        <button id="btn-dirty-rerun" class="hidden bg-white text-rose-700 hover:bg-rose-50 px-3 py-1 rounded-lg font-black cursor-pointer" aria-hidden="true" tabindex="-1">إعادة التوزيع من داخل إدارة التوزيع</button>
       </div>
     </div>
   </header>
@@ -956,9 +956,9 @@
     <section id="tab-results" class="tab-panel hidden space-y-5">
       <div id="results-empty" class="glass-panel rounded-3xl p-10 text-center">
         <p class="text-xl font-black text-white mb-2">لا يوجد توزيع نشط بعد</p>
-        <p class="text-sm text-slate-300 mb-4">أضف المعلمين ثم اضغط على «توزيع المراقبة» لتشغيل محرك العدالة والتحقق.</p>
-        <button id="btn-run-algo-empty" class="bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-extrabold px-6 py-2.5 rounded-xl text-sm cursor-pointer shadow-lg">
-          ⚡ ابدأ التوزيع الآن
+        <p class="text-sm text-slate-300 mb-4">أضف المعلمين ثم افتح «توزيع المراقبة» واحتسب المقترح من داخل إدارة التوزيع.</p>
+        <button id="btn-run-algo-empty" class="hidden bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-extrabold px-6 py-2.5 rounded-xl text-sm cursor-pointer shadow-lg" aria-hidden="true" tabindex="-1">
+          ابدأ التوزيع من داخل إدارة التوزيع
         </button>
       </div>
 
@@ -968,7 +968,7 @@
           <div><span>فجوة الساعات</span><strong id="results-gap-hours">—</strong></div>
           <div><span>فجوة الأيام</span><strong id="results-gap-days">—</strong></div>
           <div><span>اللجان المثبتة يدوياً</span><strong id="results-locked-count">0</strong></div>
-          <button id="btn-smart-rebalance" type="button" class="bg-gradient-to-r from-teal-600 to-blue-600 text-white font-extrabold px-4 py-3 rounded-xl">تحسين التوزيع الذكي</button>
+          <button id="btn-smart-rebalance" type="button" class="hidden bg-gradient-to-r from-teal-600 to-blue-600 text-white font-extrabold px-4 py-3 rounded-xl" aria-hidden="true" tabindex="-1">تحسين التوزيع من داخل إدارة التوزيع</button>
         </section>
         <section id="results-fairness-extremes" class="glass-panel rounded-2xl p-4 space-y-3" aria-label="أعلى وأقل نصاب للمعلمين">
           <div><h3 class="font-black text-white">مقارنة أعلى وأقل أنصبة المراقبة</h3><p class="text-xs text-slate-300">الأسماء والأرقام محسوبة من التكليفات الفعلية، مع فصل الساعات عن أيام المراقبة.</p></div>

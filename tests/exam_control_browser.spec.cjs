@@ -14692,6 +14692,13 @@ test("primary distribution action opens the manager and only explicit allocation
 
   await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#btn-run-algo")).toBeVisible();
+  const duplicateEntryPointsHidden = await page.evaluate(() =>
+    ["btn-run-algo-empty", "btn-dirty-rerun", "btn-smart-rebalance"].every(id =>
+      document.getElementById(id)?.classList.contains("hidden") === true
+    )
+  );
+  expect(duplicateEntryPointsHidden).toBe(true);
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout: 15000 });
