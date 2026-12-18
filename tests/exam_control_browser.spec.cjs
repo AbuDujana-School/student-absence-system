@@ -529,7 +529,7 @@ test("new distribution starts without prior core committee pins while retaining 
   expect(draft.releaseDecision).toBe("none");
   expect(draft.official.assignments).toEqual(officialBefore.cloudSnapshot.assignments);
   expect(draft.official.distributionVersion).toBe(3);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(saveCallsBeforePrint);
 });
 
 test("edit workspace changes only the draft and official reads never replace the draft snapshot", async ({ page }) => {
@@ -878,6 +878,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   }));
   expect(externalRosterCheck).toEqual({ stored:true, inTeacherDirectory:false });
   await page.locator("#btn-floor-monitor-close").click();
+  // The explicit floor-monitor edit above is expected to persist once. From this
+  // point onward, opening and rendering official print documents must be read-only.
+  const saveCallsBeforePrint = calls.filter(call => call.action === "save_state").length;
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   // The selector lists all official exam days; sharing stays disabled without saved assignments.
