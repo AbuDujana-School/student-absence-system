@@ -650,68 +650,100 @@ Deno.test("rejects invalid special committee monitor counts, stages, times and d
 });
 
 
-Deno.test("delegated managers can save only drafts based on an unchanged current official snapshot", () => {
+Deno.test("delegated managers can repeatedly save and discard only the same isolated workspace", () => {
   const current = basePayload() as ExamPayloadFixture & Record<string, unknown>;
   current.distributionVersion = 4;
   current.gradingReleaseDecisions = {};
   const draft = structuredClone(current);
-  draft.teachers = { omani: [{ id: "draft-teacher", name: "مسودة" }], expat: [] };
-  type TestEnvelope = {
+  draft.teachers = { omani: [{ id: "draft-teacher", name: "مسودة أولى" }], expat: [] };
+
+  type WorkspaceFixture = {
+    mode: string;
+    createdAt: string;
+    updatedAt: string;
+    baseRevision: number;
+    baseDistributionVersion: number;
+    payload: ExamPayloadFixture & Record<string, unknown>;
+  };
+  type EnvelopeFixture = {
     schemaVersion: number;
     officialSnapshot: ExamPayloadFixture & Record<string, unknown>;
-    workspace: null | {
-      mode: string;
-      createdAt: string;
-      updatedAt: string;
-      baseRevision: number;
-      baseDistributionVersion: number;
-      payload: ExamPayloadFixture & Record<string, unknown>;
-    };
+    workspace: WorkspaceFixture | null;
   };
-  const envelope: TestEnvelope = {
+
+  const savedWorkspace: WorkspaceFixture = {
+    mode: "new",
+    createdAt: "2026-12-18T04:00:00.000Z",
+    updatedAt: "2026-12-18T04:01:00.000Z",
+    baseRevision: 12,
+    baseDistributionVersion: 4,
+    payload: draft,
+  };
+  const envelope: EnvelopeFixture = {
+    schemaVersion: 8,
+    officialSnapshot: structuredClone(current),
+    workspace: structuredClone(savedWorkspace),
+  };
+
+  assert(isDelegatedExamWorkspaceSaveAllowed(current, null, envelope, 12, 12),
+    "A new draft may be saved against the current official revision.");
+
+  const secondDraft = structuredClone(draft);
+  secondDraft.teachers.omani[0] = { id: "draft-teacher", name: "مسودة معدّلة" };
+  const secondSave: EnvelopeFixture = {
     schemaVersion: 8,
     officialSnapshot: structuredClone(current),
     workspace: {
-      mode: "new",
-      createdAt: "2026-12-18T04:00:00.000Z",
-      updatedAt: "2026-12-18T04:01:00.000Z",
-      baseRevision: 12,
-      baseDistributionVersion: 4,
-      payload: draft,
+      ...structuredClone(savedWorkspace),
+      updatedAt: "2026-12-18T04:03:00.000Z",
+      payload: secondDraft,
     },
   };
+  assert(isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, secondSave, 13, 13),
+    "A second draft save must work after the cloud revision increments while baseRevision remains unchanged.");
 
-  assert(isDelegatedExamWorkspaceSaveAllowed(current, envelope, 12, 12),
-    "A valid draft may be saved when its official snapshot and base revision remain unchanged.");
-
-  const alteredOfficial = structuredClone(envelope);
+  const alteredOfficial = structuredClone(secondSave);
   alteredOfficial.officialSnapshot.distributionVersion = 5;
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, alteredOfficial, 12, 12),
+  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, alteredOfficial, 13, 13),
     "A delegated manager must not alter the embedded official snapshot.");
 
-  const clearedWorkspace = structuredClone(envelope);
-  clearedWorkspace.workspace = null;
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, clearedWorkspace, 12, 12),
-    "A delegated manager must never clear the workspace to promote a new official snapshot.");
+  const changedIdentity = structuredClone(secondSave);
+  changedIdentity.workspace!.createdAt = "2026-12-18T04:04:00.000Z";
+  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, changedIdentity, 13, 13),
+    "A delegated manager must not replace the existing workspace identity.");
 
-  const staleRevision = structuredClone(envelope);
+  const changedMode = structuredClone(secondSave);
+  changedMode.workspace!.mode = "edit";
+  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, changedMode, 13, 13),
+    "A delegated manager must not switch mode during an existing draft.");
+
+  const clearedWorkspace: EnvelopeFixture = {
+    schemaVersion: 8,
+    officialSnapshot: structuredClone(current),
+    workspace: null,
+  };
+  assert(isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, clearedWorkspace, 13, 13),
+    "A delegated manager may discard an existing draft without changing official data.");
+  assert(!isDelegatedExamWorkspaceSaveAllowed(current, null, clearedWorkspace, 13, 13),
+    "A delegated manager cannot submit an empty envelope as an official promotion.");
+
+  const staleRevision = structuredClone(secondSave);
   staleRevision.workspace!.baseRevision = 11;
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, staleRevision, 12, 12),
-    "A draft with an obsolete base revision must be rejected.");
+  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, staleRevision, 13, 13),
+    "A draft with a changed base revision must be rejected.");
 
-  const staleDistribution = structuredClone(envelope);
+  const staleDistribution = structuredClone(secondSave);
   staleDistribution.workspace!.baseDistributionVersion = 3;
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, staleDistribution, 12, 12),
-    "A draft based on an obsolete official distribution version must be rejected.");
+  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, staleDistribution, 13, 13),
+    "A draft based on a different official distribution version must be rejected.");
 
-  const alteredRelease = structuredClone(envelope);
+  const alteredRelease = structuredClone(secondSave);
   alteredRelease.workspace!.payload.gradingReleaseDecisions = {
     "grade9|الرياضيات": { status: "release", date: "2026/12/22" },
   };
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, alteredRelease, 12, 12),
+  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, alteredRelease, 13, 13),
     "A delegated manager must not change the general administrator's grading-release decisions.");
 
-  const staleExpectedRevision = structuredClone(envelope);
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, staleExpectedRevision, 11, 12),
-    "The save request expected revision must match the current cloud revision.");
+  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, secondSave, 12, 13),
+    "The moving expected cloud revision must match the actual current revision.");
 });

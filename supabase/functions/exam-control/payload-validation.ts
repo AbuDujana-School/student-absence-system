@@ -322,7 +322,7 @@ function stableJson(value: unknown): string {
       JSON.stringify(key) + ":" + stableJson(value[key])
     ).join(",") + "}";
   }
-  return JSON.stringify(value);
+  return JSON.stringify(value) ?? "null";
 }
 
 function releaseDecisionSignature(value: unknown): string {
@@ -335,30 +335,54 @@ function releaseDecisionSignature(value: unknown): string {
 }
 
 /**
- * Delegated exam managers may save only a draft envelope. The official
- * baseline must be byte-semantically identical to the server snapshot and
- * the draft must still be based on the current revision/distribution version.
+ * A delegated manager may mutate only a workspace whose official snapshot is
+ * still exactly the server's current official snapshot. Its baseRevision is
+ * immutable across repeated draft saves; expectedRevision is the moving cloud
+ * revision and must match the server revision for every save.
+ *
+ * Clearing an existing workspace is allowed as a discard operation, but only
+ * when the official snapshot remains unchanged and the revision is current.
+ * A delegated manager can therefore never promote a draft into official data.
  */
 export function isDelegatedExamWorkspaceSaveAllowed(
   currentOfficial: unknown,
+  currentWorkspace: unknown,
   requestedEnvelope: unknown,
   expectedRevision: unknown,
   currentRevision: number,
 ): boolean {
   if (!validExamCorePayload(currentOfficial) || !isPlainObject(requestedEnvelope) ||
-      requestedEnvelope.schemaVersion !== 8 || !isPlainObject(requestedEnvelope.workspace)) {
-    return false;
-  }
-  const workspace = requestedEnvelope.workspace;
-  if (!validExamCorePayload(requestedEnvelope.officialSnapshot) ||
-      !validExamCorePayload(workspace.payload) ||
+      requestedEnvelope.schemaVersion !== 8 ||
+      !validExamCorePayload(requestedEnvelope.officialSnapshot) ||
       stableJson(requestedEnvelope.officialSnapshot) !== stableJson(currentOfficial) ||
       typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) ||
-      expectedRevision !== currentRevision ||
-      workspace.baseRevision !== currentRevision ||
-      workspace.baseDistributionVersion !== Number(currentOfficial.distributionVersion || 0)) {
+      expectedRevision !== currentRevision) {
     return false;
   }
-  return releaseDecisionSignature(workspace.payload.gradingReleaseDecisions) ===
+
+  const savedWorkspace = isPlainObject(currentWorkspace) ? currentWorkspace : null;
+  const requestedWorkspace = requestedEnvelope.workspace;
+
+  // Delegated discard: only an existing draft may be removed.
+  if (requestedWorkspace === null) return savedWorkspace !== null;
+  if (!isPlainObject(requestedWorkspace) || !validExamCorePayload(requestedWorkspace.payload)) return false;
+
+  if (savedWorkspace) {
+    // Repeated saves/resumes must continue the same draft identity and origin.
+    if (requestedWorkspace.mode !== savedWorkspace.mode ||
+        requestedWorkspace.createdAt !== savedWorkspace.createdAt ||
+        requestedWorkspace.baseRevision !== savedWorkspace.baseRevision ||
+        requestedWorkspace.baseDistributionVersion !== savedWorkspace.baseDistributionVersion) {
+      return false;
+    }
+  } else {
+    // A new workspace must start from the current server revision and official version.
+    if (requestedWorkspace.baseRevision !== currentRevision ||
+        requestedWorkspace.baseDistributionVersion !== Number(currentOfficial.distributionVersion || 0)) {
+      return false;
+    }
+  }
+
+  return releaseDecisionSignature(requestedWorkspace.payload.gradingReleaseDecisions) ===
     releaseDecisionSignature(currentOfficial.gradingReleaseDecisions);
 }
