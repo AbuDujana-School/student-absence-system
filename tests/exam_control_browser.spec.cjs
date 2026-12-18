@@ -12998,7 +12998,7 @@ test("distribution workspace keeps the official snapshot unchanged through save,
     call.payload?.schemaVersion === 8 &&
     call.payload?.workspace?.mode === "new"
   ).at(-1);
-  expect(savedDraft.payload.officialSnapshot).toEqual(officialBefore);
+  expect(savedDraft.payload.officialSnapshot).toEqual(officialBefore.cloudSnapshot);
   expect(savedDraft.payload.workspace.payload.specialCommittee).toEqual(specialCommittee);
 
   await page.locator("#exam-workspace-pause").click();
@@ -13019,7 +13019,7 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   page.once("dialog", dialog => dialog.accept());
   await page.locator("#exam-workspace-discard").click();
   await expect(page.locator("#exam-workspace-new")).toBeVisible({ timeout: 15000 });
-  await expect(page.locator("#exam-cloud-status")).toContainText("متصل", { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById("exam-cloud-status")?.dataset.tone === "good", null, { timeout: 15000 });
 
   const finalState = await page.evaluate(() => ({
     activeMode: window.ExamDistributionWorkspace.activeMode,
