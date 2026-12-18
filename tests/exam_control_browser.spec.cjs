@@ -455,7 +455,10 @@ test("new distribution starts without prior core committee pins while retaining 
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  const officialBefore = await page.evaluate(() => StorageManager.serializeCore());
+  const officialBefore = await page.evaluate(() => ({
+    cloudSnapshot: StorageManager.serialize().officialSnapshot,
+    liveSnapshot: StorageManager.serializeCore()
+  }));
   await page.locator("#exam-workspace-new").click();
   await expect(page.locator("#exam-workspace-status")).toContainText("وضع توزيع جديد");
 
@@ -12971,7 +12974,7 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   });
   expect(started.activeMode).toBe("new");
   expect(started.draftMode).toBe("new");
-  expect(started.official).toEqual(officialBefore);
+  expect(started.official).toEqual(officialBefore.cloudSnapshot);
   expect(started.draft).toBeTruthy();
   expect(started.draft.assignments).toEqual([]);
   expect(started.draft.specialCommittee).toEqual(specialCommittee);
@@ -13001,7 +13004,7 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   }));
   expect(paused.activeMode).toBe(null);
   expect(paused.hasDraft).toBe(true);
-  expect(paused.liveAssignments).toEqual(officialBefore.assignments);
+  expect(paused.liveAssignments).toEqual(officialBefore.liveSnapshot.assignments);
 
   await page.locator("#exam-workspace-resume").click();
   await expect(page.locator("#exam-workspace-pause")).toBeVisible();
@@ -13010,6 +13013,7 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   page.once("dialog", dialog => dialog.accept());
   await page.locator("#exam-workspace-discard").click();
   await expect(page.locator("#exam-workspace-new")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#exam-cloud-status")).toContainText("تم الحفظ السحابي", { timeout: 15000 });
 
   const finalState = await page.evaluate(() => ({
     activeMode: window.ExamDistributionWorkspace.activeMode,
@@ -13018,10 +13022,10 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   }));
   expect(finalState.activeMode).toBe(null);
   expect(finalState.hasDraft).toBe(false);
-  expect(finalState.official).toEqual(officialBefore);
+  expect(finalState.official).toEqual(officialBefore.liveSnapshot);
 
   const finalCloudSave = calls.filter(call => call.action === "save_state").at(-1);
   expect(finalCloudSave.payload.schemaVersion).toBe(8);
-  expect(finalCloudSave.payload.officialSnapshot).toEqual(officialBefore);
+  expect(finalCloudSave.payload.officialSnapshot).toEqual(officialBefore.cloudSnapshot);
   expect(finalCloudSave.payload.workspace).toBe(null);
 });
