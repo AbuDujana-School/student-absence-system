@@ -1192,8 +1192,7 @@ assert.ok(officialPrintCenter.includes("code = printClassLabel(x)") &&
 const signatureMarkupStart = officialPrintCenter.indexOf('function signaturePages(');
 const signatureMarkupEnd = officialPrintCenter.indexOf('function approvalHtml(', signatureMarkupStart);
 const signatureMarkup = officialPrintCenter.slice(signatureMarkupStart, signatureMarkupEnd);
-assert.ok(signatureMarkup.includes("'<th>اللجنة</th>'") &&
-  signatureMarkup.includes("'<th>المراقبان</th>'") &&
+assert.ok(signatureMarkup.includes("'<th>اللجنة</th><th>المراقبان</th>'") &&
   signatureMarkup.includes('التوقيع') &&
   !signatureMarkup.includes('وقت الاختبار') &&
   !signatureMarkup.includes('وقت الحضور') &&
