@@ -140,6 +140,15 @@ function setExamCloudStatus(label, tone = 'neutral') {
   el.textContent = label;
   el.dataset.tone = Object.prototype.hasOwnProperty.call(styles, tone) ? tone : 'neutral';
   el.style.cssText = `min-width:120px;text-align:center;border:1px solid;padding:.5rem .75rem;border-radius:.75rem;font-size:10px;font-weight:900;${styles[tone] || styles.neutral}`;
+  // A revision conflict immediately locks visible editors while keeping their
+  // read-only projections available for diagnosis and recovery.
+  try {
+    if (examCloudConflict && typeof window !== 'undefined') {
+      window.refreshExamControlWorkspaceLocks?.();
+    }
+  } catch (error) {
+    console.warn('Exam Control editor lock refresh failed.', error);
+  }
 }
 
 function requestExamControlSessionFromBroadcastChannel() {
@@ -277,10 +286,7 @@ function requireExamManagePermission() {
 }
 
 function requireExamManageAccess() {
-  if (examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE) {
-    showToast('حسابك مخصص للاطلاع والطباعة فقط.', 'warning');
-    return false;
-  }
+  if (!requireExamManagePermission()) return false;
   if (examCloudConflict) {
     showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل متابعة التعديلات.', 'warning');
     return false;
