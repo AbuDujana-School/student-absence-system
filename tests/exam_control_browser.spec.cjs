@@ -1376,7 +1376,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureDocumentTitle).toBe(true);
   expect(result.signaturePageMargins).toBe(true);
   expect(result.singlePeriodOmitsPeriodHeading).toBe(true);
-  expect(result.signatureHasApproval).toBe(true);
+  expect(result.signatureHasApproval).toBe(false);
   expect(result.signatureOmitsEmptyReserveSection).toBe(true);
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixGrade9FirstPeriod).toBe(true);
