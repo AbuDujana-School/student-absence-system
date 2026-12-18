@@ -748,6 +748,30 @@ const savedModel = JSON.parse(JSON.stringify(
 assert.equal(savedModel.isProposalPreview, false);
 assert.equal(savedModel.source, 'saved');
 assert.equal(savedModel.counts.assignedTotal, 5);
+
+const draftModel = JSON.parse(JSON.stringify(
+  monitoringCountSandbox.buildTeacherMonitoringOverviewModel(
+    previewTeachers,
+    [
+      { uid: 'saved-g9', inv1Id: 'preview-1', inv2Id: null },
+      { uid: 'saved-g10', inv1Id: 'preview-3', inv2Id: null },
+      { uid: 'saved-g12', inv1Id: 'preview-4', inv2Id: null }
+    ],
+    [
+      { uid: 'saved-g9', stageId: 'grade9', requiredMonitorCount: 1 },
+      { uid: 'saved-g10', stageId: 'grade10', requiredMonitorCount: 2 },
+      { uid: 'saved-g12', stageId: 'grade12', requiredMonitorCount: 2 }
+    ],
+    previewSpecial,
+    null,
+    'edit'
+  )
+));
+assert.equal(draftModel.isProposalPreview, false);
+assert.equal(draftModel.isWorkspaceDraft, true);
+assert.equal(draftModel.source, 'draft');
+assert.equal(draftModel.workspaceMode, 'edit');
+assert.equal(draftModel.counts.assignedTotal, 5);
 assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
   'Teacher-directory presentation helpers must remain independent from application state and authorization');
 assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
