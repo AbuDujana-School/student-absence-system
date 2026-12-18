@@ -8,7 +8,7 @@
   const byId = id => document.getElementById(id);
   const root = () => byId(rootId);
   const canManage = () => examCloudAccess?.canManage === true &&
-    !EXAM_COMMITTEES_VIEWER_MODE &&
+    !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict &&
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
   const hasEditableExamWorkspace = () =>
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
@@ -1616,7 +1616,7 @@
   }
   function openManager() {
     if (!root()) return;
-    if (canManage() && !requireExamManageAccess()) return;
+    if (examCloudAccess?.canManage === true && !requireExamManagePermission()) return;
     // Opening the official board is a read-only projection. Its derived
     // release/fairness projections were already built during boot; repeating the
     // two full release planners here can monopolize the UI thread on a large roster.
