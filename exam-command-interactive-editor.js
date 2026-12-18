@@ -226,7 +226,10 @@
     if(ConstraintValidator.isGradingReleaseDay(teacher,date,getReleaseMap()))return {type:'busy',label:'ت — تصحيح'};
     const sample=rows.find(row=>dateKey(row.date)===date);
     if(sample&&floorDuty(teacher,sample))return {type:'busy',label:'مراقب دور'};
-    if(sample&&specialDuty(teacher,sample))return {type:'busy',label:'اللجنة الخاصة'};
+    // Special-committee sessions can be split into non-overlapping periods.
+    // Show the duty, but let the target-seat validator decide actual interval conflict.
+    if(rows.some(row=>dateKey(row.date)===date&&specialDuty(teacher,row)))
+      return {type:'available-special',label:'لجنة خاصة — راعِ الفترة'};
     if(ConstraintValidator.isExcused(teacher,date))return {type:'busy',label:'استثناء/إعفاء'};
     if(paidElsewhere(rows,teacher.id,new Set()))return {type:'available-paid',label:'متاح 9–11 · لديه م مدفوع'};
     return {type:'available',label:'متاح'};
@@ -281,7 +284,7 @@
     const query=searchQuery.trim().toLocaleLowerCase('ar');
     let people=roster().filter(teacher=>!assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length)
       .map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
-    if(storageFilter==='available')people=people.filter(item=>item.status.type==='available'||item.status.type==='available-paid');
+    if(storageFilter==='available')people=people.filter(item=>['available','available-paid','available-special'].includes(item.status.type));
     if(storageFilter==='busy')people=people.filter(item=>item.status.type==='busy');
     if(query)people=people.filter(item=>(teacherName(item.teacher)+' '+String(item.teacher.subject||'')).toLocaleLowerCase('ar').includes(query));
     people.sort((a,b)=>Number(a.status.type==='busy')-Number(b.status.type==='busy')||teacherName(a.teacher).localeCompare(teacherName(b.teacher),'ar'));
@@ -303,7 +306,7 @@
           teacherMeta(teacher,stat,rows)+'<button type="button" data-editor-pick-storage="'+esc(teacher.id)+'"'+
           (canUse?'':' disabled')+'>تحديد للنقل</button></article>';
       }).join('')||'<div class="edm-ie-empty">لا يوجد معلمون وفق التصفية.</div>')+'</div>'+
-      '<footer><span>ت = تصحيح</span><span>ط = مراقبة الدور</span><span>م = تكليف مدفوع للثاني عشر</span></footer></aside>';
+      '<footer><span>ت = تصحيح</span><span>ط = مراقبة الدور</span><span>خ = اللجنة الخاصة (حسب الفترة)</span><span>م = تكليف مدفوع للثاني عشر</span></footer></aside>';
   }
   function renderKpis(rows) {
     const s=summary(rows),m=s.metrics;
