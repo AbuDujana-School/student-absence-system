@@ -3209,6 +3209,15 @@ test("direct official print ignores initial about:blank and prints the populated
     });
   });
 
+  // A parent modal is allowed to stop bubbling; window-capture routing
+  // must still deliver the user's click to the official print action.
+  await page.evaluate(() => {
+    const modal = document.getElementById("modal-print-center");
+    modal.addEventListener("click", event => {
+      if (event.target?.closest?.("[data-official-print-kind]")) event.stopPropagation();
+    });
+  });
+
   await page.locator("[data-official-print-kind=timetable]").click();
   await expect.poll(() => page.evaluate(() => window.__officialPdfCapture.length), { timeout: 15000 }).toBe(1);
   const capture = await page.evaluate(() => window.__officialPdfCapture[0]);
