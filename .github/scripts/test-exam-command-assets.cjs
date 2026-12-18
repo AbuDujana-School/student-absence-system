@@ -121,7 +121,8 @@ assert.ok(specialCommittee.includes("function hasRegularDutyConflict") &&
   specialCommittee.includes("periodId: 'special-session'") &&
   specialCommittee.includes("if (!candidateDuty) return true") &&
   specialCommittee.includes("actualMinutes / 60") &&
-  officialPrintCenter.includes("getExamPeriodId(matching[matching.length - 1])") &&
+  officialPrintCenter.includes("var lastRelevant = scheduled.filter") &&
+  officialPrintCenter.includes("getExamPeriodId(lastRelevant)") &&
   specialCommittee.includes("date.replaceAll('/', '')"),
   'The special committee must split non-overlapping sessions, block real interval conflicts and preserve actual workload reporting');
 assert.ok(html.includes('state.specialCommitteeTeacherStats = window.ExamSpecialCommittee?.augmentTeacherStats') &&
