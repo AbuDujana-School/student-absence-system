@@ -2098,7 +2098,7 @@
       '#'+ROOT_ID+' .op-table tr,#'+ROOT_ID+' .om-table tr,#'+ROOT_ID+' .os-table tr,#'+ROOT_ID+' .oh-table tr,#'+ROOT_ID+' .summary-table tr{break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page{break-after:page;page-break-after:always;margin:0!important;box-shadow:none!important;overflow:visible!important;}',
       '#'+ROOT_ID+' .om-page{height:188mm;min-height:188mm;max-height:188mm;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid;}',
-      '#'+ROOT_ID+' .om-page:last-child,#'+ROOT_ID+' .os-page:last-child,#'+ROOT_ID+' .oh-page:last-child{break-after:auto;page-break-after:auto;}}'
+      '#'+ROOT_ID+' .om-page:last-child,#'+ROOT_ID+' .os-page:last-child,#'+ROOT_ID+' .oh-page:last-child{break-after:auto;page-break-after:auto;}}',
       '#'+ROOT_ID+' .om-page.om-reference-page,#'+ROOT_ID+' .om-page.om-reference-page *{font-family:"Noto Sans Arabic","Cairo","Segoe UI",Tahoma,Arial,sans-serif!important;}',
       '#'+ROOT_ID+' .om-reference-warning.no-print{margin:0 0 2mm;padding:1.5mm 2mm;border-right:1mm solid #DC2626;background:#FEF2F2!important;color:#7F1D1D!important;font-size:7.5pt;line-height:1.5;}',
       '#'+ROOT_ID+' .om-reference-warning.no-print ul{margin:1mm 0 0;padding-right:4mm;}',
