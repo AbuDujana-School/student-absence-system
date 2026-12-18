@@ -13762,9 +13762,44 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   });
   expect(draft.first).toBe("interactive-paid-teacher-3");
   expect(draft.count).toBe(1);
+  await expect(editor.locator(".edm-ie-pool h3").filter({ hasText: "صندوق المعلمين بلا تكليف" })).toBeVisible();
+  await expect(editor.locator(".edm-ie-pool h3").filter({ hasText: "صندوق الحفظ المؤقت" })).toBeVisible();
+  await expect(editor.locator('[data-editor-unhold="interactive-paid-teacher-2"]')).toBeVisible();
 
-  // Pause the draft, reload the whole application, and resume it. The paid
-  // replacement must remain in the saved draft while the official seat stays unchanged.
+  // Moving seats must not change the durable workspace payload. Only the
+  // explicit Save Draft action may persist the working assignment and hold pool.
+  const beforeExplicitSave = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    const live = state.assignments.find(item => item.uid === "interactive-paid-exam_c22");
+    const durable = envelope.workspace?.payload?.assignments
+      ?.find(item => item.uid === "interactive-paid-exam_c22");
+    return {
+      liveId: live?.inv1?.id || "",
+      durableId: durable?.inv1Id || "",
+      officialId: envelope.officialSnapshot?.assignments
+        ?.find(item => item.uid === "interactive-paid-exam_c22")?.inv1Id || ""
+    };
+  });
+  expect(beforeExplicitSave).toEqual({
+    liveId: "interactive-paid-teacher-3",
+    durableId: "interactive-paid-teacher-2",
+    officialId: "interactive-paid-teacher-2"
+  });
+  await editor.locator("[data-editor-save-draft]").click();
+  await expect.poll(() => page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return {
+      draftId: envelope.workspace?.payload?.assignments
+        ?.find(item => item.uid === "interactive-paid-exam_c22")?.inv1Id || "",
+      held: envelope.workspace?.editorState?.temporaryHoldIds || []
+    };
+  }), { timeout: 15000 }).toEqual({
+    draftId: "interactive-paid-teacher-3",
+    held: ["interactive-paid-teacher-2"]
+  });
+
+  // After explicit save, pause/reload/resume must restore the draft while the
+  // official assignment remains unchanged until the separate approval action.
   await page.locator("#exam-workspace-pause").click();
   await expect(page.locator("#exam-workspace-resume")).toBeVisible({ timeout: 15000 });
   await page.reload({ waitUntil: "domcontentloaded" });
