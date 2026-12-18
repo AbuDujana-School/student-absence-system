@@ -1457,6 +1457,9 @@ assert.ok(officialPrintCenter.includes('function signatureGradeHtml(') &&
   officialPrintCenter.includes('<bdi class="sig-school-range" dir="ltr" lang="en" style="direction:ltr;unicode-bidi:bidi-override">(9-12)</bdi>') &&
   officialPrintCenter.includes('.sig-school-range{display:inline-block;direction:ltr!important;unicode-bidi:bidi-override!important;') &&
   officialPrintCenter.includes('var rowsPerPage = 14;') &&
+  officialPrintCenter.includes('.os-page .header-right{width:38%;flex:0 0 38%;display:flex!important;flex-direction:column!important;') &&
+  officialPrintCenter.includes('.os-page .header-right>.sig-header-line{display:block!important;width:100%;') &&
+  officialPrintCenter.includes('.os-page .header-right>.sig-school-name{display:block!important;width:100%;') &&
   officialPrintCenter.includes('sig-signatures{width:32%!important;}'),
   'Signature class labels must force LTR display order and fit fourteen committees on each page');
 assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMonitors.length || model.specialRows.length)) pages.push([]);') &&
