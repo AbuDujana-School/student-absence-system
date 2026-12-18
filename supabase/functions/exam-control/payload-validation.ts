@@ -349,6 +349,14 @@ const DELEGATED_PROTECTED_SETTINGS = [
   "floorMonitorSubjectLabels",
   "monitorCountByStageDate",
   "monitorNationalityByStageDate",
+  // Grade 11 subject/class configuration and teacher classification overrides
+  // define allocation eligibility and are not committee-seat edits.
+  "g11Selection",
+  "g11CommitteeSubjects",
+  "g11ClassSettings",
+  "teacherDirectorySubjectOverrides",
+  "enableGradingRelease",
+  "isDemoMode",
 ] as const;
 
 function delegatedProtectedSettingsSignature(value: unknown): string {
@@ -366,6 +374,12 @@ function delegatedProtectedSettingsSignature(value: unknown): string {
     floorMonitorSubjectLabels: {},
     monitorCountByStageDate: {},
     monitorNationalityByStageDate: {},
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    g11ClassSettings: {},
+    teacherDirectorySubjectOverrides: {},
+    enableGradingRelease: true,
+    isDemoMode: false,
   };
   return stableJson(Object.fromEntries(DELEGATED_PROTECTED_SETTINGS.map((key) => {
     const current = payload[key];
@@ -395,6 +409,27 @@ function delegatedProtectedSettingsSignature(value: unknown): string {
     }
     return [key, normalized];
   })));
+}
+
+function delegatedAuditHistoryPreserved(previous: unknown, requested: unknown): boolean {
+  const previousPayload = isPlainObject(previous) ? previous : {};
+  const requestedPayload = isPlainObject(requested) ? requested : {};
+  const before = Array.isArray(previousPayload.auditLog) ? previousPayload.auditLog : [];
+  const after = Array.isArray(requestedPayload.auditLog) ? requestedPayload.auditLog : [];
+  if (before.length > 100 || after.length > 100) return false;
+
+  // logAudit prepends new events and StorageManager retains the newest 100.
+  // Accept up to 20 newly recorded events while requiring the older retained
+  // history to remain byte-for-byte identical and in its original order.
+  const maximumInserted = Math.min(20, after.length);
+  for (let inserted = 0; inserted <= maximumInserted; inserted++) {
+    const retained = Math.min(before.length, 100 - inserted);
+    const expectedLength = Math.min(100, before.length + inserted);
+    if (after.length !== expectedLength) continue;
+    if (stableJson(after.slice(inserted, inserted + retained)) ===
+        stableJson(before.slice(0, retained))) return true;
+  }
+  return false;
 }
 
 function grade12AssignmentSignature(value: unknown): string {
@@ -473,6 +508,7 @@ export function isDelegatedExamWorkspaceSaveAllowed(
     : currentOfficial;
   if (delegatedProtectedSettingsSignature(requestedWorkspace.payload) !==
       delegatedProtectedSettingsSignature(protectedBaseline) ||
+      !delegatedAuditHistoryPreserved(protectedBaseline, requestedWorkspace.payload) ||
       grade12AssignmentSignature(requestedWorkspace.payload) !==
       grade12AssignmentSignature(protectedBaseline)) return false;
 

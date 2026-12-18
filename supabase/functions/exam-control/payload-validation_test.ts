@@ -667,6 +667,13 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
   current.floorMonitorSubjectLabels = { "2026/12/20|1": "الرياضيات" };
   current.monitorCountByStageDate = { "grade9|2026/12/20": 2 };
   current.monitorNationalityByStageDate = { "grade9|2026/12/20": "عماني" };
+  current.g11Selection = { g11_math: [15, 16] };
+  current.g11CommitteeSubjects = { g11_math: { "15": "الرياضيات الأساسية" } };
+  current.g11ClassSettings = { g11_math: { "15": { status: "single", subject: "الرياضيات الأساسية" } } };
+  current.teacherDirectorySubjectOverrides = { "teacher-a": "الرياضيات" };
+  current.enableGradingRelease = true;
+  current.isDemoMode = false;
+  current.auditLog = [{ time: "2026-12-18 04:00", action: "تهيئة", details: "بداية السجل" }];
 
   const draft = structuredClone(current);
   draft.teachers = structuredClone(current.teachers);
@@ -724,6 +731,10 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
     throw new Error("The delegated workspace fixture must contain an editable assignment.");
   }
   secondDraft.assignments[0].inv1Id = "teacher-2";
+  secondDraft.auditLog = [
+    { time: "2026-12-18 04:02", action: "تعديل مقعد لجنة", details: "تغيير المراقب الأول" },
+    ...secondDraft.auditLog,
+  ];
   const secondSave: EnvelopeFixture = {
     schemaVersion: 8, officialSnapshot: structuredClone(current),
     workspace: { ...structuredClone(savedWorkspace), updatedAt: "2026-12-18T04:02:00.000Z", payload: secondDraft },
@@ -735,12 +746,23 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
     "gradingReleaseDecisions", "gradingReleasePolicy", "grade12DedicatedTeacherIds",
     "specialCommittee", "sharedMonitoringGroups", "floorMonitorAssignments", "floorMonitorSubjectLabels",
     "monitorCountByStageDate", "monitorNationalityByStageDate",
+    "g11Selection", "g11CommitteeSubjects", "g11ClassSettings",
+    "teacherDirectorySubjectOverrides", "enableGradingRelease", "isDemoMode",
   ]) {
     const altered = structuredClone(secondSave);
     altered.workspace!.payload[key] = { forged: true };
     assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, altered, 13, 13),
       "A delegated manager cannot modify general-admin-only field: " + key);
   }
+
+  const alteredAuditHistory = structuredClone(secondSave);
+  alteredAuditHistory.workspace!.payload.auditLog[1].details = "تم تغيير حدث سابق";
+  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, alteredAuditHistory, 13, 13),
+    "A delegated manager may prepend new audit events but cannot rewrite a previous event.");
+  const removedAuditHistory = structuredClone(secondSave);
+  removedAuditHistory.workspace!.payload.auditLog = removedAuditHistory.workspace!.payload.auditLog.slice(0, 1);
+  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, removedAuditHistory, 13, 13),
+    "A delegated manager cannot delete prior audit history.");
 
   const adminWorkspace = structuredClone(savedWorkspace);
   adminWorkspace.payload.teachers = {
