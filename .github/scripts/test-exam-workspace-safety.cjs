@@ -21,6 +21,99 @@ assert.match(beginSource, /await flushExamCloudSave\(\)/,
 assert.ok(beginSource.indexOf('await flushExamCloudSave()') < beginSource.indexOf('const official ='),
   'The official snapshot and base revision must be captured only after pending writes finish.');
 function clone(value) { return value == null ? value : JSON.parse(JSON.stringify(value)); }
+
+async function verifyDiscardCloudFailureRestores(mode) {
+  const official = {
+    schemaVersion: 7,
+    marker: 'official-snapshot',
+    distributionVersion: 4,
+    assignments: [{ uid: 'official-seat', inv1Id: 'official-teacher' }]
+  };
+  const originalWorkspace = {
+    mode: mode || 'new',
+    createdAt: '2026-12-18T04:00:00.000Z',
+    updatedAt: '2026-12-18T04:02:00.000Z',
+    baseRevision: 12,
+    baseDistributionVersion: 4,
+    payload: {
+      schemaVersion: 7,
+      marker: 'draft-only-change',
+      teachers: { omani: [{ id: 'draft-teacher' }], expat: [] },
+      assignments: []
+    }
+  };
+  const state = { pendingDistributionProposal: { id: 'proposal-preserved' } };
+  const toasts = [], backups = [], writes = [];
+  const context = {
+    window: { confirm: () => true },
+    examDistributionWorkspace: {
+      officialSnapshot: clone(official),
+      workspace: clone(originalWorkspace),
+      activeMode: mode,
+      officialReadDepth: 0
+    },
+    examCloudRevision: 12,
+    examCloudSaveTimer: null,
+    examCloudPendingPayload: null,
+    state,
+    StorageManager: {
+      save: () => true,
+      hydrateCore(payload) { context.liveCore = clone(payload); return true; },
+      serialize() {
+        return {
+          schemaVersion: 8,
+          officialSnapshot: clone(context.examDistributionWorkspace.officialSnapshot),
+          workspace: clone(context.examDistributionWorkspace.workspace)
+        };
+      }
+    },
+    cloneExamSnapshot: clone,
+    writeExamLocalCache(payload) { writes.push(clone(payload)); return true; },
+    flushExamCloudSave: async () => ({ ok: false, error: 'mock cloud failure' }),
+    queueExamCloudSave: () => {},
+    preserveExamLocalBackup: backup => backups.push(clone(backup)),
+    recomputeDerivedState: () => {},
+    renderExamDistributionWorkspace: () => {},
+    renderAll: () => {},
+    showToast: (message, tone) => toasts.push({ message, tone })
+  };
+
+  vm.createContext(context);
+  vm.runInContext(
+    discardSource + ';this.discardExamDistributionWorkspace = discardExamDistributionWorkspace;',
+    context,
+    { filename: 'exam-command.html:discardExamDistributionWorkspace:cloud-failure' }
+  );
+  const result = await context.discardExamDistributionWorkspace();
+
+  assert.equal(result, false, 'A failed cloud discard must not report success.');
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(context.examDistributionWorkspace.workspace)),
+    originalWorkspace,
+    'The exact draft must be restored after the cloud rejects the clear.'
+  );
+  assert.equal(context.examDistributionWorkspace.activeMode, mode,
+    'Active/paused state must be restored after a cloud failure.');
+  assert.equal(context.liveCore.marker, mode ? 'draft-only-change' : 'official-snapshot',
+    'Live state must show the original draft (or official view for a paused draft).');
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(state.pendingDistributionProposal)),
+    { id: 'proposal-preserved' },
+    'The pending proposal must survive the failed discard.'
+  );
+  assert.equal(context.examCloudPendingPayload, null,
+    'The failed clear must not remain queued for automatic retry.');
+  assert.deepEqual(
+    writes.at(-1).workspace,
+    originalWorkspace,
+    'The local recovery snapshot must contain the exact original draft.');
+  assert.equal(backups.at(-1).payload.workspace.mode, originalWorkspace.mode,
+    'The quarantined backup must not represent the cleared workspace.');
+  assert.ok(toasts.some(item => /استُعيدت المسودة الأصلية/.test(item.message)),
+    'The administrator must be told that the original draft has been restored.');
+}
+
+
 async function verifyDiscardFailureRestores(mode) {
   const official = { schemaVersion: 7, marker: 'official-snapshot', distributionVersion: 4,
     assignments: [{ uid: 'official-seat', inv1Id: 'official-teacher' }] };
@@ -70,5 +163,8 @@ async function verifyDiscardFailureRestores(mode) {
   await verifyDiscardFailureRestores('new');
   await verifyDiscardFailureRestores('edit');
   await verifyDiscardFailureRestores(null);
+  await verifyDiscardCloudFailureRestores('new');
+  await verifyDiscardCloudFailureRestores('edit');
+  await verifyDiscardCloudFailureRestores(null);
   console.log('Exam distribution workspace rollback and fresh-input preservation tests passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
