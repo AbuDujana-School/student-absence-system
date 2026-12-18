@@ -1453,7 +1453,7 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   dayMatrixHtml.includes('class="stage-subhead">9</th>') &&
   dayMatrixHtml.includes('class="stage-subhead">12</th>') &&
   !dayMatrixHtml.includes('om-duty-subject') &&
-  dayMatrixHtml.includes('class="stage-subhead reserve-subhead">احتياط</th>'),
+  dayMatrixHtml.includes('class="stage-subhead reserve-subhead"><span class="om-vertical-label">احتياط</span></th>'),
   'The daily matrix must show grade columns, committee numbers and period markers without subject names or legacy reserve labels');
 assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
   'Weekday labels must be derived from the actual date rather than stale stored weekday text');
