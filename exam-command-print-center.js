@@ -636,13 +636,23 @@
       var plan=standbyByPeriod[key] || {};
       var selected=Array.isArray(plan.teachers) ? plan.teachers : [];
       var pinned=Array.isArray(manualStandby[key]) ? manualStandby[key].map(function(id){return {id:String(id)};}) : [];
+      var assignedInPeriod=new Set();
+      records.filter(function(record){return dateKey(record.date)===date && getExamPeriodId(record)===periodId;})
+        .forEach(function(record){
+          var saved=assignments.get(record.uid);
+          ['inv1','inv2'].forEach(function(slot){
+            var assignedPerson=resolveSavedPerson(saved,slot,reserveMaps);
+            var assignedKey=personKey(assignedPerson);
+            if(assignedKey) assignedInPeriod.add(assignedKey);
+          });
+        });
       var seen=new Set();
       selected.concat(pinned).forEach(function(entry){
         var person=entry && (entry.name || entry.displayName)
           ? resolvePerson({id:val(entry.id),name:val(entry.name || entry.displayName)},reserveMaps)
           : reserveMaps.byId.get(val(entry && entry.id));
         var keyPerson=personKey(person);
-        if (!person || !keyPerson || seen.has(keyPerson)) return;
+        if (!person || !keyPerson || seen.has(keyPerson) || assignedInPeriod.has(keyPerson)) return;
         seen.add(keyPerson);
         var duty=ensureDuty(person,date);
         if (duty) duty.reserve=true;
@@ -1015,13 +1025,25 @@
         var people=new Map();
         allowedPeriods.forEach(function(key){
           var plan=byPeriod[key] || {}, selected=Array.isArray(plan.teachers)?plan.teachers:[];
+          var periodId=key.slice(date.length+1);
+          var assignedInPeriod=new Set();
+          scheduledOnDate.filter(function(record){return val(record.periodId)===periodId &&
+            (scope==='grade12'?record.stageId==='grade12':['grade9','grade10','grade11'].includes(record.stageId));})
+            .forEach(function(record){
+              var saved=assignments.get(record.uid);
+              ['inv1','inv2'].forEach(function(slot){
+                var assignedPerson=resolveSavedPerson(saved,slot,maps);
+                var assignedKey=personKey(assignedPerson);
+                if(assignedKey) assignedInPeriod.add(assignedKey);
+              });
+            });
           var pinned=Array.isArray(manual[key])?manual[key].map(function(id){return {id:String(id)};}):[];
           selected.concat(pinned).forEach(function(entry){
             var person=entry && (entry.name || entry.displayName)
               ? resolvePerson({id:val(entry.id),name:val(entry.name || entry.displayName)},maps)
               : maps.byId.get(val(entry && entry.id));
             var personId=personKey(person);
-            if(person && personId) people.set(personId,person.name);
+            if(person && personId && !assignedInPeriod.has(personId)) people.set(personId,person.name);
           });
         });
         return Array.from(people.values()).sort(function(a,b){return a.localeCompare(b,'ar');});
