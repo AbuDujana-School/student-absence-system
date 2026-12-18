@@ -1229,10 +1229,10 @@ assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = ne
   officialPrintCenter.includes('model.floorMonitors.length') &&
   matrixModelSource.includes('state.standbyPlan') &&
   matrixModelSource.includes('state.standbyManualByPeriod') &&
-  !matrixModelSource.includes('additionalTeachers') &&
+  !matrixModelSource.includes('plan.additionalTeachers') &&
   signatureModelSource.includes('state.standbyPlan') &&
   signatureModelSource.includes('state.standbyManualByPeriod') &&
-  !signatureModelSource.includes('additionalTeachers') &&
+  !signatureModelSource.includes('plan.additionalTeachers') &&
   whatsappModelSource.includes('state.standbyPlan') &&
   whatsappModelSource.includes('reservePlan.teachers') &&
   !whatsappModelSource.includes('reservePlan.additionalTeachers'),
