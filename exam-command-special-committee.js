@@ -171,6 +171,7 @@
     );
     const overlapsEvent = (record, event) => {
       const stages = stageSet(record);
+      if (!stages.size && current.stageIds.length > 1) return false;
       if (stages.size && !event.stageIds.some(stage => stages.has(String(stage)))) return false;
       const start = Number.isFinite(Number(record?.startMin))
         ? Number(record.startMin) : clockMinutes(record?.start);
