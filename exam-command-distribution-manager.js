@@ -2130,7 +2130,7 @@
     // explicitly with the manager's own "احتساب توزيع مقترح" button.
     // Opening the manager never runs allocation or changes the official snapshot.
     async function handleDistributionTrigger() {
-      if (!requireExamManageAccess()) return;
+      if (!requireExamManagePermission()) return;
       if (examCloudAccess?.isGeneralAdmin !== true) {
         showToast('إعادة التوزيع الآلي متاحة لمدير النظام العام فقط.', 'warning');
         return;
