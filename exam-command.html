@@ -1180,10 +1180,10 @@
           <button id="edm-close" type="button" aria-label="إغلاق إدارة التوزيع">إغلاق</button>
         </div>
       </header>
-      <section id="edm-workspace-toolbar" class="edm-policy-box edm-workspace-toolbar" aria-label="التشكيلة الرسمية والمسودة">
+      <section id="edm-workspace-toolbar" class="edm-policy-box edm-workspace-toolbar" aria-label="إدارة التوزيع والمراجعة">
         <div class="edm-workspace-toolbar-head">
           <div>
-            <h3>إدارة التشكيلة</h3>
+            <h3>التوزيع والمراجعة</h3>
             <p id="exam-workspace-status" class="edm-policy-hint" role="status" aria-live="polite">التشكيلة الرسمية معروضة للقراءة والطباعة.</p>
           </div>
           <span id="edm-workspace-version" class="edm-policy-hint">الطباعة تقرأ النسخة الرسمية فقط</span>
@@ -2239,7 +2239,7 @@
     async function beginExamDistributionWorkspace(mode) {
       if (examCloudAccess?.canManage !== true ||
           EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict || examDistributionWorkspace.opening) {
-        showToast('فتح مساحة العمل متاح لمدير الكنترول بعد اكتمال المزامنة.', 'warning');
+        showToast('بدء التوزيع أو تعديله متاح لمدير الكنترول بعد اكتمال المزامنة.', 'warning');
         return false;
       }
       if (!['new', 'edit'].includes(mode) || examDistributionWorkspace.activeMode) return false;
@@ -2257,7 +2257,7 @@
         if (examCloudSaving || examCloudPendingPayload) {
           const flushed = await flushExamCloudSave();
           if (flushed?.ok !== true || examCloudPendingPayload || examCloudConflict || examCloudLastError) {
-            showToast('لم نفتح مساحة العمل لأن الحفظ السابق لم يكتمل. بقي التوزيع الرسمي دون تغيير.', 'error');
+            showToast('لم نفتح وضع التوزيع لأن الحفظ السابق لم يكتمل. بقي التوزيع الرسمي دون تغيير.', 'error');
             return false;
           }
         }
@@ -2377,14 +2377,14 @@
     async function pauseExamDistributionWorkspace() {
       if (!examDistributionWorkspace.activeMode) return false;
       if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
-        showToast('لديك تغييرات لم تحفظها. احفظ المسودة أولاً أو تراجع عن التغييرات قبل إيقاف مساحة العمل.', 'warning');
+        showToast('لديك تغييرات لم تحفظها. احفظ المسودة أولاً أو تراجع عن التغييرات قبل العودة إلى العرض الرسمي.', 'warning');
         return false;
       }
       if (!StorageManager.save()) return false;
       if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
       const result = await flushExamCloudSave();
       if (result?.ok !== true) {
-        showToast('لم نغلق مساحة العمل لأن حفظ المسودة السحابية لم يكتمل.', 'error');
+        showToast('تعذر الرجوع إلى العرض الرسمي لأن حفظ المسودة السحابية لم يكتمل.', 'error');
         return false;
       }
       const official = cloneExamSnapshot(examDistributionWorkspace.officialSnapshot);
@@ -3818,7 +3818,7 @@
       }
       const reason = examCloudConflict
         ? 'لم يتغير التوزيع الرسمي بسبب تعارض النسخة السحابية. بقيت النتائج في المسودة المحفوظة للمراجعة.'
-        : saved?.error || 'لم يصل تأكيد الاعتماد؛ بقيت النتائج في مساحة العمل ولم يتغير التوزيع الرسمي.';
+        : saved?.error || 'لم يصل تأكيد الاعتماد؛ بقيت النتائج في المسودة ولم يتغير التوزيع الرسمي.';
       showToast(reason, 'error');
       return { ok: false, saved: false, reason };
     }
@@ -4325,7 +4325,7 @@
       const saveButton = document.getElementById('btn-schedule-save');
       if (!status || !saveButton) return;
       if (!isExamScheduleWorkspaceEditable()) {
-        status.textContent = 'الجدول الرسمي للمعاينة فقط. فعّل مساحة عمل مستقلة قبل إجراء أي تعديل؛ لن تتغير النسخة الرسمية من شاشة المعاينة.';
+        status.textContent = 'الجدول الرسمي للمعاينة فقط. ابدأ توزيعاً جديداً أو تعديلاً للتشكيلة الرسمية قبل إجراء أي تغيير؛ لن تتغير النسخة الرسمية من شاشة المعاينة.';
         status.className = 'text-xs font-extrabold text-amber-800 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2';
         saveButton.disabled = true;
         saveButton.setAttribute('aria-disabled', 'true');

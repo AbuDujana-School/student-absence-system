@@ -828,7 +828,7 @@
     if(api.hasDraft===true) {
       if(api.draftMode==='edit' && typeof api.resume==='function') ok=await api.resume();
       else {
-        notify('توجد مسودة توزيع جديد محفوظة. افتحها أو ألغها من مساحة عمل التوزيع قبل تعديل الرسمي.','warning');
+        notify('توجد مسودة توزيع جديد محفوظة. استأنفها أو أكملها أولاً قبل تعديل التشكيلة الرسمية.','warning');
         return;
       }
     } else ok=await api.begin('edit');
