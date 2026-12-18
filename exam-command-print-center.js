@@ -878,7 +878,7 @@
           return '<tr><td class="om-teacher">'+esc(person.name)+'</td>'+cells+'</tr>';
         }).join('');
         var grade12Register = grade12Rows
-          ? '<table class="om-matrix-table om-supplement-table"><thead><tr><th class="om-teacher-head">اسم المعلم</th>'+
+          ? '<table class="om-matrix-table om-supplement-table om-grade12-matrix-table"><thead><tr><th class="om-teacher-head">اسم المعلم</th>'+
             datePage.map(function(date){var first=model.records.find(function(record){return record.date===date;});return '<th class="day-head">'+esc(dayName(date,first&&first.day))+'<br><bdi dir="ltr">'+esc(displayDate(date))+'</bdi></th>';}).join('')+
             '</tr></thead><tbody>'+grade12Rows+'</tbody></table>' : '';
         output.push('<section class="om-page"><div class="om-sheet-header">'+
