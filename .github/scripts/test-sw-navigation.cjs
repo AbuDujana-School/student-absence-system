@@ -109,7 +109,8 @@ async function navigate(path) {
   const rulesUrl = scope + './exam-command-rules.js?v=20261217-special-duty-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261218-grade12-paid-print-1';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261218-daily-signature-2';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261218-local-fonts-1';
+  const localNotoFontUrls = ["./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-800-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1"].map(url => scope + url);
   const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261218-sohar-diagnostics-2';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
@@ -133,6 +134,11 @@ async function navigate(path) {
   const precachedViewer = await runtimeCache.match(viewerUrl);
   const precachedReports = await runtimeCache.match(reportsUrl);
   const precachedOfficialPrintCenter = await runtimeCache.match(officialPrintCenterUrl);
+  const precachedLocalNotoFonts = await Promise.all(localNotoFontUrls.map(url => runtimeCache.match(url)));
+  precachedLocalNotoFonts.forEach((response,index) => {
+    assert.ok(response && response.status === 200,
+      'Local Noto Sans Arabic font must be cached during install: ' + localNotoFontUrls[index]);
+  });
   const precachedSpecialCommittee = await runtimeCache.match(specialCommitteeUrl);
   const precachedAllocation = await runtimeCache.match(allocationUrl);
   const precachedFairness = await runtimeCache.match(fairnessUrl);
