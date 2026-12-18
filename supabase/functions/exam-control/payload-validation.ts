@@ -512,10 +512,10 @@ function grade12AssignmentSignature(value: unknown): string {
 export function isDelegatedExamWorkspaceSaveAllowed(
   currentOfficial: unknown,
   currentWorkspace: unknown,
-  currentOfficialEditWorkspace: unknown,
   requestedEnvelope: unknown,
   expectedRevision: unknown,
   currentRevision: number,
+  currentOfficialEditWorkspace: unknown = null,
 ): boolean {
   if (!validExamCorePayload(currentOfficial) || !isPlainObject(requestedEnvelope) ||
       requestedEnvelope.schemaVersion !== 8 ||
