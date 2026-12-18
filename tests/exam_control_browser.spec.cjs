@@ -13339,6 +13339,57 @@ test("interactive editor allows audited expatriate Grade 9 exception and persist
 });
 
 
+test("interactive editor refuses final approval for a teacher assigned to the special committee on the same date", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 10;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  payload.specialCommittee = {
+    enabled: true,
+    monitorCount: 1,
+    stageIds: ["grade9"],
+    assignments: [{
+      uid: "special-manual-final-check",
+      date: "2026/12/21",
+      start: "08:00",
+      end: "09:00",
+      startMin: 480,
+      endMin: 540,
+      actualMinutes: 60,
+      hours: 1,
+      segments: [{ start: "08:00", end: "09:00", startMin: 480, endMin: 540 }],
+      periodId: "special-day",
+      stageIds: ["grade9"],
+      inv1Id: "duty-swap-teacher-3",
+      inv2Id: "",
+      inv1Manual: true,
+      inv2Manual: false
+    }]
+  };
+
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+
+  await editor.locator("[data-editor-approve]").click();
+  await expect(page.locator("#toast-container")).toContainText("اللجنة الخاصة");
+  expect(calls.latestCloudPayload().schemaVersion).toBe(7);
+  expect(await page.evaluate(() =>
+    window.ExamDistributionWorkspace.activeMode)).toBe("edit");
+});
+
+
 test("interactive editor rechecks stage eligibility at final approval", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
