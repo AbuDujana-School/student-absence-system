@@ -2039,11 +2039,11 @@
       return storageSaveOriginal();
     };
 
-    function persistExamWorkspaceEnvelope() {
+    function persistExamWorkspaceEnvelope(queueCloud = true) {
       const envelope = StorageManager.serialize();
       if (!writeExamLocalCache(envelope, examCloudRevision)) return false;
       lastDurableExamSnapshot = cloneExamSnapshot(envelope);
-      queueExamCloudSave(envelope);
+      if (queueCloud) queueExamCloudSave(envelope);
       return true;
     }
 
@@ -2130,7 +2130,9 @@
       examDistributionWorkspace.activeMode = mode;
       state.pendingDistributionProposal = null;
       recomputeDerivedState({ skipReleaseOptimization: true });
-      if (!persistExamWorkspaceEnvelope()) {
+      // The initial empty workspace is a local checkpoint. Its first actual
+      // edit queues the complete envelope to cloud; no official data is written.
+      if (!persistExamWorkspaceEnvelope(false)) {
         examDistributionWorkspace.workspace = null;
         examDistributionWorkspace.activeMode = null;
         StorageManager.hydrateCore(official, { skipReleaseOptimization: true });
@@ -2316,7 +2318,6 @@
       resume: resumeExamDistributionWorkspace,
       pause: pauseExamDistributionWorkspace,
       discard: discardExamDistributionWorkspace,
-      approve: commitExamDistributionWorkspace,
       withOfficialRead: withOfficialExamRead
     };
 

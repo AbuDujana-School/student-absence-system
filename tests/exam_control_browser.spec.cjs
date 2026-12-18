@@ -373,6 +373,23 @@ async function openExam(page, options = {}) {
   });
 
   await page.goto(options.url || APP_URL, { waitUntil: "domcontentloaded" });
+
+  const shouldOpenWorkspace = options.workspaceMode !== false &&
+    (options.role !== "teacher" || options.canManage === true) &&
+    options.frozen !== true && options.accessStatus !== 403 && !options.localRecovery;
+  if (shouldOpenWorkspace) {
+    await page.locator("body").waitFor({ state: "visible" });
+    await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 20000 });
+    const hasOfficialDuty = Array.isArray(cloudPayload.assignments) &&
+      cloudPayload.assignments.some(item => item && (item.inv1Id || item.inv2Id));
+    const mode = options.workspaceMode ||
+      (hasOfficialDuty ? "edit" : "new");
+    await page.locator(mode === "new" ? "#exam-workspace-new" : "#exam-workspace-edit")
+      .waitFor({ state: "visible", timeout: 15000 });
+    await page.locator(mode === "new" ? "#exam-workspace-new" : "#exam-workspace-edit").click();
+    await page.waitForFunction(expected =>
+      window.ExamDistributionWorkspace?.activeMode === expected, mode, { timeout: 15000 });
+  }
   return calls;
 }
 
@@ -878,7 +895,8 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
   const calls = await openExam(page, {
     role: "admin",
     payload: validCloudPayload,
-    localRecovery: malformedLocalRecovery
+    localRecovery: malformedLocalRecovery,
+    workspaceMode: false
   });
   const savesBeforeRecovery = calls.filter(call => call.action === "save_state").length;
 
@@ -938,7 +956,8 @@ test("older local recovery is quarantined once and the primary cache is refreshe
   const calls = await openExam(page, {
     role: "admin",
     payload: cloudPayload,
-    localRecovery
+    localRecovery,
+    workspaceMode: false
   });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -1998,7 +2017,8 @@ test("general administrator runs isolated exam reset actions from the module sec
     distributionVersion: 1,
     lastDistributedAt: "2026-12-10T06:00:00.000Z"
   };
-  const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
+  const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin",
+    workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#nav-exam-security")).toBeVisible();
   await page.locator("#nav-exam-security").click();
@@ -5877,7 +5897,7 @@ function buildLockedCommitteePayload(invalidLock = false, duplicateAcrossLocks =
 
 test("valid locked committee keeps its assigned monitors through allocation and fairness passes", async ({ page }) => {
   const payload = buildLockedCommitteePayload(false);
-  const calls = await openExam(page, { role: "admin", payload });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
@@ -5897,7 +5917,7 @@ test("valid locked committee keeps its assigned monitors through allocation and 
 });
 
 test("fresh distribution replaces duplicate teacher pins within a committee", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(true) });
+  const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(true), workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
@@ -5964,7 +5984,7 @@ function buildLockedSubjectConflictPayload() {
 }
 
 test("fresh distribution replaces a pinned teacher who conflicts with the exam subject", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildLockedSubjectConflictPayload() });
+  const calls = await openExam(page, { role: "admin", payload: buildLockedSubjectConflictPayload(), workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
@@ -6057,7 +6077,7 @@ test.skip("standby excludes teachers on subject-correction release and excused d
 
 
 test("fresh distribution releases conflicting same-day pins and assigns unique teachers", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(false, true) });
+  const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(false, true), workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
@@ -6073,7 +6093,7 @@ test("fresh distribution releases conflicting same-day pins and assigns unique t
 
 
 test("fresh distribution replaces a removed teacher in a manually pinned committee", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(false, false, true) });
+  const calls = await openExam(page, { role: "admin", payload: buildLockedCommitteePayload(false, false, true), workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
@@ -6314,7 +6334,7 @@ test("fresh distribution replaces a pinned teacher who has an excuse on that dat
     .find(teacher => teacher.id === "locked-teacher-1");
   excusedTeacher.excludedDates = ["2026/12/20"];
 
-  const calls = await openExam(page, { role: "admin", payload });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
   await expect.poll(() => calls.some(call => call.action === "save_state" && call.payload &&
@@ -6337,7 +6357,7 @@ test("fresh distribution replaces a pinned teacher released for subject correcti
     }
   };
 
-  const calls = await openExam(page, { role: "admin", payload });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
   await expect.poll(() => calls.some(call => call.action === "save_state" && call.payload &&
@@ -6406,7 +6426,7 @@ test("all subject-specific teachers, including life-skills, are blocked from loc
     inv2Id: "subject-key-general-1"
   };
 
-  const calls = await openExam(page, { role: "admin", payload });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await runDistributionThroughManager(page);
@@ -10666,7 +10686,7 @@ test("StorageManager globally restores the last durable cloud snapshot when a le
 test("current school snapshot (65 anonymized teachers, current release decisions and timetable) runs a full isolated approval simulation", async ({ page }) => {
   test.setTimeout(240000);
   const payload = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/current_exam_distribution_20261214.json"), "utf8"));
-  const calls = await openExam(page, { role: "admin", payload });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 20000 });
 
   const currentReleaseAudit = await page.evaluate(() => {
