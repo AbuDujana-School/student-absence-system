@@ -10934,7 +10934,10 @@ test("manual monitor local-cache failures roll back safely and release the manag
   await firstSelect.selectOption(teacherId);
 
   await expect(page.locator("#edm-save-status")).toContainText("تعذر حفظ نسخة الاسترداد المحلية");
-  await expect(page.locator("#edm-auto-run")).toBeEnabled();
+  // The automatic allocator is intentionally disabled in edit mode; the
+  // manager must still release its save lock and allow manual seat corrections.
+  await expect(page.locator("#edm-auto-run")).toBeDisabled();
+  await expect(firstSelect).toBeEnabled();
   const after = await page.evaluate(uid => ({
     selectedId: state.assignments.find(item => item.uid === uid)?.inv1?.id || null,
     lockedFirst: state.lockedCommittees[uid]?.inv1Id || null,
