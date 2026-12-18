@@ -116,7 +116,7 @@ async function navigate(path) {
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
   const dashboardUrl = scope + './exam-command-dashboard.js?v=20261216-committee-overrides-1';
   const resultsViewUrl = scope + './exam-command-results-view.js?v=20261216-committee-overrides-1';
-  const managementViewUrl = scope + './exam-command-management-view.js?v=20261218-teacher-picker-refresh-1';
+  const managementViewUrl = scope + './exam-command-management-view.js?v=20261218-teacher-picker-refresh-2';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261218-dual-workspace-2';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
