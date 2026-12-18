@@ -12496,6 +12496,8 @@ test("special committee permits multiple non-overlapping sessions and reports ac
       signatureContainsMonitor: signature.includes("معلم تبديل 1"),
       firstPeriodSpecialRows: ExamOfficialPrintCenter.signatureModel(date, "core", "1").specialRows.length,
       lastPeriodSpecialRows: ExamOfficialPrintCenter.signatureModel(date, "core", "2").specialRows.length,
+      lastPeriodSpecialStarts: ExamOfficialPrintCenter.signatureModel(date, "core", "2").specialRows
+        .map(item => Number(item.startMin)).sort((a, b) => a - b),
       hoursMinutes: hours.duties.get(firstTeacher)?.coreMinutes || 0,
       matrixGrades: [...new Set((duty?.assignments || [])
         .filter(item => item.specialCommittee).map(item => item.stageId))].sort(),
@@ -12517,7 +12519,10 @@ test("special committee permits multiple non-overlapping sessions and reports ac
   expect(report.signatureContainsSpecial).toBe(true);
   expect(report.signatureContainsMonitor).toBe(true);
   expect(report.firstPeriodSpecialRows).toBe(0);
-  expect(report.lastPeriodSpecialRows).toBe(1);
+  // Both distinct same-day sessions are consolidated on the last signature period,
+  // and each session must appear exactly once (morning and afternoon).
+  expect(report.lastPeriodSpecialRows).toBe(2);
+  expect(report.lastPeriodSpecialStarts).toEqual([480, 660]);
   expect(report.hoursMinutes).toBe(180);
   expect(report.matrixGrades).toEqual(["grade10", "grade9"]);
   expect(report.operationalHours).toBe(0);
