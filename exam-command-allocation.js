@@ -767,7 +767,7 @@ const AllocationEngine = {
         const lateIsInv1 = cLate.inv1.id === lateT.id;
         const lateRole = lateIsInv1 ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cLate, lateRole)) continue;
-        if (activeDates.indexOf(cLate.date) !== lateT.maxDayIdx) continue;
+        if ((activeDateIndex.get(String(cLate.date || '')) ?? -1) !== lateT.maxDayIdx) continue;
         if (!isBaseEligibleForCommittee(earlyT, cLate)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2?.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
@@ -776,7 +776,7 @@ const AllocationEngine = {
           const earlyRole = earlyIsInv1 ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cEarly, earlyRole)) continue;
           if (Math.abs(cLate.hours - cEarly.hours) > 0.01) continue;
-          if (activeDates.indexOf(cEarly.date) >= lateT.maxDayIdx - 1) continue;
+          if ((activeDateIndex.get(String(cEarly.date || '')) ?? -1) >= lateT.maxDayIdx - 1) continue;
           if (!isBaseEligibleForCommittee(lateT, cEarly)) continue;
           if (cEarly.inv1.id === lateT.id || cEarly.inv2?.id === lateT.id) continue;
           const isInv1Late = cLate.inv1.id === lateT.id, isInv1Early = earlyIsInv1;
