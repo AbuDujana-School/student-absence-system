@@ -1080,6 +1080,14 @@
             .forEach(function(record){
               var examId=val(record.examId || record.id), committee=val(record.committeeNum);
               var expectedUid=examId && committee ? examId+'_c'+committee : '';
+              // Prefer the already-resolved signature row for this exact exam/committee.
+              // It is built from the same official assignment snapshot as the printed rows,
+              // so reserve exclusion does not depend on a second roster lookup succeeding.
+              var signatureRow=rows.find(function(candidate){
+                return (val(candidate.uid) && val(candidate.uid)===val(record.uid)) ||
+                  (examId && committee && val(candidate.examId || candidate.id)===examId &&
+                    val(candidate.committeeNum)===committee);
+              }) || null;
               var saved=assignments.get(record.uid) || (expectedUid ? assignments.get(expectedUid) : null);
               if (!saved) {
                 saved=(Array.isArray(state.assignments)?state.assignments:[]).find(function(item){
@@ -1087,6 +1095,8 @@
                 }) || null;
               }
               ['inv1','inv2'].forEach(function(slot){
+                var rowKey=val(signatureRow && signatureRow[slot+'Key']);
+                if(rowKey) assignedInPeriod.add(rowKey);
                 var rawId=val(saved && saved[slot+'Id']);
                 if(rawId) assignedInPeriod.add('id:'+rawId);
                 var assignedPerson=resolveSavedPerson(saved,slot,maps);
