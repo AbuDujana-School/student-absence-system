@@ -92,8 +92,11 @@
     return map;
   }
   function corrections(teacher,rows) {
-    const dates=[...new Set(rows.map(row=>dateKey(row.date)).filter(Boolean))];
-    return dates.filter(date=>ConstraintValidator.isGradingReleaseDay(teacher,date,getReleaseMap()));
+    // Show every saved release date, including dates with no active exam committee.
+    // Correction is a teacher commitment, not a property of the current committee list.
+    const releaseMap=getReleaseMap();
+    const dates=[...new Set(Object.keys(releaseMap||{}).map(dateKey).filter(Boolean))].sort();
+    return dates.filter(date=>ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMap));
   }
   function floorDates(teacher,rows) {
     const active=new Set(rows.map(row=>dateKey(row.date)+'|'+String(getExamPeriodId(row))));
