@@ -115,9 +115,10 @@
     return dates.filter(date=>ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMap));
   }
   function floorDates(teacher,rows) {
-    const active=new Set(rows.map(row=>dateKey(row.date)+'|'+String(getExamPeriodId(row))));
+    // Floor monitoring is a whole-day commitment, not a period-only marker.
+    const activeDates=new Set(rows.map(row=>dateKey(row.date)).filter(Boolean));
     return [...new Set((state.floorMonitorAssignments||[]).filter(item=>
-      String(item.teacherId||'')===String(teacher?.id||'')&&active.has(dateKey(item.date)+'|'+String(item.periodId||''))
+      String(item.teacherId||'')===String(teacher?.id||'')&&activeDates.has(dateKey(item.date))
     ).map(item=>dateKey(item.date)))];
   }
   function specialDuties(teacher) {
@@ -249,16 +250,9 @@
       ' · الأيام: '+(all.length?all.join('، '):'—')+(tags.length?'<div class="edm-ie-tags">'+tags.join('')+'</div>':'')+'</div>';
   }
   function statusOnDay(teacher,date,rows) {
-    if(assignmentsOnDate(rows,teacher.id,date,new Set()).length)return {type:'busy',label:'مكلف بلجنة'};
-    if(ConstraintValidator.isGradingReleaseDay(teacher,date,getReleaseMap()))return {type:'busy',label:'ت — تصحيح'};
-    const sample=rows.find(row=>dateKey(row.date)===date);
-    if(sample&&floorDuty(teacher,sample))return {type:'busy',label:'مراقب دور'};
-    if(ConstraintValidator.isExcused(teacher,date))return {type:'busy',label:'استثناء/إعفاء'};
-    // A special-committee appointment consumes the teacher's daily duty.
-    if(specialDuties(teacher).some(item=>dateKey(item.date)===date))
-      return {type:'busy',label:'لجنة خاصة'};
-    if(paidElsewhere(rows,teacher.id,new Set()))return {type:'available-paid',label:'متاح 9–11 · لديه م مدفوع'};
-    return {type:'available',label:'متاح'};
+    // Match the target-specific validator: a separate, non-overlapping special
+    // committee session is allowed and must not hide the teacher as all-day busy.
+    return dayStatus(teacher,date,rows);
   }
   function seatMarkup(row,slot,stats,which,rows) {
     if(slot==='inv2'&&requiredSeats(row)===1)return '';
