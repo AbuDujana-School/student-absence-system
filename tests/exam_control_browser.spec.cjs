@@ -385,9 +385,13 @@ async function openExam(page, options = {}) {
 
   await page.goto(options.url || APP_URL, { waitUntil: "domcontentloaded" });
 
+  const requestedTestUrl = new URL(options.url || APP_URL);
   const shouldOpenWorkspace = options.workspaceMode !== false &&
+    requestedTestUrl.searchParams.get("mode") !== "viewer" &&
+    options.withToken !== false &&
     (options.role !== "teacher" || options.canManage === true) &&
-    options.frozen !== true && options.accessStatus !== 403 && !options.localRecovery;
+    options.frozen !== true && options.accessStatus !== 403 &&
+    options.accessStatus !== 423 && !options.localRecovery;
   if (shouldOpenWorkspace) {
     await page.locator("body").waitFor({ state: "visible" });
     await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 20000 });
