@@ -1526,6 +1526,11 @@
       Number(item.paidHours || 0).toFixed(1) + ' س = ' +
       Number(item.projectedHours || 0).toFixed(1) + ' س</li>'
     ).join('');
+    const grade12PreservedHtml = grade12Diagnostics.preservedExistingAssignments === true
+      ? '<li>تم الحفاظ على ' + Number(grade12Diagnostics.assignedCommitteeCount || 0) +
+        ' من أصل ' + Number(grade12Diagnostics.committeeCount || 0) +
+        ' لجنة مدفوعة سابقة كما هي؛ لا يعاد توزيعها ضمن موازنة 9–11.</li>'
+      : '';
     const grade12BalanceWarningsHtml = (grade12Diagnostics.balanceWarnings || []).map(warning =>
       '<li>' + esc(warning) + '</li>'
     ).join('');
@@ -1548,9 +1553,10 @@
         ? '<details class="edm-invalidated-pins"><summary>تثبيتات يدوية استُبعدت وأُعيد توزيع مقاعدها (' +
           invalidatedPins.length + ')</summary><ul>' + invalidatedPinsHtml + '</ul></details>'
         : '') +
-      '<details><summary>موازنة الثاني عشر المدفوعة — المستوى المستهدف ' +
-      Number(grade12Diagnostics.targetCoreHours || 0).toFixed(1) + ' ساعة</summary><ul>' +
-      (grade12RecipientsHtml || '<li>لا توجد لجان مدفوعة نشطة للصف الثاني عشر.</li>') +
+      '<details><summary>' + (grade12Diagnostics.preservedExistingAssignments === true
+        ? 'الصف الثاني عشر المدفوع — التكليفات محفوظة'
+        : 'موازنة الثاني عشر المدفوعة — المستوى المستهدف ' + Number(grade12Diagnostics.targetCoreHours || 0).toFixed(1) + ' ساعة') + '</summary><ul>' +
+      (grade12RecipientsHtml || grade12PreservedHtml || '<li>لا توجد لجان مدفوعة نشطة للصف الثاني عشر.</li>') +
       '</ul>' +
       (grade12Recipients.length
         ? (grade12BalanceWarningsHtml
