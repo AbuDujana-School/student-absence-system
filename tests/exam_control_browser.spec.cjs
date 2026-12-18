@@ -9291,12 +9291,18 @@ test("revision conflict preserves a downloadable local recovery snapshot and nev
 test("state-changing exam entry points enforce the same manage-access guard", () => {
   const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   const cloudModule = fs.readFileSync(path.join(REPO_ROOT, "exam-command-cloud.js"), "utf8");
-  const source = examPage + "\n" + cloudModule;
+  const distributionManagerModule = fs.readFileSync(path.join(REPO_ROOT, "exam-command-distribution-manager.js"), "utf8");
+  const source = examPage + "\n" + cloudModule + "\n" + distributionManagerModule;
 
-  expect(source).toMatch(/function requireExamManageAccess\(\)\s*\{[\s\S]*?examCloudAccess\?\.canManage\s*!==\s*true/);
-  // Schedule mutations require manager access and an active isolated workspace.
-  // The dedicated helper composes requireExamManageAccess with the workspace gate.
-  expect(source).toMatch(/function requireExamScheduleWorkspace\(\)\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return false/);
+  // Permission to browse official projections is separate from permission to mutate a draft.
+  expect(cloudModule).toMatch(/function requireExamManagePermission\(\)\s*\{[\s\S]*?examCloudAccess\?\.canManage\s*!==\s*true/);
+  expect(cloudModule).toMatch(/function requireExamManageAccess\(\)\s*\{\s*if\s*\(!requireExamManagePermission\(\)\)\s*return false/);
+  expect(cloudModule).toMatch(/function requireExamManageAccess\(\)[\s\S]*?activeMode !== 'new'[\s\S]*?activeMode !== 'edit'/);
+  expect(source).toMatch(/function requireExamScheduleWorkspace\(\)\s*\{\s*if\s*\(!requireExamManagePermission\(\)\)\s*return false;\s*if\s*\(!isExamScheduleWorkspaceEditable\(\)\)/);
+  expect(source).toMatch(/function openScheduleManager\(\)\s*\{[\s\S]*?if\s*\(!requireExamManagePermission\(\)\)\s*return/);
+  expect(source).toMatch(/function openManager\(\)\s*\{[\s\S]*?requireExamManagePermission\(\)/);
+  expect(source).toMatch(/async function handleDistributionTrigger\(\)\s*\{[\s\S]*?requireExamManagePermission\(\)[\s\S]*?workspace\?\.begin\?\.\('new'\)/);
+  expect(examPage).toMatch(/function updateTeacherDirectoryWorkspaceAccess\(\)[\s\S]*?isExamScheduleWorkspaceEditable\(\)/);
   const workspaceGuarded = new Set([
     "applyG11ScheduleField",
     "saveScheduleManager",
@@ -9412,7 +9418,8 @@ test("clear-excuse and schedule-editor paths guard local state mutation", () => 
   const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
 
   expect(examPage).toMatch(/getElementById\('btn-clear-excuse'\)\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
-  expect(examPage).toMatch(/getElementById\('schedule-stage-list'\)\.addEventListener\('click',\s*event\s*=>\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
+  expect(examPage).toMatch(/getElementById\('schedule-stage-list'\)\.addEventListener\('click',\s*event\s*=>\s*\{\s*const updateButton = event\.target\.closest\('\[data-update-stage\]'\);\s*if\s*\(updateButton\)\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
+  expect(examPage).toMatch(/const button = event\.target\.closest\('\[data-schedule-stage\]'\);\s*if\s*\(!button \|\| !requireExamManagePermission\(\)\)\s*return/);
   expect(examPage).toMatch(/function captureScheduleEditorRows\(\)\s*\{\s*if\s*\(!requireExamScheduleWorkspace\(\)\)/);
 });
 
