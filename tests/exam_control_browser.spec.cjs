@@ -144,6 +144,36 @@ function attachExamDiagnostics(targetPage) {
   });
 }
 
+async function readExamBootDiagnostic(page) {
+  try {
+    return await page.evaluate(() => ({
+      url: location.href,
+      bodyClass: document.body?.className || "",
+      bodyVisibility: document.body ? getComputedStyle(document.body).visibility : "missing",
+      bootTitle: document.getElementById("exam-boot-title")?.textContent || "",
+      bootMessage: document.getElementById("exam-boot-message")?.textContent || "",
+      cloudStatus: document.getElementById("exam-cloud-status")?.textContent || "",
+      tokenPresent: /^[a-f0-9]{64}$/i.test(sessionStorage.getItem("abuDujana_appSession") || ""),
+      diagnostics: window.__examControlDiagnostics || null,
+      scriptStates: [...document.scripts].filter(script => script.src).map(script => ({
+        src: script.src,
+        readyState: script.readyState || ""
+      }))
+    }));
+  } catch (error) {
+    return { diagnosticError: String(error?.message || error) };
+  }
+}
+
+async function expectExamBootComplete(page, timeout = 20000) {
+  try {
+    await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout });
+  } catch (error) {
+    const diagnostic = await readExamBootDiagnostic(page);
+    throw new Error(String(error?.message || error) + "\\nExam boot diagnostic: " + JSON.stringify(diagnostic));
+  }
+}
+
 async function openExam(page, options = {}) {
   const calls = [];
   calls.adminActions = [];
@@ -409,8 +439,9 @@ async function openExam(page, options = {}) {
     options.frozen !== true && options.accessStatus !== 403 &&
     options.accessStatus !== 423 && !options.localRecovery;
   if (shouldOpenWorkspace) {
-    await page.locator("body").waitFor({ state: "visible" });
-    await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 20000 });
+    // DOMContentLoaded has already completed above. Waiting for <body> visibility
+    // is redundant and can mask the actual boot failure in fixed-clock tests.
+    await expectExamBootComplete(page, 20000);
     const cloudCore = cloudPayload?.schemaVersion === 8
       ? (cloudPayload.workspace?.payload || cloudPayload.officialSnapshot)
       : cloudPayload;
@@ -3139,7 +3170,8 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
   await expect(controlLink).toBeVisible({ timeout: 15000 });
   await controlLink.click();
   await expect(page).toHaveURL(/exam-command\.html\?mode=admin$/);
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.waitForLoadState("domcontentloaded");
+  await expectExamBootComplete(page, 15000);
   await expect(page.locator("#tab-home")).toBeVisible({ timeout: 15000 });
 
   // Verify all four grade actions are rendered before capturing mobile evidence;
@@ -13365,7 +13397,11 @@ test("special committee keeps manager pins, balances all saved hours and fills o
   expect(proposed[1].date).toContain("2026/12/21");
   expect(proposed[1].teacherId).toBe("special-a-pinned-subject-expat");
 
-  await panel.locator("[data-special-proposal-save]").click();
+  await page.evaluate(() => {
+    const button = document.querySelector("#edm-special-committee-panel [data-special-proposal-save]");
+    if (button) button.addEventListener("click", () => console.log("SPECIAL_COMMIT_CLICK_DISPATCHED"), { capture: true, once: true });
+  });
+  await panel.locator("[data-special-proposal-save]").click({ timeout: 30000 });
   await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
     ?.specialCommittee?.assignments?.filter(item => item.inv1Id).length || 0
   ).toBe(2);
