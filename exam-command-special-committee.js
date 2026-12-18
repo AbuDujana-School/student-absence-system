@@ -263,11 +263,11 @@
   }
 
   function hasRegularDutyConflict(teacherId, event) {
+    // A committee is a daily assignment, not merely a time interval.
     return (Array.isArray(state.assignments) ? state.assignments : []).some(record =>
       dutyDate(record) === event.date &&
       [record?.inv1Id, record?.inv2Id, record?.inv1?.id, record?.inv2?.id]
-        .some(personId => String(personId || '') === teacherId) &&
-      dutyIntervalsOverlap(event, record)
+        .some(personId => String(personId || '') === teacherId)
     );
   }
 
@@ -277,16 +277,16 @@
   }
 
   function hasFloorDutyConflict(teacherId, event) {
+    // Floor monitoring reserves the whole date. The name must be removed
+    // from the floor roster before a special-committee assignment can be made.
     return (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
       .some(item => dutyDate(item) === event.date &&
-        String(item?.teacherId || item?.invigilatorId || '') === teacherId &&
-        dutyIntervalsOverlap(event, item));
+        String(item?.teacherId || item?.invigilatorId || '') === teacherId);
   }
 
   function hasSpecialDutyConflict(teacherId, event, records) {
     return records.some(record => record.uid !== event.uid && dayKey(record.date) === event.date &&
-      (record.inv1Id === teacherId || record.inv2Id === teacherId) &&
-      dutyIntervalsOverlap(event, record));
+      (record.inv1Id === teacherId || record.inv2Id === teacherId));
   }
 
   function validationIssue(teacher, event, slot, records) {
@@ -346,16 +346,10 @@
       teacherDutyDateIndexCache = { refs, index };
     }
     if (!teacherDutyDateIndexCache.index.has(id + '|' + normalizedDate)) return false;
-    // Callers that only ask whether a teacher has any special duty retain the
-    // conservative day-level answer. Allocation callers may supply an interval
-    // and then only overlapping sessions reserve that teacher.
-    if (!candidateDuty) return true;
-    const candidate = { ...candidateDuty, date: normalizedDate };
-    return activeRecords().some(record =>
-      dayKey(record.date) === normalizedDate &&
-      (record.inv1Id === id || record.inv2Id === id) &&
-      dutyIntervalsOverlap(candidate, record)
-    );
+    // The special committee is a real daily assignment in the selected
+    // grade(s). It consumes the teacher's one-monitoring-duty-per-day allowance
+    // even when another session on that date has a different clock interval.
+    return true;
   }
 
   function notify(message, tone) {
