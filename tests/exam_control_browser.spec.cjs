@@ -13753,7 +13753,7 @@ test("interactive edit releases same-day floor-monitor duty into the draft befor
   await expect(editor.locator('[data-editor-drag="storage"][data-editor-teacher="duty-swap-teacher-3"]'))
     .toContainText("متاح بعد إلغاء مراقبة الدور في المسودة");
   await editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"] .edm-ie-person > div').first().click();
 
   const afterMove = await page.evaluate(() => ({
     assigned: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || "",
