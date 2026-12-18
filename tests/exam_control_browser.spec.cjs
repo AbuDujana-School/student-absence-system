@@ -13851,6 +13851,34 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
       .find(item => item.uid === "interactive-paid-exam_c22")?.inv1?.id || ""
   );
   expect(resumedTeacher).toBe("interactive-paid-teacher-3");
+  await expect(resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-2"]')).toBeVisible();
+
+  // Replacing an occupied seat from the unassigned pool must put the displaced
+  // teacher in temporary hold; undo must restore both the seat and the pool.
+  await resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-4"]').click();
+  await resumedEditor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]').click();
+  const replaced = await page.evaluate(() => ({
+    seat: window.ExamInteractiveAssignmentEditor.getRows()
+      .find(item => item.uid === "interactive-paid-exam_c22")?.inv1?.id || "",
+    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  }));
+  expect(replaced.seat).toBe("interactive-paid-teacher-4");
+  expect(replaced.held).toContain("interactive-paid-teacher-3");
+  await expect(resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-3"]')).toBeVisible();
+  await resumedEditor.locator("[data-editor-undo]").click();
+  const restoredAfterUndo = await page.evaluate(() => ({
+    seat: window.ExamInteractiveAssignmentEditor.getRows()
+      .find(item => item.uid === "interactive-paid-exam_c22")?.inv1?.id || "",
+    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  }));
+  expect(restoredAfterUndo).toEqual({
+    seat: "interactive-paid-teacher-3",
+    held: ["interactive-paid-teacher-2"]
+  });
+  await resumedEditor.locator("[data-editor-save-draft]").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  ), { timeout: 15000 }).toBe(false);
 
   await resumedEditor.locator("[data-editor-approve]").click();
   await expect.poll(() => {
