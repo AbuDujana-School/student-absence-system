@@ -14679,7 +14679,7 @@ test("interactive edit approval is single-flight while the cloud save is pending
 });
 
 
-test("interactive editor restores the previous committee locks when a late validation rejects a move", async ({ page }) => {
+test("interactive editor defers full validation to save and leaves the official locks unchanged", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
     "grade9|2026/12/20": 1,
@@ -14703,7 +14703,7 @@ test("interactive editor restores the previous committee locks when a late valid
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
 
-  const originalLocks = await page.evaluate(() => JSON.stringify(state.lockedCommittees));
+  const originalOfficialLocks = await page.evaluate(() => JSON.stringify(StorageManager.serialize().officialSnapshot.lockedCommittees));
   await page.evaluate(() => {
     const original = ConstraintValidator.validateSchedule.bind(ConstraintValidator);
     ConstraintValidator.validateSchedule = (rows, releaseMap, options) => {
@@ -14726,17 +14726,28 @@ test("interactive editor restores the previous committee locks when a late valid
   await page.waitForTimeout(350);
   await expect(targetSeat).toHaveClass(/drop-ready/);
   await targetSeat.click();
+  await expect(page.locator("#toast-container")).toContainText("نُفّذت الحركة بفحص موضعي سريع", { timeout: 5000 });
+  const savesBeforeFullValidation = calls.filter(call => call.action === "save_state").length;
+  await editor.locator("[data-editor-save-draft]").click();
   await expect(page.locator("#toast-container")).toContainText("اختبار تعارض متأخر", { timeout: 5000 });
-  const afterRejectedMove = await page.evaluate(() => ({
-    locks: JSON.stringify(state.lockedCommittees),
-    source: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
-    target: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || ""
-  }));
-  expect(afterRejectedMove).toEqual({
-    locks: originalLocks,
-    source: "duty-swap-teacher-1",
-    target: ""
+  const afterBlockedSave = await page.evaluate(() => {
+    const official = StorageManager.serialize().officialSnapshot;
+    return {
+      officialLocks: JSON.stringify(official.lockedCommittees),
+      officialSource: official.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1Id || "",
+      officialTarget: official.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1Id || "",
+      draftSource: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
+      draftTarget: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || ""
+    };
   });
+  expect(afterBlockedSave).toEqual({
+    officialLocks: originalOfficialLocks,
+    officialSource: "duty-swap-teacher-1",
+    officialTarget: "",
+    draftSource: "",
+    draftTarget: "duty-swap-teacher-1"
+  });
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBeforeFullValidation);
 });
 
 
