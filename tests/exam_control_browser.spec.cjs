@@ -12899,6 +12899,32 @@ test("Grade 11 and Grade 12 section settings inherit an explicitly selected exam
 });
 
 
+test("newly added teacher appears immediately in the special committee saved assignment selector", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.specialCommittee = { enabled: false, monitorCount: 1, stageIds: [], assignments: [] };
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  const panel = page.locator("#edm-special-committee-panel");
+  await expect(panel).toBeVisible();
+  await panel.locator('[data-special-stage][value="grade9"]').check();
+  await panel.locator("[data-special-save-config]").click();
+  await expect(panel.locator('[data-special-slot="inv1"]').first()).toBeVisible();
+
+  await page.locator('[data-tab="teachers"]').click();
+  await page.locator("#bulk-omani").fill("اختبار معلم مضاف حديثاً - الرياضيات");
+  await page.locator("#btn-bulk-omani").click();
+  await expect(page.locator("#modal-import-preview")).toBeVisible();
+  await page.locator("#btn-confirm-preview").click();
+
+  const newTeacherId = await page.evaluate(() =>
+    state.teachers.omani.find(teacher => teacher.name === "اختبار معلم مضاف حديثاً")?.id || ""
+  );
+  expect(newTeacherId).toBeTruthy();
+  await expect(panel.locator('[data-special-slot="inv1"] option').filter({ hasText: "اختبار معلم مضاف حديثاً" }))
+    .toHaveAttribute("value", newTeacherId);
+});
+
 test("special committee permits multiple non-overlapping sessions and reports actual hours", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.examStages = [
