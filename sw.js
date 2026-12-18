@@ -34,14 +34,14 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-ui-helpers.js?v=20261212-ui-helpers-3',
   './exam-command-dashboard.js?v=20261216-committee-overrides-1',
   './exam-command-results-view.js?v=20261216-committee-overrides-1',
-  './exam-command-management-view.js?v=20261216-stage-scope-hours-2',
+  './exam-command-management-view.js?v=20261218-teacher-picker-refresh-1',
   './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2',
   './exam-command-cloud.js?v=20261218-dual-workspace-2',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261218-dual-workspace-1',
   './exam-command-interactive-editor.js?v=20261218-interactive-editor-1',
   './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2',
-  './exam-command-special-committee.js?v=20261218-dual-workspace-1'
+  './exam-command-special-committee.js?v=20261218-special-session-overlap-2'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v159';
 function fetchWithTimeout(request, timeoutMs = 7000) {
