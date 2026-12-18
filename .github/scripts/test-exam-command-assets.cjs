@@ -1399,14 +1399,14 @@ assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade11') &&
 const t1DayOne = twoPeriodMatrix.duties.get('id:print-t1|'+printDate1);
 const t5Grade9DayOne = twoPeriodMatrix.duties.get('id:print-t5|'+printDate1);
 assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade9') &&
-  t1DayOne.assignments.some(x=>x.stageId==='grade9' && x.periodMark==='x1') &&
-  t5Grade9DayOne.assignments.some(x=>x.stageId==='grade9' && x.periodMark==='x2'),
-  'Grade 9 must show x1 and x2 when both periods are explicitly configured');
+  t1DayOne.assignments.some(x=>x.stageId==='grade9' && x.periodMark==='x') &&
+  t5Grade9DayOne.assignments.some(x=>x.stageId==='grade9' && x.periodMark==='x'),
+  'Grade 9 must retain its single duty mark; x1/x2 notation is reserved for Grade 11');
 const t6DayOne = twoPeriodMatrix.duties.get('id:print-g12-t2|'+printDate1);
 assert.ok(twoPeriodMatrix.doublePeriodStageDates.has(printDate1+'|grade12') &&
-  t6DayOne.assignments.some(x=>x.stageId==='grade12' && x.periodMark==='x1') &&
-  t6DayOne.assignments.some(x=>x.stageId==='grade12' && x.periodMark==='x2'),
-  'Grade 12 must show x1 and x2 when both periods are explicitly configured');
+  t6DayOne.assignments.filter(x=>x.stageId==='grade12').length===2 &&
+  t6DayOne.assignments.filter(x=>x.stageId==='grade12').every(x=>x.periodMark==='x'),
+  'Grade 12 must retain its single duty mark; x1/x2 notation is reserved for Grade 11');
 const t5DayOne = twoPeriodMatrix.duties.get('id:print-t5|'+printDate1);
 assert.ok(t4DayOne &&
   t4DayOne.assignments.some(item => item.specialCommittee && item.stageId==='grade9') &&
