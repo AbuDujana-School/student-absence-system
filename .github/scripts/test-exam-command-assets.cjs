@@ -804,8 +804,9 @@ assert.ok(distributionManager.includes('const canOpen = examCloudAccess?.canMana
   distributionManager.includes('editable: canOpen && hasEditableExamWorkspace()'),
   'The general administrator can inspect floor-monitor records before starting a draft, while writes remain workspace-gated');
 assert.ok(distributionManager.includes("await workspace?.begin?.('new')") &&
-  distributionManager.includes('await runAutoAllocation();'),
-  'The main distribution action starts an isolated new draft and calculates a proposal instead of only opening the manager');
+  distributionManager.includes('await runAutoAllocation();') &&
+  distributionManager.includes("trigger.matches('#btn-run-algo, #btn-run-algo-empty')"),
+  'Only the primary distribution action starts an isolated new draft and calculates a proposal; balancing tools retain their separate workflow');
 assert.ok(html.includes('function requireExamScheduleWorkspace()') &&
   html.includes('if (!isExamScheduleWorkspaceEditable())') &&
   html.includes('schedule-workspace-notice'),
