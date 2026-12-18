@@ -67,7 +67,6 @@ function computeTeacherMonitoringCounts(teachers, assignments, committees, speci
   const stageSets = {
     grade9: new Set(), grade10: new Set(), grade11: new Set(), grade12: new Set()
   };
-  const assignedIds = new Set();
   const specialIds = new Set();
   const staleIds = new Set();
   const assignmentByUid = new Map(
@@ -84,7 +83,6 @@ function computeTeacherMonitoringCounts(teachers, assignments, committees, speci
         staleIds.add(id);
         return;
       }
-      assignedIds.add(id);
       if (isSpecial) specialIds.add(id);
       stages.forEach(stage => stageSets[stage].add(id));
     });
