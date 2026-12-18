@@ -1748,7 +1748,7 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   dayMatrixHtml.includes('class="stage-subhead floor-subhead om-floor-head">د</th>') &&
   dayMatrixHtml.includes('class="om-index"') &&
   dayMatrixHtml.includes('class="om-reference-legend"') &&
-  (dayMatrixHtml.match(/class="om-floor-indicator"/g) || []).length === 2 &&
+  (dayMatrixHtml.match(/class="om-floor-indicator"/g) || []).length === 1 &&
   !dayMatrixHtml.includes('اختبار أول') &&
   !dayMatrixHtml.includes('معلم اختبار') &&
   !dayMatrixHtml.includes('هشام البدوي') &&
@@ -1810,7 +1810,7 @@ demoState.teachers = {
 };
 demoState.assignments = [];
 demoState.floorMonitorAssignments = referenceSupervisorRoster.map(teacher => ({
-  date:printDate1,periodId:'1',displayName:teacher.name,manualOnly:true,subjectKey:'الرياضيات'
+  date:printDate1,periodId:'1',teacherId:teacher.id,subjectKey:'الرياضيات'
 })).concat([{
   date:printDate1,periodId:'1',displayName:'هشام البدوي',manualOnly:true,subjectKey:'الرياضيات'
 }]);

@@ -847,7 +847,15 @@
       if (assignment.manualOnly !== true && teacherId) {
         teacher = model.roster.find(function (person) { return String(person.id || '') === teacherId; }) || null;
       }
-      if (!teacher && assignment.displayName) {
+      if (assignment.manualOnly === true && assignment.displayName) {
+        // A manually typed external name is never resolved against the teacher
+        // directory and is never painted into the general teacher matrix.
+        var externalWarningKey = date + '|external-manual-only';
+        if (!floorWarningKeys.has(externalWarningKey)) {
+          floorWarningKeys.add(externalWarningKey);
+          floorWarnings.push('يوجد اسم خارجي لمراقب الدور؛ سيظهر في كشف التوقيع اليومي فقط.');
+        }
+      } else if (!teacher && assignment.displayName) {
         var matched = resolveManualFloorName(assignment.displayName);
         if (matched.status === 'matched') teacher = matched.teacher;
         else {
