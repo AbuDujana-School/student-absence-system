@@ -8,6 +8,8 @@
   // Rebuilding it for every teacher/date badge made a single render quadratic.
   let renderFloorDutyChecker = null;
   let activeRenderContext = null;
+  let floorDutyCheckerCache = null;
+  let lastValidatedRows = null, lastValidatedResult = null;
   let derivedStateDirty = false;
 
   const byId = id => document.getElementById(id);
@@ -196,11 +198,19 @@
     }
     return rows.some(row=>dateKey(row.date)===day&&specialDuty(teacher,row));
   }
+  function getFloorDutyChecker() {
+    if(renderFloorDutyChecker)return renderFloorDutyChecker;
+    const teachers=state?.teachers||{};
+    const refs={floor:state?.floorMonitorAssignments,omani:teachers.omani,expat:teachers.expat,
+      schedule:state?.examSchedule,stages:state?.examStages,seatPolicy:state?.monitorCountByStageDate};
+    if(floorDutyCheckerCache&&Object.keys(refs).every(key=>floorDutyCheckerCache.refs[key]===refs[key]))
+      return floorDutyCheckerCache.checker;
+    const checker=ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
+    floorDutyCheckerCache={refs,checker};
+    return checker;
+  }
   function floorDuty(teacher,committee) {
-    // During rendering, all teacher cards share one prebuilt O(1) checker.
-    // Outside rendering (a single manual move), build one short-lived checker.
-    const checker=renderFloorDutyChecker||ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
-    return !!checker?.(teacher,committee);
+    return !!getFloorDutyChecker()?.(teacher,committee);
   }
   function specialDuty(teacher,committee) {
     return !!window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(String(teacher?.id||''),dateKey(committee?.date),committee);
@@ -252,7 +262,7 @@
   }
   function validateRows(rows,requireComplete) {
     const base=ConstraintValidator.validateSchedule(rows,getReleaseMap());
-    const extra=[],people=rosterMap(),floorChecker=renderFloorDutyChecker||ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
+    const extra=[],people=rosterMap(),floorChecker=getFloorDutyChecker();
     rows.forEach(row=>['inv1','inv2'].forEach(slot=>{
       const assigned=row[slot];if(!assigned?.id||assigned.externalManual===true)return;
       const teacher=people.get(String(assigned.id));
@@ -629,6 +639,8 @@
       activeRenderContext=buildRenderContext(rowsCache);
       const stats=statsFor(rowsCache);
       const renderSummary=summary(rowsCache,stats);
+      lastValidatedRows=rowsCache;
+      lastValidatedResult=renderSummary.validation;
       if(mode==='proposal'&&state.pendingDistributionProposal){
         state.pendingDistributionProposal.metrics=renderSummary.metrics;
         state.pendingDistributionProposal.validation=renderSummary.validation;
@@ -700,7 +712,10 @@
     const targetPerson=clonePerson(target[targetSlot]);
     const ignored=new Set([String(targetUid)]);if(source.fromUid)ignored.add(String(source.fromUid));
     const person=rosterTeacher(source.teacherId);if(!person){notify('لم نعثر على المعلم في دليل المدرسة.','error');return false;}
-    const before=makeSnapshot(rowsCache),beforeErrors=violationSet(rowsCache);
+    const before=makeSnapshot(rowsCache);
+    const previousValidation=lastValidatedRows===rowsCache&&lastValidatedResult
+      ? lastValidatedResult : validateRows(rowsCache,false);
+    const beforeErrors=new Set(previousValidation.violations||[]);
     const releasedFloorDuties=which==='edit'?clearFloorDutyForDate(person,target.date):0;
     const issue=candidateIssue(person,target,rows,ignored,targetSlot);
     if(issue&&!issue.startsWith('استثناء إداري:')){
