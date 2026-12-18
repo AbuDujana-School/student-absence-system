@@ -10370,6 +10370,29 @@ test("general administrator can open the official exam schedule read-only before
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("schedule stage navigation remains available in read-only mode", async ({ page }) => {
+  const calls = await openExam(page, {
+    role: "admin",
+    payload: structuredClone(EMPTY_EXAM_PAYLOAD),
+    workspaceMode: false
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#nav-exam-schedule").click();
+  await expect(page.locator("#schedule-stage-list [data-schedule-stage]").first()).toBeVisible();
+
+  const stageButtons = page.locator("#schedule-stage-list [data-schedule-stage]");
+  expect(await stageButtons.count()).toBeGreaterThan(1);
+  const nextStage = stageButtons.nth(1);
+  const stageLabel = (await nextStage.innerText()).trim();
+  await nextStage.click();
+  await expect(page.locator("#schedule-selected-stage-title")).toContainText(stageLabel);
+  await expect(page.locator("#btn-schedule-add-exam")).toBeDisabled();
+  await expect(page.locator("#btn-schedule-save")).toBeDisabled();
+
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace.activeMode)).toBeNull();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("teacher directory stays browsable while edit controls remain locked until a workspace is active", async ({ page }) => {
   const calls = await openExam(page, {
     role: "admin",
