@@ -1,4 +1,4 @@
-import { validExamPayload } from "./payload-validation.ts";
+import { isDelegatedExamWorkspaceSaveAllowed, validExamPayload } from "./payload-validation.ts";
 
 function assert(condition: boolean, message: string): void {
   if (!condition) throw new Error(message);
