@@ -9722,7 +9722,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v280'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v281'");
   expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v159'");
 });
 
@@ -12417,7 +12417,7 @@ test("special committee permits multiple non-overlapping sessions and reports ac
   await expect(panel.locator(".edm-special-event").first()).toContainText("2026/12/20");
   await expect(panel.locator(".edm-special-event").first()).toContainText("تاسع + عاشر");
   await expect(panel.locator(".edm-special-event").first()).toContainText("08:00 – 09:30");
-  await expect(panel.locator(".edm-special-event").first()).toContainText("1.5 ساعة فعلية");
+  await expect(panel.locator(".edm-special-event").first()).toContainText("1.50 ساعة فعلية");
   await expect(panel.locator(".edm-special-event").nth(1)).toContainText("11:00 – 12:30");
 
   // Regular Grade 12 duties are used to verify that only actual time overlap
