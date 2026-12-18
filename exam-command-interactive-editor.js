@@ -456,11 +456,13 @@
     const which=currentMode();if(!['proposal','edit'].includes(which))return false;
     const rows=cloneRows(rowsCache),row=rows.find(item=>String(item.uid)===String(uid));
     if(!row?.[slot]?.id)return false;
-    const before=makeSnapshot(rowsCache),removed=clonePerson(row[slot]);
+    const before=makeSnapshot(rowsCache),removed=clonePerson(row[slot]),previousStorageDay=storageDay;
+    storageDay=dateKey(row.date);
     row[slot]=null;markNationalityException(row);setLock(row.uid,slot,null,which);
     history.push(before);if(history.length>40)history.shift();
     const ok=saveRows(rows,which,before,'نقل '+teacherName(removed)+' من '+(row.committeeLabel||row.uid)+' إلى التخزين بتاريخ '+dateKey(row.date)+'.');
-    if(ok)notify('نُقل '+teacherName(removed)+' إلى التخزين لهذا اليوم، وأُفرغ المقعد وأُعيد احتساب نصابه.','success');
+    if(!ok)storageDay=previousStorageDay;
+    if(ok)notify('نُقل '+teacherName(removed)+' إلى تخزين يوم '+dayNo(row.date)+'، وأُفرغ المقعد وأُعيد احتساب نصابه.','success');
     return ok;
   }
   function undo() {
