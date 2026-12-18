@@ -454,6 +454,7 @@
       ? 'تبديل '+teacherName(person)+' من '+sourceLabel+' مع '+teacherName(targetPerson)+' من '+targetLabel+'.'
       : 'نقل '+teacherName(person)+' من '+sourceLabel+' إلى '+targetLabel+'، '+dateKey(target.date)+'.';
     const ok=saveRows(rows,which,before,actionText);
+    if(!ok)history.pop();
     if(ok&&issue.startsWith('استثناء إداري:'))notify(issue+' سُجل الاستثناء على لجنة التاسع.','warning');
     return ok;
   }
@@ -466,7 +467,7 @@
     row[slot]=null;markNationalityException(row);setLock(row.uid,slot,null,which);
     history.push(before);if(history.length>40)history.shift();
     const ok=saveRows(rows,which,before,'نقل '+teacherName(removed)+' من '+(row.committeeLabel||row.uid)+' إلى التخزين بتاريخ '+dateKey(row.date)+'.');
-    if(!ok)storageDay=previousStorageDay;
+    if(!ok){history.pop();storageDay=previousStorageDay;}
     if(ok)notify('نُقل '+teacherName(removed)+' إلى تخزين يوم '+dayNo(row.date)+'، وأُفرغ المقعد وأُعيد احتساب نصابه.','success');
     return ok;
   }
@@ -476,7 +477,10 @@
     state.lockedCommittees=JSON.parse(JSON.stringify(previous.locks||{}));
     if(previous.audit)state.auditLog=previous.audit.slice();
     if(which==='proposal'&&state.pendingDistributionProposal)state.pendingDistributionProposal.editorManualChanges=(previous.proposalChanges||[]).slice();
-    saveRows(previous.rows,which,current,'تراجع عن آخر حركة يدوية في المحرر.');notify('تم التراجع عن آخر حركة.','success');
+    const ok=saveRows(previous.rows,which,current,'تراجع عن آخر حركة يدوية في المحرر.');
+    if(!ok){history.push(previous);notify('تعذر حفظ التراجع؛ بقيت الحركة السابقة كما هي.','error');return false;}
+    notify('تم التراجع عن آخر حركة.','success');
+    return true;
   }
   function chooseSeat(uid,slot) {
     const row=rowsCache.find(item=>String(item.uid)===String(uid));if(!row?.[slot]?.id)return;
