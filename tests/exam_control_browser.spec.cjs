@@ -13745,6 +13745,24 @@ test("interactive edit releases same-day floor-monitor duty into the draft befor
     floor: true,
     held: []
   });
+
+  // Reapply the move and explicitly save the draft. The saved workspace must
+  // contain the released floor duty while the official snapshot retains it.
+  await editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]').click();
+  await editor.locator("[data-editor-save-draft]").click();
+  await expect.poll(() => page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return {
+      draftHasFloorDuty: (envelope.workspace?.payload?.floorMonitorAssignments || [])
+        .some(item => item.teacherId === "duty-swap-teacher-3" && item.date === "2026/12/21"),
+      officialHasFloorDuty: (envelope.officialSnapshot?.floorMonitorAssignments || [])
+        .some(item => item.teacherId === "duty-swap-teacher-3" && item.date === "2026/12/21")
+    };
+  }), { timeout: 15000 }).toEqual({
+    draftHasFloorDuty: false,
+    officialHasFloorDuty: true
+  });
 });
 
 test("interactive editor can replace a paid Grade 12 monitor and persist the new paid recipient", async ({ page }) => {
