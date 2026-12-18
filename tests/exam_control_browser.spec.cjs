@@ -14023,16 +14023,26 @@ test("teacher directory UI mirrors the current algorithm proposal before it is a
       };
       state.selectedTeacherIds = new Set();
       renderTeachers();
-      const panel = document.querySelector("#teacher-monitoring-assignment-overview");
-      return {
-        source: panel?.dataset.sourceMode || "",
-        createdAt: panel?.dataset.createdAt || "",
-        total: panel?.dataset.assignedTotal || "",
-        core: panel?.dataset.assignedCore || "",
-        grade12: panel?.dataset.assignedGrade12 || "",
-        displayedTotal: panel?.querySelector('[data-monitor-count="assigned-total"]')?.textContent?.trim() || "",
-        hasPreviewBadge: panel?.textContent?.includes("معاينة غير معتمدة") || false
+      const proposalPanel = document.querySelector("#teacher-monitoring-assignment-overview");
+      const proposalView = {
+        source: proposalPanel?.dataset.sourceMode || "",
+        createdAt: proposalPanel?.dataset.createdAt || "",
+        total: proposalPanel?.dataset.assignedTotal || "",
+        core: proposalPanel?.dataset.assignedCore || "",
+        grade12: proposalPanel?.dataset.assignedGrade12 || "",
+        displayedTotal: proposalPanel?.querySelector('[data-monitor-count="assigned-total"]')?.textContent?.trim() || "",
+        hasPreviewBadge: proposalPanel?.textContent?.includes("معاينة غير معتمدة") || false
       };
+      state.pendingDistributionProposal = null;
+      renderTeachers();
+      const draftPanel = document.querySelector("#teacher-monitoring-assignment-overview");
+      const draftView = {
+        source: draftPanel?.dataset.sourceMode || "",
+        workspaceMode: draftPanel?.dataset.workspaceMode || "",
+        hasDraftBadge: draftPanel?.textContent?.includes("مسودة غير معتمدة — النسخة الرسمية لم تتغير") || false,
+        hasDraftNote: draftPanel?.textContent?.includes("لا تعني أن التوزيع أصبح رسمياً") || false
+      };
+      return { proposal: proposalView, draft: draftView };
     } finally {
       state.teachers = previous.teachers;
       state.assignments = previous.assignments;
@@ -14042,7 +14052,7 @@ test("teacher directory UI mirrors the current algorithm proposal before it is a
     }
   });
 
-  expect(result).toEqual({
+  expect(result.proposal).toEqual({
     source: "proposal",
     createdAt: "2026-12-18T09:15:00.000Z",
     total: "4",
@@ -14050,6 +14060,12 @@ test("teacher directory UI mirrors the current algorithm proposal before it is a
     grade12: "1",
     displayedTotal: "4",
     hasPreviewBadge: true
+  });
+  expect(result.draft).toEqual({
+    source: "draft",
+    workspaceMode: "edit",
+    hasDraftBadge: true,
+    hasDraftNote: true
   });
 });
 
