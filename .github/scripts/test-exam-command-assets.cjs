@@ -1532,23 +1532,27 @@ const singleSeatSignatureHtml = printApi.signatureHtml([printDate2]);
 assert.ok(singleSeatSignatureHtml.includes('<div class="split-row">—</div>'),
   'A single-monitor committee must print a dash instead of implying that a second monitor is missing');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
-assert.ok(daySignatureHtml.includes('مراقبو الدور') &&
-  daySignatureHtml.includes('معلم مراقب دور فعلي') &&
-  daySignatureHtml.includes('معلم احتياط قديم') &&
-  daySignatureHtml.includes('اللجنة الخاصة') &&
-  daySignatureHtml.includes('special-signature-row') &&
-  daySignatureHtml.includes('وزارة التعليم') &&
-  daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري') &&
-  daySignatureHtml.includes('(9-12)') &&
-  daySignatureHtml.includes('سلطنة عُمان') &&
-  daySignatureHtml.includes('11/1') &&
-  !daySignatureHtml.includes('سلطنة عمان') &&
-  !daySignatureHtml.includes('وزارة التربية والتعليم') &&
-  !daySignatureHtml.includes('التكليف البديل') &&
-  !daySignatureHtml.includes('توقيع مسؤول الكنترول') &&
-  !daySignatureHtml.includes('معلم اختبار ثان</td>') &&
-  !daySignatureHtml.includes('08:00') &&
-  !daySignatureHtml.includes('وقت الحضور'),
+const dailySignatureChecks = {
+  floorTitle: daySignatureHtml.includes('مراقبو الدور'),
+  floorTeacher: daySignatureHtml.includes('معلم مراقب دور فعلي'),
+  specialMonitor: daySignatureHtml.includes('معلم احتياط قديم'),
+  specialTitle: daySignatureHtml.includes('اللجنة الخاصة'),
+  specialRow: daySignatureHtml.includes('special-signature-row'),
+  ministry: daySignatureHtml.includes('وزارة التعليم'),
+  school: daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري'),
+  gradeRange: daySignatureHtml.includes('(9-12)'),
+  country: daySignatureHtml.includes('سلطنة عُمان'),
+  classCode: daySignatureHtml.includes('11/1'),
+  noPlainCountry: !daySignatureHtml.includes('سلطنة عمان'),
+  noOldMinistry: !daySignatureHtml.includes('وزارة التربية والتعليم'),
+  noOldDuty: !daySignatureHtml.includes('التكليف البديل'),
+  noControllerSignature: !daySignatureHtml.includes('توقيع مسؤول الكنترول'),
+  noWrongMonitorCell: !daySignatureHtml.includes('معلم اختبار ثان</td>'),
+  noExamTime: !daySignatureHtml.includes('08:00'),
+  noArrivalTime: !daySignatureHtml.includes('وقت الحضور')
+};
+console.log('[daily signature checks]', dailySignatureChecks);
+assert.ok(Object.values(dailySignatureChecks).every(Boolean),
   'The daily signature sheet must use the requested school header and numeric class code, show only the explicitly saved floor monitor, and omit legacy reserve/approval/time fields');
 const filteredTimetable = printApi.timetableModel([printDate2]);
 assert.equal(filteredTimetable.length,1,
