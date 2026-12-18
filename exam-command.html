@@ -3282,6 +3282,26 @@
       return { ok: true, proposal: state.pendingDistributionProposal };
     }
 
+    function getFloorMonitorApprovalViolations(committees, activeSchedule) {
+      if (typeof ConstraintValidator.createFloorMonitorConflictChecker !== 'function') {
+        return ['تعذر التحقق من سجلات مراقبة الدور؛ أوقفنا الاعتماد حفاظاً على سلامة التوزيع.'];
+      }
+      const conflicts = [];
+      const hasFloorDuty = ConstraintValidator.createFloorMonitorConflictChecker(activeSchedule);
+      (Array.isArray(committees) ? committees : []).forEach(committee => {
+        [committee?.inv1, committee?.inv2].filter(person =>
+          person?.id && person.externalManual !== true
+        ).forEach(person => {
+          if (hasFloorDuty(person, committee)) {
+            conflicts.push('المعلم ' + (person.name || person.id) +
+              ' مكلف بمراقبة الدور في تاريخ ' + committee.date +
+              ' ولا يجوز إسناده إلى لجنة مراقبة في اليوم نفسه.');
+          }
+        });
+      });
+      return [...new Set(conflicts)];
+    }
+
     async function approveExamDistributionProposal() {
       const currentRosterIds = new Set([...state.teachers.omani, ...state.teachers.expat].map(teacher => String(teacher.id || '')).filter(Boolean));
       if (!requireExamManageAccess()) return { ok: false, reason: 'no_manage_access' };
@@ -3361,6 +3381,15 @@
       );
       if (!validation.ok) {
         const reason = validation.violations.slice(0, 5).join('؛ ') || 'فشل التحقق المستقل قبل الاعتماد.';
+        showToast(reason, 'error');
+        return { ok: false, reason };
+      }
+      const floorMonitorViolations = getFloorMonitorApprovalViolations(
+        [...(proposal.committees || []), ...(proposal.grade12Committees || [])],
+        allActiveCommittees
+      );
+      if (floorMonitorViolations.length) {
+        const reason = floorMonitorViolations.slice(0, 5).join('؛ ');
         showToast(reason, 'error');
         return { ok: false, reason };
       }
@@ -3543,6 +3572,12 @@
         const reason=(validation.violations || []).slice(0,6).join('؛ ') || 'فشل فحص تعارضات التشكيلة.';
         showToast(reason,'error');
         return {ok:false,reason,validation};
+      }
+      const floorMonitorViolations = getFloorMonitorApprovalViolations(committees, active);
+      if(floorMonitorViolations.length){
+        const reason=floorMonitorViolations.slice(0,6).join('؛ ');
+        showToast(reason,'error');
+        return {ok:false,reason};
       }
       const previous={version:state.distributionVersion,at:state.lastDistributedAt,
         dirty:state.distributionDirty,audit:Array.isArray(state.auditLog)?state.auditLog.slice():[]};
