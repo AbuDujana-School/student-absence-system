@@ -763,7 +763,7 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await expect(page.locator('[data-official-print-kind="timetable"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="timetable"]').locator("xpath=../..")).toContainText("جداول الاختبارات لجميع اللجان");
-  await expect(page.locator('[data-official-print-kind="matrix"]').locator("xpath=../..")).toContainText("كشف توزيع المراقبين ومراقبي الدور");
+  await expect(page.locator('[data-official-print-kind="matrix"]').locator("xpath=../..")).toContainText("كشف توزيع المراقبين والاحتياط");
   await expect(page.locator('[data-official-print-kind="signature"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="signature"]').locator("xpath=../..")).toContainText("كشف التوقيع على المراقبة");
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
@@ -896,6 +896,17 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hours = ExamOfficialPrintCenter.hoursHtml();
     const whatsappDays = ExamOfficialPrintCenter.whatsappDailyModel();
     const whatsappMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    const originalSpecialCommittee = JSON.parse(JSON.stringify(state.specialCommittee || {}));
+    state.specialCommittee = { enabled:true, monitorCount:1, stageIds:["grade9"], assignments:[] };
+    const specialSeed = ExamSpecialCommittee.getPrintRecords()[0];
+    let whatsappSpecialCommitteeMessage = "";
+    if (specialSeed) {
+      state.specialCommittee.assignments = [{
+        uid:specialSeed.uid, inv1ExternalName:"مراقب اللجنة الخاصة"
+      }];
+      whatsappSpecialCommitteeMessage = ExamOfficialPrintCenter.whatsappDailyMessage(specialSeed.date);
+    }
+    state.specialCommittee = originalSpecialCommittee;
     // Regression: when period IDs are blank, the official start time alone
     // must still classify 08:00 as period 1 and 10:30 as period 2.
     const savedExamPeriodFields = state.examSchedule.map(item => ({
@@ -925,7 +936,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         item.endMin = 720;
       }
     });
-    const whatsappInferredPeriodsMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    const whatsappInfersFirstFromClock = ExamOfficialPrintCenter.whatsappPeriodNumber({periodId:"",start:"08:00",startMin:480}) === 1;
+    const whatsappInfersSecondFrom1030 = ExamOfficialPrintCenter.whatsappPeriodNumber({periodId:"",start:"10:30",startMin:630}) === 2;
     savedExamPeriodFields.forEach(original => {
       const item = state.examSchedule.find(row => row.id === original.id);
       if (item) Object.assign(item, original);
@@ -943,6 +955,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         additionalTeachers:[{ id:"official-print-6", name:"مرشح احتياط غير معتمد" }]
       }
     }};
+    state.standbyPlan.byPeriod["2026/12/20|2"].teachers.push({ id:"official-print-12-only", name:"معلم ثاني عشر حصري" });
+    state.standbyPlan.byPeriod["2026/12/20|2"].teachers.push({ id:"official-print-5", name:"معلم مراقبة إضافي" });
+    const matrixWithReserveModel = ExamOfficialPrintCenter.matrixModel();
+    const matrixWithReserve = ExamOfficialPrintCenter.matrixHtml();
+    const signatureWithReserveModel = ExamOfficialPrintCenter.signatureModel("2026/12/20", "core", "2");
+    const signatureWithReserve = ExamOfficialPrintCenter.signatureHtml("2026/12/20");
     const whatsappWithReserve = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
     state.teachers.omani = originalOmaniRoster;
     state.standbyPlan = originalStandbyPlan;
@@ -979,30 +997,56 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     grade11Exam.subject = "الرياضيات الأساسية المتقدمة";
     const uniformMathSubjects = ExamOfficialPrintCenter.timetableModel()
       .filter(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject)).map(row => row.subject);
+    const originalMathClassSettings = state.g11ClassSettings["official-g11-math"];
+    state.g11ClassSettings["official-g11-math"] = {
+      ...originalMathClassSettings,
+      "15": { status:"groups", subject:"", start:"08:00", end:"10:00", periodId:"1", groups:[
+        { id:"art", name:"مجموعة الفنون", subject:"الفنون التشكيلية", room:"القاعة نفسها" },
+        { id:"life", name:"مجموعة المهارات", subject:"المهارات الحياتية", room:"القاعة نفسها" }
+      ] },
+      "16": { status:"none", subject:"", start:"08:00", end:"10:00", periodId:"1", groups:[] }
+    };
+    const groupedElectiveRows = ExamOfficialPrintCenter.timetableModel()
+      .filter(row => ["الفنون التشكيلية","المهارات الحياتية"].includes(row.subject) && row.start === "08:00");
+    const groupedElectivesArePrecise = groupedElectiveRows.length === 2 &&
+      groupedElectiveRows.every(row => row.classes.includes("11/1")) &&
+      !groupedElectiveRows.some(row => row.subject === "الرياضيات");
+    const unselectedClassOmitted = !ExamOfficialPrintCenter.timetableModel()
+      .some(row => row.classes.includes("11/2") && row.subject === "الرياضيات");
+    state.g11ClassSettings["official-g11-math"] = originalMathClassSettings;
     return {
       whatsappDates: whatsappDays.map(item => item.date),
       whatsappMessage,
+      whatsappSpecialCommitteeMessage,
+      whatsappSpecialCommitteeNameIncluded:whatsappSpecialCommitteeMessage.includes("مراقب اللجنة الخاصة"),
+      whatsappSpecialCommitteeHasNoRoleLabel:!whatsappSpecialCommitteeMessage.includes("اللجنة الخاصة:"),
       whatsappWithReserve,
-      whatsappReserveSelectedIncluded: whatsappWithReserve.includes("الاحتياط: معلم احتياط فعلي"),
+      whatsappReserveSelectedIncluded: whatsappWithReserve.includes("معلم احتياط فعلي") &&
+        !whatsappWithReserve.includes("الاحتياط:"),
       whatsappReserveSuggestionExcluded: !whatsappWithReserve.includes("مرشح احتياط غير معتمد"),
       whatsappFirstPeriodOrder: whatsappMessage.indexOf("الفترة الأولى") < whatsappMessage.indexOf("الفترة الثانية"),
       whatsappUsesOfficialFirstTime: whatsappMessage.includes("8:00"),
       whatsappUsesOfficialSecondTime: whatsappMessage.includes("11:00"),
-      whatsappInfersFirstFromClock: whatsappInferredPeriodsMessage.includes("*مراقبو الفترة الأولى*") && whatsappInferredPeriodsMessage.includes("*(يبدأ الاختبار الساعة 8:00)*"),
-      whatsappInfersSecondFrom1030: whatsappInferredPeriodsMessage.includes("*مراقبو الفترة الثانية*") && whatsappInferredPeriodsMessage.includes("*(يبدأ الاختبار الساعة 10:30)*"),
+      whatsappInfersFirstFromClock,
+      whatsappInfersSecondFrom1030,
       whatsappIncludesFloorMonitorAtEnd: whatsappMessage.indexOf("معلم مراقب دور فعلي") > whatsappMessage.indexOf("معلم اختبار ثانٍ"),
-      whatsappNamesAreUnnumbered: !/^\\s*\\d+[.)]/m.test(whatsappMessage),
+      whatsappNamesAreNumbered: /^\s*1\. /m.test(whatsappMessage.split("مراقبو الفترة الأولى")[1] || ""),
+      whatsappUsesReferenceHeader: whatsappMessage.includes("*📋 كشف مراقبي الاختبارات ليوم غد*") &&
+        whatsappMessage.includes("> 📅 *اليوم:*") && whatsappMessage.includes("> 🗓 *التاريخ:*") &&
+        whatsappMessage.includes("*والله ولي التوفيق*"),
       subjects: timetableModel.map(row => row.subject),
       uniformMathSubjects,
+      groupedElectivesArePrecise,
+      unselectedClassOmitted,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true,
       matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>'),
-      matrixHasYellowDuty: printDocuments.matrix.includes("#fff2b3"),
-      matrixHasReadableFloorMonitor: printDocuments.matrix.includes(".om-floor-indicator{display:inline-block;font-size:6pt;line-height:1;color:#991b1b!important;"),
-      matrixHasRedFloorMonitor: printDocuments.matrix.includes(".om-monitor-cell{background:#f7c6c7!important;") && printDocuments.matrix.includes(".om-monitor-key{background:#f7c6c7!important;"),
+      matrixHasGrayDuty: printDocuments.matrix.includes("tbody tr:nth-child(even) td{background:#f0f0f0!important;") && printDocuments.matrix.includes(".om-assigned-cell{background:#d9d9d9!important;") && printDocuments.matrix.includes(".om-correction-cell{background:#e4e4e4!important;"),
+      matrixHasReadableFloorMonitor: printDocuments.matrix.includes(".om-floor-indicator{display:inline-block;font-size:6pt;line-height:1;color:#000!important;"),
+      matrixHasFloorAndReserveStyles: printDocuments.matrix.includes(".om-monitor-cell{background:transparent!important;") && printDocuments.matrix.includes(".om-reserve-cell{font-weight:700;background:#e7e7e7!important;"),
       matrixHasVerticalCorrectionStyle: printDocuments.matrix.includes('.om-correction-label') && printDocuments.matrix.includes('om-vertical-label'),
       matrixHasVerticalCommittee: printDocuments.matrix.includes('class="om-duty-committee om-vertical-pair"') && printDocuments.matrix.includes('<span class="om-vertical-label">لجنة</span>'),
-      matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري"),
+      matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري") && matrix.includes("تكليفات الصف الثاني عشر — سجل مستقل"),
       matrixHasGrade12Subject: matrix.includes("اللغة الإنجليزية"),
       matrixGradeOrder: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.map(item => item.stageId),
       timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
@@ -1011,19 +1055,34 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       timetableHasTimes: timetable.includes("08:00") && timetable.includes("09:30"),
       signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
       signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
+      signatureColumnsOrdered: signature.indexOf("<th>الصف</th>") < signature.indexOf("<th>المادة</th>") && signature.indexOf("<th>المادة</th>") < signature.indexOf("<th>اللجنة</th>") && signature.indexOf("<th>اللجنة</th>") < signature.indexOf("<th>المراقبان</th>") && signature.indexOf("<th>المراقبان</th>") < signature.indexOf("<th>التوقيع</th>"),
       signatureHasGrade12Separate: grade12SignatureHtml.includes("لجنة رقم 31") && grade12SignatureHtml.includes("معلم ثاني عشر حصري") && !grade12SignatureHtml.includes("معلم اختبار أول"),
-      signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري") && signature.includes("(تاسع - 12)"),
-      signatureHasPeriodHeading: signature.includes("الفترة الأولى —") && signature.includes("sig-period-heading"),
+      signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري للبنين") && signature.includes("(9-12)"),
+      signatureIsSingleDailySheet: !signature.includes("sig-period-heading") && signature.includes("لجنة رقم 1") && signature.includes("لجنة رقم 15"),
       signatureFloorDutySeparated: signature.includes("مراقبو الدور") && signature.includes("معلم مراقب دور فعلي") && !signature.includes("فترة التكليف"),
       singlePeriodOmitsPeriodHeading: !grade12SignatureHtml.includes("sig-period-heading") && !grade12SignatureHtml.includes("الفترة الأولى"),
-      signatureHasApproval: !signature.includes("مسؤول الكنترول") && !signature.includes("رئيس لجنة الكنترول") && !signature.includes("مدير المدرسة"),
+      signatureHasApproval: signature.includes("مسؤول الكنترول") && signature.includes("رئيس لجنة الكنترول") && signature.includes("مدير المدرسة"),
+      signatureOmitsEmptyReserveSection: !signature.includes("reserve-signature-section") && !grade12SignatureHtml.includes("reserve-signature-section"),
+      signatureHasReserveSection: signatureWithReserve.includes("معلمو الاحتياط") && signatureWithReserve.includes("معلم ثاني عشر حصري") && signatureWithReserveModel.reserveNames.includes("معلم ثاني عشر حصري"),
+      signatureExcludesAlreadyAssignedReserve: (() => {
+        const reserveDocument = document.createElement("div");
+        reserveDocument.innerHTML = signatureWithReserve;
+        const reserveSectionText = reserveDocument.querySelector(".reserve-signature-section")?.textContent || "";
+        // This teacher is correctly shown as a committee invigilator; only
+        // assert that the name is absent from the separate reserve section.
+        return !signatureWithReserveModel.reserveNames.includes("معلم مراقبة إضافي") &&
+          !reserveSectionText.includes("معلم مراقبة إضافي");
+      })(),
+      matrixHasSelectedReserve: matrixWithReserve.includes("om-reserve-cell") && matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20")?.reserve === true,
       matrixHasFirstPeriod: matrix.includes('<td class="om-day-cell om-assigned-cell"><span class="om-duty-entry"><small class="om-duty-committee'),
       matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x1") === true,
       matrixGrade9SecondPeriod: matrixModel.duties.get("id:official-print-5|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x2") === true,
+      matrixGrade11FirstPeriod: matrixModel.duties.get("id:official-print-3|2026/12/20")?.assignments.some(item => item.stageId === "grade11" && item.periodMark === "x1") === true,
+      matrixGrade11SecondPeriod: matrixModel.duties.get("id:official-print-4|2026/12/20")?.assignments.some(item => item.stageId === "grade11" && item.periodMark === "x2") === true,
       matrixGrade12FirstPeriod: matrixModel.duties.get("id:official-print-12-only|2026/12/27")?.assignments.some(item => item.stageId === "grade12" && item.periodId === "1") === true,
       matrixGrade12SecondPeriod: matrixModel.duties.get("id:official-print-12-second|2026/12/29")?.assignments.some(item => item.stageId === "grade12" && item.periodId === "2") === true,
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
-      matrixHasSecondPeriod: matrix.includes('<sup class="om-duty-period-mark" aria-label="الفترة الثانية">2</sup>'),
+      matrixHasSecondPeriod: matrix.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الثانية">x<sub>2</sub></span>') && matrix.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الأولى">x<sub>1</sub></span>'),
       matrixIncludesGrade12Committee: matrix.includes('<small class="om-duty-committee om-vertical-pair"><span class="om-vertical-label">لجنة</span><span class="om-vertical-label">12/1</span></small>'),
       matrixOmitsSubjectNames: !matrix.includes("الرياضيات المتقدمة") &&
         !matrix.includes("الرياضيات الأساسية") && !matrix.includes("المهارات الحياتية") &&
@@ -1133,7 +1192,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       // Twenty teacher rows and the footer must remain on one landscape A4 sheet.
       const pdfBytes = fs.readFileSync(pdfPath);
       const pdfPageCount = [...pdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
-      expect(pdfPageCount, "the supervision matrix footer must not spill onto a standalone page").toBe(1);
+      const intendedRegisterPages = (html.match(/<section class="om-page"/g) || []).length;
+      expect(intendedRegisterPages).toBeGreaterThan(0);
+      expect(pdfPageCount, "the supervision matrix must print every intended register page without adding spill pages").toBe(intendedRegisterPages);
     }
     if (kind === "summary") {
       // Count actual PDF page objects: CSS break-inside alone cannot guarantee
@@ -1159,7 +1220,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.whatsappInfersFirstFromClock).toBe(true);
   expect(result.whatsappInfersSecondFrom1030).toBe(true);
   expect(result.whatsappIncludesFloorMonitorAtEnd).toBe(true);
-  expect(result.whatsappNamesAreUnnumbered).toBe(true);
+  expect(result.whatsappNamesAreNumbered).toBe(true);
+  expect(result.whatsappUsesReferenceHeader).toBe(true);
+  expect(result.whatsappSpecialCommitteeNameIncluded).toBe(true);
+  expect(result.whatsappSpecialCommitteeHasNoRoleLabel).toBe(true);
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
   expect(result.uniformMathSubjects.length).toBeGreaterThan(0);
@@ -1169,19 +1233,25 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.classes).toContain("11/2");
   expect(result.timetableHasAdvanced).toBe(true);
   expect(result.timetableHasBasic).toBe(true);
+  expect(result.groupedElectivesArePrecise).toBe(true);
+  expect(result.unselectedClassOmitted).toBe(true);
   expect(result.timetableOmitsGrade12).toBe(true);
   expect(result.timetableHasTimes).toBe(true);
   expect(result.signatureHasMonitors).toBe(true);
   expect(result.signatureHasNoExamTimes).toBe(true);
+  expect(result.signatureColumnsOrdered).toBe(true);
   expect(result.signatureHasGrade12Separate).toBe(true);
   expect(result.signatureHasSchool).toBe(true);
-  expect(result.signatureHasPeriodHeading).toBe(true);
+  expect(result.signatureIsSingleDailySheet).toBe(true);
   expect(result.signatureFloorDutySeparated).toBe(true);
   expect(result.singlePeriodOmitsPeriodHeading).toBe(true);
   expect(result.signatureHasApproval).toBe(true);
+  expect(result.signatureOmitsEmptyReserveSection).toBe(true);
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixGrade9FirstPeriod).toBe(true);
   expect(result.matrixGrade9SecondPeriod).toBe(true);
+  expect(result.matrixGrade11FirstPeriod).toBe(true);
+  expect(result.matrixGrade11SecondPeriod).toBe(true);
   expect(result.matrixGrade12FirstPeriod).toBe(true);
   expect(result.matrixGrade12SecondPeriod).toBe(true);
   expect(result.matrixHasTeachers).toBe(true);
@@ -1190,9 +1260,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixOmitsSubjectNames).toBe(true);
   expect(result.matrixHasFloorMonitor).toBe(true);
   expect(result.matrixHasFloorMonitorCell).toBe(true);
-  expect(result.matrixHasYellowDuty).toBe(true);
+  expect(result.matrixHasGrayDuty).toBe(true);
   expect(result.matrixHasReadableFloorMonitor).toBe(true);
-  expect(result.matrixHasRedFloorMonitor).toBe(true);
+  expect(result.matrixHasFloorAndReserveStyles).toBe(true);
+  expect(result.matrixHasSelectedReserve).toBe(true);
+  expect(result.signatureHasReserveSection).toBe(true);
+  expect(result.signatureExcludesAlreadyAssignedReserve).toBe(true);
   expect(result.matrixHasVerticalCorrectionStyle).toBe(true);
   expect(result.matrixHasVerticalCommittee).toBe(true);
   expect(result.matrixGradeOrder[0]).toBe("grade9");
@@ -3437,7 +3510,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
       rowHeights: rows.map(row => row.getBoundingClientRect().height),
       nameColumnWidth: nameHeader.getBoundingClientRect().width,
       gradeColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(2)").getBoundingClientRect().width,
-      floorColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(6)").getBoundingClientRect().width,
+      reserveColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(5)").getBoundingClientRect().width,
       tableHeight: page.querySelector(".om-matrix-table").getBoundingClientRect().height
     };
   });
@@ -3449,8 +3522,8 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   // Geometry is reported in CSS pixels: the 5–8mm target converts to about 19–30px.
   expect(matrixGeometry.gradeColumnWidth).toBeGreaterThan(19);
   expect(matrixGeometry.gradeColumnWidth).toBeLessThan(31);
-  expect(matrixGeometry.floorColumnWidth).toBeLessThan(15);
-  expect(matrixGeometry.floorColumnWidth).toBeLessThan(matrixGeometry.gradeColumnWidth);
+  expect(matrixGeometry.reserveColumnWidth).toBeLessThan(15);
+  expect(matrixGeometry.reserveColumnWidth).toBeLessThan(matrixGeometry.gradeColumnWidth);
   expect(matrixGeometry.tableHeight).toBeLessThan(450);
   await expect.poll(() => firstDateSheet.locator(".om-floor-head-label .om-vertical-label").first().evaluate(element => getComputedStyle(element).writingMode)).toBe("vertical-rl");
   const committeeLabel = firstDateSheet.locator(".om-duty-committee").first();
@@ -9088,6 +9161,18 @@ test("state-changing exam entry points enforce the same manage-access guard", ()
   const source = examPage + "\n" + cloudModule;
 
   expect(source).toMatch(/function requireExamManageAccess\(\)\s*\{[\s\S]*?examCloudAccess\?\.canManage\s*!==\s*true/);
+  // Schedule mutations require manager access and an active isolated workspace.
+  // The dedicated helper composes requireExamManageAccess with the workspace gate.
+  expect(source).toMatch(/function requireExamScheduleWorkspace\(\)\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return false/);
+  const workspaceGuarded = new Set([
+    "applyG11ScheduleField",
+    "saveScheduleManager",
+    "addScheduleExam",
+    "updateScheduleStage",
+    "addScheduleStage",
+    "removeScheduleExam",
+    "captureScheduleEditorRows"
+  ]);
   for (const functionName of [
     "markDistributionDirty",
     "runDistribution",
@@ -9103,13 +9188,16 @@ test("state-changing exam entry points enforce the same manage-access guard", ()
     "removeScheduleExam",
     "captureScheduleEditorRows"
   ]) {
+    const guardName = workspaceGuarded.has(functionName)
+      ? "requireExamScheduleWorkspace"
+      : "requireExamManageAccess";
     const guardedEntry = new RegExp(
-      "(?:async\\s+)?function\\s+" + functionName + "\\s*\\([^)]*\\)\\s*\\{\\s*if\\s*\\(!requireExamManageAccess\\(\\)\\)"
+      "(?:async\\s+)?function\\s+" + functionName +
+      "\\s*\\([^)]*\\)\\s*\\{\\s*if\\s*\\(!" + guardName + "\\(\\)\\)"
     );
-    expect(source, functionName + " must guard itself before changing state").toMatch(guardedEntry);
+    expect(source, functionName + " must enforce its required access before changing state").toMatch(guardedEntry);
   }
 });
-
 
 test("monitor selection explanation uses explicit stats and release inputs without mutating them", async ({ page }) => {
   await openExam(page, { role: "admin" });
@@ -9192,7 +9280,7 @@ test("clear-excuse and schedule-editor paths guard local state mutation", () => 
 
   expect(examPage).toMatch(/getElementById\('btn-clear-excuse'\)\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
   expect(examPage).toMatch(/getElementById\('schedule-stage-list'\)\.addEventListener\('click',\s*event\s*=>\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
-  expect(examPage).toMatch(/function captureScheduleEditorRows\(\)\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)/);
+  expect(examPage).toMatch(/function captureScheduleEditorRows\(\)\s*\{\s*if\s*\(!requireExamScheduleWorkspace\(\)\)/);
 });
 
 test("session handoff is limited to the authorized same-origin popup", () => {
@@ -10117,7 +10205,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v161'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v162'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
