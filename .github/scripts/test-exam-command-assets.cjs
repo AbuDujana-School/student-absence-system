@@ -1388,7 +1388,9 @@ assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date
   officialPrintCenter.includes("duty.grade12.add(periodMark)") &&
   officialPrintCenter.includes('function resolveManualFloorName(rawName)') &&
   officialPrintCenter.includes("matched.status === 'ambiguous'") &&
+  officialPrintCenter.includes('id="unmatched-alert"') &&
   officialPrintCenter.includes('om-reference-warning no-print') &&
+  officialPrintCenter.includes('data-open-floor-manager') &&
   !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-grade12-matrix-table') &&
   !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-reserve-cell'),
   'Grade 12 and saved floor-monitor duties must be integrated by teacher/date; ambiguous manual floor names are not silently duplicated and reserve is not shown as floor duty');
