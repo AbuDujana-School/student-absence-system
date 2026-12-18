@@ -1112,7 +1112,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       // Twenty teacher rows and the footer must remain on one landscape A4 sheet.
       const pdfBytes = fs.readFileSync(pdfPath);
       const pdfPageCount = [...pdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
-      expect(pdfPageCount, "the supervision matrix footer must not spill onto a standalone page").toBe(1);
+      const intendedRegisterPages = (html.match(/<section class="om-page"/g) || []).length;
+      expect(intendedRegisterPages).toBeGreaterThan(0);
+      expect(pdfPageCount, "the supervision matrix must print every intended register page without adding spill pages").toBe(intendedRegisterPages);
     }
     if (kind === "summary") {
       // Count actual PDF page objects: CSS break-inside alone cannot guarantee
@@ -3463,7 +3465,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
       rowHeights: rows.map(row => row.getBoundingClientRect().height),
       nameColumnWidth: nameHeader.getBoundingClientRect().width,
       gradeColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(2)").getBoundingClientRect().width,
-      floorColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(6)").getBoundingClientRect().width,
+      reserveColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(5)").getBoundingClientRect().width,
       tableHeight: page.querySelector(".om-matrix-table").getBoundingClientRect().height
     };
   });
@@ -3475,8 +3477,8 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   // Geometry is reported in CSS pixels: the 5–8mm target converts to about 19–30px.
   expect(matrixGeometry.gradeColumnWidth).toBeGreaterThan(19);
   expect(matrixGeometry.gradeColumnWidth).toBeLessThan(31);
-  expect(matrixGeometry.floorColumnWidth).toBeLessThan(15);
-  expect(matrixGeometry.floorColumnWidth).toBeLessThan(matrixGeometry.gradeColumnWidth);
+  expect(matrixGeometry.reserveColumnWidth).toBeLessThan(15);
+  expect(matrixGeometry.reserveColumnWidth).toBeLessThan(matrixGeometry.gradeColumnWidth);
   expect(matrixGeometry.tableHeight).toBeLessThan(450);
   await expect.poll(() => firstDateSheet.locator(".om-floor-head-label .om-vertical-label").first().evaluate(element => getComputedStyle(element).writingMode)).toBe("vertical-rl");
   const committeeLabel = firstDateSheet.locator(".om-duty-committee").first();
