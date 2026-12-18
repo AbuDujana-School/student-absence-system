@@ -868,17 +868,9 @@
           });
           if (assignedDates.size) floorPeople.set(key,{name:person.name,dates:assignedDates,manual:false});
         });
-        (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function(item) {
-          if (!item || item.manualOnly !== true || !item.displayName) return;
-          var date = dateKey(item.date);
-          if (!datePage.includes(date) || !model.records.some(function(record) {
-            return dateKey(record.date) === date && getExamPeriodId(record) === String(item.periodId || '');
-          })) return;
-          var name = String(item.displayName).trim();
-          var key = 'manual-floor:'+name.normalize('NFKC').toLocaleLowerCase('ar');
-          if (!floorPeople.has(key)) floorPeople.set(key,{name:name,dates:new Set(),manual:true});
-          floorPeople.get(key).dates.add(date);
-        });
+        // Manually typed external floor monitors are deliberately omitted from
+        // teacher-wide matrix registers. They appear only on the daily signature sheet.
+
         var floorRows = Array.from(floorPeople.values()).map(function(person) {
           var cells = datePage.map(function(date) {
             return '<td class="om-day-cell '+(person.dates.has(date) ? 'om-monitor-cell' : 'om-empty-grade')+'">'+
@@ -2310,7 +2302,9 @@
       var floorNames = [], seenFloor = new Set();
       periods.forEach(function (period) { period.floorNames = []; });
       floorSource.filter(function (item) {
-        return item && dateKey(item.date) === date;
+        return item && item.manualOnly !== true &&
+          String(item.teacherId || '').indexOf('manual-floor:') !== 0 &&
+          dateKey(item.date) === date;
       }).forEach(function (item) {
         var periodId = val(item.periodId);
         var targetPeriod = periods.find(function (period) {
