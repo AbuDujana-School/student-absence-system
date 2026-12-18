@@ -1738,11 +1738,6 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
-const daySignatureHtml = printApi.signatureHtml([printDate1]);
-assert.ok(daySignatureHtml.includes('هشام البدوي') &&
-  daySignatureHtml.includes('اختبار أول') &&
-  daySignatureHtml.includes('معلم اختبار'),
-  'Manually typed external floor-monitor names belong on the daily signature sheet only');
 assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('الكيمياء') &&
   dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
   dayMatrixHtml.includes('class="day-head om-day-head day-a"') &&
@@ -1892,6 +1887,10 @@ const singleSeatSignatureHtml = printApi.signatureHtml([printDate2]);
 assert.ok(singleSeatSignatureHtml.includes('aria-label="المراقب الثاني: —">—</div>'),
   'A single-monitor committee must print a dash instead of implying that a second monitor is missing');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
+assert.ok(daySignatureHtml.includes('هشام البدوي') &&
+  daySignatureHtml.includes('اختبار أول') &&
+  daySignatureHtml.includes('معلم اختبار'),
+  'Manually typed external floor-monitor names belong on the daily signature sheet only');
 const dailySignatureChecks = {
   floorTitle: daySignatureHtml.includes('مراقبو الدور'),
   floorTeacher: daySignatureHtml.includes('معلم مراقب دور فعلي'),
