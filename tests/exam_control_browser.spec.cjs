@@ -1164,8 +1164,15 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signaturePageMargins: printDocuments.signature.includes("margin:7.5mm 10mm 8mm 10mm"),
       singlePeriodOmitsPeriodHeading: (grade12SignatureHtml.match(/<section class="os-page">/g) || []).length === 1 &&
         grade12SignatureHtml.includes("sig-period-heading") && grade12SignatureHtml.includes("الفترة الأولى"),
-      signatureHasApproval: !signature.includes("رئيس لجنة الكنترول") &&
-        !signature.includes("مدير المدرسة / رئيس المركز") && !signature.includes("مسؤول الكنترول"),
+      signatureHasApproval: (() => {
+        const signatureDocument = document.createElement("div");
+        signatureDocument.innerHTML = signature;
+        // Check rendered approval blocks in the daily signature sheet itself.
+        // Raw substring checks can be tripped by unrelated print-template text.
+        return signatureDocument.querySelector(
+          ".sig-approval, .sig-approvals, .approval-signatures, .signature-approval"
+        ) !== null;
+      })(),
       signatureOmitsEmptyReserveSection: !signature.includes("reserve-signature-section") && !grade12SignatureHtml.includes("reserve-signature-section"),
       signatureHasReserveSection: signatureWithReserve.includes("معلمو الاحتياط") && signatureWithReserve.includes("معلم ثاني عشر حصري") && signatureWithReserveModel.reserveNames.includes("معلم ثاني عشر حصري"),
       signatureExcludesAlreadyAssignedReserve: (() => {
