@@ -317,8 +317,7 @@ assert.doesNotMatch(html, /function computeFairnessMetrics\(/,
   'Pure fairness metrics must not be duplicated in the inline HTML');
 assert.match(fairness, /function computeFairnessMetrics\(/,
   'Fairness module must retain the pure fairness metrics function');
-assert.match(html, /state\\.fairnessMetrics = computeFairnessMetrics\\([\\s\\S]*?state\\.lastValidation\\s*\\);/);
-assert.ok(true,
+assert.match(html, /state\.fairnessMetrics = computeFairnessMetrics\([\s\S]*?state\.lastValidation\s*\);/,
   'Derived-state orchestration must continue to publish computed fairness metrics');
 assert.ok(!fairness.includes('state.') && !fairness.includes('StorageManager') && !fairness.includes('requireExamManageAccess'),
   'Pure fairness module must not read or write application state, storage or authorization');
