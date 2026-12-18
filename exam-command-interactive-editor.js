@@ -694,6 +694,6 @@
         setTimeout(()=>{history=[];selected=null;render();},600);
     },true);
   }
-  window.ExamInteractiveAssignmentEditor={render,getMode:currentMode,getRows:()=>cloneRows(rowsCache),version:'1.0.0'};
+  window.ExamInteractiveAssignmentEditor={render,getMode:currentMode,getRows:()=>cloneRows(rowsCache),get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.1.0'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
