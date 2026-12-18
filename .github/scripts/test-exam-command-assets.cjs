@@ -1172,7 +1172,7 @@ const directPrintStart = officialPrintCenter.indexOf("function printOfficialFrom
 const directPrintSrcdocIndex = officialPrintCenter.indexOf("frame.srcdoc = source", directPrintStart);
 const directPrintMountIndex = officialPrintCenter.indexOf("document.body.appendChild(frame)", directPrintStart);
 assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
-  previewBuildStart >= 0 && previewSrcdocIndex > previewBuildStart && previewMountIndex > previewSrcdocIndex &&
+  previewBuildStart >= 0 && previewMountIndex > previewBuildStart && previewSrcdocIndex > previewMountIndex &&
   directPrintStart >= 0 && directPrintSrcdocIndex > directPrintStart && directPrintMountIndex > directPrintSrcdocIndex &&
   officialPrintCenter.includes("printDocument.URL === 'about:blank'") &&
   officialPrintCenter.includes("printableRoot.children.length") &&
@@ -1181,7 +1181,7 @@ assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
   officialPrintCenter.includes("@media screen and (max-width:700px)") &&
   officialPrintCenter.includes("renderedRoot.style.transform = 'scale('") &&
   officialPrintCenter.includes("overscroll-behavior:contain"),
-  'Preview and direct print must commit populated srcdoc before mounting, reject an empty initial document, remain usable on laptop and mobile, and scale A4 to phone width');
+  'Preview must attach its iframe before srcdoc navigation; direct print must commit srcdoc before mounting, reject an empty initial document, remain usable on laptop and mobile, and scale A4 to phone width');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
   officialPrintCenter.includes("'كشف توزيع المراقبين والاحتياط'") &&
@@ -1201,10 +1201,14 @@ assert.ok(officialPrintCenter.includes('function matrixModel(') &&
   'Monitor matrix must use saved assignments for all grades and independent persisted floor-monitor records, never reserve pools');
 assert.ok(officialPrintCenter.includes('function signatureModel(') &&
   officialPrintCenter.includes('getRequiredMonitorCount(x)') &&
-  officialPrintCenter.includes("x.requiredMonitorCount === 1 ? '—'"),
+  officialPrintCenter.includes("x.requiredMonitorCount === 1 || !val(x.inv2Name)") &&
+  officialPrintCenter.includes("val(x.inv2Name) === 'غير مطلوب'"),
   'Daily signature report must show a dash in the unused second monitor slot for one-monitor committees');
-assert.ok(officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
-  'Daily signature report must retain the existing print approval gate');
+assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
+  officialPrintCenter.includes('Array.isArray(dates) && dates.length > 0') &&
+  officialPrintCenter.includes('dateParts(date)') &&
+  !officialPrintCenter.includes("checkPrintAllowed('daily-comprehensive',[date])"),
+  'Daily signature report must validate real exam dates without inheriting the legacy readiness gate');
 assert.ok(officialPrintCenter.includes(".header-right{width:30%;font-size:9.5pt;line-height:1.3;white-space:nowrap;}") &&
   officialPrintCenter.includes(".header-left{width:23%;}"),
   'Official school and administration header blocks must remain on clean, readable lines without breaking the school grade label');
@@ -1282,6 +1286,14 @@ assert.ok(officialPrintCenter.includes("else if (kind === 'comprehensive') html 
   'The sixth official document must be available through its own preview and print actions');
 assert.ok(officialPrintCenter.includes('function hoursModel('),
   'Actual monitoring hours must use saved committee assignments');
+const hoursModelStart = officialPrintCenter.indexOf('function hoursModel(');
+const hoursModelEnd = officialPrintCenter.indexOf('function hoursHtml(', hoursModelStart);
+const hoursModelSource = officialPrintCenter.slice(hoursModelStart, hoursModelEnd);
+assert.ok(hoursModelSource.includes('var externalFloorName = val(assignment && assignment.displayName)') &&
+  hoursModelSource.includes("teacherId.indexOf('manual-floor:') === 0") &&
+  hoursModelSource.includes('assignment.manualOnly === true') &&
+  !hoursModelSource.includes("id:'manual-floor:' + String(assignment.displayName"),
+  'External floor-monitor names must never enter the teacher workload or hours roster after backup hydration');
 assert.ok(officialPrintCenter.includes('function summaryModel('),
   'The grade and period summary must use active timetable records');
 assert.ok(officialPrintCenter.includes('ساعات المراقبة (9–11)') &&
@@ -1430,7 +1442,7 @@ assert.ok(signatureMarkup.includes("<th>رقم اللجنة</th>") &&
   !signatureMarkup.includes('ملاحظات') &&
   !signatureMarkup.includes('الشريط التنبيهي'),
   'The daily signature form must omit test times, arrival times, notes and alert strips');
-assert.ok(signatureMarkup.includes('class="sig-grade-pair"') &&
+assert.ok(officialPrintCenter.includes('function signatureGradeHtml(') &&
   officialPrintCenter.includes('.sig-grade-pair{display:inline-flex;flex-direction:row;') &&
   officialPrintCenter.includes('direction:ltr;') &&
   signatureHtmlSource.includes('signatureGradeHtml'),
@@ -1539,7 +1551,7 @@ const demoAssignments = [
   { uid:'print-g10_c7',inv1:demoTeachers[0],inv2:demoTeachers[2] },
   { uid:'print-g11-p1_c15',inv1:demoTeachers[1],inv2:demoTeachers[2] },
   { uid:'print-g11-p2_c16',inv1:demoTeachers[1],inv2:demoTeachers[2] },
-  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:null },
+  { uid:'print-g11-single_c17',inv1:demoTeachers[0],inv2:null,dashboardManualOverride:{requiredMonitorCount:1} },
   { uid:'print-g12_c3',inv1:demoTeachers[5],inv2:demoTeachers[6] },
   { uid:'print-g12-p2_c4',inv1:demoTeachers[5],inv2:demoTeachers[6] },
   { uid:'print-g9-p2_c2',inv1:demoTeachers[4],inv2:demoTeachers[5] },
@@ -1771,7 +1783,7 @@ assert.ok(rankedHoursHtml.includes('اللغة العربية') && rankedHoursHt
   rankedHoursHtml.includes('oh-specialty'),
   'The hours report must show each teacher specialty from the live teacher directory');
 const singleSeatSignatureHtml = printApi.signatureHtml([printDate2]);
-assert.ok(singleSeatSignatureHtml.includes('<div class="split-row">—</div>'),
+assert.ok(singleSeatSignatureHtml.includes('aria-label="المراقب الثاني: —">—</div>'),
   'A single-monitor committee must print a dash instead of implying that a second monitor is missing');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
 const dailySignatureChecks = {
@@ -1784,7 +1796,9 @@ const dailySignatureChecks = {
   school: daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري'),
   gradeRange: daySignatureHtml.includes('(9-12)'),
   country: daySignatureHtml.includes('سلطنة عُمان'),
-  classCode: daySignatureHtml.includes('11/1'),
+  classCode: daySignatureHtml.includes('class="sig-grade-pair"') &&
+    daySignatureHtml.includes('class="sig-grade-number" dir="ltr">11</span>') &&
+    daySignatureHtml.includes('class="sig-class-number" dir="ltr">1</span>'),
   noPlainCountry: !daySignatureHtml.includes('سلطنة عمان'),
   noOldMinistry: !daySignatureHtml.includes('وزارة التربية والتعليم'),
   noOldDuty: !daySignatureHtml.includes('التكليف البديل'),
