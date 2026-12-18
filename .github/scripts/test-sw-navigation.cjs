@@ -116,11 +116,11 @@ async function navigate(path) {
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
   const dashboardUrl = scope + './exam-command-dashboard.js?v=20261216-committee-overrides-1';
   const resultsViewUrl = scope + './exam-command-results-view.js?v=20261216-committee-overrides-1';
-  const managementViewUrl = scope + './exam-command-management-view.js?v=20261218-workspace-guards-1';
+  const managementViewUrl = scope + './exam-command-management-view.js?v=20261218-workspace-guards-4';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-  const cloudUrl = scope + './exam-command-cloud.js?v=20261218-dual-workspace-2';
+  const cloudUrl = scope + './exam-command-cloud.js?v=20261218-permission-workspace-4';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261218-workspace-distribution-2';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261218-workspace-distribution-3';
   const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');

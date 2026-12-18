@@ -8,7 +8,7 @@
   const byId = id => document.getElementById(id);
   const root = () => byId(rootId);
   const canManage = () => examCloudAccess?.canManage === true &&
-    !EXAM_COMMITTEES_VIEWER_MODE &&
+    !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict &&
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
   const hasEditableExamWorkspace = () =>
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
@@ -1609,7 +1609,7 @@
   }
   function openManager() {
     if (!root()) return;
-    if (canManage() && !requireExamManageAccess()) return;
+    if (examCloudAccess?.canManage === true && !requireExamManagePermission()) return;
     // Opening the page is a read-only projection; no allocation or save occurs.
     // Render all controls against the active workspace mode before enabling
     // any action, especially the manager's automatic-allocation button.
@@ -2119,7 +2119,9 @@
     // explicitly with the manager's own "احتساب توزيع مقترح" button.
     // Opening the manager never runs allocation or changes the official snapshot.
     async function handleDistributionTrigger() {
-      if (!requireExamManageAccess()) return;
+      // Starting a new draft is the action that creates the workspace, so do not
+      // require an existing workspace before reaching begin('new').
+      if (!requireExamManagePermission()) return;
       if (examCloudAccess?.isGeneralAdmin !== true) {
         showToast('إعادة التوزيع الآلي متاحة لمدير النظام العام فقط.', 'warning');
         return;

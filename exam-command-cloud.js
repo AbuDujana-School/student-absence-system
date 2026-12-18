@@ -140,6 +140,15 @@ function setExamCloudStatus(label, tone = 'neutral') {
   el.textContent = label;
   el.dataset.tone = Object.prototype.hasOwnProperty.call(styles, tone) ? tone : 'neutral';
   el.style.cssText = `min-width:120px;text-align:center;border:1px solid;padding:.5rem .75rem;border-radius:.75rem;font-size:10px;font-weight:900;${styles[tone] || styles.neutral}`;
+  // A revision conflict immediately locks visible editors while keeping their
+  // read-only projections available for diagnosis and recovery.
+  try {
+    if (examCloudConflict && typeof window !== 'undefined') {
+      window.refreshExamControlWorkspaceLocks?.();
+    }
+  } catch (error) {
+    console.warn('Exam Control editor lock refresh failed.', error);
+  }
 }
 
 function requestExamControlSessionFromBroadcastChannel() {
@@ -266,11 +275,19 @@ async function getSchoolAppSessionToken() {
 // Shared authorization gate for every state-changing entry point.
 // The Edge Function remains the final authority; this also blocks local mutation
 // through alternate event paths, keyboard dispatch, or direct function calls.
-function requireExamManageAccess() {
+// Permission gate for opening administrative sections and read-only projections.
+// It deliberately does not require a draft: the official snapshot remains browsable.
+function requireExamManagePermission() {
   if (examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE) {
     showToast('حسابك مخصص للاطلاع والطباعة فقط.', 'warning');
     return false;
   }
+  return true;
+}
+
+// Mutation gate: callers must have administrative permission AND an active isolated workspace.
+function requireExamManageAccess() {
+  if (!requireExamManagePermission()) return false;
   if (examCloudConflict) {
     showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل متابعة التعديلات.', 'warning');
     return false;
