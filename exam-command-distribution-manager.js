@@ -7,7 +7,9 @@
   const pendingReleaseDateEdits = new Map();
   const byId = id => document.getElementById(id);
   const root = () => byId(rootId);
-  const canManage = () => examCloudAccess?.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE;
+  const canManage = () => examCloudAccess?.canManage === true &&
+    !EXAM_COMMITTEES_VIEWER_MODE &&
+    ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
   const esc = value => SecurityUtils.escapeHtml(String(value ?? ''));
   const dayKey = value => String(value || '').slice(0, 10).replace(/-/g, '/');
   const nextDateInput = value => {

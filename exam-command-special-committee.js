@@ -48,7 +48,8 @@
   };
   const teacherById = id => directory().find(teacher => String(teacher.id) === String(id || '')) || null;
   const canManage = () => examCloudAccess?.canManage === true &&
-    examCloudAccess?.isGeneralAdmin === true && EXAM_COMMITTEES_VIEWER_MODE !== true;
+    examCloudAccess?.isGeneralAdmin === true && EXAM_COMMITTEES_VIEWER_MODE !== true &&
+    ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
 
   function buildEvents(stageIds) {
     const selected = new Set((Array.isArray(stageIds) ? stageIds : []).filter(id => STAGE_ORDER.includes(id)));
