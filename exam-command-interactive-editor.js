@@ -398,14 +398,18 @@
     try{
       rowsCache=getRows(mode);const stats=statsFor(rowsCache);
       const editable=mode==='proposal'||mode==='edit';
+      const approvalButton=byId(mode==='proposal'?'edm-proposal-approve':'exam-workspace-approve-edit');
+      const approvalDisabled=!approvalButton||approvalButton.disabled||approvalButton.classList.contains('hidden');
+      const discardButton=byId('edm-proposal-discard');
+      const discardDisabled=!discardButton||discardButton.disabled;
       const label=mode==='proposal'?'مسودة مقترح — لم تتغير التكليفات الرسمية':
         mode==='edit'?'تعديل التوزيع المعتمد — مسودة حتى الاعتماد':'التوزيع الرسمي المعتمد — عرض فقط حتى بدء التعديل';
       const s=summary(rowsCache);
       panel.innerHTML='<div class="head"><div><h2>محرر التوزيع التفاعلي</h2><p class="hint">جميع اللجان حسب التاريخ والصف، مع ساعات المعلمين والتصحيح ومراقبة الدور والتكليفات المدفوعة.</p></div><span class="status">'+esc(label)+'</span></div>'+
         renderKpis(rowsCache)+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
         '<button type="button" class="btn" data-editor-undo'+(!history.length?' disabled':'')+'>تراجع عن آخر حركة</button>'+
-        (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal>إلغاء المعاينة</button>':'')+
-        (editable?'<button type="button" class="btn primary" data-editor-approve>'+(mode==='proposal'?'اعتماد المقترح وحفظه':'اعتماد التعديلات وحفظها')+'</button>':
+        (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal'+(discardDisabled?' disabled':'')+'>إلغاء المعاينة</button>':'')+
+        (editable?'<button type="button" class="btn primary" data-editor-approve'+(approvalDisabled?' disabled':'')+'>'+(mode==='proposal'?'اعتماد المقترح وحفظه':'اعتماد التعديلات وحفظها')+'</button>':
           '<button type="button" class="btn primary" data-editor-start-edit>تعديل التوزيع المعتمد</button>')+
         '</div></div><div class="notice">'+
         (mode==='proposal'?'كل حركة تعدّل المقترح فقط؛ لا تتغير السجلات الرسمية قبل الاعتماد.':
