@@ -14,7 +14,7 @@ type ExamPayloadFixture = {
     committeeNumbers: number[];
   }>;
   teachers: { omani: unknown[]; expat: unknown[] };
-  assignments: null;
+  assignments: Array<Record<string, unknown>> | null;
 };
 
 function basePayload(): ExamPayloadFixture {
@@ -720,7 +720,10 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
 
 
   const secondDraft = structuredClone(draft);
-  secondDraft.assignments![0].inv1Id = "teacher-2";
+  if (!secondDraft.assignments || secondDraft.assignments.length === 0) {
+    throw new Error("The delegated workspace fixture must contain an editable assignment.");
+  }
+  secondDraft.assignments[0].inv1Id = "teacher-2";
   const secondSave: EnvelopeFixture = {
     schemaVersion: 8, officialSnapshot: structuredClone(current),
     workspace: { ...structuredClone(savedWorkspace), updatedAt: "2026-12-18T04:02:00.000Z", payload: secondDraft },
