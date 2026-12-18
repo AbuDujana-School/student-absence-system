@@ -81,13 +81,21 @@ async function verifyDiscardCloudFailureRestores(mode) {
   let flushCount = 0;
   const failingFlushNumber = mode ? 2 : 1;
   const context = {
-    window: { confirm: () => true },
+    window: { confirm: () => true, ExamInteractiveAssignmentEditor: { resetState: () => {} } },
     examDistributionWorkspace: {
       officialSnapshot: clone(official),
       workspace: clone(originalWorkspace),
+      officialEditWorkspace: null,
       activeMode: mode,
       officialReadDepth: 0
     },
+    getExamWorkspaceForMode: () => context.examDistributionWorkspace.workspace,
+    setExamWorkspaceForMode: (_mode, workspace) => {
+      context.examDistributionWorkspace.workspace = clone(workspace);
+    },
+    lastDurableExamSnapshot: null,
+    examCloudLastError: null,
+    setExamCloudStatus: () => {},
     examCloudRevision: 12,
     examCloudSaveTimer: null,
     examCloudPendingPayload: null,
@@ -166,9 +174,17 @@ async function verifyDiscardFailureRestores(mode) {
   const state = { pendingDistributionProposal: { id: 'draft-proposal-must-survive' } };
   const toasts = [], cloudQueue = [];
   const context = {
-    window: { confirm: () => true },
+    window: { confirm: () => true, ExamInteractiveAssignmentEditor: { resetState: () => {} } },
     examDistributionWorkspace: { officialSnapshot: clone(official),
-      workspace: clone(originalWorkspace), activeMode: mode, officialReadDepth: 0 },
+      workspace: clone(originalWorkspace), officialEditWorkspace: null,
+      activeMode: mode, officialReadDepth: 0 },
+    getExamWorkspaceForMode: () => context.examDistributionWorkspace.workspace,
+    setExamWorkspaceForMode: (_mode, workspace) => {
+      context.examDistributionWorkspace.workspace = clone(workspace);
+    },
+    lastDurableExamSnapshot: null,
+    examCloudLastError: null,
+    setExamCloudStatus: () => {},
     examCloudRevision: 12, examCloudSaveTimer: null, state,
     StorageManager: {
       save: () => true,
