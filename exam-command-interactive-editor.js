@@ -516,6 +516,7 @@
     const newErrors=[...violationSet(rows)].filter(value=>!beforeErrors.has(value));
     if(newErrors.length){
       state.lockedCommittees=JSON.parse(JSON.stringify(before.locks||{}));
+      temporaryHoldIds=new Set(before.holds||[]);
       notify('رُفض النقل لأنه ينشئ تعارضاً: '+newErrors[0],'error');
       return false;
     }
