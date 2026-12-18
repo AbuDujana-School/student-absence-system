@@ -845,7 +845,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       }
     },
     teachers: {
-      omani: [teacher("official-print-1", "معلم اختبار أول", "عماني"), teacher("official-print-2", "معلم اختبار ثانٍ", "عماني"), teacher("official-print-5", "معلم مراقبة إضافي", "عماني"), teacher("official-print-6", "معلم مراقب دور فعلي", "عماني")],
+      omani: [{ ...teacher("official-print-1", "معلم اختبار أول", "عماني"), subject:"اللغة العربية", directoryGroup:"arabic" }, teacher("official-print-2", "معلم اختبار ثانٍ", "عماني"), teacher("official-print-5", "معلم مراقبة إضافي", "عماني"), teacher("official-print-6", "معلم مراقب دور فعلي", "عماني")],
       expat: [
         teacher("official-print-3", "معلم اختبار ثالث", "وافد"),
         teacher("official-print-4", "معلم اختبار رابع", "وافد"),
