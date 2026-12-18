@@ -10,7 +10,7 @@ const validation = fs.readFileSync('supabase/functions/exam-control/payload-vali
 assert.match(special, /<option value="__other__"[^>]*>آخر<\/option>/);
 assert.match(special, /data-special-external/);
 assert.match(special, /item\[slot \+ 'Id'\] = teacher \? String\(teacher\.id\) : ''/);
-assert.match(special, /item\[slot \+ 'ExternalName'\] = cleanExternalName/);
+assert.match(special, /if \(cleanExternalName\) item\[slot \+ 'ExternalName'\] = cleanExternalName/);
 assert.match(special, /if \(String\(saved\[slot \+ 'ExternalName'\] \|\| ''\)\.trim\(\)\) continue/);
 assert.match(special, /inv1Name: teacherById\(item\.inv1Id\).*inv1ExternalName/s);
 assert.match(special, /inv1Name: String\(record\.inv1Name/);
