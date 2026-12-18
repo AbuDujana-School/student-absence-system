@@ -9722,7 +9722,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v274'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v275'");
   expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v159'");
 });
 
@@ -12237,6 +12237,70 @@ test("shared monitoring groups synchronize the majority specialty while allowing
     "sohar-sports-1", "sohar-sports-2", "sohar-sports-3"
   ]);
   expect(result.exceptionWasNotForcedIntoSportsCore?.exceptionTeacherIds).toContain("sohar-islamic-exception");
+});
+
+test("strict Sohar cohort failure reports pinned assignments and real seat capacity", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  const result = await page.evaluate(() => {
+    const makeTeacher = (id, subject, directoryGroup) => ({
+      id, name:id, nat:"عماني", subject, directoryGroup,
+      stageIds:["grade9"], excludedDates:[],
+      classificationNeedsReview:false, nationalityNeedsReview:false
+    });
+    const sports = [
+      makeTeacher("sohar-capacity-sports-1", "الرياضة المدرسية", "activities-sports"),
+      makeTeacher("sohar-capacity-sports-2", "الرياضة المدرسية", "activities-sports"),
+      makeTeacher("sohar-capacity-sports-3", "الرياضة المدرسية", "activities-sports")
+    ];
+    const exception = makeTeacher("sohar-capacity-islamic", "التربية الإسلامية", "islamic");
+    const roster = [...sports, exception];
+    const date = "2038/05/03";
+    const committees = [1, 2].map(number => ({
+      uid:"sohar-capacity-" + number,
+      stageId:"grade9", grade:"تاسع", committeeNum:number,
+      date, periodId:"1", startMin:480, endMin:600, hours:2,
+      subject:"اللغة العربية", subjKeys:["اللغة العربية"]
+    }));
+    const oldCounts = state.monitorCountByStageDate;
+    const oldLocks = state.lockedCommittees;
+    state.monitorCountByStageDate = { ["grade9|" + date]: 1 };
+    state.lockedCommittees = {
+      [committees[0].uid]: { inv1Id:sports[0].id },
+      [committees[1].uid]: { inv1Id:sports[1].id }
+    };
+    try {
+      const allocation = AllocationEngine.runStrategy(committees, roster, {}, "date_asc", [{
+        id:"sohar-capacity-group", name:"مجموعة صحار", enabled:true,
+        teacherIds:roster.map(teacher => teacher.id)
+      }]);
+      return {
+        ok:allocation.ok,
+        error:allocation.error || null,
+        violation:allocation.diagnostics?.sharedGroupAlignmentViolations?.[0] || null
+      };
+    } finally {
+      state.monitorCountByStageDate = oldCounts;
+      state.lockedCommittees = oldLocks;
+    }
+  });
+
+  expect(result.ok).toBe(false);
+  expect(result.error).toContain("مجموعة صحار");
+  expect(result.violation?.groupName).toBe("مجموعة صحار");
+  expect(result.violation?.coreTeacherIds).toEqual([
+    "sohar-capacity-sports-1",
+    "sohar-capacity-sports-2",
+    "sohar-capacity-sports-3"
+  ]);
+  expect(result.violation?.exceptionTeacherIds).toContain("sohar-capacity-islamic");
+  expect(result.violation?.teacherPatterns).toHaveLength(3);
+  expect(result.violation.teacherPatterns[0].pinnedAssignments).toHaveLength(1);
+  expect(result.violation.teacherPatterns[1].pinnedAssignments).toHaveLength(1);
+  expect(result.violation.teacherPatterns[2].assignments).toHaveLength(0);
+  expect(result.violation.capacityByDatePeriod).toHaveLength(1);
+  expect(result.violation.capacityByDatePeriod[0].requiredCoreMembers).toBe(3);
+  expect(result.violation.capacityByDatePeriod[0].totalSeats).toBe(2);
+  expect(result.violation.capacityByDatePeriod[0].freeSeats).toBe(0);
 });
 
 test("two-member shared specialty cohorts complete the same in-progress monitoring day with or without a flexible exception", async ({ page }) => {
