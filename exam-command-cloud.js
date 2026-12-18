@@ -266,7 +266,9 @@ async function getSchoolAppSessionToken() {
 // Shared authorization gate for every state-changing entry point.
 // The Edge Function remains the final authority; this also blocks local mutation
 // through alternate event paths, keyboard dispatch, or direct function calls.
-function requireExamManageAccess() {
+// Permission gate for opening administrative sections and read-only projections.
+// It deliberately does not require a draft: the official snapshot remains browsable.
+function requireExamManagePermission() {
   if (examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE) {
     showToast('حسابك مخصص للاطلاع والطباعة فقط.', 'warning');
     return false;
@@ -275,6 +277,12 @@ function requireExamManageAccess() {
     showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل متابعة التعديلات.', 'warning');
     return false;
   }
+  return true;
+}
+
+// Mutation gate: callers must have administrative permission AND an active isolated workspace.
+function requireExamManageAccess() {
+  if (!requireExamManagePermission()) return false;
   if (window.ExamDistributionWorkspace?.activeMode !== 'new' &&
       window.ExamDistributionWorkspace?.activeMode !== 'edit') {
     showToast('ابدأ وضع «توزيع جديد» أو «تعديل التوزيع المعتمد» قبل إجراء أي تعديل. النسخة الرسمية للعرض والطباعة فقط.', 'warning');
