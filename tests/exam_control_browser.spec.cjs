@@ -11016,9 +11016,23 @@ test("StorageManager globally restores the last durable cloud snapshot when a le
 });
 
 
-test("current school snapshot (65 anonymized teachers, current release decisions and timetable) runs a full isolated approval simulation", async ({ page }) => {
+test("current school snapshot (64 anonymized monitors, current release decisions and timetable) runs a full isolated approval simulation", async ({ page }) => {
   test.setTimeout(240000);
   const payload = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/current_exam_distribution_20261214.json"), "utf8"));
+  // The source fixture is a 65-record anonymized directory snapshot. This
+  // capacity scenario is deliberately calibrated to the school's confirmed
+  // 64-person monitoring pool by omitting one test-only anonymous record.
+  // The fixture file, application directory rules and persisted school data
+  // remain unchanged.
+  const snapshotTeacherCount = (payload.teachers?.omani || []).length +
+    (payload.teachers?.expat || []).length;
+  expect(snapshotTeacherCount).toBe(65);
+  const omittedTeacherId = "snapshot_ex_28";
+  const omittedTeacher = (payload.teachers?.expat || []).find(item => item.id === omittedTeacherId);
+  expect(omittedTeacher, "The anonymized test-only row to omit must exist").toBeTruthy();
+  payload.teachers.expat = payload.teachers.expat.filter(item => item.id !== omittedTeacherId);
+  const monitorCount = payload.teachers.omani.length + payload.teachers.expat.length;
+  expect(monitorCount).toBe(64);
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 20000 });
 
