@@ -13766,6 +13766,23 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   await expect(editor.locator(".edm-ie-pool h3").filter({ hasText: "صندوق الحفظ المؤقت" })).toBeVisible();
   await expect(editor.locator('[data-editor-unhold="interactive-paid-teacher-2"]')).toBeVisible();
 
+  // An attempted pause must neither save nor discard the working move, and
+  // must keep undo available until the manager explicitly saves or reverts it.
+  await page.locator("#exam-workspace-pause").click();
+  await expect(editor.locator("[data-editor-undo]")).toBeEnabled();
+  const stillUnsaved = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return {
+      liveId: state.assignments.find(item => item.uid === "interactive-paid-exam_c22")?.inv1?.id || "",
+      durableId: envelope.workspace?.payload?.assignments
+        ?.find(item => item.uid === "interactive-paid-exam_c22")?.inv1Id || ""
+    };
+  });
+  expect(stillUnsaved).toEqual({
+    liveId: "interactive-paid-teacher-3",
+    durableId: "interactive-paid-teacher-2"
+  });
+
   // Moving seats must not change the durable workspace payload. Only the
   // explicit Save Draft action may persist the working assignment and hold pool.
   const beforeExplicitSave = await page.evaluate(() => {
