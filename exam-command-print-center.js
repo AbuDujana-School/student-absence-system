@@ -388,7 +388,12 @@
     if (!exam) return subject;
     var setting = getStageClassSetting(exam,record.committeeNum,true);
     // The saved per-section setting is authoritative when a shared exam has distinct tracks.
+    if (setting && setting.status === 'none') return '';
     if (setting && setting.status === 'single' && val(setting.subject)) return val(setting.subject);
+    if (setting && setting.status === 'groups' && Array.isArray(setting.groups)) {
+      var firstGroup = setting.groups.find(function(group){return val(group && group.subject);});
+      if (firstGroup) return val(firstGroup.subject);
+    }
     return subject;
   }
 
@@ -398,6 +403,7 @@
       .find(function (item) { return val(item.id) === val(record.examId || record.id); });
     if (!exam) return [preciseSubject(record)].filter(Boolean);
     var setting = getStageClassSetting(exam, record.committeeNum, true);
+    if (setting && setting.status === 'none') return [];
     if (setting && setting.status === 'single' && val(setting.subject)) return [val(setting.subject)];
     if (setting && Array.isArray(setting.groups)) {
       var subjects = [...new Set(setting.groups.map(function (group) { return val(group && group.subject); }).filter(Boolean))];
@@ -415,16 +421,21 @@
     var records = activeRecords(dateFilter).filter(function (x) { return ['grade9','grade10','grade11'].includes(x.stageId); });
     var groups = new Map();
     records.forEach(function (x) {
-      var subject = preciseSubject(x);
-      var key = [x.date,x.stageId,val(x.examId || x.id),subject,x.start,x.end,x.periodId,x.room].join('|');
-      if (!subject) key += '|' + x.uid;
-      if (!groups.has(key)) groups.set(key, {
-        date:x.date, day:dayName(x.date,x.day), stageId:x.stageId, grade:gradeName(x.stageId,x),
-        subject:subject, start:x.start, end:x.end, room:x.room, classes:[], committees:[]
+      // Grade 11 may split one committee into multiple subject groups. Emit one
+      // timetable row per saved subject so the printed table never falls back
+      // to an ambiguous shared exam label.
+      var subjects = preciseSubjects(x);
+      subjects.forEach(function(subject) {
+        if (!subject) return;
+        var key = [x.date,x.stageId,val(x.examId || x.id),subject,x.start,x.end,x.periodId,x.room].join('|');
+        if (!groups.has(key)) groups.set(key, {
+          date:x.date, day:dayName(x.date,x.day), stageId:x.stageId, grade:gradeName(x.stageId,x),
+          subject:subject, start:x.start, end:x.end, room:x.room, classes:[], committees:[]
+        });
+        var group = groups.get(key), code = printClassLabel(x), number = String(x.committeeNum);
+        if (code && !group.classes.includes(code)) group.classes.push(code);
+        if (number && !group.committees.includes(number)) group.committees.push(number);
       });
-      var group = groups.get(key), code = printClassLabel(x), number = String(x.committeeNum);
-      if (code && !group.classes.includes(code)) group.classes.push(code);
-      if (number && !group.committees.includes(number)) group.committees.push(number);
     });
     return Array.from(groups.values()).map(function (group) {
       group.classes.sort(function (a,b) { return a.localeCompare(b,'en',{numeric:true}); });
