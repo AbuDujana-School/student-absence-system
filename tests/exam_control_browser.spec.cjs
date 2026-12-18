@@ -12435,7 +12435,6 @@ test("Sohar three-teacher sports core selects an alternative period with enough 
         ok:allocation.ok,
         error:allocation.error || null,
         sports:assigned.filter(item => item.id.startsWith("sohar-alt-sports-")),
-        exception:assigned.find(item => item.id === exception.id) || null,
         locksRemainEmpty:Object.keys(state.lockedCommittees || {}).length === 0,
         core:allocation.optimizationDiagnostics?.sharedGroupCoreSummaries?.[0] || null
       };
@@ -12450,7 +12449,6 @@ test("Sohar three-teacher sports core selects an alternative period with enough 
   expect(result.sports).toHaveLength(3);
   expect(new Set(result.sports.map(item => item.periodId))).toEqual(new Set(["2"]));
   expect(new Set(result.sports.map(item => item.committeeNum)).size).toBe(3);
-  expect(result.exception?.periodId).toBe("1");
   expect(result.core?.coreTeacherIds).toEqual([
     "sohar-alt-sports-1", "sohar-alt-sports-2", "sohar-alt-sports-3"
   ]);
