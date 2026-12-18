@@ -693,7 +693,9 @@
       // signature sheet only. They are not a teacher-directory member and
       // must never inflate teacher workload, fairness or hours reports.
       var teacherId = val(assignment && assignment.teacherId);
-      if (!teacherId || assignment.manualOnly === true) return;
+      var externalFloorName = val(assignment && assignment.displayName);
+      if (!teacherId || externalFloorName || teacherId.indexOf('manual-floor:') === 0 ||
+          assignment.manualOnly === true) return;
       var person = maps.byId.get(teacherId);
       if (!person) return;
       var duty = ensureDuty(person,date);
