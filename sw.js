@@ -41,7 +41,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-distribution-manager.js?v=20261218-dual-workspace-1',
   './exam-command-interactive-editor.js?v=20261218-interactive-editor-1',
   './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2',
-  './exam-command-special-committee.js?v=20261218-special-session-overlap-2'
+  './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
 const RUNTIME_CACHE = 'abudujana-static-v159';
 function fetchWithTimeout(request, timeoutMs = 7000) {
