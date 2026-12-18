@@ -794,7 +794,7 @@
         }).join('');
         var subHeaders = datePage.map(function() {
           return '<th class="stage-subhead">9</th><th class="stage-subhead">10</th>'+
-            '<th class="stage-subhead">11</th><th class="stage-subhead reserve-subhead om-floor-head-label"><span class="om-vertical-label">احتياط</span></th>';
+            '<th class="stage-subhead">11</th><th class="stage-subhead reserve-subhead"><span class="om-vertical-label">احتياط</span></th>';
         }).join('');
         function gradeCell(duty,stage) {
           var items = duty && duty.assignmentsByStage
@@ -892,7 +892,7 @@
           '<span><b class="om-legend-period">2</b>الفترة الثانية</span>'+
           '<span><b class="om-legend-period">x</b>احتياط</span>'+
           '<span>الصفوف: 9 • 10 • 11</span></div>'+
-          '<table class="om-matrix-table">'+matrixColumns+'<thead><tr><th class="om-teacher-head" rowspan="2">اسم المعلم</th>'+dayHeaders+
+          '<table class="om-matrix-table">'+matrixColumns+'<thead class="om-floor-head-label"><tr><th class="om-teacher-head" rowspan="2">اسم المعلم</th>'+dayHeaders+
           '</tr><tr>'+subHeaders+'</tr></thead><tbody>'+rows+'</tbody></table>'+
           '<div class="om-sheet-footer"><span>سجل التكليفات الفعلية للصفوف 9–11 والاحتياط</span>'+
           '<span>تاريخ الطباعة: '+esc(printDateToday())+'</span><span>صفحة __PAGE__ من __TOTAL__</span></div></section>');
