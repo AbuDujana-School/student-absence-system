@@ -14091,7 +14091,7 @@ test("special committee controls allow only the general administrator to edit it
 });
 
 
-test("distribution workspace keeps the official snapshot unchanged through save, pause, resume and discard", async ({ page }) => {
+test("distribution workspace keeps the official snapshot unchanged through save, pause and resume without a discard action", async ({ page }) => {
   const specialCommittee = {
     enabled: true,
     monitorCount: 1,
@@ -14124,6 +14124,8 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#exam-distribution-workspace")).toBeVisible();
   await expect(page.locator("#exam-cloud-status")).toContainText("متصل", { timeout: 15000 });
+  await expect(page.locator("#exam-workspace-discard")).toHaveCount(0);
+  expect(await page.evaluate(() => typeof window.ExamDistributionWorkspace.discard)).toBe("undefined");
 
   const officialBefore = await page.evaluate(() => ({
     cloudSnapshot: StorageManager.serialize().officialSnapshot,
@@ -14181,24 +14183,29 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   await expect(page.locator("#exam-workspace-pause")).toBeVisible();
   expect(await page.evaluate(() => window.ExamDistributionWorkspace.activeMode)).toBe("new");
 
-  page.once("dialog", dialog => dialog.accept());
-  await page.locator("#exam-workspace-discard").click();
-  await expect(page.locator("#exam-workspace-new")).toBeVisible({ timeout: 15000 });
-  await page.waitForFunction(() => document.getElementById("exam-cloud-status")?.dataset.tone === "good", null, { timeout: 15000 });
-
-  const finalState = await page.evaluate(() => ({
-    activeMode: window.ExamDistributionWorkspace.activeMode,
-    hasDraft: window.ExamDistributionWorkspace.hasDraft,
-    official: StorageManager.serializeCore()
-  }));
+  await page.locator("#exam-workspace-pause").click();
+  await page.waitForFunction(() => window.ExamDistributionWorkspace.activeMode === null);
+  await expect(page.locator("#exam-workspace-resume")).toBeVisible({ timeout: 15000 });
+  const finalState = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return {
+      activeMode: window.ExamDistributionWorkspace.activeMode,
+      hasDraft: window.ExamDistributionWorkspace.hasDraft,
+      official: StorageManager.serializeCore(),
+      savedWorkspaceMode: envelope.workspace?.mode || null,
+      savedWorkspaceAssignments: envelope.workspace?.payload?.assignments || []
+    };
+  });
   expect(finalState.activeMode).toBe(null);
-  expect(finalState.hasDraft).toBe(false);
+  expect(finalState.hasDraft).toBe(true);
   expect(finalState.official).toEqual(officialBefore.liveSnapshot);
+  expect(finalState.savedWorkspaceMode).toBe("new");
+  expect(finalState.savedWorkspaceAssignments.length).toBeGreaterThan(0);
 
   const finalCloudSave = calls.filter(call => call.action === "save_state").at(-1);
   expect(finalCloudSave.payload.schemaVersion).toBe(8);
   expect(finalCloudSave.payload.officialSnapshot).toEqual(officialBefore.cloudSnapshot);
-  expect(finalCloudSave.payload.workspace).toBe(null);
+  expect(finalCloudSave.payload.workspace.mode).toBe("new");
 });
 
 

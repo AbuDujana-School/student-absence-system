@@ -2628,7 +2628,7 @@
         if (typeof renderAll === 'function') renderAll();
         return true;
       },
-      discard: discardExamDistributionWorkspace,
+      // Draft cancellation is intentionally not exposed in the administrator UI/API.
       approve: approveExamDistributionEdits,
       withOfficialRead: withOfficialExamRead
     };

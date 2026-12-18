@@ -1021,6 +1021,9 @@ assert.ok(distributionTrigger.includes('openManager();') &&
   html.includes('id="exam-workspace-resume-edit"') &&
   html.includes("switchExamDistributionWorkspace('edit')"),
   'The primary action opens the manager; new/edit/resume are explicit choices inside it');
+assert.ok(!html.includes('id="exam-workspace-discard"') &&
+  !html.includes('discard: discardExamDistributionWorkspace'),
+  'Draft cancellation must not be exposed as a visible control or public workspace API');
 assert.ok(html.includes('function requireExamScheduleWorkspace()') &&
   html.includes('if (!isExamScheduleWorkspaceEditable())') &&
   html.includes('schedule-workspace-notice'),
