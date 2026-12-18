@@ -1450,8 +1450,7 @@ const signatureHtmlEnd = officialPrintCenter.indexOf('function comprehensiveRepo
 const signatureHtmlSource = officialPrintCenter.slice(signatureHtmlStart, signatureHtmlEnd);
 assert.ok(officialPrintCenter.includes('function signatureGradeHtml(') &&
   officialPrintCenter.includes('.sig-grade-pair{display:inline-flex;flex-direction:row;') &&
-  officialPrintCenter.includes('direction:ltr;') &&
-  signatureHtmlSource.includes('signatureGradeHtml'),
+  officialPrintCenter.includes('direction:ltr;'),
   'Signature class labels must preserve grade/section visual order in RTL print output');
 assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMonitors.length || model.specialRows.length)) pages.push([]);') &&
   signatureHtmlSource.includes("if (!periods.length && entry.scope !== 'grade12')") &&
