@@ -9274,7 +9274,8 @@ test("clear-excuse and schedule-editor paths guard local state mutation", () => 
   const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
 
   expect(examPage).toMatch(/getElementById\('btn-clear-excuse'\)\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
-  expect(examPage).toMatch(/getElementById\('schedule-stage-list'\)\.addEventListener\('click',\s*event\s*=>\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
+  expect(examPage).toMatch(/getElementById\('schedule-stage-list'\)\.addEventListener\('click',\s*event\s*=>\s*\{\s*const updateButton = event\.target\.closest\('\[data-update-stage\]'\);\s*if\s*\(updateButton\)\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
+  expect(examPage).toMatch(/const button = event\.target\.closest\('\[data-schedule-stage\]'\);\s*if\s*\(!button \|\| !requireExamManagePermission\(\)\)\s*return/);
   expect(examPage).toMatch(/function captureScheduleEditorRows\(\)\s*\{\s*if\s*\(!requireExamScheduleWorkspace\(\)\)/);
 });
 
@@ -10198,8 +10199,8 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v287'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v161'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v288'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v162'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
