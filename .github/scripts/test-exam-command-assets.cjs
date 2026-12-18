@@ -124,7 +124,8 @@ assert.ok(specialCommittee.includes("function hasRegularDutyConflict") &&
   specialCommittee.includes("dutyIntervalsOverlap(event, record)") &&
   specialCommittee.includes("interval.startMin >= last.endMin") &&
   specialCommittee.includes("periodId: 'special-session'") &&
-  specialCommittee.includes("if (hasFloorDutyConflict(String(teacher.id), event))") &&
+  specialCommittee.includes("const teacherId = String(teacher.id || '')") &&
+  specialCommittee.includes("if (hasFloorDutyConflict(teacherId, event))") &&
   specialCommittee.includes("actualMinutes / 60") &&
   officialPrintCenter.includes("var lastRelevant = scheduled.filter") &&
   officialPrintCenter.includes("getExamPeriodId(lastRelevant)") &&
