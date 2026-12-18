@@ -2168,10 +2168,19 @@
         showToast('إدارة توزيع المراقبة متاحة لمدير النظام العام فقط.', 'warning');
         return;
       }
-      // This entry point only opens the manager. Allocation is always explicit.
-      // The official roster and every saved draft remain untouched until the
-      // administrator selects a mode and presses the manager's allocation action.
       openManager();
+      const workspace = window.ExamDistributionWorkspace;
+      if (!workspace || workspace.activeMode || workspace.hasDraft ||
+          workspace.hasOfficialEditDraft) return;
+
+      const hasOfficialAssignments = Array.isArray(state.assignments) &&
+        state.assignments.some(item => item?.inv1?.id || item?.inv2?.id || item?.inv1Id || item?.inv2Id);
+      // A first-time/dirty allocation opens an isolated local draft only.
+      // The administrator must still explicitly run the proposal calculation
+      // in the manager; this entry point never allocates or changes official data.
+      if (!hasOfficialAssignments || state.distributionDirty === true) {
+        await workspace.begin('new');
+      }
     }
     document.addEventListener('click', event => {
       const trigger = event.target.closest('#btn-run-algo, #btn-run-algo-empty, #btn-dirty-rerun, #btn-smart-rebalance');

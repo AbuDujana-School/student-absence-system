@@ -14384,7 +14384,7 @@ test("primary distribution action opens the manager and only explicit allocation
     proposal: !!state.pendingDistributionProposal,
     assignments: (state.assignments || []).map(item => [item.uid, item.inv1?.id || "", item.inv2?.id || ""])
   }));
-  expect(initialEntry.mode).toBeNull();
+  expect(initialEntry.mode).toBe("new");
   expect(initialEntry.proposal).toBe(false);
   expect(initialEntry.assignments).toEqual([]);
   await expect(page.locator("#edm-auto-run")).toBeEnabled();

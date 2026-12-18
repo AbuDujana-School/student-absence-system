@@ -1013,7 +1013,7 @@ const distributionTriggerStart = distributionManager.indexOf('async function han
 const distributionTriggerEnd = distributionManager.indexOf("document.addEventListener('click'", distributionTriggerStart);
 const distributionTrigger = distributionManager.slice(distributionTriggerStart, distributionTriggerEnd);
 assert.ok(distributionTrigger.includes('openManager();') &&
-  !distributionTrigger.includes("workspace.begin('new')") &&
+  distributionTrigger.includes("await workspace.begin('new')") &&
   !distributionTrigger.includes('runAutoAllocation(') &&
   html.includes('id="exam-workspace-new" class="edm-workspace-action edm-action-primary hidden"') &&
   html.includes('id="exam-workspace-edit"') &&
