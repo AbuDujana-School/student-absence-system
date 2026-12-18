@@ -321,12 +321,16 @@
   }
   function renderKpis(rows) {
     const s=summary(rows),m=s.metrics;
+    const dayEquityValue=s.measured>=2?m.daysPct+'%':'—';
+    const dayEquityNote=s.measured>=2
+      ? 'قورِن '+s.measured+' · استُبعد '+s.excludedOne+' (يوم واحد)'
+      : 'لا توجد مقارنة كافية · استُبعد '+s.excludedOne+' (يوم واحد)';
     return '<div class="edm-ie-kpis"><div><small>إجمالي اللجان</small><strong>'+s.total+'</strong></div>'+
       '<div><small>المقاعد الشاغرة</small><strong class="'+(s.vacancies?'warn':'')+'">'+s.vacancies+'</strong></div>'+
       '<div><small>المراقبون الفعليون 9–11</small><strong>'+s.activeTeachers+'</strong></div>'+
       '<div><small>التكليفات المدفوعة 12</small><strong>'+s.paidCount+'</strong></div>'+
       '<div><small>عدالة الساعات 9–11</small><strong>'+m.hoursPct+'%</strong><small>فارق الساعات '+fmtHours(s.spreadHours)+' س</small></div>'+
-      '<div><small>عدالة الأيام 9–11</small><strong>'+m.daysPct+'%</strong><small>قورِن '+s.measured+' · استُبعد '+s.excludedOne+' (يوم واحد)</small></div>'+
+      '<div><small>عدالة الأيام 9–11</small><strong>'+dayEquityValue+'</strong><small>'+dayEquityNote+'</small></div>'+
       '<div><small>عدالة الفترات 9–11</small><strong>'+m.afternoonPct+'%</strong></div>'+
       '<div><small>السلامة</small><strong class="'+(m.safetyPct===100?'':'warn')+'">'+m.safetyPct+'%</strong></div></div>';
   }
