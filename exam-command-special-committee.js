@@ -308,11 +308,13 @@
   }
 
   function hasFloorDutyConflict(teacherId, event) {
-    // Floor monitoring reserves the whole date. The name must be removed
-    // from the floor roster before a special-committee assignment can be made.
-    return (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
-      .some(item => dutyDate(item) === event.date &&
-        String(item?.teacherId || item?.invigilatorId || '') === teacherId);
+    // Use the shared validator so an active floor duty reserves the whole date,
+    // while an orphaned numeric period no longer present in the timetable stays
+    // visible for administrator review without blocking a valid assignment.
+    const teacher = teacherById(teacherId);
+    return !!teacher && ConstraintValidator.isFloorMonitorConflict(
+      teacher, event, getActiveCommittees()
+    );
   }
 
   function hasSpecialDutyConflict(teacherId, event, records) {
