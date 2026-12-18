@@ -861,7 +861,7 @@
           return '<tr><td class="om-teacher">'+esc(person.name)+'</td>'+cells+'</tr>';
         }).join('');
         var floorRegister = floorRows
-          ? '<h2 class="om-supplement-title">سجل مراقبي الدور</h2><table class="om-matrix-table om-supplement-table"><thead><tr><th class="om-teacher-head">اسم مراقب الدور</th>'+
+          ? '<table class="om-matrix-table om-supplement-table"><thead><tr><th class="om-teacher-head">اسم مراقب الدور</th>'+
             datePage.map(function(date){var first=model.records.find(function(record){return record.date===date;});return '<th class="day-head">'+esc(dayName(date,first&&first.day))+'<br><bdi dir="ltr">'+esc(displayDate(date))+'</bdi></th>';}).join('')+
             '</tr></thead><tbody>'+floorRows+'</tbody></table>' : '';
         var grade12Rows = teacherPage.filter(function(person) {
@@ -878,7 +878,7 @@
           return '<tr><td class="om-teacher">'+esc(person.name)+'</td>'+cells+'</tr>';
         }).join('');
         var grade12Register = grade12Rows
-          ? '<h2 class="om-supplement-title">تكليفات الصف الثاني عشر — سجل مستقل</h2><table class="om-matrix-table om-supplement-table"><thead><tr><th class="om-teacher-head">اسم المعلم</th>'+
+          ? '<table class="om-matrix-table om-supplement-table"><thead><tr><th class="om-teacher-head">اسم المعلم</th>'+
             datePage.map(function(date){var first=model.records.find(function(record){return record.date===date;});return '<th class="day-head">'+esc(dayName(date,first&&first.day))+'<br><bdi dir="ltr">'+esc(displayDate(date))+'</bdi></th>';}).join('')+
             '</tr></thead><tbody>'+grade12Rows+'</tbody></table>' : '';
         output.push('<section class="om-page"><div class="om-sheet-header">'+
@@ -894,12 +894,26 @@
           '<span><b class="om-legend-period">x</b>احتياط</span>'+
           '<span>الصفوف: 9 • 10 • 11</span></div>'+
           '<table class="om-matrix-table">'+matrixColumns+'<thead><tr><th class="om-teacher-head" rowspan="2">اسم المعلم</th>'+dayHeaders+
-          '</tr><tr>'+subHeaders+'</tr></thead><tbody>'+rows+'</tbody></table>'+grade12Register+floorRegister+
-          '<div class="om-sheet-footer"><span>سجل التكليفات الفعلية للمراقبين ومراقبي الدور</span>'+
-          '<span>تاريخ الطباعة: '+esc(printDateToday())+'</span><span>صفحة '+pageNumber+' من '+pageTotal+'</span></div></section>');
+          '</tr><tr>'+subHeaders+'</tr></thead><tbody>'+rows+'</tbody></table>'+
+          '<div class="om-sheet-footer"><span>سجل التكليفات الفعلية للصفوف 9–11 والاحتياط</span>'+
+          '<span>تاريخ الطباعة: '+esc(printDateToday())+'</span><span>صفحة __PAGE__ من __TOTAL__</span></div></section>');
+        function supplementHeader(title) {
+          return '<div class="om-sheet-header"><div class="om-sheet-right">وزارة التعليم<br>مدرسة أبو دجانة الأنصاري للبنين <bdi dir="ltr">(9-12)</bdi></div>'+
+            '<div class="om-sheet-center"><h1>'+title+'</h1><div class="om-sheet-meta">الفترة: '+esc(periodRange)+'</div></div>'+
+            '<div class="om-sheet-left">الفصل الدراسي: '+esc(semesterLabel)+'<br>العام الدراسي: '+esc(academicYear)+'</div></div>';
+        }
+        function supplementFooter(title) {
+          return '<div class="om-sheet-footer"><span>'+title+'</span><span>تاريخ الطباعة: '+esc(printDateToday())+'</span><span>صفحة __PAGE__ من __TOTAL__</span></div>';
+        }
+        if (grade12Register) output.push('<section class="om-page">'+supplementHeader('تكليفات الصف الثاني عشر — سجل مستقل')+
+          grade12Register+supplementFooter('كشف مستقل للصف الثاني عشر')+'</section>');
+        if (floorRegister) output.push('<section class="om-page">'+supplementHeader('سجل مراقبي الدور')+
+          floorRegister+supplementFooter('تكليفات مراقبي الدور')+'</section>');
       });
     });
-    return output.join('');
+    return output.map(function(page,index) {
+      return page.replace(/__PAGE__/g,String(index+1)).replace(/__TOTAL__/g,String(output.length));
+    }).join('');
   }
 
     function signatureModel(date, scope, periodId) {
