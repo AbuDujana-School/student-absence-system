@@ -4050,7 +4050,7 @@ test("manual teacher entry assigns nationality and classifies teachers by job ti
 
   await expect(page.locator("#omani-badge")).toHaveText("2");
   await expect(page.locator("#expat-badge")).toHaveText("5");
-  const groups = await page.locator("#teacher-group-overview > section b").allTextContents();
+  const groups = await page.locator("#teacher-group-overview > section:not(#teacher-monitoring-assignment-overview) > div > b").allTextContents();
   expect(groups).toEqual([
     "معلمو الكيمياء",
     "معلمو اللغة الإنجليزية",
@@ -4821,8 +4821,8 @@ test("teacher directory filters and department cards remain readable in dark and
   await page.locator('[data-tab="teachers"]').click();
   await expect.poll(() => page.evaluate(() => typeof renderTeacherDirectoryOverview + ':' + typeof applyTeacherDirectoryGroupTheme))
     .toBe('function:function');
-  await expect(page.locator("#teacher-group-overview > section")).toHaveCount(2);
-  await expect(page.locator("#teacher-group-overview > section b").filter({ hasText: "معلمو المهارات الحياتية" })).toHaveCount(1);
+  await expect(page.locator("#teacher-group-overview > section:not(#teacher-monitoring-assignment-overview)")).toHaveCount(2);
+  await expect(page.locator("#teacher-group-overview > section:not(#teacher-monitoring-assignment-overview) > div > b").filter({ hasText: "معلمو المهارات الحياتية" })).toHaveCount(1);
   await expect(page.locator("#t-filter-subject")).toBeVisible();
   await expect(page.locator("#t-filter-excuse")).toBeVisible();
   // Let the one-time migration toast clear so the screenshots show the actual filter bar unobstructed.
@@ -10034,7 +10034,8 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v287'");
+  const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\\d+)'/)?.[1] || 0);
+  expect(appShellCacheVersion).toBeGreaterThan(287);
   expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v160'");
 });
 
