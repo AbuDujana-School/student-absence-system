@@ -235,12 +235,12 @@
     // final exam period relevant to the selected grades. Do not place a morning
     // session in period 1 merely because that session overlaps a period-1 exam;
     // the daily signature sheet is consolidated at the day's last period.
-    var selectedStages = new Set(records.reduce(function (all, special) {
+    var selectedStages = records.reduce(function (all, special) {
       (Array.isArray(special.stageIds) ? special.stageIds : []).forEach(function (stageId) {
         if (scope === 'grade12' ? stageId === 'grade12' : coreStages.includes(stageId)) all.add(stageId);
       });
       return all;
-    }, []));
+    }, new Set());
     var lastRelevant = scheduled.filter(function (record) {
       return selectedStages.has(record.stageId) &&
         timeMinutes(record.start) !== null && timeMinutes(record.end) !== null;
