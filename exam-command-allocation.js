@@ -198,7 +198,7 @@ const AllocationEngine = {
       });
       return cost;
     };
-    const activeDateIndex = new Map(activeDates.map((date, index) => [date, index]));
+
     const coreStageIds = new Set(['grade9', 'grade10', 'grade11']);
     const specialCoreRecords = (typeof window !== 'undefined'
       ? (window.ExamSpecialCommittee?.getPrintRecords?.() || []) : [])
@@ -216,6 +216,12 @@ const AllocationEngine = {
           specialCommittee: true
         };
       });
+    // Include special-committee dates in the fairness span as well as ordinary exam days.
+    const fairnessDates = [...new Set([
+      ...activeDates,
+      ...specialCoreRecords.map(record => String(record.date || '')).filter(Boolean)
+    ])].sort();
+    const activeDateIndex = new Map(fairnessDates.map((date, index) => [date, index]));
     const specialSlotsByTeacher = new Map();
     specialCoreRecords.forEach(record => {
       [record.inv1, record.inv2].filter(Boolean).forEach(person => {
@@ -239,8 +245,19 @@ const AllocationEngine = {
     const totalWorkHours = baseCommittees.reduce((sum, c) =>
       sum + (Number(c.hours) || 0) * getRequiredMonitorCount(c), 0) + specialMonitorHours;
     const averageWorkHours = allTeachers.length ? totalWorkHours / allTeachers.length : 0;
-    const hasSameDay = (tm, c) => tm.daysSet.has(c.date);
-    const hasOverlap = (tm, c) => tm.slots.some(s => s.date === c.date && Math.max(s.startMin, c.startMin) < Math.min(s.endMin, c.endMin));
+    // A special-committee duty may share a calendar day with an ordinary
+    // committee when the sessions do not overlap. The ordinary one-duty-per-day
+    // rule still applies to the ordinary allocation slots themselves.
+    const hasSameDay = (tm, c) =>
+      (tm?.slots || []).some(slot => String(slot.date || '') === String(c.date || ''));
+    const hasOverlap = (tm, c) =>
+      [...(tm?.slots || []), ...(tm?.specialSlots || [])].some(slot =>
+        String(slot.date || '') === String(c.date || '') &&
+        Number.isFinite(Number(slot.startMin)) && Number.isFinite(Number(slot.endMin)) &&
+        Number.isFinite(Number(c.startMin)) && Number.isFinite(Number(c.endMin)) &&
+        Math.max(Number(slot.startMin), Number(c.startMin)) <
+          Math.min(Number(slot.endMin), Number(c.endMin))
+      );
 
     function assignSlot(t, c, role) {
       if (role === 1) c.inv1 = { ...t };
@@ -380,6 +397,7 @@ const AllocationEngine = {
       teacher.id !== excludeId &&
       isBaseEligibleForCommittee(teacher, c) &&
       !hasSameDay(teacherMap[teacher.id], c) &&
+      !hasOverlap(teacherMap[teacher.id], c) &&
       sharedGroupAllowsAssignment(String(teacher.id), c);
 
     // A majority-specialty cohort may open a new day/period only when every
@@ -611,10 +629,14 @@ const AllocationEngine = {
 
     const recomputeOne = id => {
       const t = teacherMap[id];
-      t.hours = t.slots.reduce((s, x) => s + x.hours, 0);
-      t.daysSet = new Set(t.slots.map(x => x.date));
-      t.maxDayIdx = t.slots.reduce((m, x) => Math.max(m, activeDates.indexOf(x.date)), -1);
-      t.afternoonCount = t.slots.filter(x => isAfternoon(x)).length;
+      // Rebuild from both ledgers: otherwise a fairness swap silently erases
+      // the already-approved special-committee hours from the core workload.
+      const dutySlots = [...t.slots, ...(t.specialSlots || [])];
+      t.hours = dutySlots.reduce((sum, slot) => sum + (Number(slot.hours) || 0), 0);
+      t.daysSet = new Set(dutySlots.map(slot => String(slot.date || '')).filter(Boolean));
+      t.maxDayIdx = dutySlots.reduce((max, slot) =>
+        Math.max(max, activeDateIndex.get(String(slot.date || '')) ?? -1), -1);
+      t.afternoonCount = dutySlots.filter(slot => isAfternoon(slot)).length;
     };
 
     // Coverage pass: if the roster is smaller than the available monitor slots,
