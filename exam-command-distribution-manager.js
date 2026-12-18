@@ -1834,6 +1834,9 @@
       button.textContent = 'احتساب توزيع مقترح';
       renderManager();
     }
+    // Refresh the teacher-count mirror from the proposal just produced by the
+    // allocation engine, or back to saved assignments when calculation fails.
+    if (typeof renderTeachers === 'function') renderTeachers();
     if (!result?.ok) {
       const reason = result?.reason || 'تعذر إنشاء مقترح صالح. لم يتم تغيير التوزيع المحفوظ.';
       setStatus(reason, 'bad');
@@ -1893,6 +1896,7 @@
     if (saving) return;
     state.pendingDistributionProposal = null;
     renderManager();
+    if (typeof renderTeachers === 'function') renderTeachers();
     setStatus('تم إلغاء المعاينة دون تغيير التوزيع المحفوظ.', 'neutral');
     showToast('أُلغي المقترح. لم تُحفظ أو تُحذف أي تكليفات.', 'info');
   }
