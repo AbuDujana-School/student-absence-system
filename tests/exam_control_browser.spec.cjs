@@ -1086,7 +1086,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         signature.indexOf("<th>الصف</th>") < signature.indexOf("<th>المادة</th>") &&
         signature.indexOf("<th>المادة</th>") < signature.indexOf("<th>أسماء المراقبين</th>") &&
         signature.indexOf("<th>أسماء المراقبين</th>") < signature.indexOf("<th>التوقيع</th>"),
-      signatureGradeVisualOrder: signature.includes('<span class="sig-grade-number" dir="ltr">9</span><span class="sig-grade-separator">/</span><span class="sig-class-number" dir="ltr">1</span>'),
+      signatureGradeVisualOrder: signature.includes('<span class="sig-grade-pair" dir="ltr"><span class="sig-grade-number" dir="ltr">9</span><span class="sig-grade-separator">/</span><span class="sig-class-number" dir="ltr">1</span></span>') && printDocuments.signature.includes(".sig-grade-pair{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:1px;direction:ltr;"),
       specialCommitteeMergedColumns: specialSignatureHtml.includes('<td class="sig-special-label" colspan="3">اللجنة الخاصة</td>') &&
         specialSignatureHtml.includes("مراقب اللجنة الخاصة الأول") && specialSignatureHtml.includes("مراقب اللجنة الخاصة الثاني"),
       signatureHasGrade12Separate: grade12SignatureHtml.includes("لجنة رقم 31") && grade12SignatureHtml.includes("معلم ثاني عشر حصري") && !grade12SignatureHtml.includes("معلم اختبار أول"),
