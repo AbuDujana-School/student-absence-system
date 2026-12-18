@@ -890,8 +890,14 @@ const AllocationEngine = {
               const nextHighAfternoon = highT.afternoonCount - Number(isAfternoon(cHigh)) + Number(isAfternoon(cLow));
               const afternoonDelta = nextLowAfternoon * nextLowAfternoon + nextHighAfternoon * nextHighAfternoon -
                 lowT.afternoonCount * lowT.afternoonCount - highT.afternoonCount * highT.afternoonCount;
-              const nextLowDates = new Set(lowT.slots.filter(slot => slot.uid !== cLow.uid).map(slot => slot.date));
-              const nextHighDates = new Set(highT.slots.filter(slot => slot.uid !== cHigh.uid).map(slot => slot.date));
+              const nextLowDates = new Set([
+                ...lowT.slots.filter(slot => slot.uid !== cLow.uid).map(slot => slot.date),
+                ...(lowT.specialSlots || []).map(slot => slot.date)
+              ]);
+              const nextHighDates = new Set([
+                ...highT.slots.filter(slot => slot.uid !== cHigh.uid).map(slot => slot.date),
+                ...(highT.specialSlots || []).map(slot => slot.date)
+              ]);
               nextLowDates.add(cHigh.date);
               nextHighDates.add(cLow.date);
               const nextLowDayCount = nextLowDates.size;
@@ -904,12 +910,16 @@ const AllocationEngine = {
               const nextHighSlots = highT.slots.filter(slot => slot.uid !== cHigh.uid).concat(cLow);
 
               const nextLowMaxDay = Math.max(
-                ...lowT.slots.filter(s => s.uid !== cLow.uid).map(s => activeDates.indexOf(s.date)),
-                activeDates.indexOf(cHigh.date)
+                ...lowT.slots.filter(s => s.uid !== cLow.uid)
+                  .map(s => activeDateIndex.get(String(s.date || '')) ?? -1),
+                ...(lowT.specialSlots || []).map(s => activeDateIndex.get(String(s.date || '')) ?? -1),
+                activeDateIndex.get(String(cHigh.date || '')) ?? -1
               );
               const nextHighMaxDay = Math.max(
-                ...highT.slots.filter(s => s.uid !== cHigh.uid).map(s => activeDates.indexOf(s.date)),
-                activeDates.indexOf(cLow.date)
+                ...highT.slots.filter(s => s.uid !== cHigh.uid)
+                  .map(s => activeDateIndex.get(String(s.date || '')) ?? -1),
+                ...(highT.specialSlots || []).map(s => activeDateIndex.get(String(s.date || '')) ?? -1),
+                activeDateIndex.get(String(cLow.date || '')) ?? -1
               );
               const nextHourSpread = spreadAfterExchange(hourCounts,
                 Math.round(lowT.hours * 100), Math.round(highT.hours * 100),
