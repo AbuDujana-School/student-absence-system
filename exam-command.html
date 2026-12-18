@@ -3051,7 +3051,7 @@
           if (releaseMap && ConstraintValidator.isGradingReleaseDay(teacher, period.date, releaseMap)) {
             issues.push('المعلم ' + teacher.name + ' مفرغ للتصحيح في يوم مراقبة الدور ' + period.date + '.');
           }
-          if (isCoreTeacherUnavailableOnDate(teacher, period.date)) {
+          if (isTeacherAssignedToGrade12OnDate(teacher.id, period.date)) {
             issues.push('المعلم ' + teacher.name + ' مكلف بمراقبة الصف الثاني عشر في يوم مراقبة الدور ' + period.date + '.');
           }
           if (options.checkProposedCommitteeConflicts === true) {
