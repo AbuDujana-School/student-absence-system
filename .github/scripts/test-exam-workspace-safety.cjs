@@ -159,7 +159,7 @@ async function verifyDiscardCloudFailureRestores(mode) {
     'The local recovery snapshot must contain the exact original draft.');
   assert.equal(backups.at(-1).payload.workspace.mode, originalWorkspace.mode,
     'The quarantined backup must not represent the cleared workspace.');
-  assert.ok(toasts.some(item => /استُعيدت المسودة الأصلية/.test(item.message)),
+  assert.ok(toasts.some(item => /استُعيدت المسودة كما كانت/.test(item.message)),
     'The administrator must be told that the original draft has been restored.');
 }
 
@@ -215,7 +215,7 @@ async function verifyDiscardFailureRestores(mode) {
   assert.deepEqual(JSON.parse(JSON.stringify(state.pendingDistributionProposal)),
     { id: 'draft-proposal-must-survive' }, 'Pending proposal must survive a failed local discard.');
   assert.equal(cloudQueue.length, 0, 'Failed local discard must not queue a cloud operation that clears the draft.');
-  assert.ok(toasts.some(item => /استُعيدت المسودة الأصلية/.test(item.message)),
+  assert.ok(toasts.some(item => /استُعيدت المسودة كما كانت/.test(item.message)),
     'The user must be told the original draft was restored.');
 }
 (async () => {
