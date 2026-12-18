@@ -781,6 +781,19 @@
       doublePeriodDates:doublePeriodDates,doublePeriodStageDates:doublePeriodStageDates};
   }
 
+  function computeColumnWidthsMm(dayCount) {
+    var pageWidthMm = 287.95;
+    var numberMm = 6;
+    var nameMm = dayCount <= 9 ? 43 : 39;
+    var perDayMm = (pageWidthMm - numberMm - nameMm) / Math.max(1, Number(dayCount) || 1);
+    // Preserve the reference's exact nine-day column widths; keep a common width per column otherwise.
+    var floorMm = dayCount === 9 ? 3.75 :
+      Math.min(3.75, Math.max(2.9, Number((perDayMm * .141).toFixed(4))));
+    var gradeMm = Number(((perDayMm - floorMm) / 4).toFixed(4));
+    var comFontPt = gradeMm >= 5.5 ? 6.2 : gradeMm >= 4.8 ? 5.6 : 5;
+    return { numberMm:numberMm, nameMm:nameMm, gradeMm:gradeMm, floorMm:floorMm, comFontPt:comFontPt };
+  }
+
   function matrixHtml(dateFilter) {
     var model = matrixModel(dateFilter);
     if (!model.dates.length || !model.roster.length) return '';
@@ -788,14 +801,9 @@
     for (var pageOffset = 20; pageOffset < model.roster.length; pageOffset += 22) {
       pages.push(model.roster.slice(pageOffset, pageOffset + 22));
     }
-    var pageWidthMm = 287.95, numberWidthMm = 6, nameWidthMm = model.dates.length <= 9 ? 43 : 39;
-    var perDayWidthMm = (pageWidthMm - numberWidthMm - nameWidthMm) / Math.max(1, model.dates.length);
-    // Nine-day reference: reserve the exact 3.75mm floor column and 5.70mm grade columns.
-    // Other day counts keep equal grade/floor columns while their combined width remains exact.
-    var floorWidthMm = model.dates.length === 9 ? 3.75 :
-      Math.min(3.75, Math.max(2.9, Number((perDayWidthMm * .141).toFixed(4))));
-    var gradeWidthMm = Number(((perDayWidthMm - floorWidthMm) / 4).toFixed(4));
-    var committeeFontPt = gradeWidthMm >= 5.5 ? 6.2 : gradeWidthMm >= 4.8 ? 5.6 : 5;
+    var dims = computeColumnWidthsMm(model.dates.length);
+    var pageWidthMm = 287.95, numberWidthMm = dims.numberMm, nameWidthMm = dims.nameMm;
+    var gradeWidthMm = dims.gradeMm, floorWidthMm = dims.floorMm, committeeFontPt = dims.comFontPt;
     var start = dateParts(model.dates[0]);
     var startYear = start ? (start.month >= 8 ? start.year : start.year - 1) : 2026;
     var academicYear = startYear + ' / ' + (startYear + 1);
