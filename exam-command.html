@@ -5478,6 +5478,7 @@
       reader.onload = () => {
         const previousCore = cloneExamSnapshot(StorageManager.serializeCore());
         const previousWorkspace = cloneExamSnapshot(examDistributionWorkspace.workspace);
+        const previousActiveMode = examDistributionWorkspace.activeMode;
         const previousPendingProposal = state.pendingDistributionProposal;
         try {
           const parsed = JSON.parse(reader.result);
@@ -5503,6 +5504,7 @@
           if (!StorageManager.save()) {
             StorageManager.hydrateCore(previousCore, { skipReleaseOptimization: true });
             examDistributionWorkspace.workspace = previousWorkspace;
+            examDistributionWorkspace.activeMode = previousActiveMode;
             state.pendingDistributionProposal = previousPendingProposal;
             recomputeDerivedState({ skipReleaseOptimization: true });
             renderAll();
@@ -5520,6 +5522,7 @@
         } catch (_) {
           StorageManager.hydrateCore(previousCore, { skipReleaseOptimization: true });
           examDistributionWorkspace.workspace = previousWorkspace;
+          examDistributionWorkspace.activeMode = previousActiveMode;
           state.pendingDistributionProposal = previousPendingProposal;
           recomputeDerivedState({ skipReleaseOptimization: true });
           renderAll();
