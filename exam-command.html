@@ -2512,7 +2512,7 @@
           [...coreCommittees, ...specialCoreRecords],
           state.coreLastValidation || { violations: [] }
         );
-        state.specialCommitteeTeacherStats = augment ? augment(baseFullStats) : baseFullStats;
+        state.specialCommitteeTeacherStats = fullSpecialStats;
         return;
       }
       // Approval already performs an independent full-schedule release-plan and
