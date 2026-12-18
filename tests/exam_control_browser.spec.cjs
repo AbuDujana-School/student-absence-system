@@ -12932,6 +12932,104 @@ test("newly added teacher appears immediately in the special committee saved ass
     .toHaveAttribute("value", newTeacherId);
 });
 
+test("core allocator counts special workload and allows only non-overlapping same-day duties", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const teacherId = "duty-swap-teacher-1";
+  payload.examSchedule.push({
+    id: "special-allocation-evening",
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "الأحد",
+    date: "2026/12/20",
+    periodId: "special-2",
+    start: "11:00",
+    end: "12:00",
+    startMin: 660,
+    endMin: 720,
+    hours: 1,
+    subject: "اختبار مسائي",
+    subjKeys: ["اختبار مسائي"]
+  });
+  payload.monitorCountByStageDate = { "grade9|2026/12/20": 1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.specialCommittee = {
+    enabled: true,
+    monitorCount: 1,
+    stageIds: ["grade9"],
+    assignments: [{
+      date: "2026/12/20",
+      day: "الأحد",
+      start: "11:00",
+      end: "12:00",
+      startMin: 660,
+      endMin: 720,
+      actualMinutes: 60,
+      hours: 1,
+      stageIds: ["grade9"],
+      inv1Id: teacherId,
+      inv2Id: "",
+      inv1Manual: true,
+      inv2Manual: false
+    }]
+  };
+
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate((teacherId) => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === teacherId);
+    const makeCommittee = (uid, startMin, endMin) => ({
+      uid,
+      stageId: "grade9",
+      grade: "تاسع",
+      date: "2026/12/20",
+      day: "الأحد",
+      periodId: "1",
+      start: String(Math.floor(startMin / 60)).padStart(2, "0") + ":00",
+      end: String(Math.floor(endMin / 60)).padStart(2, "0") + ":00",
+      startMin,
+      endMin,
+      hours: (endMin - startMin) / 60,
+      subject: "اختبار عام",
+      subjKeys: ["اختبار عام"],
+      committeeNum: 1,
+      committeeLabel: "لجنة رقم 1",
+      dashboardManualOverride: { requiredMonitorCount: 1, nationalityOverride: true },
+      inv1: null,
+      inv2: null
+    });
+    const special = window.ExamSpecialCommittee.getPrintRecords()
+      .find(record => record.date === "2026/12/20");
+    const separate = AllocationEngine.runStrategy(
+      [makeCommittee("core-special-nonoverlap", 480, 600)],
+      [teacher], {}, "date_asc"
+    );
+    const overlap = AllocationEngine.runStrategy(
+      [makeCommittee("core-special-overlap", 690, 750)],
+      [teacher], {}, "date_asc"
+    );
+    const separateStats = separate.teacherStats?.find(item => item.id === teacherId);
+    return {
+      specialTeacherId: special?.inv1?.id || null,
+      separateOk: separate.ok,
+      separateError: separate.error || null,
+      separateTeacherId: separate.committees?.[0]?.inv1?.id || null,
+      separateHours: Number(separateStats?.hours || 0),
+      separateSpecialHours: Number(separateStats?.specialCommitteeHours || 0),
+      overlapTeacherId: overlap.committees?.[0]?.inv1?.id || null
+    };
+  }, teacherId);
+
+  expect(result.specialTeacherId).toBe(teacherId);
+  expect(result.separateOk, result.separateError || "A separate time slot should remain eligible").toBe(true);
+  expect(result.separateTeacherId).toBe(teacherId);
+  expect(result.separateHours).toBe(3);
+  expect(result.separateSpecialHours).toBe(1);
+  expect(result.overlapTeacherId).toBeNull();
+});
+
+
 test("special committee permits multiple non-overlapping sessions and reports actual hours", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.examStages = [
