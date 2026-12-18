@@ -469,25 +469,6 @@
       <span class="inline-flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full bg-teal-400 animate-pulse"></span> جارٍ التحقق من صلاحية إدارة الكنترول...</span>
     </section>
 
-    <section id="exam-distribution-workspace" class="hidden mb-5 rounded-2xl border border-amber-300/35 bg-slate-950/75 p-4 shadow-xl space-y-3" dir="rtl" aria-label="وضع عمل توزيع المراقبة">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="text-base font-black text-white">مساحة عمل توزيع المراقبة</h2>
-          <p id="exam-workspace-status" class="mt-1 text-xs font-bold leading-6 text-slate-200" role="status" aria-live="polite">جارٍ تحميل النسخة الرسمية...</p>
-        </div>
-        <span class="rounded-full border border-amber-300/35 bg-amber-300/10 px-3 py-1 text-[11px] font-black text-amber-100">الرسمي محمي حتى الاعتماد</span>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <button id="exam-workspace-new" type="button" class="rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white">توزيع جديد من الصفر</button>
-        <button id="exam-workspace-edit" type="button" class="rounded-xl bg-sky-700 px-4 py-2 text-xs font-extrabold text-white">تعديل التوزيع المعتمد</button>
-        <button id="exam-workspace-resume" type="button" class="hidden rounded-xl bg-amber-600 px-4 py-2 text-xs font-extrabold text-white">استئناف المسودة المحفوظة</button>
-        <button id="exam-workspace-pause" type="button" class="hidden rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-extrabold text-white">حفظ المسودة والعودة للرسمي</button>
-        <button id="exam-workspace-approve-edit" type="button" class="hidden rounded-xl bg-emerald-700 px-4 py-2 text-xs font-extrabold text-white">اعتماد تعديلات التشكيلة الحالية</button>
-        <button id="exam-workspace-discard" type="button" class="hidden rounded-xl border border-rose-300/40 bg-rose-950/45 px-4 py-2 text-xs font-extrabold text-rose-100">إلغاء المسودة</button>
-      </div>
-      <p class="text-[11px] leading-6 text-slate-300">التوزيع الجديد يحتفظ بالجدول ودليل المعلمين والتخصصات والاستثناءات ومجموعات صحار ومراقبي الدور وإعدادات المواد، ويبدأ دون تشكيلات اللجان أو أقفالها السابقة للصفوف 9–11. وضع التعديل ينسخ التوزيع الرسمي ويعدل المقاعد الحالية فقط. الطباعة الرسمية تقرأ النسخة المعتمدة وحدها.</p>
-    </section>
-
     <section id="tab-grading-release" class="tab-panel hidden space-y-5">
       <section class="edm-release-panel" aria-label="تفريغ المواد للتصحيح">
         <div class="edm-release-heading">
@@ -1199,6 +1180,22 @@
           <button id="edm-close" type="button" aria-label="إغلاق إدارة التوزيع">إغلاق</button>
         </div>
       </header>
+      <section id="edm-workspace-toolbar" class="edm-policy-box edm-workspace-toolbar" aria-label="التشكيلة الرسمية والمسودة">
+        <div class="edm-workspace-toolbar-head">
+          <div>
+            <h3>إدارة التشكيلة</h3>
+            <p id="exam-workspace-status" class="edm-policy-hint" role="status" aria-live="polite">التشكيلة الرسمية معروضة للقراءة والطباعة.</p>
+          </div>
+          <span id="edm-workspace-version" class="edm-policy-hint">الطباعة تقرأ النسخة الرسمية فقط</span>
+        </div>
+        <div class="edm-workspace-toolbar-actions">
+          <button id="exam-workspace-new" type="button">توزيع جديد</button>
+          <button id="exam-workspace-edit" type="button">تعديل التشكيلة الرسمية</button>
+          <button id="exam-workspace-resume" type="button" class="hidden">تعديل المسودة</button>
+          <button id="exam-workspace-pause" type="button" class="hidden">حفظ المسودة والعودة للرسمي</button>
+          <button id="exam-workspace-approve-edit" type="button" class="hidden">اعتماد التعديلات وحفظها</button>
+        </div>
+      </section>
       <section id="edm-proposal-notice" class="edm-proposal-notice hidden" aria-live="polite"></section>
       <section id="edm-floor-monitor-orphans-global" class="edm-policy-box edm-floor-monitor-orphans hidden" aria-label="تكليفات مراقب الدور القديمة" aria-live="polite"></section>
 
@@ -1969,6 +1966,7 @@
     let examDistributionWorkspace = {
       officialSnapshot: null,
       workspace: null,
+      officialEditWorkspace: null,
       activeMode: null,
       officialReadDepth: 0,
       opening: false,
@@ -2000,6 +1998,37 @@
     // into the persisted workspace payload.
     let examInteractiveDraftSaveAuthorized = false;
     const cloneExamSnapshot = value => value == null ? value : JSON.parse(JSON.stringify(value));
+    const getExamWorkspaceForMode = mode => mode === 'edit'
+      ? examDistributionWorkspace.officialEditWorkspace
+      : examDistributionWorkspace.workspace;
+    const setExamWorkspaceForMode = (mode, value) => {
+      if (mode === 'edit') examDistributionWorkspace.officialEditWorkspace = value;
+      else examDistributionWorkspace.workspace = value;
+    };
+    const getActiveExamWorkspace = () => getExamWorkspaceForMode(examDistributionWorkspace.activeMode);
+    function validExamWorkspaceRecord(workspace, expectedMode) {
+      return workspace === null || (
+        workspace && typeof workspace === 'object' && !Array.isArray(workspace) &&
+        workspace.mode === expectedMode &&
+        typeof workspace.createdAt === 'string' && Number.isFinite(Date.parse(workspace.createdAt)) &&
+        typeof workspace.updatedAt === 'string' && Number.isFinite(Date.parse(workspace.updatedAt)) &&
+        Number.isSafeInteger(workspace.baseRevision) && workspace.baseRevision >= 0 &&
+        Number.isSafeInteger(workspace.baseDistributionVersion) && workspace.baseDistributionVersion >= 0 &&
+        workspace.payload && Number(workspace.payload.schemaVersion) === 7 &&
+        workspace.payload.teachers && Array.isArray(workspace.payload.teachers.omani) &&
+        Array.isArray(workspace.payload.teachers.expat) &&
+        (workspace.editorState === undefined || (
+          workspace.editorState && typeof workspace.editorState === 'object' &&
+          !Array.isArray(workspace.editorState) &&
+          Object.keys(workspace.editorState).every(key => key === 'temporaryHoldIds') &&
+          Array.isArray(workspace.editorState.temporaryHoldIds) &&
+          workspace.editorState.temporaryHoldIds.length <= 500 &&
+          workspace.editorState.temporaryHoldIds.every(id =>
+            typeof id === 'string' && id.trim().length > 0 && id.length <= 256) &&
+          new Set(workspace.editorState.temporaryHoldIds).size === workspace.editorState.temporaryHoldIds.length
+        ))
+      );
+    }
     const serializeExamCore = StorageManager.serialize.bind(StorageManager);
     const hydrateExamCoreOriginal = StorageManager.hydrate.bind(StorageManager);
     StorageManager.serializeCore = () => serializeExamCore();
@@ -2008,66 +2037,54 @@
 
     StorageManager.serialize = () => {
       const current = StorageManager.serializeCore();
-      if (examDistributionWorkspace.activeMode && examDistributionWorkspace.workspace &&
+      const activeWorkspace = getActiveExamWorkspace();
+      if (examDistributionWorkspace.activeMode && activeWorkspace &&
           examDistributionWorkspace.officialReadDepth === 0 &&
           (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges !== true ||
             examInteractiveDraftSaveAuthorized)) {
-        examDistributionWorkspace.workspace.payload = cloneExamSnapshot(current);
-        examDistributionWorkspace.workspace.updatedAt = new Date().toISOString();
+        activeWorkspace.payload = cloneExamSnapshot(current);
+        activeWorkspace.updatedAt = new Date().toISOString();
       }
       return {
         schemaVersion: 8,
         officialSnapshot: cloneExamSnapshot(examDistributionWorkspace.officialSnapshot || current),
-        workspace: cloneExamSnapshot(examDistributionWorkspace.workspace)
+        workspace: cloneExamSnapshot(examDistributionWorkspace.workspace),
+        officialEditWorkspace: cloneExamSnapshot(examDistributionWorkspace.officialEditWorkspace)
       };
     };
 
     StorageManager.hydrate = (payload, options = {}) => {
       if (payload && Number(payload.schemaVersion) === 8) {
-        const workspace = payload.workspace;
-        const validWorkspace = workspace === null || (
-          workspace && typeof workspace === 'object' && !Array.isArray(workspace) &&
-          ['new', 'edit'].includes(workspace.mode) &&
-          typeof workspace.createdAt === 'string' && Number.isFinite(Date.parse(workspace.createdAt)) &&
-          typeof workspace.updatedAt === 'string' && Number.isFinite(Date.parse(workspace.updatedAt)) &&
-          Number.isSafeInteger(workspace.baseRevision) && workspace.baseRevision >= 0 &&
-          Number.isSafeInteger(workspace.baseDistributionVersion) && workspace.baseDistributionVersion >= 0 &&
-          workspace.payload && Number(workspace.payload.schemaVersion) === 7 &&
-          workspace.payload.teachers && Array.isArray(workspace.payload.teachers.omani) &&
-          Array.isArray(workspace.payload.teachers.expat) &&
-          (workspace.editorState === undefined || (
-            workspace.editorState && typeof workspace.editorState === 'object' &&
-            !Array.isArray(workspace.editorState) &&
-            Object.keys(workspace.editorState).every(key => key === 'temporaryHoldIds') &&
-            Array.isArray(workspace.editorState.temporaryHoldIds) &&
-            workspace.editorState.temporaryHoldIds.length <= 500 &&
-            workspace.editorState.temporaryHoldIds.every(id =>
-              typeof id === 'string' && id.trim().length > 0 && id.length <= 256) &&
-            new Set(workspace.editorState.temporaryHoldIds).size === workspace.editorState.temporaryHoldIds.length
-          ))
-        );
-        if (!validWorkspace || !payload.officialSnapshot ||
-            Number(payload.officialSnapshot.schemaVersion) !== 7) return false;
+        let workspace = payload.workspace ?? null;
+        let officialEditWorkspace = payload.officialEditWorkspace ?? null;
+        // Compatibility: old v8 payloads stored official edits in the single
+        // workspace slot. Move that record without dropping or rewriting it.
+        if (workspace && workspace.mode === 'edit') {
+          if (officialEditWorkspace) return false;
+          officialEditWorkspace = workspace;
+          workspace = null;
+        }
+        if (!validExamWorkspaceRecord(workspace, 'new') ||
+            !validExamWorkspaceRecord(officialEditWorkspace, 'edit') ||
+            !payload.officialSnapshot || Number(payload.officialSnapshot.schemaVersion) !== 7) return false;
         if (!StorageManager.hydrateCore(payload.officialSnapshot, options)) return false;
         examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(payload.officialSnapshot);
         examDistributionWorkspace.workspace = cloneExamSnapshot(workspace);
+        examDistributionWorkspace.officialEditWorkspace = cloneExamSnapshot(officialEditWorkspace);
         examDistributionWorkspace.activeMode = null;
       } else {
         if (!payload || ![5, 6, 7].includes(Number(payload.schemaVersion)) ||
             !StorageManager.hydrateCore(payload, options)) return false;
         // Legacy cloud/local data is migrated as official only. It cannot become
         // an active draft merely because it came from browser recovery storage.
-        // Keep the exact v7 cloud baseline for delegated-save verification.
-        // v5/v6 browser backups still require normalization through the current codec.
         examDistributionWorkspace.officialSnapshot = Number(payload.schemaVersion) === 7
           ? cloneExamSnapshot(payload)
           : cloneExamSnapshot(StorageManager.serializeCore());
         examDistributionWorkspace.workspace = null;
+        examDistributionWorkspace.officialEditWorkspace = null;
         examDistributionWorkspace.activeMode = null;
       }
-      if (examDistributionWorkspace.activeMode === null) {
-        captureExamOfficialStateIdentity();
-      }
+      if (examDistributionWorkspace.activeMode === null) captureExamOfficialStateIdentity();
       if (options.updateRollbackAnchor !== false && !restoringDurableExamSnapshot) {
         lastDurableExamSnapshot = cloneExamSnapshot(StorageManager.serialize());
       }
@@ -2099,10 +2116,10 @@
         // official snapshot and deliberately clears activeMode. Re-enter the
         // durable workspace payload before returning so the caller can finish
         // its own rollback without leaving the manager read-only.
-        const restoredWorkspace = cloneExamSnapshot(examDistributionWorkspace.workspace);
+        const restoredWorkspace = cloneExamSnapshot(getExamWorkspaceForMode(activeModeBeforeSave));
         if (restoredWorkspace && restoredWorkspace.mode === activeModeBeforeSave &&
             StorageManager.hydrateCore(restoredWorkspace.payload, { skipReleaseOptimization: true })) {
-          examDistributionWorkspace.workspace = restoredWorkspace;
+          setExamWorkspaceForMode(activeModeBeforeSave, restoredWorkspace);
           examDistributionWorkspace.activeMode = activeModeBeforeSave;
           state.pendingDistributionProposal = pendingProposalBeforeSave;
           recomputeDerivedState({ skipReleaseOptimization: true });
