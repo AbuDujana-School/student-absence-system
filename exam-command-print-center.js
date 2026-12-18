@@ -771,8 +771,8 @@
       ? (academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year-1)+' / '+
         ((academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year-1)+1) : '';
     var semesterLabel = termLabel().split(' • العام الدراسي')[0];
-    var gradeColumnWidth = Math.max(5.5,
-      (281 - 27 - (model.dates.length * 5)) / (model.dates.length * 3));
+    var gradeColumnWidth = Math.min(20, Math.max(5.5,
+      (281 - 27 - (model.dates.length * 5)) / (model.dates.length * 3)));
     var matrixColumns = '<colgroup><col style="width:27mm">';
     model.dates.forEach(function () {
       for (var gradeColumn = 0; gradeColumn < 3; gradeColumn++) {
@@ -786,7 +786,7 @@
     datePages.forEach(function(datePage) {
       var firstDate = datePage[0], lastDate = datePage[datePage.length-1];
       var periodRange = displayDate(firstDate)+(datePage.length>1?' — '+displayDate(lastDate):'');
-      teacherPages.forEach(function(teacherPage) {
+      teacherPages.forEach(function(teacherPage,teacherPageIndex) {
         pageNumber++;
         var dayHeaders = datePage.map(function(date) {
           var first = model.records.find(function(record){return record.date===date;});
@@ -907,7 +907,7 @@
         }
         if (grade12Register) output.push('<section class="om-page">'+supplementHeader('تكليفات الصف الثاني عشر — سجل مستقل')+
           grade12Register+supplementFooter('كشف مستقل للصف الثاني عشر')+'</section>');
-        if (floorRegister) output.push('<section class="om-page">'+supplementHeader('سجل مراقبي الدور')+
+        if (floorRegister && teacherPageIndex === 0) output.push('<section class="om-page">'+supplementHeader('سجل مراقبي الدور')+
           floorRegister+supplementFooter('تكليفات مراقبي الدور')+'</section>');
       });
     });
