@@ -14928,6 +14928,13 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
       window.__schoolSizeFullDashboardRenders += 1;
       return dashboardRender?.(...args);
     };
+    document.addEventListener("drop", event => {
+      if (!event.target.closest('[data-editor-pool="held"]')) return;
+      const startedAt = performance.now();
+      setTimeout(() => {
+        window.__schoolSizeDropHandlerMs = performance.now() - startedAt;
+      }, 0);
+    }, true);
   });
 
   const source = editor.locator('[data-editor-drag="seat"][data-editor-uid="g9_1_c1"][data-editor-slot="inv1"]');
@@ -14950,7 +14957,8 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
     unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
     floorCheckerBuilds: window.__schoolSizeFloorCheckerBuilds,
     fullManagerRefreshes: window.__schoolSizeFullManagerRefreshes,
-    fullDashboardRenders: window.__schoolSizeFullDashboardRenders
+    fullDashboardRenders: window.__schoolSizeFullDashboardRenders,
+    dropHandlerMs: window.__schoolSizeDropHandlerMs
   }));
   expect(after.assigned).toBe("");
   expect(after.held).toContain("print-teacher-1");
@@ -14958,6 +14966,7 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
   expect(after.floorCheckerBuilds).toBeLessThanOrEqual(1);
   expect(after.fullManagerRefreshes).toBe(0);
   expect(after.fullDashboardRenders).toBe(0);
+  expect(after.dropHandlerMs).toBeLessThan(2500);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
