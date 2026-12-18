@@ -1565,7 +1565,9 @@ const demoState = {
   floorMonitorAssignments:[
     {date:printDate1,periodId:'1',teacherId:'print-t5'},
     {date:printDate1,periodId:'99',teacherId:'print-t4'},
-    {date:printDate1,periodId:'1',displayName:'هشام البدوي',manualOnly:true,subjectKey:'الرياضيات'}
+    {date:printDate1,periodId:'1',displayName:'هشام البدوي',manualOnly:true,subjectKey:'الرياضيات'},
+    {date:printDate1,periodId:'1',displayName:'اختبار أول',manualOnly:true,subjectKey:'الرياضيات'},
+    {date:printDate1,periodId:'1',displayName:'معلم اختبار',manualOnly:true,subjectKey:'الرياضيات'}
   ],
 };
 const printDocument = {
@@ -1706,6 +1708,10 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   dayMatrixHtml.includes('class="stage-subhead floor-subhead om-floor-head">د</th>') &&
   dayMatrixHtml.includes('class="om-index"') &&
   dayMatrixHtml.includes('class="om-reference-legend"') &&
+  (dayMatrixHtml.match(/class="om-floor-indicator"/g) || []).length === 2 &&
+  dayMatrixHtml.includes('اختبار أول') &&
+  dayMatrixHtml.includes('معلم اختبار') &&
+  dayMatrixHtml.includes('هشام البدوي') &&
   dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>') &&
   dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>') &&
   !dayMatrixHtml.includes('om-duty-subject') &&
