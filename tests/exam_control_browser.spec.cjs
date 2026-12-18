@@ -13716,7 +13716,7 @@ test("interactive edit releases same-day floor-monitor duty into the draft befor
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
   await editor.locator("[data-editor-day]").selectOption("2026/12/21");
-  await expect(editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]'))
+  await expect(editor.locator('[data-editor-drag="storage"][data-editor-teacher="duty-swap-teacher-3"]'))
     .toContainText("متاح بعد إلغاء مراقبة الدور في المسودة");
   await editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]').click();
   await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]').click();
