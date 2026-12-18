@@ -379,6 +379,9 @@ assert.ok(storageSelectionPolicy.includes('available-special') && storageSelecti
   'A special-committee duty must remain selectable only for non-overlapping target periods');
 assert.ok(interactiveEditor.includes('data-editor-cancel-proposal') && interactiveEditor.includes("byId('edm-proposal-discard')"),
   'The interactive proposal editor must preserve the existing cancel-preview action');
+assert.ok(interactiveEditor.includes('approvalDisabled=!approvalButton||approvalButton.disabled||approvalButton.classList.contains(\'hidden\')') &&
+  interactiveEditor.includes("data-editor-approve'+(approvalDisabled?' disabled':'')"),
+  'The editor approval control must mirror the general-administrator authorization state');
 assert.ok(html.includes('src="' + distributionManagerScriptHref + '"'),
   'Exam Control must load the versioned distribution manager');
 assert.ok(html.includes('id="exam-distribution-manager"') &&
