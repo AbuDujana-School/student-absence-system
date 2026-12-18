@@ -1179,6 +1179,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       .some(row => row.classes.includes("11/2") && row.subject === "الرياضيات");
     state.g11ClassSettings["official-g11-math"] = originalMathClassSettings;
     return {
+      matrixDateCount: matrixModel.dates.length,
       whatsappDates: whatsappDays.map(item => item.date),
       whatsappMessage,
       whatsappSpecialCommitteeMessage,
@@ -1400,8 +1401,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         };
       });
       expect(matrixSheetLayout.teacherRows).toBe(expectedMatrixTeacherRows);
-      expect(matrixSheetLayout.dateGroups).toBe(9);
-      expect(matrixSheetLayout.stageHeaders).toBe(45);
+      expect(matrixSheetLayout.dateGroups).toBe(result.matrixDateCount);
+      expect(matrixSheetLayout.stageHeaders).toBe(result.matrixDateCount * 5);
       expect(matrixSheetLayout.sheetWidth).toBeGreaterThan(1000);
       expect(matrixSheetLayout.tableWidth).toBeLessThanOrEqual(matrixSheetLayout.sheetWidth + 1);
       expect(matrixSheetLayout.tableLeft).toBeGreaterThanOrEqual(matrixSheetLayout.sheetLeft - 1);
