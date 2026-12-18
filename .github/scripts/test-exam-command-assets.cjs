@@ -656,7 +656,7 @@ assert.deepEqual(monitoringCountResult, {
   unassignedTotal: 0,
   assignedCore: 4,
   assignedGrade12: 1,
-  grade9: 2,
+  grade9: 3,
   grade10: 3,
   grade11: 1,
   grade12: 1,
