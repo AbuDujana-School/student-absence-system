@@ -1967,7 +1967,8 @@
       workspace: null,
       activeMode: null,
       officialReadDepth: 0,
-      opening: false
+      opening: false,
+      approving: false
     };
     const cloneExamSnapshot = value => value == null ? value : JSON.parse(JSON.stringify(value));
     const serializeExamCore = StorageManager.serialize.bind(StorageManager);
@@ -2107,7 +2108,11 @@
       });
       ['exam-workspace-new', 'exam-workspace-edit', 'exam-workspace-resume',
         'exam-workspace-pause', 'exam-workspace-discard', 'exam-workspace-approve-edit']
-        .forEach(id => { const button = document.getElementById(id); if (button) button.disabled = examDistributionWorkspace.opening; });
+        .forEach(id => {
+          const button = document.getElementById(id);
+          if (button) button.disabled = examDistributionWorkspace.opening ||
+            (id === 'exam-workspace-approve-edit' && examDistributionWorkspace.approving === true);
+        });
       toggle('exam-workspace-new', !mode && !workspace);
       toggle('exam-workspace-edit', !mode && !workspace);
       toggle('exam-workspace-resume', !mode && !!workspace);
@@ -3534,6 +3539,20 @@
     }
 
     async function approveExamDistributionEditsInternal() {
+      if (examDistributionWorkspace.approving) {
+        return {ok:false,reason:'approval_in_progress'};
+      }
+      examDistributionWorkspace.approving = true;
+      renderExamDistributionWorkspace();
+      try {
+        return await approveExamDistributionEditsOnce();
+      } finally {
+        examDistributionWorkspace.approving = false;
+        renderExamDistributionWorkspace();
+      }
+    }
+
+    async function approveExamDistributionEditsOnce() {
       if (!requireExamManageAccess()) return {ok:false,reason:'no_manage_access'};
       if (examCloudAccess?.isGeneralAdmin !== true || examDistributionWorkspace.activeMode !== 'edit') {
         const reason = 'اعتماد التعديلات متاح داخل وضع تعديل التوزيع المعتمد لمدير النظام العام فقط.';
