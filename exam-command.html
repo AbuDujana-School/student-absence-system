@@ -1970,6 +1970,9 @@
       opening: false,
       approving: false
     };
+    // Only the explicit editor save action may promote live in-memory edits
+    // into the persisted workspace payload.
+    let examInteractiveDraftSaveAuthorized = false;
     const cloneExamSnapshot = value => value == null ? value : JSON.parse(JSON.stringify(value));
     const serializeExamCore = StorageManager.serialize.bind(StorageManager);
     const hydrateExamCoreOriginal = StorageManager.hydrate.bind(StorageManager);
@@ -1980,7 +1983,9 @@
     StorageManager.serialize = () => {
       const current = StorageManager.serializeCore();
       if (examDistributionWorkspace.activeMode && examDistributionWorkspace.workspace &&
-          examDistributionWorkspace.officialReadDepth === 0) {
+          examDistributionWorkspace.officialReadDepth === 0 &&
+          (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges !== true ||
+            examInteractiveDraftSaveAuthorized)) {
         examDistributionWorkspace.workspace.payload = cloneExamSnapshot(current);
         examDistributionWorkspace.workspace.updatedAt = new Date().toISOString();
       }
@@ -2234,7 +2239,12 @@
     }
 
     async function pauseExamDistributionWorkspace() {
-      if (!examDistributionWorkspace.activeMode || !StorageManager.save()) return false;
+      if (!examDistributionWorkspace.activeMode) return false;
+      if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
+        showToast('لديك تغييرات لم تحفظها. احفظ المسودة أولاً أو تراجع عن التغييرات قبل إيقاف مساحة العمل.', 'warning');
+        return false;
+      }
+      if (!StorageManager.save()) return false;
       if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
       const result = await flushExamCloudSave();
       if (result?.ok !== true) {
@@ -2430,7 +2440,11 @@
       pause: pauseExamDistributionWorkspace,
       saveDraft: async function() {
         if (!['new','edit'].includes(examDistributionWorkspace.activeMode)) return false;
-        if (StorageManager.save() !== true) return false;
+        examInteractiveDraftSaveAuthorized = true;
+        let localSaved = false;
+        try { localSaved = StorageManager.save() === true; }
+        finally { examInteractiveDraftSaveAuthorized = false; }
+        if (!localSaved) return false;
         if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
         const result = await flushExamCloudSave();
         if (result?.ok !== true) return false;
