@@ -385,7 +385,9 @@ assert.ok(interactiveEditor.includes("event.target.closest('[data-editor-storage
   interactiveEditor.includes('sendToStorage(data.fromUid,data.fromSlot)'),
   'Dragging a committee monitor into the storage pool must release that exact seat');
 const storageSelectionPolicy = interactiveEditor.split('function dayStatus')[1]?.split('function dropMove')[0] || '';
-assert.ok(storageSelectionPolicy.includes('available-special') && storageSelectionPolicy.includes('specialDuty(teacher,row)'),
+assert.ok(storageSelectionPolicy.includes('available-special') &&
+  interactiveEditor.includes('function hasSpecialDutyOverlapOnDate') &&
+  interactiveEditor.includes('some(row=>specialDuty(teacher,row))'),
   'A special-committee duty must remain selectable only for non-overlapping target periods');
 assert.ok(interactiveEditor.includes('data-editor-cancel-proposal') && interactiveEditor.includes("byId('edm-proposal-discard')"),
   'The interactive proposal editor must preserve the existing cancel-preview action');

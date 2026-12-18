@@ -4,6 +4,13 @@
   let root = null, rowsCache = [], selected = null, storageDay = '', storageFilter = 'all';
   let searchQuery = '', history = [], mode = 'hidden', renderBusy = false, dragPayload = null, hasUnsavedChanges = false;
   let temporaryHoldIds = new Set();
+  // Reuse the schedule-derived floor-duty index throughout one editor render.
+  // Rebuilding it for every teacher/date badge made a single render quadratic.
+  let renderFloorDutyChecker = null;
+  let activeRenderContext = null;
+  let floorDutyCheckerCache = null;
+  let lastValidatedRows = null, lastValidatedResult = null;
+  let derivedStateDirty = false;
 
   const byId = id => document.getElementById(id);
   const esc = value => typeof SecurityUtils !== 'undefined' && SecurityUtils.escapeHtml
@@ -55,10 +62,11 @@
     }
     return Array.isArray(state.assignments)?state.assignments:[];
   }
-  function getRows(which) {
+  function getRows(which, activeCommittees) {
     const byUid=new Map(sourceRows(which).map(row=>[String(row.uid),row]));
     const people=rosterMap();
-    return getActiveCommittees().map(committee=>{
+    const committees=Array.isArray(activeCommittees)?activeCommittees:getActiveCommittees();
+    return committees.map(committee=>{
       const saved=byUid.get(String(committee.uid))||{};
       const firstId=saved.inv1?.id||saved.inv1Id||'', secondId=saved.inv2?.id||saved.inv2Id||'';
       return {...saved,...committee,
@@ -71,8 +79,8 @@
     const copy=cloneRows(rows);
     if(which==='proposal'){
       const p=state.pendingDistributionProposal;if(!p)return false;
-      p.committees=copy.filter(row=>!paid(row));p.grade12Committees=copy.filter(paid);
-      p.metrics=summary(copy).metrics;p.validation=validateRows(copy,false);return true;
+      // Metrics and validation are recalculated once by the scheduled editor render.
+      p.committees=copy.filter(row=>!paid(row));p.grade12Committees=copy.filter(paid);return true;
     }
     if(which==='edit'){state.assignments=copy;return true;}
     return false;
@@ -108,41 +116,116 @@
     return map;
   }
   function corrections(teacher,rows) {
-    // Show every saved release date, including dates with no active exam committee.
-    // Correction is a teacher commitment, not a property of the current committee list.
-    const releaseMap=getReleaseMap();
-    const dates=[...new Set(Object.keys(releaseMap||{}).map(dateKey).filter(Boolean))].sort();
-    return dates.filter(date=>ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMap));
+    // Reuse a teacher's correction dates across all of their rendered seats/cards.
+    const id=String(teacher?.id||'');
+    if(activeRenderContext?.rows===rows&&id&&activeRenderContext.correctionsByTeacher.has(id))
+      return activeRenderContext.correctionsByTeacher.get(id);
+    const releaseMap=activeRenderContext?.rows===rows?activeRenderContext.releaseMap:getReleaseMap();
+    const dates=activeRenderContext?.rows===rows
+      ? activeRenderContext.releaseDates
+      : [...new Set(Object.keys(releaseMap||{}).map(dateKey).filter(Boolean))].sort();
+    const result=dates.filter(date=>ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMap));
+    if(activeRenderContext?.rows===rows&&id)activeRenderContext.correctionsByTeacher.set(id,result);
+    return result;
   }
   function floorDates(teacher,rows) {
-    // Use a real active session from each date so numeric floor-duty period
-    // tokens can be checked against the current timetable. Once active, the
-    // duty remains a whole-day commitment regardless of that session's period.
-    const activeDates=[...new Set(rows.map(row=>dateKey(row.date)).filter(Boolean))];
-    return activeDates.filter(date=>rows.some(row=>
-      dateKey(row.date)===date&&floorDuty(teacher,row)
-    ));
+    // Floor-monitor duties block a whole day. One representative live session
+    // per date is enough; the shared indexed checker makes this O(days), not
+    // repeated scans of every committee for every teacher card.
+    const id=String(teacher?.id||'');
+    if(activeRenderContext?.rows===rows&&id&&activeRenderContext.floorDatesByTeacher.has(id))
+      return activeRenderContext.floorDatesByTeacher.get(id);
+    const dates=activeRenderContext?.rows===rows
+      ? activeRenderContext.dateEntries
+      : [...new Set(rows.map(row=>dateKey(row.date)).filter(Boolean))].map(date=>[date,rows.find(row=>dateKey(row.date)===date)]);
+    const result=dates.filter(([,sample])=>sample&&floorDuty(teacher,sample)).map(([date])=>date);
+    if(activeRenderContext?.rows===rows&&id)activeRenderContext.floorDatesByTeacher.set(id,result);
+    return result;
   }
   function specialDuties(teacher) {
     const id=String(teacher?.id||'');
     if(!id)return [];
+    if(activeRenderContext?.rows&&id)return activeRenderContext.specialDutiesByTeacher.get(id)||[];
     const records=window.ExamSpecialCommittee?.getActiveRecords?.()||[];
     return records.filter(item=>
       String(item.inv1Id||item.inv1?.id||'')===id ||
       String(item.inv2Id||item.inv2?.id||'')===id
     );
   }
+  function buildRenderContext(rows) {
+    const context={
+      rows,roster:roster(),rowsByDate:new Map(),dateEntries:[],
+      assignedByTeacherDate:new Map(),assignedAnywhere:new Set(),
+      paidTeachers:new Set(),overrideTeachers:new Set(),
+      correctionsByTeacher:new Map(),floorDatesByTeacher:new Map(),
+      specialDutiesByTeacher:new Map(),specialOverlapByTeacherDate:new Map(),
+      metaByTeacher:new Map(),statusByTeacherDate:new Map(),
+      releaseMap:getReleaseMap(),releaseDates:[],
+      specialRecords:window.ExamSpecialCommittee?.getActiveRecords?.()||[]
+    };
+    context.releaseDates=[...new Set(Object.keys(context.releaseMap||{}).map(dateKey).filter(Boolean))].sort();
+    rows.forEach(row=>{
+      const date=dateKey(row.date);
+      if(date){if(!context.rowsByDate.has(date))context.rowsByDate.set(date,[]);context.rowsByDate.get(date).push(row);}
+      ['inv1','inv2'].forEach(slot=>{
+        const id=String(row[slot]?.id||'');if(!id)return;
+        context.assignedAnywhere.add(id);
+        const key=id+'|'+date;
+        if(!context.assignedByTeacherDate.has(key))context.assignedByTeacherDate.set(key,[]);
+        context.assignedByTeacherDate.get(key).push(row);
+        if(paid(row))context.paidTeachers.add(id);
+        if(row.dashboardManualOverride?.nationalityOverride)context.overrideTeachers.add(id);
+      });
+    });
+    context.dateEntries=[...context.rowsByDate.entries()];
+    context.specialRecords.forEach(item=>{
+      const ids=new Set(['inv1Id','inv2Id'].map((field,index)=>String(item[field]||item[index===0?'inv1':'inv2']?.id||'').trim()).filter(Boolean));
+      ids.forEach(id=>{
+        if(!context.specialDutiesByTeacher.has(id))context.specialDutiesByTeacher.set(id,[]);
+        context.specialDutiesByTeacher.get(id).push(item);
+      });
+    });
+    return context;
+  }
+  function hasSpecialDutyOverlapOnDate(teacher,date,rows) {
+    const id=String(teacher?.id||''),day=dateKey(date),context=activeRenderContext;
+    if(context?.rows===rows&&id){
+      const key=id+'|'+day;
+      if(context.specialOverlapByTeacherDate.has(key))return context.specialOverlapByTeacherDate.get(key);
+      const result=(context.rowsByDate.get(day)||[]).some(row=>specialDuty(teacher,row));
+      context.specialOverlapByTeacherDate.set(key,result);
+      return result;
+    }
+    return rows.some(row=>dateKey(row.date)===day&&specialDuty(teacher,row));
+  }
+  function getFloorDutyChecker() {
+    if(renderFloorDutyChecker)return renderFloorDutyChecker;
+    const teachers=state?.teachers||{};
+    const refs={floor:state?.floorMonitorAssignments,omani:teachers.omani,expat:teachers.expat,
+      schedule:state?.examSchedule,stages:state?.examStages,seatPolicy:state?.monitorCountByStageDate,
+      nationalityPolicy:state?.monitorNationalityByStageDate,g11Selection:state?.g11Selection,
+      g11Subjects:state?.g11CommitteeSubjects,g11Settings:state?.g11ClassSettings};
+    if(floorDutyCheckerCache&&Object.keys(refs).every(key=>floorDutyCheckerCache.refs[key]===refs[key]))
+      return floorDutyCheckerCache.checker;
+    const checker=ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
+    floorDutyCheckerCache={refs,checker};
+    return checker;
+  }
   function floorDuty(teacher,committee) {
-    return !!ConstraintValidator.isFloorMonitorConflict?.(teacher,committee,getActiveCommittees());
+    return !!getFloorDutyChecker()?.(teacher,committee);
   }
   function specialDuty(teacher,committee) {
     return !!window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(String(teacher?.id||''),dateKey(committee?.date),committee);
   }
   function assignmentsOnDate(rows,id,date,ignored) {
+    if(activeRenderContext?.rows===rows&&(!ignored||ignored.size===0))
+      return activeRenderContext.assignedByTeacherDate.get(String(id)+'|'+date)||[];
     return rows.filter(row=>dateKey(row.date)===date&&!ignored.has(String(row.uid))&&
       [row.inv1?.id,row.inv2?.id].some(value=>String(value||'')===String(id)));
   }
   function paidElsewhere(rows,id,ignored) {
+    if(activeRenderContext?.rows===rows&&(!ignored||ignored.size===0))
+      return activeRenderContext.paidTeachers.has(String(id));
     return rows.some(row=>paid(row)&&!ignored.has(String(row.uid))&&
       [row.inv1?.id,row.inv2?.id].some(value=>String(value||'')===String(id)));
   }
@@ -181,7 +264,7 @@
   }
   function validateRows(rows,requireComplete) {
     const base=ConstraintValidator.validateSchedule(rows,getReleaseMap());
-    const extra=[],people=rosterMap(),floorChecker=ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
+    const extra=[],people=rosterMap(),floorChecker=getFloorDutyChecker();
     rows.forEach(row=>['inv1','inv2'].forEach(slot=>{
       const assigned=row[slot];if(!assigned?.id||assigned.externalManual===true)return;
       const teacher=people.get(String(assigned.id));
@@ -200,8 +283,8 @@
     return {...base,violations,ok:violations.length===0,complete:violations.length===0&&!base.hasVacancies};
   }
   function violationSet(rows) {return new Set(validateRows(rows,false).violations||[]);}
-  function summary(rows) {
-    const stats=statsFor(rows),core=rows.filter(row=>!paid(row)),valid=validateRows(rows,false);
+  function summary(rows,stats=statsFor(rows)) {
+    const core=rows.filter(row=>!paid(row)),valid=validateRows(rows,false);
     // Fairness is compared among teachers who actually have a 9–11 committee duty.
     // Teachers assigned on one day remain visible and included in all workload data,
     // but are excluded only from the displayed day-equity calculation as requested.
@@ -230,11 +313,14 @@
     const hours=input.map(item=>item.hours),minHours=hours.length?Math.min(...hours):0,maxHours=hours.length?Math.max(...hours):0;
     const vacancies=rows.reduce((sum,row)=>sum+(row.inv1?.id?0:1)+(requiredSeats(row)===2&&!row.inv2?.id?1:0),0);
     const paidCount=rows.filter(paid).reduce((sum,row)=>sum+Number(!!row.inv1?.id)+Number(!!row.inv2?.id),0);
-    return {metrics,excludedOne,measured:measured.length,activeTeachers:eligible.length,
+    return {metrics,validation:valid,excludedOne,measured:measured.length,activeTeachers:eligible.length,
       minHours,maxHours,spreadHours:maxHours-minHours,vacancies,paidCount,total:rows.length};
   }
   function teacherMeta(teacher,stat,rows) {
     if(!teacher)return '';
+    const teacherId=String(teacher.id||'');
+    if(activeRenderContext?.rows===rows&&teacherId&&activeRenderContext.metaByTeacher.has(teacherId))
+      return activeRenderContext.metaByTeacher.get(teacherId);
     const core=[...(stat?.coreDays||[])],paidDays=[...(stat?.paidDays||[])],all=dayNumbers([...core,...paidDays]);
     const tags=[],correction=dayNumbers(corrections(teacher,rows)),floor=dayNumbers(floorDates(teacher,rows));
     const special=specialDuties(teacher);
@@ -245,11 +331,15 @@
     if(specialDayNumbers.length)tags.push('<span class="edm-ie-tag special">خ × '+special.length+' ('+specialDayNumbers.join('، ')+')'+
       (specialHours?' · '+fmtHours(specialHours)+' س':'')+'</span>');
     if(stat?.paidCount)tags.push('<span class="edm-ie-tag paid">م × '+stat.paidCount+' ('+dayNumbers(paidDays).join('، ')+')</span>');
-    if(rows.some(row=>row.dashboardManualOverride?.nationalityOverride&&[row.inv1?.id,row.inv2?.id].some(id=>String(id||'')===String(teacher.id))))
-      tags.push('<span class="edm-ie-tag override">استثناء التاسع</span>');
-    return '<div class="edm-ie-meta"><strong>'+fmtHours(stat?.coreHours)+' س</strong> أساسي'+
+    const hasOverride=activeRenderContext?.rows===rows
+      ? activeRenderContext.overrideTeachers.has(teacherId)
+      : rows.some(row=>row.dashboardManualOverride?.nationalityOverride&&[row.inv1?.id,row.inv2?.id].some(id=>String(id||'')===teacherId));
+    if(hasOverride)tags.push('<span class="edm-ie-tag override">استثناء التاسع</span>');
+    const markup='<div class="edm-ie-meta"><strong>'+fmtHours(stat?.coreHours)+' س</strong> أساسي'+
       (stat?.paidCount?' · <strong>'+fmtHours(stat.paidHours)+' س</strong> مدفوع':'')+
       ' · الأيام: '+(all.length?all.join('، '):'—')+(tags.length?'<div class="edm-ie-tags">'+tags.join('')+'</div>':'')+'</div>';
+    if(activeRenderContext?.rows===rows&&teacherId)activeRenderContext.metaByTeacher.set(teacherId,markup);
+    return markup;
   }
   function statusOnDay(teacher,date,rows) {
     // Match the target-specific validator: a separate, non-overlapping special
@@ -304,7 +394,8 @@
     if(!dates.length)return '<aside class="edm-ie-storage"><strong>المعلمون بلا تكليف والحفظ المؤقت</strong><p>لا توجد أيام اختبار.</p></aside>';
     if(!storageDay||!dates.includes(storageDay))storageDay=dates[0];
     const query=searchQuery.trim().toLocaleLowerCase('ar');
-    const availableForDay=roster().filter(teacher=>
+    const people=activeRenderContext?.rows===rows?activeRenderContext.roster:roster();
+    const availableForDay=people.filter(teacher=>
       !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length
     ).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
     const matches=item=>{
@@ -314,11 +405,13 @@
       if(query&&!(''+teacherName(item.teacher)+' '+String(item.teacher.subject||'')).toLocaleLowerCase('ar').includes(query))return false;
       return true;
     };
-    const held=roster().filter(teacher=>temporaryHoldIds.has(String(teacher.id)))
+    const held=people.filter(teacher=>temporaryHoldIds.has(String(teacher.id)))
       .map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)})).filter(matches);
     const unassigned=availableForDay.filter(item=>
       !temporaryHoldIds.has(String(item.teacher.id))&&
-      !rows.some(row=>['inv1','inv2'].some(slot=>String(row[slot]?.id||'')===String(item.teacher.id)))
+      !(activeRenderContext?.rows===rows
+        ? activeRenderContext.assignedAnywhere.has(String(item.teacher.id))
+        : rows.some(row=>['inv1','inv2'].some(slot=>String(row[slot]?.id||'')===String(item.teacher.id))))
     ).filter(matches);
     const renderPerson=(item,isHeld)=>{
       const teacher=item.teacher,stat=stats.get(String(teacher.id));
@@ -350,8 +443,8 @@
       (held.map(item=>renderPerson(item,true)).join('')||'<div class="edm-ie-empty">لا يوجد معلمون في الحفظ المؤقت.</div>')+'</section></div>'+
       '<footer><span>ت = تصحيح</span><span>ط = مراقبة الدور</span><span>خ = اللجنة الخاصة</span><span>م = تكليف مدفوع للثاني عشر</span></footer></aside>';
   }
-  function renderKpis(rows) {
-    const s=summary(rows),m=s.metrics;
+  function renderKpis(rows,computed) {
+    const s=computed||summary(rows),m=s.metrics;
     const dayEquityValue=s.measured>=2?m.daysPct+'%':'—';
     const dayEquityNote=s.measured>=2
       ? 'قورِن '+s.measured+' · استُبعد '+s.excludedOne+' (يوم واحد)'
@@ -540,8 +633,20 @@
       return;
     }
     renderBusy=true;
+    const previousFloorDutyChecker=renderFloorDutyChecker;
     try{
-      rowsCache=getRows(mode);const stats=statsFor(rowsCache);
+      const activeCommittees=getActiveCommittees();
+      renderFloorDutyChecker=ConstraintValidator.createFloorMonitorConflictChecker(activeCommittees);
+      rowsCache=getRows(mode,activeCommittees);
+      activeRenderContext=buildRenderContext(rowsCache);
+      const stats=statsFor(rowsCache);
+      const renderSummary=summary(rowsCache,stats);
+      lastValidatedRows=rowsCache;
+      lastValidatedResult=renderSummary.validation;
+      if(mode==='proposal'&&state.pendingDistributionProposal){
+        state.pendingDistributionProposal.metrics=renderSummary.metrics;
+        state.pendingDistributionProposal.validation=renderSummary.validation;
+      }
       const editable=mode==='proposal'||mode==='edit';
       const approvalButton=byId(mode==='proposal'?'edm-proposal-approve':'exam-workspace-approve-edit');
       const approvalDisabled=!approvalButton||approvalButton.disabled||approvalButton.classList.contains('hidden')||(mode==='edit'&&hasUnsavedChanges);
@@ -551,9 +656,8 @@
       const discardDisabled=!discardButton||discardButton.disabled;
       const label=mode==='proposal'?'مسودة مقترح — لم تتغير التكليفات الرسمية':
         mode==='edit'?'تعديل التوزيع المعتمد — مسودة حتى الاعتماد':'التوزيع الرسمي المعتمد — عرض فقط حتى بدء التعديل';
-      const s=summary(rowsCache);
       panel.innerHTML='<div class="head"><div><h2>محرر التوزيع التفاعلي</h2><p class="hint">جميع اللجان حسب التاريخ والصف، مع ساعات المعلمين والتصحيح ومراقبة الدور والتكليفات المدفوعة.</p></div><span class="status">'+esc(label)+'</span></div>'+
-        renderKpis(rowsCache)+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
+        renderKpis(rowsCache,renderSummary)+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
         '<button type="button" class="btn" data-editor-undo'+(!history.length?' disabled':'')+'>تراجع عن آخر حركة</button>'+
         (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal'+(discardDisabled?' disabled':'')+'>إلغاء المعاينة</button>':'')+
         (editable?(mode==='edit'?'<button type="button" class="btn" data-editor-save-draft'+(!hasUnsavedChanges?' disabled':'')+'>حفظ المسودة</button>':'')+'<button type="button" class="btn primary" data-editor-approve'+(approvalDisabled?' disabled':'')+'>'+(mode==='proposal'?'اعتماد المقترح وحفظه':'اعتماد التعديلات وحفظها')+'</button>':
@@ -565,7 +669,7 @@
         ' قاعدة السلامة: لا تكليفين للمعلم في التاريخ نفسه، ولا نقل في أيام التصحيح أو مراقبة الدور أو الاستثناءات أو تعارض التخصص.</div>'+
         '<div class="main"><div class="edm-ie-board-wrap">'+renderBoard(rowsCache,stats,mode)+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>';
       panel.classList.toggle('readonly',!editable);
-    }finally{renderBusy=false;}
+    }finally{renderBusy=false;renderFloorDutyChecker=previousFloorDutyChecker;activeRenderContext=null;}
   }
   function notify(message,type){if(typeof showToast==='function')showToast(message,type||'info');}
   function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],floorMonitorAssignments:JSON.parse(JSON.stringify(state.floorMonitorAssignments||[])),proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice(),holds:[...temporaryHoldIds]};}
@@ -582,18 +686,19 @@
       syncRows(rows,which);
       if(details){const p=state.pendingDistributionProposal;p.editorManualChanges=[...(p.editorManualChanges||[]),String(details).slice(0,240)].slice(-30);}
       selected=null;render();
-      if(typeof window.refreshExamDistributionManager==='function')window.refreshExamDistributionManager();
+      window.refreshExamDistributionProposalSummary?.();
       notify('تم تحديث المقترح فقط. لم يتغير التوزيع الرسمي.','success');return true;
     }
     if(which!=='edit')return false;
     state.assignments=cloneRows(rows);
     if(details&&typeof logAudit==='function')logAudit('تعديل تفاعلي للتوزيع',String(details).slice(0,240));
-    recomputeDerivedState({skipReleaseOptimization:true});
+    // Assignments are a local working draft. Do not rebuild release plans,
+    // dashboard reports and manager tables after every drag/drop operation.
+    // Their derived projections are refreshed once when the administrator saves.
+    derivedStateDirty=true;
     hasUnsavedChanges=true;
     selected=null;render();
-    if(typeof window.refreshExamDistributionManager==='function')window.refreshExamDistributionManager();
-    if(typeof renderAll==='function')renderAll();
-    notify('التغيير ظاهر في المحرر فقط ولم يُحفظ. اضغط «حفظ المسودة» لحفظه؛ الاعتماد خطوة منفصلة.','info');
+    notify('التغيير محفوظ في مساحة العمل المحلية فقط؛ تُحدَّث المؤشرات وتتم المزامنة عند حفظ المسودة.','info');
     return true;
   }
   function move(source,targetUid,targetSlot) {
@@ -609,7 +714,10 @@
     const targetPerson=clonePerson(target[targetSlot]);
     const ignored=new Set([String(targetUid)]);if(source.fromUid)ignored.add(String(source.fromUid));
     const person=rosterTeacher(source.teacherId);if(!person){notify('لم نعثر على المعلم في دليل المدرسة.','error');return false;}
-    const before=makeSnapshot(rowsCache),beforeErrors=violationSet(rowsCache);
+    const before=makeSnapshot(rowsCache);
+    const previousValidation=lastValidatedRows===rowsCache&&lastValidatedResult
+      ? lastValidatedResult : validateRows(rowsCache,false);
+    const beforeErrors=new Set(previousValidation.violations||[]);
     const releasedFloorDuties=which==='edit'?clearFloorDutyForDate(person,target.date):0;
     const issue=candidateIssue(person,target,rows,ignored,targetSlot);
     if(issue&&!issue.startsWith('استثناء إداري:')){
@@ -708,17 +816,21 @@
     notify(releasableFloor?'سيُلغى تكليف مراقبة الدور لهذا اليوم داخل المسودة عند إسناد المعلم.':'تم تحديد '+teacherName(teacher)+' من التخزين؛ اختر المقعد الهدف.','info');
   }
   function dayStatus(teacher,date,rows) {
-    if(assignmentsOnDate(rows,teacher.id,date,new Set()).length)return {type:'busy',label:'مكلف بلجنة'};
-    if(ConstraintValidator.isGradingReleaseDay(teacher,date,getReleaseMap()))return {type:'busy',label:'ت — تصحيح'};
-    const sample=rows.find(row=>dateKey(row.date)===date);
-    if(sample&&floorDuty(teacher,sample))return {type:'busy',label:'مراقب دور'};
-    if(ConstraintValidator.isExcused(teacher,date))return {type:'busy',label:'استثناء/إعفاء'};
-    // A special-committee duty is not a full-day lock when sessions do not overlap.
-    // The target committee's exact time interval is checked by candidateIssue().
-    if(rows.some(row=>dateKey(row.date)===date&&specialDuty(teacher,row)))
-      return {type:'available-special',label:'لجنة خاصة — راعِ الفترة'};
-    if(paidElsewhere(rows,teacher.id,new Set()))return {type:'available-paid',label:'متاح 9–11 · لديه م مدفوع'};
-    return {type:'available',label:'متاح'};
+    const context=activeRenderContext,id=String(teacher?.id||''),day=dateKey(date),cacheKey=id+'|'+day;
+    if(context?.rows===rows&&context.statusByTeacherDate.has(cacheKey))return context.statusByTeacherDate.get(cacheKey);
+    let result;
+    if(assignmentsOnDate(rows,id,day,new Set()).length)result={type:'busy',label:'مكلف بلجنة'};
+    else if(ConstraintValidator.isGradingReleaseDay(teacher,day,context?.rows===rows?context.releaseMap:getReleaseMap()))result={type:'busy',label:'ت — تصحيح'};
+    else {
+      const sample=context?.rows===rows?context.rowsByDate.get(day)?.[0]:rows.find(row=>dateKey(row.date)===day);
+      if(sample&&floorDuty(teacher,sample))result={type:'busy',label:'مراقب دور'};
+      else if(ConstraintValidator.isExcused(teacher,day))result={type:'busy',label:'استثناء/إعفاء'};
+      else if(hasSpecialDutyOverlapOnDate(teacher,day,rows))result={type:'available-special',label:'لجنة خاصة — راعِ الفترة'};
+      else if(paidElsewhere(rows,id,new Set()))result={type:'available-paid',label:'متاح 9–11 · لديه م مدفوع'};
+      else result={type:'available',label:'متاح'};
+    }
+    if(context?.rows===rows)context.statusByTeacherDate.set(cacheKey,result);
+    return result;
   }
   function dropMove(data,uid,slot) {
     if(data?.kind==='storage')move({teacherId:data.teacherId,fromUid:null,fromSlot:null},uid,slot);
@@ -735,10 +847,17 @@
         return;
       }
     } else ok=await api.begin('edit');
-    if(ok){history=[];selected=null;hasUnsavedChanges=false;render();notify('فُتحت التشكيلة الرسمية في محرر التعديل.','success');}
+    if(ok){history=[];selected=null;hasUnsavedChanges=false;derivedStateDirty=false;render();notify('فُتحت التشكيلة الرسمية في محرر التعديل.','success');}
+  }
+  function prepareForSave() {
+    if(currentMode()!=='edit'||!derivedStateDirty)return true;
+    recomputeDerivedState({skipReleaseOptimization:true});
+    derivedStateDirty=false;
+    return true;
   }
   async function saveDraft() {
     if(currentMode()!=='edit'||!hasUnsavedChanges)return false;
+    if(!prepareForSave())return false;
     const api=window.ExamDistributionWorkspace;
     if(typeof api?.saveDraft!=='function'){notify('ميزة حفظ المسودة غير متاحة في هذه النسخة.','error');return false;}
     const ok=await api.saveDraft();
@@ -866,6 +985,6 @@
         },600);
     },true);
   }
-  window.ExamInteractiveAssignmentEditor={render,getMode:currentMode,getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({temporaryHoldIds:[...temporaryHoldIds]}),restoreState:value=>{temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);render();},resetState:()=>{temporaryHoldIds.clear();hasUnsavedChanges=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.2.0'};
+  window.ExamInteractiveAssignmentEditor={render,prepareForSave,getMode:currentMode,getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({temporaryHoldIds:[...temporaryHoldIds]}),restoreState:value=>{temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);render();},resetState:()=>{temporaryHoldIds.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.2.1'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
