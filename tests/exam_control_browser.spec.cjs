@@ -3000,7 +3000,7 @@ test("exam viewer countdown follows the official stage date and time and sounds 
 
 test("exam viewer today and tomorrow filters always use Asia/Muscat dates", async ({ page }) => {
   // 21:30 UTC on Dec 19 is already 01:30 on Dec 20 in Muscat.
-  await page.clock.install({ time: new Date("2026-12-19T21:30:00.000Z") });
+  await page.clock.setFixedTime({ time: new Date("2026-12-19T21:30:00.000Z") });
   await page.emulateMedia({ colorScheme: "dark" });
   await openExam(page, {
     role: "admin",
@@ -3304,7 +3304,7 @@ function buildAllocationPolicyPayload() {
 }
 
 test("official Print Center keeps Grade 12 inside the unified daily monitoring matrix", async ({ page }) => {
-  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
+  await page.clock.setFixedTime({ time: new Date("2026-12-20T04:00:00.000Z") });
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.addInitScript(() => {
@@ -3431,7 +3431,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
 
 test("direct official print ignores initial about:blank and prints the populated report", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
+  await page.clock.setFixedTime({ time: new Date("2026-12-20T04:00:00.000Z") });
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
@@ -3501,7 +3501,7 @@ test("direct official print ignores initial about:blank and prints the populated
 
 test("official print preview opens and fits a mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
+  await page.clock.setFixedTime({ time: new Date("2026-12-20T04:00:00.000Z") });
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
@@ -3573,7 +3573,7 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
 
 test("preview ignores the iframe's initial about:blank load and waits for srcdoc", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
+  await page.clock.setFixedTime({ time: new Date("2026-12-20T04:00:00.000Z") });
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
@@ -3633,7 +3633,7 @@ test("preview load timeout closes the fixed preview overlay and restores print-c
 test("all populated official reports preview on a mobile viewport with the full school-size fixture", async ({ page }) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
+  await page.clock.setFixedTime({ time: new Date("2026-12-20T04:00:00.000Z") });
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
@@ -3675,7 +3675,7 @@ test("legacy general reports are absent while separate Grade 12 print action and
 });
 
 test("Grade 12 paid-monitoring print mode renders a separate Grade 12-only sheet", async ({ page }) => {
-  await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
+  await page.clock.setFixedTime({ time: new Date("2026-12-20T04:00:00.000Z") });
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
@@ -9797,7 +9797,7 @@ test("Grade 12 committees appear in the daily timeline on 29 December by stable 
 });
 
 test("committees viewer hosts the daily timeline, displays only scheduled dates and preserves all exam data", async ({ page }) => {
-  await page.clock.install({ time: new Date("2026-12-12T06:00:00.000Z") }); // 10:00 in Muscat
+  await page.clock.setFixedTime({ time: new Date("2026-12-12T06:00:00.000Z") }); // 10:00 in Muscat
   await page.addInitScript(() => {
     HTMLInputElement.prototype.showPicker = function () {
       this.dataset.showPickerCalled = "true";
