@@ -1182,11 +1182,6 @@
     // Reserve physical page space for the daily floor-monitor list, special
     // committee rows, optional reserve list and the two approval signatures.
     // Twenty-one committees remain the maximum target, not a forced overflow.
-    var floorCount = model.floorMonitors.filter(function(item) {
-      return val(item.name) && val(item.name) !== '—';
-    }).length;
-    var reserveCount = Array.isArray(model.reserveNames) ? model.reserveNames.length : 0;
-    var specialCount = Array.isArray(model.specialRows) ? model.specialRows.length : 0;
     // Eleven committees per sheet keeps signature areas comfortable.
     // Twenty-one/twenty-two committees therefore span two physical pages.
     var rowsPerPage = 11;
@@ -2053,6 +2048,13 @@
       '#'+ROOT_ID+' .summary-time{width:28mm;white-space:nowrap;}',
       '#'+ROOT_ID+' .summary-day-group,#'+ROOT_ID+' .summary-day-group tr{break-inside:avoid;page-break-inside:avoid;}','#'+ROOT_ID+' .summary-table tbody tr{height:13mm;}',
       '#'+ROOT_ID+' .os-page .sig-signature-table{table-layout:fixed;width:100%;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee{width:13%!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-grade{width:9%!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-subject{width:20%!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-invigilators{width:26%!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-signatures{width:32%!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee-row td{height:15mm!important;}',
+
       '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee-row{height:15mm;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .os-page .sig-signatures .split-row{height:7.2mm!important;min-height:7.2mm!important;padding:.5mm 1mm!important;}',
       '#'+ROOT_ID+' .os-page .sig-invigilators .split-row{height:7.2mm!important;min-height:7.2mm!important;padding:.5mm 1mm!important;}',
