@@ -272,7 +272,7 @@
       esc(teacher.subject||'التخصص غير محدد')+' · '+esc(teacherNat(teacher)||'الجنسية غير مؤكدة')+
       (override?' · <b>استثناء التاسع</b>':'')+'</small></div>'+
       (editable?'<div class="edm-ie-seat-actions"><button type="button" data-editor-pick-seat="'+uid+'|'+slot+'">نقل</button>'+
-      '<button type="button" class="store" data-editor-store="'+uid+'|'+slot+'">تخزين</button></div>':'')+
+      '<button type="button" class="store" data-editor-store="'+uid+'|'+slot+'">نقل للحفظ المؤقت</button></div>':'')+
       '</div>'+teacherMeta(teacher,stats.get(String(teacher.id)),rows)+'</div>';
   }
   function committeeMarkup(row,stats,which,rows) {
