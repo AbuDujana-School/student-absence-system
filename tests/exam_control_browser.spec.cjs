@@ -14126,6 +14126,8 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#exam-cloud-status")).toContainText("متصل", { timeout: 15000 });
   await expect(page.locator("#exam-workspace-discard")).toHaveCount(0);
   expect(await page.evaluate(() => typeof window.ExamDistributionWorkspace.discard)).toBe("undefined");
@@ -14181,6 +14183,10 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   expect(paused.activeMode).toBe(null);
   expect(paused.hasDraft).toBe(true);
   expect(paused.liveAssignments).toEqual(officialBefore.liveSnapshot.assignments);
+  await expect(page.locator("#exam-workspace-edit")).toBeVisible();
+  await expect(page.locator("#exam-workspace-edit")).toHaveText("تعديل التشكيلة الرسمية");
+  await expect(page.locator("#exam-workspace-resume")).toBeVisible();
+  await expect(page.locator("#exam-workspace-resume")).toHaveText("تعديل المسودة");
 
   await page.locator("#exam-workspace-resume").click();
   await expect(page.locator("#exam-workspace-pause")).toBeVisible();
@@ -14214,7 +14220,7 @@ test("distribution workspace keeps the official snapshot unchanged through save,
 
 
 
-test("saved official-edit draft has its own resume action and never opens the new-distribution draft", async ({ page }) => {
+test("official edit action resumes its saved edit draft without opening the new-distribution draft", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
     "grade9|2026/12/20": 1,
@@ -14229,6 +14235,9 @@ test("saved official-edit draft has its own resume action and never opens the ne
   ];
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  test.setTimeout(90000);
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator("#exam-workspace-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit");
   
@@ -14259,10 +14268,11 @@ test("saved official-edit draft has its own resume action and never opens the ne
 
   await page.locator("#exam-workspace-pause").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === null);
-  await expect(page.locator("#exam-workspace-resume-edit")).toBeVisible();
+  await expect(page.locator("#exam-workspace-edit")).toBeVisible();
+  await expect(page.locator("#exam-workspace-edit")).toHaveText("تعديل التشكيلة الرسمية");
   await expect(page.locator("#exam-workspace-resume")).toBeHidden();
 
-  await page.locator("#exam-workspace-resume-edit").click();
+  await page.locator("#exam-workspace-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit");
   const resumed = await page.evaluate(() => {
     const envelope = StorageManager.serialize();

@@ -4457,6 +4457,40 @@ body.theme-light header.exam-command-header.no-print #btn-run-algo span {
   margin:14px 0;padding:14px 16px;border-radius:16px;
   border:1px solid #cbd5e1;background:#f8fafc;color:#19324c;
 }
+#exam-distribution-manager .edm-workspace-actions{
+  margin:8px 0 14px;padding:0;border:0;background:transparent;
+}
+#exam-distribution-manager .edm-workspace-action-list{
+  display:flex;align-items:center;flex-wrap:wrap;gap:9px;width:100%;
+}
+#exam-distribution-manager .edm-workspace-action{
+  min-height:39px;padding:9px 15px;border-radius:12px;
+  border:1px solid #cbd5e1;background:#fff;color:#24364b;
+  font-size:12px;font-weight:900;line-height:1.35;cursor:pointer;
+  transition:filter .15s ease,transform .15s ease;
+}
+#exam-distribution-manager .edm-workspace-action.edm-action-primary{
+  color:#fff;background:linear-gradient(120deg,#0f766e,#0d9488);border-color:#0f766e;
+}
+#exam-distribution-manager .edm-workspace-action.edm-action-official{
+  color:#7c2d12;background:#fff7ed;border-color:#fdba74;
+}
+#exam-distribution-manager .edm-workspace-action.edm-action-draft{
+  color:#1d4ed8;background:#eff6ff;border-color:#93c5fd;
+}
+#exam-distribution-manager .edm-workspace-action.edm-action-neutral{
+  color:#334155;background:#f8fafc;border-color:#cbd5e1;
+}
+#exam-distribution-manager .edm-workspace-action.edm-action-approve{
+  color:#fff;background:linear-gradient(120deg,#065f46,#047857);border-color:#047857;
+}
+#exam-distribution-manager .edm-workspace-action:hover:not(:disabled){
+  filter:brightness(.97);transform:translateY(-1px);
+}
+#exam-distribution-manager .edm-workspace-action:disabled{
+  cursor:not-allowed;opacity:.62;
+}
+
 #exam-distribution-manager .edm-policy-box>div{min-width:180px;flex:1 1 220px}
 #exam-distribution-manager .edm-pre-exception-link{
   display:inline-flex;align-items:center;justify-content:center;min-height:36px;
