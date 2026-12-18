@@ -1251,7 +1251,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           !!school && !!range && range.tagName === "BDI" &&
           range.textContent.trim() === "(9-12)" && range.getAttribute("dir") === "ltr" &&
           /unicode-bidi:bidi-override/.test(range.getAttribute("style") || "") &&
-          printDocuments.signature.includes(".sig-school-range{display:inline-block;direction:ltr!important;unicode-bidi:bidi-override!important;");
+          printDocuments.signature.includes(".os-page .header-right{width:38%;flex:0 0 38%;display:flex!important;flex-direction:column!important;") &&
+          printDocuments.signature.includes(".os-page .header-right>.sig-header-line{display:block!important;width:100%;") &&
+          printDocuments.signature.includes(".sig-school-name{display:block!important;width:100%;");
       })(),
       signatureIsSingleDailySheet: (signature.match(/<section class="os-page">/g) || []).length >= 2 &&
         signature.includes("الفترة الأولى") && signature.includes("الفترة الثانية") &&
