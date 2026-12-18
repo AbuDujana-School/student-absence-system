@@ -83,8 +83,7 @@ Deno.test("rejects malformed v8 workspace metadata or nested snapshots", () => {
   const invalidDraft = validEnvelope();
   invalidDraft.workspace.payload.schemaVersion = 6;
   assert(!validExamPayload(invalidDraft), "The workspace must contain a validated v7 core snapshot.");
-  const missingOfficial = validEnvelope();
-  delete missingOfficial.officialSnapshot;
+  const { officialSnapshot: _omittedOfficial, ...missingOfficial } = validEnvelope();
   assert(!validExamPayload(missingOfficial), "A workspace must never be accepted without its official baseline.");
 });
 
