@@ -189,7 +189,7 @@
   }
   function validateRows(rows,requireComplete) {
     const base=ConstraintValidator.validateSchedule(rows,getReleaseMap());
-    const extra=[],people=rosterMap(),floorChecker=ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
+    const extra=[],people=rosterMap(),floorChecker=renderFloorDutyChecker||ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
     rows.forEach(row=>['inv1','inv2'].forEach(slot=>{
       const assigned=row[slot];if(!assigned?.id||assigned.externalManual===true)return;
       const teacher=people.get(String(assigned.id));
@@ -751,7 +751,7 @@
         return;
       }
     } else ok=await api.begin('edit');
-    if(ok){history=[];selected=null;hasUnsavedChanges=false;render();notify('فُتحت التشكيلة الرسمية في محرر التعديل.','success');}
+    if(ok){history=[];selected=null;hasUnsavedChanges=false;derivedStateDirty=false;render();notify('فُتحت التشكيلة الرسمية في محرر التعديل.','success');}
   }
   function prepareForSave() {
     if(currentMode()!=='edit'||!derivedStateDirty)return true;
@@ -889,6 +889,6 @@
         },600);
     },true);
   }
-  window.ExamInteractiveAssignmentEditor={render,prepareForSave,getMode:currentMode,getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({temporaryHoldIds:[...temporaryHoldIds]}),restoreState:value=>{temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);render();},resetState:()=>{temporaryHoldIds.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.2.0'};
+  window.ExamInteractiveAssignmentEditor={render,prepareForSave,getMode:currentMode,getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({temporaryHoldIds:[...temporaryHoldIds]}),restoreState:value=>{temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);render();},resetState:()=>{temporaryHoldIds.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.2.1'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
