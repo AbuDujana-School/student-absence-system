@@ -13835,7 +13835,7 @@ test("interactive storage keeps an excused teacher unavailable even with a non-o
 
   const teacherCard = editor.locator('[data-editor-pick-storage="duty-swap-teacher-2"]');
   await expect(teacherCard).toBeVisible();
-  await expect(teacherCard.locator("..")).toContainText("استثناء/إعفاء");
+  await expect(teacherCard.locator("xpath=..")).toContainText("استثناء/إعفاء");
   await expect(teacherCard).toBeDisabled();
 });
 
