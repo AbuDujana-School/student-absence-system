@@ -995,8 +995,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureExcludesAlreadyAssignedReserve: !signatureWithReserveModel.reserveNames.includes("معلم مراقبة إضافي") && !signatureWithReserve.includes("معلم مراقبة إضافي"),
       matrixHasSelectedReserve: matrixWithReserve.includes("om-reserve-cell") && matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20")?.reserve === true,
       matrixHasFirstPeriod: matrix.includes('<td class="om-day-cell om-assigned-cell"><span class="om-duty-entry"><small class="om-duty-committee'),
-      matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x1") === true,
-      matrixGrade9SecondPeriod: matrixModel.duties.get("id:official-print-5|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x2") === true,
+      matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x") === true,
+      matrixGrade9SecondPeriod: matrixModel.duties.get("id:official-print-5|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x") === true,
+      matrixGrade11FirstPeriod: matrixModel.duties.get("id:official-print-3|2026/12/20")?.assignments.some(item => item.stageId === "grade11" && item.periodMark === "x1") === true,
+      matrixGrade11SecondPeriod: matrixModel.duties.get("id:official-print-4|2026/12/20")?.assignments.some(item => item.stageId === "grade11" && item.periodMark === "x2") === true,
       matrixGrade12FirstPeriod: matrixModel.duties.get("id:official-print-12-only|2026/12/27")?.assignments.some(item => item.stageId === "grade12" && item.periodId === "1") === true,
       matrixGrade12SecondPeriod: matrixModel.duties.get("id:official-print-12-second|2026/12/29")?.assignments.some(item => item.stageId === "grade12" && item.periodId === "2") === true,
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
@@ -1162,6 +1164,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixGrade9FirstPeriod).toBe(true);
   expect(result.matrixGrade9SecondPeriod).toBe(true);
+  expect(result.matrixGrade11FirstPeriod).toBe(true);
+  expect(result.matrixGrade11SecondPeriod).toBe(true);
   expect(result.matrixGrade12FirstPeriod).toBe(true);
   expect(result.matrixGrade12SecondPeriod).toBe(true);
   expect(result.matrixHasTeachers).toBe(true);
