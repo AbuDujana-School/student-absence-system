@@ -1445,7 +1445,7 @@ const dayMatrixHtml = printApi.matrixHtml([printDate1]);
 assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('الكيمياء') &&
   dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">3</span>') &&
   dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">4</span>') &&
-  dayMatrixHtml.includes('class="stage-subhead floor-subhead">مراقب الدور</th>') &&
+  dayMatrixHtml.includes('class="om-floor-head-label om-vertical-pair"') && dayMatrixHtml.includes('<span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span>') &&
   dayMatrixHtml.includes('<sub class="om-duty-period-mark" aria-label="الفترة الأولى">1</sub>') &&
   dayMatrixHtml.includes('<sub class="om-duty-period-mark" aria-label="الفترة الثانية">2</sub>') &&
   dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
