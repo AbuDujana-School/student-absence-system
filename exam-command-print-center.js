@@ -771,15 +771,14 @@
       ? (academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year-1)+' / '+
         ((academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year-1)+1) : '';
     var semesterLabel = termLabel().split(' • العام الدراسي')[0];
-    var floorColumnWidth = 3;
-    var gradeColumnWidth = Math.max(3.4,
-      (281 - 27 - (model.dates.length * (floorColumnWidth + 5))) / (model.dates.length * 4));
+    var gradeColumnWidth = Math.max(5.5,
+      (281 - 27 - (model.dates.length * 5)) / (model.dates.length * 3));
     var matrixColumns = '<colgroup><col style="width:27mm">';
     model.dates.forEach(function () {
-      for (var gradeColumn = 0; gradeColumn < 4; gradeColumn++) {
+      for (var gradeColumn = 0; gradeColumn < 3; gradeColumn++) {
         matrixColumns += '<col style="width:' + gradeColumnWidth.toFixed(2) + 'mm">';
       }
-      matrixColumns += '<col style="width:' + floorColumnWidth + 'mm"><col style="width:5mm">';
+      matrixColumns += '<col style="width:5mm">';
     });
     matrixColumns += '</colgroup>';
     var pageTotal = teacherPages.length*datePages.length;
@@ -791,13 +790,12 @@
         pageNumber++;
         var dayHeaders = datePage.map(function(date) {
           var first = model.records.find(function(record){return record.date===date;});
-          return '<th class="day-head day-group" colspan="6"><span>'+esc(dayName(date,first&&first.day))+
+          return '<th class="day-head day-group" colspan="4"><span>'+esc(dayName(date,first&&first.day))+
             '</span><bdi dir="ltr">'+esc(displayDate(date))+'</bdi></th>';
         }).join('');
         var subHeaders = datePage.map(function() {
           return '<th class="stage-subhead">9</th><th class="stage-subhead">10</th>'+
-            '<th class="stage-subhead">11</th><th class="stage-subhead">12</th>'+
-            '<th class="stage-subhead floor-subhead"><span class="om-floor-head-label om-vertical-pair"><span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span></span></th><th class="stage-subhead reserve-subhead"><span class="om-vertical-label">احتياط</span></th>';
+            '<th class="stage-subhead">11</th><th class="stage-subhead reserve-subhead">احتياط</th>';
         }).join('');
         function gradeCell(duty,stage) {
           var items = duty && duty.assignmentsByStage
@@ -825,20 +823,25 @@
             var duty = model.duties.get(personKey(teacher)+'|'+date) || {assignments:[],floorMonitor:false};
             duty.teacher = teacher;
             duty.date = date;
-            var floor = duty.floorMonitor
-              ? '<td class="om-day-cell om-monitor-cell"><span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span></td>'
-              : '<td class="om-day-cell om-empty-grade"></td>';
             var reserve = duty.reserve
               ? '<td class="om-day-cell om-reserve-cell"><strong>x</strong></td>'
               : '<td class="om-day-cell om-empty-grade"></td>';
             return gradeCell(duty,'grade9')+gradeCell(duty,'grade10')+
-              gradeCell(duty,'grade11')+gradeCell(duty,'grade12')+floor+reserve;
+              gradeCell(duty,'grade11')+reserve;
           }).join('');
           return '<tr><td class="om-teacher">'+esc(teacher.name)+'</td>'+cells+'</tr>';
         }).join('');
-        // External/manual floor monitors are printed as a separate supplemental
-        // section. They never enter the teacher roster, workload totals or fairness model.
-        var manualFloorPeople = new Map();
+        // Floor monitors and Grade 12 remain visible in separate registers;
+        // neither is squeezed into the four daily columns of the core 9–11 matrix.
+        var floorPeople = new Map();
+        model.roster.forEach(function(person) {
+          var key = personKey(person), assignedDates = new Set();
+          datePage.forEach(function(date) {
+            var duty = model.duties.get(key+'|'+date);
+            if (duty && duty.floorMonitor) assignedDates.add(date);
+          });
+          if (assignedDates.size) floorPeople.set(key,{name:person.name,dates:assignedDates});
+        });
         (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function(item) {
           if (!item || item.manualOnly !== true || !item.displayName) return;
           var date = dateKey(item.date);
@@ -846,35 +849,52 @@
             return dateKey(record.date) === date && getExamPeriodId(record) === String(item.periodId || '');
           })) return;
           var name = String(item.displayName).trim();
-          var key = name.normalize('NFKC').toLocaleLowerCase('ar');
-          if (!manualFloorPeople.has(key)) manualFloorPeople.set(key, {name:name, dates:new Set()});
-          manualFloorPeople.get(key).dates.add(date);
+          var key = 'manual-floor:'+name.normalize('NFKC').toLocaleLowerCase('ar');
+          if (!floorPeople.has(key)) floorPeople.set(key,{name:name,dates:new Set()});
+          floorPeople.get(key).dates.add(date);
         });
-        var manualFloorRows = Array.from(manualFloorPeople.values()).map(function(person) {
+        var floorRows = Array.from(floorPeople.values()).map(function(person) {
           var cells = datePage.map(function(date) {
-            return '<td class="om-day-cell om-empty-grade"></td><td class="om-day-cell om-empty-grade"></td>'+
-              '<td class="om-day-cell om-empty-grade"></td><td class="om-day-cell om-empty-grade"></td>'+
-              '<td class="om-day-cell '+(person.dates.has(date) ? 'om-monitor-cell' : 'om-empty-grade')+'">'+
-              (person.dates.has(date) ? '<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>' : '')+'</td>'+
-              '<td class="om-day-cell om-empty-grade"></td>';
+            return '<td class="om-day-cell '+(person.dates.has(date) ? 'om-monitor-cell' : 'om-empty-grade')+'">'+
+              (person.dates.has(date) ? '<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>' : '')+'</td>';
           }).join('');
-          return '<tr class="om-manual-floor-row"><td class="om-teacher">مراقب دور (يدوي): '+esc(person.name)+'</td>'+cells+'</tr>';
+          return '<tr><td class="om-teacher">'+esc(person.name)+'</td>'+cells+'</tr>';
         }).join('');
+        var floorRegister = floorRows
+          ? '<h2 class="om-supplement-title">سجل مراقبي الدور</h2><table class="om-matrix-table om-supplement-table"><thead><tr><th class="om-teacher-head">اسم مراقب الدور</th>'+
+            datePage.map(function(date){var first=model.records.find(function(record){return record.date===date;});return '<th class="day-head">'+esc(dayName(date,first&&first.day))+'<br><bdi dir="ltr">'+esc(displayDate(date))+'</bdi></th>';}).join('')+
+            '</tr></thead><tbody>'+floorRows+'</tbody></table>' : '';
+        var grade12Rows = teacherPage.filter(function(person) {
+          return datePage.some(function(date) {
+            var duty=model.duties.get(personKey(person)+'|'+date);
+            return duty && duty.assignmentsByStage && (duty.assignmentsByStage.get('grade12')||[]).length;
+          });
+        }).map(function(person) {
+          var cells=datePage.map(function(date) {
+            var duty=model.duties.get(personKey(person)+'|'+date)||{assignments:[],assignmentsByStage:new Map()};
+            duty.teacher=person; duty.date=date;
+            return gradeCell(duty,'grade12');
+          }).join('');
+          return '<tr><td class="om-teacher">'+esc(person.name)+'</td>'+cells+'</tr>';
+        }).join('');
+        var grade12Register = grade12Rows
+          ? '<h2 class="om-supplement-title">تكليفات الصف الثاني عشر — سجل مستقل</h2><table class="om-matrix-table om-supplement-table"><thead><tr><th class="om-teacher-head">اسم المعلم</th>'+
+            datePage.map(function(date){var first=model.records.find(function(record){return record.date===date;});return '<th class="day-head">'+esc(dayName(date,first&&first.day))+'<br><bdi dir="ltr">'+esc(displayDate(date))+'</bdi></th>';}).join('')+
+            '</tr></thead><tbody>'+grade12Rows+'</tbody></table>' : '';
         output.push('<section class="om-page"><div class="om-sheet-header">'+
           '<div class="om-sheet-right">وزارة التعليم<br>مدرسة أبو دجانة الأنصاري للبنين <bdi dir="ltr">(9-12)</bdi></div>'+
           '<div class="om-sheet-center"><h1>كشف توزيع المراقبين والاحتياط</h1>'+
           '<div class="om-sheet-meta">الفترة: '+esc(periodRange)+' | عدد المعلمين: '+model.roster.length+
-          ' | الصفوف: 9 - 10 - 11 - 12</div></div>'+
+          ' | التوزيع الأساسي: الصفوف 9 - 10 - 11</div></div>'+
           '<div class="om-sheet-left">الفصل الدراسي: '+esc(semesterLabel)+'<br>العام الدراسي: '+esc(academicYear)+'</div></div>'+
           '<div class="om-sheet-legend"><span><i class="om-legend-box om-duty-key"></i>مراقبة لجنة</span>'+
           '<span><i class="om-legend-box om-correction-key"></i>تصحيح</span>'+
           '<span><b class="om-legend-period">1</b>الفترة الأولى</span>'+
           '<span><b class="om-legend-period">2</b>الفترة الثانية</span>'+
-          '<span><b class="om-legend-floor">●</b>مراقب الدور</span>'+
           '<span><b class="om-legend-period">x</b>احتياط</span>'+
-          '<span>الصفوف: 9 • 10 • 11 • 12</span></div>'+
+          '<span>الصفوف: 9 • 10 • 11</span></div>'+
           '<table class="om-matrix-table">'+matrixColumns+'<thead><tr><th class="om-teacher-head" rowspan="2">اسم المعلم</th>'+dayHeaders+
-          '</tr><tr>'+subHeaders+'</tr></thead><tbody>'+rows+manualFloorRows+'</tbody></table>'+
+          '</tr><tr>'+subHeaders+'</tr></thead><tbody>'+rows+'</tbody></table>'+grade12Register+floorRegister+
           '<div class="om-sheet-footer"><span>سجل التكليفات الفعلية للمراقبين ومراقبي الدور</span>'+
           '<span>تاريخ الطباعة: '+esc(printDateToday())+'</span><span>صفحة '+pageNumber+' من '+pageTotal+'</span></div></section>');
       });
