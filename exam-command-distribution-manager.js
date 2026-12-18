@@ -1576,6 +1576,7 @@
     renderSharedMonitoringGroups();
     renderPolicySettings();
     renderPreDistributionSettings();
+    window.ExamSpecialCommittee?.render();
     renderGradingReleaseControls();
     renderDates();
     if (activeDate) renderDetails(activeDate);
@@ -1590,6 +1591,7 @@
     recomputeDerivedState();
     renderPreDistributionSettings();
     renderSharedMonitoringGroups();
+    window.ExamSpecialCommittee?.render();
     root().classList.remove('hidden');
     document.body.classList.add('edm-manager-open');
     showDates();

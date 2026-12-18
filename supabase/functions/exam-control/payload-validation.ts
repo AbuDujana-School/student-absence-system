@@ -11,6 +11,21 @@ function validCalendarDate(value: unknown): value is string {
     parsed.getUTCDate() === day;
 }
 
+function validClockTime(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const parts = value.split(":");
+  if (parts.length !== 2 || !/^[0-9]{2}$/.test(parts[0]) || !/^[0-9]{2}$/.test(parts[1])) return false;
+  const hour = Number(parts[0]);
+  const minute = Number(parts[1]);
+  return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+}
+
+function clockMinutes(value: unknown): number {
+  if (!validClockTime(value) || typeof value !== "string") return Number.NaN;
+  const [hour, minute] = value.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
 function validMonitorCountByStageDate(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isPlainObject(value) || Object.keys(value).length > 2500) return false;
@@ -51,6 +66,79 @@ function validSharedMonitoringGroups(value: unknown): boolean {
       localMemberIds.add(rawId);
       allMemberIds.add(rawId);
     }
+    return true;
+  });
+}
+
+function validSpecialSegments(
+  value: unknown,
+  startMin: number,
+  endMin: number,
+  actualMinutes: number,
+): boolean {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 100) return false;
+  let total = 0;
+  let previousEnd = -1;
+  for (const rawSegment of value) {
+    if (!isPlainObject(rawSegment) || !validClockTime(rawSegment.start) ||
+        !validClockTime(rawSegment.end) ||
+        typeof rawSegment.startMin !== "number" || !Number.isSafeInteger(rawSegment.startMin) ||
+        typeof rawSegment.endMin !== "number" || !Number.isSafeInteger(rawSegment.endMin) ||
+        rawSegment.startMin !== clockMinutes(rawSegment.start) ||
+        rawSegment.endMin !== clockMinutes(rawSegment.end) ||
+        rawSegment.endMin <= rawSegment.startMin || rawSegment.startMin <= previousEnd) return false;
+    total += rawSegment.endMin - rawSegment.startMin;
+    previousEnd = rawSegment.endMin;
+  }
+  const first = value[0] as Record<string, unknown>;
+  const last = value[value.length - 1] as Record<string, unknown>;
+  return first.startMin === startMin && last.endMin === endMin && total === actualMinutes;
+}
+
+function validSpecialCommittee(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (!isPlainObject(value) || typeof value.enabled !== "boolean" ||
+      (value.monitorCount !== 1 && value.monitorCount !== 2) ||
+      !Array.isArray(value.stageIds) || value.stageIds.length > 4) return false;
+  const allowedStages = new Set(["grade9", "grade10", "grade11", "grade12"]);
+  const selected = new Set<string>();
+  for (const rawStageId of value.stageIds) {
+    if (typeof rawStageId !== "string" || !allowedStages.has(rawStageId) ||
+        selected.has(rawStageId)) return false;
+    selected.add(rawStageId);
+  }
+  if (value.enabled && selected.size === 0) return false;
+  if (!Array.isArray(value.assignments) || value.assignments.length > 2000) return false;
+  const seenUids = new Set<string>();
+  return value.assignments.every((rawItem) => {
+    if (!isPlainObject(rawItem) || typeof rawItem.uid !== "string" ||
+        !/^[A-Za-z0-9_-]{1,180}$/.test(rawItem.uid) || seenUids.has(rawItem.uid) ||
+        !validCalendarDate(rawItem.date) ||
+        !validClockTime(rawItem.start) || !validClockTime(rawItem.end) ||
+        typeof rawItem.startMin !== "number" || !Number.isSafeInteger(rawItem.startMin) ||
+        typeof rawItem.endMin !== "number" || !Number.isSafeInteger(rawItem.endMin) ||
+        rawItem.startMin < 0 || rawItem.endMin > 1440 || rawItem.endMin <= rawItem.startMin ||
+        rawItem.startMin !== clockMinutes(rawItem.start) || rawItem.endMin !== clockMinutes(rawItem.end) ||
+        typeof rawItem.actualMinutes !== "number" || !Number.isSafeInteger(rawItem.actualMinutes) ||
+        rawItem.actualMinutes <= 0 || rawItem.actualMinutes > 720 ||
+        typeof rawItem.hours !== "number" || !Number.isFinite(rawItem.hours) ||
+        rawItem.hours <= 0 || rawItem.hours > 12 ||
+        Math.abs(rawItem.hours - (rawItem.actualMinutes / 60)) >= 0.0001 ||
+        !validSpecialSegments(rawItem.segments, rawItem.startMin, rawItem.endMin, rawItem.actualMinutes) ||
+        typeof rawItem.periodId !== "string" || rawItem.periodId.length > 64 ||
+        !Array.isArray(rawItem.stageIds) || rawItem.stageIds.length < 1 ||
+        rawItem.stageIds.length > 4 ||
+        rawItem.stageIds.some((id) => typeof id !== "string" || !allowedStages.has(id)) ||
+        new Set(rawItem.stageIds).size !== rawItem.stageIds.length ||
+        (rawItem.inv1Id !== undefined && rawItem.inv1Id !== null &&
+          (typeof rawItem.inv1Id !== "string" || rawItem.inv1Id.length > 256)) ||
+        (rawItem.inv2Id !== undefined && rawItem.inv2Id !== null &&
+          (typeof rawItem.inv2Id !== "string" || rawItem.inv2Id.length > 256)) ||
+        (rawItem.inv1Manual !== undefined && typeof rawItem.inv1Manual !== "boolean") ||
+        (rawItem.inv2Manual !== undefined && typeof rawItem.inv2Manual !== "boolean")) {
+      return false;
+    }
+    seenUids.add(rawItem.uid);
     return true;
   });
 }
@@ -182,5 +270,6 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
   if (!validMonitorNationalityByStageDate(value.monitorNationalityByStageDate)) return false;
   if (!validFloorMonitorAssignments(value.floorMonitorAssignments, teachers, value.examSchedule)) return false;
   if (!validSharedMonitoringGroups(value.sharedMonitoringGroups)) return false;
+  if (!validSpecialCommittee(value.specialCommittee)) return false;
   return true;
 }

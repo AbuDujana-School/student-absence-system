@@ -20,6 +20,7 @@ on:
       - "exam-command-allocation.js"
       - "exam-command-distribution-manager.js"
       - "exam-command-floor-monitor-manager.js"
+      - "exam-command-special-committee.js"
       - "exam-command-ui-helpers.js"
       - "exam-command-fairness.js"
       - "exam-control-integration.js"
@@ -39,11 +40,20 @@ on:
     branches:
       - "feature/exam-command-isolation-20261209"
       - "feat/exam-shared-monitor-days-20261217"
+      - "feat/exam-special-committee-20261217"
     paths:
       - "exam-command.html"
       - "exam-command.css"
       - "exam-command-core.js"
+      - "exam-command-print-center.js"
       - "exam-command-cloud.js"
+      - "exam-command-distribution-manager.js"
+      - "exam-command-reports.js"
+      - "exam-command-special-committee.js"
+      - ".github/workflows/validate-exam-control.yml"
+      - ".github/scripts/test-exam-command-assets.cjs"
+      - ".github/scripts/test-sw-navigation.cjs"
+      - "supabase/functions/exam-control/**"
       - "exam-command-print-gates.js"
       - "exam-command-date-utils.js"
       - "exam-command-dashboard.js"
@@ -103,6 +113,7 @@ jobs:
           node --check exam-command-allocation.js
           node --check exam-command-distribution-manager.js
           node --check exam-command-floor-monitor-manager.js
+          node --check exam-command-special-committee.js
           node --check exam-command-ui-helpers.js
           node --check exam-command-fairness.js
           python3 - <<'PY'

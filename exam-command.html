@@ -10,7 +10,7 @@
   <style id="print-page-style">
     @media print { @page { size: A4 portrait; margin: 10mm; } }
   </style>
-    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261217-shared-monitor-days-2" />
+    <link id="exam-command-stylesheet" rel="stylesheet" href="./exam-command.css?v=20261217-special-committee-1" />
 
   
 
@@ -1200,6 +1200,8 @@
         <div id="edm-shared-monitor-groups"></div>
       </section>
 
+      <section id="edm-special-committee-panel" class="edm-policy-box edm-special-committee" aria-label="إدارة اللجنة الخاصة" aria-live="polite"></section>
+
       <section class="edm-policy-box edm-grade12-policy" aria-label="المراقبة المشتركة لجميع صفوف المدرسة">
         <div><strong>دليل المراقبين الموحد — الصفوف 9–12</strong>
           <p id="edm-shared-roster-note">جميع المعلمين المسجلين في دليل المدرسة مؤهلون للمراقبة في جميع الصفوف. لا تُنشأ أسماء جديدة ولا تُعزل قائمة معلمي الصف الثاني عشر عن بقية المدرسة.</p>
@@ -1253,7 +1255,7 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261217-cross-day-exchange-2"></script>
+<script src="./exam-command-rules.js?v=20261217-special-duty-1"></script>
 <script src="./exam-command-viewer.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-reports.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-allocation.js?v=20261218-strict-replacement-guards-1"></script>
@@ -1265,9 +1267,10 @@
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261217-sync-recovery-1"></script>
 <script src="./exam-command-distribution-manager.js?v=20261217-shared-release-split-1"></script>
+<script src="./exam-command-special-committee.js?v=20261217-special-committee-7"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-print-center.js?v=20261217-touch-dedup-1"></script>
+<script src="./exam-command-print-center.js?v=20261217-special-committee-2"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -1300,6 +1303,7 @@
       floorMonitorSubjectLabels: {},
       grade12DedicatedTeacherIds: [],
       sharedMonitoringGroups: [],
+      specialCommittee: { enabled: false, monitorCount: 1, stageIds: [], assignments: [] },
       coreReleaseMap: {},
       coreGradingReleaseSchedule: [],
       coreGradingReleasePlanOk: true,
@@ -1354,6 +1358,7 @@
           gradingReleaseDecisions: state.gradingReleaseDecisions,
           grade12DedicatedTeacherIds: state.grade12DedicatedTeacherIds,
           sharedMonitoringGroups: state.sharedMonitoringGroups,
+          specialCommittee: state.specialCommittee,
           isDemoMode: state.isDemoMode,
           distributionDirty: state.distributionDirty,
           distributionVersion: state.distributionVersion,
@@ -1443,6 +1448,45 @@
             Object.values(parsed.g11Selection).every(items =>
               Array.isArray(items) && items.every(Number.isSafeInteger)));
         if (!validG11Selection) return false;
+        const validSpecialDate = value => {
+          if (typeof value !== 'string' || value.length !== 10) return false;
+          const parts = value.split('/');
+          if (parts.length !== 3 || !/^[0-9]{4}$/.test(parts[0]) ||
+              !/^[0-9]{2}$/.test(parts[1]) || !/^[0-9]{2}$/.test(parts[2])) return false;
+          const [year, month, day] = parts.map(Number);
+          const parsedDate = new Date(Date.UTC(year, month - 1, day));
+          return parsedDate.getUTCFullYear() === year &&
+            parsedDate.getUTCMonth() === month - 1 && parsedDate.getUTCDate() === day;
+        };
+        const validSpecialTime = value => {
+          if (typeof value !== 'string') return false;
+          const parts = value.split(':');
+          if (parts.length !== 2 || !/^[0-9]{2}$/.test(parts[0]) || !/^[0-9]{2}$/.test(parts[1])) return false;
+          const hour = Number(parts[0]), minute = Number(parts[1]);
+          return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+        };
+        const specialClockMinutes = value => {
+          if (!validSpecialTime(value)) return NaN;
+          const parts = value.split(':').map(Number);
+          return parts[0] * 60 + parts[1];
+        };
+        const validSpecialSegments = (segments, startMin, endMin, actualMinutes) => {
+          if (!Array.isArray(segments) || segments.length < 1 || segments.length > 100) return false;
+          let total = 0, previousEnd = -1;
+          for (const segment of segments) {
+            if (!segment || typeof segment !== 'object' || !validSpecialTime(segment.start) ||
+                !validSpecialTime(segment.end) || !Number.isSafeInteger(segment.startMin) ||
+                !Number.isSafeInteger(segment.endMin) ||
+                segment.startMin !== specialClockMinutes(segment.start) ||
+                segment.endMin !== specialClockMinutes(segment.end) ||
+                segment.endMin <= segment.startMin || segment.startMin <= previousEnd) return false;
+            total += segment.endMin - segment.startMin;
+            previousEnd = segment.endMin;
+          }
+          return segments[0].startMin === startMin &&
+            segments[segments.length - 1].endMin === endMin &&
+            total === actualMinutes;
+        };
         const validManualMonitor = (manual, id) => manual == null ||
           (manual && typeof manual === 'object' && !Array.isArray(manual) &&
             manual.externalManual === true && manual.externalScope === 'committee-seat' &&
@@ -1545,6 +1589,36 @@
               });
             })());
         if (!validSharedMonitoringGroups) return false;
+        const validSpecialCommittee = parsed.specialCommittee == null ||
+          (parsed.specialCommittee && typeof parsed.specialCommittee === 'object' &&
+            !Array.isArray(parsed.specialCommittee) &&
+            typeof parsed.specialCommittee.enabled === 'boolean' &&
+            [1, 2].includes(parsed.specialCommittee.monitorCount) &&
+            Array.isArray(parsed.specialCommittee.stageIds) && parsed.specialCommittee.stageIds.length <= 4 &&
+            new Set(parsed.specialCommittee.stageIds).size === parsed.specialCommittee.stageIds.length &&
+            parsed.specialCommittee.stageIds.every(id => ['grade9','grade10','grade11','grade12'].includes(id)) &&
+            Array.isArray(parsed.specialCommittee.assignments) && parsed.specialCommittee.assignments.length <= 2000 &&
+            new Set(parsed.specialCommittee.assignments.map(item => item?.uid)).size === parsed.specialCommittee.assignments.length &&
+            parsed.specialCommittee.assignments.every(item => item && typeof item === 'object' && !Array.isArray(item) &&
+              typeof item.uid === 'string' && /^[A-Za-z0-9_-]{1,180}$/.test(item.uid) &&
+              validSpecialDate(item.date) && validSpecialTime(item.start) && validSpecialTime(item.end) &&
+              Number.isSafeInteger(item.startMin) && Number.isSafeInteger(item.endMin) &&
+              item.startMin >= 0 && item.endMin <= 1440 && item.endMin > item.startMin &&
+              item.startMin === specialClockMinutes(item.start) &&
+              item.endMin === specialClockMinutes(item.end) &&
+              Number.isSafeInteger(item.actualMinutes) && item.actualMinutes > 0 && item.actualMinutes <= 720 &&
+              Number.isFinite(item.hours) && item.hours > 0 && item.hours <= 12 &&
+              Math.abs(item.hours - (item.actualMinutes / 60)) < 0.0001 &&
+              validSpecialSegments(item.segments, item.startMin, item.endMin, item.actualMinutes) &&
+              typeof item.periodId === 'string' && item.periodId.length <= 64 &&
+              Array.isArray(item.stageIds) && item.stageIds.length >= 1 && item.stageIds.length <= 4 &&
+              item.stageIds.every(id => ['grade9','grade10','grade11','grade12'].includes(id)) &&
+              new Set(item.stageIds).size === item.stageIds.length &&
+              (item.inv1Id == null || typeof item.inv1Id === 'string') &&
+              (item.inv2Id == null || typeof item.inv2Id === 'string') &&
+              (item.inv1Manual == null || typeof item.inv1Manual === 'boolean') &&
+              (item.inv2Manual == null || typeof item.inv2Manual === 'boolean')));
+        if (!validSpecialCommittee) return false;
         const validMonitorCountByStageDate = parsed.monitorCountByStageDate == null ||
           (typeof parsed.monitorCountByStageDate === 'object' && !Array.isArray(parsed.monitorCountByStageDate) &&
             Object.keys(parsed.monitorCountByStageDate).length <= 2500 &&
@@ -1791,6 +1865,30 @@
               teacherIds: [...new Set(group.teacherIds.map(String))]
             }))
           : [];
+        state.specialCommittee = parsed.specialCommittee && typeof parsed.specialCommittee === 'object'
+          ? {
+              enabled: parsed.specialCommittee.enabled === true,
+              monitorCount: parsed.specialCommittee.monitorCount === 2 ? 2 : 1,
+              stageIds: [...new Set((Array.isArray(parsed.specialCommittee.stageIds) ? parsed.specialCommittee.stageIds : [])
+                .filter(id => ['grade9','grade10','grade11','grade12'].includes(String(id))).map(String))],
+              assignments: (Array.isArray(parsed.specialCommittee.assignments) ? parsed.specialCommittee.assignments : [])
+                .filter(item => item && typeof item === 'object' && !Array.isArray(item))
+                .map(item => ({
+                  uid: String(item.uid || ''), date: String(item.date || ''),
+                  start: String(item.start || ''), end: String(item.end || ''),
+                  startMin: Number(item.startMin), endMin: Number(item.endMin),
+                  actualMinutes: Number(item.actualMinutes), hours: Number(item.hours),
+                  segments: Array.isArray(item.segments) ? item.segments.map(segment => ({
+                    startMin: Number(segment.startMin), endMin: Number(segment.endMin),
+                    start: String(segment.start || ''), end: String(segment.end || '')
+                  })) : [], periodId: String(item.periodId || ''),
+                  stageIds: [...new Set((Array.isArray(item.stageIds) ? item.stageIds : [])
+                    .filter(id => ['grade9','grade10','grade11','grade12'].includes(String(id))).map(String))],
+                  inv1Id: String(item.inv1Id || ''), inv2Id: String(item.inv2Id || ''),
+                  inv1Manual: item.inv1Manual === true, inv2Manual: item.inv2Manual === true
+                }))
+            }
+          : { enabled: false, monitorCount: 1, stageIds: [], assignments: [] };
         state.pendingDistributionProposal = null;
         if (typeof parsed.isDemoMode === 'boolean') state.isDemoMode = parsed.isDemoMode;
         if (typeof parsed.distributionDirty === 'boolean') state.distributionDirty = parsed.distributionDirty;
@@ -1942,6 +2040,13 @@
         coreCommittees,
         state.coreLastValidation
       );
+
+      // Keep special-committee hours in a separate reporting projection.
+      // Never mutate state.teacherStats: committee allocation, teacher eligibility,
+      // fairness, swaps and workload selection all consume that operational ledger.
+      state.specialCommitteeTeacherStats = window.ExamSpecialCommittee?.augmentTeacherStats
+        ? window.ExamSpecialCommittee.augmentTeacherStats(state.teacherStats)
+        : state.teacherStats;
 
     }
 
@@ -4837,6 +4942,10 @@
       }
       if (!isGrade12CommitteeRecord(committee) && isCoreTeacherUnavailableOnDate(teacher, committee.date, releasedUid)) {
         issues.push('المعلم مخصص للصف الثاني عشر أو مكلف فيه في اليوم نفسه.');
+      }
+      if (!isGrade12CommitteeRecord(committee) &&
+          isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, committee.date, committee)) {
+        issues.push('المعلم مكلف باللجنة الخاصة في اليوم نفسه.');
       }
       if (ConstraintValidator.isSubjectConflict(teacher, committee)) issues.push('تعارض تخصص مع مادة الاختبار.');
       if (ConstraintValidator.isExcused(teacher, committee.date)) issues.push('المعلم معتذر في هذا اليوم.');

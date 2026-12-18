@@ -103,13 +103,14 @@ async function navigate(path) {
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
 
-  const cssUrl = scope + 'exam-command.css?v=20261217-shared-monitor-days-2';
+  const cssUrl = scope + 'exam-command.css?v=20261217-special-committee-1';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + './exam-command-rules.js?v=20261217-cross-day-exchange-2';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261217-special-duty-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261216-committee-overrides-1';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261217-touch-dedup-1';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261217-special-committee-2';
+  const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261217-special-committee-7';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261218-strict-replacement-guards-1';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
@@ -131,6 +132,7 @@ async function navigate(path) {
   const precachedViewer = await runtimeCache.match(viewerUrl);
   const precachedReports = await runtimeCache.match(reportsUrl);
   const precachedOfficialPrintCenter = await runtimeCache.match(officialPrintCenterUrl);
+  const precachedSpecialCommittee = await runtimeCache.match(specialCommitteeUrl);
   const precachedAllocation = await runtimeCache.match(allocationUrl);
   const precachedFairness = await runtimeCache.match(fairnessUrl);
   const precachedUiHelpers = await runtimeCache.match(uiHelpersUrl);
@@ -160,6 +162,7 @@ async function navigate(path) {
   assert.ok(precachedPrintGates, 'Exam Control print gate calculator must be precached for offline use');
   assert.ok(precachedDistributionManager, 'Exam Control distribution manager must be precached for offline use');
   assert.ok(precachedFloorMonitorManager, 'Independent floor-monitor manager must be precached for offline use');
+  assert.ok(precachedSpecialCommittee, 'Special committee manager must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
   assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
   assert.equal(await precachedDateUtils.text(), 'network:/student-absence-system/exam-command-date-utils.js');
@@ -177,6 +180,7 @@ async function navigate(path) {
   assert.equal(await precachedPrintGates.text(), 'network:/student-absence-system/exam-command-print-gates.js');
   assert.equal(await precachedDistributionManager.text(), 'network:/student-absence-system/exam-command-distribution-manager.js');
   assert.equal(await precachedFloorMonitorManager.text(), 'network:/student-absence-system/exam-command-floor-monitor-manager.js');
+  assert.equal(await precachedSpecialCommittee.text(), 'network:/student-absence-system/exam-command-special-committee.js');
 
   failingPaths.add(new URL(cssUrl).pathname);
   failingPaths.add(new URL(coreUrl).pathname);

@@ -194,6 +194,65 @@
   function uniqueDates(records) {
     return Array.from(new Set((records || []).map(function (x) { return dateKey(x.date); }).filter(Boolean))).sort();
   }
+  function specialCommitteeRecords(dateFilter) {
+    var api = root.ExamSpecialCommittee;
+    if (!api || typeof api.getPrintRecords !== 'function') return [];
+    var cached = printSnapshotCache && Array.isArray(printSnapshotCache.specialCommitteeRecords)
+      ? printSnapshotCache.specialCommitteeRecords : null;
+    var source = cached || api.getPrintRecords();
+    if (printSnapshotCache && !cached) printSnapshotCache.specialCommitteeRecords = source.slice();
+    var allowed = Array.isArray(dateFilter) && dateFilter.length
+      ? new Set(dateFilter.map(dateKey)) : null;
+    return source.filter(function (record) {
+      return record && dateParts(record.date) && (!allowed || allowed.has(dateKey(record.date)));
+    });
+  }
+  function specialTimeLabel(record) {
+    var segments = Array.isArray(record && record.segments) ? record.segments : [];
+    return segments.map(function (segment) {
+      return String(segment.start || '') + ' – ' + String(segment.end || '');
+    }).filter(Boolean).join('، ') ||
+      (String(record && record.start || '') + ' – ' + String(record && record.end || ''));
+  }
+  function specialCommitteeRecordsForScope(date, scope, periodId) {
+    var coreStages = ['grade9','grade10','grade11'];
+    var records = specialCommitteeRecords([date]).filter(function (record) {
+      var stages = Array.isArray(record.stageIds) ? record.stageIds : [];
+      return scope === 'grade12' ? stages.includes('grade12') :
+        stages.some(function (stageId) { return coreStages.includes(stageId); });
+    });
+    if (periodId === undefined) return records;
+    // A daily special-duty record is appended only to the last relevant exam
+    // period, keeping it at the end of the day's signature list.
+    var scheduled = activeRecords([date]).concat(
+      (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (record) {
+        return dateKey(record.date) === date;
+      })
+    ).filter(function (record) {
+      return scope === 'grade12' ? record.stageId === 'grade12' : coreStages.includes(record.stageId);
+    });
+    // Special appointments are daily duties: list every session once, at the
+    // final exam period relevant to the selected grades. Do not place a morning
+    // session in period 1 merely because that session overlaps a period-1 exam;
+    // the daily signature sheet is consolidated at the day's last period.
+    var selectedStages = records.reduce(function (all, special) {
+      (Array.isArray(special.stageIds) ? special.stageIds : []).forEach(function (stageId) {
+        if (scope === 'grade12' ? stageId === 'grade12' : coreStages.includes(stageId)) all.add(stageId);
+      });
+      return all;
+    }, new Set());
+    var lastRelevant = scheduled.filter(function (record) {
+      return selectedStages.has(record.stageId) &&
+        timeMinutes(record.start) !== null && timeMinutes(record.end) !== null;
+    }).sort(function (a, b) {
+      return (timeMinutes(a.end) - timeMinutes(b.end)) ||
+        (timeMinutes(a.start) - timeMinutes(b.start));
+    }).at(-1);
+    if (!lastRelevant) return [];
+    return records.filter(function () {
+      return getExamPeriodId(lastRelevant) === String(periodId || '');
+    });
+  }
   // Show the full examination span while omitting Oman weekend days (Friday/Saturday).
   // The change is report-only: saved schedules and assignments are never modified.
   function calendarDateSpan(scheduledDates) {
@@ -423,14 +482,21 @@
 
   function matrixModel(dateFilter) {
     var records = activeRecords(dateFilter);
+    var specialRows = specialCommitteeRecords(dateFilter);
     var maps = mapsForRoster(false), assignments = assignmentMap();
-    var scheduledDates = uniqueDates(records);
+    var scheduledDates = Array.from(new Set(uniqueDates(records).concat(
+      specialRows.map(function (record) { return dateKey(record.date); })
+    ))).sort();
+    var stageScheduleRecords = records.concat((Array.isArray(state.examSchedule) ? state.examSchedule : [])
+      .filter(function (record) { return scheduledDates.includes(dateKey(record.date)); }));
     var dates = calendarDateSpan(scheduledDates);
-    var doublePeriodDates = new Set(scheduledDates.filter(function(date) { return hasTwoExplicitGrade11Periods(date,records); }));
+    var doublePeriodDates = new Set(scheduledDates.filter(function(date) {
+      return hasTwoExplicitGrade11Periods(date,stageScheduleRecords);
+    }));
     var doublePeriodStageDates = new Set();
     scheduledDates.forEach(function(date) {
       ['grade9','grade10','grade11','grade12'].forEach(function(stage) {
-        if (hasTwoExplicitStagePeriods(date,stage,records)) doublePeriodStageDates.add(date+'|'+stage);
+        if (hasTwoExplicitStagePeriods(date,stage,stageScheduleRecords)) doublePeriodStageDates.add(date+'|'+stage);
       });
     });
     var duties = new Map();
@@ -487,6 +553,47 @@
           stageId:committee.stageId,
           periodId:getExamPeriodId(periodRecord),
           periodMark:periodMark
+        });
+      });
+    });
+    // Project the special committee into each selected grade's daily column.
+    // Its unique UID is retained across stages so the hours report counts the
+    // continuous supervision window once, even when several grades share it.
+    specialRows.forEach(function (record) {
+      var selectedStages = Array.isArray(record.stageIds) ? record.stageIds : [];
+      [record.inv1, record.requiredMonitorCount === 2 ? record.inv2 : null].forEach(function (person) {
+        var personId = personKey(person);
+        if (!person || !personId) return;
+        var duty = ensureDuty(person, dateKey(record.date));
+        if (!duty || duty.seenUids.has(record.uid)) return;
+        duty.seenUids.add(record.uid);
+        selectedStages.forEach(function (stage) {
+          if (!['grade9','grade10','grade11','grade12'].includes(stage)) return;
+          var start = timeMinutes(record.start), end = timeMinutes(record.end);
+          var matching = stageScheduleRecords.filter(function (exam) {
+            if (dateKey(exam.date) !== dateKey(record.date) || exam.stageId !== stage) return false;
+            var examStart = timeMinutes(exam.start), examEnd = timeMinutes(exam.end);
+            return examStart !== null && examEnd !== null &&
+              (record.segments || []).some(function (segment) {
+                return examStart < Number(segment.endMin) && Number(segment.startMin) < examEnd;
+              });
+          });
+          var marks = Array.from(new Set(matching.map(function (exam) {
+            return periodNumber({periodId:getExamPeriodId(exam)});
+          }).filter(function (number) { return number === 1 || number === 2; })));
+          if (!marks.length) marks = [0];
+          marks.forEach(function (number) {
+            var hasTwoPeriods = doublePeriodStageDates.has(dateKey(record.date)+'|'+stage);
+            var mark = hasTwoPeriods && (number === 1 || number === 2) ? 'x'+number : 'x';
+            if (stage === 'grade9') duty.grade9 = true;
+            if (stage === 'grade10') duty.grade10 = true;
+            if (stage === 'grade11') duty.grade11.add(mark);
+            if (stage === 'grade12') duty.grade12.add(mark);
+            duty.assignments.push({
+              uid:record.uid,committeeNumber:'خاصة',stageId:stage,
+              periodId:'special-'+String(number || 0),periodMark:mark,specialCommittee:true
+            });
+          });
         });
       });
     });
@@ -731,6 +838,13 @@
         inv1Key:personKey(one),inv2Key:personKey(two)
       });
     });
+    var specialRows = specialCommitteeRecordsForScope(date,scope,periodId).map(function (record) {
+      return Object.assign({},record,{
+        inv1Name:record.inv1 && record.inv1.name ? String(record.inv1.name) : '',
+        inv2Name:record.requiredMonitorCount === 1 ? 'غير مطلوب' :
+          (record.inv2 && record.inv2.name ? String(record.inv2.name) : '')
+      });
+    });
     var floorMonitors = [], floorGroups = new Map();
     var scheduledOnDate = activeRecords(date).filter(function (record) {
       return record.date === date &&
@@ -823,9 +937,15 @@
     });
     var monitorNames = new Set();
     rows.forEach(function (x) { [x.inv1Key,x.inv2Key].forEach(function (key) { if (val(key)) monitorNames.add(val(key)); }); });
-    var first = rows[0];
+    specialRows.forEach(function (record) {
+      [record.inv1, record.requiredMonitorCount === 2 ? record.inv2 : null].forEach(function (person) {
+        var key = personKey(person);
+        if (key) monitorNames.add(key);
+      });
+    });
+    var first = rows[0] || specialRows[0];
     return {
-      date:date,day:dayName(date,first&&first.day),rows:rows,
+      date:date,day:dayName(date,first&&first.day),rows:rows,specialRows:specialRows,
       periodLabel:first && typeof getExamPeriodLabel === 'function' ? val(getExamPeriodLabel(first)) : '',
       floorMonitors:floorMonitors,
       monitorCount:monitorNames.size
@@ -834,10 +954,22 @@
   function signaturePages(date,scope,title,periodId,periodHeading) {
     var model = signatureModel(date,scope,periodId), pages = [];
     for (var i=0;i<model.rows.length;i+=12) pages.push(model.rows.slice(i,i+12));
-    // A separately assigned floor monitor still needs an official signature sheet
-    // even when this scope has no committee rows in the selected date range.
+    // Special-committee appointments also need a signature sheet when no ordinary
+    // classroom committee exists for this stage/date.
     if (!pages.length && model.floorMonitors.length) pages.push([]);
+    if (!pages.length && model.specialRows.length) pages.push([]);
     if (!pages.length) return '';
+    var specialBody = model.specialRows.map(function (record) {
+      var grades = (record.stageLabels || []).join(' + ');
+      var second = record.requiredMonitorCount === 1 ? '—' : (record.inv2Name || '—');
+      return '<tr class="special-signature-row"><td class="sig-committee">اللجنة الخاصة</td>' +
+        '<td class="sig-grade">' + esc(grades || '—') + '</td>' +
+        '<td class="sig-subject">لجنة الطلبة ذوي الاحتياجات الخاصة</td>' +
+        '<td class="sig-invigilators"><div class="split-row">' + esc(record.inv1Name || '—') +
+        '</div><div class="split-row">' + esc(second) + '</div></td>' +
+        '<td class="sig-signatures"><div class="split-row"></div><div class="split-row">' +
+        (record.requiredMonitorCount === 1 ? '—' : '') + '</div></td></tr>';
+    }).join('');
     return pages.map(function (pageRows,page) {
       var body = pageRows.map(function (x) {
         return '<tr><td class="sig-committee">' +
@@ -852,6 +984,7 @@
           (x.requiredMonitorCount === 1 ? '—' : '') + '</div></td></tr>';
       }).join('');
       var lastPage = page === pages.length - 1;
+      if (lastPage) body += specialBody;
       var floorRows = model.floorMonitors.map(function (item, index) {
         return '<tr><td class="floor-index">' + (index + 1) + '</td><td class="floor-period">' +
           esc(item.periodLabel || '—') + '</td><td class="floor-name">' +
@@ -883,6 +1016,7 @@
     var dates = Array.isArray(dateFilter) ? dateFilter.slice() :
       (dateFilter ? [dateKey(dateFilter)] : []);
     if (!dates.length) dates = uniqueDates(activeRecords());
+    dates = Array.from(new Set(dates.concat(specialCommitteeRecords().map(function (record) { return dateKey(record.date); })))).sort();
     var output = [];
     dates.forEach(function (date) {
       if (!dateParts(date)) return;
@@ -899,6 +1033,10 @@
         if (!periodMap.size) {
           var modelWithoutPeriods = signatureModel(date,entry.scope);
           if (modelWithoutPeriods.floorMonitors.length) {
+            output.push(signaturePages(date,entry.scope,entry.title,undefined,''));
+            return;
+          }
+          if (modelWithoutPeriods.specialRows.length) {
             output.push(signaturePages(date,entry.scope,entry.title,undefined,''));
           }
           return;
@@ -988,15 +1126,17 @@
     var dates = Array.isArray(dateFilter) ? dateFilter.slice() :
       (dateFilter ? [dateKey(dateFilter)] : []);
     if (!dates.length) dates = uniqueDates(activeRecords());
+    dates = Array.from(new Set(dates.concat(specialCommitteeRecords().map(function (record) { return dateKey(record.date); })))).sort();
     var output = [];
     var scopes = [{key:'core',label:'الصفوف 9–11'},{key:'grade12',label:'الصف الثاني عشر — مسار مستقل'}];
     dates.forEach(function(date) {
       if (!dateParts(date)) return;
       scopes.forEach(function(scope) {
         var model = signatureModel(date,scope.key);
-        if (!model.rows.length && !model.floorMonitors.length) return;
+        if (!model.rows.length && !model.floorMonitors.length && !model.specialRows.length) return;
         var pages = [];
         for (var i=0;i<model.rows.length;i+=8) pages.push(model.rows.slice(i,i+8));
+        if (!pages.length && model.specialRows.length) pages.push([]);
         pages.forEach(function(pageRows,pageIndex) {
           var body = pageRows.map(function(record) {
             var time = record.start && record.end ? '<bdi dir="ltr">'+esc(record.start)+' – '+esc(record.end)+'</bdi>' : 'غير محدد';
@@ -1007,7 +1147,16 @@
               '<div class="cr-split">'+esc(val(record.inv2Name) || 'غير مسند')+'</div></td>'+
               '<td class="cr-signatures"><div class="cr-split"></div><div class="cr-split"></div></td>'+
               '<td class="cr-time">'+time+'</td></tr>';
-          }).join('');
+          }).join('') + (pageIndex === pages.length-1 ? model.specialRows.map(function (record) {
+            var grades = (record.stageLabels || []).join(' + ');
+            return '<tr class="cr-special-row"><td class="cr-number">اللجنة الخاصة</td>' +
+              '<td class="cr-grade">' + esc(grades || '—') + '</td>' +
+              '<td class="cr-subject">لجنة الطلبة ذوي الاحتياجات الخاصة</td>' +
+              '<td class="cr-monitors"><div class="cr-split">' + esc(record.inv1Name || '—') + '</div>' +
+              '<div class="cr-split">' + esc(record.requiredMonitorCount === 1 ? '—' : (record.inv2Name || 'غير مستكمل')) + '</div></td>' +
+              '<td class="cr-signatures"><div class="cr-split"></div><div class="cr-split"></div></td>' +
+              '<td class="cr-time"><bdi dir="ltr">' + esc(specialTimeLabel(record)) + '</bdi></td></tr>';
+          }).join('') : '');
           var lastPage = pageIndex === pages.length-1;
           var floorDuty = lastPage && model.floorMonitors.length
             ? '<div class="cr-section-title">مراقبو الدور — تعيين يدوي</div>' +
@@ -1098,11 +1247,22 @@
       return combinedScope ? true : grade12Scope ? item.stageId === 'grade12'
         : ['grade9','grade10','grade11'].includes(item.stageId);
     });
+    var specialRows = specialCommitteeRecords(dateFilter).filter(function (record) {
+      var stages = Array.isArray(record.stageIds) ? record.stageIds : [];
+      var hasCore = stages.some(function (stageId) {
+        return ['grade9','grade10','grade11'].includes(stageId);
+      });
+      var hasGrade12 = stages.includes('grade12');
+      return combinedScope ? (hasCore || hasGrade12) :
+        grade12Scope ? (hasGrade12 && !hasCore) : hasCore;
+    });
     // Resolve every assignment against the complete directory so teacher IDs remain stable,
     // while the main 9–11 sheet lists every teacher in the system, including zero-duty rows.
     var maps = mapsForRoster(false);
     var assignments = assignmentMap();
-    var dates = uniqueDates(records);
+    var dates = Array.from(new Set(uniqueDates(records).concat(
+      specialRows.map(function (record) { return dateKey(record.date); })
+    ))).sort();
     var duties = new Map();
     var rosterByKey = new Map();
 
@@ -1158,6 +1318,41 @@
           uid:record.uid,committeeNum:val(record.committeeNum),stageId:record.stageId,
           classCode:printClassLabel(record),duration:duration,
           periodNumber:periodNumber(record)
+        });
+      });
+    });
+
+    // Special-committee duty is tracked in the printed workload report but is
+    // deliberately not written into state.assignments or any fairness engine.
+    specialRows.forEach(function (record) {
+      var stageIds = Array.isArray(record.stageIds) ? record.stageIds : [];
+      var hasCoreStage = stageIds.some(function (stageId) {
+        return ['grade9','grade10','grade11'].includes(stageId);
+      });
+      var isPaidGrade12 = stageIds.includes('grade12') && !hasCoreStage;
+      var duration = Number.isSafeInteger(Number(record.actualMinutes))
+        ? Number(record.actualMinutes) : durationMinutes(record);
+      var peopleSeen = new Set();
+      [record.inv1, record.requiredMonitorCount === 2 ? record.inv2 : null].forEach(function (person) {
+        var key = personKey(person);
+        if (!person || !key || peopleSeen.has(key)) return;
+        peopleSeen.add(key);
+        var duty = ensureDuty(person,record.date);
+        if (!duty || duty.seenUids.has(record.uid)) return;
+        duty.seenUids.add(record.uid);
+        if (duration === null) {
+          duty.hasUnknownDuration = true;
+          if (isPaidGrade12) duty.hasUnknownGrade12Duration = true;
+          else duty.hasUnknownCoreDuration = true;
+        } else {
+          duty.totalMinutes += duration;
+          if (isPaidGrade12) duty.grade12Minutes += duration;
+          else duty.coreMinutes += duration;
+        }
+        duty.entries.push({
+          uid:record.uid,committeeNum:'الخاصة',stageId:isPaidGrade12 ? 'grade12' : 'special',
+          stageIds:stageIds.slice(),classCode:'',duration:duration,
+          periodNumber:periodNumber(record),specialCommittee:true
         });
       });
     });
@@ -1255,8 +1450,9 @@
             if (!duty) return '<td>-</td>';
             if (!duty.entries.length) return '<td>' + (duty.floorMonitor ? '<strong class="oh-floor-monitor">مراقب الدور</strong>' : '') + '</td>';
             var labels = duty.entries.map(function (entry) {
-              var label = (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
-                (entry.classCode ? ' (' + esc(entry.classCode) + ')' : '');
+              var label = entry.specialCommittee ? 'اللجنة الخاصة' :
+                (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
+                  (entry.classCode ? ' (' + esc(entry.classCode) + ')' : '');
               var entryDuration = entry.duration === null
                 ? 'المدة غير مكتملة' : reportDuration(entry.duration);
               var secondPeriodMark = entry.periodNumber === 2
@@ -1279,7 +1475,10 @@
           var grade12Minutes = actual.reduce(function (sum,duty) { return sum + (duty.grade12Minutes || 0); },0);
           var coreTotal = unknownCore ? 'غير مكتمل' : reportDuration(coreMinutes);
           var hasGrade12Duty = actual.some(function (duty) {
-            return duty.entries.some(function (entry) { return entry.stageId === 'grade12'; });
+            return duty.entries.some(function (entry) {
+              return entry.stageId === 'grade12' ||
+                (Array.isArray(entry.stageIds) && entry.stageIds.includes('grade12'));
+            });
           });
           var grade12Mark = hasGrade12Duty ? '✓' : 'X';
           var equivalentTotal = unknown ? 'غير مكتمل' : reportDuration(coreMinutes + grade12Minutes);
@@ -1646,7 +1845,9 @@
   }
 
   function printDatesFromControls() {
-    var available = uniqueDates(activeRecords());
+    var available = Array.from(new Set(uniqueDates(activeRecords()).concat(
+      specialCommitteeRecords().map(function (record) { return dateKey(record.date); })
+    ))).sort();
     var mode = document.getElementById('official-print-date-mode');
     var selectedMode = mode ? mode.value : 'all';
     if (selectedMode === 'single') {
@@ -1702,10 +1903,17 @@
     var records = activeRecords().filter(function (record) {
       return record.date >= '2026/12/20' && record.date <= '2026/12/30';
     });
+    var specialSource = specialCommitteeRecords().filter(function (record) {
+      return record.date >= '2026/12/20' && record.date <= '2026/12/30';
+    });
     var assignments = assignmentMap(), maps = mapsForRoster(false);
     var floorSource = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
-    return uniqueDates(records).map(function (date) {
+    var reportDates = Array.from(new Set(uniqueDates(records).concat(
+      specialSource.map(function (record) { return dateKey(record.date); })
+    ))).sort();
+    return reportDates.map(function (date) {
       var dayRecords = records.filter(function (record) { return record.date === date; });
+      var specialDayRows = specialSource.filter(function (record) { return dateKey(record.date) === date; });
       var periodMap = new Map();
       dayRecords.sort(function (a,b) {
         var order = {grade9:9,grade10:10,grade11:11,grade12:12};
@@ -1751,6 +1959,47 @@
             stage:gradeName(record.stageId,record)
           });
         }
+      });
+      // Special committee duties follow the selected grades' actual schedule
+      // periods. They are added to the same daily WhatsApp roster but never
+      // copied into ordinary committee assignments.
+      specialDayRows.forEach(function (special) {
+        var start = whatsappClockMinutes(special);
+        var end = timeMinutes(special.end);
+        var stageIds = Array.isArray(special.stageIds) ? special.stageIds : [];
+        var matchingExams = activeRecords([date]).concat(
+          (Array.isArray(state.examSchedule) ? state.examSchedule : []).filter(function (exam) {
+            return dateKey(exam.date) === date;
+          })
+        ).filter(function (exam) {
+          if (dateKey(exam.date) !== date || !stageIds.includes(String(exam.stageId || ''))) return false;
+          var examStart = whatsappClockMinutes(exam), examEnd = timeMinutes(exam.end);
+          return examStart !== null && examEnd !== null &&
+            (special.segments || []).some(function (segment) {
+              return examStart < Number(segment.endMin) && Number(segment.startMin) < examEnd;
+            });
+        });
+        if (!matchingExams.length) matchingExams = [special];
+        matchingExams.forEach(function (exam) {
+          var id = exam === special ? '' : getExamPeriodId(exam);
+          var number = whatsappPeriodNumber(exam) || whatsappPeriodNumber(special);
+          var key = id || (number ? '__inferred_period_' + number : '__unclassified__');
+          if (!periodMap.has(key)) periodMap.set(key, {
+            id:id || (number ? String(number) : ''), number:number, records:[], names:[], seenNames:new Set(),
+            startTimes:new Set(), missingStartCount:0, missingSeats:[], label:''
+          });
+          var period = periodMap.get(key);
+          if (exam !== special && !period.records.some(function (row) {
+            return String(row.id || row.examId || '') === String(exam.id || exam.examId || '');
+          })) period.records.push(exam);
+          if (start !== null) period.startTimes.add(start);
+          [special.inv1, special.requiredMonitorCount === 2 ? special.inv2 : null].forEach(function (person) {
+            var keyOfPerson = personKey(person);
+            if (!person || !keyOfPerson || period.seenNames.has(keyOfPerson)) return;
+            period.seenNames.add(keyOfPerson);
+            period.names.push(val(person.name));
+          });
+        });
       });
       var periods = Array.from(periodMap.values()).sort(function (a,b) {
         if (a.number && b.number) return a.number-b.number;
@@ -1824,7 +2073,8 @@
         firstPeriod.floorNames = floorNames.slice();
       }
       return {
-        date:date, day:dayName(date,dayRecords[0] && dayRecords[0].day),
+        date:date, day:dayName(date,(dayRecords[0] && dayRecords[0].day) ||
+          (specialDayRows[0] && specialDayRows[0].day)),
         periods:periods, floorNames:floorNames,
         hasFirstPeriod:!!firstPeriod,
         missingSeats:periods.reduce(function (all,period) { return all.concat(period.missingSeats); },[])
@@ -2236,7 +2486,11 @@
   }
 
   function refreshDateOptions() {
-    var records = activeRecords(), dates = uniqueDates(records);
+    var records = activeRecords();
+    var special = specialCommitteeRecords();
+    var dates = Array.from(new Set(uniqueDates(records).concat(special.map(function (record) {
+      return dateKey(record.date);
+    })))).sort();
     var fields = [
       ['official-print-date-single','اختر يوم الاختبار'],
       ['official-print-date-from','من تاريخ'],
@@ -2247,7 +2501,8 @@
       if (!select) return;
       var current = select.value;
       select.innerHTML = '<option value="">'+pair[1]+'</option>' + dates.map(function (date) {
-        var item = records.find(function (x) { return x.date === date; });
+        var item = records.find(function (x) { return x.date === date; }) ||
+          special.find(function (x) { return dateKey(x.date) === date; });
         return '<option value="'+esc(date)+'">'+esc(dayName(date,item&&item.day)+' '+displayDate(date))+'</option>';
       }).join('');
       if (dates.includes(current)) select.value = current;

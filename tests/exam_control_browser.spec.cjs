@@ -9722,7 +9722,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v274'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v281'");
   expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v159'");
 });
 
@@ -12359,4 +12359,193 @@ test("Grade 11 and Grade 12 section settings inherit an explicitly selected exam
     { uid: "g11-section-settings_c16", periodId: "1" },
     { uid: "g12-inherited-period_c22", periodId: "2" }
   ]);
+});
+
+
+test("special committee permits multiple non-overlapping sessions and reports actual hours", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+    { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [7], sortOrder: 10, tone: "grade10" },
+    { id: "grade12", label: "ثاني عشر", sections: 0, committeeNumbers: [], sortOrder: 12, tone: "grade12" }
+  ];
+  payload.examSchedule = [
+    { id: "special-g9-morning", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+      periodId: "1", start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5,
+      subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+    { id: "special-g10-morning", stageId: "grade10", grade: "عاشر", day: "الأحد", date: "2026/12/20",
+      periodId: "1", start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5,
+      subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+    { id: "special-g9-afternoon", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+      periodId: "2", start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5,
+      subject: "التربية الإسلامية", subjKeys: ["التربية الإسلامية"] },
+    { id: "special-g10-afternoon", stageId: "grade10", grade: "عاشر", day: "الأحد", date: "2026/12/20",
+      periodId: "2", start: "11:00", end: "12:30", startMin: 660, endMin: 750, hours: 1.5,
+      subject: "التربية الإسلامية", subjKeys: ["التربية الإسلامية"] },
+    { id: "special-g9-next-day-morning", stageId: "grade9", grade: "تاسع", day: "الاثنين", date: "2026/12/21",
+      periodId: "1", start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5,
+      subject: "العلوم", subjKeys: ["العلوم"] },
+    { id: "special-g10-next-day-morning", stageId: "grade10", grade: "عاشر", day: "الاثنين", date: "2026/12/21",
+      periodId: "1", start: "08:00", end: "09:30", startMin: 480, endMin: 570, hours: 1.5,
+      subject: "العلوم", subjKeys: ["العلوم"] }
+  ];
+  payload.monitorCountByStageDate = {};
+  payload.monitorNationalityByStageDate = {};
+  payload.g11Selection = {};
+  payload.g11CommitteeSubjects = {};
+  payload.assignments = [];
+  payload.distributionDirty = false;
+
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  const panel = page.locator("#edm-special-committee-panel");
+  await expect(panel).toBeVisible();
+  await expect(panel.locator("[data-special-count]")).toHaveValue("1");
+  await expect(panel.locator(".edm-special-note")).toContainText("يجوز تكليف المعلم بأكثر من جلسة في اليوم نفسه إذا لم تتداخل أوقاتها");
+  const monitorCountOptions = await panel.locator("[data-special-count] option").evaluateAll(nodes =>
+    nodes.map(node => node.value)
+  );
+  expect(monitorCountOptions).toEqual(["1", "2"]);
+
+  await panel.locator('[data-special-stage][value="grade9"]').check();
+  await panel.locator('[data-special-stage][value="grade10"]').check();
+  await panel.locator("[data-special-count]").selectOption("2");
+  await panel.locator("[data-special-save-config]").click();
+  await expect(panel.locator(".edm-special-event")).toHaveCount(3);
+  await expect(panel.locator(".edm-special-event").first()).toContainText("2026/12/20");
+  await expect(panel.locator(".edm-special-event").first()).toContainText("تاسع + عاشر");
+  await expect(panel.locator(".edm-special-event").first()).toContainText("08:00 – 09:30");
+  await expect(panel.locator(".edm-special-event").first()).toContainText("1.50 ساعة فعلية");
+  await expect(panel.locator(".edm-special-event").nth(1)).toContainText("11:00 – 12:30");
+
+  // Regular Grade 12 duties are used to verify that only actual time overlap
+  // blocks a special session, while the same monitor can work another session.
+  await page.evaluate(() => {
+    state.examSchedule.push({
+      id: "regular-grade12-afternoon-duty", stageId: "grade12", grade: "ثاني عشر",
+      date: "2026/12/20", day: "الأحد", periodId: "2",
+      start: "11:00", end: "12:30", startMin: 660, endMin: 750,
+      hours: 1.5, subject: "اختبار آخر", subjKeys: ["اختبار آخر"]
+    }, {
+      id: "regular-grade12-gap-duty", stageId: "grade12", grade: "ثاني عشر",
+      date: "2026/12/21", day: "الاثنين", periodId: "2",
+      start: "11:00", end: "12:30", startMin: 660, endMin: 750,
+      hours: 1.5, subject: "اختبار آخر", subjKeys: ["اختبار آخر"]
+    });
+    state.assignments = [
+      ...(Array.isArray(state.assignments) ? state.assignments : []),
+      { uid: "regular-grade12-afternoon-duty_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null },
+      { uid: "regular-grade12-gap-duty_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+    ];
+  });
+
+  const dayOne = panel.locator(".edm-special-event").filter({ hasText: "2026/12/20" });
+  const morningSession = dayOne.nth(0);
+  const afternoonSession = dayOne.nth(1);
+  await morningSession.locator('[data-special-slot="inv1"]').selectOption("duty-swap-teacher-1");
+  await morningSession.locator('[data-special-slot="inv2"]').selectOption("duty-swap-teacher-2");
+  await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload?.specialCommittee
+    ?.assignments?.find(item => item.date === "2026/12/20" && item.startMin === 660)?.inv1Id || ""
+  ).toBe("");
+  await afternoonSession.locator('[data-special-slot="inv1"]').selectOption("duty-swap-teacher-3");
+  await expect(afternoonSession.locator('[data-special-slot="inv1"]')).toHaveValue("");
+  await expect(page.locator("#toast-container")).toContainText("فترة متداخلة");
+  await afternoonSession.locator('[data-special-slot="inv1"]').selectOption("duty-swap-teacher-1");
+  await afternoonSession.locator('[data-special-slot="inv2"]').selectOption("duty-swap-teacher-2");
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state").at(-1)?.payload?.specialCommittee;
+    const daily = saved?.assignments?.find(item => item.date === "2026/12/20");
+    return [daily?.inv1Id || "", daily?.inv2Id || ""].join("|");
+  }, { timeout: 15000 }).toBe("duty-swap-teacher-1|duty-swap-teacher-2");
+
+  const dayTwo = panel.locator(".edm-special-event").filter({ hasText: "2026/12/21" });
+  await dayTwo.locator('[data-special-slot="inv1"]').selectOption("duty-swap-teacher-1");
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state").at(-1)?.payload?.specialCommittee;
+    return saved?.assignments?.find(item => item.date === "2026/12/21")?.inv1Id || "";
+  }, { timeout: 15000 }).toBe("duty-swap-teacher-1");
+
+  await panel.locator("[data-special-proposal]").click();
+  await expect(panel.locator("[data-special-proposal-save]")).toBeEnabled();
+  await panel.locator("[data-special-proposal-save]").click();
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state").at(-1)?.payload?.specialCommittee;
+    return saved?.assignments?.filter(item => item.inv1Id && item.inv2Id).length || 0;
+  }, { timeout: 15000 }).toBe(3);
+
+  const report = await page.evaluate(() => {
+    const date = "2026/12/20";
+    const saved = state.specialCommittee.assignments.find(item => item.date === date &&
+      Number(item.startMin) === 480);
+    const signature = ExamOfficialPrintCenter.signatureHtml(date);
+    const hours = ExamOfficialPrintCenter.hoursModel("core", [date]);
+    const matrix = ExamOfficialPrintCenter.matrixModel([date]);
+    const firstTeacher = "id:duty-swap-teacher-1|" + date;
+    const duty = matrix.duties.get(firstTeacher);
+    const operational = state.teacherStats.find(item => item.id === "duty-swap-teacher-1");
+    const reporting = (state.specialCommitteeTeacherStats || []).find(item => item.id === "duty-swap-teacher-1");
+    return {
+      activeSpecialRows: ExamSpecialCommittee.getPrintRecords({ date }).length,
+      specialDays: state.specialCommittee.assignments.filter(item => item.date === date).length,
+      duration: saved?.actualMinutes,
+      hours: saved?.hours,
+      intervals: saved?.segments?.length,
+      signatureContainsSpecial: signature.includes("اللجنة الخاصة"),
+      signatureContainsMonitor: signature.includes("معلم تبديل 1"),
+      firstPeriodSpecialRows: ExamOfficialPrintCenter.signatureModel(date, "core", "1").specialRows.length,
+      lastPeriodSpecialRows: ExamOfficialPrintCenter.signatureModel(date, "core", "2").specialRows.length,
+      lastPeriodSpecialStarts: ExamOfficialPrintCenter.signatureModel(date, "core", "2").specialRows
+        .map(item => Number(item.startMin)).sort((a, b) => a - b),
+      hoursMinutes: hours.duties.get(firstTeacher)?.coreMinutes || 0,
+      matrixGrades: [...new Set((duty?.assignments || [])
+        .filter(item => item.specialCommittee).map(item => item.stageId))].sort(),
+      operationalHours: Number(operational?.hours || 0),
+      reportingHours: Number(reporting?.hours || 0),
+      helperBlocksOverlap: isTeacherAssignedToSpecialCommitteeOnDate("duty-swap-teacher-1", date, {
+        date, startMin: 690, endMin: 720
+      }),
+      helperBlocksOtherPeriodSameDay: isTeacherAssignedToSpecialCommitteeOnDate("duty-swap-teacher-1", date, {
+        date, startMin: 750, endMin: 810
+      })
+    };
+  });
+  expect(report.activeSpecialRows).toBe(2);
+  expect(report.specialDays).toBe(2);
+  expect(report.duration).toBe(90);
+  expect(report.hours).toBe(1.5);
+  expect(report.intervals).toBe(1);
+  expect(report.signatureContainsSpecial).toBe(true);
+  expect(report.signatureContainsMonitor).toBe(true);
+  expect(report.firstPeriodSpecialRows).toBe(0);
+  // Both distinct same-day sessions are consolidated on the last signature period,
+  // and each session must appear exactly once (morning and afternoon).
+  expect(report.lastPeriodSpecialRows).toBe(2);
+  expect(report.lastPeriodSpecialStarts).toEqual([480, 660]);
+  expect(report.hoursMinutes).toBe(180);
+  expect(report.matrixGrades).toEqual(["grade10", "grade9"]);
+  expect(report.operationalHours).toBe(0);
+  // Reporting stats aggregate every assigned special session, including the next-day morning session above.
+  expect(report.reportingHours).toBe(4.5);
+  expect(report.helperBlocksOverlap).toBe(true);
+  expect(report.helperBlocksOtherPeriodSameDay).toBe(false);
+});
+
+test("special committee controls allow only the general administrator to edit its one-or-two monitor configuration", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const calls = await openExam(page, {
+    role: "teacher",
+    canManage: true,
+    payload,
+    url: APP_URL + "?mode=admin"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const panel = page.locator("#edm-special-committee-panel");
+  await expect(panel).toBeVisible();
+  await expect(panel.locator("[data-special-count]")).toBeDisabled();
+  await expect(panel.locator('[data-special-stage][value="grade9"]')).toBeDisabled();
+  await expect(panel.locator("[data-special-save-config]")).toBeDisabled();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
