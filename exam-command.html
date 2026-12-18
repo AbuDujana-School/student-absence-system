@@ -1184,7 +1184,7 @@
         <p id="exam-workspace-status" class="sr-only" role="status" aria-live="polite">التشكيلة الرسمية معروضة للقراءة والطباعة.</p>
         <span id="edm-workspace-version" class="sr-only">الطباعة تقرأ النسخة الرسمية فقط</span>
         <div class="edm-workspace-action-list">
-          <button id="exam-workspace-new" class="edm-workspace-action edm-action-primary hidden" type="button" aria-hidden="true" tabindex="-1">توزيع جديد</button>
+          <button id="exam-workspace-new" class="edm-workspace-action edm-action-primary hidden" type="button">توزيع جديد</button>
           <button id="exam-workspace-edit" class="edm-workspace-action edm-action-official" type="button">تعديل التشكيلة الحالية</button>
           <button id="exam-workspace-resume" class="edm-workspace-action edm-action-draft hidden" type="button">تعديل المسودة</button>
           <button id="exam-workspace-pause" class="edm-workspace-action edm-action-neutral hidden" type="button">حفظ المسودة والعودة للتشكيلة الرسمية</button>
@@ -2163,7 +2163,15 @@
           ? 'مسودة التعديل مبنية على إصدار رسمي سابق؛ يلزم إنشاء تعديل حديث قبل اعتمادها.'
           : 'الطباعة والتقارير تقرأ النسخة الرسمية المعتمدة فقط';
       }
-      const toggle = (id, show) => document.getElementById(id)?.classList.toggle('hidden', !show);
+      const toggle = (id, show) => {
+        const element = document.getElementById(id);
+        if (!element) return;
+        element.classList.toggle('hidden', !show);
+        if (element.tagName === 'BUTTON') {
+          element.setAttribute('aria-hidden', String(!show));
+          element.tabIndex = show ? 0 : -1;
+        }
+      };
       const hasAssignments = Array.isArray(official?.assignments) &&
         official.assignments.some(item => item?.inv1Id || item?.inv2Id);
       const canStart = authorized && !examCloudConflict &&
@@ -2182,6 +2190,7 @@
         !examDistributionWorkspace.opening && hasAssignments && mode !== 'edit');
       toggle('exam-workspace-resume', authorized && !examCloudConflict &&
         !examDistributionWorkspace.opening && !!newDraft && mode !== 'new');
+      toggle('edm-auto-run', mode === 'new' && !state.pendingDistributionProposal);
       if (editButton) {
         editButton.textContent = 'تعديل التشكيلة الرسمية';
         editButton.title = staleEditDraft

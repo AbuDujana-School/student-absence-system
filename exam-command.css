@@ -4460,10 +4460,6 @@ body.theme-light header.exam-command-header.no-print #btn-run-algo span {
 #exam-distribution-manager .edm-workspace-actions{
   margin:8px 0 14px;padding:0;border:0;background:transparent;
 }
-#exam-distribution-manager #edm-auto-run,
-#exam-distribution-manager #exam-workspace-new{
-  display:none!important;
-}
 #exam-distribution-manager .edm-workspace-action-list{
   display:flex;align-items:center;flex-wrap:wrap;gap:9px;width:100%;
 }

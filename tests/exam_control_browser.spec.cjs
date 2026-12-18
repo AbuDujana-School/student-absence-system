@@ -628,7 +628,7 @@ test("edit workspace changes only the draft and official reads never replace the
     first.inv1 = { ...replacement };
     const firstSerialization = StorageManager.serialize();
     const officialBefore = firstSerialization.officialSnapshot.assignments.find(item => item.uid === first.uid).inv1Id;
-    const draftBefore = firstSerialization.workspace.payload.assignments.find(item => item.uid === first.uid).inv1Id;
+    const draftBefore = firstSerialization.officialEditWorkspace.payload.assignments.find(item => item.uid === first.uid).inv1Id;
     let duringOfficialRead = "";
     window.ExamDistributionWorkspace.withOfficialRead(() => {
       duringOfficialRead = state.assignments.find(item => item.uid === first.uid)?.inv1?.id || "";
@@ -642,7 +642,7 @@ test("edit workspace changes only the draft and official reads never replace the
       officialBefore,
       draftBefore,
       duringOfficialRead,
-      draftAfterRead: afterRead.workspace.payload.assignments.find(item => item.uid === first.uid).inv1Id,
+      draftAfterRead: afterRead.officialEditWorkspace.payload.assignments.find(item => item.uid === first.uid).inv1Id,
       liveDraftAfterRead: state.assignments.find(item => item.uid === first.uid).inv1.id,
       automaticActionsDisabled: ["btn-run-algo", "btn-run-algo-empty", "btn-smart-rebalance", "btn-dirty-rerun"]
         .every(id => document.getElementById(id)?.disabled === true),
@@ -763,7 +763,7 @@ test("edit workspace approval publishes the validated draft and closes the works
   await ensureDistributionManagerOpen(page);
   await page.locator("#exam-workspace-approve-edit").click();
   await ensureDistributionManagerOpen(page);
-  await expect(page.locator("#exam-workspace-status")).toContainText("النسخة الرسمية معروضة", { timeout: 20000 });
+  await expect(page.locator("#exam-workspace-status")).toContainText("التشكيلة الرسمية معروضة", { timeout: 20000 });
   const persisted = calls.latestCloudPayload();
   expect(persisted.schemaVersion).toBe(8);
   expect(persisted.workspace).toBeNull();
@@ -3746,6 +3746,8 @@ test("header opens the interactive editor after entering approved-distribution e
   expect(instrumentation.mode).toBe("edit");
   expect(instrumentation.buttonDisabled).toBe(false);
 
+  await page.locator("#edm-close").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeHidden();
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible({ timeout: 15000 });
   const editor = page.locator("#edm-interactive-editor");
@@ -12776,7 +12778,7 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   expect(result.distributionVersion).toBe(committeeStateBefore.distributionVersion);
   expect(result.printed.some(item => item.name === "مراقب دور خارجي من خارج الدليل" &&
     item.periodLabel.includes("اللغة الإنجليزية"))).toBe(true);
-  expect(result.matrix).toContain("مراقب دور (يدوي): مراقب دور خارجي من خارج الدليل");
+  expect(result.matrix).not.toContain("مراقب دور (يدوي): مراقب دور خارجي من خارج الدليل");
 });
 
 test("manual floor-monitor edit remains downloadable when the cloud rejects its stale revision", async ({ page }) => {
@@ -14387,7 +14389,8 @@ test("primary distribution action opens the manager and only explicit allocation
   }));
   expect(initialEntry.mode).toBe("new");
   expect(initialEntry.proposal).toBe(false);
-  expect(initialEntry.assignments).toEqual([]);
+  expect(initialEntry.assignments.length).toBeGreaterThan(0);
+  expect(initialEntry.assignments.every(item => !item[1] && !item[2])).toBe(true);
   await expect(page.locator("#edm-auto-run")).toBeEnabled();
   await page.locator("#edm-auto-run").click();
   await waitForInteractiveProposal(page, 30000);

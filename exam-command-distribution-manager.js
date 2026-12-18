@@ -1520,7 +1520,7 @@
     const run = byId('edm-auto-run');
     if (!proposal) {
       panel.classList.add('hidden');
-      if (run) run.classList.remove('hidden');
+      if (run) run.classList.toggle('hidden', !freshDistributionWorkspaceActive());
       if (approve) approve.disabled = true;
       if (discard) discard.disabled = true;
       if (run) run.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true ||
