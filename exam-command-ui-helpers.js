@@ -150,14 +150,14 @@ function renderTeacherDirectoryOverview(groups, monitoringCounts) {
   const counts = monitoringCounts || computeTeacherMonitoringCounts(teachers, [], [], []);
   const number = value => Number(value || 0).toLocaleString('en');
   const stageCards = [
-    ['التاسع', counts.grade9],
-    ['العاشر', counts.grade10],
-    ['الحادي عشر', counts.grade11],
-    ['الثاني عشر · مدفوع', counts.grade12]
-  ].map(([label, value]) =>
+    ['grade9', 'التاسع', counts.grade9],
+    ['grade10', 'العاشر', counts.grade10],
+    ['grade11', 'الحادي عشر', counts.grade11],
+    ['grade12', 'الثاني عشر · مدفوع', counts.grade12]
+  ].map(([stage, label, value]) =>
     '<div class="rounded-xl border border-slate-200 bg-white px-3 py-2.5">' +
       '<div class="text-[10px] font-bold text-slate-500">' + label + '</div>' +
-      '<div class="mt-1 text-xl font-black tabular-nums text-slate-900">' + number(value) + '</div>' +
+      '<div class="mt-1 text-xl font-black tabular-nums text-slate-900" data-monitor-count="' + stage + '">' + number(value) + '</div>' +
       '<div class="text-[10px] text-slate-500">معلم فريد مكلّف</div></div>'
   ).join('');
   const staleNote = counts.staleAssignmentIds
