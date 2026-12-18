@@ -175,7 +175,8 @@ assert.ok(allocation.includes('teacherPatterns') &&
   allocation.includes('const relevantDates = new Set(teacherPatterns.flatMap') &&
   allocation.includes('.filter(committee => relevantDates.has(String(committee.date || \'\')))'),
   'Strict shared-group failures must report each core member pattern, pinned seats, actual eligible capacity and alternative periods on affected dates');
-assert.match(html, /diagnostics\\?\\.sharedGroupAlignmentViolations/);
+assert.ok(html.includes('allocationResult.diagnostics?.sharedGroupAlignmentViolations'),
+  'The distribution UI must surface strict shared-group diagnostic details');
 assert.match(html, /failedStrategies: failures/);
 assert.ok(css.includes('.edm-shared-teacher-list') && css.includes('@media(max-width:680px)'),
   'Shared group member checklists must adapt to narrow mobile screens');
