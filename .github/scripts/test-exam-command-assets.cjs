@@ -365,6 +365,10 @@ assert.ok(interactiveEditor.includes('function candidateIssue') &&
   interactiveEditor.includes('data-editor-store') &&
   interactiveEditor.includes('data-editor-day'),
   'The interactive editor must enforce assignment constraints, support Grade 9 manual exceptions, storage and day-specific teacher availability');
+assert.ok(['.edm-ie-kpis','.edm-ie-board','.edm-ie-day','.edm-ie-columns','.edm-ie-column','.edm-ie-committee','.edm-ie-seat','.edm-ie-person','.edm-ie-meta','.edm-ie-storage','.edm-ie-storage-list'].every(selector => interactiveEditor.includes("id+' " + selector)),
+  'Every interactive board, KPI and storage component must have a matching scoped layout selector');
+assert.ok(interactiveEditor.includes('previousStorageDay') && interactiveEditor.includes('storageDay=dateKey(row.date)'),
+  'Moving a monitor to storage must focus the storage pool on the exact date that was released');
 assert.ok(html.includes('src="' + distributionManagerScriptHref + '"'),
   'Exam Control must load the versioned distribution manager');
 assert.ok(html.includes('id="exam-distribution-manager"') &&
