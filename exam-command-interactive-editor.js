@@ -689,7 +689,7 @@
     if(api&&!api.__interactiveEditorPatched){
       ['begin','resume','pause','discard'].forEach(name=>{
         const original=api[name];if(typeof original!=='function')return;
-        api[name]=async function(...args){const result=await original.apply(this,args);history=[];selected=null;render();return result;};
+        api[name]=async function(...args){const result=await original.apply(this,args);if(result!==false){history=[];selected=null;}render();return result;};
       });
       api.__interactiveEditorPatched=true;
     }
