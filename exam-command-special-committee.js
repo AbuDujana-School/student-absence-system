@@ -442,8 +442,29 @@
       ])),
       requiredNationalitiesByUid: new Map(events.map(event => [
         String(event.uid), requiredNationalitiesForEvent(event)
-      ]))
+      ])),
+      // Candidate validation reuses the same planned-record array for every
+      // teacher in a vacancy. Cache its special-duty index by array identity
+      // so conflict checks visit only this teacher's duties on this date.
+      specialDutyIndices: new WeakMap()
     };
+  }
+
+  function buildSpecialDutyIndex(records) {
+    const byTeacherDate = new Map();
+    (Array.isArray(records) ? records : []).forEach(record => {
+      const date = dayKey(record?.date);
+      if (!date) return;
+      [record?.inv1Id, record?.inv2Id].forEach(rawId => {
+        const id = String(rawId || '');
+        if (!id) return;
+        const key = id + '|' + date;
+        const duties = byTeacherDate.get(key) || [];
+        duties.push(record);
+        byTeacherDate.set(key, duties);
+      });
+    });
+    return byTeacherDate;
   }
 
   function hasRegularDutyConflictForProposal(teacherId, event, validationContext) {
@@ -455,10 +476,19 @@
     return duties.some(duty => dutyPartsOverlap(eventParts, duty.segments));
   }
 
-  function hasSpecialDutyConflict(teacherId, event, records) {
-    return records.some(record => record.uid !== event.uid && dayKey(record.date) === event.date &&
-      (record.inv1Id === teacherId || record.inv2Id === teacherId) &&
-      dutyIntervalsOverlap(event, record));
+  function hasSpecialDutyConflict(teacherId, event, records, validationContext = null) {
+    let byTeacherDate = null;
+    if (validationContext?.specialDutyIndices instanceof WeakMap && Array.isArray(records)) {
+      byTeacherDate = validationContext.specialDutyIndices.get(records);
+      if (!byTeacherDate) {
+        byTeacherDate = buildSpecialDutyIndex(records);
+        validationContext.specialDutyIndices.set(records, byTeacherDate);
+      }
+    } else {
+      byTeacherDate = buildSpecialDutyIndex(records);
+    }
+    const duties = byTeacherDate.get(String(teacherId || '') + '|' + dayKey(event?.date)) || [];
+    return duties.some(record => record.uid !== event.uid && dutyIntervalsOverlap(event, record));
   }
 
   function validationIssue(teacher, event, slot, records, validationContext = null) {
@@ -472,7 +502,7 @@
       : hasRegularDutyConflict(teacherId, event);
     if (regularConflict) return 'المعلم مكلف بلجنة مراقبة أخرى في فترة متداخلة من اليوم نفسه.';
     if (hasFloorDutyConflict(teacherId, event)) return 'المعلم مكلف بمراقبة الدور في اليوم نفسه؛ أخلِ اسمه من مراقبة الدور أولاً.';
-    if (hasSpecialDutyConflict(teacherId, event, records)) return 'المعلم مكلف باللجنة الخاصة في فترة متداخلة من اليوم نفسه.';
+    if (hasSpecialDutyConflict(teacherId, event, records, validationContext)) return 'المعلم مكلف باللجنة الخاصة في فترة متداخلة من اليوم نفسه.';
 
     // Correction-release is a full-day commitment for special-committee work.
     // Use the isolated core plan for Grades 9–11 and the full-school plan for 12.
