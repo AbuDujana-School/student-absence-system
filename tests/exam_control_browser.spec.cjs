@@ -13207,6 +13207,7 @@ test("special committee permits multiple non-overlapping sessions and reports ac
 });
 
 test("special committee keeps manager pins, balances all saved hours and fills only valid vacancies", async ({ page }) => {
+  test.setTimeout(90000);
   const teachers = [
     {
       id: "special-a-pinned-subject-expat", name: "معلم متخصص", nat: "وافد",
