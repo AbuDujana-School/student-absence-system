@@ -972,10 +972,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>'),
       matrixHasGrayDuty: printDocuments.matrix.includes("tbody tr:nth-child(even) td{background:#f0f0f0!important;") && printDocuments.matrix.includes(".om-assigned-cell{background:#d9d9d9!important;") && printDocuments.matrix.includes(".om-correction-cell{background:#e4e4e4!important;"),
       matrixHasReadableFloorMonitor: printDocuments.matrix.includes(".om-floor-indicator{display:inline-block;font-size:6pt;line-height:1;color:#000!important;"),
-      matrixHasRedFloorMonitor: printDocuments.matrix.includes(".om-monitor-cell{background:transparent!important;") && printDocuments.matrix.includes(".om-reserve-cell{font-weight:700;background:#e7e7e7!important;"),
+      matrixHasFloorAndReserveStyles: printDocuments.matrix.includes(".om-monitor-cell{background:transparent!important;") && printDocuments.matrix.includes(".om-reserve-cell{font-weight:700;background:#e7e7e7!important;"),
       matrixHasVerticalCorrectionStyle: printDocuments.matrix.includes('.om-correction-label') && printDocuments.matrix.includes('om-vertical-label'),
       matrixHasVerticalCommittee: printDocuments.matrix.includes('class="om-duty-committee om-vertical-pair"') && printDocuments.matrix.includes('<span class="om-vertical-label">لجنة</span>'),
-      matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري"),
+      matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري") && matrix.includes("تكليفات الصف الثاني عشر — سجل مستقل"),
       matrixHasGrade12Subject: matrix.includes("اللغة الإنجليزية"),
       matrixGradeOrder: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.map(item => item.stageId),
       timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
@@ -1155,7 +1155,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureColumnsOrdered).toBe(true);
   expect(result.signatureHasGrade12Separate).toBe(true);
   expect(result.signatureHasSchool).toBe(true);
-  expect(result.signatureHasPeriodHeading).toBe(true);
+  expect(result.signatureHasPeriodHeading).toBe(false);
   expect(result.signatureFloorDutySeparated).toBe(true);
   expect(result.singlePeriodOmitsPeriodHeading).toBe(true);
   expect(result.signatureHasApproval).toBe(true);
@@ -1172,7 +1172,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasFloorMonitorCell).toBe(true);
   expect(result.matrixHasGrayDuty).toBe(true);
   expect(result.matrixHasReadableFloorMonitor).toBe(true);
-  expect(result.matrixHasRedFloorMonitor).toBe(true);
+  expect(result.matrixHasFloorAndReserveStyles).toBe(true);
   expect(result.matrixHasSelectedReserve).toBe(true);
   expect(result.signatureHasReserveSection).toBe(true);
   expect(result.signatureExcludesAlreadyAssignedReserve).toBe(true);
