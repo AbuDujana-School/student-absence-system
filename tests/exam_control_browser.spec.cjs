@@ -13928,15 +13928,20 @@ test("interactive editor layout adapts across desktop, tablet and phone and high
   await expect(editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]'))
     .toHaveClass(/drop-ready/);
 
+  console.log("[responsive-editor] desktop selection verified");
   await page.setViewportSize({ width: 820, height: 900 });
+  await expect(editor).toBeVisible({ timeout: 5000 });
   await expect.poll(() => editor.locator(".edm-ie-columns").first().evaluate(element =>
     getComputedStyle(element).gridTemplateColumns.split(" ").length
   ), { timeout: 10000 }).toBe(2);
+  console.log("[responsive-editor] tablet columns verified");
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(editor).toBeVisible({ timeout: 5000 });
   await expect.poll(() => editor.locator(".edm-ie-columns").first().evaluate(element =>
     getComputedStyle(element).gridTemplateColumns.split(" ").length
   ), { timeout: 10000 }).toBe(1);
+  console.log("[responsive-editor] phone columns verified");
   await expect(teacher.locator("xpath=../..")).toHaveClass(/selected/);
   await expect(teacher).toHaveAttribute("aria-pressed", "true");
   await expect(editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]'))
@@ -13972,8 +13977,9 @@ test("interactive edit releases same-day floor-monitor duty into the draft befor
   await editor.locator("[data-editor-day]").selectOption("2026/12/21");
   await expect(editor.locator('[data-editor-drag="storage"][data-editor-teacher="duty-swap-teacher-3"]'))
     .toContainText("متاح بعد إلغاء مراقبة الدور في المسودة");
-  await editor.locator('[data-editor-drag="storage"][data-editor-teacher="duty-swap-teacher-3"]')
-    .dragTo(editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]'));
+  await editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]').click();
+  await expect(editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]')).toHaveAttribute("aria-pressed", "true");
+  await editor.locator('[data-editor-pick-seat="duty-day-two_c1|inv1"]').click();
 
   const afterMove = await page.evaluate(() => ({
     assigned: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || "",
@@ -14203,8 +14209,9 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   const replacementButton = resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-4"]');
   await replacementButton.click();
   await expect(replacementButton).toHaveAttribute("aria-pressed", "true");
-  const replacementTarget = resumedEditor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]');
-  await expect(replacementTarget).toHaveClass(/drop-ready/);
+  const replacementTarget = resumedEditor.locator('[data-editor-pick-seat="interactive-paid-exam_c22|inv1"]');
+  await expect(resumedEditor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]'))
+    .toHaveClass(/drop-ready/);
   await replacementTarget.click();
   const replaced = await page.evaluate(() => ({
     seat: window.ExamInteractiveAssignmentEditor.getRows()
@@ -14231,14 +14238,14 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   const secondReplacementButton = resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-4"]');
   await secondReplacementButton.click();
   await expect(secondReplacementButton).toHaveAttribute("aria-pressed", "true");
-  await resumedEditor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]').click();
+  await resumedEditor.locator('[data-editor-pick-seat="interactive-paid-exam_c22|inv1"]').click();
   await expect(resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-3"]')).toBeVisible();
   await resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-3"]').click();
   expect(await page.evaluate(() =>
     window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
   )).not.toContain("interactive-paid-teacher-3");
   await resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]').click();
-  await resumedEditor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]').click();
+  await resumedEditor.locator('[data-editor-pick-seat="interactive-paid-exam_c22|inv1"]').click();
   const restoredAfterUnhold = await page.evaluate(() => ({
     seat: window.ExamInteractiveAssignmentEditor.getRows()
       .find(item => item.uid === "interactive-paid-exam_c22")?.inv1?.id || "",
