@@ -437,10 +437,19 @@ assert.ok(failedWriteStart >= 0 && successfulWriteStart > failedWriteStart &&
   storageSaveSource.indexOf('queueExamCloudSave(snapshot);', successfulWriteStart) > successfulWriteStart &&
   storageSaveSource.includes('return true;'),
   'StorageManager must restore the last durable snapshot and stop before cloud persistence when local recovery writing fails');
+const backupImportStart = html.indexOf("document.getElementById('input-import-json').addEventListener('change'");
+const backupImportEnd = html.indexOf('// CSV Export', backupImportStart);
+const backupImportSource = html.slice(backupImportStart, backupImportEnd);
 assert.ok(html.includes('let lastDurableExamSnapshot = null;') &&
   html.includes('options.updateRollbackAnchor !== false') &&
-  html.includes('StorageManager.hydrate(parsed, { updateRollbackAnchor: false })'),
-  'Rollback baseline must follow validated cloud hydration and must not be overwritten by an uncommitted backup import');
+  backupImportSource.includes("examDistributionWorkspace.activeMode !== 'new'") &&
+  backupImportSource.includes('const previousCore = cloneExamSnapshot(StorageManager.serializeCore());') &&
+  backupImportSource.includes('const previousWorkspace = cloneExamSnapshot(examDistributionWorkspace.workspace);') &&
+  backupImportSource.includes('StorageManager.hydrateCore(mergedCore, { skipReleaseOptimization: true })') &&
+  backupImportSource.includes('examDistributionWorkspace.workspace.payload = cloneExamSnapshot(StorageManager.serializeCore());') &&
+  backupImportSource.includes('StorageManager.hydrateCore(previousCore, { skipReleaseOptimization: true });') &&
+  !backupImportSource.includes('examDistributionWorkspace.officialSnapshot ='),
+  'Backup import must update only an active new-workspace draft, preserve the official baseline, and restore the prior draft on local-save failure');
 const approvalStart = html.indexOf('async function approveExamDistributionProposal()');
 const approvalSource = html.slice(approvalStart, approvalStart + 14000);
 assert.ok(approvalSource.includes('buildReleaseMap(allActiveCommittees, allTeachers') &&
