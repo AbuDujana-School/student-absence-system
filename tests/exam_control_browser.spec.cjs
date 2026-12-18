@@ -1138,12 +1138,33 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         signature.indexOf("<th>الصف</th>") < signature.indexOf("<th>المادة</th>") &&
         signature.indexOf("<th>المادة</th>") < signature.indexOf("<th>أسماء المراقبين</th>") &&
         signature.indexOf("<th>أسماء المراقبين</th>") < signature.indexOf("<th>التوقيع</th>"),
-      signatureGradeVisualOrder: signature.includes('<span class="sig-grade-pair" dir="ltr">9/1</span>') && printDocuments.signature.includes(".sig-grade-pair{display:inline-block;direction:ltr;unicode-bidi:isolate;"),
+      signatureGradeVisualOrder: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        const grade = doc.querySelector(".sig-grade-pair");
+        return !!grade && grade.tagName === "BDI" && grade.getAttribute("dir") === "ltr" &&
+          grade.textContent.trim() === "9/1" &&
+          /unicode-bidi:bidi-override/.test(grade.getAttribute("style") || "") &&
+          printDocuments.signature.includes(".sig-grade-pair{display:inline-block;direction:ltr!important;unicode-bidi:bidi-override!important;");
+      })(),
       specialCommitteeMergedColumns: specialSignatureHtml.includes('<td class="sig-special-label" colspan="3">اللجنة الخاصة</td>') &&
         specialSignatureHtml.includes("مراقب اللجنة الخاصة الأول") && specialSignatureHtml.includes("مراقب اللجنة الخاصة الثاني"),
       signatureHasGrade12Separate: grade12SignatureHtml.includes("لجنة رقم 31") && grade12SignatureHtml.includes("معلم ثاني عشر حصري") && !grade12SignatureHtml.includes("معلم اختبار أول"),
       grade12HasNoSheetWithoutExam: grade12NoExamSignatureHtml === "",
-      signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري للبنين") && signature.includes('<span class="sig-school-range" dir="ltr">(9-12)</span>') && printDocuments.signature.includes(".sig-school-range{display:inline-block;direction:ltr;unicode-bidi:isolate;") && signature.includes("sig-school-name"),
+      signatureHasSchool: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        const header = doc.querySelector(".os-page .header-right");
+        const school = doc.querySelector(".sig-school-name");
+        const range = doc.querySelector(".sig-school-range");
+        const lines = (header?.innerText || "").split(/\\n+/).map(value => value.trim()).filter(Boolean);
+        return lines[0] === "سلطنة عُمان" && lines[1] === "وزارة التعليم" &&
+          lines[2]?.startsWith("مدرسة أبو دجانة الأنصاري للبنين") &&
+          !!school && !!range && range.tagName === "BDI" &&
+          range.textContent.trim() === "(9-12)" && range.getAttribute("dir") === "ltr" &&
+          /unicode-bidi:bidi-override/.test(range.getAttribute("style") || "") &&
+          printDocuments.signature.includes(".sig-school-range{display:inline-block;direction:ltr!important;unicode-bidi:bidi-override!important;");
+      })(),
       signatureIsSingleDailySheet: (signature.match(/<section class="os-page">/g) || []).length >= 2 &&
         signature.includes("الفترة الأولى") && signature.includes("الفترة الثانية") &&
         signature.includes("لجنة رقم 1") && signature.includes("لجنة رقم 15"),
