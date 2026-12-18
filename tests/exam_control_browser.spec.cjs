@@ -1428,13 +1428,20 @@ async function waitForInteractiveProposal(page, timeout = 30000) {
 
 async function approveInteractiveProposal(page) {
   const editorApprove = page.locator("#edm-interactive-editor [data-editor-approve]");
+  const legacyApprove = page.locator("#edm-proposal-approve");
   if (await editorApprove.isVisible()) {
     await expect(editorApprove).toBeEnabled();
     await editorApprove.click();
     return;
   }
-  await expect(page.locator("#edm-interactive-editor [data-editor-approve]")).toBeEnabled();
-  await approveInteractiveProposal(page);
+  if (await legacyApprove.isVisible()) {
+    await expect(legacyApprove).toBeEnabled();
+    await legacyApprove.click();
+    return;
+  }
+  await expect(editorApprove).toBeVisible({ timeout: 30000 });
+  await expect(editorApprove).toBeEnabled();
+  await editorApprove.click();
 }
 
 async function runDistributionThroughManager(page) {
