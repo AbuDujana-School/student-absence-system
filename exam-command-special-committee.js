@@ -471,7 +471,8 @@
       ? hasRegularDutyConflictForProposal(teacherId, event, validationContext)
       : hasRegularDutyConflict(teacherId, event);
     if (regularConflict) return 'المعلم مكلف بلجنة مراقبة أخرى في فترة متداخلة من اليوم نفسه.';
-    if (hasFloorDutyConflict(teacher, event, validationContext)) return 'المعلم مكلف بمراقبة الدور في اليوم نفسه؛ أخلِ اسمه من مراقبة الدور أولاً.';
+    const teacherId = String(teacher.id || '');
+    if (hasFloorDutyConflict(teacherId, event, validationContext)) return 'المعلم مكلف بمراقبة الدور في اليوم نفسه؛ أخلِ اسمه من مراقبة الدور أولاً.';
     if (hasSpecialDutyConflict(teacherId, event, records)) return 'المعلم مكلف باللجنة الخاصة في فترة متداخلة من اليوم نفسه.';
 
     // Correction-release is a full-day commitment for special-committee work.
