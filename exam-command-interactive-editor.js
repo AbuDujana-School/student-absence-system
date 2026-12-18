@@ -415,7 +415,8 @@
       id+' .edm-ie-storage-list{max-height:65vh;overflow:auto;padding:6px;display:grid;gap:5px}'+id+' .edm-ie-storage-person{padding:6px;border:1px solid #dbe3ec;border-radius:8px;background:#fff}'+id+' .edm-ie-storage-person.available{border-color:#a7f3d0}'+id+' .edm-ie-storage-person.busy{background:#fffbeb;border-color:#fcd34d}',
       id+' .edm-ie-storage-person strong{display:block;color:#0f172a;font-size:11px}'+id+' .edm-ie-storage-person small{display:block;color:#64748b;font-size:9px}'+id+' .edm-ie-storage-person b{display:block;margin-top:4px;color:#92400e;font-size:9px}'+id+' .edm-ie-storage-person button{margin-top:5px;padding:4px 7px;border:1px solid #a7f3d0;border-radius:6px;background:#ecfdf5;color:#166534;font-size:9px;font-weight:900}',
       id+' .edm-ie-storage footer{display:flex;flex-wrap:wrap;gap:7px;padding:8px;color:#52647a;font-size:9px}'+id+' .edm-ie-empty{padding:10px;text-align:center;color:#94a3b8;font-size:10px}'+id+' .notice{padding:8px 10px;margin:8px 0;border:1px solid #cbded4;border-radius:9px;background:#fff;color:#52647a;font-size:10px;line-height:1.7}'+id+' .drop-active{background:#dcfce7!important;border-color:#16a34a!important}',
-      '@media(max-width:1000px){'+id+' .main{grid-template-columns:1fr}'+id+' .edm-ie-storage{position:static;order:2}'+id+' .edm-ie-storage-list{max-height:240px}}',
+      id+' .edm-ie-pools{max-height:65vh;min-height:180px;overflow:auto;overscroll-behavior:contain;padding:6px;display:grid;align-content:start;gap:8px}'+id+' .edm-ie-pool{padding:7px;border:1px solid #d7e5dc;border-radius:9px;background:#f8fbf9}'+id+' .edm-ie-pool h3{margin:0;color:#064e3b;font-size:11px}'+id+' .edm-ie-pool>p{margin:3px 0 7px;color:#64748b;font-size:9px;line-height:1.5}'+id+' .edm-ie-pool-actions{display:flex;gap:4px;flex-wrap:wrap}'+id+' .edm-ie-pool-actions button.store{border-color:#fcd34d;background:#fffbeb;color:#92400e}',
+      '@media(max-width:1000px){'+id+' .main{grid-template-columns:1fr}'+id+' .edm-ie-storage{position:static;order:2}'+id+' .edm-ie-pools{max-height:42vh}}',
       '@media(max-width:760px){'+id+' .edm-ie-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}'
     ];
     const style=document.createElement('style');style.id='edm-ie-style';style.textContent=lines.join('\n');document.head.appendChild(style);
@@ -705,6 +706,11 @@
   }
   function init() {
     attach();patchApis();render();
+    window.addEventListener('beforeunload',event=>{
+      if(!hasUnsavedChanges)return;
+      event.preventDefault();
+      event.returnValue='';
+    });
     const manager=byId('exam-distribution-manager');
     if(manager&&typeof MutationObserver!=='undefined'){
       const observer=new MutationObserver(records=>{
