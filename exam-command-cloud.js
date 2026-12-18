@@ -273,16 +273,16 @@ function requireExamManagePermission() {
     showToast('حسابك مخصص للاطلاع والطباعة فقط.', 'warning');
     return false;
   }
-  if (examCloudConflict) {
-    showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل متابعة التعديلات.', 'warning');
-    return false;
-  }
   return true;
 }
 
 // Mutation gate: callers must have administrative permission AND an active isolated workspace.
 function requireExamManageAccess() {
   if (!requireExamManagePermission()) return false;
+  if (examCloudConflict) {
+    showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل متابعة التعديلات.', 'warning');
+    return false;
+  }
   if (window.ExamDistributionWorkspace?.activeMode !== 'new' &&
       window.ExamDistributionWorkspace?.activeMode !== 'edit') {
     showToast('ابدأ وضع «توزيع جديد» أو «تعديل التوزيع المعتمد» قبل إجراء أي تعديل. النسخة الرسمية للعرض والطباعة فقط.', 'warning');
