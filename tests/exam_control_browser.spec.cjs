@@ -12239,6 +12239,139 @@ test("shared monitoring groups synchronize the majority specialty while allowing
   expect(result.exceptionWasNotForcedIntoSportsCore?.exceptionTeacherIds).toContain("sohar-islamic-exception");
 });
 
+test("strict Sohar cohort failure reports pinned assignments and real seat capacity", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  const result = await page.evaluate(() => {
+    const makeTeacher = (id, subject, directoryGroup) => ({
+      id, name:id, nat:"عماني", subject, directoryGroup,
+      stageIds:["grade9"], excludedDates:[],
+      classificationNeedsReview:false, nationalityNeedsReview:false
+    });
+    const sports = [
+      makeTeacher("sohar-capacity-sports-1", "الرياضة المدرسية", "activities-sports"),
+      makeTeacher("sohar-capacity-sports-2", "الرياضة المدرسية", "activities-sports"),
+      makeTeacher("sohar-capacity-sports-3", "الرياضة المدرسية", "activities-sports")
+    ];
+    const exception = makeTeacher("sohar-capacity-islamic", "التربية الإسلامية", "islamic");
+    const roster = [...sports, exception];
+    const date = "2038/05/03";
+    const committees = [1, 2].map(number => ({
+      uid:"sohar-capacity-" + number,
+      stageId:"grade9", grade:"تاسع", committeeNum:number,
+      date, periodId:"1", startMin:480, endMin:600, hours:2,
+      subject:"اللغة العربية", subjKeys:["اللغة العربية"]
+    }));
+    const oldCounts = state.monitorCountByStageDate;
+    const oldLocks = state.lockedCommittees;
+    state.monitorCountByStageDate = { ["grade9|" + date]: 1 };
+    state.lockedCommittees = {
+      [committees[0].uid]: { inv1Id:sports[0].id },
+      [committees[1].uid]: { inv1Id:sports[1].id }
+    };
+    try {
+      const allocation = AllocationEngine.runStrategy(committees, roster, {}, "date_asc", [{
+        id:"sohar-capacity-group", name:"مجموعة صحار", enabled:true,
+        teacherIds:roster.map(teacher => teacher.id)
+      }]);
+      return {
+        ok:allocation.ok,
+        error:allocation.error || null,
+        violation:allocation.diagnostics?.sharedGroupAlignmentViolations?.[0] || null
+      };
+    } finally {
+      state.monitorCountByStageDate = oldCounts;
+      state.lockedCommittees = oldLocks;
+    }
+  });
+
+  expect(result.ok).toBe(false);
+  expect(result.error).toContain("مجموعة صحار");
+  expect(result.violation?.groupName).toBe("مجموعة صحار");
+  expect(result.violation?.coreTeacherIds).toEqual([
+    "sohar-capacity-sports-1",
+    "sohar-capacity-sports-2",
+    "sohar-capacity-sports-3"
+  ]);
+  expect(result.violation?.exceptionTeacherIds).toContain("sohar-capacity-islamic");
+  expect(result.violation?.teacherPatterns).toHaveLength(3);
+  expect(result.violation.teacherPatterns[0].pinnedAssignments).toHaveLength(1);
+  expect(result.violation.teacherPatterns[1].pinnedAssignments).toHaveLength(1);
+  expect(result.violation.teacherPatterns[2].assignments).toHaveLength(0);
+  expect(result.violation.capacityByDatePeriod).toHaveLength(1);
+  expect(result.violation.capacityByDatePeriod[0].requiredCoreMembers).toBe(3);
+  expect(result.violation.capacityByDatePeriod[0].totalSeats).toBe(2);
+  expect(result.violation.capacityByDatePeriod[0].freeSeats).toBe(0);
+});
+
+test("Sohar three-teacher sports core selects an alternative period with enough seats without manual pins", async ({ page }) => {
+  await openExam(page, { role: "admin" });
+  const result = await page.evaluate(() => {
+    const makeTeacher = (id, subject, directoryGroup) => ({
+      id, name:id, nat:"عماني", subject, directoryGroup,
+      stageIds:["grade9"], excludedDates:[],
+      classificationNeedsReview:false, nationalityNeedsReview:false
+    });
+    const sports = [
+      makeTeacher("sohar-alt-sports-1", "الرياضة المدرسية", "activities-sports"),
+      makeTeacher("sohar-alt-sports-2", "الرياضة المدرسية", "activities-sports"),
+      makeTeacher("sohar-alt-sports-3", "الرياضة المدرسية", "activities-sports")
+    ];
+    const exception = makeTeacher("sohar-alt-islamic", "التربية الإسلامية", "islamic");
+    const roster = [...sports, exception];
+    const date = "2038/05/05";
+    const makeCommittee = (uid, number, periodId) => ({
+      uid, stageId:"grade9", grade:"تاسع", committeeNum:number,
+      date, periodId, startMin:periodId === "1" ? 480 : 630,
+      endMin:periodId === "1" ? 600 : 750, hours:2,
+      subject:"اللغة العربية", subjKeys:["اللغة العربية"]
+    });
+    // Period 1 has only two seats, so it cannot host all three sports teachers.
+    // Period 2 has three eligible seats and must remain available as a complete
+    // synchronized alternative. No manual locks are installed in this scenario.
+    const committees = [
+      makeCommittee("sohar-alt-p1-1", 1, "1"),
+      makeCommittee("sohar-alt-p1-2", 2, "1"),
+      makeCommittee("sohar-alt-p2-1", 3, "2"),
+      makeCommittee("sohar-alt-p2-2", 4, "2"),
+      makeCommittee("sohar-alt-p2-3", 5, "2")
+    ];
+    const oldCounts = state.monitorCountByStageDate;
+    const oldLocks = state.lockedCommittees;
+    state.monitorCountByStageDate = { ["grade9|" + date]: 1 };
+    state.lockedCommittees = {};
+    try {
+      const allocation = AllocationEngine.runStrategy(committees, roster, {}, "date_asc", [{
+        id:"sohar-alt-group", name:"مجموعة صحار", enabled:true,
+        teacherIds:roster.map(teacher => teacher.id)
+      }]);
+      const assigned = allocation.ok ? allocation.committees.flatMap(committee =>
+        [committee.inv1, committee.inv2].filter(Boolean).map(teacher => ({
+          id:teacher.id, periodId:committee.periodId, committeeNum:committee.committeeNum
+        }))) : [];
+      return {
+        ok:allocation.ok,
+        error:allocation.error || null,
+        sports:assigned.filter(item => item.id.startsWith("sohar-alt-sports-")),
+        locksRemainEmpty:Object.keys(state.lockedCommittees || {}).length === 0,
+        core:allocation.optimizationDiagnostics?.sharedGroupCoreSummaries?.[0] || null
+      };
+    } finally {
+      state.monitorCountByStageDate = oldCounts;
+      state.lockedCommittees = oldLocks;
+    }
+  });
+
+  expect(result.ok, result.error || "The allocator must find the viable alternative period").toBe(true);
+  expect(result.locksRemainEmpty).toBe(true);
+  expect(result.sports).toHaveLength(3);
+  expect(new Set(result.sports.map(item => item.periodId))).toEqual(new Set(["2"]));
+  expect(new Set(result.sports.map(item => item.committeeNum)).size).toBe(3);
+  expect(result.core?.coreTeacherIds).toEqual([
+    "sohar-alt-sports-1", "sohar-alt-sports-2", "sohar-alt-sports-3"
+  ]);
+  expect(result.core?.exceptionTeacherIds).toContain("sohar-alt-islamic");
+});
+
 test("two-member shared specialty cohorts complete the same in-progress monitoring day with or without a flexible exception", async ({ page }) => {
   await openExam(page, { role: "admin" });
   const result = await page.evaluate(() => {
