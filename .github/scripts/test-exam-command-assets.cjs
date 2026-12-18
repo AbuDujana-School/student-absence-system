@@ -1206,8 +1206,8 @@ const signatureFloorPageSource = officialPrintCenter.slice(signatureFloorPageSta
 const signatureHtmlStart = officialPrintCenter.indexOf('function signatureHtml(');
 const signatureHtmlEnd = officialPrintCenter.indexOf('function comprehensiveReportHtml(', signatureHtmlStart);
 const signatureHtmlSource = officialPrintCenter.slice(signatureHtmlStart, signatureHtmlEnd);
-assert.ok(signatureFloorPageSource.includes('if (!pages.length && model.floorMonitors.length) pages.push([]);') &&
-  signatureHtmlSource.includes('if (modelWithoutPeriods.floorMonitors.length)'),
+assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMonitors.length || model.reserveNames.length)) pages.push([]);') &&
+  signatureHtmlSource.includes('!model.floorMonitors.length && !model.reserveNames.length'),
   'A saved floor monitor must produce an official signature page even when no committee rows exist in that scope');
 assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
   officialPrintCenter.includes('class="floor-duty-title"') &&
