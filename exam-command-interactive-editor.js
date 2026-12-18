@@ -324,12 +324,15 @@
       !rows.some(row=>['inv1','inv2'].some(slot=>String(row[slot]?.id||'')===String(item.teacher.id)))
     ).filter(matches);
     const renderPerson=(item,isHeld)=>{
-      const teacher=item.teacher,stat=stats.get(String(teacher.id)),available=item.status.type!=='busy';
+      const teacher=item.teacher,stat=stats.get(String(teacher.id));
+      const floorOnly=item.status.type==='busy'&&item.status.label==='مراقب دور';
+      const available=item.status.type!=='busy'||(floorOnly&&which==='edit');
       const canUse=available&&(which==='proposal'||which==='edit');
+      const statusLabel=floorOnly&&which==='edit'?'متاح بعد إلغاء مراقبة الدور في المسودة':item.status.label;
       return '<article class="edm-ie-storage-person '+(available?'available':'busy')+'"'+
         (canUse?' draggable="true" data-editor-drag="storage" data-editor-teacher="'+esc(teacher.id)+'" data-editor-held="'+(isHeld?'true':'false')+'"':'')+'>'+
         '<div><strong>'+esc(teacherName(teacher))+'</strong><small>'+esc(teacher.subject||'التخصص غير محدد')+' · '+
-        esc(teacherNat(teacher)||'الجنسية غير مؤكدة')+'</small><b>'+esc(item.status.label)+'</b></div>'+
+        esc(teacherNat(teacher)||'الجنسية غير مؤكدة')+'</small><b>'+esc(statusLabel)+'</b></div>'+
         teacherMeta(teacher,stat,rows)+'<div class="edm-ie-pool-actions">'+
         '<button type="button" data-editor-pick-storage="'+esc(teacher.id)+'"'+(canUse?'':' disabled')+'>تحديد للنقل</button>'+
         (isHeld?'<button type="button" class="store" data-editor-unhold="'+esc(teacher.id)+'">إعادة إلى بلا تكليف</button>':'')+
@@ -511,7 +514,7 @@
     const ignored=new Set([String(targetUid)]);if(source.fromUid)ignored.add(String(source.fromUid));
     const person=rosterTeacher(source.teacherId);if(!person){notify('لم نعثر على المعلم في دليل المدرسة.','error');return false;}
     const before=makeSnapshot(rowsCache),beforeErrors=violationSet(rowsCache);
-    const releasedFloorDuties=clearFloorDutyForDate(person,target.date);
+    const releasedFloorDuties=which==='edit'?clearFloorDutyForDate(person,target.date):0;
     const issue=candidateIssue(person,target,rows,ignored,targetSlot);
     if(issue&&!issue.startsWith('استثناء إداري:')){
       state.floorMonitorAssignments=JSON.parse(JSON.stringify(before.floorMonitorAssignments||[]));
@@ -520,7 +523,7 @@
     let swappedFloorDuties=0;
     if(targetPerson?.id&&sourceRow){
       const swapped=rosterTeacher(targetPerson.id);
-      swappedFloorDuties=clearFloorDutyForDate(swapped,sourceRow.date);
+      swappedFloorDuties=which==='edit'?clearFloorDutyForDate(swapped,sourceRow.date):0;
       const other=candidateIssue(swapped,sourceRow,rows,ignored,sourceSlot);
       if(other&&!other.startsWith('استثناء إداري:')){
         state.floorMonitorAssignments=JSON.parse(JSON.stringify(before.floorMonitorAssignments||[]));
@@ -603,9 +606,10 @@
   function chooseStorage(id) {
     const teacher=rosterTeacher(id);if(!teacher)return;
     const status=dayStatus(teacher,storageDay,rowsCache);
-    if(status.type==='busy'){notify('المعلم غير متاح في '+dayNo(storageDay)+': '+status.label,'warning');return;}
+    const releasableFloor=status.type==='busy'&&status.label==='مراقب دور'&&currentMode()==='edit';
+    if(status.type==='busy'&&!releasableFloor){notify('المعلم غير متاح في '+dayNo(storageDay)+': '+status.label,'warning');return;}
     selected={teacherId:String(id),teacher,fromUid:null,fromSlot:null};render();
-    notify('تم تحديد '+teacherName(teacher)+' من التخزين؛ اختر المقعد الهدف.','info');
+    notify(releasableFloor?'سيُلغى تكليف مراقبة الدور لهذا اليوم داخل المسودة عند إسناد المعلم.':'تم تحديد '+teacherName(teacher)+' من التخزين؛ اختر المقعد الهدف.','info');
   }
   function dayStatus(teacher,date,rows) {
     if(assignmentsOnDate(rows,teacher.id,date,new Set()).length)return {type:'busy',label:'مكلف بلجنة'};
