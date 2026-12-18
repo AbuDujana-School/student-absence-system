@@ -1079,9 +1079,9 @@ assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
 assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(date)') &&
   officialPrintCenter.includes('class="om-matrix-table"') &&
   officialPrintCenter.includes('class="om-teacher-head" rowspan="2">اسم المعلم') &&
-  officialPrintCenter.includes('class="day-head day-group" colspan="6"') &&
+  officialPrintCenter.includes('class="day-head day-group" colspan="4"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
-  officialPrintCenter.includes('class="stage-subhead">12</th>') &&
+  officialPrintCenter.includes('om-grade12-matrix-table') && officialPrintCenter.includes("gradeCell(duty,'grade12')") &&
   officialPrintCenter.includes('om-duty-period-mark') &&
   officialPrintCenter.includes('om-floor-indicator') &&
   officialPrintCenter.includes('width:27mm') &&
@@ -1155,9 +1155,9 @@ assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date
   officialPrintCenter.includes("['grade9','grade10','grade11','grade12'].forEach(function(stage)") &&
   officialPrintCenter.includes("var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x'") &&
   officialPrintCenter.includes("duty.grade12.add(periodMark)") &&
-  officialPrintCenter.includes('class="day-head day-group" colspan="6"') &&
+  officialPrintCenter.includes('class="day-head day-group" colspan="4"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
-  officialPrintCenter.includes('class="stage-subhead">12</th>') &&
+  officialPrintCenter.includes('om-grade12-matrix-table') && officialPrintCenter.includes("gradeCell(duty,'grade12')") &&
   !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-duty-subject'),
   'The duty matrix must show four grade columns, stage-specific x1/x2 markers and committee numbers without subject names');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
@@ -1449,9 +1449,9 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الأولى">x<sub>1</sub></span>') &&
   dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الثانية">x<sub>2</sub></span>') &&
   dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
-  dayMatrixHtml.includes('class="day-head day-group" colspan="6"') &&
+  dayMatrixHtml.includes('class="day-head day-group" colspan="4"') &&
   dayMatrixHtml.includes('class="stage-subhead">9</th>') &&
-  dayMatrixHtml.includes('class="stage-subhead">12</th>') &&
+  !dayMatrixHtml.includes('class="stage-subhead">12</th>') &&
   !dayMatrixHtml.includes('om-duty-subject') &&
   dayMatrixHtml.includes('class="stage-subhead reserve-subhead"><span class="om-vertical-label">احتياط</span></th>'),
   'The daily matrix must show grade columns, committee numbers and period markers without subject names or legacy reserve labels');
