@@ -13279,8 +13279,8 @@ test("new-distribution proposal editor applies and permanently saves a Grade 9 e
   expect(choice.replacementId).toBeTruthy();
 
   await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
-  await editor.locator('[data-editor-pick-storage="' + choice.replacementId + '"]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
+  await editor.locator('[data-editor-drag="storage"][data-editor-teacher="' + choice.replacementId + '"]')
+    .dragTo(editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]'));
 
   const preview = await page.evaluate(() => {
     const row = state.pendingDistributionProposal?.committees?.find(item => item.uid === "duty-day-one_c1");
@@ -13351,8 +13351,8 @@ test("interactive editor allows audited expatriate Grade 9 exception and persist
 
   // Vacate the one-seat Grade 9 committee, then assign an expatriate from storage.
   await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
-  await editor.locator('[data-editor-pick-storage="duty-swap-teacher-2"]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
+  await editor.locator('[data-editor-drag="storage"][data-editor-teacher="duty-swap-teacher-2"]')
+    .dragTo(editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]'));
 
   const draftState = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
@@ -13522,8 +13522,8 @@ test("interactive editor restores the previous committee locks when a late valid
     };
   });
 
-  await editor.locator('[data-editor-pick-seat="duty-day-one_c1|inv1"]').click();
-  await editor.locator('[data-editor-pick-seat="duty-day-two_c1|inv1"]').click();
+  await editor.locator('[data-editor-drag="seat"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]')
+    .dragTo(editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]'));
   await expect(page.locator("#toast-container")).toContainText("اختبار تعارض متأخر");
   const afterRejectedMove = await page.evaluate(() => ({
     locks: JSON.stringify(state.lockedCommittees),
@@ -13807,8 +13807,8 @@ test("interactive edit releases same-day floor-monitor duty into the draft befor
   await editor.locator("[data-editor-day]").selectOption("2026/12/21");
   await expect(editor.locator('[data-editor-drag="storage"][data-editor-teacher="duty-swap-teacher-3"]'))
     .toContainText("متاح بعد إلغاء مراقبة الدور في المسودة");
-  await editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]').click();
-  await editor.locator('[data-editor-pick-seat="duty-day-two_c1|inv1"]').click();
+  await editor.locator('[data-editor-drag="storage"][data-editor-teacher="duty-swap-teacher-3"]')
+    .dragTo(editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]'));
 
   const afterMove = await page.evaluate(() => ({
     assigned: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || "",
@@ -13836,8 +13836,8 @@ test("interactive edit releases same-day floor-monitor duty into the draft befor
 
   // Reapply the move and explicitly save the draft. The saved workspace must
   // contain the released floor duty while the official snapshot retains it.
-  await editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]').click();
-  await editor.locator('[data-editor-pick-seat="duty-day-two_c1|inv1"]').click();
+  await editor.locator('[data-editor-drag="storage"][data-editor-teacher="duty-swap-teacher-3"]')
+    .dragTo(editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]'));
   await editor.locator("[data-editor-save-draft]").click();
   await expect.poll(() => page.evaluate(() => {
     const envelope = StorageManager.serialize();
@@ -13917,8 +13917,8 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   expect(afterSeatDrag.day, "Drag feedback: "+afterSeatDrag.toast).toBe("2026/12/21");
   expect(afterSeatDrag.held, "Drag feedback: "+afterSeatDrag.toast).toContain("interactive-paid-teacher-2");
   await expect(editor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]')).toBeVisible();
-  await editor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]').click();
+  await editor.locator('[data-editor-drag="storage"][data-editor-teacher="interactive-paid-teacher-3"]')
+    .dragTo(editor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]'));
 
   const draft = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "interactive-paid-exam_c22");
@@ -14024,8 +14024,8 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
 
   // Replacing an occupied seat from the unassigned pool must put the displaced
   // teacher in temporary hold; undo must restore both the seat and the pool.
-  await resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-4"]').click();
-  await resumedEditor.locator('[data-editor-pick-seat="interactive-paid-exam_c22|inv1"]').click();
+  await resumedEditor.locator('[data-editor-drag="storage"][data-editor-teacher="interactive-paid-teacher-4"]')
+    .dragTo(resumedEditor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]'));
   const replaced = await page.evaluate(() => ({
     seat: window.ExamInteractiveAssignmentEditor.getRows()
       .find(item => item.uid === "interactive-paid-exam_c22")?.inv1?.id || "",
