@@ -566,9 +566,30 @@ test("new distribution starts without prior core committee pins while retaining 
 test("edit workspace changes only the draft and official reads never replace the draft snapshot", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   await openExam(page, { role: "admin", payload, workspaceMode: false });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expectExamBootComplete(page);
+  await page.evaluate(() => {
+    const originalHydrateCore = StorageManager.hydrateCore.bind(StorageManager);
+    let hydrateCoreCalls = 0;
+    StorageManager.hydrateCore = (...args) => {
+      hydrateCoreCalls++;
+      return originalHydrateCore(...args);
+    };
+    const originalCanonical = window.canonicalExamJson;
+    let canonicalCalls = 0;
+    if (typeof originalCanonical === "function") {
+      window.canonicalExamJson = (...args) => {
+        canonicalCalls++;
+        return originalCanonical(...args);
+      };
+    }
+    window.__editWorkspaceEntryDiagnostics = () => ({ hydrateCoreCalls, canonicalCalls });
+  });
   await page.locator("#exam-workspace-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
+  expect(await page.evaluate(() => window.__editWorkspaceEntryDiagnostics())).toEqual({
+    hydrateCoreCalls: 0,
+    canonicalCalls: 0
+  });
   await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#edm-auto-run")).toBeDisabled();
