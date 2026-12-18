@@ -135,7 +135,15 @@ function validSpecialCommittee(value: unknown): boolean {
         (rawItem.inv2Id !== undefined && rawItem.inv2Id !== null &&
           (typeof rawItem.inv2Id !== "string" || rawItem.inv2Id.length > 256)) ||
         (rawItem.inv1Manual !== undefined && typeof rawItem.inv1Manual !== "boolean") ||
-        (rawItem.inv2Manual !== undefined && typeof rawItem.inv2Manual !== "boolean")) {
+        (rawItem.inv2Manual !== undefined && typeof rawItem.inv2Manual !== "boolean") ||
+        (rawItem.inv1ExternalName !== undefined &&
+          (typeof rawItem.inv1ExternalName !== "string" ||
+            !rawItem.inv1ExternalName.trim() || rawItem.inv1ExternalName.trim().length > 160 ||
+            rawItem.inv1Id !== undefined && rawItem.inv1Id !== null && rawItem.inv1Id !== "")) ||
+        (rawItem.inv2ExternalName !== undefined &&
+          (typeof rawItem.inv2ExternalName !== "string" ||
+            !rawItem.inv2ExternalName.trim() || rawItem.inv2ExternalName.trim().length > 160 ||
+            rawItem.inv2Id !== undefined && rawItem.inv2Id !== null && rawItem.inv2Id !== ""))) {
       return false;
     }
     seenUids.add(rawItem.uid);
