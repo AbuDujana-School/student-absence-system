@@ -13880,19 +13880,19 @@ test("teacher directory overview counts unique actually assigned monitors and se
     ],
     assignments: [
       { uid: "count-g9", inv1Id: "count-1", inv2Id: "removed-teacher" },
-      { uid: "count-g10", inv1Id: "count-1", inv2Id: "count-2" },
+      { uid: "count-g10", inv1Id: "count-1", inv2Id: "removed-teacher" },
       { uid: "count-g11", inv1Id: "count-3", inv2Id: null },
       { uid: "count-g12", inv1Id: "count-4", inv2Id: null },
       { uid: "old-inactive-record", inv1Id: "count-5", inv2Id: null }
     ],
     committees: [
-      { uid: "count-g9", stageId: "grade9" },
-      { uid: "count-g10", stageId: "grade10" },
-      { uid: "count-g11", stageId: "grade11" },
-      { uid: "count-g12", stageId: "grade12" }
+      { uid: "count-g9", stageId: "grade9", requiredMonitorCount: 1 },
+      { uid: "count-g10", stageId: "grade10", requiredMonitorCount: 2 },
+      { uid: "count-g11", stageId: "grade11", requiredMonitorCount: 2 },
+      { uid: "count-g12", stageId: "grade12", requiredMonitorCount: 2 }
     ],
     specialRecords: [
-      { stageIds: ["grade9", "grade10"], inv1Id: "count-5", inv2Id: "count-2" }
+      { stageIds: ["grade9", "grade10"], requiredMonitorCount: 2, inv1Id: "count-5", inv2Id: "count-2" }
     ]
   };
 
