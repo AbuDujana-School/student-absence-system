@@ -958,7 +958,7 @@ assert.ok(officialPrintCenter.includes("function previewOfficial(kind)") &&
   'Preview and direct print must commit populated srcdoc before mounting, reject an empty initial document, remain usable on laptop and mobile, and scale A4 to phone width');
 assert.ok(officialPrintCenter.includes('function officialDocumentTitle(kind)') &&
   officialPrintCenter.includes("<title>'+esc(documentTitle)+'</title>") &&
-  officialPrintCenter.includes("'كشف توزيع المراقبين ومراقبي الدور'") &&
+  officialPrintCenter.includes("'كشف توزيع المراقبين والاحتياط'") &&
   officialPrintCenter.includes("'كشف التوقيع على المراقبة'") &&
   officialPrintCenter.includes("'كشف رصد ساعات المراقبة الفعلية للمعلمين'"),
   'Each isolated PDF document must use its own report heading as its suggested filename');
