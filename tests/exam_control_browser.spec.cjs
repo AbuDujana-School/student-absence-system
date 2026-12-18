@@ -13745,7 +13745,7 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   await expect(editor).toBeVisible();
 
   await editor.locator('[data-editor-drag="seat"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]')
-    .dragTo(editor.locator("[data-editor-storage-drop]"));
+    .dragTo(editor.locator('[data-editor-pool="held"]'));
   await expect(editor.locator('[data-editor-day]')).toHaveValue("2026/12/21");
   await expect(editor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]')).toBeVisible();
   await editor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]').click();
