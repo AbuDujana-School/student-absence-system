@@ -1738,6 +1738,11 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
+const daySignatureHtml = printApi.signatureHtml([printDate1]);
+assert.ok(daySignatureHtml.includes('هشام البدوي') &&
+  daySignatureHtml.includes('اختبار أول') &&
+  daySignatureHtml.includes('معلم اختبار'),
+  'Manually typed external floor-monitor names belong on the daily signature sheet only');
 assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('الكيمياء') &&
   dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
   dayMatrixHtml.includes('class="day-head om-day-head day-a"') &&
@@ -1749,9 +1754,9 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   dayMatrixHtml.includes('class="om-index"') &&
   dayMatrixHtml.includes('class="om-reference-legend"') &&
   (dayMatrixHtml.match(/class="om-floor-indicator"/g) || []).length === 2 &&
-  dayMatrixHtml.includes('اختبار أول') &&
-  dayMatrixHtml.includes('معلم اختبار') &&
-  dayMatrixHtml.includes('هشام البدوي') &&
+  !dayMatrixHtml.includes('اختبار أول') &&
+  !dayMatrixHtml.includes('معلم اختبار') &&
+  !dayMatrixHtml.includes('هشام البدوي') &&
   dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>') &&
   dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>') &&
   !dayMatrixHtml.includes('om-duty-subject') &&
@@ -1820,9 +1825,10 @@ const referenceFloorDots = (reference64Html.match(/class="om-floor-indicator"/g)
 const referenceUnmatchedAlert = reference64Html.match(/<aside id="unmatched-alert"[\s\S]*?<\/aside>/);
 assert.equal(referenceFloorDots,17,'The 64-teacher reference matrix must show exactly 17 matched floor-monitor dots');
 assert.ok(referenceUnmatchedAlert && (referenceUnmatchedAlert[0].match(/<li>/g)||[]).length===1 &&
-  referenceUnmatchedAlert[0].includes('هشام البدوي') &&
+  referenceUnmatchedAlert[0].includes('سيظهر في كشف التوقيع اليومي فقط') &&
+  !referenceUnmatchedAlert[0].includes('هشام البدوي') &&
   referenceUnmatchedAlert[0].includes('data-open-floor-manager'),
-  'The 17 matched floor-monitor names must create one on-screen-only alert for هشام البدوي, with a link to teacher selection');
+  'The 17 matched floor-monitor names must create one generic on-screen-only alert and a link to teacher selection, without exposing an external name');
 const reference64Pages = reference64Html.split('<section class="om-page om-reference-page ').slice(1)
   .map(section => section.split('</section>')[0]);
 assert.equal(reference64Pages.length,3,'Sixty-four teachers must occupy exactly three A4 landscape pages');
