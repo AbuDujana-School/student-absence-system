@@ -14855,6 +14855,18 @@ test("interactive editor keeps drag-to-storage responsive and defers full draft 
     window.__releaseMapBeforeEditorMove = state.releaseMap;
     window.__coreReleaseMapBeforeEditorMove = state.coreReleaseMap;
     window.__teacherStatsBeforeEditorMove = state.teacherStats;
+    window.__fullManagerRefreshes = 0;
+    const originalManagerRefresh = window.refreshExamDistributionManager;
+    window.refreshExamDistributionManager = (...args) => {
+      window.__fullManagerRefreshes += 1;
+      return originalManagerRefresh?.(...args);
+    };
+    window.__fullDashboardRenders = 0;
+    const originalRenderAll = window.renderAll;
+    window.renderAll = (...args) => {
+      window.__fullDashboardRenders += 1;
+      return originalRenderAll?.(...args);
+    };
   });
 
   const source = editor.locator('[data-editor-drag="seat"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]');
@@ -14871,7 +14883,9 @@ test("interactive editor keeps drag-to-storage responsive and defers full draft 
     floorCheckerBuilds: window.__floorCheckerBuilds,
     releaseMapSame: state.releaseMap === window.__releaseMapBeforeEditorMove,
     coreReleaseMapSame: state.coreReleaseMap === window.__coreReleaseMapBeforeEditorMove,
-    teacherStatsSame: state.teacherStats === window.__teacherStatsBeforeEditorMove
+    teacherStatsSame: state.teacherStats === window.__teacherStatsBeforeEditorMove,
+    fullManagerRefreshes: window.__fullManagerRefreshes,
+    fullDashboardRenders: window.__fullDashboardRenders
   }));
 
   expect(result.assigned).toBe("");
@@ -14881,6 +14895,8 @@ test("interactive editor keeps drag-to-storage responsive and defers full draft 
   expect(result.releaseMapSame).toBe(true);
   expect(result.coreReleaseMapSame).toBe(true);
   expect(result.teacherStatsSame).toBe(true);
+  expect(result.fullManagerRefreshes).toBe(0);
+  expect(result.fullDashboardRenders).toBe(0);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
