@@ -2173,6 +2173,10 @@
       '#'+ROOT_ID+' .om-reference-table tbody td.om-floor-cell{font-size:7.4pt!important;line-height:1!important;}',
       '#'+ROOT_ID+' .om-reference-table tbody td.om-monitor-cell,#'+ROOT_ID+' .om-reference-table tbody td.om-floor-active{background:#FFF1F2!important;color:#DC2626!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-reference-table .om-floor-indicator{display:inline-block!important;font-size:7.4pt!important;line-height:1!important;color:#DC2626!important;font-weight:900;}',
+      '#'+ROOT_ID+' .om-matrix-table.om-reference-table tbody tr td.om-ref-correction-cell,#'+ROOT_ID+' .om-matrix-table.om-reference-table tbody tr td.om-correction-cell{background:#DCFCE7!important;color:#14532D!important;font-size:7.2pt!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .om-reference-table thead tr th.om-floor-head{background:#CFFAFE!important;color:#155E75!important;border-color:#67E8F9!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .om-reference-table tbody tr td.om-floor-cell.om-empty-grade,#'+ROOT_ID+' .om-reference-table tbody tr td.om-floor-cell.om-monitor-cell{background:#CFFAFE!important;color:#155E75!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .om-reference-table tbody tr td.om-floor-cell.om-monitor-cell .om-floor-indicator{color:#155E75!important;}',
       '@media print{#'+ROOT_ID+' .no-print{display:none!important;}#'+ROOT_ID+' .om-page.om-reference-page{height:auto!important;min-height:0!important;max-height:none!important;width:287.95mm!important;margin:0!important;padding:0!important;overflow:hidden!important;}}',
     ].join('');
   }
@@ -2604,7 +2608,7 @@
   function officialDocumentTitle(kind) {
     return ({
       timetable: 'جداول الاختبارات لجميع اللجان',
-      matrix: 'الكشف العام للمراقبة واللجان',
+      matrix: 'كشف توزيع المراقبين ومراقب الدور',
       signature: 'كشف المراقبة اليومي',
       hours: 'كشف رصد ساعات المراقبة الفعلية للمعلمين',
       comprehensive: 'الكشف الشامل للجان والمراقبين (9–12)',
