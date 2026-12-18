@@ -9,6 +9,7 @@
   const STAGE_ORDER = ['grade9', 'grade10', 'grade11', 'grade12'];
   let proposal = null;
   let teacherDutyDateIndexCache = null;
+  let proposalValidationContext = null;
 
   const byId = id => document.getElementById(id);
   const root = () => byId(PANEL_ID);
@@ -365,15 +366,14 @@
       .some(value => dayKey(value) === date);
   }
 
-  function hasFloorDutyConflict(teacherId, event, validationContext = null) {
+  function hasFloorDutyConflict(teacherId, event) {
     // The proposal context builds this official day-wide checker once rather
     // than rebuilding the same schedule/roster sets for each teacher candidate.
-    const teacher = validationContext?.teacherById?.get(String(
-      typeof teacherId === 'object' ? teacherId?.id : teacherId
-    )) || (typeof teacherId === 'object' ? teacherId : teacherById(teacherId));
+    const context = proposalValidationContext;
+    const teacher = context?.teacherById?.get(String(teacherId || '')) || teacherById(teacherId);
     if (!teacher) return false;
-    if (typeof validationContext?.floorMonitorConflictChecker === 'function') {
-      return validationContext.floorMonitorConflictChecker(teacher, event);
+    if (typeof context?.floorMonitorConflictChecker === 'function') {
+      return context.floorMonitorConflictChecker(teacher, event);
     }
     // Use the shared validator so an active floor duty reserves the whole date,
     // while an orphaned numeric period no longer present in the timetable stays
@@ -472,7 +472,7 @@
       : hasRegularDutyConflict(teacherId, event);
     if (regularConflict) return 'المعلم مكلف بلجنة مراقبة أخرى في فترة متداخلة من اليوم نفسه.';
     const teacherId = String(teacher.id || '');
-    if (hasFloorDutyConflict(teacherId, event, validationContext)) return 'المعلم مكلف بمراقبة الدور في اليوم نفسه؛ أخلِ اسمه من مراقبة الدور أولاً.';
+    if (hasFloorDutyConflict(teacherId, event)) return 'المعلم مكلف بمراقبة الدور في اليوم نفسه؛ أخلِ اسمه من مراقبة الدور أولاً.';
     if (hasSpecialDutyConflict(teacherId, event, records)) return 'المعلم مكلف باللجنة الخاصة في فترة متداخلة من اليوم نفسه.';
 
     // Correction-release is a full-day commitment for special-committee work.
@@ -670,6 +670,7 @@
       };
     });
     const validationContext = buildProposalValidationContext(events, teachers);
+    proposalValidationContext = validationContext;
     const baseHoursById = new Map(teachers.map(teacher => [
       String(teacher.id), Math.max(0, Number(stats.get(String(teacher.id))?.hours) || 0)
     ]));
@@ -790,6 +791,7 @@
       }
     });
 
+    proposalValidationContext = null;
     proposal = { assignments: working, vacancies, issues, eventCount: events.length };
     render();
     notify(issues.length
