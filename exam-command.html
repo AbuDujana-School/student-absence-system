@@ -2050,8 +2050,7 @@
     function renderExamDistributionWorkspace() {
       const panel = document.getElementById('exam-distribution-workspace');
       if (!panel) return;
-      const authorized = examCloudAccess?.canManage === true &&
-        examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE;
+      const authorized = examCloudAccess?.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE;
       panel.classList.toggle('hidden', !authorized);
       if (!authorized) return;
       const workspace = examDistributionWorkspace.workspace;
@@ -2072,7 +2071,8 @@
       toggle('exam-workspace-resume', !mode && !!workspace);
       toggle('exam-workspace-pause', !!mode);
       toggle('exam-workspace-discard', !!workspace);
-      toggle('exam-workspace-approve-edit', mode === 'edit');
+      toggle('exam-workspace-approve-edit',
+        mode === 'edit' && examCloudAccess?.isGeneralAdmin === true);
       const editButton = document.getElementById('exam-workspace-edit');
       const hasAssignments = Array.isArray(examDistributionWorkspace.officialSnapshot?.assignments) &&
         examDistributionWorkspace.officialSnapshot.assignments.some(item => item?.inv1Id || item?.inv2Id);
@@ -2080,7 +2080,7 @@
     }
 
     function beginExamDistributionWorkspace(mode) {
-      if (examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
+      if (examCloudAccess?.canManage !== true ||
           EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict || examCloudSaving) {
         showToast('فتح مساحة العمل متاح لمدير النظام العام بعد اكتمال المزامنة.', 'warning');
         return false;
@@ -2151,7 +2151,7 @@
     function resumeExamDistributionWorkspace() {
       const workspace = examDistributionWorkspace.workspace;
       if (!workspace || examDistributionWorkspace.activeMode ||
-          examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
+          examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE ||
           examCloudConflict) return false;
       if (!StorageManager.hydrateCore(workspace.payload, { skipReleaseOptimization: true })) {
         showToast('تعذر استئناف المسودة؛ بقيت النسخة الرسمية دون تغيير.', 'error');
