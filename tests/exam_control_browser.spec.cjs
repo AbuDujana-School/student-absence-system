@@ -13644,6 +13644,29 @@ test("interactive editor refuses final approval for a teacher assigned to the sp
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
 
+  const specialPlacement = await page.evaluate(() => {
+    const records = window.ExamSpecialCommittee.getPrintRecords();
+    const grade9 = window.ExamSpecialCommittee.getPrintRecords({ stageId: "grade9" });
+    const grade10 = window.ExamSpecialCommittee.getPrintRecords({ stageId: "grade10" });
+    const person = state.teachers.omani.find(item => item.id === "duty-swap-teacher-3");
+    const stats = window.ExamSpecialCommittee.augmentTeacherStats([{
+      id: person.id, hours: 0, daysSet: new Set(), slots: []
+    }])[0];
+    return {
+      recordCount: records.length,
+      grade9Count: grade9.length,
+      grade10Count: grade10.length,
+      grade: grade9[0]?.grade || "",
+      countedAsDuty: Number(stats?.specialCommitteeDuties || 0) > 0 &&
+        Number(stats?.hours || 0) > 0
+    };
+  });
+  expect(specialPlacement.recordCount).toBeGreaterThan(0);
+  expect(specialPlacement.grade9Count).toBe(specialPlacement.recordCount);
+  expect(specialPlacement.grade10Count).toBe(0);
+  expect(specialPlacement.grade).toContain("الصف التاسع");
+  expect(specialPlacement.countedAsDuty).toBe(true);
+
   await editor.locator("[data-editor-approve]").click();
   await expect(page.locator("#toast-container")).toContainText("اللجنة الخاصة");
   expect(calls.latestCloudPayload().schemaVersion).toBe(7);
@@ -13694,7 +13717,8 @@ test("interactive editor refuses approval when an assigned teacher has an active
   payload.floorMonitorAssignments = [{
     teacherId: "duty-swap-teacher-3",
     date: "2026/12/21",
-    periodId: "1"
+    // Deliberately different from the committee period: floor duty is all-day.
+    periodId: "unrelated-period"
   }];
   payload.distributionDirty = false;
   payload.distributionVersion = 8;
