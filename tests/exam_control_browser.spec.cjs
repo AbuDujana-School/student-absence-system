@@ -10383,7 +10383,7 @@ test("schedule stage navigation remains available in read-only mode", async ({ p
   const stageButtons = page.locator("#schedule-stage-list [data-schedule-stage]");
   expect(await stageButtons.count()).toBeGreaterThan(1);
   const nextStage = stageButtons.nth(1);
-  const stageLabel = (await nextStage.innerText()).trim();
+  const stageLabel = (await nextStage.locator("span.text-lg").innerText()).trim();
   await nextStage.click();
   await expect(page.locator("#schedule-selected-stage-title")).toContainText(stageLabel);
   await expect(page.locator("#btn-schedule-add-exam")).toBeDisabled();
