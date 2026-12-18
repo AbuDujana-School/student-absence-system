@@ -3457,6 +3457,25 @@ function buildAllocationPolicyPayload() {
   };
 }
 
+test("large official snapshot enters edit mode without a second full hydration", async ({ page }) => {
+  await openExam(page, {
+    role: "admin",
+    payload: buildPrintCenterPayload(),
+    workspaceMode: false
+  });
+  await expectExamBootComplete(page, 20000);
+  const mismatches = await page.evaluate(() =>
+    window.ExamDistributionWorkspace?.officialStateIdentityMismatches || ["workspace-api-missing"]
+  );
+  expect(mismatches, "Official-state references changed after read-only boot").toEqual([]);
+
+  await page.locator("#exam-workspace-edit").click();
+  await page.waitForFunction(() =>
+    window.ExamDistributionWorkspace?.activeMode === "edit"
+  , null, { timeout: 15000 });
+  expect(await page.locator("#exam-workspace-status").innerText()).toContain("تعديل التوزيع");
+});
+
 test("official Print Center keeps Grade 12 inside the unified daily monitoring matrix", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
   await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
