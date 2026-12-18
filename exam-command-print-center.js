@@ -797,7 +797,7 @@
         var subHeaders = datePage.map(function() {
           return '<th class="stage-subhead">9</th><th class="stage-subhead">10</th>'+
             '<th class="stage-subhead">11</th><th class="stage-subhead">12</th>'+
-            '<th class="stage-subhead floor-subhead">مراقب الدور</th><th class="stage-subhead reserve-subhead">احتياط</th>';
+            '<th class="stage-subhead floor-subhead"><span class="om-floor-head-label om-vertical-pair"><span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span></span></th><th class="stage-subhead reserve-subhead">احتياط</th>';
         }).join('');
         function gradeCell(duty,stage) {
           var items = duty && duty.assignmentsByStage
