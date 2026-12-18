@@ -2335,6 +2335,8 @@
         // block input on school-sized rosters. New mode or a required re-hydration still
         // gets the complete render pass.
         if (typeof renderAll === 'function' && !canReuseHydratedOfficialState) renderAll();
+        // Keep the manager's mode-dependent controls in sync with the new draft.
+        window.refreshExamDistributionManager?.();
         showToast(mode === 'new'
           ? 'بدأ توزيع جديد من مدخلات المدرسة دون توريث تشكيلات 9–11 أو أقفالها السابقة.'
           : 'فُتحت نسخة مستقلة من التوزيع الرسمي لتعديل المقاعد الحالية فقط.',
@@ -2371,6 +2373,7 @@
       }
       renderExamDistributionWorkspace();
       if (typeof renderAll === 'function') renderAll();
+      window.refreshExamDistributionManager?.();
       showToast(targetMode === 'edit'
         ? 'تم فتح مسودة تعديل التشكيلة الرسمية. لا تتغير الكشوفات قبل الاعتماد.'
         : 'تم فتح مسودة التوزيع المحفوظة. النسخة الرسمية لم تتغير.',
@@ -2402,6 +2405,7 @@
       lastDurableExamSnapshot = cloneExamSnapshot(envelope);
       renderExamDistributionWorkspace();
       if (typeof renderAll === 'function') renderAll();
+      window.refreshExamDistributionManager?.();
       showToast('حُفظت المسودة وعدنا إلى عرض التوزيع الرسمي.', 'success');
       return true;
     }
