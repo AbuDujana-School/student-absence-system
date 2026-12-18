@@ -1283,10 +1283,10 @@
 <script src="./exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-3"></script>
 <script src="./exam-command-dashboard.js?v=20261218-render-reuse-1"></script>
 <script src="./exam-command-results-view.js?v=20261216-committee-overrides-1"></script>
-<script src="./exam-command-management-view.js?v=20261218-render-reuse-1"></script>
+<script src="./exam-command-management-view.js?v=20261218-merged-workspace-render-1"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
-<script src="./exam-command-cloud.js?v=20261218-boot-recompute-3"></script>
-<script src="./exam-command-distribution-manager.js?v=20261218-workspace-distribution-editor-3"></script>
+<script src="./exam-command-cloud.js?v=20261218-merged-permission-boot-1"></script>
+<script src="./exam-command-distribution-manager.js?v=20261218-merged-workspace-editor-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261218-interactive-editor-2"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261218-floor-readonly-2"></script>
@@ -4173,10 +4173,10 @@
     let grade12ManualEntryOpen = false;
     function isExamScheduleWorkspaceEditable() {
       return examCloudAccess?.canManage === true && !EXAM_COMMITTEES_VIEWER_MODE &&
-        ['new', 'edit'].includes(examDistributionWorkspace.activeMode);
+        !examCloudConflict && ['new', 'edit'].includes(examDistributionWorkspace.activeMode);
     }
     function requireExamScheduleWorkspace() {
-      if (!requireExamManageAccess()) return false;
+      if (!requireExamManagePermission()) return false;
       if (!isExamScheduleWorkspaceEditable()) {
         showToast('النسخة الرسمية للعرض والطباعة فقط. ابدأ وضع «توزيع جديد» أو «تعديل التوزيع المعتمد» من شريط مساحة العمل قبل تعديل الجدول.', 'warning');
         return false;
@@ -4972,14 +4972,16 @@
       }
     });
     document.getElementById('schedule-stage-list').addEventListener('click', event => {
-      if (!requireExamManageAccess()) return;
       const updateButton = event.target.closest('[data-update-stage]');
       if (updateButton) {
+        if (!requireExamManageAccess()) return;
         updateScheduleStage(updateButton.dataset.updateStage);
         return;
       }
       const button = event.target.closest('[data-schedule-stage]');
-      if (!button) return;
+      if (!button || !requireExamManagePermission()) return;
+      // Selecting a stage is navigation, not a mutation. Keep it available while
+      // the official schedule is read-only; capture pending edits only in a draft.
       if (isExamScheduleWorkspaceEditable()) captureScheduleEditorRows();
       scheduleManagerStageId = button.dataset.scheduleStage;
       if (scheduleManagerStageId !== 'grade12') grade12ManualEntryOpen = false;
