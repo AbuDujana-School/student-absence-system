@@ -584,11 +584,19 @@
   }
 
   function augmentTeacherStats(stats, options = {}) {
-    const stageIds = Array.isArray(options.stageIds)
+    const stageIds = Array.isArray(options.stageIds) && options.stageIds.length
       ? new Set(options.stageIds.map(String)) : null;
+    const exclusiveStages = options.exclusiveStages === true;
     const hoursById = new Map();
     const slotsById = new Map();
-    getPrintRecords().filter(record => !stageIds || stageIds.has(String(record.stageId || ''))).forEach(record => {
+    getPrintRecords().filter(record => {
+      if (!stageIds) return true;
+      const recordStages = Array.isArray(record.stageIds) ? record.stageIds.map(String) :
+        (record.stageId ? [String(record.stageId)] : []);
+      return exclusiveStages
+        ? recordStages.length > 0 && recordStages.every(stage => stageIds.has(stage))
+        : recordStages.some(stage => stageIds.has(stage));
+    }).forEach(record => {
       [record.inv1, record.inv2].filter(Boolean).forEach(teacher => {
         const id = String(teacher.id || '');
         if (!id) return;
