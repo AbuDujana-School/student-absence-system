@@ -474,7 +474,10 @@ async function bootExamCloud() {
     const cloud = await examControlRequest('get_state');
     examCloudRevision = Number(cloud.revision) || 0;
     if (cloud.payload) {
-      if (!StorageManager.hydrate(cloud.payload, { skipReleaseOptimization: true })) {
+      if (!StorageManager.hydrate(cloud.payload, {
+        skipReleaseOptimization: true,
+        skipDerivedRecompute: EXAM_COMMITTEES_VIEWER_MODE === true
+      })) {
         throw new Error('نسخة بيانات الكنترول الموجودة على الخادم غير مكتملة. أوقفنا التحميل منعاً لاستبدال البيانات.');
       }
     } else {
