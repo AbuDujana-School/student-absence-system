@@ -194,11 +194,19 @@
     if(core.length&&typeof computeFairnessMetrics==='function')
       metrics=computeFairnessMetrics(input,core,{violations:valid.violations,missingSecondSeats:[]});
     const counts=input.map(item=>item.daysSet.size),excludedOne=counts.filter(value=>value===1).length;
-    const measured=counts.filter(value=>value>1),maxDays=measured.length?Math.max(...measured):0;
-    const minDays=measured.length?Math.min(...measured):0,spread=maxDays-minDays;
-    const totalDays=measured.reduce((sum,value)=>sum+value,0);
-    const ideal=measured.length&&totalDays%measured.length?1:0;
-    metrics.daysPct=measured.length?Math.max(0,Math.min(100,Math.round(100-Math.max(0,spread-ideal)*14))):100;
+    const measuredInput=input.filter(item=>item.daysSet.size>1);
+    const measured=measuredInput.map(item=>item.daysSet.size);
+    // Reuse the project's fairness formula, but pass only teachers with more
+    // than one core-monitoring day. One-day exceptions remain in every other
+    // KPI and in the visible roster; they are excluded only from day equity.
+    if(typeof computeFairnessMetrics==='function'&&core.length&&measuredInput.length){
+      const dayMetrics=computeFairnessMetrics(measuredInput,core,{violations:valid.violations,missingSecondSeats:[]});
+      metrics.daysPct=dayMetrics.daysPct;
+      metrics.daysVariance=dayMetrics.daysVariance;
+    }else{
+      metrics.daysPct=100;
+      metrics.daysVariance=0;
+    }
     metrics.safetyPct=rows.length?Math.max(0,Math.round(100-valid.violations.length/rows.length*100)):0;
     const hours=input.map(item=>item.hours),minHours=hours.length?Math.min(...hours):0,maxHours=hours.length?Math.max(...hours):0;
     const vacancies=rows.reduce((sum,row)=>sum+(row.inv1?.id?0:1)+(requiredSeats(row)===2&&!row.inv2?.id?1:0),0);
