@@ -932,6 +932,23 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     grade11Exam.subject = "الرياضيات الأساسية المتقدمة";
     const uniformMathSubjects = ExamOfficialPrintCenter.timetableModel()
       .filter(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject)).map(row => row.subject);
+    const originalMathClassSettings = state.g11ClassSettings["official-g11-math"];
+    state.g11ClassSettings["official-g11-math"] = {
+      ...originalMathClassSettings,
+      "15": { status:"groups", subject:"", start:"08:00", end:"10:00", periodId:"1", groups:[
+        { id:"art", name:"مجموعة الفنون", subject:"الفنون التشكيلية", room:"القاعة نفسها" },
+        { id:"life", name:"مجموعة المهارات", subject:"المهارات الحياتية", room:"القاعة نفسها" }
+      ] },
+      "16": { status:"none", subject:"", start:"08:00", end:"10:00", periodId:"1", groups:[] }
+    };
+    const groupedElectiveRows = ExamOfficialPrintCenter.timetableModel()
+      .filter(row => ["الفنون التشكيلية","المهارات الحياتية"].includes(row.subject));
+    const groupedElectivesArePrecise = groupedElectiveRows.length === 2 &&
+      groupedElectiveRows.every(row => row.classes.includes("11/1")) &&
+      !groupedElectiveRows.some(row => row.subject === "الرياضيات");
+    const unselectedClassOmitted = !ExamOfficialPrintCenter.timetableModel()
+      .some(row => row.classes.includes("11/2") && row.subject === "الرياضيات");
+    state.g11ClassSettings["official-g11-math"] = originalMathClassSettings;
     return {
       whatsappDates: whatsappDays.map(item => item.date),
       whatsappMessage,
@@ -947,6 +964,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappNamesAreUnnumbered: !/^\\s*\\d+[.)]/m.test(whatsappMessage),
       subjects: timetableModel.map(row => row.subject),
       uniformMathSubjects,
+      groupedElectivesArePrecise,
+      unselectedClassOmitted,
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true,
       matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>'),
@@ -1124,6 +1143,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.classes).toContain("11/2");
   expect(result.timetableHasAdvanced).toBe(true);
   expect(result.timetableHasBasic).toBe(true);
+  expect(result.groupedElectivesArePrecise).toBe(true);
+  expect(result.unselectedClassOmitted).toBe(true);
   expect(result.timetableOmitsGrade12).toBe(true);
   expect(result.timetableHasTimes).toBe(true);
   expect(result.signatureHasMonitors).toBe(true);
