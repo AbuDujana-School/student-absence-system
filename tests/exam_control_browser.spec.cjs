@@ -983,6 +983,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       timetableHasTimes: timetable.includes("08:00") && timetable.includes("09:30"),
       signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
       signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
+      signatureColumnsOrdered: signature.indexOf("<th>الصف</th>") < signature.indexOf("<th>المادة</th>") && signature.indexOf("<th>المادة</th>") < signature.indexOf("<th>اللجنة</th>") && signature.indexOf("<th>اللجنة</th>") < signature.indexOf("<th>المراقبان</th>") && signature.indexOf("<th>المراقبان</th>") < signature.indexOf("<th>التوقيع</th>"),
       signatureHasGrade12Separate: grade12SignatureHtml.includes("لجنة رقم 31") && grade12SignatureHtml.includes("معلم ثاني عشر حصري") && !grade12SignatureHtml.includes("معلم اختبار أول"),
       signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري للبنين") && signature.includes("(9-12)"),
       signatureHasPeriodHeading: !signature.includes("sig-period-heading") && signature.includes("لجنة رقم 1") && signature.includes("لجنة رقم 15"),
@@ -1149,6 +1150,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.timetableHasTimes).toBe(true);
   expect(result.signatureHasMonitors).toBe(true);
   expect(result.signatureHasNoExamTimes).toBe(true);
+  expect(result.signatureColumnsOrdered).toBe(true);
   expect(result.signatureHasGrade12Separate).toBe(true);
   expect(result.signatureHasSchool).toBe(true);
   expect(result.signatureHasPeriodHeading).toBe(true);
