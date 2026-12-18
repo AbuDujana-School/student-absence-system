@@ -23,6 +23,7 @@ const managementView = fs.readFileSync('exam-command-management-view.js', 'utf8'
 const dialogViews = fs.readFileSync('exam-command-dialog-views.js', 'utf8');
 const cloud = fs.readFileSync('exam-command-cloud.js', 'utf8');
 const distributionManager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+const interactiveEditor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
 const specialCommittee = fs.readFileSync('exam-command-special-committee.js', 'utf8');
 const floorMonitorManager = fs.readFileSync('exam-command-floor-monitor-manager.js', 'utf8');
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
@@ -60,6 +61,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-d
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-dual-workspace-2';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-dual-workspace-1';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261218-interactive-editor-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-dual-workspace-1';
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-dual-workspace-1';
@@ -356,6 +358,13 @@ assert.ok(html.includes('src="' + printGatesScriptHref + '"'),
   'Exam Control must load the versioned print gate calculator');
 assert.equal(html.split(distributionManagerScriptHref).length - 1, 1,
   'Exam Control must load exactly one dedicated distribution manager');
+assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
+  'Exam Control must load the versioned interactive distribution editor');
+assert.ok(interactiveEditor.includes('function candidateIssue') &&
+  interactiveEditor.includes('dashboardManualOverride') &&
+  interactiveEditor.includes('data-editor-store') &&
+  interactiveEditor.includes('data-editor-day'),
+  'The interactive editor must enforce assignment constraints, support Grade 9 manual exceptions, storage and day-specific teacher availability');
 assert.ok(html.includes('src="' + distributionManagerScriptHref + '"'),
   'Exam Control must load the versioned distribution manager');
 assert.ok(html.includes('id="exam-distribution-manager"') &&
@@ -738,7 +747,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v285['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v286['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v159['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -788,6 +797,8 @@ assert.ok(assetsMatch[1].includes(printGatesScriptHref),
   'Service Worker must precache the exact versioned print gate calculator URL');
 assert.ok(assetsMatch[1].includes(distributionManagerScriptHref),
   'Service Worker must precache the exact versioned distribution manager URL');
+assert.ok(assetsMatch[1].includes(interactiveEditorScriptHref),
+  'Service Worker must precache the interactive editor for offline operation');
 assert.ok(html.includes('id="btn-floor-monitor-manager"') &&
   html.includes('title="مراقبو الدور"') &&
   html.includes('aria-label="مراقبو الدور"') &&
