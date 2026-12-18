@@ -3150,10 +3150,13 @@
       );
 
       const grade12Source = allActiveCommittees.filter(isGrade12CommitteeRecord);
-      // The core allocator uses a 9–11-only release map. Grade 12 must also
-      // honor explicit correction-release decisions for its own subjects and
-      // dates, so build a cheap full-schedule eligibility map without running
-      // any recommendation search a second time.
+      // Grade 12 is an independently managed paid track. A fresh 9–11 run
+      // must preserve every already assigned Grade 12 seat and its lock.
+      const previousGrade12Assignments = (Array.isArray(state.assignments) ? state.assignments : [])
+        .filter(isGrade12CommitteeRecord);
+      const hasPreviousGrade12Duty = previousGrade12Assignments.some(item =>
+        item?.inv1?.id || item?.inv2?.id || item?.inv1Id || item?.inv2Id
+      );
       const grade12ReleasePlan = grade12Source.length
         ? ConstraintValidator.buildReleaseMap(
             allActiveCommittees, allTeachers, { skipRecommendationOptimization: true }
@@ -3168,11 +3171,33 @@
         if (!silent) showToast(reason, 'error');
         return { ok: false, reason, grade12ReleasePlan };
       }
-      const grade12Plan = ExamDistributionEngine.Grade12Balancer.plan(
-        bestResult.committees, grade12Source, allTeachers,
-        grade12ReleasePlan.releaseMap || releaseMap, bestResult.teacherStats,
-        state.sharedMonitoringGroups || []
-      );
+      let grade12Plan;
+      if (hasPreviousGrade12Duty) {
+        const previousByUid = new Map(previousGrade12Assignments.map(item => [String(item.uid), item]));
+        grade12Plan = {
+          ok: true,
+          committees: grade12Source.map(committee => {
+            const previous = previousByUid.get(String(committee.uid));
+            return {
+              ...committee,
+              ...(previous || {}),
+              inv1: previous?.inv1 ? { ...previous.inv1 } : null,
+              inv2: previous?.inv2 ? { ...previous.inv2 } : null
+            };
+          }),
+          diagnostics: {
+            preservedExistingAssignments: true,
+            committeeCount: grade12Source.length,
+            assignedCommitteeCount: previousGrade12Assignments.filter(item => item?.inv1 || item?.inv2).length
+          }
+        };
+      } else {
+        grade12Plan = ExamDistributionEngine.Grade12Balancer.plan(
+          bestResult.committees, grade12Source, allTeachers,
+          grade12ReleasePlan.releaseMap || releaseMap, bestResult.teacherStats,
+          state.sharedMonitoringGroups || []
+        );
+      }
       if (!grade12Plan.ok) {
         if (!silent) showToast(grade12Plan.error, 'error');
         return { ok: false, reason: grade12Plan.error, grade12Diagnostics: grade12Plan.diagnostics };
@@ -4126,10 +4151,13 @@
         return;
       }
 
+      const hasActualCommitteeDuty = record =>
+        !!(record?.inv1?.id || record?.inv2?.id || record?.inv1Id || record?.inv2Id);
       const assignedChanges = next.filter(item => {
         const old = baselineSchedule.find(ex => ex.id === item.id);
-        return old && (state.assignments || []).some(c => c.examId === item.id) &&
-          ['stageId','grade','subject','date','start','end'].some(key => old[key] !== item[key]);
+        return old && (state.assignments || []).some(c =>
+          c.examId === item.id && hasActualCommitteeDuty(c)
+        ) && ['stageId','grade','subject','date','start','end'].some(key => old[key] !== item[key]);
       });
       const apply = () => {
         state.examSchedule = next;
@@ -4145,7 +4173,8 @@
         renderScheduleManager();
         showToast('تم حفظ تعديلات الجدول في كنترول الاختبارات. راجع التوزيع قبل الاعتماد والطباعة.', 'success');
       };
-      if (assignedChanges.length || ((stageConfigChanged || classSettingsChanged) && (state.assignments || []).length)) {
+      const hasAssignedCommitteeDuties = (state.assignments || []).some(hasActualCommitteeDuty);
+      if (assignedChanges.length || ((stageConfigChanged || classSettingsChanged) && hasAssignedCommitteeDuties)) {
         const affectedLabel = assignedChanges.length
           ? assignedChanges.length + ' اختبارات مرتبطة بتكليفات'
           : (classSettingsChanged ? 'إعدادات الشعب المرتبطة بتكليفات' : 'إعدادات مراحل لها تكليفات');
@@ -5438,21 +5467,64 @@
 
     document.getElementById('input-import-json').addEventListener('change', (e) => {
       if (!requireExamManageAccess()) { e.target.value = ''; return; }
+      if (examDistributionWorkspace.activeMode !== 'new' || !examDistributionWorkspace.workspace) {
+        showToast('استيراد نسخة كاملة متاح داخل مساحة «توزيع جديد» فقط؛ لا يمكن استبدال بيانات التوزيع الحالي من وضع التعديل.', 'warning');
+        e.target.value = '';
+        return;
+      }
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
+        const previousCore = cloneExamSnapshot(StorageManager.serializeCore());
+        const previousWorkspace = cloneExamSnapshot(examDistributionWorkspace.workspace);
+        const previousPendingProposal = state.pendingDistributionProposal;
         try {
           const parsed = JSON.parse(reader.result);
-          if (StorageManager.hydrate(parsed, { updateRollbackAnchor: false })) {
-            document.getElementById('chk-grading-release').checked = state.enableGradingRelease;
-            if (!StorageManager.save()) return;
-            renderAll();
-            showToast('تم استيراد النسخة الاحتياطية الكاملة بنجاح!', 'success');
-          } else {
+          const importedCore = Number(parsed?.schemaVersion) === 8
+            ? (parsed.workspace?.payload || parsed.officialSnapshot)
+            : parsed;
+          if (!importedCore || ![5, 6, 7].includes(Number(importedCore.schemaVersion))) {
             showToast('هيكل ملف النسخة الاحتياطية غير مكتمل', 'error');
+            return;
           }
-        } catch (err) { showToast('ملف النسخة غير صالح', 'error'); }
+          // Preserve newer fields omitted by an older backup, including any
+          // current assignments and distribution timestamp not present in v5.
+          const mergedCore = { ...previousCore, ...importedCore };
+          if (!StorageManager.hydrateCore(mergedCore, { skipReleaseOptimization: true })) {
+            showToast('هيكل ملف النسخة الاحتياطية غير مكتمل', 'error');
+            return;
+          }
+          examDistributionWorkspace.workspace.payload = cloneExamSnapshot(StorageManager.serializeCore());
+          examDistributionWorkspace.workspace.updatedAt = new Date().toISOString();
+          state.pendingDistributionProposal = null;
+          recomputeDerivedState({ skipReleaseOptimization: true });
+          document.getElementById('chk-grading-release').checked = state.enableGradingRelease;
+          if (!StorageManager.save()) {
+            StorageManager.hydrateCore(previousCore, { skipReleaseOptimization: true });
+            examDistributionWorkspace.workspace = previousWorkspace;
+            state.pendingDistributionProposal = previousPendingProposal;
+            recomputeDerivedState({ skipReleaseOptimization: true });
+            renderAll();
+            return;
+          }
+          if (typeof scheduleEditorBaseline !== 'undefined') {
+            scheduleEditorBaseline = JSON.stringify({
+              examSchedule: state.examSchedule,
+              examStages: state.examStages,
+              g11ClassSettings: state.g11ClassSettings
+            });
+          }
+          renderAll();
+          showToast('تم استيراد النسخة الاحتياطية إلى مسودة التوزيع الجديد. بقي التوزيع الرسمي دون تغيير.', 'success');
+        } catch (_) {
+          StorageManager.hydrateCore(previousCore, { skipReleaseOptimization: true });
+          examDistributionWorkspace.workspace = previousWorkspace;
+          state.pendingDistributionProposal = previousPendingProposal;
+          recomputeDerivedState({ skipReleaseOptimization: true });
+          renderAll();
+          showToast('ملف النسخة غير صالح؛ استُعيدت المسودة كما كانت.', 'error');
+        }
       };
       reader.readAsText(file);
       e.target.value = '';
