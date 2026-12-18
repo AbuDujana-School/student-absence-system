@@ -330,8 +330,10 @@ function normalizeExamDutyDate(value) {
 
 function isTeacherAssignedToGrade12OnDate(teacherId, date, exceptUid = null) {
   const targetDate = normalizeExamDutyDate(date);
+  const ignoredUid = exceptUid && typeof exceptUid === 'object'
+    ? String(exceptUid.uid || '') : String(exceptUid || '');
   return !!targetDate && (Array.isArray(state.assignments) ? state.assignments : []).some(item =>
-    (!exceptUid || String(item.uid || '') !== String(exceptUid)) &&
+    (!ignoredUid || String(item.uid || '') !== ignoredUid) &&
     isGrade12CommitteeRecord(item) && normalizeExamDutyDate(item.date) === targetDate &&
     (String(item.inv1?.id || '') === String(teacherId) || String(item.inv2?.id || '') === String(teacherId))
   );
@@ -358,11 +360,15 @@ function examDutyTimesOverlap(a, b) {
   return !left || !right || left.start < right.end && right.start < left.end;
 }
 
+function isTeacherAssignedToGrade12OnDateForTeacher(teacher, date, exceptUid = null) {
+  return isTeacherAssignedToGrade12OnDate(teacher.id, date, exceptUid);
+}
+
 function isCoreTeacherUnavailableOnDate(teacher, date, exceptUid = null) {
   if (!teacher) return true;
   const ignoredUid = exceptUid && typeof exceptUid === 'object'
     ? String(exceptUid.uid || '') : String(exceptUid || '');
-  if (isTeacherAssignedToGrade12OnDate(teacher.id, date, ignoredUid || null)) return true;
+  if (isTeacherAssignedToGrade12OnDateForTeacher(teacher, date, ignoredUid || null)) return true;
   // Floor monitoring is a full-day duty. Cache its checker by source references
   // because this predicate runs over the full teacher × committee matrix.
   const refs = {
