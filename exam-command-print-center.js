@@ -1074,8 +1074,17 @@
           var plan=byPeriod[key] || {}, selected=Array.isArray(plan.teachers)?plan.teachers:[];
           var currentPeriodId=key.slice(date.length+1);
           var assignedInPeriod=new Set();
-          // A reserve teacher cannot be printed as available if assigned to
-          // any committee in the same period, including the separate Grade 12 scope.
+          // The signature rows are the authoritative, already-resolved view of
+          // assignments in this report scope and period. Seed their identity keys
+          // directly so reserve exclusion does not depend on rebuilding a committee
+          // UID or resolving the same assignment a second time.
+          rows.forEach(function(row){
+            [row.inv1Key,row.inv2Key].forEach(function(key){
+              if(key) assignedInPeriod.add(key);
+            });
+          });
+          // Also inspect every scheduled stage in this period, including the
+          // separate Grade 12 scope when building the core signature sheet.
           scheduledOnDate.filter(function(record){return resolvedPeriod(record)===currentPeriodId;})
             .forEach(function(record){
               var examId=val(record.examId || record.id), committee=val(record.committeeNum);
