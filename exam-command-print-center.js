@@ -2254,7 +2254,7 @@
         date:date, day:dayName(date,(dayRecords[0] && dayRecords[0].day) ||
           (specialDayRows[0] && specialDayRows[0].day)),
         periods:periods, floorNames:floorNames,
-        hasFirstPeriod:!!firstPeriod,
+        hasFirstPeriod:periods.some(function (period) { return period.number === 1; }),
         missingSeats:periods.reduce(function (all,period) { return all.concat(period.missingSeats); },[])
       };
     });
