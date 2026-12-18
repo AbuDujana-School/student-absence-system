@@ -2230,6 +2230,7 @@
         return false;
       }
       examDistributionWorkspace.activeMode = workspace.mode;
+      window.ExamInteractiveAssignmentEditor?.restoreState?.(workspace.editorState || null);
       state.pendingDistributionProposal = null;
       recomputeDerivedState({ skipReleaseOptimization: true });
       renderExamDistributionWorkspace();
@@ -2440,6 +2441,8 @@
       pause: pauseExamDistributionWorkspace,
       saveDraft: async function() {
         if (!['new','edit'].includes(examDistributionWorkspace.activeMode)) return false;
+        examDistributionWorkspace.workspace.editorState =
+          window.ExamInteractiveAssignmentEditor?.getPersistentState?.() || { temporaryHoldIds: [] };
         examInteractiveDraftSaveAuthorized = true;
         let localSaved = false;
         try { localSaved = StorageManager.save() === true; }
