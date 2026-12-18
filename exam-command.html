@@ -2177,8 +2177,10 @@
           examDistributionWorkspace.opening || !!examDistributionWorkspace.approving;
       });
       toggle('exam-workspace-new', canStart && !newDraft);
-      toggle('exam-workspace-edit', canStart && hasAssignments && mode !== 'edit');
-      toggle('exam-workspace-resume', canStart && !!newDraft && mode !== 'new');
+      toggle('exam-workspace-edit', authorized && !examCloudConflict &&
+        !examDistributionWorkspace.opening && hasAssignments && mode !== 'edit');
+      toggle('exam-workspace-resume', authorized && !examCloudConflict &&
+        !examDistributionWorkspace.opening && !!newDraft && mode !== 'new');
       toggle('exam-workspace-pause', !!mode && authorized);
       toggle('exam-workspace-approve-edit',
         mode === 'edit' && examCloudAccess?.isGeneralAdmin === true && !examCloudConflict);
@@ -6641,10 +6643,9 @@
     document.getElementById('btn-exam-reset-schedule')?.addEventListener('click', () => executeExamControlReset('schedule'));
     document.getElementById('btn-exam-reset-observers')?.addEventListener('click', () => executeExamControlReset('observers'));
     document.getElementById('exam-workspace-new')?.addEventListener('click', async () => { await beginExamDistributionWorkspace('new'); });
-    document.getElementById('exam-workspace-edit')?.addEventListener('click', async () => { await beginExamDistributionWorkspace('edit'); });
-    document.getElementById('exam-workspace-resume')?.addEventListener('click', () => resumeExamDistributionWorkspace());
+    document.getElementById('exam-workspace-edit')?.addEventListener('click', () => switchExamDistributionWorkspace('edit'));
+    document.getElementById('exam-workspace-resume')?.addEventListener('click', () => switchExamDistributionWorkspace('new'));
     document.getElementById('exam-workspace-pause')?.addEventListener('click', () => pauseExamDistributionWorkspace());
-    document.getElementById('exam-workspace-discard')?.addEventListener('click', () => discardExamDistributionWorkspace());
     document.getElementById('exam-workspace-approve-edit')?.addEventListener('click', () => approveExamDistributionEditsInternal());
     bootExamCloud();
   </script>
