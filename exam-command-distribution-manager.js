@@ -12,18 +12,27 @@
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
   const hasEditableExamWorkspace = () =>
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
-  function requireFloorMonitorEditAccess() {
+  async function requireFloorMonitorEditAccess() {
     if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
       showToast('إدارة مراقبي الدور مخصصة لمدير النظام العام فقط.', 'warning');
-      return false;
-    }
-    if (!hasEditableExamWorkspace()) {
-      showToast('المعاينة متاحة الآن. ابدأ وضع «تعديل التوزيع المعتمد» من شريط مساحة العمل لتمكين تعديل مراقبي الدور؛ النسخة الرسمية لم تتغير.', 'warning');
       return false;
     }
     if (saving || activeProposal()) {
       showToast('يتعذر تعديل مراقبي الدور أثناء الحفظ أو وجود مقترح توزيع مفتوح.', 'warning');
       return false;
+    }
+    // Opening Floor Monitor Management from the approved view creates/resumes
+    // an isolated official-edit draft. It never runs an allocation algorithm
+    // and its changes remain non-official until the administrator approves.
+    if (!hasEditableExamWorkspace()) {
+      const workspace = window.ExamDistributionWorkspace;
+      const opened = typeof workspace?.switchTo === 'function'
+        ? await workspace.switchTo('edit')
+        : false;
+      if (!opened || !hasEditableExamWorkspace()) {
+        showToast('تعذر فتح مسودة تعديل مستقلة لمراقبي الدور؛ لم تتغير السجلات الرسمية.', 'error');
+        return false;
+      }
     }
     return true;
   }
@@ -145,12 +154,16 @@
     const committees = days.reduce((n, item) => n + item.list.length, 0);
     const required = days.reduce((n, item) => n + item.requiredSeats, 0);
     const filled = days.reduce((n, item) => n + item.assignedSeats, 0);
+    const teacherCount = (state.teachers?.omani?.length || 0) + (state.teachers?.expat?.length || 0);
+    const completionPct = required ? Math.round((filled / required) * 100) : 0;
     stats.innerHTML =
       '<div class="edm-kpi"><strong>' + days.length + '</strong><span>أيام الاختبارات</span></div>' +
       '<div class="edm-kpi"><strong>' + complete + '</strong><span>أيام مكتملة</span></div>' +
       '<div class="edm-kpi"><strong>' + (days.length - complete) + '</strong><span>أيام غير مكتملة</span></div>' +
       '<div class="edm-kpi"><strong>' + committees + '</strong><span>إجمالي اللجان</span></div>' +
-      '<div class="edm-kpi"><strong>' + filled + '/' + required + '</strong><span>مقاعد المراقبة</span></div>';
+      '<div class="edm-kpi"><strong>' + filled + '/' + required + '</strong><span>مقاعد المراقبة</span></div>' +
+      '<div class="edm-kpi"><strong>' + completionPct + '%</strong><span>نسبة اكتمال المقاعد</span></div>' +
+      '<div class="edm-kpi"><strong>' + teacherCount + '</strong><span>المعلمون في الدليل</span></div>';
     const vacancies = source.filter(item => {
       const requiredCount = getRequiredMonitorCount(item);
       return !item.inv1 || (requiredCount === 2 && !item.inv2);
@@ -1507,6 +1520,7 @@
     const run = byId('edm-auto-run');
     if (!proposal) {
       panel.classList.add('hidden');
+      if (run) run.classList.toggle('hidden', !freshDistributionWorkspaceActive());
       if (approve) approve.disabled = true;
       if (discard) discard.disabled = true;
       if (run) run.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true ||
@@ -1596,7 +1610,7 @@
       approve.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || saving;
     }
     if (discard) discard.disabled = saving;
-    if (run) run.disabled = true;
+    if (run) { run.disabled = true; run.classList.add('hidden'); }
   }
 
   function refreshProposalMetricsOnly() {
@@ -1630,12 +1644,12 @@
   function openManager() {
     if (!root()) return;
     if (examCloudAccess?.canManage === true && !requireExamManagePermission()) return;
-    // Opening the official board is a read-only projection. Its derived
-    // release/fairness projections were already built during boot; repeating the
-    // two full release planners here can monopolize the UI thread on a large roster.
-    // Recompute only inside an active draft, where workspace state may have changed.
+    // Edit entry already reuses the hydrated official snapshot. Re-running the
+    // release/fairness planners here is redundant and can block the UI before the
+    // interactive editor appears. Keep the existing refresh for a new workspace;
+    // edit-mode derived state is prepared by workspace hydration and editor save.
     const activeMode = window.ExamDistributionWorkspace?.activeMode;
-    if (activeMode === 'new' || activeMode === 'edit') recomputeDerivedState();
+    if (activeMode === 'new') recomputeDerivedState();
     // Render every control against the current workspace mode before enabling
     // any action, especially the manager's automatic-allocation button.
     root().classList.remove('hidden');
@@ -2145,36 +2159,29 @@
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && root() && !root().classList.contains('hidden')) closeManager();
     });
-    // A deliberate click on "توزيع المراقبة" prepares an isolated new draft
-    // when needed and opens the manager. The administrator starts calculation
-    // explicitly with the manager's own "احتساب توزيع مقترح" button.
-    // Opening the manager never runs allocation or changes the official snapshot.
+    // The primary action starts a fresh full-period allocation only when
+    // no official assignment exists or the official inputs are dirty. Existing
+    // official data and saved drafts open for review and remain isolated.
     async function handleDistributionTrigger() {
       if (!requireExamManagePermission()) return;
       if (examCloudAccess?.isGeneralAdmin !== true) {
-        showToast('إعادة التوزيع الآلي متاحة لمدير النظام العام فقط.', 'warning');
+        showToast('إدارة توزيع المراقبة متاحة لمدير النظام العام فقط.', 'warning');
         return;
-      }
-      const workspace = window.ExamDistributionWorkspace;
-      if (workspace?.activeMode === 'edit') {
-        openManager();
-        const reason = 'أنت في وضع «تعديل التوزيع المعتمد». هذا الوضع يتيح تعديل المقاعد الحالية فقط؛ لإعادة التوزيع الشامل أغلق مسودة التعديل ثم ابدأ «توزيع جديد».';
-        setStatus(reason, 'warn');
-        showToast(reason, 'warning');
-        return;
-      }
-      if (!workspace?.activeMode) {
-        if (workspace?.hasDraft) {
-          openManager();
-          const reason = 'توجد مسودة محفوظة غير مستأنفة. استأنفها من شريط مساحة العمل قبل احتساب التوزيع.';
-          setStatus(reason, 'warn');
-          showToast(reason, 'warning');
-          return;
-        }
-        const started = await workspace?.begin?.('new');
-        if (started !== true) return;
       }
       openManager();
+      const workspace = window.ExamDistributionWorkspace;
+      if (!workspace || workspace.activeMode || workspace.hasDraft ||
+          workspace.hasOfficialEditDraft) return;
+
+      const hasOfficialAssignments = Array.isArray(state.assignments) &&
+        state.assignments.some(item => item?.inv1?.id || item?.inv2?.id || item?.inv1Id || item?.inv2Id);
+      // A first-time/dirty allocation opens an isolated local draft only.
+      // The administrator must still explicitly run the proposal calculation
+      // in the manager; this entry point never allocates or changes official data.
+      if (!hasOfficialAssignments || state.distributionDirty === true) {
+        const opened = await workspace.begin('new');
+        if (opened) window.refreshExamDistributionManager?.();
+      }
     }
     document.addEventListener('click', event => {
       const trigger = event.target.closest('#btn-run-algo, #btn-run-algo-empty, #btn-dirty-rerun, #btn-smart-rebalance');
@@ -2275,11 +2282,11 @@
         ? { ...state.floorMonitorSubjectLabels } : {},
       legacyAssignments,
       canOpen,
-      editable: canOpen && hasEditableExamWorkspace() && !saving && !activeProposal()
+      editable: canOpen && !saving && !activeProposal()
     };
   }
   async function saveIndependentFloorMonitorSelection(date, periodId, subjectKey, selectedIds) {
-    if (!requireFloorMonitorEditAccess()) return false;
+    if (!await requireFloorMonitorEditAccess()) return false;
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : []).map(String).filter(Boolean))];
     const floorContext = getIndependentFloorMonitorContext();
@@ -2382,7 +2389,7 @@
     return 'manual-floor:typed-' + (hash >>> 0).toString(36);
   }
   async function saveManualFloorMonitorDay(date, rawEntries) {
-    if (!requireFloorMonitorEditAccess()) return false;
+    if (!await requireFloorMonitorEditAccess()) return false;
     const keyDate = dayKey(date);
     const context = getIndependentFloorMonitorContext();
     if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) || !Array.isArray(rawEntries) ||
@@ -2505,7 +2512,7 @@
   }
 
   async function resolveLegacyFloorMonitorSelection(date, periodId, teacherId, subjectKey) {
-    if (!requireFloorMonitorEditAccess()) return false;
+    if (!await requireFloorMonitorEditAccess()) return false;
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const context = getIndependentFloorMonitorContext();
     if (!keySubject || !context.exams.some(exam => exam.date === keyDate &&
@@ -2553,7 +2560,11 @@
     const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
     const activeFloorPeriodKeys = new Set(context.exams.map(exam => exam.date + '|' + exam.periodId));
     const coreIds = new Set((state.assignments || []).filter(item => dayKey(item.date) === keyDate)
-      .flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean).map(String));
+      .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id]).filter(Boolean).map(String));
+    const specialDutyIds = new Set((state.specialCommittee?.assignments || [])
+      .filter(item => dayKey(item.date) === keyDate)
+      .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id])
+      .filter(Boolean).map(String));
     const assignedElsewhere = new Set(existing.filter(item => dayKey(item.date) === keyDate &&
       activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || '')) &&
       !(String(item.periodId || '') === keyPeriod && floorSubjectKey(item.subjectKey || '') === keySubject))
@@ -2570,9 +2581,11 @@
       ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
       const repeatAllowed = !previousFloorDays.size ||
         (hasKnownHours(teacher.hours) && Number(teacher.hours) <= highestHours - 5);
-      return source && repeatAllowed && !coreIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
+      return source && repeatAllowed && !coreIds.has(teacher.id) &&
+        !specialDutyIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
         !ConstraintValidator.isExcused(source, keyDate) &&
         !ConstraintValidator.isGradingReleaseDay(source, keyDate, releaseMap) &&
+        !ConstraintValidator.isSubjectConflict(source, exams[0]) &&
         !isCoreTeacherUnavailableOnDate(source, keyDate);
     }).sort((a,b) => (hasKnownHours(a.hours) ? Number(a.hours) : Infinity) -
       (hasKnownHours(b.hours) ? Number(b.hours) : Infinity) || a.name.localeCompare(b.name, 'ar'));

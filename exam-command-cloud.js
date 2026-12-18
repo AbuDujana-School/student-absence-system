@@ -529,11 +529,13 @@ async function bootExamCloud() {
         } else if (localCache.cacheVersion === 1 &&
             localCache.baseRevision === examCloudRevision && sameOfficial &&
             localCache.payload?.schemaVersion === 8 &&
-            localCache.payload.workspace !== null) {
+            (localCache.payload.workspace !== null ||
+              localCache.payload.officialEditWorkspace != null)) {
           const recoveredEnvelope = {
             schemaVersion: 8,
             officialSnapshot: cloudOfficial,
-            workspace: localCache.payload.workspace
+            workspace: localCache.payload.workspace ?? null,
+            officialEditWorkspace: localCache.payload.officialEditWorkspace ?? null
           };
           if (StorageManager.hydrate(recoveredEnvelope, { skipReleaseOptimization: true })) {
             const serialized = StorageManager.serialize();
@@ -545,7 +547,8 @@ async function bootExamCloud() {
             showToast('تعذر التحقق من المسودة المحلية؛ احتفظنا بها منفصلة ولم نستبدل بيانات الخادم.', 'warning');
           }
         } else if (sameOfficial && localCache.payload?.schemaVersion === 8 &&
-            localCache.payload.workspace === null) {
+            localCache.payload.workspace === null &&
+            localCache.payload.officialEditWorkspace == null) {
           writeExamLocalCache(cloud.payload || StorageManager.serialize(), examCloudRevision);
         } else {
           preserveExamLocalBackup(localCache);

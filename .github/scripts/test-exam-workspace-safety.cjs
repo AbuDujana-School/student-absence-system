@@ -13,25 +13,37 @@ const serializeSource = html.slice(serializeStart, serializeEnd);
 assert.match(serializeSource, /hasUnsavedChanges[\s\S]*examInteractiveDraftSaveAuthorized/,
   'Generic serialization must not copy unsaved interactive edits into the durable workspace payload.');
 const pauseStart = html.indexOf('async function pauseExamDistributionWorkspace()');
-const pauseEnd = html.indexOf('\n    async function discardExamDistributionWorkspace()', pauseStart);
+const pauseEnd = html.indexOf('async function discardExamDistributionWorkspace(', pauseStart);
 assert.ok(pauseStart >= 0 && pauseEnd > pauseStart, 'Workspace pause function must be available.');
 const pauseSource = html.slice(pauseStart, pauseEnd);
 assert.match(pauseSource, /hasUnsavedChanges[\s\S]*return false/,
   'Pausing must refuse to hide unsaved interactive changes.');
 assert.ok(pauseSource.indexOf('hasUnsavedChanges') < pauseSource.indexOf('StorageManager.save()'),
   'The unsaved-change guard must run before any pause persistence.');
+const editor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
+const moveStart = editor.indexOf('function move(source,targetUid,targetSlot)');
+const moveEnd = editor.indexOf('function undo()', moveStart);
+assert.ok(moveStart >= 0 && moveEnd > moveStart, 'Interactive committee move handler must be available.');
+const moveSource = editor.slice(moveStart, moveEnd);
+assert.doesNotMatch(moveSource, /clearFloorDutyForDate/,
+  'Moving a committee monitor must never erase a same-day floor-monitor duty.');
+assert.match(moveSource, /candidateIssue\(person,target,rows,ignored,targetSlot\)/,
+  'A floor-monitor duty must be validated as a same-day conflict before committee assignment.');
+assert.doesNotMatch(editor.slice(editor.indexOf('function renderStorage('), editor.indexOf('function renderKpis(')),
+  /floorReleasable|متاح بعد إلغاء مراقبة الدور/,
+  'Floor monitors must not be offered as available committee candidates.');
 const saveDraftStart = html.indexOf('saveDraft: async function()');
 const saveDraftEnd = html.indexOf('\n      },', saveDraftStart);
 assert.ok(saveDraftStart >= 0 && saveDraftEnd > saveDraftStart, 'Explicit draft save API must be available.');
 assert.match(html.slice(saveDraftStart, saveDraftEnd), /examInteractiveDraftSaveAuthorized\s*=\s*true/,
   'Only explicit Save Draft may authorize persistence of unsaved editor changes.');
 
-const discardStart = html.indexOf('async function discardExamDistributionWorkspace()');
+const discardStart = html.indexOf('async function discardExamDistributionWorkspace(');
 const discardEnd = html.indexOf('\n    function withOfficialExamRead(', discardStart);
 assert.ok(discardStart >= 0 && discardEnd > discardStart, 'Discard function must be available.');
 const discardSource = html.slice(discardStart, discardEnd);
 const beginStart = html.indexOf('async function beginExamDistributionWorkspace(mode)');
-const beginEnd = html.indexOf('\n    function resumeExamDistributionWorkspace()', beginStart);
+const beginEnd = html.indexOf('function resumeExamDistributionWorkspace(', beginStart);
 assert.ok(beginStart >= 0 && beginEnd > beginStart, 'Workspace initializer must be available.');
 const beginSource = html.slice(beginStart, beginEnd);
 assert.match(beginSource, /draft\.assignments\s*=\s*\(official\.assignments\s*\|\|\s*\[\]\)/,
@@ -69,13 +81,21 @@ async function verifyDiscardCloudFailureRestores(mode) {
   let flushCount = 0;
   const failingFlushNumber = mode ? 2 : 1;
   const context = {
-    window: { confirm: () => true },
+    window: { confirm: () => true, ExamInteractiveAssignmentEditor: { resetState: () => {} } },
     examDistributionWorkspace: {
       officialSnapshot: clone(official),
       workspace: clone(originalWorkspace),
+      officialEditWorkspace: null,
       activeMode: mode,
       officialReadDepth: 0
     },
+    getExamWorkspaceForMode: () => context.examDistributionWorkspace.workspace,
+    setExamWorkspaceForMode: (_mode, workspace) => {
+      context.examDistributionWorkspace.workspace = clone(workspace);
+    },
+    lastDurableExamSnapshot: null,
+    examCloudLastError: null,
+    setExamCloudStatus: () => {},
     examCloudRevision: 12,
     examCloudSaveTimer: null,
     examCloudPendingPayload: null,
@@ -139,7 +159,7 @@ async function verifyDiscardCloudFailureRestores(mode) {
     'The local recovery snapshot must contain the exact original draft.');
   assert.equal(backups.at(-1).payload.workspace.mode, originalWorkspace.mode,
     'The quarantined backup must not represent the cleared workspace.');
-  assert.ok(toasts.some(item => /استُعيدت المسودة الأصلية/.test(item.message)),
+  assert.ok(toasts.some(item => /استُعيدت المسودة كما كانت/.test(item.message)),
     'The administrator must be told that the original draft has been restored.');
 }
 
@@ -154,9 +174,17 @@ async function verifyDiscardFailureRestores(mode) {
   const state = { pendingDistributionProposal: { id: 'draft-proposal-must-survive' } };
   const toasts = [], cloudQueue = [];
   const context = {
-    window: { confirm: () => true },
+    window: { confirm: () => true, ExamInteractiveAssignmentEditor: { resetState: () => {} } },
     examDistributionWorkspace: { officialSnapshot: clone(official),
-      workspace: clone(originalWorkspace), activeMode: mode, officialReadDepth: 0 },
+      workspace: clone(originalWorkspace), officialEditWorkspace: null,
+      activeMode: mode, officialReadDepth: 0 },
+    getExamWorkspaceForMode: () => context.examDistributionWorkspace.workspace,
+    setExamWorkspaceForMode: (_mode, workspace) => {
+      context.examDistributionWorkspace.workspace = clone(workspace);
+    },
+    lastDurableExamSnapshot: null,
+    examCloudLastError: null,
+    setExamCloudStatus: () => {},
     examCloudRevision: 12, examCloudSaveTimer: null, state,
     StorageManager: {
       save: () => true,
@@ -187,7 +215,7 @@ async function verifyDiscardFailureRestores(mode) {
   assert.deepEqual(JSON.parse(JSON.stringify(state.pendingDistributionProposal)),
     { id: 'draft-proposal-must-survive' }, 'Pending proposal must survive a failed local discard.');
   assert.equal(cloudQueue.length, 0, 'Failed local discard must not queue a cloud operation that clears the draft.');
-  assert.ok(toasts.some(item => /استُعيدت المسودة الأصلية/.test(item.message)),
+  assert.ok(toasts.some(item => /استُعيدت المسودة كما كانت/.test(item.message)),
     'The user must be told the original draft was restored.');
 }
 (async () => {

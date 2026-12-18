@@ -45,7 +45,7 @@ inlineExamScripts.forEach((match, index) => {
 assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
   'Exam Control must define the Grade 12 print route only once');
 
-const stylesheetHref = './exam-command.css?v=20261217-special-committee-1';
+const stylesheetHref = './exam-command.css?v=20261218-distribution-actions-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261217-special-duty-1';
@@ -61,7 +61,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-d
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-floor-save-4';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261218-deferred-board-render-1';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261218-visible-proposal-summary-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-local-fonts-1';
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
@@ -943,7 +943,7 @@ assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML cl
 
 assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v299['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v168['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v169['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1025,17 +1025,34 @@ assert.match(html, /id="btn-print-menu" type="button" aria-haspopup="dialog"/,
 assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
   'Service Worker must precache the independent floor-monitor manager');
 assert.ok(distributionManager.includes('const canOpen = examCloudAccess?.canManage === true') &&
-  distributionManager.includes('hasEditableExamWorkspace()') &&
-  distributionManager.includes('editable: canOpen && hasEditableExamWorkspace()'),
-  'The general administrator can inspect floor-monitor records before starting a draft, while writes remain workspace-gated');
+  distributionManager.includes('async function requireFloorMonitorEditAccess()') &&
+  distributionManager.includes("await workspace.switchTo('edit')") &&
+  distributionManager.includes('editable: canOpen && !saving && !activeProposal()'),
+  'The general administrator can edit floor-monitor records from the approved view; the first save opens an isolated official-edit draft');
 const distributionTriggerStart = distributionManager.indexOf('async function handleDistributionTrigger');
 const distributionTriggerEnd = distributionManager.indexOf("document.addEventListener('click'", distributionTriggerStart);
 const distributionTrigger = distributionManager.slice(distributionTriggerStart, distributionTriggerEnd);
-assert.ok(distributionManager.includes("await workspace?.begin?.('new')") &&
-  distributionTrigger.includes('openManager();') &&
+assert.ok(distributionTrigger.includes('openManager();') &&
+  distributionTrigger.includes("await workspace.begin('new')") &&
+  distributionTrigger.includes('window.refreshExamDistributionManager?.()') &&
   !distributionTrigger.includes('runAutoAllocation(') &&
-  distributionManager.includes("trigger.matches('#btn-run-algo, #btn-run-algo-empty')"),
-  'The primary action starts an isolated draft and opens the manager; calculation remains an explicit action inside the manager');
+  html.includes('id="exam-workspace-new" class="edm-workspace-action edm-action-primary hidden"') &&
+  html.includes('id="exam-workspace-edit"') &&
+  html.includes('id="exam-workspace-resume"') &&
+  !html.includes('id="exam-workspace-resume-edit"') &&
+  html.includes('switchExamDistributionWorkspace(\'edit\')') &&
+  html.includes('edm-workspace-action-list') &&
+  html.includes("editButton.textContent = 'تعديل التشكيلة الرسمية'") &&
+  html.includes('id="edm-auto-run"') &&
+  distributionManager.includes("byId('edm-auto-run')?.addEventListener('click', runAutoAllocation)") &&
+  css.includes('#edm-auto-run') &&
+  !/\.edm-workspace-actions[\s\S]{0,260}#exam-workspace-new[\s\S]{0,100}display:\s*none/i.test(css) &&
+  html.includes('id="exam-workspace-new"') &&
+  html.includes("toggle('edm-auto-run', mode === 'new' && !state.pendingDistributionProposal)"),
+  'The primary action only opens the distribution manager; allocation is explicit and official/draft editing stays distinct');
+assert.ok(!html.includes('id="exam-workspace-discard"') &&
+  !html.includes('discard: discardExamDistributionWorkspace'),
+  'Draft cancellation must not be exposed as a visible control or public workspace API');
 assert.ok(html.includes('function requireExamScheduleWorkspace()') &&
   html.includes('if (!isExamScheduleWorkspaceEditable())') &&
   html.includes('schedule-workspace-notice'),

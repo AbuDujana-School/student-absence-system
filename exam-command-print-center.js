@@ -2423,7 +2423,9 @@
       var floorNames = [], seenFloor = new Set();
       periods.forEach(function (period) { period.floorNames = []; });
       floorSource.filter(function (item) {
-        return item && dateKey(item.date) === date;
+        return item && item.manualOnly !== true &&
+          String(item.teacherId || '').indexOf('manual-floor:') !== 0 &&
+          dateKey(item.date) === date;
       }).forEach(function (item) {
         var periodId = val(item.periodId);
         var targetPeriod = periods.find(function (period) {
