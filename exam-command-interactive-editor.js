@@ -617,14 +617,14 @@
     }
     mode=currentMode();
     const proposalNotice=byId('edm-proposal-notice');
-    if(mode==='proposal'&&proposalNotice)proposalNotice.classList.add('hidden');
+    // Keep proposal diagnostics and metrics visible above the interactive board.
     const hasRows=['proposal','edit','official'].includes(mode);
     panel.classList.toggle('hidden',!hasRows);
     // The interactive editor replaces the legacy date cards and single-day table
     // while a proposal or approved distribution is being reviewed.
     // Keep the existing date selector and day-policy tools available as secondary controls.
     // The all-days interactive board remains the primary assignment editor.
-    byId('edm-dates-panel')?.classList.toggle('hidden',mode==='proposal');
+    byId('edm-dates-panel')?.classList.remove('hidden');
     // The manager owns the selected-day detail panel visibility; do not override it here.
     if(!hasRows){
       panel.innerHTML=mode==='new'?'<div class="head"><h2>محرر التوزيع التفاعلي</h2></div><p class="hint">احتسب المقترح في وضع «توزيع جديد» لتظهر جميع اللجان هنا. بعد الاعتماد ستتمكن من العودة للتشكيلة نفسها وتعديلها دون إعادة التوزيع من الصفر.</p>':'';
