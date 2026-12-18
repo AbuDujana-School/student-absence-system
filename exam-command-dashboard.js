@@ -11,8 +11,8 @@ function renderDirtyState() {
   document.getElementById('hdr-demo-pill').classList.toggle('hidden', !state.isDemoMode);
 }
 
-function renderHeaderStats() {
-  const committees = getActiveCommittees();
+function renderHeaderStats(committeesOverride) {
+  const committees = Array.isArray(committeesOverride) ? committeesOverride : getActiveCommittees();
   const { peak } = computePeakConcurrent(committees);
   const dailyRequirement = computeDailyStaffRequirement(committees);
   const directoryCounts = computeTeacherMonitoringCounts(
@@ -382,8 +382,8 @@ function renderCommandPriorityQueue(committees) {
     : '');
 }
 
-function renderDashboard() {
-  const committees = getActiveCommittees();
+function renderDashboard(committeesOverride) {
+  const committees = Array.isArray(committeesOverride) ? committeesOverride : getActiveCommittees();
   const managerPanel = document.getElementById('cmd-dashboard-committee-manager');
   const managerSelect = document.getElementById('cmd-dashboard-committee-select');
   const managerCanEdit = typeof examCloudAccess !== 'undefined' &&
