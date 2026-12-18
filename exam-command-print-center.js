@@ -1156,8 +1156,8 @@
     var code = val(classCode(record));
     var match = code.match(/^(\d+)\/(\d+)$/);
     if (!match) return '<span class="sig-grade-value" dir="rtl">' + esc(code || '—') + '</span>';
-    // Reverse only the rendered label; the saved class code is not modified.
-    return '<span class="sig-grade-pair" dir="rtl">' + esc(match[2] + '/' + match[1]) + '</span>';
+    // Keep the stored grade/section order (for example 9/1) and isolate it as LTR text.
+    return '<span class="sig-grade-pair" dir="ltr">' + esc(match[1] + '/' + match[2]) + '</span>';
   }
   function signaturePeriods(date,scope) {
     var groups = new Map();
@@ -1241,7 +1241,7 @@
           '</tbody></table></section>'
         : '';
       return '<section class="os-page"><header class="official-header">' +
-        '<div class="header-right" dir="rtl">سلطنة عُمان<br>وزارة التعليم<br><span class="sig-school-name">مدرسة أبو دجانة الأنصاري للبنين <span class="sig-school-range" dir="rtl">(12-9)</span></span></div>' +
+        '<div class="header-right" dir="rtl">سلطنة عُمان<br>وزارة التعليم<br><span class="sig-school-name">مدرسة أبو دجانة الأنصاري للبنين <span class="sig-school-range" dir="ltr">(9-12)</span></span></div>' +
         '<div class="header-center"><h1>' + esc(title || 'كشف التوقيع على المراقبة') + '</h1>' +
         (periodHeading ? '<div class="sig-period-heading">' + esc(periodHeading) + '</div>' : '') +
         '</div><div class="header-left" dir="rtl">' + esc(termLabel()) +
@@ -1866,8 +1866,8 @@
       '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee-row td{border-bottom:1.7px solid #334155;}',
       '#'+ROOT_ID+' .os-page .sig-row-even td{background:#f8fafc!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .os-page .sig-row-odd td{background:#fff!important;}',
-      '#'+ROOT_ID+' .os-page .sig-grade-pair{display:inline-block;direction:rtl;unicode-bidi:embed;white-space:nowrap;font-weight:800;}',
-      '#'+ROOT_ID+' .os-page .sig-school-name{display:inline;white-space:normal;}#'+ROOT_ID+' .os-page .sig-school-range{display:inline-block;direction:rtl;unicode-bidi:embed;margin-inline-start:1mm;font-weight:800;}',
+      '#'+ROOT_ID+' .os-page .sig-grade-pair{display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-weight:800;}',
+      '#'+ROOT_ID+' .os-page .sig-school-name{display:inline;white-space:normal;}#'+ROOT_ID+' .os-page .sig-school-range{display:inline-block;direction:ltr;unicode-bidi:isolate;margin-inline-start:1mm;font-weight:800;}',
       '#'+ROOT_ID+' .os-page .sig-special-label{text-align:center;font-weight:800;font-size:9pt;background:#f1f5f9!important;}',
       '#'+ROOT_ID+' .os-page .sig-invigilators .split-row,#'+ROOT_ID+' .os-page .sig-signatures .split-row{min-height:4.6mm!important;height:auto!important;padding:.35mm 1mm!important;line-height:1.1!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-section{margin-top:2mm;break-inside:avoid;page-break-inside:avoid;}',
