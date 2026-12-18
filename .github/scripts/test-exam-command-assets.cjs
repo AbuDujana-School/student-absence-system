@@ -1472,7 +1472,7 @@ assert.ok(officialPrintCenter.includes('.om-matrix-table{width:100%;height:auto;
   officialPrintCenter.includes('width:27mm;text-align:right') &&
   officialPrintCenter.includes('tbody td{padding:0 .45mm;height:6.5mm;max-height:6.5mm;overflow:hidden;}') &&
   officialPrintCenter.includes('margin-top:auto;padding-top:1mm') &&
-  officialPrintCenter.includes('background:#f7c6c7!important') &&
+  officialPrintCenter.includes('.om-matrix-table .om-monitor-cell{background:transparent!important;}') &&
   officialPrintCenter.includes('direction:rtl;white-space:nowrap;vertical-align:middle;') &&
   officialPrintCenter.includes('right:.7mm;left:auto;top:50%') &&
   officialPrintCenter.includes('height:188mm;min-height:188mm;max-height:188mm;box-sizing:border-box;') &&
