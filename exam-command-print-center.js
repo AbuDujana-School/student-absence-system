@@ -1251,9 +1251,11 @@
         '<col style="width:13%"><col style="width:9%"><col style="width:20%"><col style="width:26%"><col style="width:32%">' +
         '</colgroup><thead><tr><th>رقم اللجنة</th><th>الصف</th><th>المادة</th>' +
         '<th>أسماء المراقبين</th><th>التوقيع</th></tr></thead><tbody>' + body +
-        '</tbody></table>' + (lastPage ? dutyList + reserveSection : '') + '</section>';
+        '</tbody></table>' + (lastPage ? dutyList + reserveSection + approvalHtml() : '') + '</section>';
     }).join('');
   }
+  // Kept as a no-op compatibility hook; the daily sheet no longer prints approval blocks.
+  function approvalHtml() { return ''; }
   function signatureHtml(dateFilter) {
     var dates = Array.isArray(dateFilter) ? dateFilter.slice() :
       (dateFilter ? [dateKey(dateFilter)] : []);
