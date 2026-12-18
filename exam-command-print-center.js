@@ -1052,19 +1052,29 @@
       reserveNames:(function(){
         var byPeriod=state.standbyPlan && state.standbyPlan.byPeriod && typeof state.standbyPlan.byPeriod==='object' ? state.standbyPlan.byPeriod : {};
         var manual=state.standbyManualByPeriod && typeof state.standbyManualByPeriod==='object' ? state.standbyManualByPeriod : {};
+        function resolvedPeriod(record) {
+          return typeof getExamPeriodId === 'function'
+            ? val(getExamPeriodId(record)) : val(record.periodId);
+        }
         var allowedPeriods=new Set(scheduledOnDate.filter(function(record){return scope==='grade12'?record.stageId==='grade12':['grade9','grade10','grade11'].includes(record.stageId);})
-          .filter(function(record){return periodId===undefined || val(record.periodId)===String(periodId || '');})
-          .map(function(record){return date+'|'+val(record.periodId);}));
+          .filter(function(record){return periodId===undefined || resolvedPeriod(record)===String(periodId || '');})
+          .map(function(record){return date+'|'+resolvedPeriod(record);}).filter(function(key){return key.slice(date.length+1);}));
         var people=new Map();
         allowedPeriods.forEach(function(key){
           var plan=byPeriod[key] || {}, selected=Array.isArray(plan.teachers)?plan.teachers:[];
-          var periodId=key.slice(date.length+1);
+          var currentPeriodId=key.slice(date.length+1);
           var assignedInPeriod=new Set();
           // A reserve teacher cannot be printed as available if assigned to
           // any committee in the same period, including the separate Grade 12 scope.
-          scheduledOnDate.filter(function(record){return val(record.periodId)===periodId;})
+          scheduledOnDate.filter(function(record){return resolvedPeriod(record)===currentPeriodId;})
             .forEach(function(record){
               var saved=assignments.get(record.uid);
+              if (!saved) {
+                var examId=val(record.examId || record.id), committee=val(record.committeeNum);
+                saved=(Array.isArray(state.assignments)?state.assignments:[]).find(function(item){
+                  return item && val(item.uid)===examId+'_c'+committee;
+                }) || null;
+              }
               ['inv1','inv2'].forEach(function(slot){
                 var assignedPerson=resolveSavedPerson(saved,slot,maps);
                 var assignedKey=personKey(assignedPerson);
@@ -1148,6 +1158,7 @@
   }
   function approvalHtml() {
     return '<div class="os-approvals">' +
+      '<div><strong>مسؤول الكنترول</strong><span class="approval-line">........................................</span></div>' +
       '<div><strong>رئيس لجنة الكنترول</strong><span class="approval-line">........................................</span></div>' +
       '<div><strong>اعتماد مدير المدرسة</strong><span class="approval-line">........................................</span></div></div>';
   }
