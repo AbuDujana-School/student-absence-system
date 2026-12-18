@@ -987,7 +987,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureColumnsOrdered: signature.indexOf("<th>الصف</th>") < signature.indexOf("<th>المادة</th>") && signature.indexOf("<th>المادة</th>") < signature.indexOf("<th>اللجنة</th>") && signature.indexOf("<th>اللجنة</th>") < signature.indexOf("<th>المراقبان</th>") && signature.indexOf("<th>المراقبان</th>") < signature.indexOf("<th>التوقيع</th>"),
       signatureHasGrade12Separate: grade12SignatureHtml.includes("لجنة رقم 31") && grade12SignatureHtml.includes("معلم ثاني عشر حصري") && !grade12SignatureHtml.includes("معلم اختبار أول"),
       signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري للبنين") && signature.includes("(9-12)"),
-      signatureHasPeriodHeading: !signature.includes("sig-period-heading") && signature.includes("لجنة رقم 1") && signature.includes("لجنة رقم 15"),
+      signatureIsSingleDailySheet: !signature.includes("sig-period-heading") && signature.includes("لجنة رقم 1") && signature.includes("لجنة رقم 15"),
       signatureFloorDutySeparated: signature.includes("مراقبو الدور") && signature.includes("معلم مراقب دور فعلي") && !signature.includes("فترة التكليف"),
       singlePeriodOmitsPeriodHeading: !grade12SignatureHtml.includes("sig-period-heading") && !grade12SignatureHtml.includes("الفترة الأولى"),
       signatureHasApproval: signature.includes("مسؤول الكنترول") && signature.includes("رئيس لجنة الكنترول") && signature.includes("مدير المدرسة"),
@@ -1157,7 +1157,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureColumnsOrdered).toBe(true);
   expect(result.signatureHasGrade12Separate).toBe(true);
   expect(result.signatureHasSchool).toBe(true);
-  expect(result.signatureHasPeriodHeading).toBe(false);
+  expect(result.signatureIsSingleDailySheet).toBe(true);
   expect(result.signatureFloorDutySeparated).toBe(true);
   expect(result.singlePeriodOmitsPeriodHeading).toBe(true);
   expect(result.signatureHasApproval).toBe(true);
