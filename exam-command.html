@@ -4742,65 +4742,65 @@
     async function readSchoolTeacherDirectory(){let schoolDb=null;try{if(typeof indexedDB.databases!=='function')throw new Error('تعذر التحقق من وجود قاعدة بيانات المدرسة دون إنشائها.');const databases=await indexedDB.databases();if(!databases.some(item=>item.name==='abuDujanaOffline'))throw new Error('لا توجد نسخة محلية من قاعدة بيانات المدرسة.');const database=await new Promise((resolve,reject)=>{const req=indexedDB.open('abuDujanaOffline');req.onupgradeneeded=()=>{try{req.transaction?.abort();}catch(_){}reject(new Error('تغيرت قاعدة بيانات المدرسة أثناء القراءة؛ أُلغيت عملية الفتح لمنع إنشاء قاعدة جديدة.'));};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('قاعدة بيانات المدرسة مشغولة'));});try{if(database.objectStoreNames.contains('state')){const row=await new Promise((resolve,reject)=>{const tx=database.transaction('state','readonly'),req=tx.objectStore('state').get('snapshot');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error);});if(row?.snapshotJson){const snapshot=JSON.parse(row.snapshotJson);schoolDb=snapshot?.db||snapshot;}}}finally{database.close();}}catch(error){console.warn('Read-only school directory lookup failed.',error);}if(!schoolDb){try{const raw=localStorage.getItem('abuDujana_db_v30');if(raw)schoolDb=JSON.parse(raw);}catch(_){}}if(!schoolDb||!Array.isArray(schoolDb.teachers))throw new Error('لم نعثر على نسخة محلية محدثة. افتح تطبيق أبو دجانة وسجّل الدخول وانتظر اكتمال المزامنة ثم أعد الاستيراد من المتصفح نفسه.');const rows=[...(schoolDb.teachers||[])],seen=new Set();return rows.map(row=>{const p=row?.permissions||{},name=String(row?.name||'').trim(),category=String(p.category||row?.category||'').trim(),subjectHint=String(p.subject||p.specialty||p.specialization||p.teachingSubject||row?.subject||row?.specialty||row?.specialization||row?.teachingSubject||'').trim(),hintedDepartment=getTeacherDirectorySubjectClassification(subjectHint),department=(p.admin===true||p.additionalAdmin===true)?{excluded:true}:(hintedDepartment||classifySchoolDepartment([subjectHint,category,name].filter(Boolean).join(' ')));return{name,category,subjectHint,department,nationality:String(row?.nationality||p.nationality||p.nat||'').trim()};}).filter(item=>{const key=normalizeTeacherDirectoryName(item.name);if(!key||seen.has(key)||item.department.excluded)return false;seen.add(key);return true;});}
     async function importSchoolTeacherDirectory(){if(!requireExamManageAccess())return;const button=document.getElementById('btn-import-school-teachers');if(button){button.disabled=true;button.textContent='جارٍ قراءة الأسماء...';}try{const incoming=await readSchoolTeacherDirectory();if(!incoming.length)throw new Error('لم نجد أسماء مؤهلة بعد استبعاد الإدارة والبيانات التجريبية.');const old=[...state.teachers.omani,...state.teachers.expat],oldByName=new Map(old.map(t=>[normalizeTeacherDirectoryName(t.name),t]));const imported=incoming.map(item=>{const nameKey=normalizeTeacherDirectoryName(item.name),previous=oldByName.get(nameKey),fromSchool=/عماني/.test(item.nationality)?'عماني':/وافد|غير عماني|مقيم/.test(item.nationality)?'وافد':'',nat=fromSchool||previous?.nat||'غير محدد',override=state.teacherDirectorySubjectOverrides?.[nameKey],preferredSubject=override||previous?.subject||item.subjectHint||'',preferredDepartment=getTeacherDirectorySubjectClassification(preferredSubject)||item.department,explicit=getTeacherDirectorySubjectClassification(preferredDepartment.subject);if(explicit)state.teacherDirectorySubjectOverrides[nameKey]=explicit.subject;return{...(previous||{}),id:previous?.id||stableSchoolTeacherId(item.name),name:item.name,nat,subject:preferredDepartment.subject||'غير محدد (يراقب الكل)',directoryGroup:preferredDepartment.groupId||'unclassified',directoryGroupLabel:preferredDepartment.groupLabel||'موظفون آخرون',sourceCategory:item.category||'بدون تصنيف',source:'school-directory',nationalityNeedsReview:nat==='غير محدد',classificationNeedsReview:preferredDepartment.groupId==='unclassified'||preferredDepartment.groupId==='science-unclassified',excludedDates:Array.isArray(previous?.excludedDates)?previous.excludedDates:[]};});const names=new Set(imported.map(t=>normalizeTeacherDirectoryName(t.name))),extras=state.isDemoMode?[]:old.filter(t=>!names.has(normalizeTeacherDirectoryName(t.name))).map(t=>t.source==='school-directory'?{...t,directoryGroup:'unclassified',directoryGroupLabel:'غير موجود في آخر استيراد من المدرسة',subject:'غير محدد (يلزم تحديد التخصص)',classificationNeedsReview:true,notInLatestSchoolDirectory:true}:t),merged=[...imported,...extras];state.teachers={omani:merged.filter(t=>t.nat==='عماني'),expat:merged.filter(t=>t.nat!=='عماني')};state.isDemoMode=false;state.selectedTeacherIds.clear();markDistributionDirty('استيراد دليل أسماء المدرسة إلى كنترول الاختبارات');renderAll();const unknown=merged.filter(t=>t.nat==='غير محدد').length,status=document.getElementById('teacher-import-status');if(status){status.classList.remove('hidden');status.textContent=`تم استيراد ${incoming.length} اسماً. ${unknown} جنسية بحاجة إلى تأكيد. استُبعدت الإدارة والبيانات التجريبية؛ جميع التعديلات التالية محلية داخل كنترول الاختبارات فقط.`;}showToast(`تم استيراد ${incoming.length} اسماً. أكّد الجنسيات غير المحددة قبل التوزيع.`,'success');}catch(error){showToast(error.message||'تعذر استيراد دليل المعلمين.','error');}finally{if(button){button.disabled=false;button.textContent='⬇️ استيراد أسماء المدرسة (قراءة فقط)';}}}
     function updateTeacherDirectoryWorkspaceAccess() {
-          const editable = isExamScheduleWorkspaceEditable();
-          const notice = document.getElementById('teacher-workspace-notice');
-          if (notice) {
-            notice.classList.toggle('hidden', editable);
-            const workspace = window.ExamDistributionWorkspace;
-            notice.textContent = examCloudConflict
-              ? 'يوجد تعارض في النسخة السحابية. دليل المعلمين معروض للمراجعة فقط حتى مراجعة نسخة الاسترداد وحل التعارض.'
-              : workspace?.hasDraft
-                ? 'دليل المعلمين معروض للقراءة والفرز. توجد مسودة محفوظة؛ استأنفها من شريط مساحة العمل أعلى الصفحة لتعديل الأسماء أو التخصصات أو الجنسيات.'
-                : 'دليل المعلمين معروض للقراءة والفرز. لبدء تعديل الأسماء أو التخصصات أو الجنسيات أو الاستثناءات، ابدأ «توزيع جديد» أو «تعديل التوزيع المعتمد» من شريط مساحة العمل. النسخة الرسمية لن تتغير قبل الاعتماد.';
+      const editable = isExamScheduleWorkspaceEditable();
+      const notice = document.getElementById('teacher-workspace-notice');
+      if (notice) {
+        notice.classList.toggle('hidden', editable);
+        const workspace = window.ExamDistributionWorkspace;
+        notice.textContent = examCloudConflict
+          ? 'يوجد تعارض في النسخة السحابية. دليل المعلمين معروض للمراجعة فقط حتى مراجعة نسخة الاسترداد وحل التعارض.'
+          : workspace?.hasDraft
+            ? 'دليل المعلمين معروض للقراءة والفرز. توجد مسودة محفوظة؛ استأنفها من شريط مساحة العمل أعلى الصفحة لتعديل الأسماء أو التخصصات أو الجنسيات.'
+            : 'دليل المعلمين معروض للقراءة والفرز. لبدء تعديل الأسماء أو التخصصات أو الجنسيات أو الاستثناءات، ابدأ «توزيع جديد» أو «تعديل التوزيع المعتمد» من شريط مساحة العمل. النسخة الرسمية لن تتغير قبل الاعتماد.';
+      }
+      const lockedSelectors = [
+        '#tab-teachers textarea',
+        '#tab-teachers input[type="file"]',
+        '#tab-teachers input:not(#t-filter-search):not(#chk-grading-release):not([data-sel-teacher])',
+        '#tab-teachers select:not(#t-filter-nat):not(#t-filter-subject):not(#t-filter-excuse)',
+        '#tab-teachers button:not(#btn-export-json):not(#btn-select-visible):not(#btn-unselect-all):not([data-open-excuse])',
+        '#tbody-manage-teachers [data-row-name]',
+        '#tbody-manage-teachers [data-toggle-nat]',
+        '#tbody-manage-teachers [data-row-subj]',
+        '#tbody-manage-teachers [data-teacher-stage]',
+        '#tbody-manage-teachers [data-del-teacher]',
+        '#modal-excuse [data-exc-date]',
+        '#btn-clear-excuse',
+        '#btn-save-excuse',
+        '#btn-confirm-preview'
+      ].join(',');
+      document.querySelectorAll(lockedSelectors).forEach(control => {
+        if (!editable) {
+          if (control.dataset.examWorkspaceLock !== 'true') {
+            control.dataset.examWorkspaceWasDisabled = String(control.disabled === true);
           }
-          const lockedSelectors = [
-            '#tab-teachers textarea',
-            '#tab-teachers input[type="file"]',
-            '#tab-teachers input:not(#t-filter-search):not(#chk-grading-release):not([data-sel-teacher])',
-            '#tab-teachers select:not(#t-filter-nat):not(#t-filter-subject):not(#t-filter-excuse)',
-            '#tab-teachers button:not(#btn-export-json):not(#btn-select-visible):not(#btn-unselect-all):not([data-open-excuse])',
-            '#tbody-manage-teachers [data-row-name]',
-            '#tbody-manage-teachers [data-toggle-nat]',
-            '#tbody-manage-teachers [data-row-subj]',
-            '#tbody-manage-teachers [data-teacher-stage]',
-            '#tbody-manage-teachers [data-del-teacher]',
-            '#modal-excuse [data-exc-date]',
-            '#btn-clear-excuse',
-            '#btn-save-excuse',
-            '#btn-confirm-preview'
-          ].join(',');
-          document.querySelectorAll(lockedSelectors).forEach(control => {
-            if (!editable) {
-              if (control.dataset.examWorkspaceLock !== 'true') {
-                control.dataset.examWorkspaceWasDisabled = String(control.disabled === true);
-              }
-              control.dataset.examWorkspaceLock = 'true';
-              control.disabled = true;
-              control.setAttribute('aria-disabled', 'true');
-              return;
-            }
-            if (control.dataset.examWorkspaceLock === 'true') {
-              control.disabled = control.dataset.examWorkspaceWasDisabled === 'true';
-              delete control.dataset.examWorkspaceLock;
-              delete control.dataset.examWorkspaceWasDisabled;
-              if (control.disabled) control.setAttribute('aria-disabled', 'true');
-              else control.removeAttribute('aria-disabled');
-            }
-          });
+          control.dataset.examWorkspaceLock = 'true';
+          control.disabled = true;
+          control.setAttribute('aria-disabled', 'true');
+          return;
         }
+        if (control.dataset.examWorkspaceLock === 'true') {
+          control.disabled = control.dataset.examWorkspaceWasDisabled === 'true';
+          delete control.dataset.examWorkspaceLock;
+          delete control.dataset.examWorkspaceWasDisabled;
+          if (control.disabled) control.setAttribute('aria-disabled', 'true');
+          else control.removeAttribute('aria-disabled');
+        }
+      });
+    }
     
-        function refreshExamControlWorkspaceLocks() {
-          updateTeacherDirectoryWorkspaceAccess();
-          if (typeof state !== 'undefined' && state.activeTab === 'schedule' &&
-              typeof renderScheduleManager === 'function') {
-            renderScheduleManager();
-          }
-          const manager = document.getElementById('exam-distribution-manager');
-          if (manager && !manager.classList.contains('hidden')) {
-            window.refreshExamDistributionManager?.();
-          }
-        }
-        window.refreshExamControlWorkspaceLocks = refreshExamControlWorkspaceLocks;
+    function refreshExamControlWorkspaceLocks() {
+      updateTeacherDirectoryWorkspaceAccess();
+      if (typeof state !== 'undefined' && state.activeTab === 'schedule' &&
+          typeof renderScheduleManager === 'function') {
+        renderScheduleManager();
+      }
+      const manager = document.getElementById('exam-distribution-manager');
+      if (manager && !manager.classList.contains('hidden')) {
+        window.refreshExamDistributionManager?.();
+      }
+    }
+    window.refreshExamControlWorkspaceLocks = refreshExamControlWorkspaceLocks;
 
     function renderAll() {
       renderDirtyState();
@@ -4812,7 +4812,6 @@
       const activeCommittees = getActiveCommittees();
       renderDashboard(activeCommittees);
       renderTeachers(activeCommittees);
-      updateTeacherDirectoryWorkspaceAccess();
       renderResults();
       if (state.activeTab === 'stage') renderStage(state.activeStage);
     }
