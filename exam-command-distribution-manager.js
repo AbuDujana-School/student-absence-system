@@ -27,6 +27,8 @@
   const roster = () => getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
 
   const activeProposal = () => state.pendingDistributionProposal || null;
+  const freshDistributionWorkspaceActive = () =>
+    window.ExamDistributionWorkspace?.activeMode === 'new';
   function records() {
     const proposal = activeProposal();
     const source = proposal?.committees || state.assignments || [];
@@ -1489,7 +1491,8 @@
       panel.classList.add('hidden');
       if (approve) approve.disabled = true;
       if (discard) discard.disabled = true;
-      if (run) run.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || saving;
+      if (run) run.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true ||
+        saving || !freshDistributionWorkspaceActive();
       return;
     }
     panel.classList.remove('hidden');
@@ -1583,7 +1586,8 @@
     renderDates();
     if (activeDate) renderDetails(activeDate);
     const button = byId('edm-auto-run');
-    if (button) button.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || saving || !!activeProposal();
+    if (button) button.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true ||
+      saving || !freshDistributionWorkspaceActive() || !!activeProposal();
     root().classList.toggle('edm-readonly', !canManage());
   }
   function openManager() {
@@ -1792,6 +1796,12 @@
 
   async function runAutoAllocation() {
     if (!requireExamManageAccess() || saving) return;
+    if (!freshDistributionWorkspaceActive()) {
+      const reason = 'إعادة التوزيع الآلي متاحة في مساحة «توزيع جديد» فقط. في وضع تعديل التوزيع الحالي يمكنك تعديل مقاعد اللجان يدوياً دون تغيير بقية التشكيلة.';
+      setStatus(reason, 'warn');
+      showToast(reason, 'warning');
+      return;
+    }
     if (examCloudAccess?.isGeneralAdmin !== true) {
       const reason = 'احتساب المقترح واعتماده متاحان لمدير النظام العام فقط.';
       setStatus(reason, 'bad');

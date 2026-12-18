@@ -537,6 +537,22 @@ test("edit workspace changes only the draft and official reads never replace the
   await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#exam-workspace-edit").click();
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await expect(page.locator("#edm-auto-run")).toBeDisabled();
+  const guardedAttempt = await page.evaluate(() => {
+    const version = state.distributionVersion;
+    const button = document.getElementById("edm-auto-run");
+    button.disabled = false; // Simulate a forced UI event; the handler must still refuse it.
+    button.click();
+    button.disabled = true;
+    return {
+      unchanged: state.distributionVersion === version && state.pendingDistributionProposal == null,
+      status: document.getElementById("edm-save-status")?.textContent || ""
+    };
+  });
+  expect(guardedAttempt.unchanged).toBe(true);
+  expect(guardedAttempt.status).toContain("توزيع جديد");
 
   const result = await page.evaluate(() => {
     const first = state.assignments.find(item => item.uid === "duty-day-one_c1");
@@ -562,12 +578,14 @@ test("edit workspace changes only the draft and official reads never replace the
       draftAfterRead: afterRead.workspace.payload.assignments.find(item => item.uid === first.uid).inv1Id,
       liveDraftAfterRead: state.assignments.find(item => item.uid === first.uid).inv1.id,
       automaticActionsDisabled: ["btn-run-algo", "btn-run-algo-empty", "btn-smart-rebalance", "btn-dirty-rerun"]
-        .every(id => document.getElementById(id)?.disabled === true)
+        .every(id => document.getElementById(id)?.disabled === true),
+      managerAutomaticActionDisabled: document.getElementById("edm-auto-run")?.disabled === true
     };
   });
 
   expect(result.mode).toBe("edit");
   expect(result.automaticActionsDisabled).toBe(true);
+  expect(result.managerAutomaticActionDisabled).toBe(true);
   expect(result.officialBefore).toBe("duty-swap-teacher-1");
   expect(result.draftBefore).toBe("duty-swap-teacher-5");
   expect(result.duringOfficialRead).toBe("duty-swap-teacher-1");
