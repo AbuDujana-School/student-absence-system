@@ -1472,6 +1472,71 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     expect(fs.statSync(imagePath).size).toBeGreaterThan(1000);
     await renderPage.close();
   }
+  // Generate the general reference matrix with a 64-teacher school roster
+  // and send that exact HTML through Chromium's real landscape-A4 PDF pipeline.
+  const matrix64Markup = await page.evaluate(() => {
+    const originalOmani = state.teachers.omani;
+    const extras = Array.from({ length: 56 }, (_, index) => ({
+      id: "matrix-layout-extra-" + (index + 1),
+      name: "معلم اختبار إضافي " + (index + 1),
+      nat: "عماني",
+      subject: "الرياضيات",
+      directoryGroup: "core",
+      excludedDates: []
+    }));
+    state.teachers.omani = originalOmani.concat(extras);
+    try {
+      return ExamOfficialPrintCenter.matrixHtml();
+    } finally {
+      state.teachers.omani = originalOmani;
+    }
+  });
+  const matrix64Page = await page.context().newPage();
+  await matrix64Page.setContent(result.printDocuments.matrix, { waitUntil: "load" });
+  await matrix64Page.locator("#official-exam-print-root").waitFor();
+  await matrix64Page.locator("#official-exam-print-root").evaluate((root, markup) => {
+    root.innerHTML = markup;
+  }, matrix64Markup);
+  await matrix64Page.evaluate(async () => { await document.fonts.ready; });
+  const matrix64Layout = await matrix64Page.evaluate(() => {
+    const pages = [...document.querySelectorAll("#official-exam-print-root .om-reference-page")];
+    return {
+      pageRows: pages.map(section => section.querySelectorAll(".om-reference-table tbody tr").length),
+      dateGroups: pages.map(section => section.querySelectorAll(".om-reference-table thead .day-head").length),
+      pageWidths: pages.map(section => section.getBoundingClientRect().width),
+      tableWidths: pages.map(section => section.querySelector(".om-reference-table").getBoundingClientRect().width),
+      headers: pages.map(section => !!section.querySelector(".om-reference-header")),
+      legends: pages.map(section => !!section.querySelector(".om-reference-legend"))
+    };
+  });
+  expect(matrix64Layout.pageRows).toEqual([20, 22, 22]);
+  expect(matrix64Layout.dateGroups.every(count => count > 0)).toBe(true);
+  expect(matrix64Layout.headers).toEqual([true, false, false]);
+  expect(matrix64Layout.legends).toEqual([true, false, false]);
+  expect(matrix64Layout.tableWidths.every((width, index) => width <= matrix64Layout.pageWidths[index] + 1)).toBe(true);
+  await matrix64Page.emulateMedia({ media: "print" });
+  const matrix64PdfPath = path.join(printOutput, "official-print-matrix-64-teachers.pdf");
+  await matrix64Page.pdf({
+    path: matrix64PdfPath,
+    printBackground: true,
+    preferCSSPageSize: true
+  });
+  const matrix64PdfBytes = fs.readFileSync(matrix64PdfPath);
+  const matrix64PdfSource = matrix64PdfBytes.toString("latin1");
+  const matrix64PdfPages = [...matrix64PdfSource.matchAll(/\\/Type\\s*\\/Page(?!s)\\b/g)].length;
+  const matrix64MediaBoxes = [...matrix64PdfSource.matchAll(/\\/MediaBox\\s*\\[([^\\]]+)\\]/g)]
+    .map(match => match[1].trim().split(/\\s+/).map(Number));
+  expect(matrix64PdfPages, "the 64-teacher reference matrix must print as exactly three pages").toBe(3);
+  expect(matrix64MediaBoxes).toHaveLength(3);
+  for (const box of matrix64MediaBoxes) {
+    expect(Math.abs(box[2] - 841.89)).toBeLessThan(1);
+    expect(Math.abs(box[3] - 595.28)).toBeLessThan(1);
+  }
+  expect((matrix64PdfSource.match(/\\/Subtype\\s*\\/Image\\b/g) || []).length,
+    "the 64-teacher supervision matrix PDF must remain vector-only").toBe(0);
+  expect(fs.statSync(matrix64PdfPath).size).toBeGreaterThan(1000);
+  await matrix64Page.close();
+
   expect(result.signaturePaginationAudit).toEqual({
     pageCounts: [14, 1],
     committeeCodes: Array.from({ length: 15 }, (_, index) => "9/" + (index + 1)),
