@@ -978,7 +978,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappInfersFirstFromClock,
       whatsappInfersSecondFrom1030,
       whatsappIncludesFloorMonitorAtEnd: whatsappMessage.indexOf("معلم مراقب دور فعلي") > whatsappMessage.indexOf("معلم اختبار ثانٍ"),
-      whatsappNamesAreNumbered: /^1\\. /.test(whatsappMessage.split("مراقبو الفترة الأولى")[1] || ""),
+      whatsappNamesAreNumbered: /^\\*?\\s*1\\. /m.test(whatsappMessage.split("مراقبو الفترة الأولى")[1] || ""),
       whatsappUsesReferenceHeader: whatsappMessage.includes("*📋 كشف مراقبي الاختبارات ليوم غد*") &&
         whatsappMessage.includes("> 📅 *اليوم:*") && whatsappMessage.includes("> 🗓 *التاريخ:*") &&
         whatsappMessage.includes("*والله ولي التوفيق*"),
