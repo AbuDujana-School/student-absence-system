@@ -3059,7 +3059,8 @@
   }
   root.ExamOfficialPrintCenter = {
     timetableModel:timetableModel, timetableHtml:timetableHtml, releaseModel:releaseModel, releaseHtml:releaseHtml,
-    whatsappDailyModel:whatsappDailyModel, whatsappDailyMessage:whatsappDailyMessage, matrixModel:matrixModel,
+    whatsappDailyModel:whatsappDailyModel, whatsappDailyMessage:whatsappDailyMessage,
+    whatsappPeriodNumber:whatsappPeriodNumber, matrixModel:matrixModel,
     matrixHtml:matrixHtml, signatureModel:signatureModel, signatureHtml:signatureHtml, comprehensiveReportHtml:comprehensiveReportHtml,
     hoursModel:hoursModel, hoursHtml:hoursHtml, summaryModel:summaryModel, summaryHtml:summaryHtml,
     printOfficial:printOfficial, previewOfficial:previewOfficial, refreshDateOptions:refreshDateOptions,
