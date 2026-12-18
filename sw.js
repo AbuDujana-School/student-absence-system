@@ -38,7 +38,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2',
   './exam-command-cloud.js?v=20261218-dual-workspace-2',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261218-workspace-distribution-2',
+  './exam-command-distribution-manager.js?v=20261218-workspace-distribution-3',
   './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2',
   './exam-command-special-committee.js?v=20261218-dual-workspace-1'
 ];
