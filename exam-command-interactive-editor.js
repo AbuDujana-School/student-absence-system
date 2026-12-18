@@ -320,8 +320,7 @@
     const held=availableForDay.filter(item=>temporaryHoldIds.has(String(item.teacher.id))).filter(matches);
     const unassigned=availableForDay.filter(item=>
       !temporaryHoldIds.has(String(item.teacher.id))&&
-      !rows.some(row=>['inv1','inv2'].some(slot=>String(row[slot]?.id||'')===String(item.teacher.id)))&&
-      !specialDuties(item.teacher).length
+      !rows.some(row=>['inv1','inv2'].some(slot=>String(row[slot]?.id||'')===String(item.teacher.id)))
     ).filter(matches);
     const renderPerson=(item,isHeld)=>{
       const teacher=item.teacher,stat=stats.get(String(teacher.id)),available=item.status.type!=='busy';
