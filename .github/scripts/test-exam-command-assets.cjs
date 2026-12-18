@@ -1027,6 +1027,7 @@ assert.ok(distributionTrigger.includes('openManager();') &&
   distributionManager.includes("byId('edm-auto-run')?.addEventListener('click', runAutoAllocation)") &&
   css.includes('#edm-auto-run') &&
   !/\.edm-workspace-actions[\s\S]{0,260}#exam-workspace-new[\s\S]{0,100}display:\s*none/i.test(css) &&
+  html.includes('id="exam-workspace-new"') &&
   html.includes("toggle('edm-auto-run', mode === 'new' && !state.pendingDistributionProposal)"),
   'The primary action only opens the distribution manager; allocation is explicit and official/draft editing stays distinct');
 assert.ok(!html.includes('id="exam-workspace-discard"') &&

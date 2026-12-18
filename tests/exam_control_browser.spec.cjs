@@ -14189,7 +14189,8 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   expect(openedNewDraft).toBe(true);
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-new")).toBeHidden();
-  await expect(page.locator("#edm-auto-run")).toBeHidden();
+  await expect(page.locator("#edm-auto-run")).toBeVisible();
+  await expect(page.locator("#edm-auto-run")).toBeEnabled();
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-pause")).toBeVisible();
 
@@ -14258,6 +14259,7 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   await page.locator("#exam-workspace-pause").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace.activeMode === null);
   await ensureDistributionManagerOpen(page);
+  await expect(page.locator("#edm-auto-run")).toBeHidden();
   await expect(page.locator("#exam-workspace-resume")).toBeVisible({ timeout: 15000 });
   const finalState = await page.evaluate(() => {
     const envelope = StorageManager.serialize();
