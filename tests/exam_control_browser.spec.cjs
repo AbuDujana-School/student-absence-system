@@ -3029,6 +3029,29 @@ test("exam viewer countdown follows the official stage date and time and sounds 
   expect(await page.evaluate(() => window.__examAudioOscillators)).toBe(3);
 });
 
+test("exam viewer maps Latin and Arabic numeric grade labels safely", async ({ page }) => {
+  await openExam(page, {
+    role: "admin",
+    url: APP_URL + "?mode=viewer",
+    payload: buildPrintCenterPayload()
+  });
+  await expectExamBootComplete(page);
+  const gradeKeys = await page.evaluate(() => ({
+    latin9: examViewerGradeKey("الصف 9"),
+    latin10: examViewerGradeKey("الصف 10"),
+    latin11: examViewerGradeKey("الصف 11"),
+    latin12: examViewerGradeKey("الصف 12"),
+    arabic9: examViewerGradeKey("الصف ٩"),
+    arabic12: examViewerGradeKey("الصف ١٢"),
+    unsupported: examViewerGradeKey("مرحلة 13")
+  }));
+  expect(gradeKeys).toEqual({
+    latin9: "grade9", latin10: "grade10", latin11: "grade11", latin12: "grade12",
+    arabic9: "grade9", arabic12: "grade12", unsupported: "unknown"
+  });
+});
+
+
 test("exam viewer today and tomorrow filters always use Asia/Muscat dates", async ({ page }) => {
   // 21:30 UTC on Dec 19 is already 01:30 on Dec 20 in Muscat.
   await page.clock.setFixedTime(new Date("2026-12-19T21:30:00.000Z"));
@@ -13284,11 +13307,7 @@ test("special committee permits multiple non-overlapping sessions and reports ac
 });
 
 test("special committee keeps manager pins, balances all saved hours and fills only valid vacancies", async ({ page }) => {
-  test.setTimeout(150000);
-  const specialTimingStartedAt = Date.now();
-  const logSpecialTiming = label => console.log("[SPECIAL_COMMITTEE_TIMING] " + JSON.stringify({
-    label, elapsedMs: Date.now() - specialTimingStartedAt
-  }));
+  test.setTimeout(60000);
   const teachers = [
     {
       id: "special-a-pinned-subject-expat", name: "معلم متخصص", nat: "وافد",
@@ -13360,20 +13379,16 @@ test("special committee keeps manager pins, balances all saved hours and fills o
   };
 
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
-  logSpecialTiming("open-exam-returned");
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  logSpecialTiming("boot-complete");
   // Enter edit mode directly so ordinary allocation cannot claim the teacher
   // before this focused special-committee vacancy test runs.
   await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
-  logSpecialTiming("manager-open");
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
   await panel.locator('[data-special-stage][value="grade9"]').check();
   await panel.locator("[data-special-save-config]").click();
   await expect(panel.locator(".edm-special-event")).toHaveCount(2);
-  logSpecialTiming("configuration-saved");
 
   // Six paid Grade 12 hours must remain outside the Grade 9–11 fairness baseline.
   const separatedWorkload = await page.evaluate(() => ({
@@ -13383,7 +13398,6 @@ test("special committee keeps manager pins, balances all saved hours and fills o
       item.id === "special-b-vacancy-subject-expat")?.hours || 0)
   }));
   expect(separatedWorkload).toEqual({ overallHours: 6, coreHours: 0 });
-  logSpecialTiming("grade12-workload-verified");
 
   // A stale numeric floor-monitor period must remain visible for review but
   // must not block a teacher after that period disappears from the timetable.
@@ -13392,12 +13406,10 @@ test("special committee keeps manager pins, balances all saved hours and fills o
   await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
     ?.specialCommittee?.assignments?.find(item => item.date === "2026/12/20")?.inv1Id || ""
   ).toBe("special-stale-floor-duty");
-  logSpecialTiming("stale-floor-duty-assigned");
   await vacancySession.locator('[data-special-slot="inv1"]').selectOption("");
   await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
     ?.specialCommittee?.assignments?.find(item => item.date === "2026/12/20")?.inv1Id || ""
   ).toBe("");
-  logSpecialTiming("stale-floor-duty-cleared");
 
   // A Grade 9 expatriate subject teacher is a valid manual support appointment.
   const pinnedSession = panel.locator(".edm-special-event").nth(1);
@@ -13405,7 +13417,6 @@ test("special committee keeps manager pins, balances all saved hours and fills o
   await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
     ?.specialCommittee?.assignments?.find(item => item.date === "2026/12/21")?.inv1Id || ""
   ).toBe("special-a-pinned-subject-expat");
-  logSpecialTiming("manual-pin-saved");
 
   const releaseCheck = await page.evaluate(() => {
     const teacher = state.teachers.expat.find(item => item.id === "special-release-blocked");
@@ -13418,12 +13429,9 @@ test("special committee keeps manager pins, balances all saved hours and fills o
     return ConstraintValidator.isGradingReleaseDay(teacher, "2026/12/20", state.coreReleaseMap);
   });
   expect(releaseCheck).toBe(true);
-  logSpecialTiming("release-check");
 
   await panel.locator("[data-special-proposal]").click();
-  logSpecialTiming("proposal-click-dispatched");
   await expect(panel.locator("[data-special-proposal-save]")).toBeEnabled();
-  logSpecialTiming("proposal-ready");
   const proposed = await panel.locator(".edm-special-event").evaluateAll(events =>
     events.map(event => ({
       date: event.querySelector(".edm-special-event-head strong")?.textContent || "",
@@ -13436,18 +13444,15 @@ test("special committee keeps manager pins, balances all saved hours and fills o
   expect(proposed[0].teacherId, "Special committee proposal issues: " + proposalIssues).toBe("special-b-vacancy-subject-expat");
   expect(proposed[1].date).toContain("2026/12/21");
   expect(proposed[1].teacherId).toBe("special-a-pinned-subject-expat");
-  logSpecialTiming("proposal-assertions-passed");
 
   await page.evaluate(() => {
     const button = document.querySelector("#edm-special-committee-panel [data-special-proposal-save]");
     if (button) button.addEventListener("click", () => console.log("SPECIAL_COMMIT_CLICK_DISPATCHED"), { capture: true, once: true });
   });
   await panel.locator("[data-special-proposal-save]").click({ timeout: 60000 });
-  logSpecialTiming("proposal-save-click-returned");
   await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
     ?.specialCommittee?.assignments?.filter(item => item.inv1Id).length || 0
   ).toBe(2);
-  logSpecialTiming("proposal-save-persisted");
   const saved = calls.filter(call => call.action === "save_state").at(-1)?.payload?.specialCommittee;
   const earlier = saved.assignments.find(item => item.date === "2026/12/20");
   const later = saved.assignments.find(item => item.date === "2026/12/21");
