@@ -1164,7 +1164,7 @@
       }).join('');
       var lastPage = page === pages.length - 1;
       if (lastPage) body += specialBody;
-      var reserveSection = lastPage
+      var reserveSection = lastPage && model.reserveNames.length
         ? '<div class="reserve-signature-section"><div class="duty-heading">معلمو الاحتياط</div><table class="os-table reserve-signature-table"><thead><tr><th>الاسم</th><th>اللجنة / التكليف</th><th>التوقيع</th></tr></thead><tbody>'+
           model.reserveNames.map(function(name){return '<tr><td>'+esc(name)+'</td><td></td><td></td></tr>';}).join('')+
           '</tbody></table></div>' : '';
