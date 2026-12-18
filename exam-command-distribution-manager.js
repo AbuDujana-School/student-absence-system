@@ -1627,6 +1627,9 @@
     byId('edm-details-panel')?.classList.add('hidden');
     byId('edm-dates-panel')?.classList.remove('hidden');
     renderManager();
+    // Render the all-days interactive editor only after the manager is visible.
+    // Its renderer is intentionally cheap while this manager is closed.
+    window.ExamInteractiveAssignmentEditor?.render?.();
     setStatus(state.distributionDirty ? 'التوزيع يحتاج إلى إعادة اعتماد' : 'بيانات الكنترول الحالية',
       state.distributionDirty ? 'warn' : 'neutral');
   }
