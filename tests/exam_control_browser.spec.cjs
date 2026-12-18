@@ -999,7 +999,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       const html = frame?.getAttribute("srcdoc") || "";
       document.getElementById("official-print-preview-dialog")?.remove();
       if (!opened || !html.includes('id="official-exam-print-root"')) {
-        throw new Error("Official print preview did not render for " + kind);
+        const diagnostic = kind === "release" ? {
+          rows: ExamOfficialPrintCenter.releaseModel().map(row => ({
+            stageId:row.stageId, examDate:row.examDate, subject:row.subject,
+            status:row.status, releaseDate:row.releaseDate, key:row.key
+          })),
+          decisionKeys: Object.keys(state.gradingReleaseDecisions || {}),
+          activeCommitteeCount: getActiveCommittees().length
+        } : null;
+        throw new Error("Official print preview did not render for " + kind +
+          (diagnostic ? ": " + JSON.stringify(diagnostic) : ""));
       }
       printDocuments[kind] = html;
     });
@@ -3917,7 +3926,23 @@ test("all populated official reports preview on a mobile viewport with the full 
         visibleNotices: [...document.querySelectorAll('[role="alert"], [role="status"], [aria-live="assertive"]')]
           .map(node => (node.innerText || "").trim()).filter(Boolean).slice(-8),
         dateMode: document.querySelector("#official-print-date-mode")?.value || null,
-        dateStatus: document.querySelector("#official-print-date-status")?.innerText || null
+        dateStatus: document.querySelector("#official-print-date-status")?.innerText || null,
+        signatureDiagnostics: window.ExamDistributionWorkspace?.withOfficialRead
+          ? window.ExamDistributionWorkspace.withOfficialRead(() => ({
+              activeCount:getActiveCommittees().length,
+              dates:[...new Set(getActiveCommittees().map(row => String(row.date || "").replace(/-/g,"/")))].sort(),
+              models:[...new Set(getActiveCommittees().map(row => String(row.date || "").replace(/-/g,"/")))]
+                .slice(0,4).map(date => ({
+                  date,
+                  core:ExamOfficialPrintCenter.signatureModel(date,"core"),
+                  grade12:ExamOfficialPrintCenter.signatureModel(date,"grade12")
+                })).map(item => ({
+                  date:item.date,
+                  coreRows:item.core.rows.length, coreFloor:item.core.floorMonitors.length,
+                  coreSpecial:item.core.specialRows.length,
+                  grade12Rows:item.grade12.rows.length, grade12Floor:item.grade12.floorMonitors.length
+                }))
+            })) : null
       }));
       throw new Error(`Mobile preview failed to open for ${kind}: ${JSON.stringify(diagnostic)}; ${error.message}`);
     }
