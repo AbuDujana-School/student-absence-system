@@ -44,6 +44,8 @@ async function verifyDiscardCloudFailureRestores(mode) {
   };
   const state = { pendingDistributionProposal: { id: 'proposal-preserved' } };
   const toasts = [], backups = [], writes = [];
+  let flushCount = 0;
+  const failingFlushNumber = mode ? 2 : 1;
   const context = {
     window: { confirm: () => true },
     examDistributionWorkspace: {
@@ -69,7 +71,12 @@ async function verifyDiscardCloudFailureRestores(mode) {
     },
     cloneExamSnapshot: clone,
     writeExamLocalCache(payload) { writes.push(clone(payload)); return true; },
-    flushExamCloudSave: async () => ({ ok: false, error: 'mock cloud failure' }),
+    flushExamCloudSave: async () => {
+      flushCount += 1;
+      return flushCount === failingFlushNumber
+        ? { ok: false, error: 'mock cloud failure' }
+        : { ok: true, revision: 13 };
+    },
     queueExamCloudSave: () => {},
     preserveExamLocalBackup: backup => backups.push(clone(backup)),
     recomputeDerivedState: () => {},
