@@ -607,6 +607,66 @@ for (const helper of ['renderTeacherDirectoryOverview', 'applyTeacherDirectoryGr
   assert.doesNotMatch(html, new RegExp('function\\s+' + helper + '\\s*\\('),
     'Teacher directory presentation helper must not be duplicated in HTML: ' + helper);
 }
+assert.ok(uiHelpers.includes('function computeTeacherMonitoringCounts(') &&
+  uiHelpers.includes('data-monitor-count="assigned-total"') &&
+  managementView.includes('computeTeacherMonitoringCounts('),
+  'Teacher directory overview must show the live unique teacher count derived from saved monitoring seats');
+
+const monitoringCountSource = uiHelpers.match(
+  /function computeTeacherMonitoringCounts\\(teachers, assignments, committees, specialRecords\\) \\{[\\s\\S]*?\\n\\}/
+);
+assert.ok(monitoringCountSource, 'Pure actual teacher-monitoring count function must remain available');
+const monitoringCountSandbox = {};
+vm.runInNewContext(
+  monitoringCountSource[0] + '\\nthis.computeTeacherMonitoringCounts = computeTeacherMonitoringCounts;',
+  monitoringCountSandbox
+);
+const monitoringCountResult = JSON.parse(JSON.stringify(
+  monitoringCountSandbox.computeTeacherMonitoringCounts(
+    [
+      { id: 'count-1', name: 'معلم 1', nat: 'عماني' },
+      { id: 'count-2', name: 'معلم 2', nat: 'وافد' },
+      { id: 'count-3', name: 'معلم 3', nat: 'عماني' },
+      { id: 'count-4', name: 'معلم 4', nat: 'وافد' },
+      { id: 'count-5', name: 'معلم 5', nat: 'عماني' },
+      { id: 'count-1', name: 'نسخة مكررة', nat: 'وافد' },
+      { name: 'سجل بلا معرّف', nat: 'عماني' }
+    ],
+    [
+      { uid: 'count-g9', inv1Id: 'count-1', inv2Id: 'removed-teacher' },
+      { uid: 'count-g10', inv1Id: 'count-1', inv2Id: 'count-2' },
+      { uid: 'count-g11', inv1Id: 'count-3', inv2Id: null },
+      { uid: 'count-g12', inv1Id: 'count-4', inv2Id: null },
+      { uid: 'old-inactive-record', inv1Id: 'count-5', inv2Id: null }
+    ],
+    [
+      { uid: 'count-g9', stageId: 'grade9' },
+      { uid: 'count-g10', stageId: 'grade10' },
+      { uid: 'count-g11', stageId: 'grade11' },
+      { uid: 'count-g12', stageId: 'grade12' }
+    ],
+    [
+      { stageIds: ['grade9', 'grade10'], inv1Id: 'count-5', inv2Id: 'count-2' }
+    ]
+  )
+));
+assert.deepEqual(monitoringCountResult, {
+  directoryTotal: 5,
+  assignedTotal: 5,
+  unassignedTotal: 0,
+  assignedCore: 4,
+  assignedGrade12: 1,
+  grade9: 2,
+  grade10: 3,
+  grade11: 1,
+  grade12: 1,
+  specialTotal: 2,
+  assignedOmani: 3,
+  assignedExpat: 2,
+  assignedUnknownNationality: 0,
+  staleAssignmentIds: 1,
+  invalidDirectoryEntries: 1
+}, 'Monitoring counts must use unique live teacher IDs, include special duties, ignore inactive UID rows, and separate paid Grade 12');
 assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
   'Teacher-directory presentation helpers must remain independent from application state and authorization');
 assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
