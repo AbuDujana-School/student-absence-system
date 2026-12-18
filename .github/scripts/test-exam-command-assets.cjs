@@ -369,7 +369,7 @@ assert.ok(interactiveEditor.includes('function candidateIssue') &&
   'The interactive editor must enforce assignment constraints, support Grade 9 manual exceptions, storage, paid duties and interval-aware special-committee availability');
 assert.ok(['.edm-ie-kpis','.edm-ie-board','.edm-ie-day','.edm-ie-columns','.edm-ie-column','.edm-ie-committee','.edm-ie-seat','.edm-ie-person','.edm-ie-meta','.edm-ie-storage','.edm-ie-storage-list'].every(selector => interactiveEditor.includes("id+' " + selector)),
   'Every interactive board, KPI and storage component must have a matching scoped layout selector');
-const interactiveFontSizes = [...interactiveEditor.matchAll(/font-size:\\s*(\\d+(?:\\.\\d+)?)px/g)]
+const interactiveFontSizes = [...interactiveEditor.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)]
   .map(match => Number(match[1])).filter(size => size < 9);
 assert.deepEqual(interactiveFontSizes, [],
   'Interactive committee names, workload details, dates and controls must remain at least 9px for readability');
