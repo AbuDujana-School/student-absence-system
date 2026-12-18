@@ -57,7 +57,7 @@ const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-ov
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
 const managementViewScriptHref = './exam-command-management-view.js?v=20261218-workspace-guards-1';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-const cloudScriptHref = './exam-command-cloud.js?v=20261218-dual-workspace-2';
+const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-3';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-workspace-distribution-3';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
