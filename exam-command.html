@@ -5416,6 +5416,8 @@
         });
         markDistributionDirty(`إضافة ${items.length} معلماً`);
         renderAll();
+        window.ExamSpecialCommittee?.render?.();
+        window.ExamInteractiveAssignmentEditor?.render?.();
         showToast(`تمت إضافة ${items.length} معلماً بنجاح`, 'success');
       }
       state.pendingPreview = null;
