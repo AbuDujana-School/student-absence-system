@@ -14117,15 +14117,26 @@ test("distribution workspace keeps the official snapshot unchanged through save,
       inv1ExternalName: "مراقب اللجنة الخاصة"
     }]
   };
+  const payload = buildDutySwapFixture();
+  payload.specialCommittee = specialCommittee;
+  payload.distributionDirty = false;
+  payload.distributionVersion = 3;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
   const calls = await openExam(page, {
     role: "admin",
-    payload: { ...EMPTY_EXAM_PAYLOAD, specialCommittee },
+    payload,
     workspaceMode: false
   });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
-  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#exam-cloud-status")).toContainText("متصل", { timeout: 15000 });
@@ -14221,6 +14232,7 @@ test("distribution workspace keeps the official snapshot unchanged through save,
 
 
 test("official edit action resumes its saved edit draft without opening the new-distribution draft", async ({ page }) => {
+  test.setTimeout(90000);
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
     "grade9|2026/12/20": 1,
@@ -14235,7 +14247,6 @@ test("official edit action resumes its saved edit draft without opening the new-
   ];
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  test.setTimeout(90000);
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await page.locator("#exam-workspace-edit").click();
@@ -14269,8 +14280,9 @@ test("official edit action resumes its saved edit draft without opening the new-
   await page.locator("#exam-workspace-pause").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === null);
   await expect(page.locator("#exam-workspace-edit")).toBeVisible();
-  await expect(page.locator("#exam-workspace-edit")).toHaveText("تعديل التشكيلة الرسمية");
+  await expect(page.locator("#exam-workspace-edit")).toHaveText("تعديل التشكيلة الحالية");
   await expect(page.locator("#exam-workspace-resume")).toBeHidden();
+  await expect(page.locator("#exam-workspace-resume-edit")).toHaveCount(0);
 
   await page.locator("#exam-workspace-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit");
