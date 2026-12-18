@@ -713,8 +713,8 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator('[data-official-print-kind="timetable"]').locator("xpath=../..")).toContainText("جداول الاختبارات لجميع اللجان");
   await expect(page.locator('[data-official-print-kind="matrix"]').locator("xpath=../..")).toContainText("كشف توزيع المراقبين والاحتياط");
   await expect(page.locator('[data-official-print-kind="signature"]')).toHaveText("طباعة");
-  await expect(page.locator('[data-official-print-kind="signature"]').locator("xpath=../..")).toContainText("كشف التوقيع على المراقبة");
-  await expect(page.locator("#official-print-center-controls")).toContainText("كشف التوقيع على المراقبة");
+  await expect(page.locator('[data-official-print-kind="signature"]').locator("xpath=../..")).toContainText("كشف المراقبة اليومي");
+  await expect(page.locator("#official-print-center-controls")).toContainText("كشف المراقبة اليومي");
   await expect(page.locator("#official-whatsapp-title")).toHaveText("واتساب المراقبين غدًا");
   await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(9);
   await expect(page.locator("#official-whatsapp-days")).toContainText("الاثنين — 21/12/2026");
@@ -801,8 +801,17 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         { ...teacher("official-print-12-second", "معلم ثاني عشر مساعد", "وافد"), grade12Only: true }
       ]
     },
+    gradingReleaseDecisions: {
+      [JSON.stringify(["grade9", "official-g9-paper", "اللغة العربية", "arabic"])]: { status:"release", date:"2026/12/23" },
+      [JSON.stringify(["grade11", "official-g11-math", "الرياضيات المتقدمة", "math"])]: { status:"none" },
+      [JSON.stringify(["grade11", "official-g11-math", "الرياضيات الأساسية", "math"])]: { status:"none" }
+    },
     floorMonitorAssignments: [
-      { date: "2026/12/20", periodId: "1", teacherId: "official-print-6" }
+      { date: "2026/12/20", periodId: "1", teacherId: "official-print-6" },
+      { date: "2026/12/20", periodId: "1", subjectKey:"اللغة العربية",
+        teacherId:"manual-floor:typed-external-test", displayName:"مجيد العقمي", manualOnly:true },
+      { date: "2026/12/20", periodId: "1", subjectKey:"الرياضيات المتقدمة",
+        teacherId:"manual-floor:typed-external-test-math", displayName:"مجيد العقمي", manualOnly:true }
     ],
     monitorCountByStageDate: {
       "grade9|2026/12/20": 1,
@@ -825,6 +834,38 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   };
   const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin", workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  // Correction-release decisions are seeded in the fixture before boot so they belong
+  // to the immutable official snapshot, not the editable draft workspace.
+  // Manual floor-monitor edits are gated by the same explicit workspace as other
+  // official distribution changes; the test must enter edit mode before editing.
+  await page.locator("#exam-workspace-edit").click();
+  await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
+  await page.locator("#btn-floor-monitor-manager").click();
+  await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
+  await expect(page.locator('[data-fm-person-choice] option[value="__other__"]').first())
+    .toHaveText("آخر — اسم من خارج دليل المعلمين");
+  await expect(page.locator("#floor-monitor-manager-content")).toContainText("اختر معلماً من الدليل");
+  const floorDay = page.locator("[data-fm-day-card]").first();
+  const externalChoice = floorDay.locator("[data-fm-person-choice]").first();
+  await externalChoice.selectOption("__other__");
+  const externalInput = floorDay.locator("[data-fm-other-name]").first();
+  await expect(externalInput).toBeVisible();
+  await externalInput.fill("مراقب خارجي للاختبار");
+  await floorDay.locator("[data-fm-add-person]").first().click();
+  await expect(floorDay.locator("[data-fm-person-row]").filter({ hasText:"مراقب خارجي للاختبار" })).toHaveCount(1);
+  await floorDay.locator("[data-fm-save-day]").click();
+  await expect.poll(() => page.evaluate(() => state.floorMonitorAssignments.some(item =>
+    item.displayName === "مراقب خارجي للاختبار" && item.manualOnly === true
+  )), { timeout:15000 }).toBe(true);
+  const externalRosterCheck = await page.evaluate(() => ({
+    stored: state.floorMonitorAssignments.some(item =>
+      item.displayName === "مراقب خارجي للاختبار" && item.manualOnly === true
+    ),
+    inTeacherDirectory: [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+      .some(person => person.name === "مراقب خارجي للاختبار")
+  }));
+  expect(externalRosterCheck).toEqual({ stored:true, inTeacherDirectory:false });
+  await page.locator("#btn-floor-monitor-close").click();
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   // The selector lists all official exam days; sharing stays disabled without saved assignments.
@@ -836,8 +877,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const matrixModel = ExamOfficialPrintCenter.matrixModel();
     const matrix = ExamOfficialPrintCenter.matrixHtml();
     const grade12Signature = ExamOfficialPrintCenter.signatureModel("2026/12/20", "grade12");
-    const signature = ExamOfficialPrintCenter.signatureHtml("2026/12/20");
+    const signature = window.ExamDistributionWorkspace?.activeMode
+      ? window.ExamDistributionWorkspace.withOfficialRead(() => ExamOfficialPrintCenter.signatureHtml("2026/12/20"))
+      : ExamOfficialPrintCenter.signatureHtml("2026/12/20");
     const grade12SignatureHtml = ExamOfficialPrintCenter.signatureHtml("2026/12/27");
+    const grade12NoExamSignatureHtml = ExamOfficialPrintCenter.signatureHtml("2026/12/28");
     const hoursCore = ExamOfficialPrintCenter.hoursModel("core");
     const hoursGrade12 = ExamOfficialPrintCenter.hoursModel("grade12");
     const hoursCombined = ExamOfficialPrintCenter.hoursModel("combined");
@@ -855,6 +899,19 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappSpecialCommitteeMessage = ExamOfficialPrintCenter.whatsappDailyMessage(specialSeed.date);
     }
     state.specialCommittee = originalSpecialCommittee;
+    let specialSignatureHtml = "";
+    if (specialSeed) {
+      state.specialCommittee = {
+        enabled:true, monitorCount:2, stageIds:["grade9"],
+        assignments:[{
+          uid:specialSeed.uid,
+          inv1ExternalName:"مراقب اللجنة الخاصة الأول",
+          inv2ExternalName:"مراقب اللجنة الخاصة الثاني"
+        }]
+      };
+      specialSignatureHtml = ExamOfficialPrintCenter.signatureHtml(specialSeed.date);
+      state.specialCommittee = originalSpecialCommittee;
+    }
     // Regression: when period IDs are blank, the official start time alone
     // must still classify 08:00 as period 1 and 10:30 as period 2.
     const savedExamPeriodFields = state.examSchedule.map(item => ({
@@ -1002,14 +1059,40 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       timetableOmitsGrade12: !timetable.includes("اللغة الإنجليزية"),
       timetableHasTimes: timetable.includes("08:00") && timetable.includes("09:30"),
       signatureHasMonitors: signature.includes("معلم اختبار أول") && signature.includes("معلم اختبار رابع"),
+      signatureHasNewExternalFloorMonitor: signature.includes("مراقب خارجي للاختبار"),
       signatureHasNoExamTimes: !signature.includes("08:00") && !signature.includes("09:30") && !signature.includes("10:00"),
-      signatureColumnsOrdered: signature.indexOf("<th>الصف</th>") < signature.indexOf("<th>المادة</th>") && signature.indexOf("<th>المادة</th>") < signature.indexOf("<th>اللجنة</th>") && signature.indexOf("<th>اللجنة</th>") < signature.indexOf("<th>المراقبان</th>") && signature.indexOf("<th>المراقبان</th>") < signature.indexOf("<th>التوقيع</th>"),
+      signatureColumnsOrdered: signature.indexOf("<th>رقم اللجنة</th>") < signature.indexOf("<th>الصف</th>") &&
+        signature.indexOf("<th>الصف</th>") < signature.indexOf("<th>المادة</th>") &&
+        signature.indexOf("<th>المادة</th>") < signature.indexOf("<th>أسماء المراقبين</th>") &&
+        signature.indexOf("<th>أسماء المراقبين</th>") < signature.indexOf("<th>التوقيع</th>"),
+      signatureGradeVisualOrder: signature.includes('<span class="sig-grade-number" dir="ltr">9</span><span class="sig-grade-separator">/</span><span class="sig-class-number" dir="ltr">1</span>'),
+      specialCommitteeMergedColumns: specialSignatureHtml.includes('<td class="sig-special-label" colspan="3">اللجنة الخاصة</td>') &&
+        specialSignatureHtml.includes("مراقب اللجنة الخاصة الأول") && specialSignatureHtml.includes("مراقب اللجنة الخاصة الثاني"),
       signatureHasGrade12Separate: grade12SignatureHtml.includes("لجنة رقم 31") && grade12SignatureHtml.includes("معلم ثاني عشر حصري") && !grade12SignatureHtml.includes("معلم اختبار أول"),
+      grade12HasNoSheetWithoutExam: grade12NoExamSignatureHtml === "",
       signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري للبنين") && signature.includes("(9-12)"),
-      signatureIsSingleDailySheet: !signature.includes("sig-period-heading") && signature.includes("لجنة رقم 1") && signature.includes("لجنة رقم 15"),
-      signatureFloorDutySeparated: signature.includes("مراقبو الدور") && signature.includes("معلم مراقب دور فعلي") && !signature.includes("فترة التكليف"),
-      singlePeriodOmitsPeriodHeading: !grade12SignatureHtml.includes("sig-period-heading") && !grade12SignatureHtml.includes("الفترة الأولى"),
-      signatureHasApproval: signature.includes("مسؤول الكنترول") && signature.includes("رئيس لجنة الكنترول") && signature.includes("مدير المدرسة"),
+      signatureIsSingleDailySheet: (signature.match(/<section class="os-page">/g) || []).length === 2 &&
+        signature.includes("الفترة الأولى") && signature.includes("الفترة الثانية") &&
+        signature.includes("لجنة رقم 1") && signature.includes("لجنة رقم 15"),
+      signatureFloorDutySeparated: signature.includes("مراقبو الدور") &&
+        signature.includes("معلم مراقب دور فعلي") && signature.includes("مجيد العقمي") &&
+        !signature.includes("فترة التكليف"),
+      signatureFloorTableHasThreeColumnsAndSequence: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        const table = doc.querySelector(".floor-duty-table");
+        const headers = [...(table?.querySelectorAll("thead th") || [])].map(cell => cell.textContent.trim());
+        const rows = [...(table?.querySelectorAll("tbody tr") || [])];
+        return headers.join("|") === "م|اسم مراقب الدور|التوقيع" &&
+          rows.length === 2 && rows[0].cells[0].textContent.trim() === "1" &&
+          rows[1].cells[0].textContent.trim() === "2";
+      })(),
+      signatureDocumentTitle: printDocuments.signature.includes("<title>كشف المراقبة اليومي</title>"),
+      signaturePageMargins: printDocuments.signature.includes("margin:7.5mm 10mm 8mm 10mm"),
+      singlePeriodOmitsPeriodHeading: (grade12SignatureHtml.match(/<section class="os-page">/g) || []).length === 1 &&
+        grade12SignatureHtml.includes("sig-period-heading") && grade12SignatureHtml.includes("الفترة الأولى"),
+      signatureHasApproval: signature.includes("رئيس لجنة الكنترول") &&
+        signature.includes("مدير المدرسة / رئيس المركز") && !signature.includes("مسؤول الكنترول"),
       signatureOmitsEmptyReserveSection: !signature.includes("reserve-signature-section") && !grade12SignatureHtml.includes("reserve-signature-section"),
       signatureHasReserveSection: signatureWithReserve.includes("معلمو الاحتياط") && signatureWithReserve.includes("معلم ثاني عشر حصري") && signatureWithReserveModel.reserveNames.includes("معلم ثاني عشر حصري"),
       signatureExcludesAlreadyAssignedReserve: (() => {
@@ -1048,6 +1131,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursGrade12RosterCount: hoursGrade12.roster.length,
       hoursRosterCount: hoursCore.roster.length,
       hoursRosterIncludesGrade12Teacher: hoursCore.roster.some(teacher => teacher.id === "official-print-12-only"),
+      hoursRosterExcludesExternalFloorMonitor: !hoursCore.roster.some(teacher =>
+        teacher.name === "مجيد العقمي" || String(teacher.id || "").startsWith("manual-floor:")
+      ),
       hoursShowsActualDuration: hours.includes("ساعة ونصف") && hours.includes("ساعتان"),
       hoursShowsSecondPeriodMarker: hours.includes("oh-period-mark") && hours.includes("ف <span dir=\"ltr\">2</span>"),
       hoursShowsNumericGrade11Section: hours.includes("11/1"),
@@ -1151,6 +1237,22 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       const pdfPageCount = [...pdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
       expect(pdfPageCount, "the complete exam summary must print on exactly one A4 page").toBe(1);
     }
+    if (kind === "signature") {
+      // Each official daily period/scope page must map to exactly one A4 page:
+      // no accidental blank pages or overflow caused by floor-monitor rows.
+      const pdfBytes = fs.readFileSync(pdfPath);
+      const pdfPageCount = [...pdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
+      const intendedSignaturePages = (html.match(/<section class="os-page"/g) || []).length;
+      expect(intendedSignaturePages).toBeGreaterThan(0);
+      expect(pdfPageCount, "the daily signature report must not add blank or spill pages").toBe(intendedSignaturePages);
+      await renderPage.emulateMedia({ media: "print" });
+      await renderPage.screenshot({
+        path: path.join(printOutput, "official-print-signature-print-media.png"),
+        fullPage: true,
+        animations: "disabled"
+      });
+      expect(fs.statSync(path.join(printOutput, "official-print-signature-print-media.png")).size).toBeGreaterThan(1000);
+    }
     await renderPage.emulateMedia({ media: "screen" });
     await renderPage.evaluate(() => document.fonts.ready);
     await renderPage.screenshot({ path: imagePath, fullPage: true, animations: "disabled" });
@@ -1186,12 +1288,20 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.timetableOmitsGrade12).toBe(true);
   expect(result.timetableHasTimes).toBe(true);
   expect(result.signatureHasMonitors).toBe(true);
+  // The external name added in the active draft must not leak into official print output.
+  expect(result.signatureHasNewExternalFloorMonitor).toBe(false);
   expect(result.signatureHasNoExamTimes).toBe(true);
   expect(result.signatureColumnsOrdered).toBe(true);
+  expect(result.signatureGradeVisualOrder).toBe(true);
+  expect(result.specialCommitteeMergedColumns).toBe(true);
   expect(result.signatureHasGrade12Separate).toBe(true);
+  expect(result.grade12HasNoSheetWithoutExam).toBe(true);
   expect(result.signatureHasSchool).toBe(true);
   expect(result.signatureIsSingleDailySheet).toBe(true);
   expect(result.signatureFloorDutySeparated).toBe(true);
+  expect(result.signatureFloorTableHasThreeColumnsAndSequence).toBe(true);
+  expect(result.signatureDocumentTitle).toBe(true);
+  expect(result.signaturePageMargins).toBe(true);
   expect(result.singlePeriodOmitsPeriodHeading).toBe(true);
   expect(result.signatureHasApproval).toBe(true);
   expect(result.signatureOmitsEmptyReserveSection).toBe(true);
@@ -1232,6 +1342,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursRosterCount).toBe(8);
   expect(result.hoursGrade12RosterCount).toBe(2);
   expect(result.hoursRosterIncludesGrade12Teacher).toBe(true);
+  expect(result.hoursRosterExcludesExternalFloorMonitor).toBe(true);
   expect(result.hoursFloorOnlyTeacherDays).toBe(1);
   expect(result.hoursFloorOnlyTeacherMinutes).toBe(0);
   expect(result.hoursShowsActualDuration).toBe(true);
@@ -3789,10 +3900,23 @@ test("all populated official reports preview on a mobile viewport with the full 
     await expect(action).toBeVisible();
     await action.click();
     const dialog = page.locator("#official-print-preview-dialog");
-    await expect(dialog).toBeVisible({ timeout: 15000 });
+    try {
+      await expect(dialog).toBeVisible({ timeout: 15000 });
+    } catch (error) {
+      const diagnostic = await page.evaluate(() => ({
+        lastAction: window.__examPrintCenterLastAction || null,
+        visibleNotices: [...document.querySelectorAll('[role="alert"], [role="status"], [aria-live="assertive"]')]
+          .map(node => (node.innerText || "").trim()).filter(Boolean).slice(-8),
+        dateMode: document.querySelector("#official-print-date-mode")?.value || null,
+        dateStatus: document.querySelector("#official-print-date-status")?.innerText || null
+      }));
+      throw new Error(`Mobile preview failed to open for ${kind}: ${JSON.stringify(diagnostic)}; ${error.message}`);
+    }
     await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
     const frame = page.frameLocator('iframe[title="معاينة المستند الرسمي قبل الطباعة"]');
-    await expect(frame.locator("#official-exam-print-root").first()).toBeVisible({ timeout: 15000 });
+    const reportRoot = frame.locator("#official-exam-print-root").first();
+    await expect(reportRoot).toBeVisible({ timeout: 15000 });
+    await reportRoot.screenshot({ path: path.join(REPO_ROOT, "test-results", "exam-control-visual-check", `mobile-report-${kind}.png`) });
     await page.locator("[data-preview-close]").click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator("#modal-print-center")).toBeVisible();
@@ -10199,8 +10323,8 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toMatch(/const CACHE_NAME = 'abudujana-app-v[0-9]+'/);
   expect(serviceWorker).not.toMatch(/const CACHE_NAME = 'abudujana-app-v107'/);
   expect(serviceWorker).toContain("'./exam-command.html'");
-  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v288'");
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v162'");
+  expect(serviceWorker).toContain("const CACHE_NAME = 'abudujana-app-v289'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v163'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -12281,7 +12405,13 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     distributionVersion: state.distributionVersion,
     teacherCount: (state.teachers.omani || []).length + (state.teachers.expat || []).length
   }));
-  await englishCard.locator("[data-fm-names]").fill("مراقب دور خارجي من خارج الدليل");
+  const externalChoice = englishCard.locator("[data-fm-person-choice]");
+  await externalChoice.selectOption("__other__");
+  const externalName = englishCard.locator("[data-fm-other-name]");
+  await expect(externalName).toBeVisible();
+  await externalName.fill("مراقب دور خارجي من خارج الدليل");
+  await englishCard.locator("[data-fm-add-person]").click();
+  await expect(englishCard.locator("[data-fm-person-row]")).toContainText("مراقب دور خارجي من خارج الدليل");
   await page.locator("#floor-monitor-manager-content .fm-day-card [data-fm-save-day]").click();
   await expect.poll(() => calls.some(call => call.action === "save_state" &&
     call.payload?.floorMonitorAssignments?.some(item =>
@@ -12338,7 +12468,12 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(1);
   const subjectCard = page.locator("#floor-monitor-manager-content .fm-subject-card").first();
-  await subjectCard.locator("[data-fm-names]").fill("مراقب دور لم يصل حفظه سحابياً");
+  await subjectCard.locator("[data-fm-person-choice]").selectOption("__other__");
+  const externalName = subjectCard.locator("[data-fm-other-name]");
+  await expect(externalName).toBeVisible();
+  await externalName.fill("مراقب دور لم يصل حفظه سحابياً");
+  await subjectCard.locator("[data-fm-add-person]").click();
+  await expect(subjectCard.locator("[data-fm-person-row]")).toContainText("مراقب دور لم يصل حفظه سحابياً");
   await page.locator("#floor-monitor-manager-content .fm-day-card [data-fm-save-day]").click();
 
   await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 15000 });
