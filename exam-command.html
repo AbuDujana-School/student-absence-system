@@ -2146,8 +2146,14 @@
       const autoDistributionAllowed = mode === 'new' &&
         examCloudAccess?.canManage === true && examCloudAccess?.isGeneralAdmin === true &&
         !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict && !examDistributionWorkspace.opening;
-      const primaryDistributionAllowed = (autoDistributionAllowed || canStartNewFromOfficial) &&
-        !examDistributionWorkspace.opening;
+      // In edit mode this header action opens the interactive board only.
+      // Automatic allocation remains unavailable because autoDistributionAllowed
+      // is intentionally limited to a fresh "new" workspace.
+      const canOpenCurrentDistributionEditor = mode === 'edit' &&
+        examCloudAccess?.canManage === true && examCloudAccess?.isGeneralAdmin === true &&
+        !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict && !examDistributionWorkspace.opening;
+      const primaryDistributionAllowed = (autoDistributionAllowed || canStartNewFromOfficial ||
+        canOpenCurrentDistributionEditor) && !examDistributionWorkspace.opening;
       ['btn-run-algo', 'btn-run-algo-empty'].forEach(id => {
         const button = document.getElementById(id);
         if (!button) return;
@@ -2156,9 +2162,11 @@
         button.title = primaryDistributionAllowed
           ? (mode === 'new'
             ? 'احتساب مقترح التوزيع داخل المسودة الحالية؛ لن يتغير التوزيع الرسمي قبل الاعتماد.'
-            : 'بدء مسودة «توزيع جديد» مستقلة ثم احتساب المقترح؛ النسخة الرسمية محفوظة.')
+            : mode === 'edit'
+              ? 'فتح محرر التوزيع التفاعلي لتعديل المقاعد الحالية؛ لا يشغّل التوزيع الآلي.'
+              : 'بدء مسودة «توزيع جديد» مستقلة ثم احتساب المقترح؛ النسخة الرسمية محفوظة.')
           : mode === 'edit'
-            ? 'وضع التعديل مخصص للمقاعد الحالية. لإعادة التوزيع الشامل أغلق مسودة التعديل ثم ابدأ «توزيع جديد».'
+            ? 'يتطلب فتح محرر التعديل صلاحية مدير النظام العام واكتمال المزامنة.'
             : workspace
               ? 'توجد مسودة محفوظة؛ استأنفها من شريط مساحة العمل قبل متابعة التوزيع.'
               : 'إعادة التوزيع متاحة لمدير النظام العام بعد اكتمال المزامنة.';
