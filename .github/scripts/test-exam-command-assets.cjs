@@ -55,7 +55,7 @@ const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-overrides-1';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
-const managementViewScriptHref = './exam-command-management-view.js?v=20261218-workspace-guards-3';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261218-workspace-guards-4';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-4';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
