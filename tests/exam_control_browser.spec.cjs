@@ -12953,33 +12953,35 @@ test("core allocator counts special workload and allows only non-overlapping sam
   });
   payload.monitorCountByStageDate = { "grade9|2026/12/20": 1 };
   payload.monitorNationalityByStageDate = {};
-  payload.specialCommittee = {
-    enabled: true,
-    monitorCount: 1,
-    stageIds: ["grade9"],
-    assignments: [{
-      date: "2026/12/20",
-      day: "الأحد",
-      start: "11:00",
-      end: "12:00",
-      startMin: 660,
-      endMin: 720,
-      actualMinutes: 60,
-      hours: 1,
-      stageIds: ["grade9"],
-      inv1Id: teacherId,
-      inv2Id: "",
-      inv1Manual: true,
-      inv2Manual: false
-    }]
-  };
-
   await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const result = await page.evaluate((teacherId) => {
     const teacher = [...state.teachers.omani, ...state.teachers.expat]
       .find(item => item.id === teacherId);
+    state.specialCommittee = {
+      enabled: true,
+      monitorCount: 1,
+      stageIds: ["grade9"],
+      assignments: [{
+        uid: "special-allocation-evening",
+        date: "2026/12/20",
+        day: "الأحد",
+        start: "11:00",
+        end: "12:00",
+        startMin: 660,
+        endMin: 720,
+        actualMinutes: 60,
+        hours: 1,
+        segments: [{ start: "11:00", end: "12:00", startMin: 660, endMin: 720 }],
+        stageIds: ["grade9"],
+        inv1Id: teacherId,
+        inv2Id: "",
+        inv1Manual: true,
+        inv2Manual: false
+      }]
+    };
+    recomputeDerivedState();
     const minuteClock = value =>
       String(Math.floor(value / 60)).padStart(2, "0") + ":" +
       String(value % 60).padStart(2, "0");
