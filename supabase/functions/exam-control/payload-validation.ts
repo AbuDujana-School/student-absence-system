@@ -369,8 +369,12 @@ export function isDelegatedExamWorkspaceSaveAllowed(
 
   if (savedWorkspace) {
     // Repeated saves/resumes must continue the same draft identity and origin.
-    if (savedWorkspace.baseDistributionVersion !== Number(currentOfficial.distributionVersion || 0) ||
+    if (typeof savedWorkspace.baseRevision !== "number" ||
+        !Number.isSafeInteger(savedWorkspace.baseRevision) ||
         savedWorkspace.baseRevision > currentRevision ||
+        typeof savedWorkspace.baseDistributionVersion !== "number" ||
+        !Number.isSafeInteger(savedWorkspace.baseDistributionVersion) ||
+        savedWorkspace.baseDistributionVersion !== Number(currentOfficial.distributionVersion || 0) ||
         requestedWorkspace.mode !== savedWorkspace.mode ||
         requestedWorkspace.createdAt !== savedWorkspace.createdAt ||
         requestedWorkspace.baseRevision !== savedWorkspace.baseRevision ||
