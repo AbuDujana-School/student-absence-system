@@ -613,12 +613,12 @@ assert.ok(uiHelpers.includes('function computeTeacherMonitoringCounts(') &&
   'Teacher directory overview must show the live unique teacher count derived from saved monitoring seats');
 
 const monitoringCountSource = uiHelpers.match(
-  /function computeTeacherMonitoringCounts\\(teachers, assignments, committees, specialRecords\\) \\{[\\s\\S]*?\\n\\}/
+  /function computeTeacherMonitoringCounts\(teachers, assignments, committees, specialRecords\) \{[\s\S]*?\n\}/
 );
 assert.ok(monitoringCountSource, 'Pure actual teacher-monitoring count function must remain available');
 const monitoringCountSandbox = {};
 vm.runInNewContext(
-  monitoringCountSource[0] + '\\nthis.computeTeacherMonitoringCounts = computeTeacherMonitoringCounts;',
+  monitoringCountSource[0] + '\nthis.computeTeacherMonitoringCounts = computeTeacherMonitoringCounts;',
   monitoringCountSandbox
 );
 const monitoringCountResult = JSON.parse(JSON.stringify(
