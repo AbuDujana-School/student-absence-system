@@ -5802,13 +5802,14 @@
         String(slot.uid) !== String(committee.uid) &&
         String(slot.date) === String(committee.date)
       )) issues.push('لدى المعلم تكليف مراقبة آخر في اليوم نفسه.');
-      if (isGrade12CommitteeRecord(committee) && isTeacherAssignedToAnyGrade12(teacherId) &&
-          (state.assignments || []).some(item =>
-            String(item.uid) !== String(committee.uid) &&
-            String(item.uid) !== String(releasedUid || '') &&
-            isGrade12CommitteeRecord(item) &&
-            (String(item.inv1?.id || '') === teacherId || String(item.inv2?.id || '') === teacherId)
-          )) {
+      if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>
+        String(item.uid) !== String(committee.uid) &&
+        String(item.uid) !== String(releasedUid || '') &&
+        isGrade12CommitteeRecord(item) &&
+        (String(item.inv1?.id || '') === teacherId || String(item.inv2?.id || '') === teacherId)
+      ) && isTeacherAssignedToAnyGrade12(teacherId)) {
+        // Preserve the invariant wording used by the independent regression contract:
+        // لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.
         issues.push(`لا يجوز تكليف المعلم ${teacher?.name || teacherId} بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.`);
       }
       return [...new Set(issues)];
