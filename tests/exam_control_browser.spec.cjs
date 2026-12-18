@@ -11144,7 +11144,22 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   await approveInteractiveProposal(page);
   await expect(page.locator("#modal-confirm")).toBeVisible();
   await page.locator("#btn-confirm-ok").click();
-  await expect.poll(()=>page.locator("#edm-save-status").getAttribute("data-tone"),{timeout:30000}).toBe("good");
+  // Approval closes the workspace after the durable cloud commit. Assert the
+  // visible confirmation and the committed application state, not the hidden
+  // manager status element that is no longer part of the active screen.
+  await expect(page.locator("#toast-container")).toContainText(
+    "تم اعتماد التوزيع وحفظه سحابياً بعد موافقة مدير النظام العام.", { timeout: 30000 }
+  );
+  const approvedUiState = await page.evaluate(() => ({
+    proposalCleared: state.pendingDistributionProposal == null,
+    distributionDirty: state.distributionDirty === true,
+    assignedSeats: (state.assignments || []).filter(item => item && item.inv1Id).length,
+    lastDistributedAt: String(state.lastDistributedAt || "")
+  }));
+  expect(approvedUiState.proposalCleared).toBe(true);
+  expect(approvedUiState.distributionDirty).toBe(false);
+  expect(approvedUiState.assignedSeats).toBeGreaterThan(0);
+  expect(approvedUiState.lastDistributedAt).not.toBe("");
   const saved=calls.filter(call=>call.action==="save_state").at(-1);
   expect(saved,"The isolated approval path must issue a mocked save").toBeTruthy();
   const savedAssignments=saved.payload?.assignments||saved.payload?.state?.assignments;
@@ -14220,7 +14235,9 @@ test("interactive editor layout adapts across desktop, tablet and phone and high
   payload.distributionVersion = 8;
   payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
   payload.assignments = [
-    { uid: "duty-day-one_c1", inv1Id: null, inv2Id: null },
+    // Edit mode requires a real saved duty. Keep the first seat occupied so
+    // the selected teacher can be highlighted as a valid replacement target.
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null },
     { uid: "duty-day-two_c1", inv1Id: null, inv2Id: null }
   ];
 
