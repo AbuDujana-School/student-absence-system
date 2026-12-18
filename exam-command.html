@@ -2200,7 +2200,16 @@
           payload: draft
         };
         examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(official);
-        if (!StorageManager.hydrateCore(draft, { skipReleaseOptimization: true })) {
+        // In edit mode, the page is already hydrated from this official
+        // snapshot. Reuse that live state only when its persisted representation
+        // is byte-for-byte equivalent; otherwise hydrate the draft as before.
+        // New mode always hydrates because it deliberately removes Grade 9–11 seats.
+        const canReuseHydratedOfficialState = mode === 'edit' &&
+          Array.isArray(state.assignments) &&
+          typeof canonicalExamJson === 'function' &&
+          canonicalExamJson(StorageManager.serializeCore()) === canonicalExamJson(official);
+        if (!canReuseHydratedOfficialState &&
+            !StorageManager.hydrateCore(draft, { skipReleaseOptimization: true })) {
           examDistributionWorkspace.workspace = null;
           showToast('تعذر تحميل المسودة؛ بقي التوزيع الرسمي كما هو.', 'error');
           return false;
