@@ -10359,6 +10359,13 @@ test("general administrator can open the official exam schedule read-only before
   }));
   expect(after).toEqual(before);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+
+  await page.locator("#exam-workspace-new").click();
+  await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout: 15000 });
+  await expect(page.locator("#schedule-exam-rows [data-field='subject']").first()).toBeEnabled();
+  await expect(page.locator("#btn-schedule-add-exam")).toBeEnabled();
+  await expect(page.locator("#btn-schedule-save")).toBeEnabled();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
 test("teacher directory stays browsable while edit controls remain locked until a workspace is active", async ({ page }) => {
@@ -10377,6 +10384,7 @@ test("teacher directory stays browsable while edit controls remain locked until 
   await expect(page.locator("#btn-select-visible")).toBeEnabled();
   await expect(page.locator("#btn-export-json")).toBeEnabled();
   await expect(page.locator("#btn-save-teacher-directory-changes")).toBeDisabled();
+  await expect(page.locator("#chk-grading-release")).toBeDisabled();
   await expect(page.locator("#btn-import-school-teachers")).toBeDisabled();
   await expect(page.locator("#btn-bulk-omani")).toBeDisabled();
   await expect(page.locator("#tbody-manage-teachers [data-row-name]").first()).toBeDisabled();
@@ -10388,6 +10396,8 @@ test("teacher directory stays browsable while edit controls remain locked until 
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout: 15000 });
   await expect(page.locator("#teacher-workspace-notice")).toBeHidden();
   await expect(page.locator("#tbody-manage-teachers [data-row-name]").first()).toBeEnabled();
+  await expect(page.locator("#btn-save-teacher-directory-changes")).toBeEnabled();
+  await expect(page.locator("#chk-grading-release")).toBeDisabled();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
