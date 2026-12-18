@@ -15193,7 +15193,7 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
-test("interactive edit releases same-day floor-monitor duty into the draft before assigning a committee", async ({ page }) => {
+test("interactive edit preserves same-day floor-monitor duty and blocks committee assignment", async ({ page }) => {
   test.setTimeout(60000);
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
@@ -15215,62 +15215,27 @@ test("interactive edit releases same-day floor-monitor duty into the draft befor
   ];
 
   await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expectExamBootComplete(page, 15000);
   await page.evaluate(() => window.openExamDistributionManager());
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
   await editor.locator("[data-editor-day]").selectOption("2026/12/21");
-  await expect(editor.locator('[data-editor-drag="storage"][data-editor-teacher="duty-swap-teacher-3"]'))
-    .toContainText("متاح بعد إلغاء مراقبة الدور في المسودة");
-  await editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]').click();
-  await expect(editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]')).toHaveAttribute("aria-pressed", "true");
-  await editor.locator('[data-editor-pick-seat="duty-day-two_c1|inv1"]').click();
 
-  const afterMove = await page.evaluate(() => ({
-    assigned: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || "",
-    floor: (state.floorMonitorAssignments || []).some(item =>
-      item.teacherId === "duty-swap-teacher-3" && item.date === "2026/12/21"),
-    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
-    toast: document.querySelector("#toast-container")?.innerText || ""
-  }));
-  expect(afterMove.assigned, "Move feedback: "+afterMove.toast).toBe("duty-swap-teacher-3");
-  expect(afterMove.floor, "Move feedback: "+afterMove.toast).toBe(false);
-  expect(afterMove.held, "Move feedback: "+afterMove.toast).toEqual(["duty-swap-teacher-2"]);
+  const floorTeacher = editor.locator('[data-editor-teacher="duty-swap-teacher-3"]');
+  await expect(floorTeacher).toContainText("مراقب دور");
+  await expect(floorTeacher).not.toHaveAttribute("draggable", "true");
+  await expect(editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]')).toBeDisabled();
 
-  await editor.locator("[data-editor-undo]").click();
-  const afterUndo = await page.evaluate(() => ({
+  const afterAttempt = await page.evaluate(() => ({
     assigned: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || "",
     floor: (state.floorMonitorAssignments || []).some(item =>
       item.teacherId === "duty-swap-teacher-3" && item.date === "2026/12/21"),
     held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
   }));
-  expect(afterUndo).toEqual({
+  expect(afterAttempt).toEqual({
     assigned: "duty-swap-teacher-2",
     floor: true,
     held: []
-  });
-
-  // Reapply the move and explicitly save the draft. The saved workspace must
-  // contain the released floor duty while the official snapshot retains it.
-  await editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]').click();
-  await expect.poll(() => page.evaluate(() => ({
-    assigned: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || "",
-    floor: (state.floorMonitorAssignments || []).some(item =>
-      item.teacherId === "duty-swap-teacher-3" && item.date === "2026/12/21")
-  }))).toEqual({ assigned: "duty-swap-teacher-3", floor: false });
-  await editor.locator("[data-editor-save-draft]").click();
-  await expect.poll(() => page.evaluate(() => {
-    const envelope = StorageManager.serialize();
-    return {
-      draftHasFloorDuty: (envelope.workspace?.payload?.floorMonitorAssignments || [])
-        .some(item => item.teacherId === "duty-swap-teacher-3" && item.date === "2026/12/21"),
-      officialHasFloorDuty: (envelope.officialSnapshot?.floorMonitorAssignments || [])
-        .some(item => item.teacherId === "duty-swap-teacher-3" && item.date === "2026/12/21")
-    };
-  }), { timeout: 15000 }).toEqual({
-    draftHasFloorDuty: false,
-    officialHasFloorDuty: true
   });
 });
 
