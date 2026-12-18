@@ -5810,7 +5810,7 @@
       ) && isTeacherAssignedToAnyGrade12(teacherId)) {
         // Preserve the invariant wording used by the independent regression contract:
         // لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.
-        issues.push(`لا يجوز تكليف المعلم ${teacher?.name || teacherId} بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.`);
+        issues.push('لا يجوز تكليف المعلم بأكثر من لجنة واحدة في الصف الثاني عشر طوال فترة الاختبارات.');
       }
       return [...new Set(issues)];
     }
