@@ -387,7 +387,7 @@
          mode==='edit'?'التعديلات تحفظ في مسودة الكنترول السحابية، وتظهر في التقارير والطباعة بعد الاعتماد.':
          'هذه هي التشكيلة الرسمية التي تقرؤها بقية القوائم والتقارير والطباعة. ابدأ التعديل لفتح مسودة مستقلة.')+
         ' قاعدة السلامة: لا تكليفين للمعلم في التاريخ نفسه، ولا نقل في أيام التصحيح أو مراقبة الدور أو الاستثناءات أو تعارض التخصص.</div>'+
-        '<div class="main"><div class="board-wrap">'+renderBoard(rowsCache,stats,mode)+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>';
+        '<div class="main"><div class="edm-ie-board-wrap">'+renderBoard(rowsCache,stats,mode)+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>';
       panel.classList.toggle('readonly',!editable);
     }finally{renderBusy=false;}
   }
