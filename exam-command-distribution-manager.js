@@ -2150,6 +2150,10 @@
       if (!trigger) return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      if (!trigger.matches('#btn-run-algo, #btn-run-algo-empty')) {
+        openManager();
+        return;
+      }
       handleDistributionTrigger().catch(error => {
         console.error('Unable to start exam distribution from the main action:', error);
         showToast(error?.message || 'تعذر بدء مسودة التوزيع. لم تتغير النسخة الرسمية.', 'error');
@@ -2244,10 +2248,7 @@
     };
   }
   async function saveIndependentFloorMonitorSelection(date, periodId, subjectKey, selectedIds) {
-    if (!requireFloorMonitorEditAccess()) {
-      showToast('إدارة مراقبي الدور متاحة لمدير النظام العام فقط.', 'warning');
-      return false;
-    }
+    if (!requireFloorMonitorEditAccess()) return false;
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : []).map(String).filter(Boolean))];
     const floorContext = getIndependentFloorMonitorContext();
@@ -2350,10 +2351,7 @@
     return 'manual-floor:typed-' + (hash >>> 0).toString(36);
   }
   async function saveManualFloorMonitorDay(date, rawEntries) {
-    if (!requireFloorMonitorEditAccess()) {
-      showToast('إدارة مراقبي الدور متاحة لمدير النظام العام فقط.', 'warning');
-      return false;
-    }
+    if (!requireFloorMonitorEditAccess()) return false;
     const keyDate = dayKey(date);
     const context = getIndependentFloorMonitorContext();
     if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) || !Array.isArray(rawEntries) ||
@@ -2450,10 +2448,7 @@
   }
 
   async function resolveLegacyFloorMonitorSelection(date, periodId, teacherId, subjectKey) {
-    if (!requireFloorMonitorEditAccess()) {
-      showToast('مراجعة السجلات القديمة متاحة لمدير النظام العام فقط.', 'warning');
-      return false;
-    }
+    if (!requireFloorMonitorEditAccess()) return false;
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const context = getIndependentFloorMonitorContext();
     if (!keySubject || !context.exams.some(exam => exam.date === keyDate &&
