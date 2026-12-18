@@ -353,6 +353,8 @@
     if(renderBusy)return;
     const panel=ensureRoot();if(!panel)return;
     mode=currentMode();
+    const proposalNotice=byId('edm-proposal-notice');
+    if(mode==='proposal'&&proposalNotice)proposalNotice.classList.add('hidden');
     const hasRows=['proposal','edit','official'].includes(mode);
     panel.classList.toggle('hidden',!hasRows);
     if(!hasRows){
@@ -489,7 +491,14 @@
   async function startEdit() {
     const api=window.ExamDistributionWorkspace;
     if(!api?.begin){notify('تعذر فتح مساحة تعديل التوزيع المعتمد.','error');return;}
-    const ok=await api.begin('edit');
+    let ok=false;
+    if(api.hasDraft===true) {
+      if(api.draftMode==='edit' && typeof api.resume==='function') ok=await api.resume();
+      else {
+        notify('توجد مسودة توزيع جديد محفوظة. افتحها أو ألغها من مساحة عمل التوزيع قبل تعديل الرسمي.','warning');
+        return;
+      }
+    } else ok=await api.begin('edit');
     if(ok){history=[];selected=null;render();notify('فُتحت التشكيلة الرسمية في محرر التعديل.','success');}
   }
   function approve(){if(mode==='proposal')byId('edm-proposal-approve')?.click();else if(mode==='edit')byId('exam-workspace-approve-edit')?.click();}
@@ -575,7 +584,12 @@
       observer.observe(manager,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});
     }
     document.addEventListener('click',event=>{
-      if(event.target.closest('#btn-dirty-rerun'))setTimeout(render,0);
+      if(event.target.closest('#btn-dirty-rerun') ||
+          event.target.closest('#exam-workspace-new') ||
+          event.target.closest('#exam-workspace-edit') ||
+          event.target.closest('#exam-workspace-resume')) {
+        setTimeout(()=>{history=[];selected=null;render();},250);
+      }
       if(event.target.closest('#exam-workspace-approve-edit')||event.target.closest('#edm-proposal-approve'))
         setTimeout(()=>{history=[];selected=null;render();},600);
     },true);
