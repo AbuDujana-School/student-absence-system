@@ -13759,13 +13759,12 @@ test("interactive edit releases same-day floor-monitor duty into the draft befor
     assigned: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || "",
     floor: (state.floorMonitorAssignments || []).some(item =>
       item.teacherId === "duty-swap-teacher-3" && item.date === "2026/12/21"),
-    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    toast: document.querySelector("#toast-container")?.innerText || ""
   }));
-  expect(afterMove).toEqual({
-    assigned: "duty-swap-teacher-3",
-    floor: false,
-    held: ["duty-swap-teacher-2"]
-  });
+  expect(afterMove.assigned, "Move feedback: "+afterMove.toast).toBe("duty-swap-teacher-3");
+  expect(afterMove.floor, "Move feedback: "+afterMove.toast).toBe(false);
+  expect(afterMove.held, "Move feedback: "+afterMove.toast).toEqual(["duty-swap-teacher-2"]);
 
   await editor.locator("[data-editor-undo]").click();
   const afterUndo = await page.evaluate(() => ({
@@ -13855,7 +13854,13 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
 
   await editor.locator('[data-editor-drag="seat"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]')
     .dragTo(editor.locator('[data-editor-pool="held"]'));
-  await expect(editor.locator('[data-editor-day]')).toHaveValue("2026/12/21");
+  const afterSeatDrag = await page.evaluate(() => ({
+    day: document.querySelector("#edm-interactive-editor [data-editor-day]")?.value || "",
+    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    toast: document.querySelector("#toast-container")?.innerText || ""
+  }));
+  expect(afterSeatDrag.day, "Drag feedback: "+afterSeatDrag.toast).toBe("2026/12/21");
+  expect(afterSeatDrag.held, "Drag feedback: "+afterSeatDrag.toast).toContain("interactive-paid-teacher-2");
   await expect(editor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]')).toBeVisible();
   await editor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]').click();
   await editor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]').click();
