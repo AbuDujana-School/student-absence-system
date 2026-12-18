@@ -2400,26 +2400,48 @@
         showToast('اكتب اسم المادة قبل حفظ اليوم.', 'warning');
         return false;
       }
-      const rawNames = Array.isArray(raw?.names) ? raw.names : [];
-      if (rawNames.length > 30) {
+      const rawPeople = Array.isArray(raw?.names) ? raw.names : [];
+      if (rawPeople.length > 30) {
         showToast('الحد الأقصى 30 اسماً لكل مادة وفترة.', 'warning');
         return false;
       }
-      const names = [];
-      const seenNames = new Set();
-      for (const value of rawNames) {
-        const name = String(value || '').replace(/\s+/g, ' ').trim();
+      const people = [];
+      const seenPeople = new Set();
+      const candidateResult = getIndependentFloorMonitorCandidates(keyDate, periodId, subjectKey);
+      const candidateIds = new Set([...(candidateResult.subject || []), ...(candidateResult.other || [])]
+        .map(item => String(item.id || '')));
+      for (const value of rawPeople) {
+        const entry = value && typeof value === 'object' ? value : { name:value };
+        const teacherId = String(entry.teacherId || '').trim();
+        const name = String(entry.name || '').replace(/\s+/g, ' ').trim();
         if (!name) continue;
         if (name.length > 160) {
           showToast('أحد الأسماء أطول من الحد المسموح (160 حرفاً).', 'warning');
           return false;
         }
-        const normalizedName = name.normalize('NFKC').toLocaleLowerCase('ar');
-        if (seenNames.has(normalizedName)) continue;
-        seenNames.add(normalizedName);
-        names.push(name);
+        let personKey;
+        let normalizedPerson;
+        if (teacherId) {
+          const teacher = context.teachers.find(item => String(item.id) === teacherId);
+          if (!teacher || !candidateIds.has(teacherId)) {
+            showToast('المعلم المختار لم يعد مؤهلاً أو متاحاً لمراقبة الدور في هذا اليوم؛ راجع التعارضات.', 'warning');
+            return false;
+          }
+          if (String(teacher.name || '').trim() !== name) {
+            showToast('تغير اسم المعلم المختار؛ حدّث القائمة ثم أعد الحفظ.', 'warning');
+            return false;
+          }
+          personKey = 'teacher:' + teacherId;
+          normalizedPerson = { teacherId:teacherId, name:String(teacher.name || '').trim() };
+        } else {
+          personKey = 'external:' + name.normalize('NFKC').toLocaleLowerCase('ar');
+          normalizedPerson = { teacherId:'', name:name };
+        }
+        if (seenPeople.has(personKey)) continue;
+        seenPeople.add(personKey);
+        people.push(normalizedPerson);
       }
-      normalizedEntries.push({ periodId, subjectKey, subjectLabel, names });
+      normalizedEntries.push({ periodId, subjectKey, subjectLabel, names:people });
     }
     const snapshot = captureDutyEditSnapshot();
     const groupKeys = new Set(normalizedEntries.map(entry =>
@@ -2430,15 +2452,19 @@
       dayKey(item.date) + '|' + String(item.periodId || '') + '|' + floorSubjectKey(item.subjectKey || '')
     ));
     const nextAssignments = [];
-    normalizedEntries.forEach(entry => entry.names.forEach(name => {
-      nextAssignments.push({
-        date:keyDate,
-        periodId:entry.periodId,
-        subjectKey:entry.subjectKey,
-        teacherId:typedFloorMonitorId(keyDate, entry.periodId, entry.subjectKey, name),
-        displayName:name,
-        manualOnly:true
-      });
+    normalizedEntries.forEach(entry => entry.names.forEach(person => {
+      if (person.teacherId) {
+        nextAssignments.push({
+          date:keyDate, periodId:entry.periodId, subjectKey:entry.subjectKey,
+          teacherId:person.teacherId
+        });
+      } else {
+        nextAssignments.push({
+          date:keyDate, periodId:entry.periodId, subjectKey:entry.subjectKey,
+          teacherId:typedFloorMonitorId(keyDate, entry.periodId, entry.subjectKey, person.name),
+          displayName:person.name, manualOnly:true
+        });
+      }
     }));
     const labels = { ...(state.floorMonitorSubjectLabels || {}) };
     normalizedEntries.forEach(entry => {
