@@ -111,7 +111,7 @@ async function navigate(path) {
   const reportsUrl = scope + './exam-command-reports.js?v=20261216-committee-overrides-1';
   const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261217-special-committee-2';
   const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261217-special-committee-7';
-  const allocationUrl = scope + './exam-command-allocation.js?v=20261218-strict-replacement-guards-1';
+  const allocationUrl = scope + './exam-command-allocation.js?v=20261218-sohar-diagnostics-2';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
   const dashboardUrl = scope + './exam-command-dashboard.js?v=20261216-committee-overrides-1';
