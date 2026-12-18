@@ -136,14 +136,14 @@
     const dates=activeRenderContext?.rows===rows
       ? activeRenderContext.dateEntries
       : [...new Set(rows.map(row=>dateKey(row.date)).filter(Boolean))].map(date=>[date,rows.find(row=>dateKey(row.date)===date)]);
-    const result=dates.filter(([,sample])=>sample&&floorDuty(teacher,sample)).map(([date])=>dayNo(date));
+    const result=dates.filter(([,sample])=>sample&&floorDuty(teacher,sample)).map(([date])=>date);
     if(activeRenderContext?.rows===rows&&id)activeRenderContext.floorDatesByTeacher.set(id,result);
     return result;
   }
   function specialDuties(teacher) {
     const id=String(teacher?.id||'');
     if(!id)return [];
-    if(activeRenderContext?.specialDutiesByTeacher.has(id))return activeRenderContext.specialDutiesByTeacher.get(id);
+    if(activeRenderContext?.rows&&id)return activeRenderContext.specialDutiesByTeacher.get(id)||[];
     const records=window.ExamSpecialCommittee?.getActiveRecords?.()||[];
     return records.filter(item=>
       String(item.inv1Id||item.inv1?.id||'')===id ||
@@ -176,11 +176,13 @@
       });
     });
     context.dateEntries=[...context.rowsByDate.entries()];
-    context.specialRecords.forEach(item=>['inv1Id','inv2Id'].forEach((field,index)=>{
-      const id=String(item[field]||item[index===0?'inv1':'inv2']?.id||'');if(!id)return;
-      if(!context.specialDutiesByTeacher.has(id))context.specialDutiesByTeacher.set(id,[]);
-      context.specialDutiesByTeacher.get(id).push(item);
-    }));
+    context.specialRecords.forEach(item=>{
+      const ids=new Set(['inv1Id','inv2Id'].map((field,index)=>String(item[field]||item[index===0?'inv1':'inv2']?.id||'').trim()).filter(Boolean));
+      ids.forEach(id=>{
+        if(!context.specialDutiesByTeacher.has(id))context.specialDutiesByTeacher.set(id,[]);
+        context.specialDutiesByTeacher.get(id).push(item);
+      });
+    });
     return context;
   }
   function hasSpecialDutyOverlapOnDate(teacher,date,rows) {
