@@ -327,10 +327,14 @@ function normalizeStandbyPrintStage(value) {
   );
   const identity = [raw, String(stage?.id || '').toLocaleLowerCase('ar'),
     String(stage?.label || '').toLocaleLowerCase('ar')].join(' ');
-  if (/grade[_ -]?12|ثاني\\s*عشر|الثاني\\s*عشر/.test(identity)) return 'grade12';
-  if (/grade[_ -]?11|(?:^|[^0-9])11(?:[^0-9]|$)|حادي\\s*عشر|الحادي\\s*عشر/.test(identity)) return 'grade11';
-  if (/grade[_ -]?10|(?:^|[^0-9])10(?:[^0-9]|$)|عاشر|العاشر/.test(identity)) return 'grade10';
-  if (/grade[_ -]?9|(?:^|[^0-9])9(?:[^0-9]|$)|تاسع|التاسع/.test(identity)) return 'grade9';
+  if (identity.includes('grade12') || identity.includes('grade_12') ||
+      identity.includes('ثاني عشر') || identity.includes('الثاني عشر') || raw === '12') return 'grade12';
+  if (identity.includes('grade11') || identity.includes('grade_11') ||
+      identity.includes('حادي عشر') || identity.includes('الحادي عشر') || raw === '11') return 'grade11';
+  if (identity.includes('grade10') || identity.includes('grade_10') ||
+      identity.includes('عاشر') || identity.includes('العاشر') || raw === '10') return 'grade10';
+  if (identity.includes('grade9') || identity.includes('grade_9') ||
+      identity.includes('تاسع') || identity.includes('التاسع') || raw === '9') return 'grade9';
   return '';
 }
 
