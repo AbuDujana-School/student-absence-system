@@ -566,7 +566,18 @@
       inv2Name: String(record.inv2Name || record.inv2?.name || '').trim(),
       committeeLabel: 'اللجنة الخاصة',
       committeeNum: 'خاصة',
-      grade: 'لجنة خاصة',
+      stageLabel: ({
+        grade9: 'الصف التاسع',
+        grade10: 'الصف العاشر',
+        grade11: 'الصف الحادي عشر',
+        grade12: 'الصف الثاني عشر'
+      })[String(record.stageId || '')] || 'صف غير محدد',
+      grade: (({
+        grade9: 'الصف التاسع',
+        grade10: 'الصف العاشر',
+        grade11: 'الصف الحادي عشر',
+        grade12: 'الصف الثاني عشر'
+      })[String(record.stageId || '')] || 'صف غير محدد') + ' — اللجنة الخاصة',
       specialCommittee: true,
       requiredMonitorCount: config().monitorCount
     }));
