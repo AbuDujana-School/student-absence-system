@@ -12855,7 +12855,9 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   expect(result.distributionVersion).toBe(committeeStateBefore.distributionVersion);
   expect(result.printed.some(item => item.name === "مراقب دور خارجي من خارج الدليل" &&
     item.periodLabel.includes("اللغة الإنجليزية"))).toBe(true);
+  expect(result.matrix).toContain('id="unmatched-alert"');
   expect(result.matrix).toContain("om-reference-warning no-print");
+  expect(result.matrix).toContain("data-open-floor-manager");
   expect(result.matrix).toContain("مراقب دور خارجي من خارج الدليل");
   expect(result.matrix).not.toContain("مراقب دور (يدوي):");
   expect(result.matrix).not.toContain('<td class="om-teacher">مراقب دور خارجي من خارج الدليل</td>');
