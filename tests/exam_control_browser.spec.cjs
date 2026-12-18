@@ -892,6 +892,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       }
     }};
     state.standbyPlan.byPeriod["2026/12/20|2"].teachers.push({ id:"official-print-12-only", name:"معلم ثاني عشر حصري" });
+    state.standbyPlan.byPeriod["2026/12/20|2"].teachers.push({ id:"official-print-5", name:"معلم مراقبة إضافي" });
     const matrixWithReserveModel = ExamOfficialPrintCenter.matrixModel();
     const matrixWithReserve = ExamOfficialPrintCenter.matrixHtml();
     const signatureWithReserveModel = ExamOfficialPrintCenter.signatureModel("2026/12/20", "core", "2");
@@ -991,6 +992,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       singlePeriodOmitsPeriodHeading: !grade12SignatureHtml.includes("sig-period-heading") && !grade12SignatureHtml.includes("الفترة الأولى"),
       signatureHasApproval: signature.includes("مسؤول الكنترول") && signature.includes("رئيس لجنة الكنترول") && signature.includes("مدير المدرسة"),
       signatureHasReserveSection: signatureWithReserve.includes("معلمو الاحتياط") && signatureWithReserve.includes("معلم ثاني عشر حصري") && signatureWithReserveModel.reserveNames.includes("معلم ثاني عشر حصري"),
+      signatureExcludesAlreadyAssignedReserve: !signatureWithReserveModel.reserveNames.includes("معلم مراقبة إضافي") && !signatureWithReserve.includes("معلم مراقبة إضافي"),
       matrixHasSelectedReserve: matrixWithReserve.includes("om-reserve-cell") && matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20")?.reserve === true,
       matrixHasFirstPeriod: matrix.includes('<td class="om-day-cell om-assigned-cell"><span class="om-duty-entry"><small class="om-duty-committee'),
       matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x1") === true,
@@ -1173,6 +1175,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasRedFloorMonitor).toBe(true);
   expect(result.matrixHasSelectedReserve).toBe(true);
   expect(result.signatureHasReserveSection).toBe(true);
+  expect(result.signatureExcludesAlreadyAssignedReserve).toBe(true);
   expect(result.matrixHasVerticalCorrectionStyle).toBe(true);
   expect(result.matrixHasVerticalCommittee).toBe(true);
   expect(result.matrixGradeOrder[0]).toBe("grade9");
