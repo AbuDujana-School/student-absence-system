@@ -13352,7 +13352,7 @@ test("interactive editor allows audited expatriate Grade 9 exception and persist
   // Vacate the one-seat Grade 9 committee, then assign an expatriate from storage.
   await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
   await editor.locator('[data-editor-pick-storage="duty-swap-teacher-2"]').click();
-  await editor.locator('[data-editor-pick-seat="duty-day-one_c1|inv1"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
 
   const draftState = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
