@@ -13985,6 +13985,74 @@ test("teacher directory overview counts unique actually assigned monitors and se
 });
 
 
+test("teacher directory UI mirrors the current algorithm proposal before it is approved", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const previous = {
+      teachers: state.teachers,
+      assignments: state.assignments,
+      pending: state.pendingDistributionProposal,
+      selected: state.selectedTeacherIds
+    };
+    try {
+      const teachers = [
+        { id: "mirror-teacher-1", name: "مرآة 1", nat: "عماني", subject: "اللغة العربية", directoryGroup: "arabic", excludedDates: [], stageIds: ["grade9","grade10","grade11","grade12"] },
+        { id: "mirror-teacher-2", name: "مرآة 2", nat: "وافد", subject: "الرياضيات", directoryGroup: "math", excludedDates: [], stageIds: ["grade9","grade10","grade11","grade12"] },
+        { id: "mirror-teacher-3", name: "مرآة 3", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", excludedDates: [], stageIds: ["grade9","grade10","grade11","grade12"] },
+        { id: "mirror-teacher-4", name: "مرآة 4", nat: "وافد", subject: "الكيمياء", directoryGroup: "science-chemistry", excludedDates: [], stageIds: ["grade9","grade10","grade11","grade12"] }
+      ];
+      state.teachers = {
+        omani: teachers.filter(item => item.nat === "عماني"),
+        expat: teachers.filter(item => item.nat === "وافد")
+      };
+      state.assignments = [
+        { uid: "mirror-g9", inv1: { id: "mirror-teacher-1" }, inv1Id: "mirror-teacher-1" }
+      ];
+      state.pendingDistributionProposal = {
+        createdAt: "2026-12-18T09:15:00.000Z",
+        committees: [
+          { uid: "mirror-g9", stageId: "grade9", requiredMonitorCount: 1, inv1: { id: "mirror-teacher-2" }, inv2: null },
+          { uid: "mirror-g10", stageId: "grade10", requiredMonitorCount: 2, inv1: { id: "mirror-teacher-1" }, inv2: { id: "mirror-teacher-3" } }
+        ],
+        grade12Committees: [
+          { uid: "mirror-g12", stageId: "grade12", requiredMonitorCount: 2, inv1: { id: "mirror-teacher-4" }, inv2: null }
+        ]
+      };
+      state.selectedTeacherIds = new Set();
+      renderTeachers();
+      const panel = document.querySelector("#teacher-monitoring-assignment-overview");
+      return {
+        source: panel?.dataset.sourceMode || "",
+        createdAt: panel?.dataset.createdAt || "",
+        total: panel?.dataset.assignedTotal || "",
+        core: panel?.dataset.assignedCore || "",
+        grade12: panel?.dataset.assignedGrade12 || "",
+        displayedTotal: panel?.querySelector('[data-monitor-count="assigned-total"]')?.textContent?.trim() || "",
+        hasPreviewBadge: panel?.textContent?.includes("معاينة غير معتمدة") || false
+      };
+    } finally {
+      state.teachers = previous.teachers;
+      state.assignments = previous.assignments;
+      state.pendingDistributionProposal = previous.pending;
+      state.selectedTeacherIds = previous.selected;
+      renderTeachers();
+    }
+  });
+
+  expect(result).toEqual({
+    source: "proposal",
+    createdAt: "2026-12-18T09:15:00.000Z",
+    total: "4",
+    core: "3",
+    grade12: "1",
+    displayedTotal: "4",
+    hasPreviewBadge: true
+  });
+});
+
 test("interactive editor refreshes the unassigned pool immediately when the teacher directory changes", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
