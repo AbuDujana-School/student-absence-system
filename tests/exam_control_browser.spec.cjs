@@ -1389,6 +1389,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           teacherRows: body ? body.querySelectorAll("tr").length : 0,
           dateGroups: table ? table.querySelectorAll("thead .day-head").length : 0,
           stageHeaders: table ? table.querySelectorAll("thead .stage-subhead").length : 0,
+          committeeCellColor: (() => {
+            const cell = table && table.querySelector(".om-ref-committee-cell");
+            return cell ? getComputedStyle(cell).backgroundColor : "";
+          })(),
           sheetWidth: sheetRect ? sheetRect.width : 0,
           tableWidth: tableRect ? tableRect.width : 0,
           sheetHeight: sheetRect ? sheetRect.height : 0,
@@ -1403,6 +1407,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       expect(matrixSheetLayout.teacherRows).toBe(expectedMatrixTeacherRows);
       expect(matrixSheetLayout.dateGroups).toBe(result.matrixDateCount);
       expect(matrixSheetLayout.stageHeaders).toBe(result.matrixDateCount * 5);
+      expect(matrixSheetLayout.committeeCellColor).toBe("rgb(254, 243, 199)");
       expect(matrixSheetLayout.sheetWidth).toBeGreaterThan(1000);
       expect(matrixSheetLayout.tableWidth).toBeLessThanOrEqual(matrixSheetLayout.sheetWidth + 1);
       expect(matrixSheetLayout.tableLeft).toBeGreaterThanOrEqual(matrixSheetLayout.sheetLeft - 1);
