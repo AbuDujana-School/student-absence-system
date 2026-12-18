@@ -880,7 +880,8 @@ const ConstraintValidator = {
       const periodId = String(item?.periodId || item?.periodNumber || item?.period || '').trim();
       const periodIsActive = !periodId
         ? activeExamDates.has(date)
-        : activePeriodKeys.has(date + '|' + periodId);
+        : activePeriodKeys.has(date + '|' + periodId) ||
+          (!/^\d+$/.test(periodId) && activeExamDates.has(date));
       if (id && rosterIds.has(id) && date && periodIsActive) {
         floorDutiesByTeacherDate.add(id + '|' + date);
       }
