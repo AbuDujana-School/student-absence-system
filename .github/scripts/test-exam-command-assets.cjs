@@ -63,7 +63,7 @@ const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditi
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-floor-save-4';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261218-deferred-board-render-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-reference-matrix-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-local-fonts-1';
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -941,9 +941,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v298['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v299['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v167['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v168['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -959,8 +959,28 @@ assert.ok(assetsMatch[1].includes(viewerScriptHref),
   'Service Worker must precache the exact versioned viewer script URL');
 assert.ok(assetsMatch[1].includes(reportsScriptHref),
   'Service Worker must precache the exact versioned reports script URL');
+assert.ok(assetsMatch[1].includes("./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1"),
+  'Service Worker must precache the local Noto font noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1');
+assert.ok(assetsMatch[1].includes("./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1"),
+  'Service Worker must precache the local Noto font noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1');
+assert.ok(assetsMatch[1].includes("./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-600-normal.woff2?v=20261218-noto-local-1"),
+  'Service Worker must precache the local Noto font noto-sans-arabic-latin-600-normal.woff2?v=20261218-noto-local-1');
+assert.ok(assetsMatch[1].includes("./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-500-normal.woff2?v=20261218-noto-local-1"),
+  'Service Worker must precache the local Noto font noto-sans-arabic-latin-500-normal.woff2?v=20261218-noto-local-1');
+assert.ok(assetsMatch[1].includes("./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-800-normal.woff2?v=20261218-noto-local-1"),
+  'Service Worker must precache the local Noto font noto-sans-arabic-arabic-800-normal.woff2?v=20261218-noto-local-1');
+assert.ok(assetsMatch[1].includes("./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1"),
+  'Service Worker must precache the local Noto font noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1');
+assert.ok(assetsMatch[1].includes("./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1"),
+  'Service Worker must precache the local Noto font noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1');
+assert.ok(assetsMatch[1].includes("./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1"),
+  'Service Worker must precache the local Noto font noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1');
 assert.ok(officialPrintCenter.includes("inv2Name:requiredMonitors === 1 ? 'غير مطلوب'"),
   'Signature print rows must label the second monitor as not required for one-seat committees');
+assert.doesNotMatch(officialPrintCenter, /fonts\.googleapis\.com|fonts\.gstatic\.com/,
+  'The official print center must not depend on an external font CDN');
+assert.match(officialPrintCenter, /assets\/fonts\/noto-sans-arabic/,
+  'The print CSS must load Noto Sans Arabic from local school assets');
 assert.match(officialPrintCenter, /data-official-grade12-print/ ,
   'The paid Grade 12 monitoring report must remain a separate official print section');
 assert.match(officialPrintCenter, /data-official-grade12-print/,
@@ -1269,7 +1289,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v298['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v299['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
