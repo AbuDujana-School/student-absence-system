@@ -1255,6 +1255,9 @@ assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2
   officialPrintCenter.includes("nameIndex + 1) + '. ' + name") &&
   officialPrintCenter.includes("period.floorNames") &&
   officialPrintCenter.includes("period.records.some") &&
+  officialPrintCenter.includes("special.inv1Name") &&
+  officialPrintCenter.includes("special.inv1ExternalName") &&
+  !officialPrintCenter.includes("lines.push('الاحتياط:") &&
   !officialPrintCenter.includes('official-whatsapp-message') &&
   officialPrintCenter.includes('data-wa-copy') &&
   officialPrintCenter.includes('نسخ الرسالة') &&
