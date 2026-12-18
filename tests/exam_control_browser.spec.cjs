@@ -13318,6 +13318,24 @@ test("interactive editor allows audited expatriate Grade 9 exception and persist
     nationalityOverride: true
   });
   expect(official.distributionVersion).toBe(5);
+
+  // The exceptional nationality approval is part of the persisted official
+  // committee record, not a temporary browser-only selection.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const restored = await page.evaluate(() => {
+    const row = window.ExamInteractiveAssignmentEditor.getRows()
+      .find(item => item.uid === "duty-day-one_c1");
+    return {
+      teacherId: row?.inv1?.id || "",
+      manualOverride: row?.dashboardManualOverride || null
+    };
+  });
+  expect(restored).toEqual({
+    teacherId: "duty-swap-teacher-2",
+    manualOverride: { requiredMonitorCount: 1, nationalityOverride: true }
+  });
 });
 
 
