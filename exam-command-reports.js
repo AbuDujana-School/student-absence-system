@@ -467,7 +467,8 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
           floorRows + '</tbody></table>'
         : '<p class="mt-4 rounded border border-slate-300 bg-slate-50 p-2 text-[10px] font-bold text-slate-700">لا توجد تكليفات مستقلة لمراقبي الدور في فترات الصف الثاني عشر خلال الفترة المحددة.</p>';
 
-      const standbySection = buildGrade12StandbyPrintSection(dateSet);\n      container.innerHTML = buildGradePrintSection('ثاني عشر', 'الصف الثاني عشر', rows, true) + standbySection + '<section class="mt-4">' + floorSection + '</section>';
+      const standbySection = buildGrade12StandbyPrintSection(dateSet);
+      container.innerHTML = buildGradePrintSection('ثاني عشر', 'الصف الثاني عشر', rows, true) + standbySection + '<section class="mt-4">' + floorSection + '</section>';
     }
   } else if (mode === 'general') {
     const sorted = committees.slice().sort((a, b) =>
