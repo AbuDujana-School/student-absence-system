@@ -8161,6 +8161,70 @@ test("teacher stage scope controls invigilation eligibility while legacy teacher
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("same-day nationality validation uses an indexed schedule without changing conflict results", async ({ page }) => {
+  await openExam(page, {
+    role: "admin",
+    payload: EMPTY_EXAM_PAYLOAD,
+    url: APP_URL + "?mode=viewer"
+  });
+  await expect(page.locator("#exam-viewer-root")).toBeVisible({ timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const roster = Array.from({ length: 112 }, (_, index) => ({
+      id: "validation-teacher-" + String(index).padStart(3, "0"),
+      name: "معلم " + index,
+      nat: index < 56 ? "عماني" : "وافد",
+      subject: "الرياضيات",
+      directoryGroup: "math",
+      stageIds: ["grade10"],
+      excludedDates: []
+    }));
+    state.teachers = {
+      omani: roster.filter(teacher => teacher.nat === "عماني"),
+      expat: roster.filter(teacher => teacher.nat === "وافد")
+    };
+    state.examStages = [{
+      id: "grade10", label: "عاشر", sections: 1,
+      committeeNumbers: [1], sortOrder: 10, tone: "grade10"
+    }];
+    state.floorMonitorAssignments = [];
+    state.specialCommittee = { enabled: false, monitorCount: 1, stageIds: [], assignments: [] };
+    state.gradingReleaseDecisions = {};
+    state.lockedCommittees = {};
+
+    const committees = Array.from({ length: 185 }, (_, index) => {
+      const date = new Date(Date.UTC(2030, 0, index + 1)).toISOString().slice(0, 10).replace(/-/g, "/");
+      return {
+        uid: "validation-committee-" + index,
+        stageId: "grade10", grade: "عاشر", committeeNum: index + 1,
+        committeeLabel: "لجنة " + (index + 1),
+        date, day: "اختبار", subject: "اللغة العربية",
+        subjKeys: ["اللغة العربية"], startMin: 480, endMin: 600, hours: 2,
+        dashboardManualOverride: { requiredMonitorCount: 2, nationalityOverride: true },
+        inv1: { id: "validation-teacher-000", name: "معلم 0", nat: "عماني", subject: "الرياضيات" },
+        inv2: { id: "validation-teacher-001", name: "معلم 1", nat: "عماني", subject: "الرياضيات" }
+      };
+    });
+    state.assignments = committees;
+    const started = performance.now();
+    const validation = ConstraintValidator.validateSchedule(committees, {});
+    const elapsedMs = performance.now() - started;
+    return {
+      elapsedMs,
+      ok: validation.ok,
+      violations: validation.violations.length,
+      oppositeNationalityWarnings: validation.warnings.filter(message =>
+        message.includes("رغم وجود مراقب مؤهل من الفئة المقابلة")
+      ).length
+    };
+  });
+
+  expect(result.ok).toBe(true);
+  expect(result.violations).toBe(0);
+  expect(result.oppositeNationalityWarnings).toBe(185);
+  expect(result.elapsedMs).toBeLessThan(5000);
+});
+
 test("correction release is chosen independently for each subject and stage", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture(), url: APP_URL + "?mode=admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
