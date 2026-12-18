@@ -263,9 +263,19 @@ async function getSchoolAppSessionToken() {
   return examControlSessionTokenPromise;
 }
 
-// Shared authorization gate for every state-changing entry point.
-// The Edge Function remains the final authority; this also blocks local mutation
+// Shared authorization gates for administrative navigation and state-changing actions.
+// The Edge Function remains the final authority; these guards also block local mutation
 // through alternate event paths, keyboard dispatch, or direct function calls.
+// Permission gate for opening administrative sections and read-only projections.
+// It deliberately does not require a draft: the official snapshot remains browsable.
+function requireExamManagePermission() {
+  if (examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE) {
+    showToast('حسابك مخصص للاطلاع والطباعة فقط.', 'warning');
+    return false;
+  }
+  return true;
+}
+
 function requireExamManageAccess() {
   if (examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE) {
     showToast('حسابك مخصص للاطلاع والطباعة فقط.', 'warning');
