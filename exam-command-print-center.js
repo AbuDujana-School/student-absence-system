@@ -837,7 +837,7 @@
             var duty = model.duties.get(key+'|'+date);
             if (duty && duty.floorMonitor) assignedDates.add(date);
           });
-          if (assignedDates.size) floorPeople.set(key,{name:person.name,dates:assignedDates});
+          if (assignedDates.size) floorPeople.set(key,{name:person.name,dates:assignedDates,manual:false});
         });
         (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function(item) {
           if (!item || item.manualOnly !== true || !item.displayName) return;
@@ -847,7 +847,7 @@
           })) return;
           var name = String(item.displayName).trim();
           var key = 'manual-floor:'+name.normalize('NFKC').toLocaleLowerCase('ar');
-          if (!floorPeople.has(key)) floorPeople.set(key,{name:name,dates:new Set()});
+          if (!floorPeople.has(key)) floorPeople.set(key,{name:name,dates:new Set(),manual:true});
           floorPeople.get(key).dates.add(date);
         });
         var floorRows = Array.from(floorPeople.values()).map(function(person) {
@@ -855,7 +855,7 @@
             return '<td class="om-day-cell '+(person.dates.has(date) ? 'om-monitor-cell' : 'om-empty-grade')+'">'+
               (person.dates.has(date) ? '<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>' : '')+'</td>';
           }).join('');
-          return '<tr><td class="om-teacher">'+esc(person.name)+'</td>'+cells+'</tr>';
+          return '<tr><td class="om-teacher">'+(person.manual ? 'مراقب دور (يدوي): ' : '')+esc(person.name)+'</td>'+cells+'</tr>';
         }).join('');
         var floorRegister = floorRows
           ? '<table class="om-matrix-table om-supplement-table"><thead><tr><th class="om-teacher-head">اسم مراقب الدور</th>'+
