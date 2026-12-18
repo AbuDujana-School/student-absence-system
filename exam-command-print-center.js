@@ -1106,9 +1106,14 @@
             });
           var pinned=Array.isArray(manual[key])?manual[key].map(function(id){return {id:String(id)};}):[];
           selected.concat(pinned).forEach(function(entry){
+            // Compare the persisted reserve ID before roster resolution. A
+            // missing/renamed directory entry must never let an already
+            // assigned teacher reappear as available reserve.
+            var selectedId=val(entry && entry.id);
+            if(selectedId && assignedInPeriod.has('id:'+selectedId)) return;
             var person=entry && (entry.name || entry.displayName)
-              ? resolvePerson({id:val(entry.id),name:val(entry.name || entry.displayName)},maps)
-              : maps.byId.get(val(entry && entry.id));
+              ? resolvePerson({id:selectedId,name:val(entry.name || entry.displayName)},maps)
+              : maps.byId.get(selectedId);
             var personId=personKey(person);
             if(person && personId && !assignedInPeriod.has(personId)) people.set(personId,person.name);
           });
