@@ -13690,6 +13690,40 @@ test("interactive editor refuses approval when an assigned teacher has an active
 });
 
 
+test("interactive editor refreshes the unassigned pool immediately when the teacher directory changes", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.distributionDirty = false;
+  payload.distributionVersion = 9;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-2", inv2Id: null }
+  ];
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+
+  await page.evaluate(() => {
+    state.teachers.omani.push({
+      id: "directory-live-added-teacher",
+      name: "معلم أضيف للتو",
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists",
+      stageIds: ["grade9"],
+      excludedDates: []
+    });
+    renderTeachers();
+  });
+  await expect(editor.locator('[data-editor-teacher="directory-live-added-teacher"]')).toBeVisible();
+});
+
 test("interactive edit releases same-day floor-monitor duty into the draft before assigning a committee", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
