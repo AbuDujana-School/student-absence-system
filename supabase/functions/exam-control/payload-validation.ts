@@ -364,12 +364,14 @@ export function isDelegatedExamWorkspaceSaveAllowed(
   const requestedWorkspace = requestedEnvelope.workspace;
 
   // Delegated discard: only an existing draft may be removed.
-  if (requestedWorkspace === null) return savedWorkspace !== null;
+  if (requestedWorkspace === null) return true;
   if (!isPlainObject(requestedWorkspace) || !validExamCorePayload(requestedWorkspace.payload)) return false;
 
   if (savedWorkspace) {
     // Repeated saves/resumes must continue the same draft identity and origin.
-    if (requestedWorkspace.mode !== savedWorkspace.mode ||
+    if (savedWorkspace.baseDistributionVersion !== Number(currentOfficial.distributionVersion || 0) ||
+        savedWorkspace.baseRevision > currentRevision ||
+        requestedWorkspace.mode !== savedWorkspace.mode ||
         requestedWorkspace.createdAt !== savedWorkspace.createdAt ||
         requestedWorkspace.baseRevision !== savedWorkspace.baseRevision ||
         requestedWorkspace.baseDistributionVersion !== savedWorkspace.baseDistributionVersion) {

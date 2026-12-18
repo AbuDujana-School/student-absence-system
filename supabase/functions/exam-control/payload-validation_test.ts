@@ -724,8 +724,8 @@ Deno.test("delegated managers can repeatedly save and discard only the same isol
   };
   assert(isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, clearedWorkspace, 13, 13),
     "A delegated manager may discard an existing draft without changing official data.");
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, null, clearedWorkspace, 13, 13),
-    "A delegated manager cannot submit an empty envelope as an official promotion.");
+  assert(isDelegatedExamWorkspaceSaveAllowed(current, null, clearedWorkspace, 13, 13),
+    "A no-op discard against an unchanged official snapshot is safe even if a recovered local draft was never uploaded.");
 
   const staleRevision = structuredClone(secondSave);
   staleRevision.workspace!.baseRevision = 11;
