@@ -43,7 +43,9 @@ function examViewerGradeKey(gradeOrStage) {
   if (numericStages[raw]) return numericStages[raw];
   const stageIdAlias = raw.toLowerCase().replace(/[_-]/g, "");
   if (/^grade(9|10|11|12)$/.test(stageIdAlias)) return stageIdAlias;
-  if (digits) return "grade" + digits;
+  const asciiDigits = raw.replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const digits = asciiDigits.match(/\\d+/)?.[0] || "";
+  if (numericStages[digits]) return numericStages[digits];
   if (normalized.includes("ثاني عشر") || normalized.includes("الثاني عشر")) return "grade12";
   if (normalized.includes("حادي عشر") || normalized.includes("الحادي عشر")) return "grade11";
   if (normalized.includes("عاشر") || normalized.includes("العاشر")) return "grade10";
