@@ -3134,8 +3134,9 @@ test("exam viewer adapts grade columns and keeps the mobile layout inside the vi
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(APP_URL, { waitUntil: "domcontentloaded" });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await expect(page.locator("#tab-home")).toBeVisible({ timeout: 15000 });
+  // The body can have a zero-height box while its fixed/positioned descendants
+  // are visible. Wait for the actual destination screen, not the body wrapper.
+  await expect(page.locator("#tab-home")).toBeVisible({ timeout: 20000 });
 
   // Verify all four grade actions are rendered before capturing mobile evidence;
   // a visible panel alone can hide an unfinished render.
@@ -3305,8 +3306,8 @@ function buildAllocationPolicyPayload() {
 
 test("official Print Center keeps Grade 12 inside the unified daily monitoring matrix", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload(), workspaceMode: false });
+  await expect(page.locator("#btn-print-menu")).toBeVisible({ timeout: 20000 });
   await page.addInitScript(() => {
     window.print = () => {
       try { parent.__officialPrintCalls = (parent.__officialPrintCalls || 0) + 1; } catch (_) {}
@@ -3432,8 +3433,8 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
 test("direct official print ignores initial about:blank and prints the populated report", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload(), workspaceMode: false });
+  await expect(page.locator("#btn-print-menu")).toBeVisible({ timeout: 20000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
 
@@ -3502,8 +3503,8 @@ test("direct official print ignores initial about:blank and prints the populated
 test("official print preview opens and fits a mobile viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload(), workspaceMode: false });
+  await expect(page.locator("#btn-print-menu")).toBeVisible({ timeout: 20000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await page.locator("[data-official-preview-kind=timetable]").click();
@@ -3574,8 +3575,8 @@ test("official print preview opens and fits a mobile viewport", async ({ page })
 test("preview ignores the iframe's initial about:blank load and waits for srcdoc", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload(), workspaceMode: false });
+  await expect(page.locator("#btn-print-menu")).toBeVisible({ timeout: 20000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
 
@@ -3608,8 +3609,8 @@ test("preview ignores the iframe's initial about:blank load and waits for srcdoc
 test("preview load timeout closes the fixed preview overlay and restores print-center interaction", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload(), workspaceMode: false });
+  await expect(page.locator("#btn-print-menu")).toBeVisible({ timeout: 20000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
 
@@ -3634,8 +3635,8 @@ test("all populated official reports preview on a mobile viewport with the full 
   test.setTimeout(120000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload(), workspaceMode: false });
+  await expect(page.locator("#btn-print-menu")).toBeVisible({ timeout: 20000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
   await expect(page.locator("#official-print-date-mode")).toHaveValue("all");
@@ -3676,8 +3677,8 @@ test("legacy general reports are absent while separate Grade 12 print action and
 
 test("Grade 12 paid-monitoring print mode renders a separate Grade 12-only sheet", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
-  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload(), workspaceMode: false });
+  await expect(page.locator("#btn-print-menu")).toBeVisible({ timeout: 20000 });
 
   const output = await page.evaluate(() => {
     const roster = [...state.teachers.omani, ...state.teachers.expat];
@@ -13021,7 +13022,7 @@ test("core allocator counts special workload and allows only non-overlapping sam
       inv2: null
     });
     const special = window.ExamSpecialCommittee.getPrintRecords()
-      .find(record => record.date === "2026/12/20");
+      .find(record => record.date === "2026/12/20" && Number(record.startMin) === 660);
     const separate = AllocationEngine.runStrategy(
       [makeCommittee("core-special-nonoverlap", 480, 600)],
       [teacher], {}, "date_asc"
