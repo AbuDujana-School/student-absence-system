@@ -13863,6 +13863,97 @@ test("interactive editor refuses approval when an assigned teacher has an active
 });
 
 
+test("teacher directory overview counts unique actually assigned monitors and separates Grade 12", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const fixture = {
+    teachers: [
+      { id: "count-1", name: "معلم 1", nat: "عماني" },
+      { id: "count-2", name: "معلم 2", nat: "وافد" },
+      { id: "count-3", name: "معلم 3", nat: "عماني" },
+      { id: "count-4", name: "معلم 4", nat: "وافد" },
+      { id: "count-5", name: "معلم 5", nat: "عماني" },
+      { id: "count-1", name: "نسخة مكررة", nat: "وافد" },
+      { name: "سجل بلا معرّف", nat: "عماني" }
+    ],
+    assignments: [
+      { uid: "count-g9", inv1Id: "count-1", inv2Id: "removed-teacher" },
+      { uid: "count-g10", inv1Id: "count-1", inv2Id: "count-2" },
+      { uid: "count-g11", inv1Id: "count-3", inv2Id: null },
+      { uid: "count-g12", inv1Id: "count-4", inv2Id: null },
+      { uid: "old-inactive-record", inv1Id: "count-5", inv2Id: null }
+    ],
+    committees: [
+      { uid: "count-g9", stageId: "grade9" },
+      { uid: "count-g10", stageId: "grade10" },
+      { uid: "count-g11", stageId: "grade11" },
+      { uid: "count-g12", stageId: "grade12" }
+    ],
+    specialRecords: [
+      { stageIds: ["grade9", "grade10"], inv1Id: "count-5", inv2Id: "count-2" }
+    ]
+  };
+
+  const result = await page.evaluate(fixture => {
+    const counts = computeTeacherMonitoringCounts(
+      fixture.teachers, fixture.assignments, fixture.committees, fixture.specialRecords
+    );
+    renderTeacherDirectoryOverview([{
+      label: "مجموعة اختبار",
+      teachers: fixture.teachers
+    }], counts);
+    const panel = document.querySelector("#teacher-monitoring-assignment-overview");
+    return {
+      counts,
+      directory: panel?.dataset.directoryTotal || "",
+      assigned: panel?.dataset.assignedTotal || "",
+      core: panel?.dataset.assignedCore || "",
+      grade12: panel?.dataset.assignedGrade12 || "",
+      special: panel?.dataset.specialTotal || "",
+      display: {
+        total: panel?.querySelector('[data-monitor-count="assigned-total"]')?.textContent?.trim() || "",
+        core: panel?.querySelector('[data-monitor-count="core"]')?.textContent?.trim() || "",
+        paid: panel?.querySelector('[data-monitor-count="grade12"]')?.textContent?.trim() || "",
+        ninth: panel?.querySelector('[data-monitor-count="grade9"]')?.textContent?.trim() || "",
+        tenth: panel?.querySelector('[data-monitor-count="grade10"]')?.textContent?.trim() || "",
+        eleventh: panel?.querySelector('[data-monitor-count="grade11"]')?.textContent?.trim() || ""
+      },
+      hasStaleReferenceNotice: panel?.textContent?.includes("معرّف تكليف لا يطابق معلماً موجوداً في الدليل") || false
+    };
+  }, fixture);
+
+  expect(result.counts).toMatchObject({
+    directoryTotal: 5,
+    assignedTotal: 5,
+    unassignedTotal: 0,
+    assignedCore: 4,
+    assignedGrade12: 1,
+    grade9: 2,
+    grade10: 3,
+    grade11: 1,
+    grade12: 1,
+    specialTotal: 2,
+    staleAssignmentIds: 1,
+    invalidDirectoryEntries: 1
+  });
+  expect(result.directory).toBe("5");
+  expect(result.assigned).toBe("5");
+  expect(result.core).toBe("4");
+  expect(result.grade12).toBe("1");
+  expect(result.special).toBe("2");
+  expect(result.display).toEqual({
+    total: "5",
+    core: "4",
+    paid: "1",
+    ninth: "2",
+    tenth: "3",
+    eleventh: "1"
+  });
+  expect(result.hasStaleReferenceNotice).toBe(true);
+});
+
 test("interactive editor refreshes the unassigned pool immediately when the teacher directory changes", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
