@@ -3686,7 +3686,7 @@ test("large official snapshot enters edit mode without a second full hydration",
   await page.waitForFunction(() =>
     window.ExamDistributionWorkspace?.activeMode === "edit"
   , null, { timeout: 15000 });
-  expect(await page.locator("#exam-workspace-status").innerText()).toContain("نسخة مستقلة من التشكيلة الرسمية");
+  expect(await page.locator("#exam-workspace-status").innerText()).toContain("مسودة تعديل رسمية نشطة");
 });
 
 test("header opens the interactive editor after entering approved-distribution edit mode", async ({ page }) => {
