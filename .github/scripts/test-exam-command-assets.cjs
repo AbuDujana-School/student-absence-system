@@ -1606,8 +1606,8 @@ const demoState = {
     {date:printDate1,periodId:'1',teacherId:'print-t5'},
     {date:printDate1,periodId:'99',teacherId:'print-t4'},
     {date:printDate1,periodId:'1',displayName:'هشام البدوي',manualOnly:true,subjectKey:'الرياضيات'},
-    {date:printDate1,periodId:'1',displayName:'اختبار أول',manualOnly:true,subjectKey:'الرياضيات'},
-    {date:printDate1,periodId:'1',displayName:'معلم اختبار',manualOnly:true,subjectKey:'الرياضيات'}
+    {date:printDate1,periodId:'1',displayName:'اسم خارجي رقم 1',manualOnly:true,subjectKey:'الرياضيات'},
+    {date:printDate1,periodId:'1',displayName:'مراقب خارجي مجهول',manualOnly:true,subjectKey:'الرياضيات'}
   ],
 };
 const printDocument = {
@@ -1750,8 +1750,8 @@ const dailyMatrixChecks = {
   serialColumn: dayMatrixHtml.includes('class="om-index"'),
   legend: dayMatrixHtml.includes('class="om-reference-legend"'),
   oneDirectoryFloorDot: (dayMatrixHtml.match(/class="om-floor-indicator"/g) || []).length === 1,
-  externalNameMissingFromMatrix: !dayMatrixHtml.includes('اختبار أول') &&
-    !dayMatrixHtml.includes('معلم اختبار') && !dayMatrixHtml.includes('هشام البدوي'),
+  externalNameMissingFromMatrix: !dayMatrixHtml.includes('اسم خارجي رقم 1') &&
+    !dayMatrixHtml.includes('مراقب خارجي مجهول') && !dayMatrixHtml.includes('هشام البدوي'),
   committeeCode9_1: dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>'),
   committeeCode9_2: dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>'),
   noDutySubjectOrReserve: !dayMatrixHtml.includes('om-duty-subject') && !dayMatrixHtml.includes('om-reserve-cell'),
@@ -1890,8 +1890,8 @@ assert.ok(singleSeatSignatureHtml.includes('aria-label="المراقب الثا�
   'A single-monitor committee must print a dash instead of implying that a second monitor is missing');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
 assert.ok(daySignatureHtml.includes('هشام البدوي') &&
-  daySignatureHtml.includes('اختبار أول') &&
-  daySignatureHtml.includes('معلم اختبار'),
+  daySignatureHtml.includes('اسم خارجي رقم 1') &&
+  daySignatureHtml.includes('مراقب خارجي مجهول'),
   'Manually typed external floor-monitor names belong on the daily signature sheet only');
 const dailySignatureChecks = {
   floorTitle: daySignatureHtml.includes('مراقبو الدور'),
