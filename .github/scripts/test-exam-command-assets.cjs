@@ -1161,13 +1161,15 @@ assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date
   officialPrintCenter.includes("committee.stageId === 'grade11' && doublePeriodStageDates.has") &&
   officialPrintCenter.includes("stage === 'grade11' && doublePeriodStageDates.has") &&
   officialPrintCenter.includes("duty.grade12.add(periodMark)") &&
-  officialPrintCenter.includes('class="day-head day-group" colspan="4"') &&
+  officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
   officialPrintCenter.includes('class="stage-subhead">10</th>') &&
   officialPrintCenter.includes('class="stage-subhead">11</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">12</th>') &&
+  officialPrintCenter.includes('class="stage-subhead reserve-subhead floor-subhead"') &&
   officialPrintCenter.includes('om-grade12-matrix-table') && officialPrintCenter.includes("gradeCell(duty,'grade12')") &&
   !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-duty-subject'),
-  'The core daily matrix must show Grades 9–11 plus reserve in four columns, with Grade 12 and floor monitors preserved in separate registers and x1/x2 reserved for Grade 11');
+  'The unified daily matrix must show Grades 9–12 plus reserve in five columns, retain the independent Grade 12 and floor-monitor registers, and reserve x1/x2 for Grade 11');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
   'Preview and direct printing must apply the daily signature approval gate to signature and comprehensive reports for every selected date');
