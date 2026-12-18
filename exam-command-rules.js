@@ -844,10 +844,10 @@ const ConstraintValidator = {
     return Array.isArray(teacherObj.excludedDates) && teacherObj.excludedDates.includes(date);
   },
   createFloorMonitorConflictChecker(scheduleRecords) {
-    // A saved floor-monitor duty blocks the teacher's whole date only while
-    // its referenced exam period still exists in the active schedule. Keep
-    // obsolete records persisted for manager review, but never let them
-    // silently remove a teacher from allocation or replacement candidates.
+    // A saved floor-monitor duty blocks the teacher's whole date. Numeric
+    // period references must still exist in the active schedule; legacy custom
+    // period tokens remain day-wide while that exam date is active. Keep stale
+    // numeric records for manager review without letting them block allocation.
     const normalizeDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
     const activeRecords = Array.isArray(scheduleRecords)
       ? scheduleRecords
