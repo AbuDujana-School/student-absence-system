@@ -113,7 +113,7 @@ async function navigate(path) {
   const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261218-sohar-diagnostics-2';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
-  const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-1';
+  const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-2';
   const dashboardUrl = scope + './exam-command-dashboard.js?v=20261216-committee-overrides-1';
   const resultsViewUrl = scope + './exam-command-results-view.js?v=20261216-committee-overrides-1';
   const managementViewUrl = scope + './exam-command-management-view.js?v=20261218-teacher-picker-refresh-2';
