@@ -13695,3 +13695,42 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   );
   expect(reopenedEdit).toBe("interactive-paid-teacher-3");
 });
+
+
+test("interactive editor displays correction dates that have no active exam committee", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 11;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+
+  const correctionTag = await page.evaluate(() => {
+    const targetDate = "2026/12/30";
+    const original = ConstraintValidator.isGradingReleaseDay;
+    state.coreReleaseMap = { [targetDate]: new Set(["fixture-release"]) };
+    ConstraintValidator.isGradingReleaseDay = (teacher, date) =>
+      String(teacher?.id || "") === "duty-swap-teacher-1" && String(date) === targetDate;
+    try {
+      window.ExamInteractiveAssignmentEditor.render();
+      return document.querySelector("#edm-interactive-editor .edm-ie-tag.correction")?.textContent || "";
+    } finally {
+      ConstraintValidator.isGradingReleaseDay = original;
+    }
+  });
+
+  expect(correctionTag).toContain("30");
+});
