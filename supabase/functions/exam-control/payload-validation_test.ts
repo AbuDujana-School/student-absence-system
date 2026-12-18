@@ -669,7 +669,7 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
   current.monitorNationalityByStageDate = { "grade9|2026/12/20": "عماني" };
 
   const draft = structuredClone(current);
-  draft.teachers = { omani: [{ id: "draft-teacher", name: "مسودة" }], expat: [] };
+  draft.teachers = structuredClone(current.teachers);
   draft.assignments = [{ uid: "committee-1", inv1Id: "teacher-1", inv2Id: null }];
 
   type WorkspaceFixture = {
@@ -743,6 +743,10 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
   }
 
   const adminWorkspace = structuredClone(savedWorkspace);
+  adminWorkspace.payload.teachers = {
+    omani: [{ id: "admin-draft-teacher", name: "أُضيفت إدارياً داخل المسودة" }],
+    expat: [],
+  };
   adminWorkspace.payload.gradingReleaseDecisions = {
     "grade9|Math": { status: "release", date: "2026/12/22" },
   };
