@@ -3505,6 +3505,36 @@ test("full render shares one active committee projection across dashboard, teach
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("official interactive board defers all-days rendering until the distribution manager opens", async ({ page }) => {
+  const calls = await openExam(page, {
+    role: "admin",
+    payload: buildPrintCenterPayload(),
+    workspaceMode: false
+  });
+  await expectExamBootComplete(page, 20000);
+
+  const initial = await page.evaluate(() => {
+    const manager = document.getElementById("exam-distribution-manager");
+    const editor = document.getElementById("edm-interactive-editor");
+    return {
+      managerHidden: !manager || manager.classList.contains("hidden"),
+      editorHidden: !editor || editor.classList.contains("hidden"),
+      renderedCommittees: editor?.querySelectorAll(".edm-ie-committee").length || 0
+    };
+  });
+  expect(initial.managerHidden).toBe(true);
+  expect(initial.editorHidden).toBe(true);
+  expect(initial.renderedCommittees).toBe(0);
+
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+  await expect(editor.locator(".edm-ie-committee").first()).toBeVisible();
+  expect(await editor.locator(".edm-ie-committee").count()).toBeGreaterThan(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("large official snapshot enters edit mode without a second full hydration", async ({ page }) => {
   await openExam(page, {
     role: "admin",
