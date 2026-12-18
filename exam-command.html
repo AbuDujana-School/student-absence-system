@@ -2465,10 +2465,12 @@
     }
 
     async function commitExamDistributionWorkspace() {
-      if (!examDistributionWorkspace.activeMode || !examDistributionWorkspace.workspace ||
+      const committedMode = examDistributionWorkspace.activeMode;
+      const activeWorkspace = getActiveExamWorkspace();
+      if (!committedMode || !activeWorkspace ||
           examCloudAccess?.canManage !== true || examCloudAccess?.isGeneralAdmin !== true ||
           EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict) {
-        return { ok:false, error:'لا توجد مساحة عمل صالحة للاعتماد.' };
+        return { ok:false, error:'لا توجد مسودة صالحة للاعتماد.' };
       }
       if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
       if (examCloudSaving || examCloudPendingPayload) {
@@ -2477,11 +2479,19 @@
       }
       const officialCandidate = StorageManager.serializeCore();
       const workspaceEnvelope = StorageManager.serialize();
-      if (Number(examDistributionWorkspace.workspace.baseDistributionVersion) !==
+      if (Number(activeWorkspace.baseDistributionVersion) !==
           Number(examDistributionWorkspace.officialSnapshot?.distributionVersion || 0)) {
-        return { ok:false, error:'تغيّر الإصدار الرسمي الذي بدأت منه المسودة. أعد تحميل النسخة الرسمية قبل الاعتماد.' };
+        return { ok:false, error:'تغيّر الإصدار الرسمي الذي بدأت منه المسودة. احتفظنا بالمسودة كما هي؛ افتح إصداراً حديثاً قبل الاعتماد.' };
       }
-      const candidate = { schemaVersion:8, officialSnapshot:officialCandidate, workspace:null };
+      // Commit only the selected workspace. Preserve the other saved draft.
+      const candidate = {
+        schemaVersion:8,
+        officialSnapshot:officialCandidate,
+        workspace:committedMode === 'new'
+          ? null : cloneExamSnapshot(examDistributionWorkspace.workspace),
+        officialEditWorkspace:committedMode === 'edit'
+          ? null : cloneExamSnapshot(examDistributionWorkspace.officialEditWorkspace)
+      };
       try {
         const response = await examControlRequest('save_state', {
           expected_revision:examCloudRevision, payload:candidate
@@ -2507,7 +2517,7 @@
       examCloudPendingPayload = null;
       examCloudLastError = null;
       examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(officialCandidate);
-      examDistributionWorkspace.workspace = null;
+      setExamWorkspaceForMode(committedMode, null);
       examDistributionWorkspace.activeMode = null;
       captureExamOfficialStateIdentity();
       window.ExamInteractiveAssignmentEditor?.resetState?.();
@@ -2518,7 +2528,27 @@
         'اعتماد رسمي محفوظ سحابياً؛ تعذر تحديث النسخة المحلية', localSaved ? 'good':'bad');
       renderExamDistributionWorkspace();
       if (typeof renderAll === 'function') renderAll();
-      return {ok:true,revision:examCloudRevision,localSaved};
+      return {ok:true,revision:examCloudRevision,localSaved,committedMode};
+    }
+
+    async function switchExamDistributionWorkspace(targetMode) {
+      if (!['new','edit'].includes(targetMode) ||
+          examCloudAccess?.canManage !== true || EXAM_COMMITTEES_VIEWER_MODE || examCloudConflict) return false;
+      if (examDistributionWorkspace.activeMode === targetMode) return true;
+      if (examDistributionWorkspace.activeMode) {
+        if (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges === true) {
+          showToast('احفظ تغييرات السحب والإفلات أولاً قبل الانتقال إلى النسخة الأخرى.', 'warning');
+          return false;
+        }
+        if (state.pendingDistributionProposal) {
+          showToast('يوجد مقترح توزيع مفتوح. اعتمده أو ألغِ معاينته قبل الانتقال حتى لا تفقده.', 'warning');
+          return false;
+        }
+        const paused = await pauseExamDistributionWorkspace();
+        if (!paused) return false;
+      }
+      if (getExamWorkspaceForMode(targetMode)) return resumeExamDistributionWorkspace(targetMode);
+      return beginExamDistributionWorkspace(targetMode);
     }
 
     function approveExamDistributionEdits() {
@@ -2529,8 +2559,12 @@
       get activeMode() { return examDistributionWorkspace.activeMode; },
       get hasDraft() { return !!examDistributionWorkspace.workspace; },
       get draftMode() { return examDistributionWorkspace.workspace?.mode || null; },
-      // Read-only diagnostic: helps prove whether the loaded official snapshot
-      // is still the live state before a manager enters edit mode.
+      get hasOfficialEditDraft() { return !!examDistributionWorkspace.officialEditWorkspace; },
+      get officialEditDraftStale() {
+        return !!examDistributionWorkspace.officialEditWorkspace &&
+          Number(examDistributionWorkspace.officialEditWorkspace.baseDistributionVersion) !==
+            Number(examDistributionWorkspace.officialSnapshot?.distributionVersion || 0);
+      },
       get officialStateIdentityMismatches() {
         return examOfficialStateIdentityKeys.filter(key =>
           !examOfficialStateIdentity || state[key] !== examOfficialStateIdentity[key]
@@ -2538,12 +2572,19 @@
       },
       begin: beginExamDistributionWorkspace,
       resume: resumeExamDistributionWorkspace,
+      switchTo: switchExamDistributionWorkspace,
       pause: pauseExamDistributionWorkspace,
       saveDraft: async function() {
-        if (!['new','edit'].includes(examDistributionWorkspace.activeMode)) return false;
-        // Flush editor-derived projections once, at the explicit save boundary.
-        if (window.ExamInteractiveAssignmentEditor?.prepareForSave?.() === false) return false;
-        examDistributionWorkspace.workspace.editorState =
+        const mode = examDistributionWorkspace.activeMode;
+        const activeWorkspace = getActiveExamWorkspace();
+        if (!['new','edit'].includes(mode) || !activeWorkspace) return false;
+        if (state.pendingDistributionProposal) {
+          showToast('احفظ المقترح أو اعتمده من أدوات المحرر قبل إغلاق وضع التوزيع الجديد.', 'warning');
+          return false;
+        }
+        if (mode === 'edit' &&
+            window.ExamInteractiveAssignmentEditor?.prepareForSave?.() === false) return false;
+        activeWorkspace.editorState =
           window.ExamInteractiveAssignmentEditor?.getPersistentState?.() || { temporaryHoldIds: [] };
         examInteractiveDraftSaveAuthorized = true;
         let localSaved = false;
@@ -2559,6 +2600,7 @@
         return true;
       },
       discard: discardExamDistributionWorkspace,
+      approve: approveExamDistributionEdits,
       withOfficialRead: withOfficialExamRead
     };
 
