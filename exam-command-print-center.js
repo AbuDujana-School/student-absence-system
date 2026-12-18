@@ -1050,11 +1050,14 @@
       }).join('');
       var lastPage = page === pages.length - 1;
       if (lastPage) body += specialBody;
-      var reserveSection = lastPage && model.reserveNames.length
+      var reserveSection = lastPage
         ? '<div class="reserve-signature-section"><div class="duty-heading">معلمو الاحتياط</div><table class="os-table reserve-signature-table"><thead><tr><th>الاسم</th><th>اللجنة / التكليف</th><th>التوقيع</th></tr></thead><tbody>'+
           model.reserveNames.map(function(name){return '<tr><td>'+esc(name)+'</td><td></td><td></td></tr>';}).join('')+
           '</tbody></table></div>' : '';
-      var dailyStats = '<div class="sig-daily-stats">عدد اللجان: '+(model.rows.length+model.specialRows.length)+' | عدد المراقبين: '+model.monitorCount+' | عدد الاحتياط: '+model.reserveNames.length+'</div>';
+      var datePartsForYear = dateParts(date);
+      var academicStartYear = datePartsForYear ? (datePartsForYear.month >= 8 ? datePartsForYear.year : datePartsForYear.year-1) : null;
+      var academicYearText = academicStartYear ? 'العام الدراسي: '+academicStartYear+' / '+(academicStartYear+1) : '';
+      var dailyStats = '<div class="sig-daily-stats">'+esc(academicYearText)+' | عدد اللجان: '+(model.rows.length+model.specialRows.length)+' | عدد المراقبين: '+model.monitorCount+' | عدد الاحتياط: '+model.reserveNames.length+'</div>';
       var floorRows = model.floorMonitors.map(function (item, index) {
         return '<tr><td class="floor-index">' + (index + 1) + '</td><td class="floor-period">' +
           esc(item.periodLabel || '—') + '</td><td class="floor-name">' +
