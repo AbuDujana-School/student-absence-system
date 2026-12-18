@@ -1088,7 +1088,7 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('font-size:7pt') &&
   officialPrintCenter.includes('background:#f0f0f0!important') &&
   officialPrintCenter.includes('om-reserve-cell') &&
-  officialPrintCenter.includes('om-assigned-cell{background:transparent!important') &&
+  officialPrintCenter.includes('om-assigned-cell{background:#d9d9d9!important') && officialPrintCenter.includes('om-correction-cell{background:#e4e4e4!important') &&
   officialPrintCenter.includes('writing-mode:vertical-rl') &&
   officialPrintCenter.includes('white-space:nowrap') &&
   officialPrintCenter.includes('om-correction-label') &&
@@ -1446,8 +1446,8 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">3</span>') &&
   dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">4</span>') &&
   dayMatrixHtml.includes('class="om-floor-head-label om-vertical-pair"') && dayMatrixHtml.includes('<span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span>') &&
-  dayMatrixHtml.includes('<sub class="om-duty-period-mark" aria-label="الفترة الأولى">1</sub>') &&
-  dayMatrixHtml.includes('<sub class="om-duty-period-mark" aria-label="الفترة الثانية">2</sub>') &&
+  dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الأولى">x<sub>1</sub></span>') &&
+  dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الثانية">x<sub>2</sub></span>') &&
   dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
   dayMatrixHtml.includes('class="day-head day-group" colspan="6"') &&
   dayMatrixHtml.includes('class="stage-subhead">9</th>') &&
