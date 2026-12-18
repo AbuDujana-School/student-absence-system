@@ -753,9 +753,17 @@ async function resetExamObserversWithAdminPin(pin) {
 }
 
 async function executeExamControlReset(kind) {
-  if (!requireExamManageAccess()) return;
   if (examCloudAccess?.isGeneralAdmin !== true || EXAM_COMMITTEES_VIEWER_MODE) {
     showToast('إجراءات التصفير متاحة لمدير النظام العام فقط.', 'warning');
+    return;
+  }
+  if (examCloudConflict) {
+    showToast('يوجد تعارض في النسخة السحابية؛ لا يمكن تنفيذ التصفير قبل معالجة التعارض.', 'warning');
+    return;
+  }
+  if (window.ExamDistributionWorkspace?.activeMode ||
+      window.ExamDistributionWorkspace?.hasDraft) {
+    showToast('أغلق مسودة التوزيع أو اعتمدها أولاً قبل تنفيذ إجراءات الأمان على النسخة الرسمية.', 'warning');
     return;
   }
   const actions = {

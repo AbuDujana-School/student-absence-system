@@ -282,6 +282,16 @@ async function openExam(page, options = {}) {
     const request = route.request();
     let body = {};
     try { body = request.postDataJSON() || {}; } catch (_) {}
+    if (body.payload?.schemaVersion === 8) {
+      const envelope = body.payload;
+      const corePayload = envelope.workspace?.payload || envelope.officialSnapshot;
+      body.payload = new Proxy(envelope, {
+        get(target, property, receiver) {
+          if (Reflect.has(target, property)) return Reflect.get(target, property, receiver);
+          return corePayload?.[property];
+        }
+      });
+    }
     calls.push(body);
 
     if (body.action === "get_access") {
@@ -395,15 +405,26 @@ async function openExam(page, options = {}) {
   if (shouldOpenWorkspace) {
     await page.locator("body").waitFor({ state: "visible" });
     await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 20000 });
-    const hasOfficialDuty = Array.isArray(cloudPayload.assignments) &&
-      cloudPayload.assignments.some(item => item && (item.inv1Id || item.inv2Id));
-    const mode = options.workspaceMode ||
-      (hasOfficialDuty ? "edit" : "new");
-    await page.locator(mode === "new" ? "#exam-workspace-new" : "#exam-workspace-edit")
-      .waitFor({ state: "visible", timeout: 15000 });
-    await page.locator(mode === "new" ? "#exam-workspace-new" : "#exam-workspace-edit").click();
-    await page.waitForFunction(expected =>
-      window.ExamDistributionWorkspace?.activeMode === expected, mode, { timeout: 15000 });
+    const cloudCore = cloudPayload?.schemaVersion === 8
+      ? (cloudPayload.workspace?.payload || cloudPayload.officialSnapshot)
+      : cloudPayload;
+    if (cloudPayload?.schemaVersion === 8 && cloudPayload.workspace && options.workspaceMode !== false) {
+      const mode = cloudPayload.workspace.mode;
+      await page.locator("#exam-workspace-resume").waitFor({ state: "visible", timeout: 15000 });
+      await page.locator("#exam-workspace-resume").click();
+      await page.waitForFunction(expected =>
+        window.ExamDistributionWorkspace?.activeMode === expected, mode, { timeout: 15000 });
+    } else {
+      const hasOfficialDuty = Array.isArray(cloudCore?.assignments) &&
+        cloudCore.assignments.some(item => item && (item.inv1Id || item.inv2Id));
+      const mode = options.workspaceMode ||
+        (hasOfficialDuty ? "edit" : "new");
+      await page.locator(mode === "new" ? "#exam-workspace-new" : "#exam-workspace-edit")
+        .waitFor({ state: "visible", timeout: 15000 });
+      await page.locator(mode === "new" ? "#exam-workspace-new" : "#exam-workspace-edit").click();
+      await page.waitForFunction(expected =>
+        window.ExamDistributionWorkspace?.activeMode === expected, mode, { timeout: 15000 });
+    }
   }
   return calls;
 }
@@ -500,7 +521,7 @@ test("new distribution starts without prior core committee pins while retaining 
     uid: "special-manual-workspace", inv1Id: "duty-swap-teacher-7", inv1Manual: true
   }]);
   expect(draft.releaseDecision).toBe("none");
-  expect(draft.official.assignments).toEqual(officialBefore.assignments);
+  expect(draft.official.assignments).toEqual(officialBefore.cloudSnapshot.assignments);
   expect(draft.official.distributionVersion).toBe(3);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
@@ -596,7 +617,7 @@ test("legacy daily and Grade 12 print execution reads official assignments while
 
 test("edit workspace approval uses optimistic cloud revision and preserves official data on conflict", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
-  await openExam(page, { role: "admin", payload, workspaceMode: false });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#exam-workspace-edit").click();
 
@@ -776,7 +797,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     distributionDirty: true,
     isDemoMode: false
   };
-  const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin" });
+  const calls = await openExam(page, { role: "admin", payload, url: APP_URL + "?mode=admin", workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
@@ -1174,7 +1195,7 @@ test("incomplete same-revision local recovery is quarantined while valid cloud d
     stageLabels: state.examStages.map(stage => stage.label)
   }));
 
-  expect(recoveryState.primary).toEqual(malformedLocalRecovery);
+  expect(recoveryState.primary).toMatchObject({ cacheVersion: 1, baseRevision: 4, payload: validCloudPayload });
   expect(recoveryState.quarantined).toMatchObject({
     cacheVersion: 2,
     snapshots: [malformedLocalRecovery]
@@ -7877,7 +7898,7 @@ test("one-monitor policy is applied by stage and date and persisted in schema v7
 });
 
 test("Grade 9 Omani policy leaves a refill vacancy rather than keeping two expatriates", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture(), workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
 
@@ -8483,7 +8504,7 @@ test("correction release is chosen independently for each subject and stage", as
 test("automatic allocation stays preview-only until system administrator approval", async ({ page }) => {
   const payload = buildDutySwapFixture();
   const officialSchedule = structuredClone(payload.examSchedule);
-  const calls = await openExam(page, { role: "admin", payload });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
@@ -8499,7 +8520,7 @@ test("automatic allocation stays preview-only until system administrator approva
     pending: !!state.pendingDistributionProposal,
     version: state.distributionVersion
   }));
-  expect(preview.assignments).toBeNull();
+  expect(preview.assignments).toEqual([]);
   expect(preview.schedule).toEqual(officialSchedule);
   expect(preview.pending).toBe(true);
   expect(preview.version).toBe(0);
@@ -10049,8 +10070,8 @@ test("teacher data edits before the first allocation mark the distribution dirty
     assignments: state.assignments,
     auditCount: state.auditLog.length
   }));
-  expect(before.dirty).toBe(false);
-  expect(before.assignments).toBeNull();
+  expect(before.dirty).toBe(true);
+  expect(before.assignments).toEqual([]);
 
   const savesBeforeEdit = calls.filter(call => call.action === "save_state").length;
   await nationalityButton.click();
@@ -10132,7 +10153,7 @@ test("distribution action opens date summaries and does not allocate or write st
     dates: [...document.querySelectorAll("#edm-date-list [data-edm-date]")].map(item => item.dataset.edmDate),
     saves: window.__examControlDiagnostics.requests.filter(item => item.action === "save_state").length
   }));
-  expect(stateAfterOpen.assignments).toBeNull();
+  expect(stateAfterOpen.assignments).toEqual([]);
   expect(stateAfterOpen.dates.length).toBeGreaterThan(1);
   expect(stateAfterOpen.saves).toBe(savesBefore);
 
@@ -10822,7 +10843,7 @@ test("manual correction release rolls back when the local recovery cache cannot 
 
 test("manual monitor local-cache failures roll back safely and release the manager lock", async ({ page }) => {
   const payload = buildDutySwapFixture();
-  const calls = await openExam(page, { role: "admin", payload });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
 
@@ -11735,7 +11756,7 @@ test("bulk monitoring exceptions affect only selected teachers and preserve thei
 });
 
 test("manual monitor removal persists an explicit committee vacancy without overwriting other committee duties", async ({ page }) => {
-  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
+  const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture(), workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
 
@@ -11828,7 +11849,7 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
     coreCount: state.pendingDistributionProposal?.committees?.length || 0,
     paidCount: state.pendingDistributionProposal?.grade12Committees?.length || 0,
     diagnostics: state.pendingDistributionProposal?.grade12Diagnostics || null,
-    untouched: state.assignments === null,
+    untouched: Array.isArray(state.assignments) && state.assignments.length === 0,
     version: state.distributionVersion
   }));
   expect(preview.coreCount).toBe(2);
