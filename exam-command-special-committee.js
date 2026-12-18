@@ -526,9 +526,11 @@
       return false;
     }
     proposal = null;
+    if (typeof recomputeDerivedState === 'function') {
+      recomputeDerivedState({ specialOnly: true });
+    }
     notify(successMessage || 'تم حفظ إعدادات اللجنة الخاصة.', 'success');
     render();
-    if (typeof recomputeDerivedState === 'function') recomputeDerivedState();
     return true;
   }
 
