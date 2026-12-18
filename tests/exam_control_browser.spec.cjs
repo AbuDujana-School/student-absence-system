@@ -1439,7 +1439,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         expect(Math.abs(box[2] - 841.89)).toBeLessThan(1);
         expect(Math.abs(box[3] - 595.28)).toBeLessThan(1);
       }
-      const intendedRegisterPages = (html.match(/<section class="om-page"/g) || []).length;
+      const intendedRegisterPages = (html.match(/<section class="om-page\b/g) || []).length;
       expect(intendedRegisterPages).toBeGreaterThan(0);
       expect(pdfPageCount, "the supervision matrix must print every intended register page without adding spill pages").toBe(intendedRegisterPages);
     }
