@@ -9128,7 +9128,7 @@ test("state-changing exam entry points enforce the same manage-access guard", ()
   expect(source).toMatch(/function requireExamManageAccess\(\)\s*\{[\s\S]*?examCloudAccess\?\.canManage\s*!==\s*true/);
   // Schedule mutations require manager access and an active isolated workspace.
   // The dedicated helper composes requireExamManageAccess with the workspace gate.
-  expect(source).toMatch(/function requireExamScheduleWorkspace\\(\\)\\s*\\{\\s*if\\s*\\(!requireExamManageAccess\\(\\)\\)\\s*return false/);
+  expect(source).toMatch(/function requireExamScheduleWorkspace\(\)\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return false/);
   const workspaceGuarded = new Set([
     "applyG11ScheduleField",
     "saveScheduleManager",
@@ -9157,13 +9157,12 @@ test("state-changing exam entry points enforce the same manage-access guard", ()
       ? "requireExamScheduleWorkspace"
       : "requireExamManageAccess";
     const guardedEntry = new RegExp(
-      "(?:async\\\\s+)?function\\\\s+" + functionName +
-      "\\\\s*\\\\([^)]*\\\\)\\\\s*\\\\{\\\\s*if\\\\s*\\\\(!" + guardName + "\\\\(\\\\)\\\\)"
+      "(?:async\\s+)?function\\s+" + functionName +
+      "\\s*\\([^)]*\\)\\s*\\{\\s*if\\s*\\(!" + guardName + "\\(\\)\\)"
     );
     expect(source, functionName + " must enforce its required access before changing state").toMatch(guardedEntry);
   }
 });
-
 
 test("monitor selection explanation uses explicit stats and release inputs without mutating them", async ({ page }) => {
   await openExam(page, { role: "admin" });
@@ -9246,7 +9245,7 @@ test("clear-excuse and schedule-editor paths guard local state mutation", () => 
 
   expect(examPage).toMatch(/getElementById\('btn-clear-excuse'\)\.addEventListener\('click',\s*\(\)\s*=>\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
   expect(examPage).toMatch(/getElementById\('schedule-stage-list'\)\.addEventListener\('click',\s*event\s*=>\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return/);
-  expect(examPage).toMatch(/function captureScheduleEditorRows\\(\\)\\s*\\{\\s*if\\s*\\(!requireExamScheduleWorkspace\\(\\)\\)/);
+  expect(examPage).toMatch(/function captureScheduleEditorRows\(\)\s*\{\s*if\s*\(!requireExamScheduleWorkspace\(\)\)/);
 });
 
 test("session handoff is limited to the authorized same-origin popup", () => {
