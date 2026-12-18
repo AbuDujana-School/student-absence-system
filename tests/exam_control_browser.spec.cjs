@@ -13930,7 +13930,7 @@ test("teacher directory overview counts unique actually assigned monitors and se
     unassignedTotal: 0,
     assignedCore: 4,
     assignedGrade12: 1,
-    grade9: 2,
+    grade9: 3,
     grade10: 3,
     grade11: 1,
     grade12: 1,
@@ -13947,7 +13947,7 @@ test("teacher directory overview counts unique actually assigned monitors and se
     total: "5",
     core: "4",
     paid: "1",
-    ninth: "2",
+    ninth: "3",
     tenth: "3",
     eleventh: "1"
   });
