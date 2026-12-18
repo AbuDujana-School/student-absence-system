@@ -790,8 +790,11 @@
     }
     var pageWidthMm = 287.95, numberWidthMm = 6, nameWidthMm = model.dates.length <= 9 ? 43 : 39;
     var perDayWidthMm = (pageWidthMm - numberWidthMm - nameWidthMm) / Math.max(1, model.dates.length);
-    var floorWidthMm = Math.min(3.75, Math.max(2.9, Number((perDayWidthMm * .141).toFixed(2))));
-    var gradeWidthMm = Number(((perDayWidthMm - floorWidthMm) / 4).toFixed(2));
+    // Nine-day reference: reserve the exact 3.75mm floor column and 5.70mm grade columns.
+    // Other day counts keep equal grade/floor columns while their combined width remains exact.
+    var floorWidthMm = model.dates.length === 9 ? 3.75 :
+      Math.min(3.75, Math.max(2.9, Number((perDayWidthMm * .141).toFixed(4))));
+    var gradeWidthMm = Number(((perDayWidthMm - floorWidthMm) / 4).toFixed(4));
     var committeeFontPt = gradeWidthMm >= 5.5 ? 6.2 : gradeWidthMm >= 4.8 ? 5.6 : 5;
     var start = dateParts(model.dates[0]);
     var startYear = start ? (start.month >= 8 ? start.year : start.year - 1) : 2026;
@@ -864,8 +867,8 @@
 
     var colgroup = '<colgroup><col style="width:' + numberWidthMm + 'mm"><col style="width:' + nameWidthMm + 'mm">';
     model.dates.forEach(function () {
-      for (var c = 0; c < 4; c++) colgroup += '<col style="width:' + gradeWidthMm.toFixed(2) + 'mm">';
-      colgroup += '<col style="width:' + floorWidthMm.toFixed(2) + 'mm">';
+      for (var c = 0; c < 4; c++) colgroup += '<col style="width:' + gradeWidthMm.toFixed(4) + 'mm">';
+      colgroup += '<col style="width:' + floorWidthMm.toFixed(4) + 'mm">';
     });
     colgroup += '</colgroup>';
 
@@ -2649,7 +2652,9 @@
       frame.title = 'معاينة المستند الرسمي قبل الطباعة';
       frame.setAttribute('loading','eager');
       frame.style.cssText = 'display:block;flex:1 1 0;width:100%;height:1px;min-width:0;min-height:160px;box-sizing:border-box;border:0;border-radius:8px;background:#d1d5db;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;';
-      var pageRules = '@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
+      var pageRules = kind === 'matrix'
+        ? '@page{size:297mm 210mm;margin:4.5mm;}@media print{@page{size:297mm 210mm;margin:4.5mm;}}'
+        : '@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
       var screenRules = '@media screen{html,body{margin:0!important;padding:0!important;background:#d1d5db!important;min-height:100%!important;}body{overflow:auto!important;}#'+ROOT_ID+'{display:block!important;width:'+pageWidth+'!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{width:'+pageWidth+'!important;min-height:'+pageHeight+'!important;box-sizing:border-box!important;padding:9mm!important;margin:10px auto!important;background:#fff!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;overflow:visible!important;}}@media screen and (max-width:700px){html,body{width:100%!important;overflow-x:hidden!important;}#'+ROOT_ID+'{width:'+pageWidth+'!important;max-width:none!important;transform-origin:top center!important;margin:0 auto!important;}#'+ROOT_ID+' .op-page,#'+ROOT_ID+' .om-page,#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .oh-page,#'+ROOT_ID+' .summary-page,#'+ROOT_ID+' .release-page,#'+ROOT_ID+' .cr-page{margin:8px auto!important;box-shadow:0 1px 6px rgba(0,0,0,.18)!important;}}';
       var matrixFontLinks = kind === 'matrix' ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@500;600;700;800&display=swap" rel="stylesheet">' : '';
       if (kind === 'matrix') screenRules += '@media screen{#'+ROOT_ID+'{width:297mm!important;max-width:none!important;margin:0 auto!important;}#'+ROOT_ID+' .om-page.om-reference-page{width:287.95mm!important;min-height:0!important;height:auto!important;max-height:none!important;padding:0!important;margin:0 auto 10px!important;overflow:visible!important;box-shadow:0 2px 14px rgba(0,0,0,.22)!important;}}';
@@ -2657,6 +2662,8 @@
       var status = toolbar.querySelector('[data-preview-status]');
       var printButton = toolbar.querySelector('[data-preview-print]');
       var previewSettled = false;
+      var previewFontsPending = false;
+      var previewFontsFinished = false;
       var previewLoadTimer = null;
       function clearPreviewLoadTimer() {
         if (previewLoadTimer !== null) {
@@ -2694,6 +2701,25 @@
         try { renderedRoot = previewDocument.getElementById(ROOT_ID); } catch (_) {}
         if (!renderedRoot || !renderedRoot.children.length) {
           failPreview('تعذر عرض محتوى المعاينة داخل الصفحة.');
+          return;
+        }
+        if (!previewFontsFinished && previewDocument.fonts && previewDocument.fonts.ready) {
+          if (!previewFontsPending) {
+            previewFontsPending = true;
+            previewDocument.fonts.ready.then(function () {
+              previewFontsPending = false;
+              previewFontsFinished = true;
+              if (!previewSettled) {
+                try { frame.dispatchEvent(new frame.contentWindow.Event('load')); } catch (_) {}
+              }
+            }).catch(function () {
+              previewFontsPending = false;
+              previewFontsFinished = true;
+              if (!previewSettled) {
+                try { frame.dispatchEvent(new frame.contentWindow.Event('load')); } catch (_) {}
+              }
+            });
+          }
           return;
         }
         try {
@@ -2743,15 +2769,28 @@
             var nativePrintButton = printWindow.document.getElementById('mobile-native-print');
             var closePrintButton = printWindow.document.getElementById('mobile-close-print');
             if (nativePrintButton) nativePrintButton.addEventListener('click',function(){
-              try { printWindow.focus(); printWindow.print(); }
-              catch (_) { notify('تعذر فتح خدمة الطباعة في المتصفح.','error'); }
+              try {
+                var previousTitle = printWindow.document.title;
+                printWindow.document.title = documentTitle;
+                printWindow.focus();
+                printWindow.print();
+                root.setTimeout(function () {
+                  try { printWindow.document.title = previousTitle; } catch (_) {}
+                },500);
+              } catch (_) { notify('تعذر فتح خدمة الطباعة في المتصفح.','error'); }
             });
             if (closePrintButton) closePrintButton.addEventListener('click',function(){ printWindow.close(); });
             printWindow.focus();
             return;
           }
+          var previewDocument = frame.contentDocument;
+          var previousTitle = previewDocument.title;
+          previewDocument.title = documentTitle;
           frame.contentWindow.focus();
           frame.contentWindow.print();
+          root.setTimeout(function () {
+            try { previewDocument.title = previousTitle; } catch (_) {}
+          },500);
         } catch (_) { notify('تعذر فتح نافذة الطباعة من المعاينة.','error'); }
       });
       // Attach the iframe before navigating it. Some mobile Chromium/WebView
@@ -2824,11 +2863,15 @@
     frame.title = 'مستند الاختبارات الرسمي للطباعة';
     frame.setAttribute('aria-hidden','true');
     frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;';
-    var pageRules = '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
+    var pageRules = kind === 'matrix'
+      ? '@page{size:297mm 210mm;margin:4.5mm;}@media print{@page{size:297mm 210mm;margin:4.5mm;}}'
+      : '@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}@media print{@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:'+margin+';}}';
     var matrixFontLinks = kind === 'matrix' ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@500;600;700;800&display=swap" rel="stylesheet">' : '';
     var source = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+matrixFontLinks+'<title>'+esc(documentTitle)+'</title><style>'+pageRules+printCss()+'</style></head><body class="exam-official-print-mode"><main id="'+ROOT_ID+'" class="official-print-root" dir="rtl">'+html+'</main></body></html>';
     var cleaned = false;
     var printStarted = false;
+    var printFontsPending = false;
+    var printFontsFinished = false;
     var cleanupTimer = null;
     var cleanup = function () {
       if (cleaned) return;
@@ -2855,10 +2898,30 @@
           notify('لم يصل محتوى الكشف إلى مستند الطباعة. أعد المحاولة بعد اكتمال تجهيز الكشف.','error');
           return;
         }
+        if (!printFontsFinished && printDocument.fonts && printDocument.fonts.ready) {
+          if (!printFontsPending) {
+            printFontsPending = true;
+            printDocument.fonts.ready.then(function () {
+              printFontsPending = false;
+              printFontsFinished = true;
+              onFrameLoad();
+            }).catch(function () {
+              printFontsPending = false;
+              printFontsFinished = true;
+              onFrameLoad();
+            });
+          }
+          return;
+        }
         printStarted = true;
+        var previousTitle = printDocument.title;
+        printDocument.title = documentTitle;
         frame.contentWindow.addEventListener('afterprint',cleanup,{once:true});
         frame.contentWindow.focus();
         frame.contentWindow.print();
+        root.setTimeout(function () {
+          try { printDocument.title = previousTitle; } catch (_) {}
+        },500);
       } catch (error) {
         cleanup();
         notify('تعذرت تهيئة الطباعة: '+val(error&&error.message),'error');
