@@ -2098,18 +2098,17 @@
       const canStartNewFromOfficial = examCloudAccess?.canManage === true &&
         examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE &&
         !examCloudConflict && !mode && !workspace;
-      const autoDistributionAllowed = !examDistributionWorkspace.opening && (
-        mode === 'new'
-          ? examCloudAccess?.canManage === true && examCloudAccess?.isGeneralAdmin === true &&
-            !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict
-          : canStartNewFromOfficial
-      );
-      ['btn-run-algo', 'btn-run-algo-empty', 'btn-smart-rebalance', 'btn-dirty-rerun'].forEach(id => {
+      const autoDistributionAllowed = mode === 'new' &&
+        examCloudAccess?.canManage === true && examCloudAccess?.isGeneralAdmin === true &&
+        !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict && !examDistributionWorkspace.opening;
+      const primaryDistributionAllowed = (autoDistributionAllowed || canStartNewFromOfficial) &&
+        !examDistributionWorkspace.opening;
+      ['btn-run-algo', 'btn-run-algo-empty'].forEach(id => {
         const button = document.getElementById(id);
         if (!button) return;
-        button.disabled = !autoDistributionAllowed;
-        button.setAttribute('aria-disabled', String(!autoDistributionAllowed));
-        button.title = autoDistributionAllowed
+        button.disabled = !primaryDistributionAllowed;
+        button.setAttribute('aria-disabled', String(!primaryDistributionAllowed));
+        button.title = primaryDistributionAllowed
           ? (mode === 'new'
             ? 'احتساب مقترح التوزيع داخل المسودة الحالية؛ لن يتغير التوزيع الرسمي قبل الاعتماد.'
             : 'بدء مسودة «توزيع جديد» مستقلة ثم احتساب المقترح؛ النسخة الرسمية محفوظة.')
@@ -2118,6 +2117,15 @@
             : workspace
               ? 'توجد مسودة محفوظة؛ استأنفها من شريط مساحة العمل قبل متابعة التوزيع.'
               : 'إعادة التوزيع متاحة لمدير النظام العام بعد اكتمال المزامنة.';
+      });
+      ['btn-smart-rebalance', 'btn-dirty-rerun'].forEach(id => {
+        const button = document.getElementById(id);
+        if (!button) return;
+        button.disabled = !autoDistributionAllowed;
+        button.setAttribute('aria-disabled', String(!autoDistributionAllowed));
+        button.title = autoDistributionAllowed
+          ? 'فتح أدوات التوازن داخل مسودة «توزيع جديد».'
+          : 'إعادة التوازن متاحة بعد تفعيل مساحة عمل «توزيع جديد».';
       });
       ['exam-workspace-new', 'exam-workspace-edit', 'exam-workspace-resume',
         'exam-workspace-pause', 'exam-workspace-discard', 'exam-workspace-approve-edit']
@@ -4683,7 +4691,7 @@
       }
     });
     document.getElementById('schedule-stage-list').addEventListener('click', event => {
-      if (!requireExamScheduleWorkspace()) return;
+      if (!requireExamManageAccess()) return;
       const updateButton = event.target.closest('[data-update-stage]');
       if (updateButton) {
         updateScheduleStage(updateButton.dataset.updateStage);
