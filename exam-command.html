@@ -4519,6 +4519,10 @@
           typeof renderScheduleManager === 'function') {
         renderScheduleManager();
       }
+      const manager = document.getElementById('exam-distribution-manager');
+      if (manager && !manager.classList.contains('hidden')) {
+        window.refreshExamDistributionManager?.();
+      }
     }
     window.refreshExamControlWorkspaceLocks = refreshExamControlWorkspaceLocks;
 
