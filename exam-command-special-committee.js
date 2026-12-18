@@ -583,10 +583,12 @@
     }));
   }
 
-  function augmentTeacherStats(stats) {
+  function augmentTeacherStats(stats, options = {}) {
+    const stageIds = Array.isArray(options.stageIds)
+      ? new Set(options.stageIds.map(String)) : null;
     const hoursById = new Map();
     const slotsById = new Map();
-    getPrintRecords().forEach(record => {
+    getPrintRecords().filter(record => !stageIds || stageIds.has(String(record.stageId || ''))).forEach(record => {
       [record.inv1, record.inv2].filter(Boolean).forEach(teacher => {
         const id = String(teacher.id || '');
         if (!id) return;
