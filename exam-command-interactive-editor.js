@@ -89,6 +89,21 @@
       else{stat.coreHours+=hours;stat.coreDays.add(dateKey(row.date));if(Number(row.startMin)>=600)stat.afternoonCount++;}
       stat.slots.push(row);
     }));
+    const specialRows=window.ExamSpecialCommittee?.getPrintRecords?.()||[];
+    specialRows.forEach(row=>{
+      const stages=Array.isArray(row.stageIds)?row.stageIds.map(String):[];
+      const isCore=stages.some(stage=>['grade9','grade10','grade11'].includes(stage));
+      const isPaidOnly=!isCore&&stages.includes('grade12');
+      if(!isCore&&!isPaidOnly)return;
+      ['inv1','inv2'].forEach(slot=>{
+        const teacher=row[slot];if(!teacher?.id)return;
+        const stat=map.get(String(teacher.id));if(!stat)return;
+        const hours=Number(row.hours)||0;
+        if(isPaidOnly){stat.paidHours+=hours;stat.paidDays.add(dateKey(row.date));}
+        else{stat.coreHours+=hours;stat.coreDays.add(dateKey(row.date));if(Number(row.startMin)>=600)stat.afternoonCount++;}
+        stat.slots.push({...row,specialCommittee:true});
+      });
+    });
     return map;
   }
   function corrections(teacher,rows) {
@@ -238,10 +253,9 @@
     const sample=rows.find(row=>dateKey(row.date)===date);
     if(sample&&floorDuty(teacher,sample))return {type:'busy',label:'مراقب دور'};
     if(ConstraintValidator.isExcused(teacher,date))return {type:'busy',label:'استثناء/إعفاء'};
-    // Special-committee sessions can be split into non-overlapping periods.
-    // Show the duty, but let the target-seat validator decide actual interval conflict.
-    if(rows.some(row=>dateKey(row.date)===date&&specialDuty(teacher,row)))
-      return {type:'available-special',label:'لجنة خاصة — راعِ الفترة'};
+    // A special-committee appointment consumes the teacher's daily duty.
+    if(specialDuties(teacher).some(item=>dateKey(item.date)===date))
+      return {type:'busy',label:'لجنة خاصة'};
     if(paidElsewhere(rows,teacher.id,new Set()))return {type:'available-paid',label:'متاح 9–11 · لديه م مدفوع'};
     return {type:'available',label:'متاح'};
   }
