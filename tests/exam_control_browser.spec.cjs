@@ -13687,6 +13687,8 @@ test("interactive editor restores the previous committee locks when a late valid
   await sourceSeatButton.click();
   await expect(targetSeat).toHaveClass(/drop-ready/);
   await expect(page.locator("#toast-container")).toContainText("تم تحديد", { timeout: 3000 });
+  await page.waitForTimeout(350);
+  await expect(targetSeat).toHaveClass(/drop-ready/);
   await targetSeat.click();
   await expect(page.locator("#toast-container")).toContainText("اختبار تعارض متأخر", { timeout: 5000 });
   const afterRejectedMove = await page.evaluate(() => ({
@@ -14267,6 +14269,8 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   // teacher; Undo must restore the seat and the exact previous hold set.
   const replacementButton = resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-4"]');
   await replacementButton.click();
+  await expect(replacementButton).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(350);
   await expect(replacementButton).toHaveAttribute("aria-pressed", "true");
   const replacementTarget = resumedEditor.locator('[data-editor-pick-seat="interactive-paid-exam_c22|inv1"]');
   await expect(resumedEditor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]'))
