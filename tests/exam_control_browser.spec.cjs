@@ -13870,13 +13870,13 @@ test("teacher directory overview counts unique actually assigned monitors and se
 
   const fixture = {
     teachers: [
-      { id: "count-1", name: "معلم 1", nat: "عماني" },
-      { id: "count-2", name: "معلم 2", nat: "وافد" },
-      { id: "count-3", name: "معلم 3", nat: "عماني" },
-      { id: "count-4", name: "معلم 4", nat: "وافد" },
-      { id: "count-5", name: "معلم 5", nat: "عماني" },
-      { id: "count-1", name: "نسخة مكررة", nat: "وافد" },
-      { name: "سجل بلا معرّف", nat: "عماني" }
+      { id: "count-1", name: "معلم 1", nat: "عماني", subject: "اللغة العربية", directoryGroup: "arabic", excludedDates: [] },
+      { id: "count-2", name: "معلم 2", nat: "وافد", subject: "الرياضيات", directoryGroup: "math", excludedDates: [] },
+      { id: "count-3", name: "معلم 3", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", excludedDates: [] },
+      { id: "count-4", name: "معلم 4", nat: "وافد", subject: "الكيمياء", directoryGroup: "science-chemistry", excludedDates: [] },
+      { id: "count-5", name: "معلم 5", nat: "عماني", subject: "اللغة الإنجليزية", directoryGroup: "english", excludedDates: [] },
+      { id: "count-1", name: "نسخة مكررة", nat: "وافد", subject: "اللغة العربية", directoryGroup: "arabic", excludedDates: [] },
+      { name: "سجل بلا معرّف", nat: "عماني", subject: "اللغة العربية", directoryGroup: "arabic", excludedDates: [] }
     ],
     assignments: [
       { uid: "count-g9", inv1Id: "count-1", inv2Id: "removed-teacher" },
@@ -13893,20 +13893,39 @@ test("teacher directory overview counts unique actually assigned monitors and se
     ],
     specialRecords: [
       { stageIds: ["grade9", "grade10"], requiredMonitorCount: 2, inv1Id: "count-5", inv2Id: "count-2" }
-    ]
+    ],
+    proposal: {
+      createdAt: "2026-12-18T09:00:00.000Z",
+      committees: [
+        { uid: "count-g9", stageId: "grade9", requiredMonitorCount: 1, inv1: { id: "count-1" }, inv2: null },
+        { uid: "count-g10", stageId: "grade10", requiredMonitorCount: 2, inv1: { id: "count-2" }, inv2: null },
+        { uid: "count-g11", stageId: "grade11", requiredMonitorCount: 2, inv1: null, inv2: null }
+      ],
+      grade12Committees: [
+        { uid: "count-g12", stageId: "grade12", requiredMonitorCount: 2, inv1: { id: "count-4" }, inv2: null }
+      ]
+    }
   };
 
   const result = await page.evaluate(fixture => {
-    const counts = computeTeacherMonitoringCounts(
-      fixture.teachers, fixture.assignments, fixture.committees, fixture.specialRecords
+    const previewModel = buildTeacherMonitoringOverviewModel(
+      fixture.teachers, fixture.assignments, fixture.committees,
+      fixture.specialRecords, fixture.proposal
+    );
+    const savedModel = buildTeacherMonitoringOverviewModel(
+      fixture.teachers, fixture.assignments, fixture.committees,
+      fixture.specialRecords, null
     );
     renderTeacherDirectoryOverview([{
       label: "مجموعة اختبار",
       teachers: fixture.teachers
-    }], counts);
+    }], previewModel);
     const panel = document.querySelector("#teacher-monitoring-assignment-overview");
     return {
-      counts,
+      preview: previewModel,
+      saved: savedModel,
+      sourceMode: panel?.dataset.sourceMode || "",
+      createdAt: panel?.dataset.createdAt || "",
       directory: panel?.dataset.directoryTotal || "",
       assigned: panel?.dataset.assignedTotal || "",
       core: panel?.dataset.assignedCore || "",
@@ -13920,39 +13939,50 @@ test("teacher directory overview counts unique actually assigned monitors and se
         tenth: panel?.querySelector('[data-monitor-count="grade10"]')?.textContent?.trim() || "",
         eleventh: panel?.querySelector('[data-monitor-count="grade11"]')?.textContent?.trim() || ""
       },
-      hasStaleReferenceNotice: panel?.textContent?.includes("معرّف تكليف لا يطابق معلماً موجوداً في الدليل") || false
+      hasPreviewBadge: panel?.textContent?.includes("معاينة غير معتمدة") || false,
+      hasAlgorithmNote: panel?.textContent?.includes("مقترح الخوارزمية الحالي") || false
     };
   }, fixture);
 
-  expect(result.counts).toMatchObject({
+  expect(result.preview.isProposalPreview).toBe(true);
+  expect(result.preview.source).toBe("proposal");
+  expect(result.preview.createdAt).toBe("2026-12-18T09:00:00.000Z");
+  expect(result.preview.counts).toMatchObject({
     directoryTotal: 5,
-    assignedTotal: 5,
-    unassignedTotal: 0,
-    assignedCore: 4,
+    assignedTotal: 4,
+    unassignedTotal: 1,
+    assignedCore: 3,
     assignedGrade12: 1,
-    grade9: 3,
-    grade10: 3,
-    grade11: 1,
+    grade9: 2,
+    grade10: 2,
+    grade11: 0,
     grade12: 1,
     specialTotal: 2,
-    staleAssignmentIds: 1,
+    staleAssignmentIds: 0,
     invalidDirectoryEntries: 1
   });
+  expect(result.saved.isProposalPreview).toBe(false);
+  expect(result.saved.source).toBe("saved");
+  expect(result.saved.counts.assignedTotal).toBe(5);
+  expect(result.sourceMode).toBe("proposal");
+  expect(result.createdAt).toBe("2026-12-18T09:00:00.000Z");
   expect(result.directory).toBe("5");
-  expect(result.assigned).toBe("5");
-  expect(result.core).toBe("4");
+  expect(result.assigned).toBe("4");
+  expect(result.core).toBe("3");
   expect(result.grade12).toBe("1");
   expect(result.special).toBe("2");
   expect(result.display).toEqual({
-    total: "5",
-    core: "4",
+    total: "4",
+    core: "3",
     paid: "1",
-    ninth: "3",
-    tenth: "3",
-    eleventh: "1"
+    ninth: "2",
+    tenth: "2",
+    eleventh: "0"
   });
-  expect(result.hasStaleReferenceNotice).toBe(true);
+  expect(result.hasPreviewBadge).toBe(true);
+  expect(result.hasAlgorithmNote).toBe(true);
 });
+
 
 test("interactive editor refreshes the unassigned pool immediately when the teacher directory changes", async ({ page }) => {
   const payload = buildDutySwapFixture();
