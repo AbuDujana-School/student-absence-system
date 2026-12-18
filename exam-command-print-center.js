@@ -1155,10 +1155,9 @@
   function signatureGradeHtml(record) {
     var code = val(classCode(record));
     var match = code.match(/^(\d+)\/(\d+)$/);
-    if (!match) return '<span class="sig-grade-value" dir="ltr">' + esc(code || '—') + '</span>';
-    return '<span class="sig-grade-pair" dir="ltr"><span class="sig-grade-number" dir="ltr">' +
-      esc(match[1]) + '</span><span class="sig-grade-separator">/</span><span class="sig-class-number" dir="ltr">' +
-      esc(match[2]) + '</span></span>';
+    if (!match) return '<span class="sig-grade-value" dir="rtl">' + esc(code || '—') + '</span>';
+    // Keep the stored grade/section order (for example 9/1) and isolate it as LTR text.
+    return '<span class="sig-grade-pair" dir="ltr">' + esc(match[1] + '/' + match[2]) + '</span>';
   }
   function signaturePeriods(date,scope) {
     var groups = new Map();
@@ -1183,15 +1182,9 @@
     // Reserve physical page space for the daily floor-monitor list, special
     // committee rows, optional reserve list and the two approval signatures.
     // Twenty-one committees remain the maximum target, not a forced overflow.
-    var floorCount = model.floorMonitors.filter(function(item) {
-      return val(item.name) && val(item.name) !== '—';
-    }).length;
-    var reserveCount = Array.isArray(model.reserveNames) ? model.reserveNames.length : 0;
-    var specialCount = Array.isArray(model.specialRows) ? model.specialRows.length : 0;
-    var reservedHeight = 25 + 9 + 22 +
-      (floorCount ? 10 + floorCount * 7.4 : 0) +
-      reserveCount * 7 + specialCount * 9.2;
-    var rowsPerPage = Math.max(1, Math.min(21, Math.floor((281.5 - reservedHeight) / 9.2)));
+    // Eleven committees per sheet keeps signature areas comfortable.
+    // Twenty-one/twenty-two committees therefore span two physical pages.
+    var rowsPerPage = 11;
     for (var i=0;i<model.rows.length;i+=rowsPerPage) {
       pages.push(model.rows.slice(i,i+rowsPerPage));
     }
@@ -1248,24 +1241,21 @@
           '</tbody></table></section>'
         : '';
       return '<section class="os-page"><header class="official-header">' +
-        '<div class="header-right" dir="rtl">سلطنة عُمان<br>وزارة التعليم<br>مدرسة أبو دجانة الأنصاري للبنين<br><bdi dir="ltr">(9-12)</bdi></div>' +
+        '<div class="header-right" dir="rtl">سلطنة عُمان<br>وزارة التعليم<br><span class="sig-school-name">مدرسة أبو دجانة الأنصاري للبنين <span class="sig-school-range" dir="ltr">(9-12)</span></span></div>' +
         '<div class="header-center"><h1>' + esc(title || 'كشف التوقيع على المراقبة') + '</h1>' +
         (periodHeading ? '<div class="sig-period-heading">' + esc(periodHeading) + '</div>' : '') +
         '</div><div class="header-left" dir="rtl">' + esc(termLabel()) +
         '<div class="sig-date-line">اليوم: ' + esc(model.day) + ' <span class="sig-date-separator">|</span> التاريخ: ' +
         '<bdi dir="ltr" class="sig-date-value">' + esc(displayDate(date)) + '</bdi></div></div></header>' +
         '<table class="os-table sig-signature-table"><colgroup>' +
-        '<col style="width:14%"><col style="width:9%"><col style="width:23%"><col style="width:28%"><col style="width:26%">' +
+        '<col style="width:13%"><col style="width:9%"><col style="width:20%"><col style="width:26%"><col style="width:32%">' +
         '</colgroup><thead><tr><th>رقم اللجنة</th><th>الصف</th><th>المادة</th>' +
         '<th>أسماء المراقبين</th><th>التوقيع</th></tr></thead><tbody>' + body +
         '</tbody></table>' + (lastPage ? dutyList + reserveSection + approvalHtml() : '') + '</section>';
     }).join('');
   }
-  function approvalHtml() {
-    return '<div class="os-approvals">' +
-      '<div><strong>رئيس لجنة الكنترول</strong><span class="approval-line"></span></div>' +
-      '<div><strong>مدير المدرسة / رئيس المركز</strong><span class="approval-line"></span></div></div>';
-  }
+  // Kept as a no-op compatibility hook; the daily sheet no longer prints approval blocks.
+  function approvalHtml() { return ''; }
   function signatureHtml(dateFilter) {
     var dates = Array.isArray(dateFilter) ? dateFilter.slice() :
       (dateFilter ? [dateKey(dateFilter)] : []);
@@ -1854,11 +1844,11 @@
       '#'+ROOT_ID+' .os-page .header-right{width:28%;font-size:11pt;text-align:right;white-space:normal;}',
       '#'+ROOT_ID+' .os-page .header-left{width:30%;font-size:10.5pt;text-align:center;direction:rtl;display:flex;align-items:center;justify-content:center;}',
       '#'+ROOT_ID+' .os-page .header-center{width:42%;flex:none;background:#fff!important;border:0;}',
-      '#'+ROOT_ID+' .os-page .os-table .sig-committee{width:14%;font-weight:700;}',
+      '#'+ROOT_ID+' .os-page .os-table .sig-committee{width:13%;font-weight:700;}',
       '#'+ROOT_ID+' .os-page .os-table .sig-grade{width:9%;direction:rtl;}',
-      '#'+ROOT_ID+' .os-page .os-table .sig-subject{width:23%;}',
-      '#'+ROOT_ID+' .os-page .os-table .sig-invigilators{width:28%;padding:0;}',
-      '#'+ROOT_ID+' .os-page .os-table .sig-signatures{width:26%;padding:0;}',
+      '#'+ROOT_ID+' .os-page .os-table .sig-subject{width:20%;}',
+      '#'+ROOT_ID+' .os-page .os-table .sig-invigilators{width:26%;padding:0;}',
+      '#'+ROOT_ID+' .os-page .os-table .sig-signatures{width:32%;padding:0;}',
       '#'+ROOT_ID+' .os-page .os-table tbody tr{height:auto;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .os-page .official-header{display:flex;direction:rtl;align-items:center;gap:1mm;padding:1.5mm 2mm;margin-bottom:2mm;}',
       '#'+ROOT_ID+' .os-page .header-right{width:34%;flex:0 0 34%;font-size:8.5pt;line-height:1.35;text-align:right;}',
@@ -1876,8 +1866,8 @@
       '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee-row td{border-bottom:1.7px solid #334155;}',
       '#'+ROOT_ID+' .os-page .sig-row-even td{background:#f8fafc!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .os-page .sig-row-odd td{background:#fff!important;}',
-      '#'+ROOT_ID+' .os-page .sig-grade-pair{display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:1px;direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-weight:800;}',
-      '#'+ROOT_ID+' .os-page .sig-grade-pair span{direction:ltr;unicode-bidi:isolate;}',
+      '#'+ROOT_ID+' .os-page .sig-grade-pair{display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-weight:800;}',
+      '#'+ROOT_ID+' .os-page .sig-school-name{display:inline;white-space:normal;}#'+ROOT_ID+' .os-page .sig-school-range{display:inline-block;direction:ltr;unicode-bidi:isolate;margin-inline-start:1mm;font-weight:800;}',
       '#'+ROOT_ID+' .os-page .sig-special-label{text-align:center;font-weight:800;font-size:9pt;background:#f1f5f9!important;}',
       '#'+ROOT_ID+' .os-page .sig-invigilators .split-row,#'+ROOT_ID+' .os-page .sig-signatures .split-row{min-height:4.6mm!important;height:auto!important;padding:.35mm 1mm!important;line-height:1.1!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-section{margin-top:2mm;break-inside:avoid;page-break-inside:avoid;}',
@@ -2059,6 +2049,18 @@
       '#'+ROOT_ID+' .summary-committees{width:34mm;font-weight:700;}#'+ROOT_ID+' .summary-committees small{display:block;font-size:7.5pt;}',
       '#'+ROOT_ID+' .summary-time{width:28mm;white-space:nowrap;}',
       '#'+ROOT_ID+' .summary-day-group,#'+ROOT_ID+' .summary-day-group tr{break-inside:avoid;page-break-inside:avoid;}','#'+ROOT_ID+' .summary-table tbody tr{height:13mm;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table{table-layout:fixed;width:100%;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee{width:13%!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-grade{width:9%!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-subject{width:20%!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-invigilators{width:26%!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-signatures{width:32%!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee-row td{height:15mm!important;}',
+
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee-row{height:15mm;break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .os-page .sig-signatures .split-row{height:7.2mm!important;min-height:7.2mm!important;padding:.5mm 1mm!important;}',
+      '#'+ROOT_ID+' .os-page .sig-invigilators .split-row{height:7.2mm!important;min-height:7.2mm!important;padding:.5mm 1mm!important;}',
+      '#'+ROOT_ID+' .os-page .os-approvals{display:none!important;}',
       '@media print{body.exam-official-print-mode>*:not(#'+ROOT_ID+'){display:none!important;}#'+ROOT_ID+'{display:block!important;}',
       '#'+ROOT_ID+' .op-table thead,#'+ROOT_ID+' .om-table thead,#'+ROOT_ID+' .os-table thead,#'+ROOT_ID+' .oh-table thead,#'+ROOT_ID+' .summary-table thead{display:table-header-group;}',
       '#'+ROOT_ID+' .op-table tr,#'+ROOT_ID+' .om-table tr,#'+ROOT_ID+' .os-table tr,#'+ROOT_ID+' .oh-table tr,#'+ROOT_ID+' .summary-table tr{break-inside:avoid;page-break-inside:avoid;}',

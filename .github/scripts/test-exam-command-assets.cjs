@@ -1451,8 +1451,12 @@ const signatureHtmlStart = officialPrintCenter.indexOf('function signatureHtml('
 const signatureHtmlEnd = officialPrintCenter.indexOf('function comprehensiveReportHtml(', signatureHtmlStart);
 const signatureHtmlSource = officialPrintCenter.slice(signatureHtmlStart, signatureHtmlEnd);
 assert.ok(officialPrintCenter.includes('function signatureGradeHtml(') &&
-  officialPrintCenter.includes('.sig-grade-pair{display:inline-flex;flex-direction:row;') &&
-  officialPrintCenter.includes('direction:ltr;'),
+  officialPrintCenter.includes('.sig-grade-pair{display:inline-block;direction:ltr;unicode-bidi:isolate;') &&
+  officialPrintCenter.includes("esc(match[1] + '/' + match[2])") &&
+  officialPrintCenter.includes('<span class="sig-school-range" dir="ltr">(9-12)</span>') &&
+  officialPrintCenter.includes('.sig-school-range{display:inline-block;direction:ltr;unicode-bidi:isolate;') &&
+  officialPrintCenter.includes('var rowsPerPage = 11;') &&
+  officialPrintCenter.includes('sig-signatures{width:32%!important;}'),
   'Signature class labels must preserve grade/section visual order in RTL print output');
 assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMonitors.length || model.specialRows.length)) pages.push([]);') &&
   signatureHtmlSource.includes("if (!periods.length && entry.scope !== 'grade12')") &&
@@ -1795,11 +1799,9 @@ const dailySignatureChecks = {
   specialRow: daySignatureHtml.includes('special-signature-row'),
   ministry: daySignatureHtml.includes('وزارة التعليم'),
   school: daySignatureHtml.includes('مدرسة أبو دجانة الأنصاري'),
-  gradeRange: daySignatureHtml.includes('(9-12)'),
+  gradeRange: daySignatureHtml.includes('<span class="sig-school-range" dir="ltr">(9-12)</span>') && daySignatureHtml.includes('sig-school-name'),
   country: daySignatureHtml.includes('سلطنة عُمان'),
-  classCode: daySignatureHtml.includes('class="sig-grade-pair"') &&
-    daySignatureHtml.includes('class="sig-grade-number" dir="ltr">11</span>') &&
-    daySignatureHtml.includes('class="sig-class-number" dir="ltr">1</span>'),
+  classCode: daySignatureHtml.includes('<span class="sig-grade-pair" dir="ltr">11/1</span>'),
   noPlainCountry: !daySignatureHtml.includes('سلطنة عمان'),
   noOldMinistry: !daySignatureHtml.includes('وزارة التربية والتعليم'),
   noOldDuty: !daySignatureHtml.includes('التكليف البديل'),
