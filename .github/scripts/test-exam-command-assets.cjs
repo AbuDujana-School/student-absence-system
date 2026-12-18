@@ -55,11 +55,11 @@ const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-overrides-1';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
-const managementViewScriptHref = './exam-command-management-view.js?v=20261216-stage-scope-hours-2';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261218-workspace-guards-1';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-dual-workspace-2';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-dual-workspace-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-workspace-distribution-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-dual-workspace-1';
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-dual-workspace-1';
@@ -738,9 +738,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v285['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v286['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v159['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v160['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -799,6 +799,24 @@ assert.match(html, /id="btn-print-menu" type="button" aria-haspopup="dialog"/,
   'The print center button must retain valid dialog semantics');
 assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
   'Service Worker must precache the independent floor-monitor manager');
+assert.ok(distributionManager.includes('const canOpen = examCloudAccess?.canManage === true') &&
+  distributionManager.includes('hasEditableExamWorkspace()') &&
+  distributionManager.includes('editable: canOpen && hasEditableExamWorkspace()'),
+  'The general administrator can inspect floor-monitor records before starting a draft, while writes remain workspace-gated');
+assert.ok(distributionManager.includes("await workspace?.begin?.('new')") &&
+  distributionManager.includes('await runAutoAllocation();'),
+  'The main distribution action starts an isolated new draft and calculates a proposal instead of only opening the manager');
+assert.ok(html.includes('function requireExamScheduleWorkspace()') &&
+  html.includes('if (!isExamScheduleWorkspaceEditable())') &&
+  html.includes('schedule-workspace-notice'),
+  'Schedule mutations are blocked with an explicit workspace notice while the official snapshot is read-only');
+assert.ok(managementView.includes('scheduleWorkspaceEditable') &&
+  managementView.includes('button:not([data-schedule-stage])') &&
+  managementView.includes('control.disabled = true'),
+  'Dynamically rendered schedule controls are disabled until a draft workspace is active');
+assert.ok(floorMonitorManager.includes('ابدأ «تعديل التوزيع المعتمد»') &&
+  floorMonitorManager.includes('window.ExamDistributionWorkspace?.activeMode'),
+  'Floor-monitor management explains the workspace requirement instead of misreporting missing administrator access');
 assert.ok(floorMonitorManager.includes('getContext') &&
   floorMonitorManager.includes('resolveLegacySelection') &&
   floorMonitorManager.includes('سجلات مراقبي الدور القديمة'),
@@ -1037,7 +1055,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v285['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v286['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
