@@ -9145,7 +9145,8 @@ test("revision conflict preserves a downloadable local recovery snapshot and nev
 test("state-changing exam entry points enforce the same manage-access guard", () => {
   const examPage = fs.readFileSync(path.join(REPO_ROOT, "exam-command.html"), "utf8");
   const cloudModule = fs.readFileSync(path.join(REPO_ROOT, "exam-command-cloud.js"), "utf8");
-  const source = examPage + "\n" + cloudModule;
+  const distributionManagerModule = fs.readFileSync(path.join(REPO_ROOT, "exam-command-distribution-manager.js"), "utf8");
+  const source = examPage + "\n" + cloudModule + "\n" + distributionManagerModule;
 
   const cloudPermission = cloudModule;
   expect(cloudPermission).toMatch(/function requireExamManagePermission\(\)\s*\{[\s\S]*?examCloudAccess\?\.canManage\s*!==\s*true/);
