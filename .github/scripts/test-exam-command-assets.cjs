@@ -1757,7 +1757,7 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   !dayMatrixHtml.includes('om-duty-subject') &&
   !dayMatrixHtml.includes('om-reserve-cell') &&
   dayMatrixHtml.includes('om-reference-warning no-print') &&
-  dayMatrixHtml.includes('سيظهر الاسم في كشف التوقيع اليومي فقط') &&
+  dayMatrixHtml.includes('سيظهر في كشف التوقيع اليومي فقط') &&
   !dayMatrixHtml.includes('هشام البدوي') &&
   !dayMatrixHtml.includes('<td class="om-teacher">هشام البدوي</td>'),
   'The daily reference matrix shows all grade/floor cells with serial numbers and LTR committee codes, keeps unmatched floor names in an on-screen warning, and never creates a duplicate teacher row');
