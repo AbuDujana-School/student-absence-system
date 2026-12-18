@@ -1734,9 +1734,9 @@ assert.equal((fullPeriodHtml.match(/class="day-head om-day-head /g) || []).lengt
 const nineDayHtml = printApi.matrixHtml([printDate1,matrixRangeStart,matrixRangeEnd]);
 assert.equal((nineDayHtml.match(/class="day-head om-day-head /g) || []).length,9,
   'The nine-day reference matrix must keep all nine dates on every page');
-assert.equal((nineDayHtml.match(/<col style="width:5\\.7000mm">/g) || []).length,36,
+assert.equal((nineDayHtml.match(/<col style="width:5\.7000mm">/g) || []).length,36,
   'The nine-day reference matrix must use exactly 36 grade columns at 5.70mm each');
-assert.equal((nineDayHtml.match(/<col style="width:3\\.7500mm">/g) || []).length,9,
+assert.equal((nineDayHtml.match(/<col style="width:3\.7500mm">/g) || []).length,9,
   'The nine-day reference matrix must use exactly nine floor-monitor columns at 3.75mm each');
 assert.ok(nineDayHtml.includes('<col style="width:6mm">') && nineDayHtml.includes('<col style="width:43mm">'),
   'The nine-day reference matrix must keep the 6mm serial and 43mm teacher-name columns');
@@ -1745,7 +1745,6 @@ assert.ok(fullPeriodHtml.includes('الفترة: 22/12/2026 — 30/12/2026') &&
   !fullPeriodHtml.includes('صفحة 1 من 1') &&
   !fullPeriodHtml.includes('الجمعة') && !fullPeriodHtml.includes('السبت'),
   'The printed matrix must show the complete requested date span without weekend columns');
-printMetrics.activeCommitteeReads = 0;
 const savedReferenceRoster = demoState.teachers;
 const savedReferenceAssignments = demoState.assignments;
 const savedReferenceFloor = demoState.floorMonitorAssignments;
@@ -1778,6 +1777,7 @@ demoState.assignments = savedReferenceAssignments;
 demoState.floorMonitorAssignments = savedReferenceFloor;
 printWindow.ExamSpecialCommittee.getPrintRecords = savedSpecialPrintRecords;
 
+printMetrics.activeCommitteeReads = 0;
 const oneDayHours = printApi.hoursModel('core',[printDate1]);
 assert.equal(printMetrics.activeCommitteeReads,1,
   'The hours report must expand the active committee schedule once, not once per floor-monitor assignment');
