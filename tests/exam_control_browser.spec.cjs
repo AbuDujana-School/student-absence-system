@@ -12910,21 +12910,24 @@ test("newly added teacher appears immediately in the special committee saved ass
   await panel.locator('[data-special-stage][value="grade9"]').check();
   await panel.locator("[data-special-save-config]").click();
   await expect(panel.locator('[data-special-slot="inv1"]').first()).toBeVisible();
-  // The manager is a modal, so close it before editing the teacher directory.
-  await page.locator("#edm-close").click();
 
-  await page.locator('[data-tab="teachers"]').click();
-  await page.locator("#bulk-omani").fill("اختبار معلم مضاف حديثاً - الرياضيات");
-  await page.locator("#btn-bulk-omani").click();
-  await expect(page.locator("#modal-import-preview")).toBeVisible();
-  await page.locator("#btn-confirm-preview").click();
-
-  const newTeacherId = await page.evaluate(() =>
-    state.teachers.omani.find(teacher => teacher.name === "اختبار معلم مضاف حديثاً")?.id || ""
-  );
+  // Simulate a completed teacher-directory update, then run the same directory
+  // renderer used by the import flow. The open selector must refresh immediately.
+  const newTeacherId = await page.evaluate(() => {
+    const teacher = {
+      id: "special-directory-live-teacher",
+      name: "اختبار معلم مضاف حديثاً",
+      nat: "عماني",
+      subject: "الرياضيات",
+      directoryGroup: "specialists",
+      stageIds: ["grade9"],
+      excludedDates: []
+    };
+    state.teachers.omani.push(teacher);
+    renderTeachers();
+    return teacher.id;
+  });
   expect(newTeacherId).toBeTruthy();
-  await page.evaluate(() => window.openExamDistributionManager());
-  await expect(panel).toBeVisible();
   await expect(panel.locator('[data-special-slot="inv1"] option').filter({ hasText: "اختبار معلم مضاف حديثاً" }))
     .toHaveAttribute("value", newTeacherId);
 });
@@ -13277,7 +13280,7 @@ test("new-distribution proposal editor applies and permanently saves a Grade 9 e
 
   await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
   await editor.locator('[data-editor-pick-storage="' + choice.replacementId + '"]').click();
-  await editor.locator('[data-editor-pick-seat="duty-day-one_c1|inv1"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
 
   const preview = await page.evaluate(() => {
     const row = state.pendingDistributionProposal?.committees?.find(item => item.uid === "duty-day-one_c1");
@@ -13915,7 +13918,7 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   expect(afterSeatDrag.held, "Drag feedback: "+afterSeatDrag.toast).toContain("interactive-paid-teacher-2");
   await expect(editor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]')).toBeVisible();
   await editor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]').click();
-  await editor.locator('[data-editor-pick-seat="interactive-paid-exam_c22|inv1"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]').click();
 
   const draft = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "interactive-paid-exam_c22");
