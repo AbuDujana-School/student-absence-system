@@ -701,9 +701,6 @@
       inv1Id: '',
       inv2Id: ''
     }));
-    const plannedRecordsByUid = new Map(plannedRecordSnapshots.map(record => [
-      String(record.uid), record
-    ]));
     const plannedRecords = () => {
       plannedRecordSnapshots.forEach(record => {
         const saved = byUid.get(String(record.uid)) || {};
