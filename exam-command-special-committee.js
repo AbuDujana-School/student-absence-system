@@ -434,7 +434,8 @@
     item.stageIds = event.stageIds.slice();
     item[slot + 'Id'] = teacher ? String(teacher.id) : '';
     item[slot + 'Manual'] = !!teacher;
-    item[slot + 'ExternalName'] = cleanExternalName;
+    if (cleanExternalName) item[slot + 'ExternalName'] = cleanExternalName;
+    else delete item[slot + 'ExternalName'];
     if (index >= 0) next.assignments[index] = item;
     else next.assignments.push(item);
     saveState(next, teacher ? 'تم حفظ التكليف اليدوي للجنة الخاصة.' :
