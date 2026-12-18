@@ -2483,6 +2483,38 @@
     function recomputeDerivedState(options = {}) {
       deferredReleaseOptimizationPending = options.skipReleaseOptimization === true;
       const committees = state.assignments || [];
+      if (options.specialOnly === true) {
+        // Special-committee saves change only this independent duty ledger.
+        // The regular schedule, release decisions, and ordinary assignments are
+        // unchanged, so refresh only the derived workload/fairness projections.
+        const specialRecords = window.ExamSpecialCommittee?.getPrintRecords?.() || [];
+        const activeCommittees = committees.length ? committees : getActiveCommittees();
+        const coreCommittees = getCoreDistributionCommittees(activeCommittees);
+        const specialCoreRecords = specialRecords.filter(record =>
+          Array.isArray(record.stageIds) &&
+          record.stageIds.some(stageId => ['grade9', 'grade10', 'grade11'].includes(String(stageId)))
+        );
+        const augment = window.ExamSpecialCommittee?.augmentTeacherStats;
+        const baseFullStats = Array.isArray(state.teacherStats) ? state.teacherStats : [];
+        const baseCoreStats = Array.isArray(state.coreTeacherStats) ? state.coreTeacherStats : [];
+        const fullSpecialStats = augment ? augment(baseFullStats) : baseFullStats;
+        const coreSpecialStats = augment
+          ? augment(baseCoreStats, { stageIds: ['grade9', 'grade10', 'grade11'] })
+          : baseCoreStats;
+        state.fairnessMetrics = computeFairnessMetrics(
+          fullSpecialStats,
+          [...activeCommittees, ...specialRecords],
+          state.lastValidation || { violations: [] }
+        );
+        state.coreFairnessTeacherStats = coreSpecialStats;
+        state.coreFairnessMetrics = computeFairnessMetrics(
+          coreSpecialStats,
+          [...coreCommittees, ...specialCoreRecords],
+          state.coreLastValidation || { violations: [] }
+        );
+        state.specialCommitteeTeacherStats = augment ? augment(baseFullStats) : baseFullStats;
+        return;
+      }
       // Approval already performs an independent full-schedule release-plan and
       // assignment validation before mutating the draft. Reuse those immutable
       // results here instead of running the same expensive checks a second time.
