@@ -991,6 +991,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureFloorDutySeparated: signature.includes("مراقبو الدور") && signature.includes("معلم مراقب دور فعلي") && !signature.includes("فترة التكليف"),
       singlePeriodOmitsPeriodHeading: !grade12SignatureHtml.includes("sig-period-heading") && !grade12SignatureHtml.includes("الفترة الأولى"),
       signatureHasApproval: signature.includes("مسؤول الكنترول") && signature.includes("رئيس لجنة الكنترول") && signature.includes("مدير المدرسة"),
+      signatureOmitsEmptyReserveSection: !signature.includes("reserve-signature-section") && !grade12SignatureHtml.includes("reserve-signature-section"),
       signatureHasReserveSection: signatureWithReserve.includes("معلمو الاحتياط") && signatureWithReserve.includes("معلم ثاني عشر حصري") && signatureWithReserveModel.reserveNames.includes("معلم ثاني عشر حصري"),
       signatureExcludesAlreadyAssignedReserve: (() => {
         const reserveDocument = document.createElement("div");
@@ -1171,6 +1172,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureFloorDutySeparated).toBe(true);
   expect(result.singlePeriodOmitsPeriodHeading).toBe(true);
   expect(result.signatureHasApproval).toBe(true);
+  expect(result.signatureOmitsEmptyReserveSection).toBe(true);
   expect(result.matrixHasFirstPeriod).toBe(true);
   expect(result.matrixGrade9FirstPeriod).toBe(true);
   expect(result.matrixGrade9SecondPeriod).toBe(true);
