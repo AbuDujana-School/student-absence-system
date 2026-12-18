@@ -15,7 +15,13 @@ function renderHeaderStats() {
   const committees = getActiveCommittees();
   const { peak } = computePeakConcurrent(committees);
   const dailyRequirement = computeDailyStaffRequirement(committees);
-  const totalT = state.teachers.omani.length + state.teachers.expat.length;
+  const directoryCounts = computeTeacherMonitoringCounts(
+    [...state.teachers.omani, ...state.teachers.expat],
+    state.assignments,
+    committees,
+    window.ExamSpecialCommittee?.getPrintRecords?.() || []
+  );
+  const totalT = directoryCounts.directoryTotal;
   const peakEl = document.getElementById('hdr-peak-concurrent');
   if (peakEl) peakEl.textContent = peak;
   document.getElementById('nav-teacher-count').textContent = totalT;
