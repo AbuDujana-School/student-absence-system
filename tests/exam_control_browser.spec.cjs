@@ -13345,7 +13345,7 @@ test("interactive editor allows audited expatriate Grade 9 exception and persist
   // Vacate the one-seat Grade 9 committee, then assign an expatriate from storage.
   await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
   await editor.locator('[data-editor-pick-storage="duty-swap-teacher-2"]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"] .edm-ie-person > div').first().click();
 
   const draftState = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
@@ -13782,7 +13782,7 @@ test("interactive edit releases same-day floor-monitor duty into the draft befor
   // Reapply the move and explicitly save the draft. The saved workspace must
   // contain the released floor duty while the official snapshot retains it.
   await editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-two_c1"][data-editor-slot="inv1"] .edm-ie-person > div').first().click();
   await editor.locator("[data-editor-save-draft]").click();
   await expect.poll(() => page.evaluate(() => {
     const envelope = StorageManager.serialize();
