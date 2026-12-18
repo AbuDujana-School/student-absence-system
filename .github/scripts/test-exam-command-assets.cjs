@@ -698,7 +698,7 @@ const proposalModel = JSON.parse(JSON.stringify(
         { uid: 'proposal-g10', stageId: 'grade10', requiredMonitorCount: 2,
           inv1: { id: 'preview-2' }, inv2: null },
         { uid: 'proposal-g11', stageId: 'grade11', requiredMonitorCount: 2,
-          inv1: null, inv2: null }
+          inv1: null, inv2: { id: 'external:monitor-preview', name: 'مراقب خارجي', externalManual: true } }
       ],
       grade12Committees: [
         { uid: 'proposal-g12', stageId: 'grade12', requiredMonitorCount: 2,
