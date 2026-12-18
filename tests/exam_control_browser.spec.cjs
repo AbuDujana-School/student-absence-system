@@ -452,14 +452,14 @@ async function openExam(page, options = {}) {
       cloudCore.assignments.some(item => item && (item.inv1Id || item.inv2Id));
     const mode = persistedWorkspace?.mode || options.workspaceMode ||
       (hasOfficialDuty ? "edit" : "new");
-    const opened = await page.evaluate(async (requestedMode, resumeExisting) => {
+    const opened = await page.evaluate(async ({ requestedMode, resumeExisting }) => {
       const api = window.ExamDistributionWorkspace;
       if (!api) return false;
       if (api.activeMode === requestedMode) return true;
       return resumeExisting
         ? await api.resume(requestedMode)
         : await api.begin(requestedMode);
-    }, mode, !!persistedWorkspace);
+    }, { requestedMode: mode, resumeExisting: !!persistedWorkspace });
     if (!opened) throw new Error("Could not open exam workspace mode: " + mode);
     await page.waitForFunction(expected =>
       window.ExamDistributionWorkspace?.activeMode === expected, mode, { timeout: 15000 });

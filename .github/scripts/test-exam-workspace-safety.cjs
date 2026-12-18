@@ -13,13 +13,25 @@ const serializeSource = html.slice(serializeStart, serializeEnd);
 assert.match(serializeSource, /hasUnsavedChanges[\s\S]*examInteractiveDraftSaveAuthorized/,
   'Generic serialization must not copy unsaved interactive edits into the durable workspace payload.');
 const pauseStart = html.indexOf('async function pauseExamDistributionWorkspace()');
-const pauseEnd = html.indexOf('\n    async function discardExamDistributionWorkspace()', pauseStart);
+const pauseEnd = html.indexOf('async function discardExamDistributionWorkspace(', pauseStart);
 assert.ok(pauseStart >= 0 && pauseEnd > pauseStart, 'Workspace pause function must be available.');
 const pauseSource = html.slice(pauseStart, pauseEnd);
 assert.match(pauseSource, /hasUnsavedChanges[\s\S]*return false/,
   'Pausing must refuse to hide unsaved interactive changes.');
 assert.ok(pauseSource.indexOf('hasUnsavedChanges') < pauseSource.indexOf('StorageManager.save()'),
   'The unsaved-change guard must run before any pause persistence.');
+const editor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
+const moveStart = editor.indexOf('function move(source,targetUid,targetSlot)');
+const moveEnd = editor.indexOf('function undo()', moveStart);
+assert.ok(moveStart >= 0 && moveEnd > moveStart, 'Interactive committee move handler must be available.');
+const moveSource = editor.slice(moveStart, moveEnd);
+assert.doesNotMatch(moveSource, /clearFloorDutyForDate/,
+  'Moving a committee monitor must never erase a same-day floor-monitor duty.');
+assert.match(moveSource, /candidateIssue\(person,target,rows,ignored,targetSlot\)/,
+  'A floor-monitor duty must be validated as a same-day conflict before committee assignment.');
+assert.doesNotMatch(editor.slice(editor.indexOf('function renderStorage('), editor.indexOf('function renderKpis(')),
+  /floorReleasable|متاح بعد إلغاء مراقبة الدور/,
+  'Floor monitors must not be offered as available committee candidates.');
 const saveDraftStart = html.indexOf('saveDraft: async function()');
 const saveDraftEnd = html.indexOf('\n      },', saveDraftStart);
 assert.ok(saveDraftStart >= 0 && saveDraftEnd > saveDraftStart, 'Explicit draft save API must be available.');

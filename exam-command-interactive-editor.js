@@ -399,8 +399,7 @@
       !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length
     ).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
     const matches=item=>{
-      const floorReleasable=currentMode()==='edit'&&item.status.type==='busy'&&item.status.label==='مراقب دور';
-      if(storageFilter==='available'&&!['available','available-paid','available-special'].includes(item.status.type)&&!floorReleasable)return false;
+      if(storageFilter==='available'&&!['available','available-paid','available-special'].includes(item.status.type))return false;
       if(storageFilter==='busy'&&item.status.type!=='busy')return false;
       if(query&&!(''+teacherName(item.teacher)+' '+String(item.teacher.subject||'')).toLocaleLowerCase('ar').includes(query))return false;
       return true;
@@ -415,10 +414,9 @@
     ).filter(matches);
     const renderPerson=(item,isHeld)=>{
       const teacher=item.teacher,stat=stats.get(String(teacher.id));
-      const floorOnly=item.status.type==='busy'&&item.status.label==='مراقب دور';
-      const available=item.status.type!=='busy'||(floorOnly&&which==='edit');
+      const available=item.status.type!=='busy';
       const canUse=available&&(which==='proposal'||which==='edit');
-      const statusLabel=floorOnly&&which==='edit'?'متاح بعد إلغاء مراقبة الدور في المسودة':item.status.label;
+      const statusLabel=item.status.label;
       const isSelected=String(selected?.teacherId||'')===String(teacher.id);
       return '<article class="edm-ie-storage-person '+(available?'available':'busy')+(isSelected?' selected':'')+'"'+
         (canUse?' draggable="true" data-editor-drag="storage" data-editor-teacher="'+esc(teacher.id)+'" data-editor-held="'+(isHeld?'true':'false')+'"':'')+'>'+
@@ -719,19 +717,17 @@
     const ignored=new Set([String(targetUid)]);if(source.fromUid)ignored.add(String(source.fromUid));
     const person=rosterTeacher(source.teacherId);if(!person){notify('لم نعثر على المعلم في دليل المدرسة.','error');return false;}
     const before=makeSnapshot(rowsCache);
-    const releasedFloorDuties=which==='edit'?clearFloorDutyForDate(person,target.date):0;
+    // A floor-monitor assignment is a real same-day duty, not a temporary
+    // reservation that committee editing may silently release. Keep it intact
+    // and reject any drag/drop that would double-book that teacher.
     const issue=candidateIssue(person,target,rows,ignored,targetSlot);
     if(issue&&!issue.startsWith('استثناء إداري:')){
-      state.floorMonitorAssignments=JSON.parse(JSON.stringify(before.floorMonitorAssignments||[]));
       notify(issue,'error');return false;
     }
-    let swappedFloorDuties=0;
     if(targetPerson?.id&&sourceRow){
       const swapped=rosterTeacher(targetPerson.id);
-      swappedFloorDuties=which==='edit'?clearFloorDutyForDate(swapped,sourceRow.date):0;
       const other=candidateIssue(swapped,sourceRow,rows,ignored,sourceSlot);
       if(other&&!other.startsWith('استثناء إداري:')){
-        state.floorMonitorAssignments=JSON.parse(JSON.stringify(before.floorMonitorAssignments||[]));
         notify('تعذر التبديل: '+other,'error');return false;
       }
     }
@@ -748,11 +744,7 @@
       : targetPerson?.id
         ? 'استبدال '+teacherName(targetPerson)+' في '+targetLabel+' بالمعلم '+teacherName(person)+'؛ نُقل المستبدل إلى الحفظ المؤقت.'
         : 'نقل '+teacherName(person)+' من '+sourceLabel+' إلى '+targetLabel+'، '+dateKey(target.date)+'.';
-    const floorAudit=(releasedFloorDuties+swappedFloorDuties)>0
-      ? ' أُلغي '+(releasedFloorDuties+swappedFloorDuties)+' تكليف مراقبة دور في يوم اللجنة ضمن المسودة.'
-      : '';
-    const finalActionText=actionText+floorAudit;
-    const ok=saveRows(rows,which,before,finalActionText);
+    const ok=saveRows(rows,which,before,actionText);
     if(!ok){history.pop();state.floorMonitorAssignments=JSON.parse(JSON.stringify(before.floorMonitorAssignments||[]));temporaryHoldIds=new Set(before.holds||[]);}
     if(ok&&issue.startsWith('استثناء إداري:'))notify(issue+' سُجل الاستثناء على لجنة التاسع.','warning');
     return ok;
