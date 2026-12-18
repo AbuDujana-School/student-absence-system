@@ -358,8 +358,19 @@ function examDutyTimesOverlap(a, b) {
 
 function isCoreTeacherUnavailableOnDate(teacher, date, exceptUid = null) {
   if (!teacher) return true;
-  // Keep the Grade 12 eligibility rule date-scoped and unchanged.
-  return isTeacherAssignedToGrade12OnDate(teacher.id, date, exceptUid);
+  const ignoredUid = exceptUid && typeof exceptUid === 'object'
+    ? String(exceptUid.uid || '') : String(exceptUid || '');
+  // Grade 12 paid assignments reserve the teacher for that exam date.
+  if (isTeacherAssignedToGrade12OnDate(teacher.id, date, ignoredUid || null)) return true;
+  // A selected floor-monitor name is a real daily duty. It blocks every
+  // committee assignment on that date until the administrator removes the
+  // teacher from the floor-monitor list; period overlap is intentionally irrelevant.
+  const floorChecker = typeof ConstraintValidator !== 'undefined' &&
+    typeof ConstraintValidator.createFloorMonitorConflictChecker === 'function'
+      ? ConstraintValidator.createFloorMonitorConflictChecker(
+          typeof getActiveCommittees === 'function' ? getActiveCommittees() : []
+        ) : null;
+  return floorChecker ? floorChecker(teacher, { date }) : false;
 }
 
 function isTeacherAssignedToSpecialCommitteeOnDate(teacherId, date, committee = null) {
