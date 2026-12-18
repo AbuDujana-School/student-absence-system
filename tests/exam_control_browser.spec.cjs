@@ -13787,6 +13787,59 @@ test("interactive editor displays correction dates that have no active exam comm
 });
 
 
+test("interactive storage keeps an excused teacher unavailable even with a non-overlapping special duty", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 13;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  const excusedTeacher = payload.teachers.omani.concat(payload.teachers.expat)
+    .find(teacher => teacher.id === "duty-swap-teacher-2");
+  excusedTeacher.excludedDates = ["2026/12/20"];
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  payload.specialCommittee = {
+    enabled: true,
+    monitorCount: 1,
+    stageIds: ["grade9"],
+    assignments: [{
+      uid: "special-non-overlap-storage-status",
+      date: "2026/12/20",
+      start: "11:00",
+      end: "12:00",
+      startMin: 660,
+      endMin: 720,
+      actualMinutes: 60,
+      hours: 1,
+      segments: [{ start: "11:00", end: "12:00", startMin: 660, endMin: 720 }],
+      periodId: "special-later",
+      stageIds: ["grade9"],
+      inv1Id: "duty-swap-teacher-2",
+      inv2Id: "",
+      inv1Manual: true,
+      inv2Manual: false
+    }]
+  };
+
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+
+  const teacherCard = editor.locator('[data-editor-pick-storage="duty-swap-teacher-2"]');
+  await expect(teacherCard).toBeVisible();
+  await expect(teacherCard.locator("..")).toContainText("استثناء/إعفاء");
+  await expect(teacherCard).toBeDisabled();
+});
+
+
 test("interactive editor excludes one-day monitors only from the day-equity comparison", async ({ page }) => {
   const dates = [
     "2026/12/20", "2026/12/21", "2026/12/22",
