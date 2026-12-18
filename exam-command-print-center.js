@@ -778,7 +778,9 @@
       for (var gradeColumn = 0; gradeColumn < 3; gradeColumn++) {
         matrixColumns += '<col style="width:' + gradeColumnWidth.toFixed(2) + 'mm">';
       }
-      matrixColumns += '<col style="width:0.5mm">';
+      // Keep the reserve column narrow but allocate enough width for the
+      // fixed table grid to fill the printable area without stretching grade cells.
+      matrixColumns += '<col style="width:3mm">';
     });
     matrixColumns += '</colgroup>';
     datePages.forEach(function(datePage) {
@@ -1053,8 +1055,8 @@
         var byPeriod=state.standbyPlan && state.standbyPlan.byPeriod && typeof state.standbyPlan.byPeriod==='object' ? state.standbyPlan.byPeriod : {};
         var manual=state.standbyManualByPeriod && typeof state.standbyManualByPeriod==='object' ? state.standbyManualByPeriod : {};
         function resolvedPeriod(record) {
-          return typeof getExamPeriodId === 'function'
-            ? val(getExamPeriodId(record)) : val(record.periodId);
+          var inferred = typeof getExamPeriodId === 'function' ? val(getExamPeriodId(record)) : '';
+          return inferred || val(record.periodId || record.periodNumber || record.period);
         }
         var allowedPeriods=new Set(scheduledOnDate.filter(function(record){return scope==='grade12'?record.stageId==='grade12':['grade9','grade10','grade11'].includes(record.stageId);})
           .filter(function(record){return periodId===undefined || resolvedPeriod(record)===String(periodId || '');})
