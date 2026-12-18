@@ -778,9 +778,9 @@
       for (var gradeColumn = 0; gradeColumn < 3; gradeColumn++) {
         matrixColumns += '<col style="width:' + gradeColumnWidth.toFixed(2) + 'mm">';
       }
-      // Keep the reserve column narrow but allocate enough width for the
-      // fixed table grid to fill the printable area without stretching grade cells.
-      matrixColumns += '<col style="width:3mm">';
+      // Keep reserve in its established narrow column; Grade 12 follows it as
+      // a unified daily visibility column while its detailed register stays separate.
+      matrixColumns += '<col style="width:3mm"><col style="width:' + gradeColumnWidth.toFixed(2) + 'mm">';
     });
     matrixColumns += '</colgroup>';
     datePages.forEach(function(datePage) {
@@ -789,12 +789,13 @@
       teacherPages.forEach(function(teacherPage,teacherPageIndex) {
         var dayHeaders = datePage.map(function(date) {
           var first = model.records.find(function(record){return record.date===date;});
-          return '<th class="day-head day-group" colspan="4"><span>'+esc(dayName(date,first&&first.day))+
+          return '<th class="day-head day-group" colspan="5"><span>'+esc(dayName(date,first&&first.day))+
             '</span><bdi dir="ltr">'+esc(displayDate(date))+'</bdi></th>';
         }).join('');
         var subHeaders = datePage.map(function() {
           return '<th class="stage-subhead">9</th><th class="stage-subhead">10</th>'+
-            '<th class="stage-subhead">11</th><th class="stage-subhead reserve-subhead"><span class="om-vertical-label">احتياط</span></th>';
+            '<th class="stage-subhead">11</th><th class="stage-subhead reserve-subhead floor-subhead"><span class="om-vertical-label">احتياط</span></th>'+
+            '<th class="stage-subhead">12</th>';
         }).join('');
         function gradeCell(duty,stage) {
           var items = duty && duty.assignmentsByStage
@@ -826,7 +827,7 @@
               ? '<td class="om-day-cell om-reserve-cell"><strong>x</strong></td>'
               : '<td class="om-day-cell om-empty-grade"></td>';
             return gradeCell(duty,'grade9')+gradeCell(duty,'grade10')+
-              gradeCell(duty,'grade11')+reserve;
+              gradeCell(duty,'grade11')+reserve+gradeCell(duty,'grade12');
           }).join('');
           return '<tr><td class="om-teacher">'+esc(teacher.name)+'</td>'+cells+'</tr>';
         }).join('');
@@ -891,10 +892,10 @@
           '<span><b class="om-legend-period">1</b>الفترة الأولى</span>'+
           '<span><b class="om-legend-period">2</b>الفترة الثانية</span>'+
           '<span><b class="om-legend-period">x</b>احتياط</span>'+
-          '<span>الصفوف: 9 • 10 • 11</span></div>'+
+          '<span>الصفوف: 9 - 10 - 11 - 12</span></div>'+
           '<table class="om-matrix-table">'+matrixColumns+'<thead class="om-floor-head-label"><tr><th class="om-teacher-head" rowspan="2">اسم المعلم</th>'+dayHeaders+
           '</tr><tr>'+subHeaders+'</tr></thead><tbody>'+rows+'</tbody></table>'+
-          '<div class="om-sheet-footer"><span>سجل التكليفات الفعلية للصفوف 9–11 والاحتياط</span>'+
+          '<div class="om-sheet-footer"><span>المصفوفة اليومية الموحدة للصفوف 9–12 والاحتياط؛ وسجل الثاني عشر التفصيلي مستقل</span>'+
           '<span>تاريخ الطباعة: '+esc(printDateToday())+'</span><span>صفحة __PAGE__ من __TOTAL__</span></div></section>');
         function supplementHeader(title) {
           return '<div class="om-sheet-header"><div class="om-sheet-right">وزارة التعليم<br>مدرسة أبو دجانة الأنصاري للبنين <bdi dir="ltr">(9-12)</bdi></div>'+
@@ -948,9 +949,14 @@
       });
     });
     var floorMonitors = [], floorGroups = new Map();
+    function resolvedPeriod(record) {
+      var savedPeriod = val(record.periodId || record.periodNumber || record.period);
+      var inferred = typeof getExamPeriodId === 'function' ? val(getExamPeriodId(record)) : '';
+      return savedPeriod || inferred;
+    }
     var scheduledOnDate = activeRecords(date).filter(function (record) {
       return record.date === date &&
-        (periodId === undefined || val(record.periodId) === String(periodId || ''));
+        (periodId === undefined || resolvedPeriod(record) === String(periodId || ''));
     });
     function floorPeriodInScope(periodRecords) {
       var hasCore = periodRecords.some(function (record) {
@@ -1054,11 +1060,6 @@
       reserveNames:(function(){
         var byPeriod=state.standbyPlan && state.standbyPlan.byPeriod && typeof state.standbyPlan.byPeriod==='object' ? state.standbyPlan.byPeriod : {};
         var manual=state.standbyManualByPeriod && typeof state.standbyManualByPeriod==='object' ? state.standbyManualByPeriod : {};
-        function resolvedPeriod(record) {
-          var savedPeriod = val(record.periodId || record.periodNumber || record.period);
-          var inferred = typeof getExamPeriodId === 'function' ? val(getExamPeriodId(record)) : '';
-          return savedPeriod || inferred;
-        }
         var allowedPeriods=new Set(scheduledOnDate.filter(function(record){return scope==='grade12'?record.stageId==='grade12':['grade9','grade10','grade11'].includes(record.stageId);})
           .filter(function(record){return periodId===undefined || resolvedPeriod(record)===String(periodId || '');})
           .map(function(record){return date+'|'+resolvedPeriod(record);}).filter(function(key){return key.slice(date.length+1);}));
@@ -1071,14 +1072,17 @@
           // any committee in the same period, including the separate Grade 12 scope.
           scheduledOnDate.filter(function(record){return resolvedPeriod(record)===currentPeriodId;})
             .forEach(function(record){
-              var saved=assignments.get(record.uid);
+              var examId=val(record.examId || record.id), committee=val(record.committeeNum);
+              var expectedUid=examId && committee ? examId+'_c'+committee : '';
+              var saved=assignments.get(record.uid) || (expectedUid ? assignments.get(expectedUid) : null);
               if (!saved) {
-                var examId=val(record.examId || record.id), committee=val(record.committeeNum);
                 saved=(Array.isArray(state.assignments)?state.assignments:[]).find(function(item){
-                  return item && val(item.uid)===examId+'_c'+committee;
+                  return item && (val(item.uid)===val(record.uid) || (expectedUid && val(item.uid)===expectedUid));
                 }) || null;
               }
               ['inv1','inv2'].forEach(function(slot){
+                var rawId=val(saved && saved[slot+'Id']);
+                if(rawId) assignedInPeriod.add('id:'+rawId);
                 var assignedPerson=resolveSavedPerson(saved,slot,maps);
                 var assignedKey=personKey(assignedPerson);
                 if(assignedKey) assignedInPeriod.add(assignedKey);
