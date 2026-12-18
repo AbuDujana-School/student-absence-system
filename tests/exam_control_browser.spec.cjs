@@ -13865,6 +13865,12 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   expect(replaced.seat).toBe("interactive-paid-teacher-4");
   expect(replaced.held).toContain("interactive-paid-teacher-3");
   await expect(resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-3"]')).toBeVisible();
+  // A displaced teacher can be dragged back from temporary hold to unassigned.
+  await resumedEditor.locator('[data-editor-drag="storage"][data-editor-teacher="interactive-paid-teacher-3"][data-editor-held="true"]')
+    .dragTo(resumedEditor.locator('[data-editor-pool="unassigned"]'));
+  expect(await page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  )).not.toContain("interactive-paid-teacher-3");
   await resumedEditor.locator("[data-editor-undo]").click();
   const restoredAfterUndo = await page.evaluate(() => ({
     seat: window.ExamInteractiveAssignmentEditor.getRows()
