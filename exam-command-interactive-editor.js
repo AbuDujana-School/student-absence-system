@@ -2,7 +2,7 @@
   'use strict';
   const ROOT_ID = 'edm-interactive-editor';
   let root = null, rowsCache = [], selected = null, storageDay = '', storageFilter = 'all';
-  let searchQuery = '', history = [], mode = 'hidden', renderBusy = false, dragPayload = null;
+  let searchQuery = '', history = [], mode = 'hidden', renderBusy = false, dragPayload = null, hasUnsavedChanges = false;
 
   const byId = id => document.getElementById(id);
   const esc = value => typeof SecurityUtils !== 'undefined' && SecurityUtils.escapeHtml
@@ -428,7 +428,7 @@
       rowsCache=getRows(mode);const stats=statsFor(rowsCache);
       const editable=mode==='proposal'||mode==='edit';
       const approvalButton=byId(mode==='proposal'?'edm-proposal-approve':'exam-workspace-approve-edit');
-      const approvalDisabled=!approvalButton||approvalButton.disabled||approvalButton.classList.contains('hidden');
+      const approvalDisabled=!approvalButton||approvalButton.disabled||approvalButton.classList.contains('hidden')||(mode==='edit'&&hasUnsavedChanges);
       const editOfficialDisabled=examCloudAccess?.canManage!==true||
         examCloudAccess?.isGeneralAdmin!==true||EXAM_COMMITTEES_VIEWER_MODE===true;
       const discardButton=byId('edm-proposal-discard');
@@ -440,11 +440,11 @@
         renderKpis(rowsCache)+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
         '<button type="button" class="btn" data-editor-undo'+(!history.length?' disabled':'')+'>تراجع عن آخر حركة</button>'+
         (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal'+(discardDisabled?' disabled':'')+'>إلغاء المعاينة</button>':'')+
-        (editable?'<button type="button" class="btn primary" data-editor-approve'+(approvalDisabled?' disabled':'')+'>'+(mode==='proposal'?'اعتماد المقترح وحفظه':'اعتماد التعديلات وحفظها')+'</button>':
+        (editable?(mode==='edit'?'<button type="button" class="btn" data-editor-save-draft'+(!hasUnsavedChanges?' disabled':'')+'>حفظ المسودة</button>':'')+'<button type="button" class="btn primary" data-editor-approve'+(approvalDisabled?' disabled':'')+'>'+(mode==='proposal'?'اعتماد المقترح وحفظه':'اعتماد التعديلات وحفظها')+'</button>':
           '<button type="button" class="btn primary" data-editor-start-edit'+(editOfficialDisabled?' disabled':'')+'>تعديل التوزيع المعتمد</button>')+
         '</div></div><div class="notice">'+
         (mode==='proposal'?'كل حركة تعدّل المقترح فقط؛ لا تتغير السجلات الرسمية قبل الاعتماد.':
-         mode==='edit'?'التعديلات تحفظ في مسودة الكنترول السحابية، وتظهر في التقارير والطباعة بعد الاعتماد.':
+         mode==='edit'?(hasUnsavedChanges?'توجد تغييرات غير محفوظة؛ تبقى في المحرر ولا يتغير التوزيع الرسمي حتى الحفظ ثم الاعتماد.':'المسودة محفوظة؛ لا يتغير التوزيع الرسمي إلا بعد الاعتماد الصريح.'):
          'هذه هي التشكيلة الرسمية التي تقرؤها بقية القوائم والتقارير والطباعة. ابدأ التعديل لفتح مسودة مستقلة.')+
         ' قاعدة السلامة: لا تكليفين للمعلم في التاريخ نفسه، ولا نقل في أيام التصحيح أو مراقبة الدور أو الاستثناءات أو تعارض التخصص.</div>'+
         '<div class="main"><div class="edm-ie-board-wrap">'+renderBoard(rowsCache,stats,mode)+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>';
@@ -465,15 +465,11 @@
     state.assignments=cloneRows(rows);
     if(details&&typeof logAudit==='function')logAudit('تعديل تفاعلي للتوزيع',String(details).slice(0,240));
     recomputeDerivedState({skipReleaseOptimization:true});
-    if(StorageManager.save()!==true){
-      state.assignments=cloneRows(oldSnapshot.rows);state.lockedCommittees=JSON.parse(JSON.stringify(oldSnapshot.locks||{}));
-      if(oldSnapshot.audit)state.auditLog=oldSnapshot.audit.slice();
-      recomputeDerivedState({skipReleaseOptimization:true});render();return false;
-    }
+    hasUnsavedChanges=true;
     selected=null;render();
     if(typeof window.refreshExamDistributionManager==='function')window.refreshExamDistributionManager();
     if(typeof renderAll==='function')renderAll();
-    notify('حُفظ التعديل في مسودة الكنترول. اعتمده بعد اكتمال المراجعة ليصبح رسمياً في جميع القوائم.','success');
+    notify('التغيير ظاهر في المحرر فقط ولم يُحفظ. اضغط «حفظ المسودة» لحفظه؛ الاعتماد خطوة منفصلة.','info');
     return true;
   }
   function move(source,targetUid,targetSlot) {
@@ -581,7 +577,16 @@
         return;
       }
     } else ok=await api.begin('edit');
-    if(ok){history=[];selected=null;render();notify('فُتحت التشكيلة الرسمية في محرر التعديل.','success');}
+    if(ok){history=[];selected=null;hasUnsavedChanges=false;render();notify('فُتحت التشكيلة الرسمية في محرر التعديل.','success');}
+  }
+  async function saveDraft() {
+    if(currentMode()!=='edit'||!hasUnsavedChanges)return false;
+    const api=window.ExamDistributionWorkspace;
+    if(typeof api?.saveDraft!=='function'){notify('ميزة حفظ المسودة غير متاحة في هذه النسخة.','error');return false;}
+    const ok=await api.saveDraft();
+    if(ok){hasUnsavedChanges=false;history=[];render();notify('حُفظت المسودة. لم يتغير التوزيع الرسمي؛ الاعتماد منفصل.','success');}
+    else notify('تعذر حفظ المسودة؛ بقيت التغييرات ظاهرة في المحرر ولم يتغير التوزيع الرسمي.','error');
+    return ok;
   }
   function approve(){if(mode==='proposal')byId('edm-proposal-approve')?.click();else if(mode==='edit')byId('exam-workspace-approve-edit')?.click();}
   function clickHandler(event) {
@@ -591,6 +596,7 @@
       if(button.matches('[data-editor-pick-seat]')){const p=button.dataset.editorPickSeat.split('|');chooseSeat(p[0],p[1]);return;}
       if(button.matches('[data-editor-pick-storage]')){chooseStorage(button.dataset.editorPickStorage);return;}
       if(button.matches('[data-editor-undo]')){undo();return;}
+      if(button.matches('[data-editor-save-draft]')){saveDraft();return;}
       if(button.matches('[data-editor-cancel-proposal]')){const discard=byId('edm-proposal-discard');if(discard&&!discard.disabled)discard.click();else notify('لا يمكن إلغاء المعاينة أثناء الحفظ.','warning');return;}
       if(button.matches('[data-editor-approve]')){approve();return;}
       if(button.matches('[data-editor-start-edit]')){startEdit();return;}
