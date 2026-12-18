@@ -2428,6 +2428,16 @@
       begin: beginExamDistributionWorkspace,
       resume: resumeExamDistributionWorkspace,
       pause: pauseExamDistributionWorkspace,
+      saveDraft: async function() {
+        if (!['new','edit'].includes(examDistributionWorkspace.activeMode)) return false;
+        if (StorageManager.save() !== true) return false;
+        if (examCloudSaveTimer) { clearTimeout(examCloudSaveTimer); examCloudSaveTimer = null; }
+        const result = await flushExamCloudSave();
+        if (result?.ok !== true) return false;
+        renderExamDistributionWorkspace();
+        if (typeof renderAll === 'function') renderAll();
+        return true;
+      },
       discard: discardExamDistributionWorkspace,
       withOfficialRead: withOfficialExamRead
     };
