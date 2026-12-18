@@ -843,13 +843,25 @@ const AllocationEngine = {
       return projection.dayCount - Number(fromCount === 1) + Number(toCount === 0);
     };
     const spreadAfterExchange = (counts, oldA, oldB, newA, newB) => {
-      const values = new Set([...counts.keys(), newA, newB]);
+      // Avoid allocating a Set for each of the four spread checks performed
+      // on every candidate pair. Existing buckets are scanned once; only
+      // genuinely new buckets need separate consideration.
       let min = Infinity, max = -Infinity;
-      for (const value of values) {
-        const count = (counts.get(value) || 0) -
-          (oldA === value ? 1 : 0) - (oldB === value ? 1 : 0) +
-          (newA === value ? 1 : 0) + (newB === value ? 1 : 0);
-        if (count > 0) { min = Math.min(min, value); max = Math.max(max, value); }
+      for (const [value, current] of counts) {
+        const projected = current -
+          Number(oldA === value) - Number(oldB === value) +
+          Number(newA === value) + Number(newB === value);
+        if (projected > 0) { min = Math.min(min, value); max = Math.max(max, value); }
+      }
+      if (!counts.has(newA)) {
+        const projected = Number(newA === newA) + Number(newB === newA) -
+          Number(oldA === newA) - Number(oldB === newA);
+        if (projected > 0) { min = Math.min(min, newA); max = Math.max(max, newA); }
+      }
+      if (newB !== newA && !counts.has(newB)) {
+        const projected = Number(newA === newB) + Number(newB === newB) -
+          Number(oldA === newB) - Number(oldB === newB);
+        if (projected > 0) { min = Math.min(min, newB); max = Math.max(max, newB); }
       }
       return max - min;
     };
