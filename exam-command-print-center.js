@@ -1055,7 +1055,7 @@
     for (var i=0;i<model.rows.length;i+=12) pages.push(model.rows.slice(i,i+12));
     // Special-committee appointments also need a signature sheet when no ordinary
     // classroom committee exists for this stage/date.
-    if (!pages.length && model.floorMonitors.length) pages.push([]);
+    if (!pages.length && (model.floorMonitors.length || model.reserveNames.length)) pages.push([]);
     if (!pages.length && model.specialRows.length) pages.push([]);
     if (!pages.length) return '';
     var specialBody = model.specialRows.map(function (record) {
@@ -1128,44 +1128,16 @@
     dates.forEach(function (date) {
       if (!dateParts(date)) return;
       [
-        { scope:'core', label:'الصفوف 9–11', title:'كشف التوقيع على المراقبة' },
-        { scope:'grade12', label:'الصف الثاني عشر', title:'كشف التوقيع على المراقبة — الصف الثاني عشر (مستقل)' }
+        { scope:'core', title:'كشف التوقيع على المراقبة' },
+        { scope:'grade12', title:'كشف التوقيع على المراقبة — الصف الثاني عشر (مستقل)' }
       ].forEach(function (entry) {
-        var scoped = recordsFor(date,entry.scope);
-        var periodMap = new Map();
-        scoped.forEach(function (record) {
-          var id = val(record.periodId);
-          if (!periodMap.has(id)) periodMap.set(id, record);
-        });
-        if (!periodMap.size) {
-          var modelWithoutPeriods = signatureModel(date,entry.scope);
-          if (modelWithoutPeriods.floorMonitors.length) {
-            output.push(signaturePages(date,entry.scope,entry.title,undefined,''));
-            return;
-          }
-          if (modelWithoutPeriods.specialRows.length) {
-            output.push(signaturePages(date,entry.scope,entry.title,undefined,''));
-          }
-          return;
-        }
-        var periods = Array.from(periodMap.entries()).sort(function (a,b) {
-          var left = Number(a[0]), right = Number(b[0]);
-          if (Number.isFinite(left) && Number.isFinite(right)) return left-right;
-          return String(a[0]).localeCompare(String(b[0]),'ar');
-        });
-        if (periods.length === 1) {
-          output.push(signaturePages(date,entry.scope,entry.title));
-        } else {
-          periods.forEach(function (pair) {
-            var periodId = pair[0], record = pair[1];
-            var periodText = periodLabel(periodNumber(record));
-            var periodSubjects = Array.from(new Set(scoped.filter(function (item) {
-              return val(item.periodId) === String(periodId);
-            }).reduce(function (all,item) { return all.concat(preciseSubjects(item)); },[]).filter(Boolean)));
-            if (periodSubjects.length) periodText += ' — ' + periodSubjects.join('، ');
-            output.push(signaturePages(date,entry.scope,entry.title,periodId,periodText));
-          });
-        }
+        // One comprehensive signature report per selected date and scope.
+        // Periods remain distinguishable in the floor-monitor detail, while
+        // committee rows stay together and no exam times are exposed.
+        var model = signatureModel(date,entry.scope);
+        if (!model.rows.length && !model.specialRows.length &&
+            !model.floorMonitors.length && !model.reserveNames.length) return;
+        output.push(signaturePages(date,entry.scope,entry.title));
       });
     });
     return output.join('');
