@@ -289,7 +289,7 @@
           teacherMeta(teacher,stat,rows)+'<button type="button" data-editor-pick-storage="'+esc(teacher.id)+'"'+
           (canUse?'':' disabled')+'>تحديد للنقل</button></article>';
       }).join('')||'<div class="edm-ie-empty">لا يوجد معلمون وفق التصفية.</div>')+'</div>'+
-      '<footer><span>ت = تصحيح</span><span>دور = مراقبة الدور</span><span>م = تكليف مدفوع</span></footer></aside>';
+      '<footer><span>ت = تصحيح</span><span>ط = مراقبة الدور</span><span>م = تكليف مدفوع للثاني عشر</span></footer></aside>';
   }
   function renderKpis(rows) {
     const s=summary(rows),m=s.metrics;
