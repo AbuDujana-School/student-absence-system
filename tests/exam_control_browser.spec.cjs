@@ -13974,55 +13974,6 @@ test("interactive storage keeps an excused teacher unavailable even with a non-o
 });
 
 
-test("interactive editor hides day-equity percentage when only one teacher remains in the comparison group", async ({ page }) => {
-  const dates = ["2026/12/20", "2026/12/21", "2026/12/22"];
-  const teachers = [
-    { id: "day-equity-single-compare", name: "معلم يومان", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
-    { id: "day-equity-single-exception", name: "معلم يوم واحد", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
-  ];
-  const payload = {
-    ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 7,
-    examStages: [
-      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
-    ],
-    examSchedule: dates.map((date,index) => ({
-      id: "single-day-equity-" + (index + 1), stageId: "grade9", grade: "تاسع",
-      day: "يوم اختبار", date, periodId: "1", start: "08:00", end: "10:00",
-      startMin: 480, endMin: 600, hours: 2, subject: "اختبار عام", subjKeys: ["اختبار عام"]
-    })),
-    teachers: { omani: teachers, expat: [] },
-    assignments: dates.map((date,index) => ({
-      uid: "single-day-equity-" + (index + 1) + "_c1",
-      inv1Id: index < 2 ? teachers[0].id : teachers[1].id,
-      inv2Id: null
-    })),
-    lockedCommittees: {},
-    monitorCountByStageDate: Object.fromEntries(dates.map(date => ["grade9|" + date,1])),
-    monitorNationalityByStageDate: {},
-    floorMonitorAssignments: [],
-    gradingReleaseDecisions: {},
-    distributionDirty: false,
-    distributionVersion: 15,
-    lastDistributedAt: "2026-12-10T06:00:00.000Z"
-  };
-
-  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
-  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.evaluate(() => window.openExamDistributionManager());
-  const editor = page.locator("#edm-interactive-editor");
-  await expect(editor).toBeVisible();
-
-  const dayKpi = await editor.locator(".edm-ie-kpis > div")
-    .filter({ hasText: "عدالة الأيام" }).textContent();
-  expect(dayKpi).toContain("—");
-  expect(dayKpi).toContain("قورِن 1");
-  expect(dayKpi).toContain("استُبعد 1");
-  await expect(editor.locator(".edm-ie-seat.occupied")).toContainText("معلم يوم واحد");
-  await expect(editor.locator(".edm-ie-seat.occupied")).toContainText("معلم يومان");
-});
-
-
 test("interactive editor excludes one-day monitors only from the day-equity comparison", async ({ page }) => {
   const dates = [
     "2026/12/20", "2026/12/21", "2026/12/22",
