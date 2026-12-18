@@ -2531,15 +2531,22 @@
         state.coreReleaseMap,
         { enforceCoreScope: true }
       );
+      // A special-committee assignment selected for grades 9–11 is a real
+      // duty and contributes to those teachers' hours, days and duty slots.
+      // Grade 12 special duties remain excluded from core fairness metrics.
+      state.coreFairnessTeacherStats = window.ExamSpecialCommittee?.augmentTeacherStats
+        ? window.ExamSpecialCommittee.augmentTeacherStats(state.coreTeacherStats, {
+            stageIds: ['grade9', 'grade10', 'grade11']
+          })
+        : state.coreTeacherStats;
       state.coreFairnessMetrics = computeFairnessMetrics(
-        state.coreTeacherStats,
+        state.coreFairnessTeacherStats,
         coreCommittees,
         state.coreLastValidation
       );
 
-      // Keep special-committee hours in a separate reporting projection.
-      // Never mutate state.teacherStats: committee allocation, teacher eligibility,
-      // fairness, swaps and workload selection all consume that operational ledger.
+      // Keep the full special-committee workload as a reporting projection.
+      // Do not mutate the operational teacher ledger used by the allocator.
       state.specialCommitteeTeacherStats = window.ExamSpecialCommittee?.augmentTeacherStats
         ? window.ExamSpecialCommittee.augmentTeacherStats(state.teacherStats)
         : state.teacherStats;
