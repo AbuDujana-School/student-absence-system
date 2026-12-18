@@ -12325,15 +12325,15 @@ test("Sohar three-teacher sports core selects an alternative period with enough 
       endMin:periodId === "1" ? 600 : 750, hours:2,
       subject:"اللغة العربية", subjKeys:["اللغة العربية"]
     });
-    // Period 1 has only two seats, so it cannot host all three sports teachers.
+    // Period 1 has one seat, so it cannot host all three sports teachers.
     // Period 2 has three eligible seats and must remain available as a complete
-    // synchronized alternative. No manual locks are installed in this scenario.
+    // synchronized alternative. The four total seats match the four teachers;
+    // no manual locks are installed in this scenario.
     const committees = [
       makeCommittee("sohar-alt-p1-1", 1, "1"),
-      makeCommittee("sohar-alt-p1-2", 2, "1"),
-      makeCommittee("sohar-alt-p2-1", 3, "2"),
-      makeCommittee("sohar-alt-p2-2", 4, "2"),
-      makeCommittee("sohar-alt-p2-3", 5, "2")
+      makeCommittee("sohar-alt-p2-1", 2, "2"),
+      makeCommittee("sohar-alt-p2-2", 3, "2"),
+      makeCommittee("sohar-alt-p2-3", 4, "2")
     ];
     const oldCounts = state.monitorCountByStageDate;
     const oldLocks = state.lockedCommittees;
