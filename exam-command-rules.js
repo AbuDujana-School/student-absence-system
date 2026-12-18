@@ -330,10 +330,8 @@ function normalizeExamDutyDate(value) {
 
 function isTeacherAssignedToGrade12OnDate(teacherId, date, exceptUid = null) {
   const targetDate = normalizeExamDutyDate(date);
-  const ignoredUid = exceptUid && typeof exceptUid === 'object'
-    ? String(exceptUid.uid || '') : String(exceptUid || '');
   return !!targetDate && (Array.isArray(state.assignments) ? state.assignments : []).some(item =>
-    (!ignoredUid || String(item.uid || '') !== ignoredUid) &&
+    (!exceptUid || String(item.uid || '') !== String(exceptUid)) &&
     isGrade12CommitteeRecord(item) && normalizeExamDutyDate(item.date) === targetDate &&
     (String(item.inv1?.id || '') === String(teacherId) || String(item.inv2?.id || '') === String(teacherId))
   );
