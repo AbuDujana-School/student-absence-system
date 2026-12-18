@@ -4744,9 +4744,12 @@
       renderDirtyState();
       const approvedRosterButton = document.getElementById('btn-apply-approved-teacher-roster');
       if (approvedRosterButton) approvedRosterButton.classList.toggle('hidden', examCloudAccess?.isGeneralAdmin !== true);
-      renderHeaderStats();
-      renderDashboard();
-      renderTeachers();
+      // Build the official committee projection once per full render. The
+      // dashboard, teacher directory, and header KPIs all consume the same
+      // read-only projection; renderTeachers refreshes header KPIs from it.
+      const activeCommittees = getActiveCommittees();
+      renderDashboard(activeCommittees);
+      renderTeachers(activeCommittees);
       renderResults();
       if (state.activeTab === 'stage') renderStage(state.activeStage);
     }
