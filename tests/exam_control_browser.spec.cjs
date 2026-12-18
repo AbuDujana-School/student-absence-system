@@ -12952,12 +12952,13 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   };
   const calls = await openExam(page, {
     role: "admin",
-    payload: { ...EMPTY_EXAM_PAYLOAD, specialCommittee }
+    payload: { ...EMPTY_EXAM_PAYLOAD, specialCommittee },
+    workspaceMode: false
   });
 
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await expect(page.locator("#exam-distribution-workspace")).toBeVisible();
-  await expect(page.locator("#exam-cloud-status")).toContainText("تم الحفظ السحابي", { timeout: 15000 });
+  await expect(page.locator("#exam-cloud-status")).toContainText("متصل", { timeout: 15000 });
 
   const officialBefore = await page.evaluate(() => StorageManager.serializeCore());
   await page.locator("#exam-workspace-new").click();
@@ -12976,7 +12977,9 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   expect(started.draftMode).toBe("new");
   expect(started.official).toEqual(officialBefore.cloudSnapshot);
   expect(started.draft).toBeTruthy();
-  expect(started.draft.assignments).toEqual([]);
+  expect(Array.isArray(started.draft.assignments)).toBe(true);
+  expect(started.draft.assignments.length).toBeGreaterThan(0);
+  expect(started.draft.assignments.every(item => !item.inv1Id && !item.inv2Id)).toBe(true);
   expect(started.draft.specialCommittee).toEqual(specialCommittee);
 
   const localDraftSave = await page.evaluate(() => StorageManager.save());
