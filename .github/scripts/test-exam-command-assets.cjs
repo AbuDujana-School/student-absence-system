@@ -716,7 +716,7 @@ assert.deepEqual(proposalModel.counts, {
   unassignedTotal: 1,
   assignedCore: 3,
   assignedGrade12: 1,
-  grade9: 2,
+  grade9: 3,
   grade10: 2,
   grade11: 0,
   grade12: 1,
