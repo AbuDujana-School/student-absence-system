@@ -2075,6 +2075,16 @@
               : 'النسخة الرسمية معروضة. اختر أحد وضعي العمل لبدء التعديل.';
       }
       const toggle = (id, show) => document.getElementById(id)?.classList.toggle('hidden', !show);
+      const autoDistributionAllowed = mode === 'new' && !examDistributionWorkspace.opening;
+      ['btn-run-algo', 'btn-run-algo-empty', 'btn-smart-rebalance', 'btn-dirty-rerun'].forEach(id => {
+        const button = document.getElementById(id);
+        if (!button) return;
+        button.disabled = !autoDistributionAllowed;
+        button.setAttribute('aria-disabled', String(!autoDistributionAllowed));
+        button.title = autoDistributionAllowed
+          ? 'تشغيل خوارزمية التوزيع في مساحة عمل جديدة'
+          : 'إعادة التوزيع الشامل متاحة في وضع «توزيع جديد» فقط.';
+      });
       ['exam-workspace-new', 'exam-workspace-edit', 'exam-workspace-resume',
         'exam-workspace-pause', 'exam-workspace-discard', 'exam-workspace-approve-edit']
         .forEach(id => { const button = document.getElementById(id); if (button) button.disabled = examDistributionWorkspace.opening; });

@@ -468,6 +468,8 @@ test("new distribution starts without prior core committee pins while retaining 
 
   const draft = await page.evaluate(() => ({
     mode: window.ExamDistributionWorkspace.activeMode,
+    autoActionsDisabled: ["btn-run-algo", "btn-run-algo-empty", "btn-smart-rebalance", "btn-dirty-rerun"]
+      .every(id => document.getElementById(id)?.disabled === false),
     assignments: state.assignments.map(item => ({
       uid: item.uid,
       inv1: item.inv1?.id || null,
@@ -486,6 +488,7 @@ test("new distribution starts without prior core committee pins while retaining 
   }));
 
   expect(draft.mode).toBe("new");
+  expect(draft.autoActionsDisabled).toBe(true);
   expect(draft.assignments).toHaveLength(2);
   expect(draft.assignments.every(item => item.inv1 === null && item.inv2 === null)).toBe(true);
   expect(draft.teachers).toBeGreaterThan(0);
@@ -530,11 +533,14 @@ test("edit workspace changes only the draft and official reads never replace the
       draftBefore,
       duringOfficialRead,
       draftAfterRead: afterRead.workspace.payload.assignments.find(item => item.uid === first.uid).inv1Id,
-      liveDraftAfterRead: state.assignments.find(item => item.uid === first.uid).inv1.id
+      liveDraftAfterRead: state.assignments.find(item => item.uid === first.uid).inv1.id,
+      automaticActionsDisabled: ["btn-run-algo", "btn-run-algo-empty", "btn-smart-rebalance", "btn-dirty-rerun"]
+        .every(id => document.getElementById(id)?.disabled === true)
     };
   });
 
   expect(result.mode).toBe("edit");
+  expect(result.automaticActionsDisabled).toBe(true);
   expect(result.officialBefore).toBe("duty-swap-teacher-1");
   expect(result.draftBefore).toBe("duty-swap-teacher-5");
   expect(result.duringOfficialRead).toBe("duty-swap-teacher-1");
