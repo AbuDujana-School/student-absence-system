@@ -1476,6 +1476,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   // and send that exact HTML through Chromium's real landscape-A4 PDF pipeline.
   const matrix64Markup = await page.evaluate(() => {
     const originalOmani = state.teachers.omani;
+    const originalGetActiveCommittees = getActiveCommittees;
     const extras = Array.from({ length: 56 }, (_, index) => ({
       id: "matrix-layout-extra-" + (index + 1),
       name: "معلم اختبار إضافي " + (index + 1),
@@ -1485,10 +1486,28 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       excludedDates: []
     }));
     state.teachers.omani = originalOmani.concat(extras);
+    // Extend the sample to the full reference range, 20–30 December 2026,
+    // so the Chromium PDF test exercises all nine weekday columns.
+    getActiveCommittees = function () {
+      return originalGetActiveCommittees().concat([{
+        uid:"matrix-layout-date-end",
+        examId:"matrix-layout-date-end",
+        stageId:"grade9",
+        grade:"تاسع",
+        date:"2026/12/30",
+        day:"الأربعاء",
+        subject:"الرياضيات",
+        start:"08:00",
+        end:"09:30",
+        periodId:"1",
+        committeeNum:1
+      }]);
+    };
     try {
       return ExamOfficialPrintCenter.matrixHtml();
     } finally {
       state.teachers.omani = originalOmani;
+      getActiveCommittees = originalGetActiveCommittees;
     }
   });
   const matrix64Page = await page.context().newPage();
@@ -1510,7 +1529,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     };
   });
   expect(matrix64Layout.pageRows).toEqual([20, 22, 22]);
-  expect(matrix64Layout.dateGroups.every(count => count > 0)).toBe(true);
+  expect(matrix64Layout.dateGroups).toEqual([9, 9, 9]);
   expect(matrix64Layout.headers).toEqual([true, false, false]);
   expect(matrix64Layout.legends).toEqual([true, false, false]);
   expect(matrix64Layout.tableWidths.every((width, index) => width <= matrix64Layout.pageWidths[index] + 1)).toBe(true);
