@@ -1322,7 +1322,18 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixGrade12FirstPeriod: matrixModel.duties.get("id:official-print-12-only|2026/12/27")?.assignments.some(item => item.stageId === "grade12" && item.periodId === "1") === true,
       matrixGrade12SecondPeriod: matrixModel.duties.get("id:official-print-12-second|2026/12/29")?.assignments.some(item => item.stageId === "grade12" && item.periodId === "2") === true,
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
-      matrixHasSecondPeriod: matrix.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>') && matrix.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>'),
+      matrixHasSecondPeriod: (() => {
+        const doc = new DOMParser().parseFromString(matrix, "text/html");
+        const rows = [...doc.querySelectorAll(".om-reference-table tbody tr")];
+        const committeeFor = name => {
+          const row = rows.find(item => item.querySelector(".om-teacher")?.textContent.trim() === name);
+          return row?.querySelector(".om-ref-committee-code")?.textContent.trim() || "";
+        };
+        const secondPeriod = matrixModel.duties.get("id:official-print-5|2026/12/20")?.assignments
+          .some(item => item.stageId === "grade9" && item.periodMark === "x2") === true;
+        return committeeFor("معلم اختبار أول") === "9/1" &&
+          committeeFor("معلم مراقبة إضافي") === "9/1" && secondPeriod;
+      })(),
       matrixIncludesGrade12Committee: matrix.includes('<bdi dir="ltr" class="om-ref-committee-code">12/1</bdi>'),
       matrixOmitsSubjectNames: !matrix.includes("الرياضيات المتقدمة") &&
         !matrix.includes("الرياضيات الأساسية") && !matrix.includes("المهارات الحياتية") &&
