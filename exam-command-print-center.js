@@ -773,13 +773,13 @@
     var semesterLabel = termLabel().split(' • العام الدراسي')[0];
     var floorColumnWidth = 3;
     var gradeColumnWidth = Math.max(4.1,
-      (281 - 27 - (model.dates.length * (floorColumnWidth + 4))) / (model.dates.length * 4));
+      (281 - 27 - (model.dates.length * (floorColumnWidth + 5))) / (model.dates.length * 4));
     var matrixColumns = '<colgroup><col style="width:27mm">';
     model.dates.forEach(function () {
       for (var gradeColumn = 0; gradeColumn < 4; gradeColumn++) {
         matrixColumns += '<col style="width:' + gradeColumnWidth.toFixed(2) + 'mm">';
       }
-      matrixColumns += '<col style="width:' + floorColumnWidth + 'mm"><col style="width:4mm">';
+      matrixColumns += '<col style="width:' + floorColumnWidth + 'mm"><col style="width:5mm">';
     });
     matrixColumns += '</colgroup>';
     var pageTotal = teacherPages.length*datePages.length;
@@ -797,7 +797,7 @@
         var subHeaders = datePage.map(function() {
           return '<th class="stage-subhead">9</th><th class="stage-subhead">10</th>'+
             '<th class="stage-subhead">11</th><th class="stage-subhead">12</th>'+
-            '<th class="stage-subhead floor-subhead"><span class="om-floor-head-label om-vertical-pair"><span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span></span></th><th class="stage-subhead reserve-subhead">احتياط</th>';
+            '<th class="stage-subhead floor-subhead"><span class="om-floor-head-label om-vertical-pair"><span class="om-vertical-label">مراقب</span><span class="om-vertical-label">الدور</span></span></th><th class="stage-subhead reserve-subhead"><span class="om-vertical-label">احتياط</span></th>';
         }).join('');
         function gradeCell(duty,stage) {
           var items = duty && duty.assignmentsByStage
