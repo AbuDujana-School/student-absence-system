@@ -12960,7 +12960,10 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   await expect(page.locator("#exam-distribution-workspace")).toBeVisible();
   await expect(page.locator("#exam-cloud-status")).toContainText("متصل", { timeout: 15000 });
 
-  const officialBefore = await page.evaluate(() => StorageManager.serializeCore());
+  const officialBefore = await page.evaluate(() => ({
+    cloudSnapshot: StorageManager.serialize().officialSnapshot,
+    liveSnapshot: StorageManager.serializeCore()
+  }));
   await page.locator("#exam-workspace-new").click();
   await expect(page.locator("#exam-workspace-pause")).toBeVisible();
 
@@ -13016,7 +13019,7 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   page.once("dialog", dialog => dialog.accept());
   await page.locator("#exam-workspace-discard").click();
   await expect(page.locator("#exam-workspace-new")).toBeVisible({ timeout: 15000 });
-  await expect(page.locator("#exam-cloud-status")).toContainText("تم الحفظ السحابي", { timeout: 15000 });
+  await expect(page.locator("#exam-cloud-status")).toContainText("متصل", { timeout: 15000 });
 
   const finalState = await page.evaluate(() => ({
     activeMode: window.ExamDistributionWorkspace.activeMode,
