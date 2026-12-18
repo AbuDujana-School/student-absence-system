@@ -115,11 +115,10 @@
     return dates.filter(date=>ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMap));
   }
   function floorDates(teacher,rows) {
-    // Floor monitoring is a whole-day commitment, not a period-only marker.
-    const activeDates=new Set(rows.map(row=>dateKey(row.date)).filter(Boolean));
-    return [...new Set((state.floorMonitorAssignments||[]).filter(item=>
-      String(item.teacherId||'')===String(teacher?.id||'')&&activeDates.has(dateKey(item.date))
-    ).map(item=>dateKey(item.date)))];
+    // Show only valid active floor-monitor duties, but treat each one as a
+    // whole-day commitment regardless of which active session created it.
+    const activeDates=[...new Set(rows.map(row=>dateKey(row.date)).filter(Boolean))];
+    return activeDates.filter(date=>floorDuty(teacher,{date}));
   }
   function specialDuties(teacher) {
     const id=String(teacher?.id||'');
