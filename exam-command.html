@@ -2208,7 +2208,11 @@
         examDistributionWorkspace.activeMode = mode;
         window.ExamInteractiveAssignmentEditor?.resetState?.();
         state.pendingDistributionProposal = null;
-        recomputeDerivedState({ skipReleaseOptimization: true });
+        // hydrateCore() has already rebuilt the derived state for this draft when
+        // its assignments are present. Keep a fallback for older/empty drafts.
+        if (!Array.isArray(draft.assignments)) {
+          recomputeDerivedState({ skipReleaseOptimization: true });
+        }
         // Initial workspace creation is a local checkpoint only. The first
         // actual user edit queues the envelope; no automatic distribution is saved.
         if (!persistExamWorkspaceEnvelope(false)) {
@@ -2243,7 +2247,11 @@
       examDistributionWorkspace.activeMode = workspace.mode;
       window.ExamInteractiveAssignmentEditor?.restoreState?.(workspace.editorState || null);
       state.pendingDistributionProposal = null;
-      recomputeDerivedState({ skipReleaseOptimization: true });
+      // A normal persisted workspace has an assignment array and was recalculated
+      // by hydrateCore(); only fall back for older/empty workspace payloads.
+      if (!Array.isArray(workspace.payload?.assignments)) {
+        recomputeDerivedState({ skipReleaseOptimization: true });
+      }
       renderExamDistributionWorkspace();
       if (typeof renderAll === 'function') renderAll();
       showToast('تم استئناف المسودة. ستبقى النسخة الرسمية كما هي حتى الاعتماد.', 'success');
