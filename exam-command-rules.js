@@ -151,6 +151,8 @@ function getMonitorSeatPolicyKey(stageId, date) {
 }
 
 function getRequiredMonitorCount(committee) {
+  const explicit = Number(committee?.requiredMonitorCount);
+  if (explicit === 1 || explicit === 2) return explicit;
   const stageId = String(committee?.stageId || committee?.grade || '');
   const key = getMonitorSeatPolicyKey(stageId, committee?.date);
   const configured = Number(state.monitorCountByStageDate?.[key]);
@@ -360,19 +362,28 @@ function isCoreTeacherUnavailableOnDate(teacher, date, exceptUid = null) {
   if (!teacher) return true;
   const ignoredUid = exceptUid && typeof exceptUid === 'object'
     ? String(exceptUid.uid || '') : String(exceptUid || '');
-  // Grade 12 paid assignments reserve the teacher for that exam date.
   if (isTeacherAssignedToGrade12OnDate(teacher.id, date, ignoredUid || null)) return true;
-  // A selected floor-monitor name is a real daily duty. It blocks every
-  // committee assignment on that date until the administrator removes the
-  // teacher from the floor-monitor list; period overlap is intentionally irrelevant.
-  const floorChecker = typeof ConstraintValidator !== 'undefined' &&
-    typeof ConstraintValidator.createFloorMonitorConflictChecker === 'function'
-      ? ConstraintValidator.createFloorMonitorConflictChecker(
-          typeof getActiveCommittees === 'function' ? getActiveCommittees() : []
-        ) : null;
-  return floorChecker ? floorChecker(teacher, { date }) : false;
+  // Floor monitoring is a full-day duty. Cache its checker by source references
+  // because this predicate runs over the full teacher × committee matrix.
+  const refs = {
+    floors: state.floorMonitorAssignments,
+    schedule: state.examSchedule,
+    stages: state.examStages,
+    assignments: state.assignments,
+    classes: state.g11ClassSettings,
+    teachers: state.teachers
+  };
+  let cache = isCoreTeacherUnavailableOnDate._floorCheckerCache;
+  if (!cache || Object.keys(refs).some(key => cache.refs[key] !== refs[key])) {
+    const schedule = typeof getActiveCommittees === 'function' ? getActiveCommittees() : [];
+    const checker = typeof ConstraintValidator !== 'undefined' &&
+      typeof ConstraintValidator.createFloorMonitorConflictChecker === 'function'
+        ? ConstraintValidator.createFloorMonitorConflictChecker(schedule) : null;
+    cache = { refs, checker };
+    isCoreTeacherUnavailableOnDate._floorCheckerCache = cache;
+  }
+  return cache.checker ? cache.checker(teacher, { date }) : false;
 }
-
 function isTeacherAssignedToSpecialCommitteeOnDate(teacherId, date, committee = null) {
   return typeof window !== 'undefined' &&
     typeof window.ExamSpecialCommittee?.hasTeacherDutyOnDate === 'function' &&
