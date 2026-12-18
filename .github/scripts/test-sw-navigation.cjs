@@ -109,8 +109,8 @@ async function navigate(path) {
   const rulesUrl = scope + './exam-command-rules.js?v=20261217-special-duty-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261216-committee-overrides-1';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261217-special-committee-2';
-  const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261217-special-committee-7';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261218-dual-workspace-1';
+  const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261218-dual-workspace-1';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261218-sohar-diagnostics-2';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
@@ -118,9 +118,9 @@ async function navigate(path) {
   const resultsViewUrl = scope + './exam-command-results-view.js?v=20261216-committee-overrides-1';
   const managementViewUrl = scope + './exam-command-management-view.js?v=20261216-stage-scope-hours-2';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-  const cloudUrl = scope + './exam-command-cloud.js?v=20261217-sync-recovery-1';
+  const cloudUrl = scope + './exam-command-cloud.js?v=20261218-dual-workspace-1';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261217-shared-release-split-1';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261218-dual-workspace-1';
   const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
