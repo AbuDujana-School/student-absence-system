@@ -2196,6 +2196,7 @@
           return false;
         }
         examDistributionWorkspace.activeMode = mode;
+        window.ExamInteractiveAssignmentEditor?.resetState?.();
         state.pendingDistributionProposal = null;
         recomputeDerivedState({ skipReleaseOptimization: true });
         // Initial workspace creation is a local checkpoint only. The first
@@ -2418,6 +2419,7 @@
       examDistributionWorkspace.officialSnapshot = cloneExamSnapshot(officialCandidate);
       examDistributionWorkspace.workspace = null;
       examDistributionWorkspace.activeMode = null;
+      window.ExamInteractiveAssignmentEditor?.resetState?.();
       const envelope = StorageManager.serialize();
       const localSaved = writeExamLocalCache(envelope, examCloudRevision);
       lastDurableExamSnapshot = cloneExamSnapshot(envelope);
