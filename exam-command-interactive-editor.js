@@ -555,17 +555,28 @@
     try{event.dataTransfer.setData('application/json',JSON.stringify(dragPayload));event.dataTransfer.effectAllowed='move';}catch(_){}
   }
   function dragOver(event) {
+    const storage=event.target.closest('[data-editor-storage-drop]');
     const seat=event.target.closest('[data-editor-drop="true"]');
+    if(['proposal','edit'].includes(currentMode())&&storage&&dragPayload?.kind==='seat'){
+      event.preventDefault();storage.classList.add('drop-active');return;
+    }
     if(seat&&['proposal','edit'].includes(currentMode())){event.preventDefault();seat.classList.add('drop-active');}
   }
   function dragLeave(event) {
+    const storage=event.target.closest('[data-editor-storage-drop]');
+    if(storage&&!storage.contains(event.relatedTarget))storage.classList.remove('drop-active');
     const seat=event.target.closest('[data-editor-drop="true"]');
     if(seat&&!seat.contains(event.relatedTarget))seat.classList.remove('drop-active');
   }
   function drop(event) {
+    let data=dragPayload;try{data=JSON.parse(event.dataTransfer.getData('application/json')||'null')||data;}catch(_){}
+    const storage=event.target.closest('[data-editor-storage-drop]');
+    if(storage&&data?.kind==='seat'){
+      event.preventDefault();storage.classList.remove('drop-active');
+      sendToStorage(data.fromUid,data.fromSlot);dragPayload=null;return;
+    }
     const seat=event.target.closest('[data-editor-drop="true"]');if(!seat)return;
     event.preventDefault();seat.classList.remove('drop-active');
-    let data=dragPayload;try{data=JSON.parse(event.dataTransfer.getData('application/json')||'null')||data;}catch(_){}
     dropMove(data,seat.dataset.editorUid,seat.dataset.editorSlot);dragPayload=null;
   }
   function attach() {
