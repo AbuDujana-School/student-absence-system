@@ -2483,7 +2483,21 @@
     function recomputeDerivedState(options = {}) {
       deferredReleaseOptimizationPending = options.skipReleaseOptimization === true;
       const committees = state.assignments || [];
-      const releasePlan = ConstraintValidator.buildReleaseMap(committees.length ? committees : getActiveCommittees());
+      // Approval already performs an independent full-schedule release-plan and
+      // assignment validation before mutating the draft. Reuse those immutable
+      // results here instead of running the same expensive checks a second time.
+      const suppliedReleasePlan = options.releasePlan;
+      const hasReusableReleasePlan = suppliedReleasePlan &&
+        typeof suppliedReleasePlan === 'object' &&
+        suppliedReleasePlan.releaseMap &&
+        Array.isArray(suppliedReleasePlan.scheduleRows);
+      const releasePlan = hasReusableReleasePlan
+        ? suppliedReleasePlan
+        : ConstraintValidator.buildReleaseMap(
+            committees.length ? committees : getActiveCommittees(),
+            undefined,
+            { skipRecommendationOptimization: options.skipReleaseOptimization === true }
+          );
       const releaseMap = releasePlan.releaseMap;
       state.releaseMap = releaseMap;
       state.gradingReleaseSchedule = releasePlan.scheduleRows;
@@ -2511,7 +2525,11 @@
 
       const stats = Object.values(tMap);
       state.teacherStats = stats;
-      state.lastValidation = ConstraintValidator.validateSchedule(committees, releaseMap);
+      state.lastValidation = options.validation &&
+        Array.isArray(options.validation.violations) &&
+        Array.isArray(options.validation.warnings)
+        ? options.validation
+        : ConstraintValidator.validateSchedule(committees, releaseMap);
       const specialAllRecords = window.ExamSpecialCommittee?.getPrintRecords?.() || [];
       state.fairnessMetrics = computeFairnessMetrics(
         window.ExamSpecialCommittee?.augmentTeacherStats
@@ -3547,7 +3565,11 @@
       state.distributionVersion = (state.distributionVersion || 0) + 1;
       state.lastDistributedAt = SecurityUtils.nowStamp();
       state.pendingDistributionProposal = null;
-      recomputeDerivedState();
+      recomputeDerivedState({
+        skipReleaseOptimization: true,
+        releasePlan: freshReleasePlan,
+        validation
+      });
       const editorManualChanges = Array.isArray(proposal.editorManualChanges)
         ? proposal.editorManualChanges.slice(-30) : [];
       logAudit('اعتماد توزيع المراقبة الآلي', 'اعتمد مدير النظام العام ' +
