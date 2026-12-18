@@ -1370,13 +1370,15 @@ const ConstraintValidator = {
     // whose monitor pair had the same known nationality (O(committees² × roster)).
     // This index answers the exact same question in constant time without
     // relaxing or changing any of the one-duty-per-day or mixed-pair rules.
-    const assignedTeacherIdsByDate = new Map();
+    const assignedTeacherUidsByDate = new Map();
     committees.forEach(committee => {
       const date = committee?.date;
-      if (!assignedTeacherIdsByDate.has(date)) assignedTeacherIdsByDate.set(date, new Set());
-      const dayIds = assignedTeacherIdsByDate.get(date);
+      if (!assignedTeacherUidsByDate.has(date)) assignedTeacherUidsByDate.set(date, new Map());
+      const dayAssignments = assignedTeacherUidsByDate.get(date);
       [committee?.inv1?.id, committee?.inv2?.id].forEach(id => {
-        if (id !== undefined && id !== null && id !== '') dayIds.add(id);
+        if (id === undefined || id === null || id === '') return;
+        if (!dayAssignments.has(id)) dayAssignments.set(id, new Set());
+        dayAssignments.get(id).add(committee.uid);
       });
     });
 
@@ -1436,7 +1438,7 @@ const ConstraintValidator = {
           !isTeacherAssignedToSpecialCommitteeOnDate(t.id, c.date, c) &&
           !this.isExcused(t, c.date) && !this.isSubjectConflict(t, c) &&
           !this.isGradingReleaseDay(t, c.date, releaseMap) &&
-          !assignedTeacherIdsByDate.get(c.date)?.has(t.id)
+          ![...(assignedTeacherUidsByDate.get(c.date)?.get(t.id) || [])].some(uid => uid !== c.uid)
         );
         // Match allocation: ordinary eligible staff first; named science
         // cross-cover is considered only when no ordinary candidate is available.
