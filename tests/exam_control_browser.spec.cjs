@@ -14204,6 +14204,75 @@ test("distribution workspace keeps the official snapshot unchanged through save,
 
 
 
+test("saved official-edit draft has its own resume action and never opens the new-distribution draft", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.distributionDirty = false;
+  payload.distributionVersion = 7;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#exam-workspace-edit").click();
+  await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit");
+  
+  const initial = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return {
+      activeMode: window.ExamDistributionWorkspace.activeMode,
+      editDraftMode: envelope.officialEditWorkspace?.mode || null,
+      newDraft: envelope.workspace || null,
+      officialVersion: envelope.officialSnapshot?.distributionVersion
+    };
+  });
+  expect(initial).toEqual({
+    activeMode: "edit",
+    editDraftMode: "edit",
+    newDraft: null,
+    officialVersion: 7
+  });
+
+  const saved = await page.evaluate(() => window.ExamDistributionWorkspace.saveDraft());
+  expect(saved).toBe(true);
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.schemaVersion === 8 &&
+    call.payload?.officialEditWorkspace?.mode === "edit" &&
+    !call.payload?.workspace
+  ), { timeout: 15000 }).toBe(true);
+
+  await page.locator("#exam-workspace-pause").click();
+  await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === null);
+  await expect(page.locator("#exam-workspace-resume-edit")).toBeVisible();
+  await expect(page.locator("#exam-workspace-resume")).toBeHidden();
+
+  await page.locator("#exam-workspace-resume-edit").click();
+  await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit");
+  const resumed = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return {
+      activeMode: window.ExamDistributionWorkspace.activeMode,
+      liveIds: (state.assignments || []).map(item => item.inv1Id || ""),
+      editDraftMode: envelope.officialEditWorkspace?.mode || null,
+      newDraftMode: envelope.workspace?.mode || null,
+      officialVersion: envelope.officialSnapshot?.distributionVersion
+    };
+  });
+  expect(resumed).toEqual({
+    activeMode: "edit",
+    liveIds: ["duty-swap-teacher-1", "duty-swap-teacher-3"],
+    editDraftMode: "edit",
+    newDraftMode: null,
+    officialVersion: 7
+  });
+});
+
 test("new-distribution proposal editor applies and permanently saves a Grade 9 expatriate exception", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {

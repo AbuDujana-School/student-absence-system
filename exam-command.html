@@ -1189,11 +1189,12 @@
           <span id="edm-workspace-version" class="edm-policy-hint">الطباعة تقرأ النسخة الرسمية فقط</span>
         </div>
         <div class="edm-workspace-toolbar-actions">
-          <button id="exam-workspace-new" type="button">توزيع جديد</button>
+          <button id="exam-workspace-new" type="button">بدء توزيع جديد</button>
           <button id="exam-workspace-edit" type="button">تعديل التشكيلة الرسمية</button>
-          <button id="exam-workspace-resume" type="button" class="hidden">تعديل المسودة</button>
-          <button id="exam-workspace-pause" type="button" class="hidden">حفظ المسودة والعودة للرسمي</button>
-          <button id="exam-workspace-approve-edit" type="button" class="hidden">اعتماد التعديلات وحفظها</button>
+          <button id="exam-workspace-resume" type="button" class="hidden">متابعة مسودة التوزيع الجديد</button>
+          <button id="exam-workspace-resume-edit" type="button" class="hidden">متابعة مسودة تعديل الرسمي</button>
+          <button id="exam-workspace-pause" type="button" class="hidden">حفظ المسودة والعودة للعرض الرسمي</button>
+          <button id="exam-workspace-approve-edit" type="button" class="hidden">اعتماد التعديلات الرسمية</button>
         </div>
       </section>
       <section id="edm-proposal-notice" class="edm-proposal-notice hidden" aria-live="polite"></section>
@@ -2152,12 +2153,16 @@
         Number(editDraft.baseDistributionVersion) !== officialVersion;
       if (status) {
         status.textContent = mode === 'new'
-          ? 'أنت تعمل على مسودة توزيع جديدة مستقلة. لم تتغير التشكيلة الرسمية أو كشوفات الطباعة.'
+          ? 'مسودة توزيع جديدة نشطة. التشكيلة الرسمية وكشوفات الطباعة لم تتغير.'
           : mode === 'edit'
-            ? 'أنت تعدّل نسخة مستقلة من التشكيلة الرسمية. لا تنتقل التغييرات إلى السجلات الرسمية قبل الاعتماد.'
-            : newDraft
-              ? 'توجد مسودة توزيع محفوظة. يمكنك تعديل المسودة أو فتح التشكيلة الرسمية دون خلط النسختين.'
-              : 'التشكيلة الرسمية معروضة. اختر تعديلها أو ابدأ توزيعاً جديداً.';
+            ? 'مسودة تعديل رسمية نشطة. لن تنتقل تغييراتك إلى السجلات الرسمية قبل الاعتماد.'
+            : (newDraft && editDraft)
+              ? 'توجد مسودتان مستقلتان محفوظتان: توزيع جديد وتعديل رسمي. اختر المسودة التي تريد استئنافها.'
+              : editDraft
+                ? 'توجد مسودة تعديل محفوظة للتشكيلة الرسمية. يمكنك استئنافها دون تغيير النسخة الرسمية.'
+                : newDraft
+                  ? 'توجد مسودة توزيع جديد محفوظة. يمكنك استئنافها أو فتح التشكيلة الرسمية.'
+                  : 'التشكيلة الرسمية معروضة للقراءة والطباعة. اختر تعديلها أو ابدأ توزيعاً جديداً.';
       }
       if (version) {
         version.textContent = staleEditDraft
@@ -2172,15 +2177,28 @@
       const newButton = document.getElementById('exam-workspace-new');
       const editButton = document.getElementById('exam-workspace-edit');
       const draftButton = document.getElementById('exam-workspace-resume');
-      [newButton, editButton, draftButton].forEach(button => {
+      const editDraftButton = document.getElementById('exam-workspace-resume-edit');
+      [newButton, editButton, draftButton, editDraftButton].forEach(button => {
         if (button) button.disabled = !authorized || !!examCloudConflict ||
           examDistributionWorkspace.opening || !!examDistributionWorkspace.approving;
       });
       toggle('exam-workspace-new', canStart && !newDraft);
+      // Do not present "edit official" as a fresh action while an edit draft
+      // already exists. Offer that saved draft explicitly instead.
       toggle('exam-workspace-edit', authorized && !examCloudConflict &&
-        !examDistributionWorkspace.opening && hasAssignments && mode !== 'edit');
+        !examDistributionWorkspace.opening && hasAssignments && !editDraft && mode !== 'edit');
       toggle('exam-workspace-resume', authorized && !examCloudConflict &&
         !examDistributionWorkspace.opening && !!newDraft && mode !== 'new');
+      toggle('exam-workspace-resume-edit', authorized && !examCloudConflict &&
+        !examDistributionWorkspace.opening && !!editDraft && mode !== 'edit');
+      if (editDraftButton) {
+        editDraftButton.textContent = staleEditDraft
+          ? 'مسودة تعديل قديمة — تحتاج مراجعة'
+          : 'متابعة مسودة تعديل الرسمي';
+        editDraftButton.title = staleEditDraft
+          ? 'هذه المسودة مرتبطة بإصدار رسمي أقدم؛ لن تُفتح أو تُدمج تلقائياً.'
+          : 'استئناف مسودة تعديل التشكيلة الرسمية المحفوظة.'; 
+      }
       toggle('exam-workspace-pause', !!mode && authorized);
       toggle('exam-workspace-approve-edit',
         mode === 'edit' && examCloudAccess?.isGeneralAdmin === true && !examCloudConflict);
@@ -6654,6 +6672,7 @@
     document.getElementById('exam-workspace-new')?.addEventListener('click', async () => { await beginExamDistributionWorkspace('new'); });
     document.getElementById('exam-workspace-edit')?.addEventListener('click', () => switchExamDistributionWorkspace('edit'));
     document.getElementById('exam-workspace-resume')?.addEventListener('click', () => switchExamDistributionWorkspace('new'));
+    document.getElementById('exam-workspace-resume-edit')?.addEventListener('click', () => switchExamDistributionWorkspace('edit'));
     document.getElementById('exam-workspace-pause')?.addEventListener('click', () => pauseExamDistributionWorkspace());
     document.getElementById('exam-workspace-approve-edit')?.addEventListener('click', () => approveExamDistributionEditsInternal());
     bootExamCloud();
