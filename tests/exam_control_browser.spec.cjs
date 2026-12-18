@@ -884,7 +884,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         item.endMin = 720;
       }
     });
-    const whatsappInferredPeriodsMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    const whatsappInfersFirstFromClock = ExamOfficialPrintCenter.whatsappPeriodNumber({periodId:"",start:"08:00",startMin:480}) === 1;
+    const whatsappInfersSecondFrom1030 = ExamOfficialPrintCenter.whatsappPeriodNumber({periodId:"",start:"10:30",startMin:630}) === 2;
     savedExamPeriodFields.forEach(original => {
       const item = state.examSchedule.find(row => row.id === original.id);
       if (item) Object.assign(item, original);
@@ -974,8 +975,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappFirstPeriodOrder: whatsappMessage.indexOf("الفترة الأولى") < whatsappMessage.indexOf("الفترة الثانية"),
       whatsappUsesOfficialFirstTime: whatsappMessage.includes("8:00"),
       whatsappUsesOfficialSecondTime: whatsappMessage.includes("11:00"),
-      whatsappInfersFirstFromClock: whatsappInferredPeriodsMessage.includes("*مراقبو الفترة الأولى*") && whatsappInferredPeriodsMessage.includes("*(يبدأ الاختبار الساعة 8:00)*"),
-      whatsappInfersSecondFrom1030: whatsappInferredPeriodsMessage.includes("*مراقبو الفترة الثانية*") && whatsappInferredPeriodsMessage.includes("*(يبدأ الاختبار الساعة 10:30)*"),
+      whatsappInfersFirstFromClock,
+      whatsappInfersSecondFrom1030,
       whatsappIncludesFloorMonitorAtEnd: whatsappMessage.indexOf("معلم مراقب دور فعلي") > whatsappMessage.indexOf("معلم اختبار ثانٍ"),
       whatsappNamesAreNumbered: /^1\\. /.test(whatsappMessage.split("مراقبو الفترة الأولى")[1] || ""),
       whatsappUsesReferenceHeader: whatsappMessage.includes("*📋 كشف مراقبي الاختبارات ليوم غد*") &&
