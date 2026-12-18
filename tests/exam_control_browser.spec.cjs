@@ -9674,7 +9674,7 @@ test("legacy floor-monitor migration preserves the active same-day pin beside an
     buffer: Buffer.from(JSON.stringify(backup.payload))
   });
   await expect(page.locator("#toast-container"))
-    .toContainText("تم استيراد النسخة الاحتياطية الكاملة بنجاح!", { timeout: 15000 });
+    .toContainText("تم استيراد النسخة الاحتياطية إلى مسودة التوزيع الجديد. بقي التوزيع الرسمي دون تغيير.", { timeout: 15000 });
 
   const restored = await page.evaluate(() => state.floorMonitorAssignments.map(item => ({
     date: item.date, periodId: item.periodId, teacherId: item.teacherId
