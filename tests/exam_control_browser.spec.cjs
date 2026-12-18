@@ -12910,6 +12910,8 @@ test("newly added teacher appears immediately in the special committee saved ass
   await panel.locator('[data-special-stage][value="grade9"]').check();
   await panel.locator("[data-special-save-config]").click();
   await expect(panel.locator('[data-special-slot="inv1"]').first()).toBeVisible();
+  // The manager is a modal, so close it before editing the teacher directory.
+  await page.locator("#edm-close").click();
 
   await page.locator('[data-tab="teachers"]').click();
   await page.locator("#bulk-omani").fill("اختبار معلم مضاف حديثاً - الرياضيات");
@@ -12921,6 +12923,8 @@ test("newly added teacher appears immediately in the special committee saved ass
     state.teachers.omani.find(teacher => teacher.name === "اختبار معلم مضاف حديثاً")?.id || ""
   );
   expect(newTeacherId).toBeTruthy();
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(panel).toBeVisible();
   await expect(panel.locator('[data-special-slot="inv1"] option').filter({ hasText: "اختبار معلم مضاف حديثاً" }))
     .toHaveAttribute("value", newTeacherId);
 });
