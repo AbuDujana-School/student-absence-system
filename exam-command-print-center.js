@@ -231,20 +231,26 @@
     ).filter(function (record) {
       return scope === 'grade12' ? record.stageId === 'grade12' : coreStages.includes(record.stageId);
     });
-    return records.filter(function (special) {
-      var segments = Array.isArray(special.segments) ? special.segments : [];
-      var matching = scheduled.filter(function (record) {
-        if (!(special.stageIds || []).includes(record.stageId)) return false;
-        var start = timeMinutes(record.start), end = timeMinutes(record.end);
-        if (start === null || end === null) return false;
-        return segments.some(function (segment) {
-          return start < Number(segment.endMin) && Number(segment.startMin) < end;
-        });
-      }).sort(function (a, b) {
-        return (timeMinutes(a.start) ?? Infinity) - (timeMinutes(b.start) ?? Infinity);
+    // Special appointments are daily duties: list every session once, at the
+    // final exam period relevant to the selected grades. Do not place a morning
+    // session in period 1 merely because that session overlaps a period-1 exam;
+    // the daily signature sheet is consolidated at the day's last period.
+    var selectedStages = new Set(records.reduce(function (all, special) {
+      (Array.isArray(special.stageIds) ? special.stageIds : []).forEach(function (stageId) {
+        if (scope === 'grade12' ? stageId === 'grade12' : coreStages.includes(stageId)) all.add(stageId);
       });
-      return matching.length > 0 &&
-        getExamPeriodId(matching[matching.length - 1]) === String(periodId || '');
+      return all;
+    }, []));
+    var lastRelevant = scheduled.filter(function (record) {
+      return selectedStages.has(record.stageId) &&
+        timeMinutes(record.start) !== null && timeMinutes(record.end) !== null;
+    }).sort(function (a, b) {
+      return (timeMinutes(a.end) - timeMinutes(b.end)) ||
+        (timeMinutes(a.start) - timeMinutes(b.start));
+    }).at(-1);
+    if (!lastRelevant) return [];
+    return records.filter(function () {
+      return getExamPeriodId(lastRelevant) === String(periodId || '');
     });
   }
   // Show the full examination span while omitting Oman weekend days (Friday/Saturday).
