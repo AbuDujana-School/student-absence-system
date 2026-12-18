@@ -140,7 +140,7 @@ assert.ok(html.includes('id="edm-special-committee-panel"') &&
   specialCommittee.includes('examCloudAccess?.isGeneralAdmin === true') &&
   specialCommittee.includes('function buildEvents(stageIds)') &&
   specialCommittee.includes('function buildProposal()') &&
-  specialCommittee.includes('function augmentTeacherStats(stats)') &&
+  specialCommittee.includes('function augmentTeacherStats(stats, options = {})') &&
   specialCommittee.includes('function getPrintRecords(options)') &&
   specialCommittee.includes('function hasTeacherDutyOnDate(teacherId, date, candidateDuty = null)') &&
   rules.includes('function isTeacherAssignedToSpecialCommitteeOnDate(teacherId, date, committee = null)') &&
