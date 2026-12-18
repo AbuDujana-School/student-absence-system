@@ -202,7 +202,9 @@
     if(renderFloorDutyChecker)return renderFloorDutyChecker;
     const teachers=state?.teachers||{};
     const refs={floor:state?.floorMonitorAssignments,omani:teachers.omani,expat:teachers.expat,
-      schedule:state?.examSchedule,stages:state?.examStages,seatPolicy:state?.monitorCountByStageDate};
+      schedule:state?.examSchedule,stages:state?.examStages,seatPolicy:state?.monitorCountByStageDate,
+      nationalityPolicy:state?.monitorNationalityByStageDate,g11Selection:state?.g11Selection,
+      g11Subjects:state?.g11CommitteeSubjects,g11Settings:state?.g11ClassSettings};
     if(floorDutyCheckerCache&&Object.keys(refs).every(key=>floorDutyCheckerCache.refs[key]===refs[key]))
       return floorDutyCheckerCache.checker;
     const checker=ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
@@ -684,7 +686,7 @@
       syncRows(rows,which);
       if(details){const p=state.pendingDistributionProposal;p.editorManualChanges=[...(p.editorManualChanges||[]),String(details).slice(0,240)].slice(-30);}
       selected=null;render();
-      if(typeof window.refreshExamDistributionManager==='function')window.refreshExamDistributionManager();
+      window.refreshExamDistributionProposalSummary?.();
       notify('تم تحديث المقترح فقط. لم يتغير التوزيع الرسمي.','success');return true;
     }
     if(which!=='edit')return false;
