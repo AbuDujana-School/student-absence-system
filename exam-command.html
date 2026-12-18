@@ -2045,7 +2045,26 @@
         showToast('ابدأ مساحة عمل «توزيع جديد» أو «تعديل التوزيع المعتمد» قبل تغيير بيانات الكنترول. النسخة الرسمية لم تتغير.', 'warning');
         return false;
       }
-      return storageSaveOriginal();
+      const activeModeBeforeSave = examDistributionWorkspace.activeMode;
+      const pendingProposalBeforeSave = state.pendingDistributionProposal;
+      const result = storageSaveOriginal();
+      if (result !== true && ['new', 'edit'].includes(activeModeBeforeSave)) {
+        // The legacy StorageManager rollback hydrates the v8 envelope as an
+        // official snapshot and deliberately clears activeMode. Re-enter the
+        // durable workspace payload before returning so the caller can finish
+        // its own rollback without leaving the manager read-only.
+        const restoredWorkspace = cloneExamSnapshot(examDistributionWorkspace.workspace);
+        if (restoredWorkspace && restoredWorkspace.mode === activeModeBeforeSave &&
+            StorageManager.hydrateCore(restoredWorkspace.payload, { skipReleaseOptimization: true })) {
+          examDistributionWorkspace.workspace = restoredWorkspace;
+          examDistributionWorkspace.activeMode = activeModeBeforeSave;
+          state.pendingDistributionProposal = pendingProposalBeforeSave;
+          recomputeDerivedState({ skipReleaseOptimization: true });
+          renderExamDistributionWorkspace();
+          if (typeof renderAll === 'function') renderAll();
+        }
+      }
+      return result;
     };
 
     function persistExamWorkspaceEnvelope(queueCloud = true) {

@@ -537,6 +537,7 @@ test("edit workspace changes only the draft and official reads never replace the
   await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#exam-workspace-edit").click();
+  await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
   await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#edm-auto-run")).toBeDisabled();
@@ -10955,8 +10956,10 @@ test("manual monitor local-cache failures roll back safely and release the manag
   // The automatic allocator is intentionally disabled in edit mode; the
   // manager must still release its save lock and allow manual seat corrections.
   await expect(page.locator("#edm-auto-run")).toBeDisabled();
+  await expect(firstSelect).toBeVisible();
   await expect(firstSelect).toBeEnabled();
   const after = await page.evaluate(uid => ({
+    activeMode: window.ExamDistributionWorkspace.activeMode,
     selectedId: state.assignments.find(item => item.uid === uid)?.inv1?.id || null,
     lockedFirst: state.lockedCommittees[uid]?.inv1Id || null,
     audit: state.auditLog.slice(),
@@ -10968,6 +10971,7 @@ test("manual monitor local-cache failures roll back safely and release the manag
     cloudSaving: !!examCloudSaving
   }), uid);
 
+  expect(after.activeMode).toBe("edit");
   expect(after.selectedId).toBe(before.selectedId);
   expect(after.assignmentUids).toEqual(before.assignmentUids);
   expect(after.lockedFirst).toBe(before.lockedFirst);

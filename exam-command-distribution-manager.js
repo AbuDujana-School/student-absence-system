@@ -1594,13 +1594,15 @@
     if (!root()) return;
     if (canManage() && !requireExamManageAccess()) return;
     // Opening the page is a read-only projection; no allocation or save occurs.
+    // Render all controls against the active workspace mode before enabling
+    // any action, especially the manager's automatic-allocation button.
     recomputeDerivedState();
-    renderPreDistributionSettings();
-    renderSharedMonitoringGroups();
-    window.ExamSpecialCommittee?.render();
     root().classList.remove('hidden');
     document.body.classList.add('edm-manager-open');
-    showDates();
+    activeDate = '';
+    byId('edm-details-panel')?.classList.add('hidden');
+    byId('edm-dates-panel')?.classList.remove('hidden');
+    renderManager();
     setStatus(state.distributionDirty ? 'التوزيع يحتاج إلى إعادة اعتماد' : 'بيانات الكنترول الحالية',
       state.distributionDirty ? 'warn' : 'neutral');
   }
