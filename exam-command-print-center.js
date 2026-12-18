@@ -765,7 +765,7 @@
     var datePages = [model.dates.slice()];
     if (!teacherPages.length) teacherPages.push([]);
     if (!datePages.length) datePages.push([]);
-    var output = [];
+    var output = [], grade12Output = [], floorOutput = [];
     var academicStartParts = dateParts(model.dates[0]);
     var academicYear = academicStartParts
       ? (academicStartParts.month >= 8 ? academicStartParts.year : academicStartParts.year-1)+' / '+
@@ -902,14 +902,15 @@
         function supplementFooter(title) {
           return '<div class="om-sheet-footer"><span>'+title+'</span><span>تاريخ الطباعة: '+esc(printDateToday())+'</span><span>صفحة __PAGE__ من __TOTAL__</span></div>';
         }
-        if (grade12Register) output.push('<section class="om-page">'+supplementHeader('تكليفات الصف الثاني عشر — سجل مستقل')+
+        if (grade12Register) grade12Output.push('<section class="om-page">'+supplementHeader('تكليفات الصف الثاني عشر — سجل مستقل')+
           grade12Register+supplementFooter('كشف مستقل للصف الثاني عشر')+'</section>');
-        if (floorRegister && teacherPageIndex === 0) output.push('<section class="om-page">'+supplementHeader('سجل مراقبي الدور')+
+        if (floorRegister && teacherPageIndex === 0) floorOutput.push('<section class="om-page">'+supplementHeader('سجل مراقبي الدور')+
           floorRegister+supplementFooter('تكليفات مراقبي الدور')+'</section>');
       });
     });
-    return output.map(function(page,index) {
-      return page.replace(/__PAGE__/g,String(index+1)).replace(/__TOTAL__/g,String(output.length));
+    var allPages = output.concat(grade12Output,floorOutput);
+    return allPages.map(function(page,index) {
+      return page.replace(/__PAGE__/g,String(index+1)).replace(/__TOTAL__/g,String(allPages.length));
     }).join('');
   }
 
