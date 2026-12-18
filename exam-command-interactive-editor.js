@@ -171,14 +171,18 @@
   function violationSet(rows) {return new Set(validateRows(rows,false).violations||[]);}
   function summary(rows) {
     const stats=statsFor(rows),core=rows.filter(row=>!paid(row)),valid=validateRows(rows,false);
-    const eligible=[...stats.values()].filter(item=>typeof isGrade12OnlyTeacher!=='function'||!isGrade12OnlyTeacher(item.teacher));
+    // Fairness is compared among teachers who actually have a 9–11 committee duty.
+    // Teachers assigned on one day remain visible and included in all workload data,
+    // but are excluded only from the displayed day-equity calculation as requested.
+    const eligible=[...stats.values()].filter(item=>item.coreDays.size>0 &&
+      (typeof isGrade12OnlyTeacher!=='function'||!isGrade12OnlyTeacher(item.teacher)));
     const input=eligible.map(item=>({id:item.teacher.id,hours:item.coreHours,daysSet:item.coreDays,
       afternoonCount:item.afternoonCount,slots:item.slots.filter(row=>!paid(row))}));
     let metrics={hoursPct:0,daysPct:100,afternoonPct:0,safetyPct:0};
     if(core.length&&typeof computeFairnessMetrics==='function')
       metrics=computeFairnessMetrics(input,core,{violations:valid.violations,missingSecondSeats:[]});
     const counts=input.map(item=>item.daysSet.size),excludedOne=counts.filter(value=>value===1).length;
-    const measured=counts.filter(value=>value!==1),maxDays=measured.length?Math.max(...measured):0;
+    const measured=counts.filter(value=>value>1),maxDays=measured.length?Math.max(...measured):0;
     const minDays=measured.length?Math.min(...measured):0,spread=maxDays-minDays;
     const totalDays=measured.reduce((sum,value)=>sum+value,0);
     const ideal=measured.length&&totalDays%measured.length?1:0;
@@ -187,8 +191,8 @@
     const hours=input.map(item=>item.hours),minHours=hours.length?Math.min(...hours):0,maxHours=hours.length?Math.max(...hours):0;
     const vacancies=rows.reduce((sum,row)=>sum+(row.inv1?.id?0:1)+(requiredSeats(row)===2&&!row.inv2?.id?1:0),0);
     const paidCount=rows.filter(paid).reduce((sum,row)=>sum+Number(!!row.inv1?.id)+Number(!!row.inv2?.id),0);
-    return {metrics,excludedOne,measured:measured.length,minHours,maxHours,spreadHours:maxHours-minHours,
-      vacancies,paidCount,total:rows.length};
+    return {metrics,excludedOne,measured:measured.length,activeTeachers:eligible.length,
+      minHours,maxHours,spreadHours:maxHours-minHours,vacancies,paidCount,total:rows.length};
   }
   function teacherMeta(teacher,stat,rows) {
     if(!teacher)return '';
@@ -291,9 +295,11 @@
     const s=summary(rows),m=s.metrics;
     return '<div class="edm-ie-kpis"><div><small>إجمالي اللجان</small><strong>'+s.total+'</strong></div>'+
       '<div><small>المقاعد الشاغرة</small><strong class="'+(s.vacancies?'warn':'')+'">'+s.vacancies+'</strong></div>'+
-      '<div><small>تكليفات الثاني عشر المدفوعة</small><strong>'+s.paidCount+'</strong></div>'+
-      '<div><small>عدالة الساعات 9–11</small><strong>'+m.hoursPct+'%</strong><small>الفارق '+fmtHours(s.spreadHours||s.maxHours-s.minHours)+' س</small></div>'+
-      '<div><small>عدالة الأيام 9–11</small><strong>'+m.daysPct+'%</strong><small>دخل المقارنة '+s.measured+' · استُبعد '+s.excludedOne+' (يوم واحد)</small></div>'+
+      '<div><small>المراقبون الفعليون 9–11</small><strong>'+s.activeTeachers+'</strong></div>'+
+      '<div><small>التكليفات المدفوعة 12</small><strong>'+s.paidCount+'</strong></div>'+
+      '<div><small>عدالة الساعات 9–11</small><strong>'+m.hoursPct+'%</strong><small>فارق الساعات '+fmtHours(s.spreadHours)+' س</small></div>'+
+      '<div><small>عدالة الأيام 9–11</small><strong>'+m.daysPct+'%</strong><small>قورِن '+s.measured+' · استُبعد '+s.excludedOne+' (يوم واحد)</small></div>'+
+      '<div><small>عدالة الفترات 9–11</small><strong>'+m.afternoonPct+'%</strong></div>'+
       '<div><small>السلامة</small><strong class="'+(m.safetyPct===100?'':'warn')+'">'+m.safetyPct+'%</strong></div></div>';
   }
   function ensureRoot() {
@@ -316,7 +322,7 @@
       id+' button{font:inherit;cursor:pointer}'+id+' button:disabled{opacity:.4;cursor:not-allowed}',
       id+' .btn{padding:7px 10px;border:1px solid #b7d4c8;border-radius:9px;background:#fff;color:#164e3a;font-size:10px;font-weight:900}',
       id+' .btn.primary{background:#047857;border-color:#047857;color:#fff}',
-      id+' .kpis{display:grid;grid-template-columns:repeat(6,minmax(105px,1fr));gap:7px;margin:10px 0}',
+      id+' .kpis{display:grid;grid-template-columns:repeat(4,minmax(105px,1fr));gap:7px;margin:10px 0}',
       id+' .kpis>div{padding:8px;border:1px solid #d6e7df;border-radius:11px;background:#fff;display:flex;flex-direction:column;gap:4px}',
       id+' .kpis small{font-size:9px;color:#52647a;font-weight:800}'+id+' .kpis strong{font-size:17px;color:#064e3b;font-weight:950}',
       id+' .kpis strong.warn{color:#b45309}',
@@ -345,7 +351,7 @@
       id+' .edm-ie-storage-person strong{display:block;color:#0f172a;font-size:9px}'+id+' .edm-ie-storage-person small{display:block;color:#64748b;font-size:8px}'+id+' .edm-ie-storage-person b{display:block;margin-top:3px;color:#92400e;font-size:8px}'+id+' .edm-ie-storage-person button{margin-top:4px;padding:3px 6px;border:1px solid #a7f3d0;border-radius:6px;background:#ecfdf5;color:#166534;font-size:8px;font-weight:900}',
       id+' .edm-ie-storage footer{display:flex;flex-wrap:wrap;gap:6px;padding:7px;color:#52647a;font-size:7px}'+id+' .edm-ie-empty{padding:10px;text-align:center;color:#94a3b8;font-size:9px}'+id+' .drop-active{background:#dcfce7!important;border-color:#16a34a!important}',
       '@media(max-width:1000px){'+id+' .main{grid-template-columns:1fr}'+id+' .edm-ie-storage{position:static;order:2}'+id+' .edm-ie-storage-list{max-height:240px}}',
-      '@media(max-width:760px){'+id+' .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}'
+      '@media(max-width:760px){'+id+' .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}'
     ];
     const style=document.createElement('style');style.id='edm-ie-style';style.textContent=lines.join('\n');document.head.appendChild(style);
   }
