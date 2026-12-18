@@ -1021,7 +1021,7 @@ assert.ok(distributionTrigger.includes('openManager();') &&
   !html.includes('id="exam-workspace-resume-edit"') &&
   html.includes('switchExamDistributionWorkspace(\'edit\')') &&
   html.includes('edm-workspace-action-list') &&
-  html.includes("editButton.textContent = newDraft");
+  html.includes("editButton.textContent = newDraft"),
   'The primary action opens the manager; new/edit/resume are explicit choices inside it');
 assert.ok(!html.includes('id="exam-workspace-discard"') &&
   !html.includes('discard: discardExamDistributionWorkspace'),
