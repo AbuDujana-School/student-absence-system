@@ -518,7 +518,10 @@
     if(ConstraintValidator.isGradingReleaseDay(teacher,date,getReleaseMap()))return {type:'busy',label:'ت — تصحيح'};
     const sample=rows.find(row=>dateKey(row.date)===date);
     if(sample&&floorDuty(teacher,sample))return {type:'busy',label:'مراقب دور'};
-    if(sample&&specialDuty(teacher,sample))return {type:'busy',label:'اللجنة الخاصة'};
+    // A special-committee duty is not a full-day lock when sessions do not overlap.
+    // The target committee's exact time interval is checked by candidateIssue().
+    if(rows.some(row=>dateKey(row.date)===date&&specialDuty(teacher,row)))
+      return {type:'available-special',label:'لجنة خاصة — راعِ الفترة'};
     if(ConstraintValidator.isExcused(teacher,date))return {type:'busy',label:'استثناء/إعفاء'};
     if(paidElsewhere(rows,teacher.id,new Set()))return {type:'available-paid',label:'متاح 9–11 · لديه م مدفوع'};
     return {type:'available',label:'متاح'};
