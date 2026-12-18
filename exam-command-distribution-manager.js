@@ -10,6 +10,23 @@
   const canManage = () => examCloudAccess?.canManage === true &&
     !EXAM_COMMITTEES_VIEWER_MODE &&
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
+  const hasEditableExamWorkspace = () =>
+    ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
+  function requireFloorMonitorEditAccess() {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
+      showToast('إدارة مراقبي الدور مخصصة لمدير النظام العام فقط.', 'warning');
+      return false;
+    }
+    if (!hasEditableExamWorkspace()) {
+      showToast('المعاينة متاحة الآن. ابدأ وضع «تعديل التوزيع المعتمد» من شريط مساحة العمل لتمكين تعديل مراقبي الدور؛ النسخة الرسمية لم تتغير.', 'warning');
+      return false;
+    }
+    if (saving || activeProposal()) {
+      showToast('يتعذر تعديل مراقبي الدور أثناء الحفظ أو وجود مقترح توزيع مفتوح.', 'warning');
+      return false;
+    }
+    return true;
+  }
   const esc = value => SecurityUtils.escapeHtml(String(value ?? ''));
   const dayKey = value => String(value || '').slice(0, 10).replace(/-/g, '/');
   const nextDateInput = value => {
@@ -2097,14 +2114,46 @@
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && root() && !root().classList.contains('hidden')) closeManager();
     });
-    // Capture before legacy bubble handlers, so the button opens this manager
-    // instead of immediately executing an entire-period allocation.
+    // A deliberate click on "توزيع المراقبة" starts an isolated new draft
+    // when needed, opens the manager, and calculates a proposal for review.
+    // It never approves or writes over the official assignment snapshot.
+    async function handleDistributionTrigger() {
+      if (!requireExamManageAccess()) return;
+      if (examCloudAccess?.isGeneralAdmin !== true) {
+        showToast('إعادة التوزيع الآلي متاحة لمدير النظام العام فقط.', 'warning');
+        return;
+      }
+      const workspace = window.ExamDistributionWorkspace;
+      if (workspace?.activeMode === 'edit') {
+        openManager();
+        const reason = 'أنت في وضع «تعديل التوزيع المعتمد». هذا الوضع يتيح تعديل المقاعد الحالية فقط؛ لإعادة التوزيع الشامل أغلق مسودة التعديل ثم ابدأ «توزيع جديد».';
+        setStatus(reason, 'warn');
+        showToast(reason, 'warning');
+        return;
+      }
+      if (!workspace?.activeMode) {
+        if (workspace?.hasDraft) {
+          openManager();
+          const reason = 'توجد مسودة محفوظة غير مستأنفة. استأنفها من شريط مساحة العمل قبل احتساب التوزيع.';
+          setStatus(reason, 'warn');
+          showToast(reason, 'warning');
+          return;
+        }
+        const started = await workspace?.begin?.('new');
+        if (started !== true) return;
+      }
+      openManager();
+      await runAutoAllocation();
+    }
     document.addEventListener('click', event => {
       const trigger = event.target.closest('#btn-run-algo, #btn-run-algo-empty, #btn-dirty-rerun, #btn-smart-rebalance');
       if (!trigger) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      openManager();
+      handleDistributionTrigger().catch(error => {
+        console.error('Unable to start exam distribution from the main action:', error);
+        showToast(error?.message || 'تعذر بدء مسودة التوزيع. لم تتغير النسخة الرسمية.', 'error');
+      });
     }, true);
   }
 
@@ -2160,7 +2209,10 @@
         startMin:Number(exam.startMin), endMin:Number(exam.endMin)
       }));
     }).filter(exam => exam.date && exam.periodId && exam.subjectKey);
-    const canOpen = canManage() && examCloudAccess?.isGeneralAdmin === true;
+    // General administrators may inspect official floor-monitor records before
+    // starting a draft; only edit operations require an active workspace.
+    const canOpen = examCloudAccess?.canManage === true &&
+      examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE;
     const subjectsByPeriod = new Map();
     exams.forEach(exam => {
       const key = exam.date + '|' + exam.periodId;
@@ -2188,11 +2240,11 @@
         ? { ...state.floorMonitorSubjectLabels } : {},
       legacyAssignments,
       canOpen,
-      editable: canOpen && !saving && !activeProposal()
+      editable: canOpen && hasEditableExamWorkspace() && !saving && !activeProposal()
     };
   }
   async function saveIndependentFloorMonitorSelection(date, periodId, subjectKey, selectedIds) {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
+    if (!requireFloorMonitorEditAccess()) {
       showToast('إدارة مراقبي الدور متاحة لمدير النظام العام فقط.', 'warning');
       return false;
     }
@@ -2298,7 +2350,7 @@
     return 'manual-floor:typed-' + (hash >>> 0).toString(36);
   }
   async function saveManualFloorMonitorDay(date, rawEntries) {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
+    if (!requireFloorMonitorEditAccess()) {
       showToast('إدارة مراقبي الدور متاحة لمدير النظام العام فقط.', 'warning');
       return false;
     }
@@ -2398,7 +2450,7 @@
   }
 
   async function resolveLegacyFloorMonitorSelection(date, periodId, teacherId, subjectKey) {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
+    if (!requireFloorMonitorEditAccess()) {
       showToast('مراجعة السجلات القديمة متاحة لمدير النظام العام فقط.', 'warning');
       return false;
     }
