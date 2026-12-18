@@ -10,6 +10,23 @@ const API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-cont
 const STUDENT_AFFAIRS_API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/student-affairs";
 const REPO_ROOT = path.join(__dirname, "..");
 
+async function servePrintAssetsFromCheckout(targetPage) {
+  // Isolated print pages use the production origin so the print CSS builds
+  // the same absolute local-font URLs as the school app. Serve those requests
+  // from this exact checkout rather than falling through to the older main
+  // branch currently hosted at the official GitHub Pages origin.
+  await targetPage.route(APP_ORIGIN + APP_BASE + "**", async route => {
+    const pathname = new URL(route.request().url()).pathname;
+    const relativePath = pathname.startsWith(APP_BASE) ? pathname.slice(APP_BASE.length) : "";
+    const safePath = path.resolve(REPO_ROOT, relativePath);
+    if (!relativePath || !safePath.startsWith(REPO_ROOT + path.sep) ||
+        !fs.existsSync(safePath) || !fs.statSync(safePath).isFile()) {
+      return route.fulfill({ status: 404, body: "Not found" });
+    }
+    return route.fulfill({ path: safePath, headers: { "cache-control": "no-store" } });
+  });
+}
+
 function corePayload(payload) {
   return payload?.schemaVersion === 8
     ? (payload.workspace?.payload || payload.officialSnapshot)
@@ -1369,6 +1386,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   for (const [kind, html] of Object.entries(result.printDocuments)) {
     expect(html).toContain('id="official-exam-print-root"');
     const renderPage = await page.context().newPage();
+    await servePrintAssetsFromCheckout(renderPage);
     await renderPage.setViewportSize({ width: 1440, height: 1100 });
     await renderPage.setContent(html, { waitUntil: "load" });
     await renderPage.locator("#official-exam-print-root").waitFor();
@@ -1516,11 +1534,23 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     }
   });
   const matrix64Page = await page.context().newPage();
+  await servePrintAssetsFromCheckout(matrix64Page);
   await matrix64Page.setContent(result.printDocuments.matrix, { waitUntil: "load" });
   await matrix64Page.locator("#official-exam-print-root").waitFor();
   await matrix64Page.locator("#official-exam-print-root").evaluate((root, markup) => {
     root.innerHTML = markup;
   }, matrix64Markup);
+  const matrix64FontAudit = await matrix64Page.evaluate(async () => {
+    const loadedFaces = await document.fonts.load('700 12px "Noto Sans Arabic"', "مدرسة أبو دجانة الأنصاري");
+    await document.fonts.ready;
+    return {
+      loadedCount: loadedFaces.length,
+      allRequestedArabicGlyphsAvailable: document.fonts.check('700 12px "Noto Sans Arabic"', "مدرسة أبو دجانة الأنصاري"),
+      loadedFamilies: [...document.fonts].filter(face => face.status === "loaded").map(face => face.family)
+    };
+  });
+  expect(matrix64FontAudit.loadedCount, "the local Arabic Noto face must load from this checkout").toBeGreaterThan(0);
+  expect(matrix64FontAudit.allRequestedArabicGlyphsAvailable).toBe(true);
   await matrix64Page.evaluate(async () => { await document.fonts.ready; });
   const matrix64Layout = await matrix64Page.evaluate(() => {
     const pages = [...document.querySelectorAll("#official-exam-print-root .om-reference-page")];
@@ -1558,6 +1588,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   }
   expect((matrix64PdfSource.match(/\/Subtype\s*\/Image\b/g) || []).length,
     "the 64-teacher supervision matrix PDF must remain vector-only").toBe(0);
+  expect(matrix64PdfSource, "the 64-teacher PDF must embed the locally loaded Noto Sans Arabic font").toMatch(/Noto.?Sans.?Arabic/i);
   expect(fs.statSync(matrix64PdfPath).size).toBeGreaterThan(1000);
   await matrix64Page.close();
 
