@@ -13110,7 +13110,7 @@ test("special committee keeps manager pins, balances all saved hours and fills o
     },
     {
       id: "special-b-vacancy-subject-expat", name: "معلم متخصص", nat: "وافد",
-      subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: []
+      subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9", "grade12"], excludedDates: []
     },
     {
       id: "special-floor-blocked", name: "معلم مراقب دور", nat: "وافد",
@@ -13125,7 +13125,8 @@ test("special committee keeps manager pins, balances all saved hours and fills o
     ...EMPTY_EXAM_PAYLOAD,
     schemaVersion: 7,
     examStages: [
-      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12, tone: "grade12" }
     ],
     examSchedule: [
       {
@@ -13139,13 +13140,24 @@ test("special committee keeps manager pins, balances all saved hours and fills o
         date: "2026/12/21", periodId: "1", start: "08:00", end: "10:00",
         startMin: 480, endMin: 600, hours: 2,
         subject: "اللغة العربية", subjKeys: ["اللغة العربية"]
+      },
+      {
+        id: "special-grade12-paid-workload", stageId: "grade12", grade: "ثاني عشر", day: "الأحد",
+        date: "2026/12/27", periodId: "1", start: "08:00", end: "14:00",
+        startMin: 480, endMin: 840, hours: 6,
+        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"]
       }
     ],
     teachers: { omani: [], expat: teachers },
-    assignments: [],
+    assignments: [{
+      uid: "special-grade12-paid-workload_c22",
+      inv1Id: "special-b-vacancy-subject-expat",
+      inv2Id: null
+    }],
     monitorCountByStageDate: {
       "grade9|2026/12/20": 1,
-      "grade9|2026/12/21": 1
+      "grade9|2026/12/21": 1,
+      "grade12|2026/12/27": 1
     },
     monitorNationalityByStageDate: {},
     floorMonitorAssignments: [{
@@ -13165,6 +13177,15 @@ test("special committee keeps manager pins, balances all saved hours and fills o
   await panel.locator('[data-special-stage][value="grade9"]').check();
   await panel.locator("[data-special-save-config]").click();
   await expect(panel.locator(".edm-special-event")).toHaveCount(2);
+
+  // Six paid Grade 12 hours must remain outside the Grade 9–11 fairness baseline.
+  const separatedWorkload = await page.evaluate(() => ({
+    overallHours: Number(state.teacherStats.find(item =>
+      item.id === "special-b-vacancy-subject-expat")?.hours || 0),
+    coreHours: Number(state.coreTeacherStats.find(item =>
+      item.id === "special-b-vacancy-subject-expat")?.hours || 0)
+  }));
+  expect(separatedWorkload).toEqual({ overallHours: 6, coreHours: 0 });
 
   // A Grade 9 expatriate subject teacher is a valid manual support appointment.
   const pinnedSession = panel.locator(".edm-special-event").nth(1);
