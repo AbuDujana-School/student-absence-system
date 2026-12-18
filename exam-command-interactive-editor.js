@@ -381,17 +381,22 @@
     }finally{renderBusy=false;}
   }
   function notify(message,type){if(typeof showToast==='function')showToast(message,type||'info');}
-  function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{}))};}
-  function saveRows(rows,which,oldSnapshot) {
+  function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice()};}
+  function saveRows(rows,which,oldSnapshot,details) {
     if(which==='proposal'){
-      syncRows(rows,which);selected=null;render();
+      syncRows(rows,which);
+      if(details){const p=state.pendingDistributionProposal;p.editorManualChanges=[...(p.editorManualChanges||[]),String(details).slice(0,240)].slice(-30);}
+      selected=null;render();
       if(typeof window.refreshExamDistributionManager==='function')window.refreshExamDistributionManager();
       notify('تم تحديث المقترح فقط. لم يتغير التوزيع الرسمي.','success');return true;
     }
     if(which!=='edit')return false;
-    state.assignments=cloneRows(rows);recomputeDerivedState({skipReleaseOptimization:true});
+    state.assignments=cloneRows(rows);
+    if(details&&typeof logAudit==='function')logAudit('تعديل تفاعلي للتوزيع',String(details).slice(0,240));
+    recomputeDerivedState({skipReleaseOptimization:true});
     if(StorageManager.save()!==true){
       state.assignments=cloneRows(oldSnapshot.rows);state.lockedCommittees=JSON.parse(JSON.stringify(oldSnapshot.locks||{}));
+      if(oldSnapshot.audit)state.auditLog=oldSnapshot.audit.slice();
       recomputeDerivedState({skipReleaseOptimization:true});render();return false;
     }
     selected=null;render();
@@ -427,7 +432,12 @@
     const newErrors=[...violationSet(rows)].filter(value=>!beforeErrors.has(value));
     if(newErrors.length){notify('رُفض النقل لأنه ينشئ تعارضاً: '+newErrors[0],'error');return false;}
     history.push(before);if(history.length>40)history.shift();
-    const ok=saveRows(rows,which,before);
+    const sourceLabel=sourceRow?(sourceRow.committeeLabel||sourceRow.uid):'التخزين';
+    const targetLabel=target.committeeLabel||target.uid;
+    const actionText=targetPerson?.id&&sourceRow
+      ? 'تبديل '+teacherName(person)+' من '+sourceLabel+' مع '+teacherName(targetPerson)+' من '+targetLabel+'.'
+      : 'نقل '+teacherName(person)+' من '+sourceLabel+' إلى '+targetLabel+'، '+dateKey(target.date)+'.';
+    const ok=saveRows(rows,which,before,actionText);
     if(ok&&issue.startsWith('استثناء إداري:'))notify(issue+' سُجل الاستثناء على لجنة التاسع.','warning');
     return ok;
   }
@@ -438,7 +448,7 @@
     const before=makeSnapshot(rowsCache),removed=clonePerson(row[slot]);
     row[slot]=null;markNationalityException(row);setLock(row.uid,slot,null,which);
     history.push(before);if(history.length>40)history.shift();
-    const ok=saveRows(rows,which,before);
+    const ok=saveRows(rows,which,before,'نقل '+teacherName(removed)+' من '+(row.committeeLabel||row.uid)+' إلى التخزين بتاريخ '+dateKey(row.date)+'.');
     if(ok)notify('نُقل '+teacherName(removed)+' إلى التخزين لهذا اليوم، وأُفرغ المقعد وأُعيد احتساب نصابه.','success');
     return ok;
   }
@@ -446,7 +456,9 @@
     const which=currentMode();if(!history.length||!['proposal','edit'].includes(which))return;
     const previous=history.pop(),current=makeSnapshot(rowsCache);
     state.lockedCommittees=JSON.parse(JSON.stringify(previous.locks||{}));
-    saveRows(previous.rows,which,current);notify('تم التراجع عن آخر حركة.','success');
+    if(previous.audit)state.auditLog=previous.audit.slice();
+    if(which==='proposal'&&state.pendingDistributionProposal)state.pendingDistributionProposal.editorManualChanges=(previous.proposalChanges||[]).slice();
+    saveRows(previous.rows,which,current,'تراجع عن آخر حركة يدوية في المحرر.');notify('تم التراجع عن آخر حركة.','success');
   }
   function chooseSeat(uid,slot) {
     const row=rowsCache.find(item=>String(item.uid)===String(uid));if(!row?.[slot]?.id)return;
