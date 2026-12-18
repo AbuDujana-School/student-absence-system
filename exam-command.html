@@ -2472,7 +2472,14 @@
       const stats = Object.values(tMap);
       state.teacherStats = stats;
       state.lastValidation = ConstraintValidator.validateSchedule(committees, releaseMap);
-      state.fairnessMetrics = computeFairnessMetrics(state.teacherStats, committees, state.lastValidation);
+      const specialAllRecords = window.ExamSpecialCommittee?.getPrintRecords?.() || [];
+      state.fairnessMetrics = computeFairnessMetrics(
+        window.ExamSpecialCommittee?.augmentTeacherStats
+          ? window.ExamSpecialCommittee.augmentTeacherStats(state.teacherStats)
+          : state.teacherStats,
+        [...committees, ...specialAllRecords],
+        state.lastValidation
+      );
 
       // A second, isolated derived view powers the grades 9–11 core allocator.
       // The full state above remains available to Grade 12 reports and paid duty.
@@ -2539,9 +2546,13 @@
             stageIds: ['grade9', 'grade10', 'grade11']
           })
         : state.coreTeacherStats;
+      const specialCoreRecords = specialAllRecords.filter(record =>
+        Array.isArray(record.stageIds) &&
+        record.stageIds.some(stageId => ['grade9', 'grade10', 'grade11'].includes(String(stageId)))
+      );
       state.coreFairnessMetrics = computeFairnessMetrics(
         state.coreFairnessTeacherStats,
-        coreCommittees,
+        [...coreCommittees, ...specialCoreRecords],
         state.coreLastValidation
       );
 
@@ -2585,8 +2596,12 @@
         }
       });
       const teachers = [...rosterById.values()];
-      const stats = new Map((Array.isArray(coreTeacherStats) ? coreTeacherStats : [])
-        .map(item => [String(item.id), item]));
+      const balancingStats = window.ExamSpecialCommittee?.augmentTeacherStats
+        ? window.ExamSpecialCommittee.augmentTeacherStats(coreTeacherStats, {
+            stageIds: ['grade12'], exclusiveStages: true
+          })
+        : (Array.isArray(coreTeacherStats) ? coreTeacherStats : []);
+      const stats = new Map(balancingStats.map(item => [String(item.id), item]));
       const hours = new Map(teachers.map(teacher => [
         String(teacher.id), Math.max(0, Number(stats.get(String(teacher.id))?.hours) || 0)
       ]));
@@ -2654,6 +2669,8 @@
         const date = normalizeExamDutyDate(committee.date);
         if (coreByDate.get(date)?.has(id)) return false;
         if (!teacherCanMonitorExamStage(teacher, 'grade12')) return false;
+        if (isCoreTeacherUnavailableOnDate(teacher, committee.date)) return false;
+        if (isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, committee.date, committee)) return false;
         if (ConstraintValidator.isExcused(teacher, committee.date) ||
             ConstraintValidator.isSubjectConflict(teacher, committee) ||
             ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)) return false;
