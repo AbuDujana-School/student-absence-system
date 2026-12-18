@@ -116,6 +116,21 @@ function renderG11SectionSettingsEditor(exam, stage) {
       );
       if (!fixedStages.some(stage => stage.id === scheduleManagerStageId)) scheduleManagerStageId = fixedStages[0]?.id || 'grade9';
       const selectedStage = state.examStages.find(stage => stage.id === scheduleManagerStageId);
+      const scheduleWorkspaceEditable = typeof isExamScheduleWorkspaceEditable === 'function' &&
+        isExamScheduleWorkspaceEditable();
+      const workspaceNotice = document.getElementById('schedule-workspace-notice');
+      if (workspaceNotice) {
+        if (scheduleWorkspaceEditable) {
+          workspaceNotice.classList.add('hidden');
+          workspaceNotice.textContent = '';
+        } else {
+          const workspace = window.ExamDistributionWorkspace;
+          workspaceNotice.classList.remove('hidden');
+          workspaceNotice.textContent = workspace?.hasDraft
+            ? 'النسخة الرسمية معروضة للقراءة فقط. توجد مسودة محفوظة؛ استأنفها من شريط مساحة العمل أعلى الصفحة قبل تعديل جدول الاختبارات.'
+            : 'النسخة الرسمية معروضة للقراءة فقط. لتعديل الجدول، ابدأ «توزيع جديد» أو «تعديل التوزيع المعتمد» من شريط مساحة العمل أعلى الصفحة. لن تُحفظ تغييرات قبل فتح المسودة.';
+        }
+      }
       const selectedExams = state.examSchedule.filter(ex => ex.stageId === scheduleManagerStageId)
         .slice().sort((a,b) => a.date.localeCompare(b.date) || a.startMin - b.startMin || a.id.localeCompare(b.id));
       document.getElementById('schedule-record-count').textContent = state.examSchedule.length + ' اختباراً في المراحل المسجلة';
@@ -158,7 +173,7 @@ function renderG11SectionSettingsEditor(exam, stage) {
         const day = dayExams[0]?.day || scheduleDateDay(date);
         const examHtml = dayExams.map(ex => {
           const assigned = (state.assignments || []).some(c => c.examId === ex.id);
-          const readOnlyAttr = '';
+          const readOnlyAttr = scheduleWorkspaceEditable ? '' : ' disabled aria-disabled="true"';
           const period = getExamPeriodLabel(ex);
           const periodOptions = ['auto','1','2','3'].map(value =>
             '<option value="' + value + '" ' + ((String(ex.periodId || 'auto') === value) ? 'selected' : '') + '>' +
@@ -199,6 +214,14 @@ function renderG11SectionSettingsEditor(exam, stage) {
           !(selectedStage?.id === 'grade12' && grade12ManualEntryOpen === true));
       }
       if (typeof updateScheduleConflictFeedback === 'function') updateScheduleConflictFeedback();
+      if (!scheduleWorkspaceEditable) {
+        // Lock generated Grade 11/12 settings and other controls as well as base rows.
+        document.querySelectorAll('#tab-schedule input,#tab-schedule select,#tab-schedule textarea,#tab-schedule button:not([data-schedule-stage])')
+          .forEach(control => {
+            control.disabled = true;
+            control.setAttribute('aria-disabled', 'true');
+          });
+      }
     }
 
     function renderTeachers(){const all=[...state.teachers.omani,...state.teachers.expat];document.getElementById('omani-badge').textContent=all.filter(t=>t.nat==='عماني').length;document.getElementById('expat-badge').textContent=all.filter(t=>t.nat==='وافد').length;document.getElementById('unknown-nat-badge').textContent=all.filter(t=>t.nat==='غير محدد').length;document.getElementById('unassigned-badge').textContent=all.filter(t=>t.classificationNeedsReview===true||!t.subject||t.subject==='غير محدد (يراقب الكل)').length;document.getElementById('selected-teachers-count').textContent=state.selectedTeacherIds.size;const statsById=Object.fromEntries((state.teacherStats||[]).map(t=>[t.id,t])),filtered=getFilteredTeachersList(),groups=getTeacherDirectoryGroups(filtered);const activeCountCommittees=(typeof getActiveCommittees==='function'?getActiveCommittees():[])
