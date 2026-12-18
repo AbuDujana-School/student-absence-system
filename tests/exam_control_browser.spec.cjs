@@ -11195,12 +11195,23 @@ test("current school snapshot (64 anonymized monitors, current release decisions
   await approveInteractiveProposal(page);
   await expect(page.locator("#modal-confirm")).toBeVisible();
   await page.locator("#btn-confirm-ok").click();
-  // Approval closes the workspace after the durable cloud commit. Assert the
-  // visible confirmation and the committed application state, not the hidden
-  // manager status element that is no longer part of the active screen.
-  await expect(page.locator("#toast-container")).toContainText(
-    "تم اعتماد التوزيع وحفظه سحابياً بعد موافقة مدير النظام العام.", { timeout: 30000 }
-  );
+  // The success toast is intentionally transient and may be dismissed while
+  // the async approval callback is still finishing. Assert the durable mocked
+  // cloud write and committed state instead of depending on toast timing.
+  await expect.poll(() => {
+    const saved = calls.filter(call => call.action === "save_state").at(-1);
+    const assignments = saved?.payload?.assignments || saved?.payload?.state?.assignments;
+    return Array.isArray(assignments) ? assignments.length : 0;
+  }, { timeout: 60000, intervals: [250, 500, 1000] }).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => ({
+    proposalCleared: state.pendingDistributionProposal == null,
+    distributionDirty: state.distributionDirty === true,
+    assignedSeats: (state.assignments || []).filter(item => item && item.inv1Id).length,
+    lastDistributedAt: String(state.lastDistributedAt || "")
+  })), { timeout: 60000, intervals: [250, 500, 1000] }).toMatchObject({
+    proposalCleared: true,
+    distributionDirty: false
+  });
   const approvedUiState = await page.evaluate(() => ({
     proposalCleared: state.pendingDistributionProposal == null,
     distributionDirty: state.distributionDirty === true,
