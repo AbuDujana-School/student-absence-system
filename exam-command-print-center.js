@@ -620,7 +620,8 @@
       return all.indexOf(key)===index;
     }).forEach(function(key){
       var parts=String(key).split('|'), date=parts.shift();
-      if (!dates.includes(date)) return;
+      var periodId=parts.slice(1).join('|');
+      if (!dates.includes(date) || !records.some(function(record){return dateKey(record.date)===date && getExamPeriodId(record)===periodId;})) return;
       var plan=standbyByPeriod[key] || {};
       var selected=Array.isArray(plan.teachers) ? plan.teachers : [];
       var pinned=Array.isArray(manualStandby[key]) ? manualStandby[key].map(function(id){return {id:String(id)};}) : [];
@@ -769,7 +770,7 @@
         pageNumber++;
         var dayHeaders = datePage.map(function(date) {
           var first = model.records.find(function(record){return record.date===date;});
-          return '<th class="day-head day-group" colspan="5"><span>'+esc(dayName(date,first&&first.day))+
+          return '<th class="day-head day-group" colspan="6"><span>'+esc(dayName(date,first&&first.day))+
             '</span><bdi dir="ltr">'+esc(displayDate(date))+'</bdi></th>';
         }).join('');
         var subHeaders = datePage.map(function() {
@@ -832,7 +833,8 @@
             return '<td class="om-day-cell om-empty-grade"></td><td class="om-day-cell om-empty-grade"></td>'+
               '<td class="om-day-cell om-empty-grade"></td><td class="om-day-cell om-empty-grade"></td>'+
               '<td class="om-day-cell '+(person.dates.has(date) ? 'om-monitor-cell' : 'om-empty-grade')+'">'+
-              (person.dates.has(date) ? '<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>' : '')+'</td>';
+              (person.dates.has(date) ? '<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>' : '')+'</td>'+
+              '<td class="om-day-cell om-empty-grade"></td>';
           }).join('');
           return '<tr class="om-manual-floor-row"><td class="om-teacher">مراقب دور (يدوي): '+esc(person.name)+'</td>'+cells+'</tr>';
         }).join('');
