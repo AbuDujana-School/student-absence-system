@@ -114,9 +114,9 @@ async function navigate(path) {
   const allocationUrl = scope + './exam-command-allocation.js?v=20261218-sohar-diagnostics-2';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-3';
-  const dashboardUrl = scope + './exam-command-dashboard.js?v=20261216-committee-overrides-1';
+  const dashboardUrl = scope + './exam-command-dashboard.js?v=20261218-render-reuse-1';
   const resultsViewUrl = scope + './exam-command-results-view.js?v=20261216-committee-overrides-1';
-  const managementViewUrl = scope + './exam-command-management-view.js?v=20261218-workspace-guards-teacher-picker-3';
+  const managementViewUrl = scope + './exam-command-management-view.js?v=20261218-render-reuse-1';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261218-boot-recompute-3';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
