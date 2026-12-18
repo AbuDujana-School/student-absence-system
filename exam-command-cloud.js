@@ -26,10 +26,10 @@ function readExamLocalCache() {
     const raw = localStorage.getItem(EXAM_CONTROL_LOCAL_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed?.cacheVersion === 1 && [5, 6, 7].includes(parsed.payload?.schemaVersion) &&
+    if (parsed?.cacheVersion === 1 && [5, 6, 7, 8].includes(parsed.payload?.schemaVersion) &&
         Number.isSafeInteger(parsed.baseRevision) && parsed.baseRevision >= 0) return parsed;
     // Older local recovery snapshots are preserved, but never auto-promoted.
-    if ([5, 6, 7].includes(parsed?.schemaVersion)) return { cacheVersion: 0, payload: parsed, baseRevision: null };
+    if ([5, 6, 7, 8].includes(parsed?.schemaVersion)) return { cacheVersion: 0, payload: parsed, baseRevision: null };
   } catch (error) {}
   return null;
 }
@@ -275,6 +275,11 @@ function requireExamManageAccess() {
     showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل متابعة التعديلات.', 'warning');
     return false;
   }
+  if (window.ExamDistributionWorkspace?.activeMode !== 'new' &&
+      window.ExamDistributionWorkspace?.activeMode !== 'edit') {
+    showToast('ابدأ وضع «توزيع جديد» أو «تعديل التوزيع المعتمد» قبل إجراء أي تعديل. النسخة الرسمية للعرض والطباعة فقط.', 'warning');
+    return false;
+  }
   return true;
 }
 
@@ -484,43 +489,56 @@ async function bootExamCloud() {
       recomputeDerivedState();
     }
 
-    // Restore only an unsynced local snapshot based on the exact cloud
-    // revision currently loaded. If another device has advanced the server,
-    // retain the local backup for download instead of overwriting newer data.
+    // Restore a draft only when its saved cloud base revision is still current
+    // AND its embedded official snapshot byte-for-byte matches the server official.
+    // The official view is loaded first and remains active until the administrator
+    // explicitly presses "Resume draft".
     if (examCloudAccess.canManage && !EXAM_COMMITTEES_VIEWER_MODE) {
       const localCache = readExamLocalCache();
       if (localCache?.payload) {
-        const sameAsCloud = !!cloud.payload &&
+        const cloudOfficial = cloud.payload?.schemaVersion === 8
+          ? cloud.payload.officialSnapshot
+          : cloud.payload;
+        const localOfficial = localCache.payload?.schemaVersion === 8
+          ? localCache.payload.officialSnapshot
+          : localCache.payload;
+        const sameOfficial = !!cloudOfficial && !!localOfficial &&
+          canonicalExamJson(localOfficial) === canonicalExamJson(cloudOfficial);
+        const sameFullPayload = !!cloud.payload &&
           canonicalExamJson(localCache.payload) === canonicalExamJson(cloud.payload);
-        if (sameAsCloud) {
+        if (sameFullPayload) {
           writeExamLocalCache(cloud.payload, examCloudRevision);
-        } else if (localCache.cacheVersion === 1 && localCache.baseRevision === examCloudRevision) {
-          if (!StorageManager.hydrate(localCache.payload, { skipReleaseOptimization: true })) {
-            // The cloud snapshot has already been validated and hydrated above.
-            // A malformed local recovery copy must never prevent opening that
-            // authoritative cloud state or be silently promoted over it.
-            preserveExamLocalBackup(localCache);
-            showToast('النسخة المحلية الاحتياطية غير مكتملة؛ احتفظنا بها للمراجعة ولم نعتمدها. تم فتح بيانات الخادم دون استبدالها.', 'warning');
+        } else if (localCache.cacheVersion === 1 &&
+            localCache.baseRevision === examCloudRevision && sameOfficial &&
+            localCache.payload?.schemaVersion === 8 &&
+            localCache.payload.workspace !== null) {
+          const recoveredEnvelope = {
+            schemaVersion: 8,
+            officialSnapshot: cloudOfficial,
+            workspace: localCache.payload.workspace
+          };
+          if (StorageManager.hydrate(recoveredEnvelope, { skipReleaseOptimization: true })) {
+            const serialized = StorageManager.serialize();
+            examCloudPendingPayload = serialized;
+            writeExamLocalCache(serialized, examCloudRevision);
+            showToast('وجدنا مسودة غير مكتملة المزامنة مرتبطة بالنسخة الرسمية الحالية. حُفظت للاستئناف اليدوي ولم تُفتح أو تُعتمد تلقائياً.', 'warning');
           } else {
-            examCloudPendingPayload = StorageManager.serialize();
-            writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
-            showToast('استعدنا تغييرات محلية لم تصل إلى الخادم، وجارٍ مزامنتها.', 'info');
+            preserveExamLocalBackup(localCache);
+            showToast('تعذر التحقق من المسودة المحلية؛ احتفظنا بها منفصلة ولم نستبدل بيانات الخادم.', 'warning');
           }
+        } else if (sameOfficial && localCache.payload?.schemaVersion === 8 &&
+            localCache.payload.workspace === null) {
+          writeExamLocalCache(cloud.payload || StorageManager.serialize(), examCloudRevision);
         } else {
           preserveExamLocalBackup(localCache);
-          // The stale cache is now safely quarantined. Keep the primary cache
-          // aligned with the authoritative server snapshot so this same old
-          // warning does not recur on every later visit.
           const authoritativePayload = cloud.payload || StorageManager.serialize();
           const refreshed = writeExamLocalCache(authoritativePayload, examCloudRevision);
           showToast(refreshed
-            ? 'وجدنا نسخة محلية أقدم من بيانات الخادم. حفظناها منفصلة للمراجعة، وفتحنا أحدث بيانات الخادم دون استبدالها.'
-            : 'وجدنا نسخة محلية أقدم من بيانات الخادم. احتفظنا بها للمراجعة، لكن تعذر تحديث النسخة الأساسية على هذا الجهاز؛ تحقق من مساحة التخزين.',
+            ? 'وجدنا نسخة محلية لا تطابق النسخة الرسمية الحالية. حفظناها منفصلة للمراجعة وفتحنا بيانات الخادم فقط.'
+            : 'وجدنا نسخة محلية مختلفة. احتفظنا بها للمراجعة لكن تعذر تحديث النسخة الأساسية على هذا الجهاز.',
           'warning');
         }
       }
-      // A quarantined backup remains available after the primary cache is refreshed
-      // or after a later reload; it is never imported automatically.
       const quarantinedLocalCache = readExamQuarantinedLocalBackup();
       if (!examCloudLocalBackup && quarantinedLocalCache?.payload) {
         examCloudLocalBackup = quarantinedLocalCache;
@@ -560,10 +578,10 @@ async function bootExamCloud() {
     // Upgrade a legacy cloud snapshot in place only after it has been fully
     // hydrated and assignments have been reconstructed by their unchanged UIDs.
     if (examCloudAccess.canManage === true && cloud.payload &&
-        Number(cloud.payload.schemaVersion) < 7 && !examCloudPendingPayload) {
+        Number(cloud.payload.schemaVersion) < 8 && !examCloudPendingPayload) {
       examCloudPendingPayload = StorageManager.serialize();
       writeExamLocalCache(examCloudPendingPayload, examCloudRevision);
-      showToast('تم تجهيز ترقية جدول الاختبارات إلى المصدر الرسمي الجديد مع الحفاظ على تكليفات اللجان.', 'info');
+      showToast('تم تجهيز غلاف النسخة الرسمية ومساحة المسودة المنفصلة مع الحفاظ على التكليفات السابقة.', 'info');
     }
 
     document.getElementById('chk-grading-release').checked = state.enableGradingRelease;
@@ -603,7 +621,10 @@ async function bootExamCloud() {
       const remainingSearch = remainingQuery.toString();
       history.replaceState(null, '', location.pathname + (remainingSearch ? '?' + remainingSearch : '') + location.hash);
     }
-    if (new URLSearchParams(location.search).get('mode') === 'admin' && examCloudAccess.canManage === true) {
+    renderExamDistributionWorkspace();
+    if (new URLSearchParams(location.search).get('mode') === 'admin' &&
+        examCloudAccess.canManage === true &&
+        window.ExamDistributionWorkspace?.activeMode) {
       openScheduleManager();
     }
     document.body.classList.remove('exam-booting', 'exam-access-denied');
