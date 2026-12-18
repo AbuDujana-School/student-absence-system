@@ -1372,6 +1372,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     await renderPage.setContent(html, { waitUntil: "load" });
     await renderPage.locator("#official-exam-print-root").waitFor();
     if (kind === "matrix") {
+      const expectedMatrixTeacherRows = await page.evaluate(() =>
+        (state.teachers?.omani || []).length + (state.teachers?.expat || []).length
+      );
       await renderPage.evaluate(async () => { await document.fonts.ready; });
       await renderPage.emulateMedia({ media: "print" });
       const matrixSheetLayout = await renderPage.evaluate(() => {
@@ -1396,7 +1399,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           tableAfterLegend: !!legendRect && tableRect.top >= legendRect.bottom - 1
         };
       });
-      expect(matrixSheetLayout.teacherRows).toBe(20);
+      expect(matrixSheetLayout.teacherRows).toBe(expectedMatrixTeacherRows);
       expect(matrixSheetLayout.dateGroups).toBe(9);
       expect(matrixSheetLayout.stageHeaders).toBe(45);
       expect(matrixSheetLayout.sheetWidth).toBeGreaterThan(1000);
@@ -10705,7 +10708,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v166'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v167'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
