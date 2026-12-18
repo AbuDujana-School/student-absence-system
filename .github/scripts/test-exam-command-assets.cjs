@@ -1081,6 +1081,8 @@ assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(d
   officialPrintCenter.includes('class="om-teacher-head" rowspan="2">اسم المعلم') &&
   officialPrintCenter.includes('class="day-head day-group" colspan="4"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">10</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">11</th>') &&
   officialPrintCenter.includes('om-grade12-matrix-table') && officialPrintCenter.includes("gradeCell(duty,'grade12')") &&
   officialPrintCenter.includes('om-duty-period-mark') &&
   officialPrintCenter.includes('om-floor-indicator') &&
@@ -1159,6 +1161,8 @@ assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date
   officialPrintCenter.includes("duty.grade12.add(periodMark)") &&
   officialPrintCenter.includes('class="day-head day-group" colspan="4"') &&
   officialPrintCenter.includes('class="stage-subhead">9</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">10</th>') &&
+  officialPrintCenter.includes('class="stage-subhead">11</th>') &&
   officialPrintCenter.includes('om-grade12-matrix-table') && officialPrintCenter.includes("gradeCell(duty,'grade12')") &&
   !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-duty-subject'),
   'The core daily matrix must show Grades 9–11 plus reserve in four columns, with Grade 12 and floor monitors preserved in separate registers and x1/x2 reserved for Grade 11');
@@ -1453,6 +1457,8 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
   dayMatrixHtml.includes('class="day-head day-group" colspan="4"') &&
   dayMatrixHtml.includes('class="stage-subhead">9</th>') &&
+  dayMatrixHtml.includes('class="stage-subhead">10</th>') &&
+  dayMatrixHtml.includes('class="stage-subhead">11</th>') &&
   !dayMatrixHtml.includes('class="stage-subhead">12</th>') &&
   !dayMatrixHtml.includes('om-duty-subject') &&
   dayMatrixHtml.includes('class="stage-subhead reserve-subhead"><span class="om-vertical-label">احتياط</span></th>'),
