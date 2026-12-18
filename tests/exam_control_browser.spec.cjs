@@ -1138,12 +1138,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         signature.indexOf("<th>الصف</th>") < signature.indexOf("<th>المادة</th>") &&
         signature.indexOf("<th>المادة</th>") < signature.indexOf("<th>أسماء المراقبين</th>") &&
         signature.indexOf("<th>أسماء المراقبين</th>") < signature.indexOf("<th>التوقيع</th>"),
-      signatureGradeVisualOrder: signature.includes('<span class="sig-grade-pair" dir="rtl">1/9</span>') && printDocuments.signature.includes(".sig-grade-pair{display:inline-block;direction:rtl;unicode-bidi:embed;"),
+      signatureGradeVisualOrder: signature.includes('<span class="sig-grade-pair" dir="ltr">9/1</span>') && printDocuments.signature.includes(".sig-grade-pair{display:inline-block;direction:ltr;unicode-bidi:isolate;"),
       specialCommitteeMergedColumns: specialSignatureHtml.includes('<td class="sig-special-label" colspan="3">اللجنة الخاصة</td>') &&
         specialSignatureHtml.includes("مراقب اللجنة الخاصة الأول") && specialSignatureHtml.includes("مراقب اللجنة الخاصة الثاني"),
       signatureHasGrade12Separate: grade12SignatureHtml.includes("لجنة رقم 31") && grade12SignatureHtml.includes("معلم ثاني عشر حصري") && !grade12SignatureHtml.includes("معلم اختبار أول"),
       grade12HasNoSheetWithoutExam: grade12NoExamSignatureHtml === "",
-      signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري للبنين") && signature.includes("(12-9)") && signature.includes("sig-school-name"),
+      signatureHasSchool: signature.includes("سلطنة عُمان") && signature.includes("وزارة التعليم") && signature.includes("مدرسة أبو دجانة الأنصاري للبنين") && signature.includes('<span class="sig-school-range" dir="ltr">(9-12)</span>') && printDocuments.signature.includes(".sig-school-range{display:inline-block;direction:ltr;unicode-bidi:isolate;") && signature.includes("sig-school-name"),
       signatureIsSingleDailySheet: (signature.match(/<section class="os-page">/g) || []).length >= 2 &&
         signature.includes("الفترة الأولى") && signature.includes("الفترة الثانية") &&
         signature.includes("لجنة رقم 1") && signature.includes("لجنة رقم 15"),
