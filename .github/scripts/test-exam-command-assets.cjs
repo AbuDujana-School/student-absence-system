@@ -1694,11 +1694,6 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
 assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('الكيمياء') &&
-  dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">3</span>') &&
-  dayMatrixHtml.includes('<span class="om-vertical-label">لجنة</span><span class="om-vertical-label">4</span>') &&
-  dayMatrixHtml.includes('سجل مراقبي الدور') && dayMatrixHtml.includes('om-floor-indicator') &&
-  dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الأولى">x<sub>1</sub></span>') &&
-  dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الثانية">x<sub>2</sub></span>') &&
   dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
   dayMatrixHtml.includes('class="day-head om-day-head day-a"') &&
   dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">9</th>') &&
@@ -1708,30 +1703,33 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   dayMatrixHtml.includes('class="stage-subhead floor-subhead om-floor-head">د</th>') &&
   dayMatrixHtml.includes('class="om-index"') &&
   dayMatrixHtml.includes('class="om-reference-legend"') &&
+  dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>') &&
+  dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>') &&
   !dayMatrixHtml.includes('om-duty-subject') &&
   !dayMatrixHtml.includes('om-reserve-cell'),
-  'The daily report displays real committees, all four grades and floor-monitor marks with the reference serial/name structure and no subject/reserve column');
+  'The daily reference matrix shows all grade/floor cells with serial numbers and LTR committee codes, without subject labels or reserve substitution');
 assert.ok(officialPrintCenter.includes("if (kind === 'matrix') return '4.5mm';") &&
   officialPrintCenter.includes('width:287.95mm!important') &&
   officialPrintCenter.includes('background:#1E3A5F!important') &&
   officialPrintCenter.includes('font-family:"Noto Sans Arabic"') &&
   officialPrintCenter.includes('background:#FFF1F2!important') &&
   officialPrintCenter.includes('unicode-bidi:isolate!important'),
-  'The matrix PDF must keep the complete date span within its landscape A4 width, with Arabic font, RTL layout, isolated Latin codes and exact legend colors');
+  'The matrix PDF keeps the complete date span within landscape A4 width with exact Arabic font, RTL layout and isolated Latin codes');
 assert.ok(dayMatrixHtml.includes('<th class="om-index-head" rowspan="2">#</th>') &&
   dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم المعلم</th>') &&
   !dayMatrixHtml.includes('صفحة __PAGE__') &&
   !dayMatrixHtml.includes('om-grade12-matrix-table'),
-  'The teacher serial and school header are included only according to the reference layout; no extra grade/floor register pages are appended');
+  'The report retains the reference serial/name layout without separate floor or Grade 12 register pages');
 const fullPeriodMatrix = printApi.matrixModel([matrixRangeStart,matrixRangeEnd]);
 assert.equal(fullPeriodMatrix.dates.join('|'),
   '2026/12/22|2026/12/23|2026/12/24|2026/12/27|2026/12/28|2026/12/29|2026/12/30',
   'The supervision matrix must include every weekday in the full exam span while skipping Friday and Saturday');
 const fullPeriodHtml = printApi.matrixHtml([matrixRangeStart,matrixRangeEnd]);
-assert.equal((fullPeriodHtml.match(/class="day-head day-group"/g) || []).length,7,
+assert.equal((fullPeriodHtml.match(/class="day-head om-day-head /g) || []).length,7,
   'Every teacher page must display all seven examination-period weekdays on the same sheet');
 assert.ok(fullPeriodHtml.includes('الفترة: 22/12/2026 — 30/12/2026') &&
-  fullPeriodHtml.includes('صفحة 1 من 1') &&
+  fullPeriodHtml.includes('class="om-index-head"') &&
+  !fullPeriodHtml.includes('صفحة 1 من 1') &&
   !fullPeriodHtml.includes('الجمعة') && !fullPeriodHtml.includes('السبت'),
   'The printed matrix must show the complete requested date span without weekend columns');
 printMetrics.activeCommitteeReads = 0;
