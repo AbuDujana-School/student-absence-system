@@ -9147,10 +9147,17 @@ test("state-changing exam entry points enforce the same manage-access guard", ()
   const cloudModule = fs.readFileSync(path.join(REPO_ROOT, "exam-command-cloud.js"), "utf8");
   const source = examPage + "\n" + cloudModule;
 
-  expect(source).toMatch(/function requireExamManageAccess\(\)\s*\{[\s\S]*?examCloudAccess\?\.canManage\s*!==\s*true/);
-  // Schedule mutations require manager access and an active isolated workspace.
-  // The dedicated helper composes requireExamManageAccess with the workspace gate.
-  expect(source).toMatch(/function requireExamScheduleWorkspace\(\)\s*\{\s*if\s*\(!requireExamManageAccess\(\)\)\s*return false/);
+  const cloudPermission = cloudModule;
+  expect(cloudPermission).toMatch(/function requireExamManagePermission\(\)\s*\{[\s\S]*?examCloudAccess\?\.canManage\s*!==\s*true/);
+  expect(cloudPermission).toMatch(/function requireExamManageAccess\(\)\s*\{\s*if\s*\(!requireExamManagePermission\(\)\)\s*return false/);
+  expect(cloudPermission).toMatch(/function requireExamManageAccess\(\)[\s\S]*?activeMode !== 'new'[\s\S]*?activeMode !== 'edit'/);
+  // Opening schedule is allowed with management permission; schedule mutations
+  // additionally require a non-conflicted isolated workspace.
+  expect(source).toMatch(/function requireExamScheduleWorkspace\(\)\s*\{\s*if\s*\(!requireExamManagePermission\(\)\)\s*return false;\s*if\s*\(!isExamScheduleWorkspaceEditable\(\)\)/);
+  expect(source).toMatch(/function openScheduleManager\(\)\s*\{[\s\S]*?if\s*\(!requireExamManagePermission\(\)\)\s*return/);
+  expect(source).toMatch(/function openManager\(\)\s*\{[\s\S]*?requireExamManagePermission\(\)/);
+  expect(source).toMatch(/async function handleDistributionTrigger\(\)\s*\{[\s\S]*?requireExamManagePermission\(\)[\s\S]*?workspace\?\.begin\?\.\('new'\)/);
+  expect(examPage).toMatch(/function updateTeacherDirectoryWorkspaceAccess\(\)[\s\S]*?isExamScheduleWorkspaceEditable\(\)/);
   const workspaceGuarded = new Set([
     "applyG11ScheduleField",
     "saveScheduleManager",
@@ -10289,8 +10296,9 @@ test("distribution action opens date summaries and does not allocate or write st
   // Use the legacy v5 fixture so StorageManager upgrades the canonical built-in schedule.
   payload.assignments = null;
 
-  const calls = await openExam(page, { role: "admin", payload });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace.activeMode)).toBeNull();
 
   const assignmentsBefore = await page.evaluate(() => JSON.stringify(state.assignments || []));
   const savesBefore = calls.filter(call => call.action === "save_state").length;
@@ -10319,6 +10327,68 @@ test("distribution action opens date summaries and does not allocate or write st
   expect(calls.filter(call => call.action === "save_state").length).toBe(savesBefore);
 });
 
+
+test("general administrator can open the official exam schedule read-only before starting a workspace", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator("#nav-exam-schedule").click();
+  await expect(page.locator("#tab-schedule")).toBeVisible();
+  await expect(page.locator("#schedule-workspace-notice")).toBeVisible();
+  await expect(page.locator("#schedule-exam-rows .schedule-exam-row").first()).toBeVisible();
+  await expect(page.locator("#schedule-exam-rows [data-field='subject']").first()).toBeDisabled();
+  await expect(page.locator("#btn-schedule-add-exam")).toBeDisabled();
+  await expect(page.locator("#btn-schedule-save")).toBeDisabled();
+
+  const before = await page.evaluate(() => ({
+    schedule: JSON.stringify(state.examSchedule),
+    stages: JSON.stringify(state.examStages),
+    workspace: window.ExamDistributionWorkspace.activeMode
+  }));
+  await page.evaluate(() => {
+    const add = document.getElementById("btn-schedule-add-exam");
+    add.disabled = false; // A forced event must still be rejected by the mutation guard.
+    add.click();
+  });
+  const after = await page.evaluate(() => ({
+    schedule: JSON.stringify(state.examSchedule),
+    stages: JSON.stringify(state.examStages),
+    workspace: window.ExamDistributionWorkspace.activeMode
+  }));
+  expect(after).toEqual(before);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("teacher directory stays browsable while edit controls remain locked until a workspace is active", async ({ page }) => {
+  const calls = await openExam(page, {
+    role: "admin",
+    payload: buildDutySwapFixture(),
+    workspaceMode: false
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  await page.locator('[data-tab="teachers"]').click();
+  await expect(page.locator("#tab-teachers")).toBeVisible();
+  await expect(page.locator("#teacher-workspace-notice")).toBeVisible();
+  await expect(page.locator("#t-filter-search")).toBeEnabled();
+  await expect(page.locator("#t-filter-nat")).toBeEnabled();
+  await expect(page.locator("#btn-select-visible")).toBeEnabled();
+  await expect(page.locator("#btn-export-json")).toBeEnabled();
+  await expect(page.locator("#btn-save-teacher-directory-changes")).toBeDisabled();
+  await expect(page.locator("#btn-import-school-teachers")).toBeDisabled();
+  await expect(page.locator("#btn-bulk-omani")).toBeDisabled();
+  await expect(page.locator("#tbody-manage-teachers [data-row-name]").first()).toBeDisabled();
+  await expect(page.locator("#tbody-manage-teachers [data-toggle-nat]").first()).toBeDisabled();
+  await expect(page.locator("#tbody-manage-teachers [data-row-subj]").first()).toBeDisabled();
+  await expect(page.locator("#tbody-manage-teachers [data-teacher-stage]").first()).toBeDisabled();
+
+  await page.locator("#exam-workspace-new").click();
+  await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout: 15000 });
+  await expect(page.locator("#teacher-workspace-notice")).toBeHidden();
+  await expect(page.locator("#tbody-manage-teachers [data-row-name]").first()).toBeEnabled();
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
 
 test("manual monitor changes are validated, partially pinned and cloud-saved automatically", async ({ page }) => {
   test.setTimeout(60000);
