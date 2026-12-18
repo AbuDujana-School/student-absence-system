@@ -1523,16 +1523,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   });
   const matrix64PdfBytes = fs.readFileSync(matrix64PdfPath);
   const matrix64PdfSource = matrix64PdfBytes.toString("latin1");
-  const matrix64PdfPages = [...matrix64PdfSource.matchAll(/\\/Type\\s*\\/Page(?!s)\\b/g)].length;
-  const matrix64MediaBoxes = [...matrix64PdfSource.matchAll(/\\/MediaBox\\s*\\[([^\\]]+)\\]/g)]
-    .map(match => match[1].trim().split(/\\s+/).map(Number));
+  const matrix64PdfPages = [...matrix64PdfSource.matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
+  const matrix64MediaBoxes = [...matrix64PdfSource.matchAll(/\/MediaBox\s*\[([^\]]+)\]/g)]
+    .map(match => match[1].trim().split(/\s+/).map(Number));
   expect(matrix64PdfPages, "the 64-teacher reference matrix must print as exactly three pages").toBe(3);
   expect(matrix64MediaBoxes).toHaveLength(3);
   for (const box of matrix64MediaBoxes) {
     expect(Math.abs(box[2] - 841.89)).toBeLessThan(1);
     expect(Math.abs(box[3] - 595.28)).toBeLessThan(1);
   }
-  expect((matrix64PdfSource.match(/\\/Subtype\\s*\\/Image\\b/g) || []).length,
+  expect((matrix64PdfSource.match(/\/Subtype\s*\/Image\b/g) || []).length,
     "the 64-teacher supervision matrix PDF must remain vector-only").toBe(0);
   expect(fs.statSync(matrix64PdfPath).size).toBeGreaterThan(1000);
   await matrix64Page.close();
