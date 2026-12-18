@@ -1363,8 +1363,22 @@ const ConstraintValidator = {
     const byTeacherDate = {};
     const missingSecondSeats = [];
     const externalMonitorIds = new Set();
-    const directoryTeacherIds = new Set([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
-      .map(teacher => String(teacher?.id || '')).filter(Boolean));
+    const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+    const directoryTeacherIds = new Set(roster.map(teacher => String(teacher?.id || '')).filter(Boolean));
+    // Index existing same-day assignments once. The previous validation path
+    // rescanned every committee for each eligible teacher, for every committee
+    // whose monitor pair had the same known nationality (O(committees² × roster)).
+    // This index answers the exact same question in constant time without
+    // relaxing or changing any of the one-duty-per-day or mixed-pair rules.
+    const assignedTeacherIdsByDate = new Map();
+    committees.forEach(committee => {
+      const date = committee?.date;
+      if (!assignedTeacherIdsByDate.has(date)) assignedTeacherIdsByDate.set(date, new Set());
+      const dayIds = assignedTeacherIdsByDate.get(date);
+      [committee?.inv1?.id, committee?.inv2?.id].forEach(id => {
+        if (id !== undefined && id !== null && id !== '') dayIds.add(id);
+      });
+    });
 
     committees.forEach(c => {
       // Dashboard-only overrides are stored on the accepted committee assignment.
@@ -1412,7 +1426,6 @@ const ConstraintValidator = {
       const inv2HasKnownNationality = !!c.inv2 && ['عماني', 'وافد'].includes(c.inv2.nat) && c.inv2.nationalityNeedsReview !== true;
       const isMixedNationality = inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat !== c.inv2.nat;
       if (requiredMonitorCount === 2 && c.inv2 && inv1HasKnownNationality && inv2HasKnownNationality && c.inv1.nat === c.inv2.nat) {
-        const roster = [...state.teachers.omani, ...state.teachers.expat];
         const eligibleCandidates = roster.filter(t =>
           t.id !== c.inv1.id && t.id !== c.inv2.id &&
           ['عماني', 'وافد'].includes(t.nat) &&
@@ -1423,8 +1436,7 @@ const ConstraintValidator = {
           !isTeacherAssignedToSpecialCommitteeOnDate(t.id, c.date, c) &&
           !this.isExcused(t, c.date) && !this.isSubjectConflict(t, c) &&
           !this.isGradingReleaseDay(t, c.date, releaseMap) &&
-          !committees.some(other => other.uid !== c.uid && other.date === c.date &&
-            (other.inv1?.id === t.id || other.inv2?.id === t.id))
+          !assignedTeacherIdsByDate.get(c.date)?.has(t.id)
         );
         // Match allocation: ordinary eligible staff first; named science
         // cross-cover is considered only when no ordinary candidate is available.
