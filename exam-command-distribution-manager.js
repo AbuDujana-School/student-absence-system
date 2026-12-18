@@ -2168,19 +2168,10 @@
         showToast('إدارة توزيع المراقبة متاحة لمدير النظام العام فقط.', 'warning');
         return;
       }
+      // This entry point only opens the manager. Allocation is always explicit.
+      // The official roster and every saved draft remain untouched until the
+      // administrator selects a mode and presses the manager's allocation action.
       openManager();
-      const workspace = window.ExamDistributionWorkspace;
-      if (!workspace || workspace.activeMode || workspace.hasDraft ||
-          workspace.hasOfficialEditDraft) return;
-
-      const hasOfficialAssignments = Array.isArray(state.assignments) &&
-        state.assignments.some(item => item?.inv1?.id || item?.inv2?.id || item?.inv1Id || item?.inv2Id);
-      const needsFreshDistribution = !hasOfficialAssignments || state.distributionDirty === true;
-      if (!needsFreshDistribution) return;
-
-      const opened = await workspace.begin('new');
-      if (!opened) return;
-      await runAutoAllocation();
     }
     document.addEventListener('click', event => {
       const trigger = event.target.closest('#btn-run-algo, #btn-run-algo-empty, #btn-dirty-rerun, #btn-smart-rebalance');

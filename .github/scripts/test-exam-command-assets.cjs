@@ -1013,17 +1013,19 @@ const distributionTriggerStart = distributionManager.indexOf('async function han
 const distributionTriggerEnd = distributionManager.indexOf("document.addEventListener('click'", distributionTriggerStart);
 const distributionTrigger = distributionManager.slice(distributionTriggerStart, distributionTriggerEnd);
 assert.ok(distributionTrigger.includes('openManager();') &&
-  distributionTrigger.includes("workspace.begin('new')") &&
-  distributionTrigger.includes('await runAutoAllocation();') &&
+  !distributionTrigger.includes("workspace.begin('new')") &&
+  !distributionTrigger.includes('runAutoAllocation(') &&
   html.includes('id="exam-workspace-new" class="edm-workspace-action edm-action-primary hidden"') &&
   html.includes('id="exam-workspace-edit"') &&
   html.includes('id="exam-workspace-resume"') &&
   !html.includes('id="exam-workspace-resume-edit"') &&
   html.includes('switchExamDistributionWorkspace(\'edit\')') &&
   html.includes('edm-workspace-action-list') &&
-  html.includes("editButton.textContent = newDraft") &&
+  html.includes("editButton.textContent = 'تعديل التشكيلة الرسمية'") &&
+  html.includes('id="edm-auto-run"') &&
+  distributionManager.includes("byId('edm-auto-run')?.addEventListener('click', runAutoAllocation)") &&
   css.includes('#edm-auto-run') && css.includes('#exam-workspace-new'),
-  'The primary action starts fresh allocation when needed; official and draft editing remain distinct');
+  'The primary action only opens the distribution manager; allocation is explicit and official/draft editing stays distinct');
 assert.ok(!html.includes('id="exam-workspace-discard"') &&
   !html.includes('discard: discardExamDistributionWorkspace'),
   'Draft cancellation must not be exposed as a visible control or public workspace API');

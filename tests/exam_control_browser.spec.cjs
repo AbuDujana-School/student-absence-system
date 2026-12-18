@@ -14363,7 +14363,7 @@ test("official edit action resumes its saved edit draft without opening the new-
   });
 });
 
-test("primary distribution action starts full allocation and opens the drag editor", async ({ page }) => {
+test("primary distribution action opens the manager and only explicit allocation starts the proposal editor", async ({ page }) => {
   test.setTimeout(90000);
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
@@ -14379,6 +14379,16 @@ test("primary distribution action starts full allocation and opens the drag edit
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  const initialEntry = await page.evaluate(() => ({
+    mode: window.ExamDistributionWorkspace?.activeMode || null,
+    proposal: !!state.pendingDistributionProposal,
+    assignments: (state.assignments || []).map(item => [item.uid, item.inv1?.id || "", item.inv2?.id || ""])
+  }));
+  expect(initialEntry.mode).toBeNull();
+  expect(initialEntry.proposal).toBe(false);
+  expect(initialEntry.assignments).toEqual([]);
+  await expect(page.locator("#edm-auto-run")).toBeEnabled();
+  await page.locator("#edm-auto-run").click();
   await waitForInteractiveProposal(page, 30000);
 
   const editor = page.locator("#edm-interactive-editor");
