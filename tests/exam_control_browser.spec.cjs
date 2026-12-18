@@ -12921,3 +12921,107 @@ test("special committee controls allow only the general administrator to edit it
   await expect(panel.locator("[data-special-save-config]")).toBeDisabled();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+
+test("distribution workspace keeps the official snapshot unchanged through save, pause, resume and discard", async ({ page }) => {
+  const specialCommittee = {
+    enabled: true,
+    monitorCount: 1,
+    stageIds: ["grade9"],
+    assignments: [{
+      uid: "special_20261220_480_570_grade9",
+      date: "2026/12/20",
+      start: "08:00",
+      end: "09:30",
+      startMin: 480,
+      endMin: 570,
+      actualMinutes: 90,
+      hours: 1.5,
+      segments: [{ startMin: 480, endMin: 570, start: "08:00", end: "09:30" }],
+      periodId: "special-day",
+      stageIds: ["grade9"],
+      inv1Id: "",
+      inv2Id: "",
+      inv1Manual: false,
+      inv2Manual: false,
+      inv1ExternalName: "مراقب اللجنة الخاصة"
+    }]
+  };
+  const calls = await openExam(page, {
+    role: "admin",
+    payload: { ...EMPTY_EXAM_PAYLOAD, specialCommittee }
+  });
+
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await expect(page.locator("#exam-distribution-workspace")).toBeVisible();
+  await expect(page.locator("#exam-cloud-status")).toContainText("تم الحفظ السحابي", { timeout: 15000 });
+
+  const officialBefore = await page.evaluate(() => StorageManager.serializeCore());
+  await page.locator("#exam-workspace-new").click();
+  await expect(page.locator("#exam-workspace-pause")).toBeVisible();
+
+  const started = await page.evaluate(() => {
+    const snapshot = StorageManager.serialize();
+    return {
+      activeMode: window.ExamDistributionWorkspace.activeMode,
+      official: snapshot.officialSnapshot,
+      draft: snapshot.workspace?.payload || null,
+      draftMode: snapshot.workspace?.mode || null
+    };
+  });
+  expect(started.activeMode).toBe("new");
+  expect(started.draftMode).toBe("new");
+  expect(started.official).toEqual(officialBefore);
+  expect(started.draft).toBeTruthy();
+  expect(started.draft.assignments).toEqual([]);
+  expect(started.draft.specialCommittee).toEqual(specialCommittee);
+
+  const localDraftSave = await page.evaluate(() => StorageManager.save());
+  expect(localDraftSave).toBe(true);
+  await expect.poll(() => calls.filter(call =>
+    call.action === "save_state" &&
+    call.payload?.schemaVersion === 8 &&
+    call.payload?.workspace?.mode === "new"
+  ).length, { timeout: 15000 }).toBeGreaterThan(0);
+
+  const savedDraft = calls.filter(call =>
+    call.action === "save_state" &&
+    call.payload?.schemaVersion === 8 &&
+    call.payload?.workspace?.mode === "new"
+  ).at(-1);
+  expect(savedDraft.payload.officialSnapshot).toEqual(officialBefore);
+  expect(savedDraft.payload.workspace.payload.specialCommittee).toEqual(specialCommittee);
+
+  await page.locator("#exam-workspace-pause").click();
+  await expect(page.locator("#exam-workspace-resume")).toBeVisible({ timeout: 15000 });
+  const paused = await page.evaluate(() => ({
+    activeMode: window.ExamDistributionWorkspace.activeMode,
+    hasDraft: window.ExamDistributionWorkspace.hasDraft,
+    liveAssignments: StorageManager.serializeCore().assignments
+  }));
+  expect(paused.activeMode).toBe(null);
+  expect(paused.hasDraft).toBe(true);
+  expect(paused.liveAssignments).toEqual(officialBefore.assignments);
+
+  await page.locator("#exam-workspace-resume").click();
+  await expect(page.locator("#exam-workspace-pause")).toBeVisible();
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace.activeMode)).toBe("new");
+
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#exam-workspace-discard").click();
+  await expect(page.locator("#exam-workspace-new")).toBeVisible({ timeout: 15000 });
+
+  const finalState = await page.evaluate(() => ({
+    activeMode: window.ExamDistributionWorkspace.activeMode,
+    hasDraft: window.ExamDistributionWorkspace.hasDraft,
+    official: StorageManager.serializeCore()
+  }));
+  expect(finalState.activeMode).toBe(null);
+  expect(finalState.hasDraft).toBe(false);
+  expect(finalState.official).toEqual(officialBefore);
+
+  const finalCloudSave = calls.filter(call => call.action === "save_state").at(-1);
+  expect(finalCloudSave.payload.schemaVersion).toBe(8);
+  expect(finalCloudSave.payload.officialSnapshot).toEqual(officialBefore);
+  expect(finalCloudSave.payload.workspace).toBe(null);
+});
