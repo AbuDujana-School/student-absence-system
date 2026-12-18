@@ -656,6 +656,7 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
     distributionVersion: number;
     teachers: { omani: Array<Record<string, unknown>>; expat: Array<Record<string, unknown>> };
     assignments: Array<Record<string, unknown>> | null;
+    auditLog: Array<Record<string, unknown>>;
   };
   const current = basePayload() as unknown as MutableExamPayload;
   current.distributionVersion = 4;
