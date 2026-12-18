@@ -2154,9 +2154,18 @@
             return String(row.id || row.examId || '') === String(exam.id || exam.examId || '');
           })) period.records.push(exam);
           if (start !== null) period.startTimes.add(start);
-          [special.inv1, special.requiredMonitorCount === 2 ? special.inv2 : null].forEach(function (person) {
+          [
+            special.inv1 || (special.inv1Name || special.inv1ExternalName
+              ? {id:'special-name:' + val(special.inv1Name || special.inv1ExternalName).toLocaleLowerCase('ar'),
+                name:val(special.inv1Name || special.inv1ExternalName)} : null),
+            special.requiredMonitorCount === 2
+              ? (special.inv2 || (special.inv2Name || special.inv2ExternalName
+                ? {id:'special-name:' + val(special.inv2Name || special.inv2ExternalName).toLocaleLowerCase('ar'),
+                  name:val(special.inv2Name || special.inv2ExternalName)} : null))
+              : null
+          ].forEach(function (person) {
             var keyOfPerson = personKey(person);
-            if (!person || !keyOfPerson || period.seenNames.has(keyOfPerson)) return;
+            if (!person || !keyOfPerson || !val(person.name) || period.seenNames.has(keyOfPerson)) return;
             period.seenNames.add(keyOfPerson);
             period.names.push(val(person.name));
           });
@@ -2235,6 +2244,8 @@
           if (!key || seenReserve.has(key) || period.seenNames.has(key)) return;
           seenReserve.add(key);
           period.reserveNames.push(val(person.name));
+          period.seenNames.add(key);
+          period.names.push(val(person.name));
         });
       });
       // Keep the complete floor-monitor list available to the UI, while each
@@ -2277,9 +2288,7 @@
       lines.push(period.names.length
         ? period.names.map(function (name, nameIndex) { return (nameIndex + 1) + '. ' + name; }).join('\n')
         : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
-      if (period.reserveNames && period.reserveNames.length) {
-        lines.push('الاحتياط: ' + period.reserveNames.join('\n'));
-      }
+
     });
     lines.push('');
     lines.push('*والله ولي التوفيق*');
