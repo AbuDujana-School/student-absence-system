@@ -38,7 +38,7 @@ assert.ok(saveDraftStart >= 0 && saveDraftEnd > saveDraftStart, 'Explicit draft 
 assert.match(html.slice(saveDraftStart, saveDraftEnd), /examInteractiveDraftSaveAuthorized\s*=\s*true/,
   'Only explicit Save Draft may authorize persistence of unsaved editor changes.');
 
-const discardStart = html.indexOf('async function discardExamDistributionWorkspace()');
+const discardStart = html.indexOf('async function discardExamDistributionWorkspace(');
 const discardEnd = html.indexOf('\n    function withOfficialExamRead(', discardStart);
 assert.ok(discardStart >= 0 && discardEnd > discardStart, 'Discard function must be available.');
 const discardSource = html.slice(discardStart, discardEnd);
