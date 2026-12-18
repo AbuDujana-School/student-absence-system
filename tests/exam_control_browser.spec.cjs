@@ -1205,13 +1205,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true,
       matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>'),
-      matrixHasGrayDuty: printDocuments.matrix.includes("tbody tr:nth-child(even) td{background:#f0f0f0!important;") && printDocuments.matrix.includes(".om-assigned-cell{background:#d9d9d9!important;") && printDocuments.matrix.includes(".om-correction-cell{background:#e4e4e4!important;"),
-      matrixHasReadableFloorMonitor: printDocuments.matrix.includes(".om-floor-indicator{display:inline-block;font-size:6pt;line-height:1;color:#000!important;"),
-      matrixHasFloorAndReserveStyles: printDocuments.matrix.includes(".om-monitor-cell{background:transparent!important;") && printDocuments.matrix.includes(".om-reserve-cell{font-weight:700;background:#e7e7e7!important;"),
-      matrixHasVerticalCorrectionStyle: printDocuments.matrix.includes('.om-correction-label') && printDocuments.matrix.includes('om-vertical-label'),
-      matrixHasVerticalCommittee: printDocuments.matrix.includes('class="om-duty-committee om-vertical-pair"') && printDocuments.matrix.includes('<span class="om-vertical-label">لجنة</span>'),
-      matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري") && matrix.includes("تكليفات الصف الثاني عشر — سجل مستقل"),
-      matrixHasGrade12Subject: matrix.includes("اللغة الإنجليزية"),
+      matrixHasGrayDuty: printDocuments.matrix.includes("background:#F8FAFC!important") && printDocuments.matrix.includes("background:#FEF3C7!important") && printDocuments.matrix.includes("background:#DCFCE7!important"),
+      matrixHasReadableFloorMonitor: printDocuments.matrix.includes("om-floor-indicator{display:inline-block!important;font-size:7.4pt!important;line-height:1!important;color:#DC2626!important;"),
+      matrixHasFloorAndReserveStyles: printDocuments.matrix.includes("background:#FFF1F2!important;") && !matrix.includes("om-reserve-cell"),
+      matrixHasVerticalCorrectionStyle: printDocuments.matrix.includes('.om-ref-correction-cell') && matrix.includes('om-correction-cell'),
+      matrixHasVerticalCommittee: matrix.includes('class="om-ref-committee-code"') && printDocuments.matrix.includes('unicode-bidi:isolate!important'),
+      matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري") && matrix.includes("12/1") && !matrix.includes("تكليفات الصف الثاني عشر — سجل مستقل"),
+      matrixHasGrade12Subject: !matrix.includes("اللغة الإنجليزية"),
       matrixGradeOrder: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.map(item => item.stageId),
       timetableHasAdvanced: timetable.includes("الرياضيات المتقدمة"),
       timetableHasBasic: timetable.includes("الرياضيات الأساسية"),
@@ -1295,8 +1295,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         return !signatureWithReserveModel.reserveNames.includes("معلم مراقبة إضافي") &&
           !reserveSectionText.includes("معلم مراقبة إضافي");
       })(),
-      matrixHasSelectedReserve: matrixWithReserve.includes("om-reserve-cell") && matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20")?.reserve === true,
-      matrixHasFirstPeriod: matrix.includes('<td class="om-day-cell om-assigned-cell"><span class="om-duty-entry"><small class="om-duty-committee'),
+      matrixHasSelectedReserve: !matrixWithReserve.includes("om-reserve-cell") && matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20")?.reserve === true,
+      matrixHasFirstPeriod: matrix.includes('<td class="om-day-cell om-assigned-cell om-ref-committee-cell">'),
       matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x1") === true,
       matrixGrade9SecondPeriod: matrixModel.duties.get("id:official-print-5|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x2") === true,
       matrixGrade11FirstPeriod: matrixModel.duties.get("id:official-print-3|2026/12/20")?.assignments.some(item => item.stageId === "grade11" && item.periodMark === "x1") === true,
@@ -1304,8 +1304,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixGrade12FirstPeriod: matrixModel.duties.get("id:official-print-12-only|2026/12/27")?.assignments.some(item => item.stageId === "grade12" && item.periodId === "1") === true,
       matrixGrade12SecondPeriod: matrixModel.duties.get("id:official-print-12-second|2026/12/29")?.assignments.some(item => item.stageId === "grade12" && item.periodId === "2") === true,
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
-      matrixHasSecondPeriod: matrix.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الثانية">x<sub>2</sub></span>') && matrix.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الأولى">x<sub>1</sub></span>'),
-      matrixIncludesGrade12Committee: matrix.includes('<small class="om-duty-committee om-vertical-pair"><span class="om-vertical-label">لجنة</span><span class="om-vertical-label">12/1</span></small>'),
+      matrixHasSecondPeriod: matrix.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>') && matrix.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>'),
+      matrixIncludesGrade12Committee: matrix.includes('<bdi dir="ltr" class="om-ref-committee-code">12/1</bdi>'),
       matrixOmitsSubjectNames: !matrix.includes("الرياضيات المتقدمة") &&
         !matrix.includes("الرياضيات الأساسية") && !matrix.includes("المهارات الحياتية") &&
         !matrix.includes("اللغة الإنجليزية"),
@@ -1374,34 +1374,36 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     if (kind === "matrix") {
       await renderPage.emulateMedia({ media: "print" });
       const matrixSheetLayout = await renderPage.evaluate(() => {
-        const sheet = document.querySelector("#official-exam-print-root .om-page");
-        const table = sheet && sheet.querySelector(".om-matrix-table");
+        const sheet = document.querySelector("#official-exam-print-root .om-reference-page");
+        const table = sheet && sheet.querySelector(".om-reference-table");
         const body = table && table.querySelector("tbody");
-        const originalRows = body ? [...body.querySelectorAll("tr")] : [];
-        if (body && originalRows.length) {
-          for (let index = originalRows.length; index < 20; index++) {
-            body.appendChild(originalRows[index % originalRows.length].cloneNode(true));
-          }
-        }
-        const footer = sheet && sheet.querySelector(".om-sheet-footer");
         const sheetRect = sheet && sheet.getBoundingClientRect();
         const tableRect = table && table.getBoundingClientRect();
-        const footerRect = footer && footer.getBoundingClientRect();
+        const legendRect = sheet && sheet.querySelector(".om-reference-legend")?.getBoundingClientRect();
         return {
           teacherRows: body ? body.querySelectorAll("tr").length : 0,
+          dateGroups: table ? table.querySelectorAll("thead .day-head").length : 0,
+          stageHeaders: table ? table.querySelectorAll("thead .stage-subhead").length : 0,
+          sheetWidth: sheetRect ? sheetRect.width : 0,
+          tableWidth: tableRect ? tableRect.width : 0,
           sheetHeight: sheetRect ? sheetRect.height : 0,
           sheetScrollHeight: sheet ? sheet.scrollHeight : 0,
-          tableBottom: tableRect ? tableRect.bottom : 0,
-          footerTop: footerRect ? footerRect.top : 0,
-          footerBottom: footerRect ? footerRect.bottom : 0,
-          sheetBottom: sheetRect ? sheetRect.bottom : 0
+          tableLeft: tableRect ? tableRect.left : 0,
+          tableRight: tableRect ? tableRect.right : 0,
+          sheetLeft: sheetRect ? sheetRect.left : 0,
+          sheetRight: sheetRect ? sheetRect.right : 0,
+          tableAfterLegend: !!legendRect && tableRect.top >= legendRect.bottom - 1
         };
       });
       expect(matrixSheetLayout.teacherRows).toBe(20);
-      expect(matrixSheetLayout.sheetHeight).toBeGreaterThan(700);
+      expect(matrixSheetLayout.dateGroups).toBe(9);
+      expect(matrixSheetLayout.stageHeaders).toBe(45);
+      expect(matrixSheetLayout.sheetWidth).toBeGreaterThan(1000);
+      expect(matrixSheetLayout.tableWidth).toBeLessThanOrEqual(matrixSheetLayout.sheetWidth + 1);
+      expect(matrixSheetLayout.tableLeft).toBeGreaterThanOrEqual(matrixSheetLayout.sheetLeft - 1);
+      expect(matrixSheetLayout.tableRight).toBeLessThanOrEqual(matrixSheetLayout.sheetRight + 1);
       expect(matrixSheetLayout.sheetScrollHeight).toBeLessThanOrEqual(matrixSheetLayout.sheetHeight + 1);
-      expect(matrixSheetLayout.tableBottom).toBeLessThanOrEqual(matrixSheetLayout.footerTop + 1);
-      expect(matrixSheetLayout.footerBottom).toBeLessThanOrEqual(matrixSheetLayout.sheetBottom + 1);
+      expect(matrixSheetLayout.tableAfterLegend).toBe(true);
     }
     const landscape = kind === "matrix" || kind === "hours";
     const baseName = "official-print-" + kind;
@@ -3870,52 +3872,50 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   for (let pageIndex = 0; pageIndex < 6; pageIndex++) {
     await expect(fullRangePreview.locator(".om-page").nth(pageIndex).locator("thead .day-head")).toHaveCount(9);
   }
-  // The final teacher page contains only twelve rows; they must stay at the
-  // fixed 6.5mm row height instead of stretching vertically to fill the A4 sheet.
+  // Continuation sheets hold 22 rows; only the final four of the 112 teachers remain.
   const shortTeacherPage = fullRangePreview.locator(".om-page").nth(5);
-  await expect(shortTeacherPage.locator(".om-matrix-table tbody tr")).toHaveCount(12);
-  await expect(firstDateSheet.locator(".om-index, .om-index-head")).toHaveCount(0);
+  await expect(shortTeacherPage.locator(".om-reference-table tbody tr")).toHaveCount(4);
+  await expect(firstDateSheet.locator(".om-index-head")).toHaveCount(1);
+  await expect(firstDateSheet.locator("tbody .om-index")).toHaveCount(20);
+  await expect(shortTeacherPage.locator("tbody .om-index").last()).toHaveText("112");
   for (const longName of ["إبراهيم منسي شمس الدين", "صالح خميس البكاري", "عبد العزيز علي البلوشي", "مصطفى محمد الزقيلي"]) {
     await expect(firstDateSheet).toContainText(longName);
   }
   await expect(firstDateSheet).toContainText("9/1");
   const matrixGeometry = await shortTeacherPage.evaluate(page => {
-    const rows = [...page.querySelectorAll(".om-matrix-table tbody tr")];
-    const nameHeader = page.querySelector(".om-teacher-head");
+    const rows = [...page.querySelectorAll(".om-reference-table tbody tr")];
+    const columns = [...page.querySelectorAll(".om-reference-table colgroup col")];
     return {
       rowHeights: rows.map(row => row.getBoundingClientRect().height),
-      nameColumnWidth: nameHeader.getBoundingClientRect().width,
-      gradeColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(2)").getBoundingClientRect().width,
-      reserveColumnWidth: page.querySelector(".om-matrix-table colgroup col:nth-child(5)").getBoundingClientRect().width,
-      tableHeight: page.querySelector(".om-matrix-table").getBoundingClientRect().height
+      nameColumnWidth: page.querySelector(".om-teacher-head").getBoundingClientRect().width,
+      gradeColumnWidth: columns[2].getBoundingClientRect().width,
+      floorColumnWidth: columns[6].getBoundingClientRect().width,
+      tableWidth: page.querySelector(".om-reference-table").getBoundingClientRect().width,
+      pageWidth: page.getBoundingClientRect().width
     };
   });
-  expect(Math.max(...matrixGeometry.rowHeights)).toBeLessThan(27);
-  expect(Math.min(...matrixGeometry.rowHeights)).toBeGreaterThan(23.5);
+  expect(Math.max(...matrixGeometry.rowHeights)).toBeLessThan(32);
+  expect(Math.min(...matrixGeometry.rowHeights)).toBeGreaterThan(28);
   expect(Math.max(...matrixGeometry.rowHeights) - Math.min(...matrixGeometry.rowHeights)).toBeLessThan(1);
-  expect(matrixGeometry.nameColumnWidth).toBeGreaterThan(100);
-  expect(matrixGeometry.nameColumnWidth).toBeLessThan(120);
-  // Geometry is reported in CSS pixels: the 5–8mm target converts to about 19–30px.
+  expect(matrixGeometry.nameColumnWidth).toBeGreaterThan(155);
+  expect(matrixGeometry.nameColumnWidth).toBeLessThan(168);
   expect(matrixGeometry.gradeColumnWidth).toBeGreaterThan(19);
   expect(matrixGeometry.gradeColumnWidth).toBeLessThan(31);
-  expect(matrixGeometry.reserveColumnWidth).toBeLessThan(15);
-  expect(matrixGeometry.reserveColumnWidth).toBeLessThan(matrixGeometry.gradeColumnWidth);
-  expect(matrixGeometry.tableHeight).toBeLessThan(450);
-  await expect.poll(() => firstDateSheet.locator(".om-floor-head-label .om-vertical-label").first().evaluate(element => getComputedStyle(element).writingMode)).toBe("vertical-rl");
-  const committeeLabel = firstDateSheet.locator(".om-duty-committee").first();
+  expect(matrixGeometry.floorColumnWidth).toBeLessThan(16);
+  expect(matrixGeometry.floorColumnWidth).toBeLessThan(matrixGeometry.gradeColumnWidth);
+  expect(matrixGeometry.tableWidth).toBeLessThanOrEqual(matrixGeometry.pageWidth + 1);
+  await expect.poll(() => firstDateSheet.locator(".om-floor-head").first().evaluate(element => getComputedStyle(element).writingMode)).toBe("horizontal-tb");
+  const committeeLabel = firstDateSheet.locator(".om-ref-committee-code").first();
   await expect(committeeLabel).toBeVisible();
   const committeeFlow = await committeeLabel.evaluate(element => ({
     direction: getComputedStyle(element).direction,
-    labelLeft: element.children[0].getBoundingClientRect().left,
-    numberLeft: element.children[1].getBoundingClientRect().left,
-    containerRight: element.getBoundingClientRect().right,
-    entryRight: element.closest(".om-duty-entry").getBoundingClientRect().right,
-    fontWeight: getComputedStyle(element.children[0]).fontWeight
+    unicodeBidi: getComputedStyle(element).unicodeBidi,
+    fontWeight: getComputedStyle(element.parentElement).fontWeight,
+    text: element.textContent.trim()
   }));
-  expect(committeeFlow.direction).toBe("rtl");
-  expect(committeeFlow.labelLeft).toBeGreaterThan(committeeFlow.numberLeft);
-  expect(committeeFlow.entryRight - committeeFlow.containerRight).toBeGreaterThan(0);
-  expect(committeeFlow.entryRight - committeeFlow.containerRight).toBeLessThan(6);
+  expect(committeeFlow.direction).toBe("ltr");
+  expect(committeeFlow.unicodeBidi).toBe("isolate");
+  expect(committeeFlow.text).toMatch(/^\d+\/\d+$/);
   expect(Number(committeeFlow.fontWeight)).toBeGreaterThanOrEqual(800);
   await page.locator("[data-preview-close]").click();
   for (const kind of ["timetable", "matrix", "signature", "hours", "summary", "release"]) {
@@ -3933,6 +3933,8 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   await expect(printedMatrix).toContainText("كشف توزيع المراقبين");
   const firstMatrixPage = printedMatrix.locator(".om-page").first();
   await expect(firstMatrixPage.locator("th.stage-subhead:not(.floor-subhead)")).toHaveCount(8);
+  await expect(firstMatrixPage.locator("th.floor-subhead")).toHaveCount(2);
+  await expect(firstMatrixPage.locator("thead .day-head")).toHaveCount(2);
   await expect(firstMatrixPage).toContainText("الصفوف: 9 - 10 - 11 - 12");
   await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(6)")).toHaveClass(/om-empty-grade/);
   await expect(firstMatrixPage.locator("tbody tr").first().locator("td:nth-child(11)")).toHaveClass(/om-empty-grade/);

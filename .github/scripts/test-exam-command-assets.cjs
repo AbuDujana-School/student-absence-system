@@ -63,7 +63,7 @@ const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditi
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-floor-save-4';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261218-deferred-board-render-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-daily-signature-2';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-reference-matrix-1';
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -941,9 +941,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v297['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v298['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v166['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v167['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1269,7 +1269,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v297['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v298['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1316,37 +1316,24 @@ assert.ok(officialPrintCenter.includes('ساعات المراقبة (9–11)') &
 assert.ok(officialPrintCenter.includes('data-official-print-kind="hours"') &&
   officialPrintCenter.includes('data-official-print-kind="summary"'),
   'Both added reports must be selectable in the shared print center');
-assert.ok(officialPrintCenter.includes('var dayHeaders = datePage.map(function(date)') &&
-  officialPrintCenter.includes('class="om-matrix-table"') &&
-  officialPrintCenter.includes('class="om-teacher-head" rowspan="2">اسم المعلم') &&
-  officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
-  officialPrintCenter.includes('class="stage-subhead">9</th>') &&
-  officialPrintCenter.includes('class="stage-subhead">10</th>') &&
-  officialPrintCenter.includes('class="stage-subhead">11</th>') &&
-  officialPrintCenter.includes('class="stage-subhead">12</th>') &&
-  officialPrintCenter.includes('class="stage-subhead reserve-subhead floor-subhead"') &&
-  officialPrintCenter.includes('om-grade12-matrix-table') && officialPrintCenter.includes("gradeCell(duty,'grade12')") &&
-  officialPrintCenter.includes('om-duty-period-mark') &&
-  officialPrintCenter.includes('om-floor-indicator') &&
-  officialPrintCenter.includes('width:27mm') &&
-  officialPrintCenter.includes('font-size:7pt') &&
-  officialPrintCenter.includes('background:#f0f0f0!important') &&
-  officialPrintCenter.includes('om-reserve-cell') &&
-  officialPrintCenter.includes('om-assigned-cell{background:#d9d9d9!important') && officialPrintCenter.includes('om-correction-cell{background:#e4e4e4!important') &&
-  officialPrintCenter.includes('writing-mode:vertical-rl') &&
-  officialPrintCenter.includes('white-space:nowrap') &&
-  officialPrintCenter.includes('om-correction-label') &&
-  officialPrintCenter.includes('om-duty-committee') &&
-  officialPrintCenter.includes('om-vertical-pair') &&
-  officialPrintCenter.includes('calendarDateSpan(scheduledDates)') &&
-  officialPrintCenter.includes('weekday === 5 || weekday === 6') &&
-  officialPrintCenter.includes('var datePages = [model.dates.slice()]') &&
-  officialPrintCenter.includes('ti+=20') &&
-  officialPrintCenter.includes('direction:ltr') &&
-  officialPrintCenter.includes('font-size:5.2pt') &&
-  officialPrintCenter.includes('matrixColumns') &&
-  officialPrintCenter.includes("return kind === 'matrix' || kind === 'hours';"),
-  'The all-grade duty matrix must omit Fridays/Saturdays, keep the full date span on every page, and use compact grade/floor columns with clear left-anchored vertical committee labels');
+assert.ok(officialPrintCenter.includes('var pages = [model.roster.slice(0, 20)]') &&
+  officialPrintCenter.includes('pageOffset += 22') &&
+  officialPrintCenter.includes('width:287.95mm!important') &&
+  officialPrintCenter.includes('class="om-matrix-table om-reference-table"') &&
+  officialPrintCenter.includes('class="om-index-head" rowspan="2">#</th>') &&
+  officialPrintCenter.includes('class="om-teacher-head" rowspan="2">اسم المعلم</th>') &&
+  officialPrintCenter.includes('class="day-head om-day-head ') &&
+  officialPrintCenter.includes('class="stage-subhead floor-subhead om-floor-head">د</th>') &&
+  officialPrintCenter.includes("gradeCell(teacher, date, 'grade12', band)") &&
+  officialPrintCenter.includes("floorCell(teacher, date, band)") &&
+  officialPrintCenter.includes('background:#FEF3C7!important') &&
+  officialPrintCenter.includes('background:#DCFCE7!important') &&
+  officialPrintCenter.includes('background:#E0E7FF!important') &&
+  officialPrintCenter.includes('background:#FFF1F2!important') &&
+  officialPrintCenter.includes('7.35mm!important') &&
+  officialPrintCenter.includes('7.9mm!important') &&
+  officialPrintCenter.includes("if (kind === 'matrix') return '4.5mm';"),
+  'The reference matrix must use 287.95mm A4 width, five columns per day, first sheet 20 teachers and next sheets 22, exact color bands and 4.5mm margins');
 assert.ok(officialPrintCenter.includes('.op-table thead') &&
   officialPrintCenter.includes(".om-matrix-table tbody tr{break-inside:avoid;page-break-inside:avoid;}"),
   'The committee timetable and teacher matrix must repeat headers and keep rows intact across printed pages');
@@ -1397,19 +1384,14 @@ assert.ok(officialPrintCenter.includes('function paperIsLandscape(kind)') &&
   'Only distribution and supervision-hours forms must print in A4 landscape');
 assert.ok(officialPrintCenter.includes('function hasTwoExplicitStagePeriods(date, stage, records)') &&
   officialPrintCenter.includes("['grade9','grade10','grade11','grade12'].forEach(function(stage)") &&
-  officialPrintCenter.includes("var periodMark = hasTwoPeriods && (period === 1 || period === 2) ? 'x'+period : 'x'") &&
   officialPrintCenter.includes("doublePeriodStageDates.has(committee.date+'|'+committee.stageId)") &&
-  officialPrintCenter.includes("doublePeriodStageDates.has(dateKey(record.date)+'|'+stage)") &&
   officialPrintCenter.includes("duty.grade12.add(periodMark)") &&
-  officialPrintCenter.includes('class="day-head day-group" colspan="5"') &&
-  officialPrintCenter.includes('class="stage-subhead">9</th>') &&
-  officialPrintCenter.includes('class="stage-subhead">10</th>') &&
-  officialPrintCenter.includes('class="stage-subhead">11</th>') &&
-  officialPrintCenter.includes('class="stage-subhead">12</th>') &&
-  officialPrintCenter.includes('class="stage-subhead reserve-subhead floor-subhead"') &&
-  officialPrintCenter.includes('om-grade12-matrix-table') && officialPrintCenter.includes("gradeCell(duty,'grade12')") &&
-  !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-duty-subject'),
-  'The unified daily matrix must show Grades 9–12 plus reserve in five columns, retain the independent Grade 12 and floor-monitor registers, and reserve x1/x2 for Grade 11');
+  officialPrintCenter.includes('function resolveManualFloorName(rawName)') &&
+  officialPrintCenter.includes("matched.status === 'ambiguous'") &&
+  officialPrintCenter.includes('om-reference-warning no-print') &&
+  !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-grade12-matrix-table') &&
+  !officialPrintCenter.slice(officialPrintCenter.indexOf('function matrixHtml('),officialPrintCenter.indexOf('function signatureModel(')).includes('om-reserve-cell'),
+  'Grade 12 and saved floor-monitor duties must be integrated by teacher/date; ambiguous manual floor names are not silently duplicated and reserve is not shown as floor duty');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   (officialPrintCenter.match(/!canPrintSignatureDates\(dates\)/g) || []).length === 4,
   'Preview and direct printing must apply the daily signature approval gate to signature and comprehensive reports for every selected date');
@@ -1718,29 +1700,29 @@ assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes
   dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الأولى">x<sub>1</sub></span>') &&
   dayMatrixHtml.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الثانية">x<sub>2</sub></span>') &&
   dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
-  dayMatrixHtml.includes('class="day-head day-group" colspan="5"') &&
-  dayMatrixHtml.includes('class="stage-subhead">9</th>') &&
-  dayMatrixHtml.includes('class="stage-subhead">10</th>') &&
-  dayMatrixHtml.includes('class="stage-subhead">11</th>') &&
-  dayMatrixHtml.includes('class="stage-subhead">12</th>') &&
+  dayMatrixHtml.includes('class="day-head om-day-head day-a"') &&
+  dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">9</th>') &&
+  dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">10</th>') &&
+  dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">11</th>') &&
+  dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">12</th>') &&
+  dayMatrixHtml.includes('class="stage-subhead floor-subhead om-floor-head">د</th>') &&
+  dayMatrixHtml.includes('class="om-index"') &&
+  dayMatrixHtml.includes('class="om-reference-legend"') &&
   !dayMatrixHtml.includes('om-duty-subject') &&
-  dayMatrixHtml.includes('class="stage-subhead reserve-subhead floor-subhead"><span class="om-vertical-label">احتياط</span></th>'),
-  'The daily matrix must show grade columns, committee numbers and period markers without subject names or legacy reserve labels');
-assert.ok(dayMatrixHtml.includes('الأحد') && !dayMatrixHtml.includes('الأربعاء'),
-  'Weekday labels must be derived from the actual date rather than stale stored weekday text');
-assert.ok(dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم المعلم</th>') &&
-  !dayMatrixHtml.includes('om-index') && !dayMatrixHtml.includes('>م</th>'),
-  'The general invigilator and floor-monitor matrix must omit the serial-number column entirely');
-assert.ok(officialPrintCenter.includes('.om-matrix-table{width:100%;height:auto;flex:0 0 auto') &&
-  officialPrintCenter.includes('width:27mm;text-align:right') &&
-  officialPrintCenter.includes('tbody td{padding:0 .45mm;height:6.5mm;max-height:6.5mm;overflow:hidden;}') &&
-  officialPrintCenter.includes('margin-top:auto;padding-top:1mm') &&
-  officialPrintCenter.includes('.om-matrix-table .om-monitor-cell{background:transparent!important;}') &&
-  officialPrintCenter.includes('direction:rtl;white-space:nowrap;vertical-align:middle;') &&
-  officialPrintCenter.includes('right:.7mm;left:auto;top:50%') &&
-  officialPrintCenter.includes('height:188mm;min-height:188mm;max-height:188mm;box-sizing:border-box;') &&
-  officialPrintCenter.includes('min-height:0;height:100%;padding:0;'),
-  'The general matrix must keep fixed natural-height rows, a compact fixed teacher-name column, and a bottom-aligned footer without stretching rows');
+  !dayMatrixHtml.includes('om-reserve-cell'),
+  'The daily report displays real committees, all four grades and floor-monitor marks with the reference serial/name structure and no subject/reserve column');
+assert.ok(officialPrintCenter.includes("if (kind === 'matrix') return '4.5mm';") &&
+  officialPrintCenter.includes('width:287.95mm!important') &&
+  officialPrintCenter.includes('background:#1E3A5F!important') &&
+  officialPrintCenter.includes('font-family:"Noto Sans Arabic"') &&
+  officialPrintCenter.includes('background:#FFF1F2!important') &&
+  officialPrintCenter.includes('unicode-bidi:isolate!important'),
+  'The matrix PDF must keep the complete date span within its landscape A4 width, with Arabic font, RTL layout, isolated Latin codes and exact legend colors');
+assert.ok(dayMatrixHtml.includes('<th class="om-index-head" rowspan="2">#</th>') &&
+  dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم المعلم</th>') &&
+  !dayMatrixHtml.includes('صفحة __PAGE__') &&
+  !dayMatrixHtml.includes('om-grade12-matrix-table'),
+  'The teacher serial and school header are included only according to the reference layout; no extra grade/floor register pages are appended');
 const fullPeriodMatrix = printApi.matrixModel([matrixRangeStart,matrixRangeEnd]);
 assert.equal(fullPeriodMatrix.dates.join('|'),
   '2026/12/22|2026/12/23|2026/12/24|2026/12/27|2026/12/28|2026/12/29|2026/12/30',
