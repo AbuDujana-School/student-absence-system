@@ -1322,102 +1322,6 @@ test("idle exam page refreshes a newer cloud revision before accepting further e
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
-async function seedFloorMonitorsForTest(page) {
-  // Test fixtures emulate the administrator selecting a real floor monitor
-  // before asking the allocator to run. This is fixture setup only; product
-  // code never fills a missing floor monitor automatically.
-  await page.evaluate(() => {
-    // Older fixtures omitted periodId even though a real official exam always
-    // belongs to a configured period. Complete only the test snapshot before
-    // exercising unrelated allocation rules; the product never invents this.
-    (Array.isArray(state.examSchedule) ? state.examSchedule : []).forEach(exam => {
-      const hasPeriod = String(exam.periodId ?? exam.periodNumber ?? exam.period ?? '').trim();
-      if (hasPeriod) return;
-      const settings = state.g11ClassSettings?.[exam.id] || {};
-      const hasClassPeriod = Object.keys(settings).some(key =>
-        key !== '_mode' && String(settings[key]?.periodId || '').trim()
-      );
-      if (hasClassPeriod) return;
-      const start = Number(exam.startMin);
-      const inferred = Number.isFinite(start)
-        ? (start >= 600 ? '2' : '1')
-        : (String(exam.start || '') >= '10:00' ? '2' : '1');
-      exam.periodId = inferred;
-    });
-    const core = getCoreDistributionCommittees(getActiveCommittees());
-    const periods = new Map();
-    getExamPeriodGroups(core || []).forEach(group => {
-      const date = String(group.date || '').replace(/-/g, '/');
-      const periodId = String(group.periodId || '').trim();
-      if (date && periodId) periods.set(date + '|' + periodId, { date, periodId });
-    });
-    const floors = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments.slice() : [];
-    const usedByDate = new Map();
-    floors.forEach(item => {
-      const date = String(item.date || '').replace(/-/g, '/');
-      const id = String(item.teacherId || '');
-      if (!usedByDate.has(date)) usedByDate.set(date, new Set());
-      if (id) usedByDate.get(date).add(id);
-    });
-    const roster = getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
-    const currentAssignments = Array.isArray(state.assignments) ? state.assignments : [];
-    periods.forEach(period => {
-      const exists = floors.some(item =>
-        String(item.date || '').replace(/-/g, '/') === period.date &&
-        String(item.periodId || '') === period.periodId
-      );
-      if (exists) return;
-      if (!usedByDate.has(period.date)) usedByDate.set(period.date, new Set());
-      const used = usedByDate.get(period.date);
-      const candidates = roster.filter(teacher => {
-        const id = String(teacher.id || '');
-        if (!id || used.has(id)) return false;
-        const paidConflict = currentAssignments.some(item =>
-          String(item.date || '').replace(/-/g, '/') === period.date &&
-          (item.stageId === 'grade12' || item.grade === 'ثاني عشر') &&
-          [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
-        );
-        if (paidConflict || isCoreTeacherUnavailableOnDate(teacher, period.date)) return false;
-        const currentCoreConflict = currentAssignments.some(item =>
-          String(item.date || '').replace(/-/g, '/') === period.date &&
-          item.stageId !== 'grade12' && item.grade !== 'ثاني عشر' &&
-          [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)
-        );
-        if (currentCoreConflict) return false;
-        const lockedCoreConflict = core.some(committee =>
-          String(committee.date || '').replace(/-/g, '/') === period.date &&
-          [state.lockedCommittees?.[committee.uid]?.inv1Id, state.lockedCommittees?.[committee.uid]?.inv2Id]
-            .some(value => String(value || '') === id)
-        );
-        if (lockedCoreConflict) return false;
-        if (ConstraintValidator.isExcused(teacher, period.date)) return false;
-        if (ConstraintValidator.isGradingReleaseDay(teacher, period.date, state.releaseMap || {})) return false;
-        return true;
-      }).map(teacher => {
-        const assigned = currentAssignments.filter(item =>
-          [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === String(teacher.id))
-        );
-        const floorCount = floors.filter(item => String(item.teacherId || '') === String(teacher.id)).length;
-        const dutyDates = new Set(assigned.map(item => String(item.date || '').replace(/-/g, '/')));
-        const hours = assigned.reduce((sum, item) => {
-          const start = Number(item.startMin), end = Number(item.endMin);
-          return sum + (Number.isFinite(start) && Number.isFinite(end) && end > start
-            ? (end - start) / 60 : Number(item.hours || 0));
-        }, 0);
-        return { teacher, floorCount, dutyDays: dutyDates.size, hours };
-      }).sort((a, b) =>
-        a.floorCount - b.floorCount || a.dutyDays - b.dutyDays ||
-        a.hours - b.hours || String(a.teacher.name || '').localeCompare(String(b.teacher.name || ''), 'ar')
-      );
-      const selected = candidates[0]?.teacher;
-      if (!selected) return;
-      floors.push({ date: period.date, periodId: period.periodId, teacherId: String(selected.id) });
-      used.add(String(selected.id));
-    });
-    state.floorMonitorAssignments = floors;
-  });
-}
-
 async function waitForInteractiveProposal(page, timeout = 30000) {
   await expect.poll(async () => {
     if (await page.locator("#edm-proposal-notice").isVisible()) return "legacy-proposal";
@@ -1445,7 +1349,7 @@ async function approveInteractiveProposal(page) {
 }
 
 async function runDistributionThroughManager(page) {
-  await seedFloorMonitorsForTest(page);
+
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#edm-auto-run")).toBeEnabled();
@@ -8586,7 +8490,7 @@ test("automatic allocation stays preview-only until system administrator approva
   const savesBefore = calls.filter(call => call.action === "save_state").length;
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
-  await seedFloorMonitorsForTest(page);
+
   await page.locator("#edm-auto-run").click();
   await waitForInteractiveProposal(page, 30000);
 
@@ -10309,8 +10213,8 @@ test("manual monitor changes are validated, partially pinned and cloud-saved aut
     options.map(option => option.value));
   expect(otherFirstOptions).not.toContain(teacherId);
 
-  // The manual pin remains fixed. Floor monitors are independently selected for this test fixture.
-  await seedFloorMonitorsForTest(page);
+  // The manual pin remains fixed. This fixture does not assign a floor monitor.
+
   const savesBeforeAllocation = calls.filter(call => call.action === "save_state").length;
   await page.locator("#edm-auto-run").click();
   await page.waitForTimeout(2500);
@@ -11126,7 +11030,7 @@ test("current school snapshot (65 anonymized teachers, current release decisions
   const startedAt = Date.now();
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
-  await seedFloorMonitorsForTest(page);
+
   await page.locator("#edm-auto-run").click({ timeout: 180000 });
   await expect.poll(async () => {
     if (await page.locator("#edm-proposal-notice").isVisible()) return "proposal";
@@ -13310,7 +13214,7 @@ test("new-distribution proposal editor applies and permanently saves a Grade 9 e
 
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await seedFloorMonitorsForTest(page);
+
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#edm-auto-run")).toBeEnabled();
