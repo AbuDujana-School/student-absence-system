@@ -1617,10 +1617,14 @@
   function openManager() {
     if (!root()) return;
     if (canManage() && !requireExamManageAccess()) return;
-    // Opening the page is a read-only projection; no allocation or save occurs.
-    // Render all controls against the active workspace mode before enabling
+    // Opening the official board is a read-only projection. Its derived
+    // release/fairness projections were already built during boot; repeating the
+    // two full release planners here can monopolize the UI thread on a large roster.
+    // Recompute only inside an active draft, where workspace state may have changed.
+    const activeMode = window.ExamDistributionWorkspace?.activeMode;
+    if (activeMode === 'new' || activeMode === 'edit') recomputeDerivedState();
+    // Render every control against the current workspace mode before enabling
     // any action, especially the manager's automatic-allocation button.
-    recomputeDerivedState();
     root().classList.remove('hidden');
     document.body.classList.add('edm-manager-open');
     activeDate = '';
