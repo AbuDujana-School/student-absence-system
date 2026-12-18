@@ -783,3 +783,85 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
   assert(isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, clearEnvelope, 13, 13),
     "A delegated manager may discard a draft without changing official data.");
 });
+
+Deno.test("delegated workspace saves preserve Grade 12 assignments, locks, schedule, and teacher roster", () => {
+  type Grade12Payload = ExamPayloadFixture & Record<string, any>;
+  type WorkspaceDraft = {
+    mode: string; createdAt: string; updatedAt: string;
+    baseRevision: number; baseDistributionVersion: number;
+    payload: Grade12Payload;
+  };
+  type Envelope = {
+    schemaVersion: number;
+    officialSnapshot: Grade12Payload;
+    workspace: WorkspaceDraft | null;
+  };
+  const grade12Payload = (): Grade12Payload => {
+    const payload = basePayload() as Grade12Payload;
+    const grade12 = payload.examStages.find(stage => stage.id === "grade12")!;
+    grade12.sections = 1;
+    grade12.committeeNumbers = [22];
+    payload.examSchedule = [{
+      id: "g12_exam_1",
+      stageId: "grade12",
+      grade: "ثاني عشر",
+      subject: "الأحياء",
+      date: "2026/12/21",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+    }];
+    payload.assignments = [
+      { uid: "g12_exam_1_c22", inv1Id: "paid-teacher", inv2Id: null,
+        inv1Manual: null, inv2Manual: null, dashboardManualOverride: null },
+      { uid: "g9_exam_1_c1", inv1Id: "core-teacher", inv2Id: null,
+        inv1Manual: null, inv2Manual: null, dashboardManualOverride: null },
+    ];
+    payload.lockedCommittees = {
+      "g12_exam_1_c22": { inv1Id: "paid-teacher", inv2Id: null },
+    };
+    payload.distributionVersion = 4;
+    return payload;
+  };
+
+  const official = grade12Payload();
+  const savedWorkspace: WorkspaceDraft = {
+    mode: "edit",
+    createdAt: "2026-12-18T04:00:00.000Z",
+    updatedAt: "2026-12-18T04:01:00.000Z",
+    baseRevision: 10,
+    baseDistributionVersion: 4,
+    payload: structuredClone(official),
+  };
+  const envelope = (): Envelope => ({
+    schemaVersion: 8,
+    officialSnapshot: structuredClone(official),
+    workspace: structuredClone(savedWorkspace),
+  });
+
+  const ordinarySeatEdit = envelope();
+  ordinarySeatEdit.workspace!.payload.assignments![1].inv1Id = "core-teacher-2";
+  assert(isDelegatedExamWorkspaceSaveAllowed(official, savedWorkspace, ordinarySeatEdit, 12, 12),
+    "A delegated manager may still edit an ordinary Grade 9–11 committee seat.");
+
+  const grade12SeatEdit = envelope();
+  grade12SeatEdit.workspace!.payload.assignments![0].inv1Id = "another-paid-teacher";
+  assert(!isDelegatedExamWorkspaceSaveAllowed(official, savedWorkspace, grade12SeatEdit, 12, 12),
+    "A delegated manager must not change a Grade 12 assignment.");
+
+  const grade12LockEdit = envelope();
+  delete grade12LockEdit.workspace!.payload.lockedCommittees["g12_exam_1_c22"];
+  assert(!isDelegatedExamWorkspaceSaveAllowed(official, savedWorkspace, grade12LockEdit, 12, 12),
+    "A delegated manager must not remove a Grade 12 assignment lock.");
+
+  const scheduleEdit = envelope();
+  scheduleEdit.workspace!.payload.examSchedule[0].date = "2026/12/22";
+  assert(!isDelegatedExamWorkspaceSaveAllowed(official, savedWorkspace, scheduleEdit, 12, 12),
+    "A delegated manager must not alter the exam schedule.");
+
+  const rosterEdit = envelope();
+  rosterEdit.workspace!.payload.teachers.omani.push({ id: "forged-teacher", name: "Teacher" });
+  assert(!isDelegatedExamWorkspaceSaveAllowed(official, savedWorkspace, rosterEdit, 12, 12),
+    "A delegated manager must not change the school teacher roster.");
+});

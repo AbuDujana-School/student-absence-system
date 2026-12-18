@@ -335,6 +335,11 @@ function releaseDecisionSignature(value: unknown): string {
 }
 
 const DELEGATED_PROTECTED_SETTINGS = [
+  // Delegated users edit committee seats, not the official inputs that define
+  // the schedule, grade structure, or teacher pool.
+  "examSchedule",
+  "examStages",
+  "teachers",
   "gradingReleaseDecisions",
   "gradingReleasePolicy",
   "grade12DedicatedTeacherIds",
@@ -349,6 +354,9 @@ const DELEGATED_PROTECTED_SETTINGS = [
 function delegatedProtectedSettingsSignature(value: unknown): string {
   const payload = isPlainObject(value) ? value : {};
   const defaults: Record<string, unknown> = {
+    examSchedule: [],
+    examStages: [],
+    teachers: { omani: [], expat: [] },
     gradingReleaseDecisions: {},
     gradingReleasePolicy: { allowGrade12TeachersInCore: false },
     grade12DedicatedTeacherIds: [],
@@ -361,8 +369,76 @@ function delegatedProtectedSettingsSignature(value: unknown): string {
   };
   return stableJson(Object.fromEntries(DELEGATED_PROTECTED_SETTINGS.map((key) => {
     const current = payload[key];
-    return [key, current === undefined || current === null ? defaults[key] : current];
+    let normalized = current === undefined || current === null ? defaults[key] : current;
+    if (key === "examStages" && Array.isArray(normalized)) {
+      // Older v7 snapshots may gain the empty Grade 12 stage during hydration.
+      // Ignore only that empty placeholder; configured Grade 12 stages remain protected.
+      normalized = normalized.filter((stage) => {
+        if (!isPlainObject(stage)) return true;
+        const stageId = String(stage.id || "").trim().toLowerCase();
+        const grade = String(stage.label || "").trim().toLocaleLowerCase("ar");
+        const isGrade12 = stageId === "grade12" || stageId === "grade_12" ||
+          ["12", "ثاني عشر", "الثاني عشر", "الصف الثاني عشر"].includes(grade);
+        return !(isGrade12 && Array.isArray(stage.committeeNumbers) && stage.committeeNumbers.length === 0);
+      });
+    }
+    if (key === "teachers" && isPlainObject(normalized)) {
+      const normalizeTeachers = (records: unknown) => Array.isArray(records)
+        ? records.map((teacher) => isPlainObject(teacher)
+          ? { ...teacher, excludedDates: Array.isArray(teacher.excludedDates) ? teacher.excludedDates : [] }
+          : teacher)
+        : [];
+      normalized = {
+        omani: normalizeTeachers(normalized.omani),
+        expat: normalizeTeachers(normalized.expat),
+      };
+    }
+    return [key, normalized];
   })));
+}
+
+function grade12AssignmentSignature(value: unknown): string {
+  const payload = isPlainObject(value) ? value : {};
+  const stages = Array.isArray(payload.examStages) ? payload.examStages : [];
+  const stageById = new Map<string, Record<string, unknown>>();
+  for (const rawStage of stages) {
+    if (isPlainObject(rawStage) && typeof rawStage.id === "string") {
+      stageById.set(rawStage.id, rawStage);
+    }
+  }
+
+  const prefixes = new Set<string>();
+  const schedule = Array.isArray(payload.examSchedule) ? payload.examSchedule : [];
+  for (const rawExam of schedule) {
+    if (!isPlainObject(rawExam) || typeof rawExam.id !== "string" ||
+        typeof rawExam.stageId !== "string") continue;
+    const stage = stageById.get(rawExam.stageId);
+    if (!stage) continue;
+    const stageId = String(stage.id || "").trim().toLowerCase();
+    const grade = String(stage.label || rawExam.grade || "").trim().toLocaleLowerCase("ar");
+    const isGrade12 = stageId === "grade12" || stageId === "grade_12" ||
+      ["12", "ثاني عشر", "الثاني عشر", "الصف الثاني عشر"].includes(grade);
+    if (!isGrade12 || !Array.isArray(stage.committeeNumbers)) continue;
+    for (const number of stage.committeeNumbers) {
+      if (typeof number === "number" && Number.isSafeInteger(number) && number > 0) {
+        prefixes.add(rawExam.id + "_c" + number);
+      }
+    }
+  }
+
+  const isGrade12Uid = (uid: unknown) => typeof uid === "string" &&
+    [...prefixes].some(prefix => uid === prefix || uid.startsWith(prefix + "_room_"));
+  const assignments = Array.isArray(payload.assignments)
+    ? payload.assignments.filter(item => isPlainObject(item) && isGrade12Uid(item.uid))
+    : [];
+  const locks = isPlainObject(payload.lockedCommittees)
+    ? Object.fromEntries(Object.entries(payload.lockedCommittees)
+        .filter(([uid]) => isGrade12Uid(uid)))
+    : {};
+  return stableJson({
+    assignments: assignments.slice().sort((a, b) => String(a.uid).localeCompare(String(b.uid))),
+    locks,
+  });
 }
 
 /**
@@ -396,7 +472,9 @@ export function isDelegatedExamWorkspaceSaveAllowed(
     ? savedWorkspace.payload
     : currentOfficial;
   if (delegatedProtectedSettingsSignature(requestedWorkspace.payload) !==
-      delegatedProtectedSettingsSignature(protectedBaseline)) return false;
+      delegatedProtectedSettingsSignature(protectedBaseline) ||
+      grade12AssignmentSignature(requestedWorkspace.payload) !==
+      grade12AssignmentSignature(protectedBaseline)) return false;
 
   if (savedWorkspace) {
     if (typeof savedWorkspace.baseRevision !== "number" ||
