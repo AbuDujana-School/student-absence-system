@@ -100,7 +100,25 @@
             item.date === day.date && String(item.periodId) === period.periodId &&
             String(item.subjectKey || '') === subject.subjectKey
           );
-          const names = namesFromRecords(records, context.teachers);
+          const selectedIds = new Set(records.filter(item => item.manualOnly !== true).map(item => String(item.teacherId || '')));
+          const selectedRows = records.map(item => {
+            const teacherId = item.manualOnly === true ? '' : String(item.teacherId || '');
+            const teacher = context.teachers.find(person => person.id === teacherId);
+            const name = String(item.displayName || teacher?.name || '').trim();
+            if (!name) return '';
+            return '<div class="fm-person-row" data-fm-person-row data-teacher-id="' + esc(teacherId) +
+              '" data-name="' + esc(name) + '"><span>' + esc(name) +
+              (teacherId ? '<small>من دليل المعلمين</small>' : '<small>اسم خارجي — لا يضاف إلى دليل المعلمين</small>') +
+              '</span><button type="button" data-fm-remove-person ' + (disabled ? 'disabled' : '') +
+              ' aria-label="إزالة ' + esc(name) + '">إزالة</button></div>';
+          }).join('');
+          const candidatesResult = typeof service.getCandidates === 'function'
+            ? (service.getCandidates(day.date, period.periodId, subject.subjectKey) || {}) : {};
+          const candidates = [...(candidatesResult.subject || []), ...(candidatesResult.other || [])]
+            .filter((person,index,all) => person && person.id && !selectedIds.has(String(person.id)) &&
+              all.findIndex(item => String(item?.id || '') === String(person.id)) === index);
+          const options = candidates.map(person => '<option value="' + esc(person.id) + '">' +
+            esc(person.name || person.id) + '</option>').join('');
           const label = context.subjectLabels?.[key] || subject.subject;
           const grades = [...subject.grades].filter(Boolean).join('، ');
           return '<article class="fm-subject-card" data-fm-entry data-period-id="' + esc(period.periodId) +
@@ -108,14 +126,18 @@
             '<div class="fm-subject-head"><span>المادة</span><small>' + esc(grades) + '</small></div>' +
             '<input class="fm-subject-name" type="text" maxlength="160" data-fm-subject aria-label="اسم المادة للفترة ' +
             esc(period.periodId) + '" value="' + esc(label) + '" ' + (disabled ? 'disabled' : '') + '>' +
-            '<label class="fm-names-label"><span>أسماء مراقبي الدور</span>' +
-            '<small>اكتب كل اسم في سطر مستقل. يمكنك كتابة اسم من أعضاء الكنترول حتى لو لم يكن في كشف مراقبي اللجان.</small></label>' +
-            '<textarea class="fm-names-input" rows="3" maxlength="5000" data-fm-names placeholder="اسم مراقب الدور الأول&#10;اسم مراقب الدور الثاني" ' +
-            (disabled ? 'disabled' : '') + '>' + esc(names.join('\n')) + '</textarea>' +
-            '<div class="fm-subject-foot">' + (names.length
-              ? '<span class="fm-name-count">' + names.length + ' اسم مدخل</span>'
-              : '<span class="fm-no-names">— لا يوجد مراقبو دور لهذه المادة والفترة</span>') +
-            '</div></article>';
+            '<label class="fm-names-label"><span>مراقبو الدور المكلفون</span>' +
+            '<small>اختر معلماً من الدليل، أو اختر «آخر» لإضافة اسم من خارج قائمة المعلمين.</small></label>' +
+            '<div class="fm-person-list" data-fm-person-list>' + (selectedRows ||
+              '<p class="fm-no-names">— لا يوجد مراقبو دور لهذه المادة والفترة</p>') + '</div>' +
+            '<div class="fm-person-add" data-fm-person-add><select data-fm-person-choice ' + (disabled ? 'disabled' : '') + '>' +
+            '<option value="">اختر مراقب الدور</option>' + options +
+            '<option value="__other__">آخر — اسم من خارج دليل المعلمين</option></select>' +
+            '<input type="text" maxlength="160" data-fm-other-name class="hidden" placeholder="اكتب الاسم الخارجي كما تريد ظهوره في الكشف" ' +
+            (disabled ? 'disabled' : '') + '>' +
+            '<button type="button" data-fm-add-person ' + (disabled ? 'disabled' : '') + '>إضافة</button></div>' +
+            '<div class="fm-subject-foot"><span class="fm-name-count">' + records.filter(item => item.displayName || item.teacherId).length +
+            ' مراقب دور</span></div></article>';
         }).join('');
         return '<section class="fm-period-card"><header><strong>' + esc(period.label) +
           '</strong><span>' + subjects.length + ' مادة</span></header><div class="fm-subject-grid">' +
@@ -125,12 +147,12 @@
         '<header class="fm-day-head"><div><strong>' + esc(day.day || 'يوم الاختبار') +
         '</strong><small>' + esc(day.date) + '</small></div><span>' + periods.length + ' فترة</span></header>' +
         periodCards + '<div class="fm-day-actions">' +
-        '<span>احفظ اليوم كاملاً؛ ترك أسماء الفترة دون إدخال يحفظها كشرطة في الكشف.</span>' +
+        '<span>احفظ اليوم كاملاً؛ ويمكن الجمع بين أسماء المعلمين وأسماء «آخر» الخارجية.</span>' +
         '<button type="button" data-fm-save-day data-date="' + esc(day.date) + '"' +
         (disabled ? ' disabled' : '') + '>حفظ مراقبي هذا اليوم</button></div></article>';
     }).join('');
     target.innerHTML = legacyPanel +
-      '<p class="fm-intro">تُعرض الأيام والمواد تلقائياً من جدول الاختبارات. عدّل اسم المادة واكتب أسماء مراقبي الدور يدوياً، اسماً في كل سطر. الأسماء لا تُضاف إلى دليل مراقبي اللجان ولا تدخل في توزيعهم أو حساب ساعاتهم.</p>' +
+      '<p class="fm-intro">تُعرض الأيام والمواد تلقائياً من جدول الاختبارات. اختر مراقب الدور من دليل المعلمين، أو اختر «آخر» لإضافة اسم خارجي كما تريد ظهوره في الكشف. الأسماء الخارجية لا تُضاف إلى دليل المعلمين ولا تدخل في توزيع مراقبي اللجان أو حساب ساعاتهم.</p>' +
       cards;
     if (!context.editable) {
       const hasWorkspace = ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
@@ -151,6 +173,54 @@
       if (event.key === 'Escape') close();
     });
     $('floor-monitor-manager-content')?.addEventListener('click', async event => {
+      const removePerson = event.target.closest('button[data-fm-remove-person]');
+      if (removePerson) {
+        removePerson.closest('[data-fm-person-row]')?.remove();
+        const list = removePerson.closest('[data-fm-person-list]');
+        if (list && !list.querySelector('[data-fm-person-row]')) {
+          list.innerHTML = '<p class="fm-no-names">— لا يوجد مراقبو دور لهذه المادة والفترة</p>';
+        }
+        return;
+      }
+      const addPerson = event.target.closest('button[data-fm-add-person]');
+      if (addPerson && !addPerson.disabled) {
+        const card = addPerson.closest('[data-fm-entry]');
+        const choice = card?.querySelector('[data-fm-person-choice]');
+        const otherInput = card?.querySelector('[data-fm-other-name]');
+        if (!choice?.value) return;
+        let teacherId = '', name = '';
+        if (choice.value === '__other__') {
+          name = String(otherInput?.value || '').replace(/\s+/g, ' ').trim();
+          if (!name || name.length > 160) { otherInput?.focus(); return; }
+        } else {
+          teacherId = choice.value;
+          const option = choice.options[choice.selectedIndex];
+          name = String(option?.textContent || '').trim();
+          if (!teacherId || !name) return;
+        }
+        const list = card.querySelector('[data-fm-person-list]');
+        const duplicate = [...list.querySelectorAll('[data-fm-person-row]')].some(row =>
+          (teacherId && row.dataset.teacherId === teacherId) ||
+          (!teacherId && !row.dataset.teacherId &&
+            String(row.dataset.name || '').normalize('NFKC').toLocaleLowerCase('ar') ===
+            name.normalize('NFKC').toLocaleLowerCase('ar'))
+        );
+        if (duplicate) return;
+        list.querySelector('.fm-no-names')?.remove();
+        const row = document.createElement('div');
+        row.className = 'fm-person-row';
+        row.dataset.fmPersonRow = '';
+        row.dataset.teacherId = teacherId;
+        row.dataset.name = name;
+        row.innerHTML = '<span>' + esc(name) + (teacherId
+          ? '<small>من دليل المعلمين</small>'
+          : '<small>اسم خارجي — لا يضاف إلى دليل المعلمين</small>') +
+          '</span><button type="button" data-fm-remove-person aria-label="إزالة ' + esc(name) + '">إزالة</button>';
+        list.appendChild(row);
+        choice.value = '';
+        if (otherInput) { otherInput.value = ''; otherInput.classList.add('hidden'); }
+        return;
+      }
       const resolveButton = event.target.closest('button[data-fm-legacy-resolve]');
       if (resolveButton && !resolveButton.disabled) {
         const card = resolveButton.closest('[data-fm-legacy-card]');
@@ -173,7 +243,10 @@
         periodId:card.dataset.periodId || '',
         subjectKey:card.dataset.subjectKey || '',
         subjectLabel:card.querySelector('[data-fm-subject]')?.value || '',
-        names:(card.querySelector('[data-fm-names]')?.value || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean)
+        names:[...card.querySelectorAll('[data-fm-person-row]')].map(row => ({
+          teacherId:row.dataset.teacherId || '',
+          name:row.dataset.name || ''
+        }))
       }));
       saveButton.disabled = true;
       saveButton.textContent = 'جارٍ حفظ اليوم...';
@@ -183,6 +256,15 @@
         console.error('Manual floor monitor day save failed', error);
       } finally {
         render();
+      }
+    });
+    $('floor-monitor-manager-content')?.addEventListener('change', event => {
+      const choice = event.target.closest('select[data-fm-person-choice]');
+      if (!choice) return;
+      const input = choice.closest('[data-fm-person-add]')?.querySelector('[data-fm-other-name]');
+      if (input) {
+        input.classList.toggle('hidden', choice.value !== '__other__');
+        if (choice.value === '__other__') input.focus();
       }
     });
   });
@@ -210,6 +292,8 @@
     '.fm-names-label{display:flex;flex-direction:column;gap:4px;margin:11px 0 7px}.fm-names-label small{font-size:10px;line-height:1.7;color:#cbd5e1}',
     '.fm-names-input{min-height:78px;resize:vertical;font-weight:650;line-height:1.8}',
     '.fm-subject-foot{min-height:23px;display:flex;align-items:center;margin-top:5px}.fm-name-count{font-size:10px;color:#86efac;font-weight:850}.fm-no-names{font-size:10px;color:#fcd34d;font-weight:800}',
+    '.fm-person-list{display:grid;gap:6px;margin:8px 0}.fm-person-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid #49627b;border-radius:9px;background:#0b1e31}.fm-person-row span{font-size:12px;font-weight:800;color:#f8fafc}.fm-person-row small{display:block;color:#a7f3d0;font-size:9px;margin-top:2px}.fm-person-row button{border:1px solid #7f1d1d;border-radius:7px;background:#7f1d1d;color:#fff;padding:5px 8px;font-size:10px;font-weight:800}.fm-person-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin-top:8px}.fm-person-add select,.fm-person-add input{min-width:0;width:100%;border:1px solid #57718b;border-radius:9px;background:#0b1e31;color:#f8fafc;padding:8px;font:inherit;font-size:12px}.fm-person-add input{grid-column:1/-1}.fm-person-add button{border:1px solid #0f766e;border-radius:9px;background:#0f766e;color:#fff;padding:7px 12px;font-size:11px;font-weight:900}.fm-person-add button:disabled,.fm-person-row button:disabled{opacity:.5}',
+
     '.fm-day-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed #49627b}',
     '.fm-day-actions>span{font-size:11px;color:#cbd5e1;line-height:1.7}.fm-day-actions button,.fm-legacy-card button{border:1px solid #0f766e;border-radius:10px;background:#0f766e;color:#fff;padding:9px 15px;font-size:12px;font-weight:950;cursor:pointer}',
     '.fm-day-actions button:disabled,.fm-legacy-card button:disabled{opacity:.5;cursor:not-allowed}',
