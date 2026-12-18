@@ -334,6 +334,7 @@
       id+' .edm-ie-day-header{display:flex;justify-content:space-between;padding:8px 10px;background:linear-gradient(90deg,#064e3b,#0f766e);color:white;font-size:10px;font-weight:900}',
       id+' .edm-ie-columns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:7px}',
       id+' .edm-ie-column{min-width:0;padding:5px;border:1px solid #dbeafe;border-radius:10px;background:#f8fbff;display:flex;flex-direction:column;gap:6px}',
+      id+' .edm-ie-seats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}',
       id+' .edm-ie-column.stage-grade10{background:#f0fdfa;border-color:#99f6e4}'+id+' .edm-ie-column.stage-grade11{background:#fffbeb;border-color:#e8c986}'+id+' .edm-ie-column.stage-grade12{background:#f1f5f9;border-color:#d6b86a}',
       id+' .edm-ie-column>header{display:flex;justify-content:space-between;padding:4px;color:#075985;font-size:10px;font-weight:900}'+id+' .stage-grade10>header{color:#0f766e}'+id+' .stage-grade11>header{color:#92400e}'+id+' .stage-grade12>header{color:#0b192c}',
       id+' .stage-grade11 .edm-ie-committee{border-color:#ead6a8;background:#fffdf7}'+id+' .stage-grade12 .edm-ie-committee{border-color:#d6b86a;background:#fff}',
