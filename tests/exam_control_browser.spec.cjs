@@ -13110,7 +13110,7 @@ test("special committee keeps manager pins, balances all saved hours and fills o
     },
     {
       id: "special-b-vacancy-subject-expat", name: "معلم متخصص", nat: "وافد",
-      subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9", "grade12"], excludedDates: []
+      subject: "الرياضيات", directoryGroup: "math", stageIds: ["grade9", "grade12"], excludedDates: []
     },
     {
       id: "special-floor-blocked", name: "معلم مراقب دور", nat: "وافد",
@@ -13235,7 +13235,8 @@ test("special committee keeps manager pins, balances all saved hours and fills o
   );
   expect(proposed).toHaveLength(2);
   expect(proposed[0].date).toContain("2026/12/20");
-  expect(proposed[0].teacherId).toBe("special-b-vacancy-subject-expat");
+  const proposalIssues = await panel.locator(".edm-special-issues").innerText().catch(() => "");
+  expect(proposed[0].teacherId, "Special committee proposal issues: " + proposalIssues).toBe("special-b-vacancy-subject-expat");
   expect(proposed[1].date).toContain("2026/12/21");
   expect(proposed[1].teacherId).toBe("special-a-pinned-subject-expat");
 
