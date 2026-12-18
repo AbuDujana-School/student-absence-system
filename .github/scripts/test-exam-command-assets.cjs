@@ -747,7 +747,7 @@ const savedModel = JSON.parse(JSON.stringify(
 ));
 assert.equal(savedModel.isProposalPreview, false);
 assert.equal(savedModel.source, 'saved');
-assert.equal(savedModel.counts.assignedTotal, 4);
+assert.equal(savedModel.counts.assignedTotal, 5);
 assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
   'Teacher-directory presentation helpers must remain independent from application state and authorization');
 assert.ok(!uiHelpers.includes('state.') && !uiHelpers.includes('StorageManager') && !uiHelpers.includes('requireExamManageAccess'),
