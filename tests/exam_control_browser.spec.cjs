@@ -969,7 +969,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       classes: timetableModel.filter(row => row.stageId === "grade11").flatMap(row => row.classes),
       matrixHasFloorMonitor: matrixModel.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true,
       matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>'),
-      matrixHasYellowDuty: printDocuments.matrix.includes("tbody tr:nth-child(even) td{background:#f0f0f0!important;") && printDocuments.matrix.includes(".om-assigned-cell{background:transparent!important;"),
+      matrixHasGrayDuty: printDocuments.matrix.includes("tbody tr:nth-child(even) td{background:#f0f0f0!important;") && printDocuments.matrix.includes(".om-assigned-cell{background:#d9d9d9!important;") && printDocuments.matrix.includes(".om-correction-cell{background:#e4e4e4!important;"),
       matrixHasReadableFloorMonitor: printDocuments.matrix.includes(".om-floor-indicator{display:inline-block;font-size:6pt;line-height:1;color:#000!important;"),
       matrixHasRedFloorMonitor: printDocuments.matrix.includes(".om-monitor-cell{background:transparent!important;") && printDocuments.matrix.includes(".om-reserve-cell{font-weight:700;background:#e7e7e7!important;"),
       matrixHasVerticalCorrectionStyle: printDocuments.matrix.includes('.om-correction-label') && printDocuments.matrix.includes('om-vertical-label'),
@@ -998,7 +998,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixGrade12FirstPeriod: matrixModel.duties.get("id:official-print-12-only|2026/12/27")?.assignments.some(item => item.stageId === "grade12" && item.periodId === "1") === true,
       matrixGrade12SecondPeriod: matrixModel.duties.get("id:official-print-12-second|2026/12/29")?.assignments.some(item => item.stageId === "grade12" && item.periodId === "2") === true,
       matrixHasTeachers: matrix.includes("معلم اختبار أول"),
-      matrixHasSecondPeriod: matrix.includes('<sub class="om-duty-period-mark" aria-label="الفترة الثانية">2</sub>'),
+      matrixHasSecondPeriod: matrix.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الثانية">x<sub>2</sub></span>') && matrix.includes('<span class="om-duty-period-mark" aria-label="تكليف الفترة الأولى">x<sub>1</sub></span>'),
       matrixIncludesGrade12Committee: matrix.includes('<small class="om-duty-committee om-vertical-pair"><span class="om-vertical-label">لجنة</span><span class="om-vertical-label">12/1</span></small>'),
       matrixOmitsSubjectNames: !matrix.includes("الرياضيات المتقدمة") &&
         !matrix.includes("الرياضيات الأساسية") && !matrix.includes("المهارات الحياتية") &&
@@ -1168,7 +1168,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixOmitsSubjectNames).toBe(true);
   expect(result.matrixHasFloorMonitor).toBe(true);
   expect(result.matrixHasFloorMonitorCell).toBe(true);
-  expect(result.matrixHasYellowDuty).toBe(true);
+  expect(result.matrixHasGrayDuty).toBe(true);
   expect(result.matrixHasReadableFloorMonitor).toBe(true);
   expect(result.matrixHasRedFloorMonitor).toBe(true);
   expect(result.matrixHasSelectedReserve).toBe(true);
