@@ -55,13 +55,13 @@ const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
 const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261212-ui-helpers-3';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261216-committee-overrides-1';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
-const managementViewScriptHref = './exam-command-management-view.js?v=20261218-workspace-guards-4';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261218-workspace-guards-1';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
-const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-4';
+const cloudScriptHref = './exam-command-cloud.js?v=20261218-dual-workspace-2';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-floor-save-4';
-const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-daily-signature-2';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-workspace-distribution-2';
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261216-independent-floor-2';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-dual-workspace-1';
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-dual-workspace-1';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -738,9 +738,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v289['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v287['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v163['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v161['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1064,7 +1064,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v289['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v287['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1083,6 +1083,14 @@ assert.ok(officialPrintCenter.includes("else if (kind === 'comprehensive') html 
   'The sixth official document must be available through its own preview and print actions');
 assert.ok(officialPrintCenter.includes('function hoursModel('),
   'Actual monitoring hours must use saved committee assignments');
+const hoursModelStart = officialPrintCenter.indexOf('function hoursModel(');
+const hoursModelEnd = officialPrintCenter.indexOf('function hoursHtml(', hoursModelStart);
+const hoursModelSource = officialPrintCenter.slice(hoursModelStart, hoursModelEnd);
+assert.ok(hoursModelSource.includes('var externalFloorName = val(assignment && assignment.displayName)') &&
+  hoursModelSource.includes("teacherId.indexOf('manual-floor:') === 0") &&
+  hoursModelSource.includes('assignment.manualOnly === true') &&
+  !hoursModelSource.includes("id:'manual-floor:' + String(assignment.displayName"),
+  'External floor-monitor names must never enter the teacher workload or hours roster after backup hydration');
 assert.ok(officialPrintCenter.includes('function summaryModel('),
   'The grade and period summary must use active timetable records');
 assert.ok(officialPrintCenter.includes('ساعات المراقبة (9–11)') &&
