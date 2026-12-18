@@ -469,7 +469,15 @@
     }finally{renderBusy=false;}
   }
   function notify(message,type){if(typeof showToast==='function')showToast(message,type||'info');}
-  function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice(),holds:[...temporaryHoldIds]};}
+  function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],floorMonitorAssignments:JSON.parse(JSON.stringify(state.floorMonitorAssignments||[])),proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice(),holds:[...temporaryHoldIds]};}
+  function clearFloorDutyForDate(teacher,date) {
+    const id=String(teacher?.id||''),day=dateKey(date);
+    if(!id||!day)return 0;
+    const before=Array.isArray(state.floorMonitorAssignments)?state.floorMonitorAssignments:[];
+    const after=before.filter(item=>!(String(item.teacherId||'')===id&&dateKey(item.date)===day));
+    state.floorMonitorAssignments=after;
+    return before.length-after.length;
+  }
   function saveRows(rows,which,oldSnapshot,details) {
     if(which==='proposal'){
       syncRows(rows,which);
@@ -502,13 +510,23 @@
     const targetPerson=clonePerson(target[targetSlot]);
     const ignored=new Set([String(targetUid)]);if(source.fromUid)ignored.add(String(source.fromUid));
     const person=rosterTeacher(source.teacherId);if(!person){notify('لم نعثر على المعلم في دليل المدرسة.','error');return false;}
-    const issue=candidateIssue(person,target,rows,ignored,targetSlot);
-    if(issue&&!issue.startsWith('استثناء إداري:')){notify(issue,'error');return false;}
-    if(targetPerson?.id&&sourceRow){
-      const other=candidateIssue(rosterTeacher(targetPerson.id),sourceRow,rows,ignored,sourceSlot);
-      if(other&&!other.startsWith('استثناء إداري:')){notify('تعذر التبديل: '+other,'error');return false;}
-    }
     const before=makeSnapshot(rowsCache),beforeErrors=violationSet(rowsCache);
+    const releasedFloorDuties=clearFloorDutyForDate(person,target.date);
+    const issue=candidateIssue(person,target,rows,ignored,targetSlot);
+    if(issue&&!issue.startsWith('استثناء إداري:')){
+      state.floorMonitorAssignments=JSON.parse(JSON.stringify(before.floorMonitorAssignments||[]));
+      notify(issue,'error');return false;
+    }
+    let swappedFloorDuties=0;
+    if(targetPerson?.id&&sourceRow){
+      const swapped=rosterTeacher(targetPerson.id);
+      swappedFloorDuties=clearFloorDutyForDate(swapped,sourceRow.date);
+      const other=candidateIssue(swapped,sourceRow,rows,ignored,sourceSlot);
+      if(other&&!other.startsWith('استثناء إداري:')){
+        state.floorMonitorAssignments=JSON.parse(JSON.stringify(before.floorMonitorAssignments||[]));
+        notify('تعذر التبديل: '+other,'error');return false;
+      }
+    }
     if(targetPerson?.id&&sourceRow){sourceRow[sourceSlot]=clonePerson(targetPerson);markNationalityException(sourceRow);setLock(sourceRow.uid,sourceSlot,targetPerson,which);}
     else if(targetPerson?.id&&!sourceRow){temporaryHoldIds.add(String(targetPerson.id));}
     else if(sourceRow&&sourceSlot){sourceRow[sourceSlot]=null;markNationalityException(sourceRow);setLock(sourceRow.uid,sourceSlot,null,which);}
@@ -517,6 +535,7 @@
     const newErrors=[...violationSet(rows)].filter(value=>!beforeErrors.has(value));
     if(newErrors.length){
       state.lockedCommittees=JSON.parse(JSON.stringify(before.locks||{}));
+      state.floorMonitorAssignments=JSON.parse(JSON.stringify(before.floorMonitorAssignments||[]));
       temporaryHoldIds=new Set(before.holds||[]);
       notify('رُفض النقل لأنه ينشئ تعارضاً: '+newErrors[0],'error');
       return false;
@@ -529,8 +548,12 @@
       : targetPerson?.id
         ? 'استبدال '+teacherName(targetPerson)+' في '+targetLabel+' بالمعلم '+teacherName(person)+'؛ نُقل المستبدل إلى الحفظ المؤقت.'
         : 'نقل '+teacherName(person)+' من '+sourceLabel+' إلى '+targetLabel+'، '+dateKey(target.date)+'.';
-    const ok=saveRows(rows,which,before,actionText);
-    if(!ok){history.pop();temporaryHoldIds=new Set(before.holds||[]);}
+    const floorAudit=(releasedFloorDuties+swappedFloorDuties)>0
+      ? ' أُلغي '+(releasedFloorDuties+swappedFloorDuties)+' تكليف مراقبة دور في يوم اللجنة ضمن المسودة.'
+      : '';
+    const finalActionText=actionText+floorAudit;
+    const ok=saveRows(rows,which,before,finalActionText);
+    if(!ok){history.pop();state.floorMonitorAssignments=JSON.parse(JSON.stringify(before.floorMonitorAssignments||[]));temporaryHoldIds=new Set(before.holds||[]);}
     if(ok&&issue.startsWith('استثناء إداري:'))notify(issue+' سُجل الاستثناء على لجنة التاسع.','warning');
     return ok;
   }
@@ -563,11 +586,12 @@
     const which=currentMode();if(!history.length||!['proposal','edit'].includes(which))return;
     const previous=history.pop(),current=makeSnapshot(rowsCache);
     state.lockedCommittees=JSON.parse(JSON.stringify(previous.locks||{}));
+    state.floorMonitorAssignments=JSON.parse(JSON.stringify(previous.floorMonitorAssignments||[]));
     temporaryHoldIds=new Set(previous.holds||[]);
     if(previous.audit)state.auditLog=previous.audit.slice();
     if(which==='proposal'&&state.pendingDistributionProposal)state.pendingDistributionProposal.editorManualChanges=(previous.proposalChanges||[]).slice();
     const ok=saveRows(previous.rows,which,current,'تراجع عن آخر حركة يدوية في المحرر.');
-    if(!ok){history.push(previous);temporaryHoldIds=new Set(current.holds||[]);notify('تعذر تنفيذ التراجع؛ بقيت الحركة السابقة كما هي.','error');return false;}
+    if(!ok){history.push(previous);state.floorMonitorAssignments=JSON.parse(JSON.stringify(current.floorMonitorAssignments||[]));temporaryHoldIds=new Set(current.holds||[]);notify('تعذر تنفيذ التراجع؛ بقيت الحركة السابقة كما هي.','error');return false;}
     notify('تم التراجع عن آخر حركة.','success');
     return true;
   }
