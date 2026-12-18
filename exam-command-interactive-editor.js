@@ -3,6 +3,7 @@
   const ROOT_ID = 'edm-interactive-editor';
   let root = null, rowsCache = [], selected = null, storageDay = '', storageFilter = 'all';
   let searchQuery = '', history = [], mode = 'hidden', renderBusy = false, dragPayload = null, hasUnsavedChanges = false;
+  let temporaryHoldIds = new Set();
 
   const byId = id => document.getElementById(id);
   const esc = value => typeof SecurityUtils !== 'undefined' && SecurityUtils.escapeHtml
@@ -304,34 +305,48 @@
   }
   function renderStorage(rows,stats,which) {
     const dates=[...new Set(rows.map(row=>dateKey(row.date)).filter(Boolean))].sort();
-    if(!dates.length)return '<aside class="edm-ie-storage"><strong>التخزين</strong><p>لا توجد أيام اختبار.</p></aside>';
+    if(!dates.length)return '<aside class="edm-ie-storage"><strong>المعلمون بلا تكليف والحفظ المؤقت</strong><p>لا توجد أيام اختبار.</p></aside>';
     if(!storageDay||!dates.includes(storageDay))storageDay=dates[0];
     const query=searchQuery.trim().toLocaleLowerCase('ar');
-    let people=roster().filter(teacher=>!assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length)
-      .map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
-    if(storageFilter==='available')people=people.filter(item=>['available','available-paid','available-special'].includes(item.status.type));
-    if(storageFilter==='busy')people=people.filter(item=>item.status.type==='busy');
-    if(query)people=people.filter(item=>(teacherName(item.teacher)+' '+String(item.teacher.subject||'')).toLocaleLowerCase('ar').includes(query));
-    people.sort((a,b)=>Number(a.status.type==='busy')-Number(b.status.type==='busy')||teacherName(a.teacher).localeCompare(teacherName(b.teacher),'ar'));
+    const availableForDay=roster().filter(teacher=>
+      !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length
+    ).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
+    const matches=item=>{
+      if(storageFilter==='available'&&!['available','available-paid','available-special'].includes(item.status.type))return false;
+      if(storageFilter==='busy'&&item.status.type!=='busy')return false;
+      if(query&&!(''+teacherName(item.teacher)+' '+String(item.teacher.subject||'')).toLocaleLowerCase('ar').includes(query))return false;
+      return true;
+    };
+    const held=availableForDay.filter(item=>temporaryHoldIds.has(String(item.teacher.id))).filter(matches);
+    const unassigned=availableForDay.filter(item=>
+      !temporaryHoldIds.has(String(item.teacher.id))&&
+      !rows.some(row=>['inv1','inv2'].some(slot=>String(row[slot]?.id||'')===String(item.teacher.id)))
+    ).filter(matches);
+    const renderPerson=(item,isHeld)=>{
+      const teacher=item.teacher,stat=stats.get(String(teacher.id)),available=item.status.type!=='busy';
+      const canUse=available&&(which==='proposal'||which==='edit');
+      return '<article class="edm-ie-storage-person '+(available?'available':'busy')+'"'+
+        (canUse?' draggable="true" data-editor-drag="storage" data-editor-teacher="'+esc(teacher.id)+'"':'')+'>'+
+        '<div><strong>'+esc(teacherName(teacher))+'</strong><small>'+esc(teacher.subject||'التخصص غير محدد')+' · '+
+        esc(teacherNat(teacher)||'الجنسية غير مؤكدة')+'</small><b>'+esc(item.status.label)+'</b></div>'+
+        teacherMeta(teacher,stat,rows)+'<div class="edm-ie-pool-actions">'+
+        '<button type="button" data-editor-pick-storage="'+esc(teacher.id)+'"'+(canUse?'':' disabled')+'>تحديد للنقل</button>'+
+        (isHeld?'<button type="button" class="store" data-editor-unhold="'+esc(teacher.id)+'">إعادة إلى بلا تكليف</button>':'')+
+        '</div></article>';
+    };
     const options=dates.map(date=>'<option value="'+esc(date)+'"'+(date===storageDay?' selected':'')+'>'+dayNo(date)+' — '+esc(date)+'</option>').join('');
-    return '<aside class="edm-ie-storage"><div class="edm-ie-storage-head"><strong>التخزين — غير مسندين في هذا اليوم</strong>'+
-      '<label>تاريخ التخزين <select data-editor-day>'+options+'</select></label><div class="filters">'+
+    return '<aside class="edm-ie-storage"><div class="edm-ie-storage-head"><strong>المعلمون خارج مقاعد اللجان</strong>'+
+      '<label>تاريخ فحص الإتاحة <select data-editor-day>'+options+'</select></label><div class="filters">'+
       '<button type="button" data-editor-filter="all" class="'+(storageFilter==='all'?'active':'')+'">الكل</button>'+
       '<button type="button" data-editor-filter="available" class="'+(storageFilter==='available'?'active':'')+'">متاح</button>'+
       '<button type="button" data-editor-filter="busy" class="'+(storageFilter==='busy'?'active':'')+'">عليه التزام</button></div>'+
-      '<small>المتاح '+people.filter(item=>item.status.type!=='busy').length+' · المعروض '+people.length+'</small></div>'+
-      '<div class="edm-ie-storage-list" data-editor-storage-drop>'+
-      (people.map(item=>{
-        const teacher=item.teacher,stat=stats.get(String(teacher.id)),available=item.status.type!=='busy';
-        const canUse=available&&(which==='proposal'||which==='edit');
-        return '<article class="edm-ie-storage-person '+(available?'available':'busy')+'"'+
-          (canUse?' draggable="true" data-editor-drag="storage" data-editor-teacher="'+esc(teacher.id)+'"':'')+'>'+
-          '<div><strong>'+esc(teacherName(teacher))+'</strong><small>'+esc(teacher.subject||'التخصص غير محدد')+' · '+
-          esc(teacherNat(teacher)||'الجنسية غير مؤكدة')+'</small><b>'+esc(item.status.label)+'</b></div>'+
-          teacherMeta(teacher,stat,rows)+'<button type="button" data-editor-pick-storage="'+esc(teacher.id)+'"'+
-          (canUse?'':' disabled')+'>تحديد للنقل</button></article>';
-      }).join('')||'<div class="edm-ie-empty">لا يوجد معلمون وفق التصفية.</div>')+'</div>'+
-      '<footer><span>ت = تصحيح</span><span>ط = مراقبة الدور</span><span>خ = اللجنة الخاصة (حسب الفترة)</span><span>م = تكليف مدفوع للثاني عشر</span></footer></aside>';
+      '<small>بلا تكليف: '+unassigned.length+' · الحفظ المؤقت: '+held.length+'</small></div>'+
+      '<div class="edm-ie-pools" data-editor-storage-drop>'+
+      '<section class="edm-ie-pool"><h3>صندوق المعلمين بلا تكليف</h3><p>المعلمون الذين لا يشغلون أي مقعد في التوزيع الجاري. تُفحص إتاحتهم حسب اليوم عند النقل.</p>'+
+      (unassigned.map(item=>renderPerson(item,false)).join('')||'<div class="edm-ie-empty">لا يوجد معلمون بلا تكليف.</div>')+'</section>'+
+      '<section class="edm-ie-pool"><h3>صندوق الحفظ المؤقت</h3><p>معلمون أُخرجوا من مقاعدهم يدوياً؛ تبقى التزاماتهم السابقة محفوظة ويمكن إعادتهم إلى الصندوق الأول.</p>'+
+      (held.map(item=>renderPerson(item,true)).join('')||'<div class="edm-ie-empty">لا يوجد معلمون في الحفظ المؤقت.</div>')+'</section></div>'+
+      '<footer><span>ت = تصحيح</span><span>ط = مراقبة الدور</span><span>خ = اللجنة الخاصة</span><span>م = تكليف مدفوع للثاني عشر</span></footer></aside>';
   }
   function renderKpis(rows) {
     const s=summary(rows),m=s.metrics;
@@ -452,7 +467,7 @@
     }finally{renderBusy=false;}
   }
   function notify(message,type){if(typeof showToast==='function')showToast(message,type||'info');}
-  function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice()};}
+  function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice(),holds:[...temporaryHoldIds]};}
   function saveRows(rows,which,oldSnapshot,details) {
     if(which==='proposal'){
       syncRows(rows,which);
@@ -494,6 +509,7 @@
     }
     const before=makeSnapshot(rowsCache),beforeErrors=violationSet(rowsCache);
     if(targetPerson?.id&&sourceRow){sourceRow[sourceSlot]=clonePerson(targetPerson);markNationalityException(sourceRow);setLock(sourceRow.uid,sourceSlot,targetPerson,which);}
+    else if(!sourceRow)temporaryHoldIds.delete(String(person.id));
     else if(sourceRow&&sourceSlot){sourceRow[sourceSlot]=null;markNationalityException(sourceRow);setLock(sourceRow.uid,sourceSlot,null,which);}
     target[targetSlot]=clonePerson(person);markNationalityException(target);setLock(target.uid,targetSlot,person,which);
     const newErrors=[...violationSet(rows)].filter(value=>!beforeErrors.has(value));
@@ -509,7 +525,7 @@
       ? 'تبديل '+teacherName(person)+' من '+sourceLabel+' مع '+teacherName(targetPerson)+' من '+targetLabel+'.'
       : 'نقل '+teacherName(person)+' من '+sourceLabel+' إلى '+targetLabel+'، '+dateKey(target.date)+'.';
     const ok=saveRows(rows,which,before,actionText);
-    if(!ok)history.pop();
+    if(!ok){history.pop();temporaryHoldIds=new Set(before.holds||[]);}
     if(ok&&issue.startsWith('استثناء إداري:'))notify(issue+' سُجل الاستثناء على لجنة التاسع.','warning');
     return ok;
   }
@@ -520,20 +536,33 @@
     const before=makeSnapshot(rowsCache),removed=clonePerson(row[slot]),previousStorageDay=storageDay;
     storageDay=dateKey(row.date);
     row[slot]=null;markNationalityException(row);setLock(row.uid,slot,null,which);
+    temporaryHoldIds.add(String(removed.id));
     history.push(before);if(history.length>40)history.shift();
     const ok=saveRows(rows,which,before,'نقل '+teacherName(removed)+' من '+(row.committeeLabel||row.uid)+' إلى التخزين بتاريخ '+dateKey(row.date)+'.');
-    if(!ok){history.pop();storageDay=previousStorageDay;}
+    if(!ok){history.pop();storageDay=previousStorageDay;temporaryHoldIds=new Set(before.holds||[]);}
     if(ok)notify('نُقل '+teacherName(removed)+' إلى تخزين يوم '+dayNo(row.date)+'، وأُفرغ المقعد وأُعيد احتساب نصابه.','success');
     return ok;
+  }
+  function returnToUnassigned(id) {
+    const which=currentMode();if(!['proposal','edit'].includes(which))return false;
+    const key=String(id||'');if(!temporaryHoldIds.has(key))return false;
+    const before=makeSnapshot(rowsCache);
+    temporaryHoldIds.delete(key);
+    history.push(before);if(history.length>40)history.shift();
+    const ok=saveRows(cloneRows(rowsCache),which,before,'إعادة '+teacherName(rosterTeacher(key))+' من الحفظ المؤقت إلى بلا تكليف.');
+    if(!ok){history.pop();temporaryHoldIds=new Set(before.holds||[]);return false;}
+    notify('أُعيد المعلم إلى صندوق بلا تكليف. لم يُسند إلى أي لجنة.','success');
+    return true;
   }
   function undo() {
     const which=currentMode();if(!history.length||!['proposal','edit'].includes(which))return;
     const previous=history.pop(),current=makeSnapshot(rowsCache);
     state.lockedCommittees=JSON.parse(JSON.stringify(previous.locks||{}));
+    temporaryHoldIds=new Set(previous.holds||[]);
     if(previous.audit)state.auditLog=previous.audit.slice();
     if(which==='proposal'&&state.pendingDistributionProposal)state.pendingDistributionProposal.editorManualChanges=(previous.proposalChanges||[]).slice();
     const ok=saveRows(previous.rows,which,current,'تراجع عن آخر حركة يدوية في المحرر.');
-    if(!ok){history.push(previous);notify('تعذر حفظ التراجع؛ بقيت الحركة السابقة كما هي.','error');return false;}
+    if(!ok){history.push(previous);temporaryHoldIds=new Set(current.holds||[]);notify('تعذر تنفيذ التراجع؛ بقيت الحركة السابقة كما هي.','error');return false;}
     notify('تم التراجع عن آخر حركة.','success');
     return true;
   }
@@ -597,6 +626,7 @@
       if(button.matches('[data-editor-pick-storage]')){chooseStorage(button.dataset.editorPickStorage);return;}
       if(button.matches('[data-editor-undo]')){undo();return;}
       if(button.matches('[data-editor-save-draft]')){saveDraft();return;}
+      if(button.matches('[data-editor-unhold]')){returnToUnassigned(button.dataset.editorUnhold);return;}
       if(button.matches('[data-editor-cancel-proposal]')){const discard=byId('edm-proposal-discard');if(discard&&!discard.disabled)discard.click();else notify('لا يمكن إلغاء المعاينة أثناء الحفظ.','warning');return;}
       if(button.matches('[data-editor-approve]')){approve();return;}
       if(button.matches('[data-editor-start-edit]')){startEdit();return;}
@@ -694,6 +724,6 @@
         setTimeout(()=>{history=[];selected=null;render();},600);
     },true);
   }
-  window.ExamInteractiveAssignmentEditor={render,getMode:currentMode,getRows:()=>cloneRows(rowsCache),get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.1.0'};
+  window.ExamInteractiveAssignmentEditor={render,getMode:currentMode,getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({temporaryHoldIds:[...temporaryHoldIds]}),restoreState:value=>{temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.2.0'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
