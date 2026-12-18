@@ -13264,3 +13264,58 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   expect(finalCloudSave.payload.officialSnapshot).toEqual(officialBefore.cloudSnapshot);
   expect(finalCloudSave.payload.workspace).toBe(null);
 });
+
+
+test("interactive editor allows audited expatriate Grade 9 exception and persists it in the official snapshot", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 4;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.lockedCommittees = {};
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+
+  // Vacate the one-seat Grade 9 committee, then assign an expatriate from storage.
+  await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
+  await editor.locator('[data-editor-pick-storage="duty-swap-teacher-2"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
+
+  const draftState = await page.evaluate(() => {
+    const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    return {
+      firstMonitor: row?.inv1?.id || "",
+      override: row?.dashboardManualOverride || null,
+      auditEntries: state.auditLog.filter(item => String(item.action || item.title || "").includes("تفاعلي")).length
+    };
+  });
+  expect(draftState.firstMonitor).toBe("duty-swap-teacher-2");
+  expect(draftState.override).toEqual({ requiredMonitorCount: 1, nationalityOverride: true });
+
+  await editor.locator("[data-editor-approve]").click();
+  await expect.poll(() => {
+    const saved = calls.latestCloudPayload()?.officialSnapshot?.assignments || [];
+    const row = saved.find(item => item.uid === "duty-day-one_c1");
+    return row?.inv1Id || "";
+  }, { timeout: 30000 }).toBe("duty-swap-teacher-2");
+
+  const official = calls.latestCloudPayload().officialSnapshot;
+  const savedRow = official.assignments.find(item => item.uid === "duty-day-one_c1");
+  expect(savedRow.dashboardManualOverride).toEqual({
+    requiredMonitorCount: 1,
+    nationalityOverride: true
+  });
+  expect(official.distributionVersion).toBe(5);
+});
