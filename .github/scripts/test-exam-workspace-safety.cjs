@@ -92,6 +92,7 @@ async function verifyDiscardCloudFailureRestores(mode) {
       }
     },
     cloneExamSnapshot: clone,
+    captureExamOfficialStateIdentity: () => {},
     writeExamLocalCache(payload) { writes.push(clone(payload)); return true; },
     flushExamCloudSave: async () => {
       flushCount += 1;
@@ -165,6 +166,7 @@ async function verifyDiscardFailureRestores(mode) {
         workspace: clone(context.examDistributionWorkspace.workspace) }; }
     },
     cloneExamSnapshot: clone,
+    captureExamOfficialStateIdentity: () => {},
     writeExamLocalCache: () => false,
     flushExamCloudSave: async () => ({ ok: true, revision: 13 }),
     queueExamCloudSave: payload => cloudQueue.push(clone(payload)),
