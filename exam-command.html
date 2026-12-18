@@ -3419,8 +3419,11 @@
       state.lastDistributedAt = SecurityUtils.nowStamp();
       state.pendingDistributionProposal = null;
       recomputeDerivedState();
+      const editorManualChanges = Array.isArray(proposal.editorManualChanges)
+        ? proposal.editorManualChanges.slice(-30) : [];
       logAudit('اعتماد توزيع المراقبة الآلي', 'اعتمد مدير النظام العام ' +
-        state.assignments.length + ' لجنة بعد فحص التخصصات والتفريغ والعدالة.');
+        state.assignments.length + ' لجنة بعد فحص التخصصات والتفريغ والعدالة.' +
+        (editorManualChanges.length ? ' التعديلات اليدوية بالمحرر: ' + editorManualChanges.join('؛ ') : ''));
       let localSaved = false;
       let localSaveError = null;
       try {
