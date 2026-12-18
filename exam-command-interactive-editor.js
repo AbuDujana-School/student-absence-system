@@ -844,15 +844,17 @@
       });
       observer.observe(manager,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});
     }
+    // begin()/resume() are wrapped above and clear stale editor state only
+    // after the workspace transition succeeds. Do not schedule a second delayed
+    // reset here: it can erase a fresh teacher selection made immediately after
+    // opening or resuming the editor, before the administrator clicks a seat.
     document.addEventListener('click',event=>{
-      if(event.target.closest('#btn-dirty-rerun') ||
-          event.target.closest('#exam-workspace-new') ||
-          event.target.closest('#exam-workspace-edit') ||
-          event.target.closest('#exam-workspace-resume')) {
-        setTimeout(()=>{history=[];selected=null;render();},250);
-      }
       if(event.target.closest('#exam-workspace-approve-edit')||event.target.closest('#edm-proposal-approve'))
-        setTimeout(()=>{history=[];selected=null;render();},600);
+        setTimeout(()=>{
+          if(!window.ExamDistributionWorkspace?.activeMode){
+            history=[];selected=null;render();
+          }
+        },600);
     },true);
   }
   window.ExamInteractiveAssignmentEditor={render,getMode:currentMode,getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({temporaryHoldIds:[...temporaryHoldIds]}),restoreState:value=>{temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);render();},resetState:()=>{temporaryHoldIds.clear();hasUnsavedChanges=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.2.0'};
