@@ -312,7 +312,8 @@
       !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length
     ).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
     const matches=item=>{
-      if(storageFilter==='available'&&!['available','available-paid','available-special'].includes(item.status.type))return false;
+      const floorReleasable=currentMode()==='edit'&&item.status.type==='busy'&&item.status.label==='مراقب دور';
+      if(storageFilter==='available'&&!['available','available-paid','available-special'].includes(item.status.type)&&!floorReleasable)return false;
       if(storageFilter==='busy'&&item.status.type!=='busy')return false;
       if(query&&!(''+teacherName(item.teacher)+' '+String(item.teacher.subject||'')).toLocaleLowerCase('ar').includes(query))return false;
       return true;
