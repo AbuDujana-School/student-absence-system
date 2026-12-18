@@ -52,7 +52,10 @@ const AllocationEngine = {
     const committees = baseCommittees.map(c => ({ ...c, inv1: null, inv2: null }));
     const teacherMap = {};
     allTeachers.forEach(t => {
-      teacherMap[t.id] = { ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1, afternoonCount: 0, slots: [] };
+      teacherMap[t.id] = {
+        ...t, hours: 0, daysSet: new Set(), maxDayIdx: -1,
+        afternoonCount: 0, slots: [], specialSlots: []
+      };
     });
 
     const isAfternoon = c => c.startMin >= 600;
@@ -112,13 +115,18 @@ const AllocationEngine = {
       releaseAttendanceDatesByTeacher.set(String(teacher.id), dates);
     });
     const sharedAttendanceDayKeys = (teacherId, slots) => {
+      const id = String(teacherId);
       const days = new Set((slots || []).map(slot => String(slot.date || '')).filter(Boolean));
-      (releaseAttendanceDatesByTeacher.get(String(teacherId)) || new Set()).forEach(date => days.add(date));
+      (teacherMap[id]?.specialSlots || []).forEach(slot => days.add(String(slot.date || '')));
+      (releaseAttendanceDatesByTeacher.get(id) || new Set()).forEach(date => days.add(date));
       return days;
     };
-    const sharedMonitoringPeriodKeys = (teacherId, slots, ignoredDates = new Set()) =>
-      new Set((slots || []).filter(slot => !ignoredDates.has(String(slot.date || '')))
+    const sharedMonitoringPeriodKeys = (teacherId, slots, ignoredDates = new Set()) => {
+      const id = String(teacherId);
+      const combined = [...(slots || []), ...(teacherMap[id]?.specialSlots || [])];
+      return new Set(combined.filter(slot => !ignoredDates.has(String(slot.date || '')))
         .map(committeeDayPeriodKey));
+    };
     const setAlignmentCost = (left, right, weight) => {
       let cost = 0;
       for (const key of left) cost += right.has(key) ? -weight : weight;
@@ -191,7 +199,45 @@ const AllocationEngine = {
       return cost;
     };
     const activeDateIndex = new Map(activeDates.map((date, index) => [date, index]));
-    const totalWorkHours = baseCommittees.reduce((sum, c) => sum + (Number(c.hours) || 0) * getRequiredMonitorCount(c), 0);
+    const coreStageIds = new Set(['grade9', 'grade10', 'grade11']);
+    const specialCoreRecords = (typeof window !== 'undefined'
+      ? (window.ExamSpecialCommittee?.getPrintRecords?.() || []) : [])
+      .filter(record => Array.isArray(record.stageIds) &&
+        record.stageIds.some(stageId => coreStageIds.has(String(stageId))))
+      .map(record => {
+        const selectedStage = record.stageIds.map(String).find(stageId => coreStageIds.has(stageId));
+        return {
+          ...record,
+          stageId: selectedStage,
+          grade: String((state.examStages || []).find(stage => stage.id === selectedStage)?.label || selectedStage),
+          committeeNum: 'خاصة',
+          committeeLabel: 'اللجنة الخاصة',
+          requiredMonitorCount: Number(record.requiredMonitorCount) === 2 ? 2 : 1,
+          specialCommittee: true
+        };
+      });
+    const specialSlotsByTeacher = new Map();
+    specialCoreRecords.forEach(record => {
+      [record.inv1, record.inv2].filter(Boolean).forEach(person => {
+        const id = String(person.id || '');
+        const tm = teacherMap[id];
+        if (!tm) return;
+        const date = String(record.date || '');
+        const hours = Number(record.hours) || 0;
+        tm.hours += hours;
+        tm.daysSet.add(date);
+        tm.maxDayIdx = Math.max(tm.maxDayIdx, activeDateIndex.get(date) ?? -1);
+        if (Number(record.startMin) >= 600) tm.afternoonCount++;
+        tm.specialSlots.push(record);
+        const slots = specialSlotsByTeacher.get(id) || [];
+        slots.push(record);
+        specialSlotsByTeacher.set(id, slots);
+      });
+    });
+    const specialMonitorHours = specialCoreRecords.reduce((sum, record) =>
+      sum + (Number(record.hours) || 0) * getRequiredMonitorCount(record), 0);
+    const totalWorkHours = baseCommittees.reduce((sum, c) =>
+      sum + (Number(c.hours) || 0) * getRequiredMonitorCount(c), 0) + specialMonitorHours;
     const averageWorkHours = allTeachers.length ? totalWorkHours / allTeachers.length : 0;
     const hasSameDay = (tm, c) => tm.daysSet.has(c.date);
     const hasOverlap = (tm, c) => tm.slots.some(s => s.date === c.date && Math.max(s.startMin, c.startMin) < Math.min(s.endMin, c.endMin));
@@ -1087,7 +1133,8 @@ const AllocationEngine = {
     }
     const validation = ConstraintValidator.validateSchedule(committees, releaseMap);
     if (!validation.ok) return { ok: false, error: validation.violations.slice(0, 4).join('؛ ') || 'فشل التحقق المستقل من التوزيع' };
-    const metrics = computeFairnessMetrics(Object.values(teacherMap), committees, validation);
+    const fairnessCommittees = [...committees, ...specialCoreRecords];
+    const metrics = computeFairnessMetrics(Object.values(teacherMap), fairnessCommittees, validation);
     const compositeScore = metrics.safetyPct * 10 + metrics.hoursPct * 3 + metrics.daysPct * 2 + metrics.afternoonPct;
     const optimizationDiagnostics = {
       pass: 'Pass 5 / 2-Opt Local Search',
@@ -1106,6 +1153,13 @@ const AllocationEngine = {
       sharedGroupPreference: 'تطابق إلزامي لأيام وفترات المجموعة ذات أغلبية تخصصية واضحة؛ وتبقى التخصصات الأقل عدداً استثناءً مرناً.',
       acceptanceRule: 'كل تبادل يجب ألا يزيد فجوة الساعات أو فترات الظهيرة أو عدد أيام التكليف أو امتداد آخر يوم، وأن يحافظ على قيود الصلاحية والتثبيت والتجميد، وويقبل فرق يوم مراقبة واحداً عند تعذر المساواة؛ ونقص العدد المستهدف يبقى تنبيهاً.'
     };
-    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, teacherStats: Object.values(teacherMap) };
+    const teacherStats = Object.values(teacherMap).map(person => ({
+      ...person,
+      slots: [...person.slots, ...(specialSlotsByTeacher.get(String(person.id)) || [])],
+      specialCommitteeHours: (specialSlotsByTeacher.get(String(person.id)) || [])
+        .reduce((sum, record) => sum + (Number(record.hours) || 0), 0),
+      specialCommitteeDuties: (specialSlotsByTeacher.get(String(person.id)) || []).length
+    }));
+    return { ok: true, committees, validation, metrics, compositeScore, optimizationDiagnostics, teacherStats };
   }
 };
