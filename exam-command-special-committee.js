@@ -176,6 +176,11 @@
         inv2Id: current.monitorCount === 2 ? String(item.inv2Id || '') : '',
         inv1: teacherById(item.inv1Id) || null,
         inv2: current.monitorCount === 2 ? teacherById(item.inv2Id) || null : null,
+        inv1ExternalName: String(item.inv1ExternalName || '').trim(),
+        inv2ExternalName: current.monitorCount === 2 ? String(item.inv2ExternalName || '').trim() : '',
+        inv1Name: teacherById(item.inv1Id)?.name || String(item.inv1ExternalName || '').trim(),
+        inv2Name: current.monitorCount === 2
+          ? (teacherById(item.inv2Id)?.name || String(item.inv2ExternalName || '').trim()) : '',
         inv1Manual: item.inv1Manual === true,
         inv2Manual: current.monitorCount === 2 && item.inv2Manual === true
       };
@@ -387,14 +392,20 @@
     return saveState(next, 'تم حفظ إعدادات اللجنة الخاصة والصفوف المرتبطة بجدولها.');
   }
 
-  async function saveManualSlot(uid, slot, teacherId) {
+  async function saveManualSlot(uid, slot, teacherId, externalName) {
     if (!canManage()) return notify('تعديل تكليفات اللجنة الخاصة متاح لمدير النظام العام فقط.', 'warning');
     const current = config();
     const event = activeRecords().find(item => item.uid === uid);
     if (!event || !['inv1', 'inv2'].includes(slot)) return;
     if (slot === 'inv2' && current.monitorCount !== 2) return;
-    const teacher = teacherId ? teacherById(teacherId) : null;
-    if (teacherId) {
+    const isExternal = teacherId === '__other__';
+    const cleanExternalName = isExternal ? String(externalName || '').trim().slice(0, 160) : '';
+    if (isExternal && !cleanExternalName) {
+      notify('اكتب اسم المراقب في حقل «آخر» أولاً.', 'warning');
+      return;
+    }
+    const teacher = teacherId && !isExternal ? teacherById(teacherId) : null;
+    if (teacherId && !isExternal) {
       const issue = validationIssue(teacher, event, slot, activeRecords());
       if (issue) {
         notify(issue, 'warning');
@@ -423,9 +434,13 @@
     item.stageIds = event.stageIds.slice();
     item[slot + 'Id'] = teacher ? String(teacher.id) : '';
     item[slot + 'Manual'] = !!teacher;
+    if (cleanExternalName) item[slot + 'ExternalName'] = cleanExternalName;
+    else delete item[slot + 'ExternalName'];
     if (index >= 0) next.assignments[index] = item;
     else next.assignments.push(item);
-    saveState(next, teacher ? 'تم حفظ التكليف اليدوي للجنة الخاصة.' : 'تم إخلاء مقعد المراقبة في اللجنة الخاصة.');
+    saveState(next, teacher ? 'تم حفظ التكليف اليدوي للجنة الخاصة.' :
+      cleanExternalName ? 'تم حفظ اسم المراقب الخارجي للجنة الخاصة فقط.' :
+        'تم إخلاء مقعد المراقبة في اللجنة الخاصة.');
   }
 
   function buildProposal() {
@@ -475,6 +490,9 @@
         const idKey = slot + 'Id';
         const manualKey = slot + 'Manual';
         const existing = teacherById(saved[idKey]);
+        // A name-only external monitor is a fixed print-only appointment. It
+        // never becomes a directory teacher or an automatic-allocation candidate.
+        if (String(saved[slot + 'ExternalName'] || '').trim()) continue;
         if (existing && saved[manualKey] === true) {
           const issue = validationIssue(existing, event, slot, plannedRecords());
           if (issue) {
@@ -549,6 +567,8 @@
       ...record,
       inv1: record.inv1 ? { ...record.inv1 } : null,
       inv2: record.inv2 ? { ...record.inv2 } : null,
+      inv1Name: String(record.inv1Name || record.inv1?.name || '').trim(),
+      inv2Name: String(record.inv2Name || record.inv2?.name || '').trim(),
       committeeLabel: 'اللجنة الخاصة',
       committeeNum: 'خاصة',
       grade: 'لجنة خاصة',
@@ -609,14 +629,22 @@
     const rows = events.map(event => {
       const slot = (name, label) => {
         const activeId = event[name + 'Id'];
+        const externalName = String(event[name + 'ExternalName'] || '').trim();
+        const selectedOther = !!externalName;
         const options = '<option value="">— اختر من دليل المعلمين —</option>' +
           directory().map(teacher => '<option value="' + esc(teacher.id) + '"' +
             (String(teacher.id) === activeId ? ' selected' : '') + '>' +
-            esc(teacher.name) + '</option>').join('');
+            esc(teacher.name) + '</option>').join('') +
+          '<option value="__other__"' + (selectedOther ? ' selected' : '') + '>آخر</option>';
         const invalid = activeId && !event[name] ? '<small class="edm-special-warning">المعلم المحفوظ لم يعد موجوداً في دليل المدرسة.</small>' : '';
+        const externalInput = selectedOther
+          ? '<input type="text" maxlength="160" data-special-external="' + name +
+            '" data-special-uid="' + esc(event.uid) + '" value="' + esc(externalName) +
+            '" placeholder="اكتب اسم المراقب" ' + (editable ? '' : 'disabled') + '>'
+          : '';
         return '<label class="edm-special-slot"><span>' + label + '</span><select data-special-slot="' + name +
           '" data-special-uid="' + esc(event.uid) + '"' + (editable ? '' : ' disabled') + '>' +
-          options + '</select>' + invalid + '</label>';
+          options + '</select>' + externalInput + invalid + '</label>';
       };
       const intervalLabel = (event.segments || []).map(segment =>
         segment.start + ' – ' + segment.end
@@ -669,9 +697,32 @@
     });
     panel.addEventListener('change', event => {
       const select = event.target.closest('select[data-special-slot]');
-      if (!select) return;
-      saveManualSlot(String(select.dataset.specialUid || ''),
-        String(select.dataset.specialSlot || ''), String(select.value || ''));
+      if (select) {
+        const uid = String(select.dataset.specialUid || '');
+        const slot = String(select.dataset.specialSlot || '');
+        if (select.value === '__other__') {
+          const label = select.closest('.edm-special-slot');
+          let input = label && label.querySelector('[data-special-external="' + slot + '"]');
+          if (!input && label) {
+            input = document.createElement('input');
+            input.type = 'text';
+            input.maxLength = 160;
+            input.placeholder = 'اكتب اسم المراقب';
+            input.setAttribute('data-special-external', slot);
+            input.setAttribute('data-special-uid', uid);
+            select.insertAdjacentElement('afterend', input);
+          }
+          if (input) input.focus();
+          return;
+        }
+        saveManualSlot(uid, slot, String(select.value || ''), '');
+        return;
+      }
+      const input = event.target.closest('input[data-special-external]');
+      if (input) {
+        saveManualSlot(String(input.dataset.specialUid || ''),
+          String(input.dataset.specialExternal || ''), '__other__', String(input.value || ''));
+      }
     });
   }
 

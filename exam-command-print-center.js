@@ -590,7 +590,7 @@
             if (stage === 'grade11') duty.grade11.add(mark);
             if (stage === 'grade12') duty.grade12.add(mark);
             duty.assignments.push({
-              uid:record.uid,committeeNumber:'خاصة',stageId:stage,
+              uid:record.uid,committeeNumber:'خ',stageId:stage,
               periodId:'special-'+String(number || 0),periodMark:mark,specialCommittee:true
             });
           });
@@ -840,9 +840,9 @@
     });
     var specialRows = specialCommitteeRecordsForScope(date,scope,periodId).map(function (record) {
       return Object.assign({},record,{
-        inv1Name:record.inv1 && record.inv1.name ? String(record.inv1.name) : '',
+        inv1Name:String(record.inv1Name || (record.inv1 && record.inv1.name) || ''),
         inv2Name:record.requiredMonitorCount === 1 ? 'غير مطلوب' :
-          (record.inv2 && record.inv2.name ? String(record.inv2.name) : '')
+          String(record.inv2Name || (record.inv2 && record.inv2.name) || '')
       });
     });
     var floorMonitors = [], floorGroups = new Map();
@@ -1350,8 +1350,9 @@
           else duty.coreMinutes += duration;
         }
         duty.entries.push({
-          uid:record.uid,committeeNum:'الخاصة',stageId:isPaidGrade12 ? 'grade12' : 'special',
-          stageIds:stageIds.slice(),classCode:'',duration:duration,
+          uid:record.uid,committeeNum:'خ',stageId:isPaidGrade12 ? 'grade12' :
+            (stageIds.find(function (stageId) { return ['grade9','grade10','grade11'].includes(stageId); }) || 'grade9'),
+          stageIds:stageIds.slice(),classCode:'لجنة خ',duration:duration,
           periodNumber:periodNumber(record),specialCommittee:true
         });
       });
@@ -1450,7 +1451,7 @@
             if (!duty) return '<td>-</td>';
             if (!duty.entries.length) return '<td>' + (duty.floorMonitor ? '<strong class="oh-floor-monitor">مراقب الدور</strong>' : '') + '</td>';
             var labels = duty.entries.map(function (entry) {
-              var label = entry.specialCommittee ? 'اللجنة الخاصة' :
+              var label = entry.specialCommittee ? 'لجنة خ' :
                 (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
                   (entry.classCode ? ' (' + esc(entry.classCode) + ')' : '');
               var entryDuration = entry.duration === null
