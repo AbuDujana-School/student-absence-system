@@ -8,7 +8,7 @@
   const byId = id => document.getElementById(id);
   const root = () => byId(rootId);
   const canManage = () => examCloudAccess?.canManage === true &&
-    !EXAM_COMMITTEES_VIEWER_MODE &&
+    !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict &&
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
   const hasEditableExamWorkspace = () =>
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
