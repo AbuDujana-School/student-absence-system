@@ -154,12 +154,16 @@
     const committees = days.reduce((n, item) => n + item.list.length, 0);
     const required = days.reduce((n, item) => n + item.requiredSeats, 0);
     const filled = days.reduce((n, item) => n + item.assignedSeats, 0);
+    const teacherCount = (state.teachers?.omani?.length || 0) + (state.teachers?.expat?.length || 0);
+    const completionPct = required ? Math.round((filled / required) * 100) : 0;
     stats.innerHTML =
       '<div class="edm-kpi"><strong>' + days.length + '</strong><span>أيام الاختبارات</span></div>' +
       '<div class="edm-kpi"><strong>' + complete + '</strong><span>أيام مكتملة</span></div>' +
       '<div class="edm-kpi"><strong>' + (days.length - complete) + '</strong><span>أيام غير مكتملة</span></div>' +
       '<div class="edm-kpi"><strong>' + committees + '</strong><span>إجمالي اللجان</span></div>' +
-      '<div class="edm-kpi"><strong>' + filled + '/' + required + '</strong><span>مقاعد المراقبة</span></div>';
+      '<div class="edm-kpi"><strong>' + filled + '/' + required + '</strong><span>مقاعد المراقبة</span></div>' +
+      '<div class="edm-kpi"><strong>' + completionPct + '%</strong><span>نسبة اكتمال المقاعد</span></div>' +
+      '<div class="edm-kpi"><strong>' + teacherCount + '</strong><span>المعلمون في الدليل</span></div>';
     const vacancies = source.filter(item => {
       const requiredCount = getRequiredMonitorCount(item);
       return !item.inv1 || (requiredCount === 2 && !item.inv2);
@@ -1516,6 +1520,7 @@
     const run = byId('edm-auto-run');
     if (!proposal) {
       panel.classList.add('hidden');
+      if (run) run.classList.remove('hidden');
       if (approve) approve.disabled = true;
       if (discard) discard.disabled = true;
       if (run) run.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true ||
@@ -1605,7 +1610,7 @@
       approve.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true || saving;
     }
     if (discard) discard.disabled = saving;
-    if (run) run.disabled = true;
+    if (run) { run.disabled = true; run.classList.add('hidden'); }
   }
 
   function refreshProposalMetricsOnly() {
