@@ -2814,14 +2814,11 @@
       }
     },true);
     root.addEventListener('click',function(event) {
-      // Let official preview/print buttons reach the print-center's own
-      // delegated handler. The window capture route is retained for the
-      // auxiliary WhatsApp and Grade 12 actions, while touch/pen preview
-      // remains handled by pointerup for embedded Android browsers.
-      var clickTarget = event.target && event.target.nodeType === 1
-        ? event.target : (event.target && event.target.parentElement);
-      if (clickTarget && clickTarget.closest &&
-          clickTarget.closest('[data-official-preview-kind],[data-official-print-kind]')) return;
+      // Handle official preview/print clicks at window capture. Relying only
+      // on the section's bubble listener is intermittent: modal ancestors or
+      // embedded UI handlers may stop propagation before the click reaches it.
+      // The capture dispatcher also suppresses the synthetic click following
+      // a touch/pen pointerup, so each physical tap executes exactly once.
       dispatchPrintCenterAction(event,false);
     },true);
     // Use delegated handling because the viewer header is re-rendered after cloud hydration.
