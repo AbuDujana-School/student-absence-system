@@ -148,13 +148,49 @@ function computeTeacherMonitoringCounts(teachers, assignments, committees, speci
   };
 }
 
+// The directory card is a projection of the same assignment rows produced by
+// the allocation engine. While a proposal exists, its 9–11 and paid Grade 12
+// rows take precedence; the official saved assignments remain untouched.
+function buildTeacherMonitoringOverviewModel(
+  teachers, savedAssignments, activeCommittees, specialRecords, pendingProposal
+) {
+  const isProposalPreview = !!pendingProposal &&
+    Array.isArray(pendingProposal.committees) &&
+    Array.isArray(pendingProposal.grade12Committees);
+  const proposalRows = isProposalPreview
+    ? [...pendingProposal.committees, ...pendingProposal.grade12Committees]
+    : null;
+  const sourceAssignments = isProposalPreview ? proposalRows : savedAssignments;
+  const sourceCommittees = isProposalPreview ? proposalRows : activeCommittees;
+  return {
+    counts: computeTeacherMonitoringCounts(
+      teachers, sourceAssignments, sourceCommittees, specialRecords
+    ),
+    isProposalPreview,
+    source: isProposalPreview ? 'proposal' : 'saved',
+    createdAt: isProposalPreview ? String(pendingProposal.createdAt || '') : ''
+  };
+}
+
 // Stateless teacher-directory presentation helpers.
-function renderTeacherDirectoryOverview(groups, monitoringCounts) {
+function renderTeacherDirectoryOverview(groups, monitoringModel) {
   const root = document.getElementById('teacher-group-overview');
   if (!root) return;
   const items = Array.isArray(groups) ? groups : [];
   const teachers = items.flatMap(group => Array.isArray(group.teachers) ? group.teachers : []);
-  const counts = monitoringCounts || computeTeacherMonitoringCounts(teachers, [], [], []);
+  const model = monitoringModel && monitoringModel.counts
+    ? monitoringModel
+    : { counts: monitoringModel || computeTeacherMonitoringCounts(teachers, [], [], []),
+        isProposalPreview: false, source: 'saved', createdAt: '' };
+  const counts = model.counts;
+  const isProposalPreview = model.isProposalPreview === true;
+  const sourceLabel = isProposalPreview ? 'معاينة خوارزمية التوزيع' : 'التوزيع المحفوظ';
+  const sourceBadge = isProposalPreview
+    ? '<span class="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[10px] font-black text-amber-900">معاينة غير معتمدة</span>'
+    : '<span class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[10px] font-black text-emerald-800">بيانات محفوظة</span>';
+  const sourceNote = isProposalPreview
+    ? 'هذه الأرقام مستخرجة مباشرة من مقترح الخوارزمية الحالي، وتشمل الصفوف 9–11 والثاني عشر المدفوع واللجنة الخاصة. لا تصبح تكليفات رسمية إلا بعد الاعتماد والحفظ.'
+    : 'هذه الأرقام مستخرجة من المقاعد المحفوظة في التوزيع النشط، وتشمل الصفوف 9–11 والثاني عشر المدفوع واللجنة الخاصة.';
   const number = value => Number(value || 0).toLocaleString('en');
   const stageCards = [
     ['grade9', 'التاسع', counts.grade9],
@@ -176,14 +212,15 @@ function renderTeacherDirectoryOverview(groups, monitoringCounts) {
       number(counts.invalidDirectoryEntries) +
       ' سجل في الدليل بلا معرّف ثابت، لذلك لا يمكن احتسابه كمعلم قابل للإسناد.</p>' : '';
   const overview =
-    '<section id="teacher-monitoring-assignment-overview" data-directory-total="' + counts.directoryTotal +
-      '" data-assigned-total="' + counts.assignedTotal + '" data-assigned-core="' + counts.assignedCore +
-      '" data-assigned-grade12="' + counts.assignedGrade12 + '" data-special-total="' + counts.specialTotal +
+    '<section id="teacher-monitoring-assignment-overview" data-source-mode="' + (isProposalPreview ? 'proposal' : 'saved') +
+      '" data-directory-total="' + counts.directoryTotal + '" data-assigned-total="' + counts.assignedTotal +
+      '" data-assigned-core="' + counts.assignedCore + '" data-assigned-grade12="' + counts.assignedGrade12 +
+      '" data-special-total="' + counts.specialTotal + '" data-created-at="' + SecurityUtils.escapeHtml(model.createdAt || '') +
       '" class="md:col-span-2 xl:col-span-3 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-teal-50 p-4 text-slate-900 shadow-sm" aria-live="polite">' +
       '<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">' +
-        '<div><div class="text-xs font-black text-teal-800">إحصاء المراقبة الفعلي</div>' +
+        '<div><div class="flex flex-wrap items-center gap-2"><span class="text-xs font-black text-teal-800">' + sourceLabel + '</span>' + sourceBadge + '</div>' +
         '<div class="mt-1 flex flex-wrap items-baseline gap-2"><strong class="text-4xl font-black tabular-nums tracking-tight text-slate-950" data-monitor-count="assigned-total">' +
-          number(counts.assignedTotal) + '</strong><span class="text-sm font-bold text-slate-700">معلماً مضافاً فعلياً إلى المراقبة</span></div>' +
+          number(counts.assignedTotal) + '</strong><span class="text-sm font-bold text-slate-700">معلماً فريداً مكلّفاً فعلياً</span></div>' +
         '<p class="mt-1 text-xs text-slate-600">من أصل ' + number(counts.directoryTotal) +
           ' معلماً فريداً في دليل الكنترول؛ غير المكلّفين حالياً: ' + number(counts.unassignedTotal) + '.</p></div>' +
         '<div class="grid grid-cols-2 gap-2 text-center">' +
@@ -199,7 +236,8 @@ function renderTeacherDirectoryOverview(groups, monitoringCounts) {
         '<span>وافدون: ' + number(counts.assignedExpat) + '</span>' +
         '<span>جنسية غير مؤكدة: ' + number(counts.assignedUnknownNationality) + '</span>' +
       '</div>' +
-      '<p class="mt-2 text-[10px] leading-5 text-slate-500">يُحسب المعلم مرة واحدة في الإجمالي مهما تعددت لجانه؛ يعتمد العد على المقاعد الفعلية في الجدول النشط، وتُعرض تكليفات الثاني عشر منفصلة عن عدالة 9–11. التكليفات الخارجية بالاسم فقط والمقاعد الشاغرة لا تدخل في العدد.</p>' +
+      '<p class="mt-2 text-[10px] leading-5 text-slate-600">' + sourceNote +
+        ' يُحسب المعلم مرة واحدة في الإجمالي المدرسي مهما تعددت لجانه؛ وتُحسب أعداد الصفوف بصورة مستقلة، وقد يتكرر المعلم نفسه بين صفين. التكليفات الخارجية بالاسم فقط والمقاعد غير المطلوبة أو الشاغرة لا تدخل في العدد.</p>' +
       staleNote + invalidNote +
     '</section>';
   const groupsHtml = items.length ? items.map(group => {
