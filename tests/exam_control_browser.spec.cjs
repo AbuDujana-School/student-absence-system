@@ -13368,12 +13368,16 @@ test("new-distribution proposal editor applies and permanently saves a Grade 9 e
     return row?.inv1Id || "";
   }, { timeout: 30000 }).toBe(choice.replacementId);
 
-  const saved = calls.latestCloudPayload().officialSnapshot.assignments
-    .find(item => item.uid === "duty-day-one_c1");
+  const savedSnapshot = calls.latestCloudPayload().officialSnapshot;
+  const saved = savedSnapshot.assignments.find(item => item.uid === "duty-day-one_c1");
   expect(saved.dashboardManualOverride).toEqual({
     requiredMonitorCount: 1,
     nationalityOverride: true
   });
+  expect(savedSnapshot.auditLog.some(item =>
+    item.action === "اعتماد توزيع المراقبة الآلي" &&
+    String(item.details || "").includes("التعديلات اليدوية بالمحرر")
+  )).toBe(true);
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -13423,6 +13427,7 @@ test("interactive editor allows audited expatriate Grade 9 exception and persist
   });
   expect(draftState.firstMonitor).toBe("duty-swap-teacher-2");
   expect(draftState.override).toEqual({ requiredMonitorCount: 1, nationalityOverride: true });
+  expect(draftState.auditEntries).toBeGreaterThan(0);
 
   await editor.locator("[data-editor-approve]").click();
   await expect.poll(() => {
