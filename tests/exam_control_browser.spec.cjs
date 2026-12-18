@@ -14001,6 +14001,16 @@ test("special committee keeps manager pins, balances all saved hours and fills o
   // A stale numeric floor-monitor period must remain visible for review but
   // must not block a teacher after that period disappears from the timetable.
   const vacancySession = panel.locator(".edm-special-event").first();
+  const floorDutyDiagnostic = await page.evaluate(() => {
+    const teacher = state.teachers.expat.find(item => item.id === "special-stale-floor-duty");
+    return {
+      floor: (state.floorMonitorAssignments || []).filter(item => item.teacherId === "special-stale-floor-duty"),
+      schedule: (state.examSchedule || []).map(item => ({ date:item.date, periodId:item.periodId, periodNumber:item.periodNumber, period:item.period })),
+      active: getActiveCommittees().filter(item => item.date === "2026/12/20").map(item => ({ date:item.date, periodId:item.periodId, periodNumber:item.periodNumber, period:item.period })),
+      conflict: ConstraintValidator.isFloorMonitorConflict(teacher, { date:"2026/12/20" }, state.examSchedule)
+    };
+  });
+  console.log("[stale floor duty diagnostic]", JSON.stringify(floorDutyDiagnostic));
   await vacancySession.locator('[data-special-slot="inv1"]').selectOption("special-stale-floor-duty");
   await expect.poll(() => calls.filter(call => call.action === "save_state").at(-1)?.payload
     ?.specialCommittee?.assignments?.find(item => item.date === "2026/12/20")?.inv1Id || ""
