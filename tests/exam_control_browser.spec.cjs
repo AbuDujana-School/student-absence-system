@@ -604,9 +604,9 @@ test("new distribution starts without prior core committee pins while retaining 
         .filter(item => item.id === "duty-swap-teacher-7");
       const result = AllocationEngine.runStrategy([committee], roster, {}, "date_asc");
       return {
-        assignedTeacherId: result.committees[0]?.inv1?.id || "",
-        specialCommitteeHours: result.teacherStats.find(item => item.id === "duty-swap-teacher-7")?.specialCommitteeHours || 0,
-        metrics: result.metrics
+        ok: result.ok === true,
+        assignedTeacherId: result.committees?.[0]?.inv1?.id || "",
+        error: result.error || ""
       };
     })(),
     official: StorageManager.serialize().officialSnapshot
@@ -633,8 +633,9 @@ test("new distribution starts without prior core committee pins while retaining 
   expect(draft.floorMonitorDoesNotBlockUnassignedTeacher).toBe(true);
   expect(draft.specialCommitteeBlocksOverlappingTeacher).toBe(true);
   expect(draft.specialCommitteeAllowsManualNonOverlappingSession).toBe(true);
+  expect(draft.allocation.ok).toBe(false);
   expect(draft.allocation.assignedTeacherId).toBe("");
-  expect(draft.allocation.specialCommitteeHours).toBe(2);
+  expect(draft.allocation.error).toContain("تعذر توفير مراقب أول");
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-2");
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-3");
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-7");
