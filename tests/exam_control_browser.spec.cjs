@@ -10998,7 +10998,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v177'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v178'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -16587,5 +16587,89 @@ test("matrix committee drag patches only the source and target teacher rows", as
     state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || ""
   );
   expect(assignedTeacher).toBe("duty-swap-teacher-2");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+
+test("grading release cohorts include linked science and social subjects without false subject triggers", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  const teachers = [
+    { id: "release-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
+    { id: "release-chemistry", name: "معلم الكيمياء", nat: "وافد", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
+    { id: "release-biology", name: "معلم الأحياء", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"], excludedDates: [] },
+    { id: "release-environment", name: "معلم العلوم البيئية", nat: "وافد", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade9"], excludedDates: [] },
+    { id: "release-history", name: "معلم التاريخ", nat: "عماني", subject: "التاريخ", directoryGroup: "social", stageIds: ["grade9"], excludedDates: [] },
+    { id: "release-econ-geography", name: "معلم الجغرافيا الاقتصادية", nat: "وافد", subject: "الجغرافيا الاقتصادية", directoryGroup: "social", stageIds: ["grade9"], excludedDates: [] },
+    { id: "release-civilization", name: "معلم الحضارة الإسلامية", nat: "عماني", subject: "الحضارة الإسلامية", directoryGroup: "social", stageIds: ["grade9"], excludedDates: [] },
+    { id: "release-this-country", name: "معلم هذا وطني", nat: "وافد", subject: "هذا وطني", directoryGroup: "social", stageIds: ["grade9"], excludedDates: [] },
+    { id: "release-arabic", name: "معلم اللغة العربية", nat: "عماني", subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: [] }
+  ];
+  payload.teachers = {
+    omani: teachers.filter(teacher => teacher.nat === "عماني"),
+    expat: teachers.filter(teacher => teacher.nat === "وافد")
+  };
+  payload.gradingReleaseDecisions = {};
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
+    const build = (exam, groupId) => {
+      const key = JSON.stringify([exam.stageId, exam.id, exam.subject, groupId]);
+      state.gradingReleaseDecisions = {
+        [key]: { status: "release", date: "2026/12/24" }
+      };
+      return ConstraintValidator.buildReleaseMap([exam], allTeachers);
+    };
+    const scienceExam = {
+      id: "physics-exam", stageId: "grade9", grade: "تاسع",
+      date: "2026/12/20", subject: "الفيزياء", subjKeys: ["الفيزياء"]
+    };
+    const sciencePlan = build(scienceExam, "science");
+    const scienceReleased = allTeachers
+      .filter(teacher => ConstraintValidator.isGradingReleaseDay(teacher, "2026/12/24", sciencePlan.releaseMap))
+      .map(teacher => teacher.id).sort();
+    const biologyExam = {
+      id: "biology-exam", stageId: "grade9", grade: "تاسع",
+      date: "2026/12/20", subject: "الأحياء", subjKeys: ["الأحياء"]
+    };
+    const biologyPlan = ConstraintValidator.buildReleaseMap([biologyExam], allTeachers);
+    const socialExam = {
+      id: "social-exam", stageId: "grade9", grade: "تاسع",
+      date: "2026/12/20", subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"]
+    };
+    const socialPlan = build(socialExam, "social");
+    const socialReleased = allTeachers
+      .filter(teacher => ConstraintValidator.isGradingReleaseDay(teacher, "2026/12/24", socialPlan.releaseMap))
+      .map(teacher => teacher.id).sort();
+    const physicsTeacher = allTeachers.find(teacher => teacher.id === "release-physics");
+    const historyCommittee = {
+      uid: "history-supervision", stageId: "grade9", grade: "تاسع",
+      date: "2026/12/24", startMin: 480, endMin: 600,
+      subject: "التاريخ", subjKeys: ["التاريخ"]
+    };
+    return {
+      scienceReleased,
+      scienceTeacherCount: sciencePlan.scheduleRows[0]?.teacherCount || 0,
+      biologyTriggerRows: biologyPlan.scheduleRows.length,
+      socialReleased,
+      socialTeacherCount: socialPlan.scheduleRows[0]?.teacherCount || 0,
+      scienceTeacherCanSuperviseHistory: !ConstraintValidator.isSubjectConflict(physicsTeacher, historyCommittee),
+      scienceReleaseDateIsValid: sciencePlan.scheduleRows[0]?.status === "released"
+    };
+  });
+  expect(result.scienceReleased).toEqual([
+    "release-biology", "release-chemistry", "release-environment", "release-physics"
+  ]);
+  expect(result.scienceTeacherCount).toBe(4);
+  expect(result.biologyTriggerRows).toBe(0);
+  expect(result.socialReleased).toEqual([
+    "release-civilization", "release-econ-geography", "release-history", "release-this-country"
+  ]);
+  expect(result.socialTeacherCount).toBe(4);
+  expect(result.scienceTeacherCanSuperviseHistory).toBe(true);
+  expect(result.scienceReleaseDateIsValid).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
