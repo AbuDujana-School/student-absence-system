@@ -284,6 +284,7 @@
     }));
     for(const group of groups.values()){
       if(group.rows.length<2)continue;
+      if(new Set(group.rows.map(row=>String(row.uid||''))).size!==group.rows.length)return false;
       const intervals=group.rows.map(row=>({row,start:Number(row.startMin),end:Number(row.endMin)}))
         .sort((a,b)=>a.start-b.start||a.end-b.end);
       if(intervals.some(item=>!Number.isFinite(item.start)||!Number.isFinite(item.end)||item.end<=item.start))return false;
@@ -913,7 +914,7 @@
         (mode==='proposal'?'كل حركة تعدّل المقترح فقط؛ لا تتغير السجلات الرسمية قبل الاعتماد.':
          mode==='edit'?(hasUnsavedChanges?'توجد تغييرات غير محفوظة؛ تبقى في المحرر ولا يتغير التوزيع الرسمي حتى الحفظ ثم الاعتماد.':'المسودة محفوظة؛ لا يتغير التوزيع الرسمي إلا بعد الاعتماد الصريح.'):
          'هذه هي التشكيلة الرسمية التي تقرؤها بقية القوائم والتقارير والطباعة. ابدأ التعديل لفتح مسودة مستقلة.')+
-        (mode==='edit'?' قاعدة التعديل اليدوي: يمكن إسناد لجنتين في اليوم نفسه فقط إذا لم تتداخل أوقاتهما؛ ولا يسمح بذلك في التوزيع الجديد.':' قاعدة السلامة: لا يسمح التوزيع الجديد بتكليفين للمعلم في اليوم نفسه.')+' لا نقل في أيام التصحيح أو مراقبة الدور أو تعارض التخصص.'+
+        (mode==='edit'?' قاعدة التعديل اليدوي: يمكن إسناد لجنتين أو أكثر في اليوم نفسه إذا كانت أوقات جميع اللجان موثوقة وغير متداخلة؛ ولا يسمح بذلك في التوزيع الجديد.':' قاعدة السلامة: لا يسمح التوزيع الجديد بتكليفين للمعلم في اليوم نفسه.')+' لا نقل في أيام التصحيح أو مراقبة الدور أو تعارض التخصص.'+
         (validationDeferred?' سيعاد الفحص الشامل للمسودة عند حفظها.':'')+'</div>'+
         '<div class="main"><div class="edm-ie-board-wrap">'+(editorView==='matrix'?renderTeacherDayMatrix(rowsCache,mode,stats):renderBoard(rowsCache,stats,mode))+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>';
       panel.classList.toggle('readonly',!editable);
