@@ -1188,7 +1188,13 @@
       else if(!teacher)issue='المعلم غير موجود في دليل المدرسة.';
       else if(!date)issue='حدد تاريخاً صحيحاً لنقل التصحيح.';
       else if(date!==dateKey(data?.sourceDate)){
-        if(assignmentsOnDate(rowsCache,teacher.id,date,new Set()).length)
+        const workingDayOffset=typeof getSchoolWorkingDayOffset==='function'
+          ?getSchoolWorkingDayOffset(String(row.examDate||''),date):null;
+        if(workingDayOffset===null||workingDayOffset<3){
+          const minimum=typeof getSchoolWorkingDayDate==='function'
+            ?getSchoolWorkingDayDate(String(row.examDate||''),3).replace(/-/g,'/'):'';
+          issue='يجب مرور ثلاثة أيام عمل كاملة بعد الاختبار المؤهل؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.';
+        } else if(assignmentsOnDate(rowsCache,teacher.id,date,new Set()).length)
           issue='لا يمكن نقل التصحيح إلى هذا اليوم؛ لدى المعلم تكليف لجنة مراقبة.';
         else if(floorDuty(teacher,{date}))
           issue='لا يمكن نقل التصحيح إلى هذا اليوم؛ لدى المعلم مراقبة دور.';
