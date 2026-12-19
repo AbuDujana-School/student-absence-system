@@ -596,6 +596,33 @@ test("new distribution starts without prior core committee pins while retaining 
     specialCommitteeHours: window.ExamSpecialCommittee.getPrintRecords()
       .filter(record => record.inv1Id === "duty-swap-teacher-7" || record.inv2Id === "duty-swap-teacher-7")
       .reduce((sum, record) => sum + (Number(record.hours) || 0), 0),
+    // Regression for a nested edit that keeps the special-assignments array
+    // reference unchanged: the UI date index remains stale, but auto allocation
+    // must rebuild from the current array before selecting any candidate.
+    specialCommitteeFreshSnapshotBlocksInPlaceChange: (() => {
+      const assignment = state.specialCommittee.assignments.find(item =>
+        item.uid === "special-manual-workspace");
+      if (!assignment) return false;
+      const originalId = assignment.inv1Id;
+      const date = "2026/12/20";
+      window.ExamSpecialCommittee.hasTeacherDutyOnDate(originalId, date);
+      assignment.inv1Id = "duty-swap-teacher-9";
+      const staleIndexMissesNewId =
+        !window.ExamSpecialCommittee.hasTeacherDutyOnDate("duty-swap-teacher-9", date);
+      const sourceCommittee = getActiveCommittees().find(item => item.date === date);
+      const committee = {
+        ...sourceCommittee,
+        uid: "duty-special-fresh-snapshot",
+        start: "10:30", end: "12:00", startMin: 630, endMin: 720,
+        hours: 1.5, periodId: "2"
+      };
+      const teacher = [...state.teachers.omani, ...state.teachers.expat]
+        .find(item => item.id === "duty-swap-teacher-9");
+      const result = AllocationEngine.runStrategy([committee], teacher ? [teacher] : [], {}, "date_asc");
+      assignment.inv1Id = originalId;
+      return staleIndexMissesNewId && result.ok === false &&
+        String(result.error || "").includes("تعذر توفير مراقب أول");
+    })(),
     allocation: (() => {
       const committee = {
         ...getActiveCommittees().find(item => item.date === "2026/12/20"),
@@ -636,6 +663,7 @@ test("new distribution starts without prior core committee pins while retaining 
   expect(draft.floorMonitorDoesNotBlockUnassignedTeacher).toBe(true);
   expect(draft.specialCommitteeBlocksOverlappingTeacher).toBe(true);
   expect(draft.specialCommitteeAllowsManualNonOverlappingSession).toBe(true);
+  expect(draft.specialCommitteeFreshSnapshotBlocksInPlaceChange).toBe(true);
   expect(draft.allocation.ok).toBe(false);
   expect(draft.allocation.assignedTeacherId).toBe("");
   expect(draft.allocation.error).toContain("تعذر توفير مراقب أول");
