@@ -401,9 +401,6 @@
           <span>توزيع المراقبة</span>
         </button>
 
-        <button id="btn-floor-monitor-manager" type="button" title="مراقبو الدور" aria-label="مراقبو الدور" class="exam-header-action w-9 h-9 min-w-[36px] p-0 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 text-amber-100 border border-amber-300/30 font-bold transition flex items-center justify-center cursor-pointer" aria-haspopup="dialog" aria-controls="modal-floor-monitor-manager">
-          <span aria-hidden="true" class="text-base leading-none">👁️</span>
-        </button>
 
         <button id="btn-print-menu" type="button" aria-haspopup="dialog" aria-controls="modal-print-center" class="exam-header-action bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold transition flex items-center justify-center gap-2 cursor-pointer">
           <span aria-hidden="true">🖨️</span><span>مركز الطباعة</span>
@@ -1175,6 +1172,35 @@
   <!-- Exam distribution calendar and committee-level manager -->
   <section id="exam-distribution-manager" class="hidden" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="edm-main-title">
     <div class="edm-shell">
+      <section id="edm-home-view" class="edm-home-view" aria-label="خيارات توزيع المراقبة">
+        <div class="edm-home-heading">
+          <span class="edm-home-eyebrow">غرفة عمليات الاختبارات النهائية</span>
+          <h2>توزيع المراقبة</h2>
+          <p>اختر الإجراء المطلوب؛ تبقى التشكيلة الرسمية مستقلة عن أي مسودة جديدة أو تعديل غير معتمد.</p>
+        </div>
+        <div class="edm-home-cards">
+          <button id="edm-home-edit" type="button" class="edm-home-card" data-edm-home-action="edit">
+            <span class="edm-home-card-icon" aria-hidden="true">📋</span>
+            <strong>تعديل التوزيع المعتمد</strong>
+            <span>كشف رصد الساعات التفاعلي ومحرر التوزيع حسب اللجان، على البيانات نفسها.</span>
+            <small>فتح التشكيلة الرسمية في مسودة تعديل مستقلة</small>
+          </button>
+          <button id="edm-home-new" type="button" class="edm-home-card" data-edm-home-action="new">
+            <span class="edm-home-card-icon" aria-hidden="true">✦</span>
+            <strong>توزيع جديد</strong>
+            <span>تشغيل خوارزمية التوزيع الحالية ومعاينة مقترح جديد من الصفر.</span>
+            <small>لا يُحفظ ولا يستبدل المعتمد إلا بعد الاعتماد الصريح</small>
+          </button>
+          <button id="edm-home-settings" type="button" class="edm-home-card" data-edm-home-action="settings">
+            <span class="edm-home-card-icon" aria-hidden="true">⚙</span>
+            <strong>إعدادات التوزيع</strong>
+            <span>المعلمون المشتركون، اللجنة الخاصة، مراقبو الدور، وإعدادات التوزيع المساندة.</span>
+            <small>إدارة الإعدادات من مكان موحد</small>
+          </button>
+        </div>
+      </section>
+
+      <div id="edm-main-view" class="edm-main-view hidden">
       <header class="edm-header">
         <div>
           <p class="edm-eyebrow">كنترول الاختبارات النهائية</p>
@@ -1184,10 +1210,16 @@
         <div class="edm-header-actions">
           <span id="edm-save-status" data-tone="neutral" role="status" aria-live="polite">بيانات الكنترول الحالية</span>
           <button id="edm-auto-run" class="hidden" type="button" aria-hidden="true" tabindex="-1">احتساب توزيع مقترح</button>
+          <button id="edm-home-back" type="button" class="edm-home-back" aria-label="العودة إلى خيارات توزيع المراقبة">العودة إلى الخيارات</button>
           <button id="edm-close" type="button" aria-label="إغلاق إدارة التوزيع">إغلاق</button>
         </div>
       </header>
-      <section id="edm-workspace-toolbar" class="edm-workspace-actions" aria-label="خيارات التشكيلة">
+      <section id="edm-workspace-view" class="hidden" aria-label="مساحة عمل التوزيع">
+        <div class="edm-workspace-view-heading">
+          <h2 id="edm-workspace-view-title">تعديل التوزيع المعتمد</h2>
+          <p id="edm-workspace-view-description">المحرر وكشف الساعات التفاعليان يعرضان البيانات نفسها. التعديلات تبقى مسودة حتى اعتمادها.</p>
+        </div>
+        <section id="edm-workspace-toolbar" class="edm-workspace-actions" aria-label="خيارات التشكيلة">
         <p id="exam-workspace-status" class="sr-only" role="status" aria-live="polite">التشكيلة الرسمية معروضة للقراءة والطباعة.</p>
         <span id="edm-workspace-version" class="sr-only">الطباعة تقرأ النسخة الرسمية فقط</span>
         <div class="edm-workspace-action-list">
@@ -1198,10 +1230,58 @@
           <button id="exam-workspace-approve-edit" class="edm-workspace-action edm-action-approve hidden" type="button">حفظ واعتماد التعديلات الرسمية</button>
         </div>
       </section>
-      <section id="edm-proposal-notice" class="edm-proposal-notice hidden" aria-live="polite"></section>
-      <section id="edm-floor-monitor-orphans-global" class="edm-policy-box edm-floor-monitor-orphans hidden" aria-label="تكليفات مراقب الدور القديمة" aria-live="polite"></section>
+        <section id="edm-proposal-notice" class="edm-proposal-notice hidden" aria-live="polite"></section>
+        <div id="edm-dates-panel">
+          <section class="edm-intro">
+            <div><h2>ملخص أيام الاختبارات</h2><p>اختر التاريخ لعرض جميع لجانه ومراقبيها بالتفصيل.</p></div>
+            <span class="edm-readonly-note">تعرض الأيام حسب جدول الاختبارات المعتمد</span>
+          </section>
+          <div id="edm-period-summary" class="edm-kpi-grid" aria-label="إجمالي حالة توزيع المراقبة"></div>
+          <div id="edm-date-list" class="edm-date-grid"></div>
+        </div>
+        <div id="edm-details-panel" class="hidden">
+          <div class="edm-detail-heading">
+            <div>
+              <button id="edm-back-dates" type="button">← العودة إلى التواريخ</button>
+              <h2 id="edm-selected-date-title">لجان اليوم</h2>
+              <p id="edm-selected-date-subtitle"></p>
+            </div>
+            <div class="edm-detail-key">
+              <span><i class="edm-dot edm-dot-good"></i> مكتملة</span>
+              <span><i class="edm-dot edm-dot-warn"></i> مقعد شاغر</span>
+            </div>
+          </div>
+          <section class="edm-policy-box">
+            <h3>إعداد عدد مقاعد المراقبة</h3>
+            <div id="edm-seat-policy-list"></div>
+          </section>
+          <section class="edm-policy-box">
+            <h3>مراقبو الدور حسب الفترة</h3>
+            <div id="edm-floor-monitor-list"></div>
+          </section>
+          <section class="edm-policy-box edm-standby-plan" aria-label="خطة الاحتياط حسب الفترة">
+            <h3>الاحتياط الأساسي والإضافي حسب الفترة</h3>
+            <div id="edm-standby-list"></div>
+          </section>
+          <div class="edm-table-scroll">
+            <table class="edm-committee-table">
+              <thead>
+                <tr>
+                  <th>اللجنة</th><th>المادة / وقت الاختبار</th>
+                  <th>المراقب الأول</th><th>أيام / ساعات مراقبته</th>
+                  <th>المراقب الثاني</th><th>أيام / ساعات مراقبته</th><th>حالة اللجنة</th>
+                </tr>
+              </thead>
+              <tbody id="edm-committee-body"></tbody>
+            </table>
+          </div>
+          <p class="edm-footnote">أعداد أيام المراقبة محسوبة على كامل فترة الاختبارات، وليست على اليوم المحدد فقط. التعديلات اليدوية تحفظ تلقائياً بعد التحقق من القيود.</p>
+        </div>
+      </section>
 
-      <section class="edm-policy-box" aria-label="إعدادات المراقبين قبل التوزيع">
+      <section id="edm-settings-view" class="hidden" aria-label="إعدادات التوزيع">
+        <div id="edm-floor-monitor-orphans-global" class="edm-policy-box edm-floor-monitor-orphans hidden" aria-label="تكليفات مراقب الدور القديمة" aria-live="polite"></div>
+        <section class="edm-policy-box" aria-label="إعدادات المراقبين قبل التوزيع">
         <h3>إعدادات ما قبل التوزيع — الصفوف 9–12</h3>
         <p class="edm-policy-hint">القيمة الافتراضية مراقبان لكل لجنة. اختر «جميع الأيام» لتطبيق العدد على كل تواريخ اختبارات الصف، أو «بعض الأيام» وحدد التواريخ الفعلية. الأيام غير المحددة تحتفظ بإعدادها السابق، والافتراضي فيها مراقبان. تُحفظ الإعدادات في مصدر البيانات نفسه الذي يستخدمه محرك التوزيع والطباعة.</p>
         <button type="button" class="edm-pre-exception-link" data-pre-open-teacher-exceptions="true">إدارة استثناءات المعلمين قبل التوزيع</button>
@@ -1220,9 +1300,9 @@
           </label>
           <p class="edm-policy-hint">يختار النظام الاحتياط الأساسي من المعلمين المؤهلين غير المكلفين في اليوم، ويقدم الأعلى في ساعات المراقبة الفعلية أولاً. بقية المؤهلين يظهرون كاحتياط إضافي للطوارئ. لا تُحسب ساعات الاحتياط إلا عند إسناد لجنة فعلية.</p>
         </div>
-      </section>
+        </section>
 
-      <section id="edm-shared-groups" class="edm-policy-box edm-shared-groups" aria-label="المعلمون المشتركون في أيام وفترات المراقبة">
+        <section id="edm-shared-groups" class="edm-policy-box edm-shared-groups" aria-label="المعلمون المشتركون في أيام وفترات المراقبة">
         <div class="edm-shared-groups-heading">
           <div>
             <h3>المعلمون المشتركون في أيام وفترات المراقبة</h3>
@@ -1235,58 +1315,32 @@
 
       <section id="edm-special-committee-panel" class="edm-policy-box edm-special-committee" aria-label="إدارة اللجنة الخاصة" aria-live="polite"></section>
 
-      <section class="edm-policy-box edm-grade12-policy" aria-label="المراقبة المشتركة لجميع صفوف المدرسة">
+        <section class="edm-policy-box edm-grade12-policy" aria-label="المراقبة المشتركة لجميع صفوف المدرسة">
         <div><strong>دليل المراقبين الموحد — الصفوف 9–12</strong>
           <p id="edm-shared-roster-note">جميع المعلمين المسجلين في دليل المدرسة مؤهلون للمراقبة في جميع الصفوف. لا تُنشأ أسماء جديدة ولا تُعزل قائمة معلمي الصف الثاني عشر عن بقية المدرسة.</p>
           <p>يُمنع إسناد أكثر من تكليف مراقبة واحد للمعلم في التاريخ نفسه، مهما اختلف الصف أو الفترة أو نوع التكليف. وتبقى ساعات ومكافآت الصف الثاني عشر منفصلة في التقارير فقط.</p>
         </div>
       </section>
-      <div id="edm-dates-panel">
-        <section class="edm-intro">
-          <div><h2>ملخص أيام الاختبارات</h2><p>اختر التاريخ لعرض جميع لجانه ومراقبيها بالتفصيل.</p></div>
-          <span class="edm-readonly-note">تعرض الأيام حسب جدول الاختبارات المعتمد</span>
-        </section>
-        <div id="edm-period-summary" class="edm-kpi-grid" aria-label="إجمالي حالة توزيع المراقبة"></div>
-        <div id="edm-date-list" class="edm-date-grid"></div>
-      </div>
-      <div id="edm-details-panel" class="hidden">
-        <div class="edm-detail-heading">
-          <div>
-            <button id="edm-back-dates" type="button">← العودة إلى التواريخ</button>
-            <h2 id="edm-selected-date-title">لجان اليوم</h2>
-            <p id="edm-selected-date-subtitle"></p>
+        <section class="edm-policy-box edm-grade12-policy" aria-label="المراقبة المشتركة لجميع صفوف المدرسة">
+          <div><strong>دليل المراقبين الموحد — الصفوف 9–12</strong>
+            <p id="edm-shared-roster-note">جميع المعلمين المسجلين في دليل المدرسة مؤهلون للمراقبة في جميع الصفوف. لا تُنشأ أسماء جديدة ولا تُعزل قائمة معلمي الصف الثاني عشر عن بقية المدرسة.</p>
+            <p>يُمنع إسناد أكثر من تكليف مراقبة واحد للمعلم في التاريخ نفسه، مهما اختلف الصف أو الفترة أو نوع التكليف. وتبقى ساعات ومكافآت الصف الثاني عشر منفصلة في التقارير فقط.</p>
           </div>
-          <div class="edm-detail-key">
-            <span><i class="edm-dot edm-dot-good"></i> مكتملة</span>
-            <span><i class="edm-dot edm-dot-warn"></i> مقعد شاغر</span>
+        </section>
+        <section id="edm-floor-monitor-settings" class="edm-policy-box" aria-label="إدارة مراقبي الدور">
+          <div class="edm-floor-settings-copy">
+            <h3>مراقبو الدور</h3>
+            <p class="edm-policy-hint">إدارة مستقلة حسب يوم الاختبار والمادة والفترة. لا تغيّر هذه التكليفات توزيع مراقبي اللجان، وتبقى ظاهرة في كشف المراقبة اليومي وفق السجلات المعتمدة.</p>
           </div>
-        </div>
-        <section class="edm-policy-box">
-          <h3>إعداد عدد مقاعد المراقبة</h3>
-          <div id="edm-seat-policy-list"></div>
+          <button id="btn-floor-monitor-manager" type="button" title="مراقبو الدور" aria-label="إدارة مراقبي الدور" class="edm-floor-settings-button" aria-haspopup="dialog" aria-controls="modal-floor-monitor-manager">
+            <span aria-hidden="true">👁️</span><strong>إدارة مراقبي الدور</strong><small>فتح سجل مراقبي الدور</small>
+          </button>
         </section>
-        <section class="edm-policy-box">
-          <h3>مراقبو الدور حسب الفترة</h3>
-          <div id="edm-floor-monitor-list"></div>
-        </section>
-        <section class="edm-policy-box edm-standby-plan" aria-label="خطة الاحتياط حسب الفترة">
-          <h3>الاحتياط الأساسي والإضافي حسب الفترة</h3>
-          <div id="edm-standby-list"></div>
-        </section>
-        <div class="edm-table-scroll">
-          <table class="edm-committee-table">
-            <thead>
-              <tr>
-                <th>اللجنة</th><th>المادة / وقت الاختبار</th>
-                <th>المراقب الأول</th><th>أيام / ساعات مراقبته</th>
-                <th>المراقب الثاني</th><th>أيام / ساعات مراقبته</th><th>حالة اللجنة</th>
-              </tr>
-            </thead>
-            <tbody id="edm-committee-body"></tbody>
-          </table>
-        </div>
-        <p class="edm-footnote">أعداد أيام المراقبة محسوبة على كامل فترة الاختبارات، وليست على اليوم المحدد فقط. التعديلات اليدوية تحفظ تلقائياً بعد التحقق من القيود.</p>
+      </section>
       </div>
+    </div>
+  </section>
+
     </div>
   </section>
 
