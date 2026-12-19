@@ -1708,17 +1708,18 @@ const ConstraintValidator = {
             proposedGrade12
           );
           const dayPeriods=(reservePlan?.periods||[]).filter(period=>normalizeDate(period.date)===date);
-          if(dayPeriods.length>0)reserveEvaluationAvailable=true;
           reserveRequired=dayPeriods.reduce((sum,period)=>sum+Number(period.required||0),0);
           reserveAvailable=dayPeriods.reduce((sum,period)=>sum+(Array.isArray(period.basic)?period.basic.length:0),0);
           reserveShortage=dayPeriods.reduce((sum,period)=>sum+Number(period.shortage||0),0);
           reserveAdditionalAvailable=dayPeriods.reduce((sum,period)=>sum+(Array.isArray(period.additional)?period.additional.length:0),0);
+          reserveEvaluationAvailable=dayPeriods.length>0;
         }catch(_){
-          // A reserve projection error must not be converted into a false zero.
+          // Any failed or partial projection remains explicitly unverified.
           reserveRequired=null;
           reserveAvailable=null;
           reserveShortage=null;
           reserveAdditionalAvailable=null;
+          reserveEvaluationAvailable=false;
         }
       }
       return {
