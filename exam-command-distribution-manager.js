@@ -1277,6 +1277,58 @@
     }
   }
 
+  async function analyzeGradingReleaseDates() {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving) {
+      showToast('تحليل ضغط أيام التفريغ متاح لمدير النظام العام فقط.', 'warning');
+      return false;
+    }
+    const button=byId('edm-release-analyze');
+    const status=byId('edm-release-analysis-status');
+    if(button) { button.disabled=true; button.textContent='جارٍ تحليل التغطية...'; }
+    if(status) status.textContent='يُحسب أثر التفريغ على اللجان الفعلية والتخصصات والاحتياط؛ لم يتم حفظ أي قرار.';
+    try {
+      // Give the browser one paint before the bounded, explicit analysis. It is
+      // never part of page boot or a committee drag/drop operation.
+      await new Promise(resolve => {
+        if(typeof requestAnimationFrame==='function') requestAnimationFrame(()=>resolve());
+        else setTimeout(resolve,0);
+      });
+      const records=Array.isArray(state.assignments)?state.assignments:getActiveCommittees();
+      const rosterRows=roster();
+      const sourceRows=Array.isArray(state.gradingReleaseSchedule)?state.gradingReleaseSchedule:[];
+      const analysis=ConstraintValidator.analyzeGradingReleaseDates(
+        records,rosterRows,sourceRows,state.coreReleaseMap||state.releaseMap||{}
+      );
+      const byKey=new Map((analysis.recommendations||[]).map(item=>[String(item.key),item]));
+      state.gradingReleaseSchedule=sourceRows.map(row=>{
+        const recommendation=byKey.get(String(row.key));
+        return recommendation
+          ? {...row,...recommendation,recommendationAnalyzed:true}
+          : row;
+      });
+      renderGradingReleaseControls();
+      if(status){
+        status.textContent=analysis.recommendations?.length
+          ? 'اكتمل التحليل: '+analysis.analyzedRows+' مادة/مرحلة عبر '+analysis.analyzedDays+
+            ' أيام اختبار. التوصيات إرشادية فقط؛ لم يتغير أي تاريخ أو توزيع محفوظ.'
+          : (analysis.reason||'لم تتوفر صفوف تفريغ قابلة للتحليل.');
+      }
+      showToast(analysis.recommendations?.length
+        ? 'اكتمل تحليل ضغط الأيام دون حفظ أي قرار.'
+        : (analysis.reason||'لا توجد بيانات كافية للتحليل.'),analysis.recommendations?.length?'success':'warning');
+      return analysis;
+    } catch(error) {
+      if(status) status.textContent=error?.message||'تعذر تحليل ضغط أيام التفريغ.';
+      showToast(error?.message||'تعذر تحليل ضغط أيام التفريغ. لم تتغير البيانات المحفوظة.','error');
+      return false;
+    } finally {
+      if(button){
+        button.disabled=!(canManage()&&examCloudAccess?.isGeneralAdmin===true)||saving;
+        button.textContent='تحليل ضغط الأيام واقتراح المواعيد';
+      }
+    }
+  }
+
   function renderGradingReleaseControls() {
     const bodies = ['grading-release-control-rows'].map(byId).filter(Boolean);
     if (!bodies.length) return;
@@ -1322,6 +1374,15 @@
               ? (row.statusLabel || 'لم يحدد المدير قرار التفريغ') +
                 ' — أقرب تاريخ مسموح: ' + minimumReleaseDate
               : (row.statusLabel || ''))));
+      const recommendationDate=row.recommendationAnalyzed&&row.recommendedReleaseDate
+        ? String(row.recommendedReleaseDate).replace(/-/g,'/') : '';
+      const recommendationMarkup=row.recommendationAnalyzed
+        ? '<small class="edm-release-recommendation">'+
+            (recommendationDate?'المقترح بعد تحليل ضغط الأيام: '+esc(recommendationDate)+' — ':'')+
+            esc(row.reason||'لم يعثر التحليل على يوم مناسب؛ راجع تفاصيل التغطية.')+
+            (Number.isFinite(Number(row.shortage))?' (العجز التقديري: '+Number(row.shortage)+' مقعد)':'')+
+          '</small>'
+        : '';
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
@@ -1332,7 +1393,7 @@
           (canEditRow ? '' : ' disabled') + (policyLocked ? ' title="' + esc(row.policyReason || row.statusLabel || 'قرار ثابت') + '"' : '') +
           ' aria-label="تاريخ تفريغ ' + esc(row.subjectLabel || '') +
           ' للمرحلة ' + esc(row.stageLabel || '') + '">' +
-          '<small class="edm-release-status ' + (hasPendingDate ? 'invalid' : tone) + '">' + esc(statusText) + '</small></td>' +
+          '<small class="edm-release-status ' + (hasPendingDate ? 'invalid' : tone) + '">' + esc(statusText) + '</small>' + recommendationMarkup + '</td>' +
         '<td><div class="edm-release-actions">' +
           '<button type="button" data-edm-release-save="' + esc(row.key) + '"' + (canEditRow ? '' : ' disabled') +
             (policyLocked ? ' title="' + esc(row.policyReason || row.statusLabel || 'قرار ثابت') + '"' : '') +
@@ -1833,6 +1894,8 @@
     const button = byId('edm-auto-run');
     if (button) button.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true ||
       saving || !freshDistributionWorkspaceActive() || !!activeProposal();
+    const releaseAnalyzeButton=byId('edm-release-analyze');
+    if(releaseAnalyzeButton)releaseAnalyzeButton.disabled=!(canManage()&&examCloudAccess?.isGeneralAdmin===true)||saving;
     root().classList.toggle('edm-readonly', !canManage());
   }
   function openManager() {
@@ -2171,6 +2234,12 @@
       if (releaseNone) {
         event.preventDefault();
         saveGradingReleaseDecision(String(releaseNone.dataset.edmReleaseNone || ''), 'none');
+        return;
+      }
+      const analyzeRelease = event.target.closest('#edm-release-analyze');
+      if (analyzeRelease) {
+        event.preventDefault();
+        analyzeGradingReleaseDates();
         return;
       }
       const saveAll = event.target.closest('#edm-release-save-all');
