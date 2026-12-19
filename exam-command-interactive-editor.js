@@ -572,7 +572,7 @@
       .filter(exam=>['grade9','grade10','grade11'].includes(String(exam.stageId||'')))
       .map(exam=>dateKey(exam.date)+'|'+String(getExamPeriodId(exam))));
     const floorRows=(Array.isArray(state?.floorMonitorAssignments)?state.floorMonitorAssignments:[])
-      .filter(item=>activeFloorPeriods.has(dateKey(item.date)+'|'+String(item.periodId||'')));
+      .filter(item=>activeFloorPeriods.has(dateKey(item.date)+'|'+String(getExamPeriodId(item))));
     const specialRows=window.ExamSpecialCommittee?.getPrintRecords?.()||[];
     const releaseRows=(Array.isArray(state?.gradingReleaseSchedule)?state.gradingReleaseSchedule:[])
       .filter(item=>item&&item.status==='released'&&dateKey(item.releaseDate||item.savedReleaseDate||item.date));
