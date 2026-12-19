@@ -1200,6 +1200,19 @@
         <button type="button" class="edm-pre-exception-link" data-pre-open-teacher-exceptions="true">إدارة استثناءات المعلمين قبل التوزيع</button>
         <p class="edm-policy-hint">يفتح سجل المعلمين مع البحث السريع، والاستثناء الفردي أو الجماعي لتواريخ الاختبارات الفعلية، مع ملخص الاستثناءات وإمكانية تعديلها أو إزالتها.</p>
         <div id="edm-pre-distribution-settings"></div>
+        <div class="edm-standby-policy-control">
+          <label for="edm-standby-required"><strong>عدد الاحتياط الأساسي لكل فترة</strong>
+            <select id="edm-standby-required" aria-label="عدد الاحتياط الأساسي لكل فترة">
+              <option value="0">لا يوجد احتياط أساسي</option>
+              <option value="1" selected>معلم واحد</option>
+              <option value="2">معلمان</option>
+              <option value="3">3 معلمين</option>
+              <option value="4">4 معلمين</option>
+              <option value="5">5 معلمين</option>
+            </select>
+          </label>
+          <p class="edm-policy-hint">يختار النظام الاحتياط الأساسي من المعلمين المؤهلين غير المكلفين في اليوم، ويقدم الأعلى في ساعات المراقبة الفعلية أولاً. بقية المؤهلين يظهرون كاحتياط إضافي للطوارئ. لا تُحسب ساعات الاحتياط إلا عند إسناد لجنة فعلية.</p>
+        </div>
       </section>
 
       <section id="edm-shared-groups" class="edm-policy-box edm-shared-groups" aria-label="المعلمون المشتركون في أيام وفترات المراقبة">
@@ -1248,6 +1261,10 @@
         <section class="edm-policy-box">
           <h3>مراقبو الدور حسب الفترة</h3>
           <div id="edm-floor-monitor-list"></div>
+        </section>
+        <section class="edm-policy-box edm-standby-plan" aria-label="خطة الاحتياط حسب الفترة">
+          <h3>الاحتياط الأساسي والإضافي حسب الفترة</h3>
+          <div id="edm-standby-list"></div>
         </section>
         <div class="edm-table-scroll">
           <table class="edm-committee-table">
@@ -1326,6 +1343,7 @@
       coreLastValidation: { ok: true, violations: [], warnings: [], requiresReview: [] },
       coreFairnessMetrics: { hoursPct: 0, daysPct: 0, afternoonPct: 0, safetyPct: 100, hoursVariance: 0, daysVariance: 0, afternoonVariance: 0 },
       pendingDistributionProposal: null,
+      standbyRequiredPerPeriod: 1,
       lockedCommittees: {},
       auditLog: [],
       distributionDirty: false,
@@ -1370,6 +1388,7 @@
           enableGradingRelease: state.enableGradingRelease,
           gradingReleasePolicy: state.gradingReleasePolicy,
           gradingReleaseDecisions: state.gradingReleaseDecisions,
+          standbyRequiredPerPeriod: state.standbyRequiredPerPeriod,
           grade12DedicatedTeacherIds: state.grade12DedicatedTeacherIds,
           sharedMonitoringGroups: state.sharedMonitoringGroups,
           specialCommittee: state.specialCommittee,
@@ -1435,6 +1454,10 @@
         const validTeacherRecords = [...parsed.teachers.omani, ...parsed.teachers.expat]
           .every(teacher => teacher && typeof teacher === 'object' && !Array.isArray(teacher));
         if (!validTeacherRecords) return false;
+        const validStandbyRequiredPerPeriod = parsed.standbyRequiredPerPeriod == null ||
+          (Number.isSafeInteger(parsed.standbyRequiredPerPeriod) &&
+            parsed.standbyRequiredPerPeriod >= 0 && parsed.standbyRequiredPerPeriod <= 5);
+        if (!validStandbyRequiredPerPeriod) return false;
         const validTeacherDirectorySubjectOverrides = parsed.teacherDirectorySubjectOverrides == null ||
           (typeof parsed.teacherDirectorySubjectOverrides === 'object' &&
             !Array.isArray(parsed.teacherDirectorySubjectOverrides) &&
@@ -1769,6 +1792,9 @@
                 : { status: 'release', date: String(decision.date).replace(/-/g, '/') }
             ]))
           : {};
+        state.standbyRequiredPerPeriod = Number.isSafeInteger(parsed.standbyRequiredPerPeriod) &&
+          parsed.standbyRequiredPerPeriod >= 0 && parsed.standbyRequiredPerPeriod <= 5
+          ? parsed.standbyRequiredPerPeriod : 1;
         state.monitorCountByStageDate = parsed.monitorCountByStageDate &&
           typeof parsed.monitorCountByStageDate === 'object' && !Array.isArray(parsed.monitorCountByStageDate)
           ? { ...parsed.monitorCountByStageDate }
@@ -3124,6 +3150,101 @@
           };
         }
       }),
+      StandbyAllocator: Object.freeze({
+        plan(committees, roster, releaseMap, teacherStats, requiredPerPeriod = 1) {
+          const source = Array.isArray(committees) ? committees.filter(item =>
+            ['grade9','grade10','grade11'].includes(String(item.stageId || ''))
+          ) : [];
+          const people = Array.isArray(roster) ? roster.filter(item => item && item.id) : [];
+          const statsById = new Map((Array.isArray(teacherStats) ? teacherStats : [])
+            .map(item => [String(item.id || ''), item]));
+          const groups = getExamPeriodGroups(source);
+          const assignedByDate = new Map();
+          source.forEach(committee => {
+            const date = String(committee.date || '');
+            if (!assignedByDate.has(date)) assignedByDate.set(date, new Set());
+            [committee.inv1?.id, committee.inv2?.id].filter(Boolean)
+              .forEach(id => assignedByDate.get(date).add(String(id)));
+          });
+          const specialByDate = new Map();
+          (window.ExamSpecialCommittee?.getPrintRecords?.() || []).forEach(record => {
+            const date = String(record.date || '').slice(0,10).replace(/-/g,'/');
+            if (!date) return;
+            const ids = [record.inv1?.id, record.inv2?.id, record.inv1Id, record.inv2Id]
+              .map(value => String(value || '')).filter(Boolean);
+            if (!specialByDate.has(date)) specialByDate.set(date, new Set());
+            ids.forEach(id => specialByDate.get(date).add(id));
+          });
+          const floorChecker = ConstraintValidator.createFloorMonitorConflictChecker(source);
+          const required = Number.isSafeInteger(Number(requiredPerPeriod))
+            ? Math.max(0, Math.min(5, Number(requiredPerPeriod))) : 1;
+          const primaryByDate = new Map();
+          const periods = groups.map(group => {
+            const date = String(group.date || '').slice(0,10).replace(/-/g,'/');
+            if (!primaryByDate.has(date)) primaryByDate.set(date, new Set());
+            const assigned = assignedByDate.get(date) || new Set();
+            const reserved = primaryByDate.get(date);
+            const eligible = people.map(teacher => {
+              const id = String(teacher.id || '');
+              if (!id || assigned.has(id) || reserved.has(id) ||
+                  specialByDate.get(date)?.has(id) ||
+                  ConstraintValidator.isExcused(teacher,date) ||
+                  ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMap) ||
+                  isCoreTeacherUnavailableOnDate(teacher,date) ||
+                  floorChecker(teacher,{date})) return null;
+              const compatible = group.committees.filter(committee =>
+                teacherCanMonitorExamStage(teacher,committee.stageId || committee.grade) &&
+                !ConstraintValidator.isSubjectConflict(teacher,committee)
+              );
+              if (!compatible.length) return null;
+              const stat = statsById.get(id) || {};
+              const hours = Number(stat.hours ?? stat.coreHours ?? 0) +
+                Number(stat.specialCommitteeHours || 0);
+              const days = stat.daysSet instanceof Set ? stat.daysSet.size :
+                Array.isArray(stat.daysSet) ? new Set(stat.daysSet).size : 0;
+              const afternoon = Number(stat.afternoonCount || 0);
+              return {
+                id, name:String(teacher.name || id), subject:String(teacher.subject || ''),
+                hours:Number.isFinite(hours) ? hours : 0, days, afternoon,
+                eligibleCommitteeUids:compatible.map(item=>String(item.uid)),
+                eligibleCommitteeLabels:compatible.map(item=>String(item.committeeLabel || ('لجنة '+(item.committeeNum || ''))))
+              };
+            }).filter(Boolean).sort((a,b)=>
+              b.hours-a.hours || b.days-a.days || b.afternoon-a.afternoon ||
+              a.name.localeCompare(b.name,'ar') || a.id.localeCompare(b.id)
+            );
+            const basic = eligible.slice(0,required);
+            basic.forEach(item=>reserved.add(item.id));
+            return {
+              key:String(group.key || date+'|'+group.periodId),
+              date, periodId:String(group.periodId || ''),
+              label:String(group.label || getExamPeriodLabel(group)),
+              startMin:Number(group.startMin || 0), endMin:Number(group.endMin || 0),
+              committeeCount:group.committees.length,
+              committeeUids:group.committees.map(item=>String(item.uid)),
+              required, basic, additional:eligible.slice(required),
+              shortage:Math.max(0,required-basic.length),
+              availableCount:eligible.length
+            };
+          });
+          // A teacher placed in the primary reserve of any period is not also
+          // advertised as an additional reserve in another period on that day.
+          const finalPeriods = periods.map(period => {
+            const primaryIds = primaryByDate.get(period.date) || new Set();
+            return {...period, additional:period.additional.filter(item=>!primaryIds.has(item.id))};
+          });
+          return {
+            requiredPerPeriod:required,
+            periods:finalPeriods,
+            totalBasic:finalPeriods.reduce((sum,item)=>sum+item.basic.length,0),
+            totalAdditional:finalPeriods.reduce((sum,item)=>sum+item.additional.length,0),
+            shortages:finalPeriods.filter(item=>item.shortage>0).map(item=>({
+              date:item.date,periodId:item.periodId,label:item.label,
+              required:item.required,available:item.basic.length,shortage:item.shortage
+            }))
+          };
+        }
+      }),
       Grade12Balancer: Object.freeze({ plan: (core, source, roster, releaseMap, coreStats, groups = []) => buildGrade12FairAllocationPlan(core, source, roster, releaseMap, coreStats, groups) }),
       FairnessOptimizer: Object.freeze({
         // These are the existing, approved weights; keep them in one place for reporting.
@@ -3139,12 +3260,13 @@
           ConstraintValidator.validateSchedule(committees, releaseMap, { enforceCoreScope: true })
       }),
       DistributionReporter: Object.freeze({
-        build({ analysis, releasePlan, allocation, validation }) {
+        build({ analysis, releasePlan, allocation, validation, standbyPlan }) {
           return {
             dates: analysis.dates,
             committeeCount: analysis.committees.length,
             periodCount: analysis.periodGroups.length,
             dailyRequirement: analysis.dailyRequirement,
+            standbyPlan: standbyPlan || null,
             releaseEntitlements: releasePlan.entitlements || [],
             releaseSchedule: releasePlan.scheduleRows || [],
             unresolvedReleases: releasePlan.unresolved || [],
@@ -3192,6 +3314,7 @@
         monitorNationalityByStageDate: state.monitorNationalityByStageDate || {},
         releasePolicy: state.gradingReleasePolicy || {},
         gradingReleaseDecisions: state.gradingReleaseDecisions || {},
+        standbyRequiredPerPeriod: Number(state.standbyRequiredPerPeriod ?? 1),
         grade12DedicatedTeacherIds: (state.grade12DedicatedTeacherIds || []).map(String).sort(),
         sharedMonitoringGroups: (state.sharedMonitoringGroups || []).map(group => ({
           id:String(group.id),name:String(group.name || ''),enabled:group.enabled !== false,
@@ -3450,11 +3573,16 @@
         if (!silent) showToast(msg, 'error');
         return { ok: false, reason: msg, validation };
       }
+      const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(
+        bestResult.committees, allTeachers, releaseMap,
+        bestResult.teacherStats, state.standbyRequiredPerPeriod ?? 1
+      );
       const engineReport = ExamDistributionEngine.DistributionReporter.build({
         analysis,
         releasePlan,
         allocation: bestResult,
-        validation
+        validation,
+        standbyPlan
       });
       const expectedFairnessScore = ExamDistributionEngine.FairnessOptimizer.score(bestResult.metrics);
       if (Math.abs(expectedFairnessScore - bestResult.compositeScore) > 0.000001) {
@@ -3484,6 +3612,7 @@
         metrics: bestResult.metrics,
         compositeScore: bestResult.compositeScore,
         engineReport,
+        standbyPlan,
         optimizationDiagnostics: bestResult.optimizationDiagnostics || null,
         createdAt: SecurityUtils.nowStamp(),
         scheduleCount: committees.length + grade12Plan.committees.length,
