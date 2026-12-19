@@ -1152,6 +1152,30 @@ test("correction-release decision that conflicts with a saved floor-monitor duty
   expect(blocked.distributionVersion).toBe(12);
 });
 
+test("teacher department cards show bulk correction-release dates and hide individual exceptions", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  await openExam(page, { role: "admin", payload, workspaceMode: false, url: APP_URL + "?mode=admin" });
+  await expectExamBootComplete(page);
+  const prepared = await page.evaluate(() => {
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const plan = ConstraintValidator.buildReleaseMap(state.examSchedule, roster, { skipRecommendationOptimization: true });
+    const row = plan.scheduleRows.find(item => item.groupId === "math" && item.stageId === "grade9");
+    if (!row) throw new Error("Math bulk correction-release row was not built.");
+    state.gradingReleaseDecisions[row.key] = { status: "release", date: "2026/12/21" };
+    return { key: row.key, individualDate: "2026/12/28" };
+  });
+  await page.locator('[data-tab="teachers"]').click();
+  const card = page.locator("#teacher-group-overview > section:not(#teacher-monitoring-assignment-overview)")
+    .filter({ hasText: "معلمو الرياضيات" });
+  await expect(card).toContainText("أيام التفريغ للتصحيح");
+  await expect(card).toContainText("2026/12/21");
+  await expect(card).not.toContainText(prepared.individualDate);
+  const tableHeading = page.locator("#tbody-manage-teachers tr.teacher-directory-group-heading")
+    .filter({ hasText: "معلمو الرياضيات" });
+  await expect(tableHeading).toContainText("2026/12/21");
+  await expect(tableHeading).not.toContainText(prepared.individualDate);
+  await expect(page.locator("#tbody-manage-teachers [data-open-excuse]")).toContainText("استثناء فردي (1)");
+});
 test("individual attendance exceptions allow manager-selected floor duty while subject correction release blocks it", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(true);
   const mathTeacher = payload.teachers.omani.find(teacher => teacher.id === "correction-release-math-teacher");
