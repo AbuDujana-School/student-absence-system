@@ -53,10 +53,10 @@ const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-override
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261219-special-full-day-reservation-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
-const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-3';
+const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261219-subject-release-dates-1';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261218-render-reuse-1';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
-const managementViewScriptHref = './exam-command-management-view.js?v=20261219-release-exception-label-1';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
@@ -949,7 +949,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v312['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v313['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v178['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1960,8 +1960,17 @@ const finalFloorApprovalSource = html.slice(finalFloorApprovalStart, finalFloorA
 const floorApprovalStart = html.indexOf('function getFloorMonitorAssignmentIssues(');
 const floorApprovalEnd = html.indexOf('async function runDistribution(', floorApprovalStart);
 const floorApprovalSource = html.slice(floorApprovalStart, floorApprovalEnd);
-assert.ok(managementView.includes('أيام الاستثناء من المراقبة') && !managementView.includes('أيام التفريغ للتصحيح:'),
-  'Teacher-directory excludedDates must be labelled as individual monitoring exceptions, never correction releases');
+const directoryReleaseProjectionStart = managementView.indexOf('const releaseEntries=getTeacherGroupGradingReleaseEntries(');
+const directoryReleaseProjectionEnd = managementView.indexOf('heading=`', directoryReleaseProjectionStart);
+const directoryReleaseProjection = managementView.slice(directoryReleaseProjectionStart, directoryReleaseProjectionEnd);
+assert.ok(uiHelpers.includes('function getTeacherGroupGradingReleaseEntries(') &&
+  uiHelpers.includes('releasePlan.scheduleRows.filter(row =>') &&
+  uiHelpers.includes("row.status === 'released'") &&
+  !uiHelpers.includes('group.teachers.filter(t => (t.excludedDates || []).includes(date))') &&
+  directoryReleaseProjectionStart >= 0 && directoryReleaseProjectionEnd > directoryReleaseProjectionStart &&
+  directoryReleaseProjection.includes('أيام التفريغ للتصحيح') &&
+  !directoryReleaseProjection.includes('excludedDates'),
+  'Teacher department cards and group headings must show approved bulk subject release dates only; individual exclusions stay out of the group projection');
 assert.ok(floorConflictStart >= 0 && floorConflictEnd > floorConflictStart &&
   !floorConflictSource.includes('ConstraintValidator.isExcused') && floorConflictSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   independentFloorSaveStart >= 0 && independentFloorSaveEnd > independentFloorSaveStart &&
