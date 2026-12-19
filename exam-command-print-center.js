@@ -805,7 +805,10 @@
       if (assignment.manualOnly !== true && teacherId) {
         teacher = model.roster.find(function (person) { return String(person.id || '') === teacherId; }) || null;
       }
-      if (!teacher && assignment.displayName) {
+      // Names entered through the manual "آخر" option remain external names:
+      // print them on the daily floor-duty sheet and list them in WhatsApp, but do
+      // not create a teacher-matrix row/dot for someone not selected from the directory.
+      if (!teacher && assignment.displayName && assignment.manualOnly !== true) {
         var matched = resolveManualFloorName(assignment.displayName);
         if (matched.status === 'matched') teacher = matched.teacher;
         else {
