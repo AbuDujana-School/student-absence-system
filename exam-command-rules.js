@@ -1508,16 +1508,14 @@ const ConstraintValidator = {
       const seats=[];
       const fixedIds=new Set();
       const fixedUsesByTeacher=new Map();
-      let invalidFixed=0;
+
 
       dayCommittees.forEach(committee=>{
         const required=getRequiredMonitorCount(committee);
         const lock=(state.lockedCommittees||{})[String(committee.uid)]||{};
-        if(required<2&&lock.inv2Id)invalidFixed++;
         [['inv1',lock.inv1Id],['inv2',lock.inv2Id]].forEach(([slot,rawId],index)=>{
           if(index>=required||!rawId)return;
           const id=String(rawId);
-          fixedIds.add(id);
           const uses=fixedUsesByTeacher.get(id)||[];
           uses.push({committee,slot,id});
           fixedUsesByTeacher.set(id,uses);
@@ -1531,17 +1529,20 @@ const ConstraintValidator = {
 
       fixedUsesByTeacher.forEach((uses,id)=>{
         if(uses.length>1){
-          // A duplicate manual pin invalidates every occurrence; neither one
-          // wins merely because it appeared first in the saved committee array.
-          invalidFixed+=uses.length;
+          // A duplicate manual pin invalidates every occurrence. Keep each
+          // affected seat open so a different eligible teacher may cover it.
+          uses.forEach(use=>seats.push({committee:use.committee,slot:use.slot}));
           return;
         }
         const use=uses[0];
         const teacher=roster.find(item=>String(item.id)===id);
         if(!teacher||!eligible(teacher,use.committee,date,map,floorChecker)){
-          invalidFixed++;
+          // A stale, absent, excused or otherwise ineligible lock is not treated
+          // as an unfillable seat; the matching pass must try a safe replacement.
+          seats.push({committee:use.committee,slot:use.slot});
           return;
         }
+        fixedIds.add(id);
         const planned=plannedByUid.get(String(use.committee.uid));
         if(planned)planned[use.slot]={...teacher};
       });
@@ -1582,7 +1583,7 @@ const ConstraintValidator = {
         if(planned)planned[seat.slot]={...remainingTeachers[teacherIndex]};
       });
       const required=seats.length;
-      const shortage=invalidFixed+Math.max(0,required-matched);
+      const shortage=Math.max(0,required-matched);
       const available=eligibleCounts.filter(count=>count>0).length;
       const releasedTeachers=roster.filter(teacher=>this.isGradingReleaseDay(teacher,date,map)).length;
 
@@ -1625,7 +1626,7 @@ const ConstraintValidator = {
       return {
         date,shortage,slack:available-required,available,required,
         reserveRequired,reserveAvailable,reserveShortage,reserveAdditionalAvailable,
-        releasedTeachers,blocked:invalidFixed>0
+        releasedTeachers,blocked:false
       };
     };
 
