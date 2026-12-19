@@ -1439,7 +1439,8 @@ assert.ok(officialPrintCenter.includes('ساعات المراقبة (9–11)') &
   !officialPrintCenter.includes('ساعات الثاني عشر المدفوعة') &&
   !officialPrintCenter.includes('الدبلوم العام') &&
   officialPrintCenter.includes('إجمالي الساعات') &&
-  officialPrintCenter.includes('أيام المراقبة (تواريخ فريدة)') &&
+  officialPrintCenter.includes('<th class="oh-days-head">أيام المراقبة</th>') &&
+  !officialPrintCenter.includes('أيام المراقبة (تواريخ فريدة)') &&
   officialPrintCenter.includes("var grade12Mark = hasGrade12Duty ? '✓' : 'X';") &&
   officialPrintCenter.includes('class="oh-grade12-mark ') &&
   officialPrintCenter.includes('classCode:printClassLabel(record)') &&
@@ -1957,7 +1958,8 @@ assert.ok(oneDayHours.roster[0].id === 'print-t2' &&
 const combinedDayHours = printApi.hoursModel('combined',[printDate1]);
 assert.equal(combinedDayHours.roster.find(teacher => teacher.id === 'print-t1')?.actualDutyCount,1,
   'Combined workload must count a teacher/date once even when the teacher has more than one period assignment');
-assert.ok(printApi.hoursHtml([printDate1]).includes('أيام المراقبة (تواريخ فريدة)'),
+assert.ok(printApi.hoursHtml([printDate1]).includes('<th class="oh-days-head">أيام المراقبة</th>') &&
+  !printApi.hoursHtml([printDate1]).includes('أيام المراقبة (تواريخ فريدة)'),
   'The combined actual-hours report must expose the unique-date count beside the hours total');
 const comprehensiveDay = printApi.comprehensiveReportHtml([printDate1]);
 const comprehensiveCoreModel = printApi.signatureModel(printDate1, 'core');
