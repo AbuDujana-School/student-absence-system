@@ -15305,6 +15305,10 @@ test("stale official-edit workspace is archived before a fresh edit opens from t
     workspaceMode: false
   });
   await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await expect(page.locator("#exam-workspace-edit")).toBeVisible();
+  await expect(page.locator("#exam-workspace-edit")).toBeEnabled();
+  await page.locator("#exam-workspace-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, {
     timeout: 20000
   });
