@@ -13,7 +13,14 @@
   const hasEditableExamWorkspace = () =>
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
   async function requireDraftEditWorkspaceAccess() {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
+    // The ordinary manager guard also requires an already-open workspace.
+    // This entry point must be able to create that workspace from the approved
+    // view, so check the administrator capability directly before switching.
+    const canOpenOfficialEditWorkspace =
+      examCloudAccess?.canManage === true &&
+      examCloudAccess?.isGeneralAdmin === true &&
+      !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict;
+    if (!canOpenOfficialEditWorkspace) {
       showToast('تعديل بيانات المراقبة والتفريغ متاح لمدير النظام العام فقط.', 'warning');
       return false;
     }
