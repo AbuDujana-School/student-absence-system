@@ -1966,7 +1966,7 @@ assert.ok(!allocation.includes('floorMonitorConflict(') &&
   'Committee allocation and manual committee replacement must not consume the independent floor-monitor records');
 const floorConflictStart = distributionManager.indexOf('function floorMonitorConflict(');
 const floorConflictEnd = distributionManager.indexOf('function renderFloorMonitorAssignments(', floorConflictStart);
-const floorConflictSource = distributionManager.slice(floorConflictStart, floorConflictEnd);
+const manualFloorConflictSource = distributionManager.slice(floorConflictStart, floorConflictEnd);
 const independentFloorSaveStart = distributionManager.indexOf('async function saveIndependentFloorMonitorSelection(');
 const independentFloorSaveEnd = distributionManager.indexOf('function typedFloorMonitorId(', independentFloorSaveStart);
 const independentFloorSaveSource = distributionManager.slice(independentFloorSaveStart, independentFloorSaveEnd);
@@ -1978,7 +1978,7 @@ const finalFloorApprovalEnd = html.indexOf('function getInteractiveAssignmentApp
 const finalFloorApprovalSource = html.slice(finalFloorApprovalStart, finalFloorApprovalEnd);
 const floorApprovalStart = html.indexOf('function getFloorMonitorAssignmentIssues(');
 const floorApprovalEnd = html.indexOf('async function runDistribution(', floorApprovalStart);
-const floorApprovalSource = html.slice(floorApprovalStart, floorApprovalEnd);
+const manualFloorApprovalSource = html.slice(floorApprovalStart, floorApprovalEnd);
 const directoryReleaseProjectionStart = managementView.indexOf('const releaseEntries=getTeacherGroupGradingReleaseEntries(');
 const directoryReleaseProjectionEnd = managementView.indexOf('heading=`', directoryReleaseProjectionStart);
 const directoryReleaseProjection = managementView.slice(directoryReleaseProjectionStart, directoryReleaseProjectionEnd);
@@ -1991,7 +1991,7 @@ assert.ok(uiHelpers.includes('function getTeacherGroupGradingReleaseEntries(') &
   !directoryReleaseProjection.includes('excludedDates'),
   'Teacher department cards and group headings must show approved bulk subject release dates only; individual exclusions stay out of the group projection');
 assert.ok(floorConflictStart >= 0 && floorConflictEnd > floorConflictStart &&
-  !floorConflictSource.includes('ConstraintValidator.isExcused') && !floorConflictSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  !manualFloorConflictSource.includes('ConstraintValidator.isExcused') && !manualFloorConflictSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   independentFloorSaveStart >= 0 && independentFloorSaveEnd > independentFloorSaveStart &&
   !independentFloorSaveSource.includes('ConstraintValidator.isExcused') && !independentFloorSaveSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   independentFloorCandidatesStart >= 0 && independentFloorCandidatesEnd > independentFloorCandidatesStart &&
@@ -1999,7 +1999,7 @@ assert.ok(floorConflictStart >= 0 && floorConflictEnd > floorConflictStart &&
   independentFloorCandidatesSource.includes('currentGroupIds.has(teacher.id)'),
   'Manual floor-monitor candidate, save and conflict paths must allow correction-release teachers while still rejecting other same-day conflicts');
 assert.ok(floorApprovalStart >= 0 && floorApprovalEnd > floorApprovalStart &&
-  !floorApprovalSource.includes('ConstraintValidator.isExcused') && !floorApprovalSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  !manualFloorApprovalSource.includes('ConstraintValidator.isExcused') && !manualFloorApprovalSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   finalFloorApprovalStart >= 0 && finalFloorApprovalEnd > finalFloorApprovalStart &&
   !finalFloorApprovalSource.includes('ConstraintValidator.isExcused') && !finalFloorApprovalSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   finalFloorApprovalSource.includes('hasFloorDuty(person, committee)') &&
