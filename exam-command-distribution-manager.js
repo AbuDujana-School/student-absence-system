@@ -1381,7 +1381,13 @@
         ? '<small class="edm-release-recommendation">'+
             (recommendationDate?'المقترح بعد تحليل ضغط الأيام: '+esc(recommendationDate)+' — ':'')+
             esc(row.reason||'لم يعثر التحليل على يوم مناسب؛ راجع تفاصيل التغطية.')+
-            (Number.isFinite(Number(row.shortage))?' (العجز التقديري: '+Number(row.shortage)+' مقعد)':'')+
+            (row.shortage!==null&&row.shortage!==undefined&&Number.isFinite(Number(row.shortage))
+              ? ' (العجز التقديري: '+Number(row.shortage)+' مقعد)' : '')+
+            (row.reserveShortage!==null&&row.reserveShortage!==undefined&&Number.isFinite(Number(row.reserveShortage))
+              ? '؛ الاحتياط الأساسي: '+Number(row.reserveAvailable||0)+' من '+Number(row.reserveRequired||0)+
+                '؛ العجز '+Number(row.reserveShortage)+
+                (Number(row.reserveAdditionalAvailable||0)?'؛ احتياط إضافي متاح '+Number(row.reserveAdditionalAvailable):'')
+              : '')+
           '</small>'
         : '';
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
