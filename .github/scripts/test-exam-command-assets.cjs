@@ -484,7 +484,7 @@ assert.match(rules, /function getGradingGroupsForExam\(exam\)[\s\S]*?const actua
   'Release triggers must be derived from the actual subject field, never linked beneficiary subject keys.');
 assert.doesNotMatch(rules, /exam\?\.subjKeys/,
   'The trigger-group resolver must not read beneficiary-link subject keys.');
-assert.match(rules, /const groups = this\.getGradingGroupsForExam\(\{\s*subject: subjectKey\s*\}\)/),
+assert.match(rules, /const groups = this\.getGradingGroupsForExam\(\{\s*subject: subjectKey\s*\}\)/,
   'The actual exam subject alone must trigger a release; beneficiary subject keys must not become triggers.');
 assert.doesNotMatch(rules, /subject: subjectLabel,\s*subjKeys: subjectMatchKeys/,
   'Linked beneficiary subjects must not leak into the correction-release trigger decision.');
