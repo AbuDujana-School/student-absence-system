@@ -13733,6 +13733,12 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
   ), { timeout:15000 }).toBe("edit");
+  // Resuming the workspace may rebuild the main view and close the manager modal.
+  // Reopen it before asserting the draft-backed rows rendered by the manager.
+  const managerModal = page.locator("#modal-floor-monitor-manager");
+  if (!(await managerModal.isVisible())) {
+    await page.locator("#btn-floor-monitor-manager").click();
+  }
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
 
   const afterResume = await page.evaluate(() => ({
