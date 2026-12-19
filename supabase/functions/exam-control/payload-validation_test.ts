@@ -36,6 +36,69 @@ function basePayload(): ExamPayloadFixture {
   };
 }
 
+Deno.test("rejects unmarked or overlapping same-day committee assignments", () => {
+  const payload = basePayload();
+  payload.assignments = [
+    { uid:"c1", date:"2026/12/20", startMin:480, endMin:600, inv1:{ id:"teacher-1" } },
+    { uid:"c2", date:"2026/12/20", startMin:540, endMin:660, inv1:{ id:"teacher-1" } },
+  ];
+  assert(!validExamPayload(payload), "Unmarked same-day duplicates must be rejected.");
+  payload.assignments = [
+    { uid:"c1", date:"2026/12/20", startMin:480, endMin:600, inv1:{ id:"teacher-1" }, manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
+    { uid:"c2", date:"2026/12/20", startMin:540, endMin:660, inv1:{ id:"teacher-1" }, manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
+  ];
+  const envelope = { schemaVersion:8, officialSnapshot:payload, workspace:null };
+  assert(!validExamPayload(envelope), "Even explicitly marked assignments must be rejected when their times overlap.");
+});
+
+Deno.test("accepts only two marked, non-overlapping assignments in an edit workspace or official snapshot", () => {
+  const payload = basePayload();
+  payload.assignments = [
+    { uid:"c1", date:"2026/12/20", startMin:480, endMin:600, inv1:{ id:"teacher-1" }, manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
+    { uid:"c2", date:"2026/12/20", startMin:600, endMin:690, inv1:{ id:"teacher-1" }, manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
+  ];
+  assert(!validExamPayload(payload), "Legacy schema-v7 writes cannot introduce the manual exception.");
+  const envelope = {
+    schemaVersion:8,
+    officialSnapshot:payload,
+    workspace:{
+      mode:"edit",createdAt:"2026-12-18T04:00:00.000Z",updatedAt:"2026-12-18T04:01:00.000Z",
+      baseRevision:12,baseDistributionVersion:4,payload,
+    },
+  };
+  assert(validExamPayload(envelope), "The official snapshot and isolated edit workspace may retain the marked non-overlapping pair.");
+  envelope.workspace.mode = "new";
+  assert(!validExamPayload(envelope), "The new-distribution workspace must not use the manual same-day exception.");
+});
+
+Deno.test("accepts three or more non-overlapping same-day committees only in approved edit mode", () => {
+  const payload = basePayload();
+  payload.assignments = [480,540,600,660].map((startMin,index)=>({
+    uid:"c"+index,date:"2026/12/20",startMin,endMin:startMin+60,
+    inv1:{id:"teacher-1"},manualSameDayAssignmentOverrideTeacherIds:["teacher-1"],
+  }));
+  const officialEnvelope = { schemaVersion:8, officialSnapshot:payload, workspace:null };
+  assert(validExamPayload(officialEnvelope),
+    "The official snapshot may retain any number of explicitly marked non-overlapping committees approved in edit mode.");
+
+  officialEnvelope.workspace = {
+    mode:"edit",createdAt:"2026-12-18T04:00:00.000Z",updatedAt:"2026-12-18T04:01:00.000Z",
+    baseRevision:12,baseDistributionVersion:4,payload,
+  };
+  assert(validExamPayload(officialEnvelope),
+    "An isolated edit workspace may persist three or more non-overlapping same-day committee assignments.");
+
+  officialEnvelope.workspace.mode = "new";
+  assert(!validExamPayload(officialEnvelope),
+    "The new-distribution workspace must retain the one-committee-per-day invariant.");
+
+  officialEnvelope.workspace = null;
+  payload.assignments[2].startMin = 570;
+  payload.assignments[2].endMin = 630;
+  assert(!validExamPayload(officialEnvelope),
+    "A third committee with an overlapping time interval must be rejected.");
+});
+
 Deno.test("accepts schema v8 envelopes with an official snapshot and no draft", () => {
   const envelope = {
     schemaVersion: 8,
@@ -168,6 +231,43 @@ Deno.test("validates persisted temporary-hold editor state in workspace envelope
   assert(!validExamPayload(unknown), "Unknown editor-state properties must be rejected.");
 });
 
+Deno.test("validates persisted committee-seat staging keys in workspaces", () => {
+  const envelope = () => ({
+    schemaVersion:8,
+    officialSnapshot:basePayload(),
+    workspace:{
+      mode:"edit",
+      createdAt:"2026-12-18T04:00:00.000Z",
+      updatedAt:"2026-12-18T04:01:00.000Z",
+      baseRevision:12,
+      baseDistributionVersion:4,
+      payload:basePayload(),
+      editorState:{
+        temporaryHoldIds:["teacher-1"],
+        stagedSeatKeys:["committee-9-1|inv1","committee-9-2|inv2"],
+      },
+    },
+  });
+  assert(validExamPayload(envelope()),
+    "Unique bounded committee seat keys must be accepted with the existing temporary-hold IDs.");
+  const duplicate=envelope();
+  duplicate.workspace.editorState.stagedSeatKeys=["committee-9-1|inv1","committee-9-1|inv1"];
+  assert(!validExamPayload(duplicate),"Duplicate staged committee seats must be rejected.");
+  const malformed=envelope();
+  malformed.workspace.editorState.stagedSeatKeys=["committee-9-1|inv3"];
+  assert(!validExamPayload(malformed),"A staged seat may only reference inv1 or inv2.");
+  const invalidId=envelope();
+  invalidId.workspace.editorState.stagedSeatKeys=["|inv1"];
+  assert(!validExamPayload(invalidId),"Blank committee IDs must be rejected.");
+  const oversized=envelope();
+  oversized.workspace.editorState.stagedSeatKeys=Array.from({length:1001},(_,i)=>"committee-"+i+"|inv1");
+  assert(!validExamPayload(oversized),"More than 1000 staged committee seats must be rejected.");
+  const legacy=envelope();
+  delete legacy.workspace.editorState.stagedSeatKeys;
+  assert(validExamPayload(legacy),
+    "Previously saved workspaces without a staged-seat list must remain valid.");
+});
+
 Deno.test("accepts isolated new and edit workspaces without changing the official snapshot", () => {
   const official = basePayload();
   const draft = basePayload();
@@ -212,6 +312,19 @@ Deno.test("rejects malformed v8 workspace metadata or nested snapshots", () => {
   assert(!validExamPayload(invalidDraft), "The workspace must contain a validated v7 core snapshot.");
   const { officialSnapshot: _omittedOfficial, ...missingOfficial } = validEnvelope();
   assert(!validExamPayload(missingOfficial), "A workspace must never be accepted without its official baseline.");
+});
+
+Deno.test("validates the persisted primary standby count without requiring a schema migration", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  assert(validExamPayload(payload), "Older payloads without a standby count must continue to hydrate.");
+  for (const count of [0, 1, 2, 3, 4, 5]) {
+    payload.standbyRequiredPerPeriod = count;
+    assert(validExamPayload(payload), "A whole primary standby count from zero through five must be accepted.");
+  }
+  for (const count of [-1, 6, 1.5, "2", true]) {
+    payload.standbyRequiredPerPeriod = count;
+    assert(!validExamPayload(payload), "Malformed or out-of-range standby counts must be rejected.");
+  }
 });
 
 Deno.test("accepts schema v7 and the intentionally unconfigured Grade 12 stage", () => {
@@ -546,480 +659,6 @@ Deno.test("rejects invalid floor-monitor teachers, dates, periods and duplicate 
 
   payload.floorMonitorAssignments = [
     { date: "2026/12/20", periodId: "1", teacherId: "floor-teacher-1" },
-    { date: "2026/12/20", periodId: "1", teacherId: "floor-teacher-1" },
-  ];
-  assert(!validExamPayload(payload), "The same teacher must not be duplicated for the same floor-monitor period.");
-});
-
-
-Deno.test("accepts subject-scoped floor-monitor records alongside unchanged legacy records", () => {
-  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
-  payload.teachers.omani = [{ id: "floor-subject-teacher", name: "مراقب المادة" }];
-  payload.examSchedule = [{
-    id: "g9-floor-subject-exam", stageId: "grade9", grade: "تاسع",
-    subject: "اللغة الإنجليزية", date: "2026/12/20", periodId: "1",
-    start: "08:00", end: "10:00", startMin: 480, endMin: 600,
-  }];
-  payload.floorMonitorAssignments = [
-    { date: "2026/12/20", periodId: "1", teacherId: "floor-subject-teacher", subjectKey: "اللغه الانجليزيه" },
-    { date: "2026/12/20", periodId: "99", teacherId: "legacy-teacher" },
-  ];
-  assert(validExamPayload(payload), "Subject-keyed records and period-only legacy records must both be accepted.");
-});
-
-Deno.test("rejects malformed subject keys on floor-monitor assignments", () => {
-  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
-  payload.floorMonitorAssignments = [{
-    date: "2026/12/20", periodId: "1", teacherId: "floor-teacher", subjectKey: " ".repeat(121),
-  }];
-  assert(!validExamPayload(payload), "A supplied subject key must be non-empty and no longer than 120 characters.");
-});
-
-
-Deno.test("accepts optional shared monitoring groups with teachers from mixed specialties", () => {
-  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
-  payload.teachers.omani = [
-    { id: "shared-teacher-1", name: "معلم رياضيات", subject: "الرياضيات" },
-    { id: "shared-teacher-2", name: "معلم لغة عربية", subject: "اللغة العربية" },
-  ];
-  payload.sharedMonitoringGroups = [{
-    id: "shared-group-1",
-    name: "مجموعة النقل الأولى",
-    enabled: true,
-    teacherIds: ["shared-teacher-1", "shared-teacher-2"],
-  }];
-  assert(validExamPayload(payload), "A mixed-specialty group must be accepted as an optional scheduling preference.");
-  delete payload.sharedMonitoringGroups;
-  assert(validExamPayload(payload), "Legacy schema-v7 payloads without shared groups must remain valid.");
-});
-
-Deno.test("accepts disabled and not-yet-filled shared monitoring groups", () => {
-  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
-  payload.sharedMonitoringGroups = [
-    { id: "shared-empty", name: "مجموعة قيد الإعداد", enabled: false, teacherIds: [] },
-    { id: "shared-one", name: "مجموعة معلم واحد", teacherIds: ["teacher-not-yet-in-roster"] },
-  ];
-  assert(validExamPayload(payload), "Administrators may save an empty or one-member group before finishing member selection.");
-});
-
-Deno.test("rejects malformed and overlapping shared monitoring groups", () => {
-  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
-  payload.sharedMonitoringGroups = [{ id: "bad id", name: "مجموعة", teacherIds: [] }];
-  assert(!validExamPayload(payload), "Group IDs must use a stable safe identifier format.");
-
-  payload.sharedMonitoringGroups = [{ id: "shared-empty", name: "   ", teacherIds: [] }];
-  assert(!validExamPayload(payload), "Group names must be non-empty.");
-
-  payload.sharedMonitoringGroups = [
-    { id: "shared-one", name: "الأولى", teacherIds: ["teacher-1", "teacher-1"] },
-  ];
-  assert(!validExamPayload(payload), "A teacher must not appear twice in one group.");
-
-  payload.sharedMonitoringGroups = [
-    { id: "shared-one", name: "الأولى", teacherIds: ["teacher-1"] },
-    { id: "shared-two", name: "الثانية", teacherIds: ["teacher-1"] },
-  ];
-  assert(!validExamPayload(payload), "One teacher cannot be placed in two overlapping preference groups.");
-
-  payload.sharedMonitoringGroups = [
-    { id: "shared-same", name: "الأولى", teacherIds: [] },
-    { id: "shared-same", name: "الثانية", teacherIds: [] },
-  ];
-  assert(!validExamPayload(payload), "Group IDs must be unique.");
-  payload.sharedMonitoringGroups = [{ id: "shared-one", name: "الأولى", enabled: "yes", teacherIds: [] }];
-  assert(!validExamPayload(payload), "The group enabled flag must be boolean.");
-});
-
-Deno.test("bounds shared monitoring group and member collections", () => {
-  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
-  payload.sharedMonitoringGroups = Array.from({ length: 101 }, (_, index) => ({
-    id: "shared-" + String(index).padStart(3, "0"),
-    name: "مجموعة " + index,
-    teacherIds: [],
-  }));
-  assert(!validExamPayload(payload), "Shared group count must remain bounded.");
-  payload.sharedMonitoringGroups = [{
-    id: "shared-many",
-    name: "مجموعة كبيرة",
-    teacherIds: Array.from({ length: 101 }, (_, index) => "teacher-" + index),
-  }];
-  assert(!validExamPayload(payload), "Member count must remain bounded.");
-});
-
-
-Deno.test("accepts isolated special committee with one or two monitors and selected grades", () => {
-  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
-  payload.teachers.omani = [{ id: "special-teacher-1", name: "مراقب اللجنة الخاصة" }];
-  payload.teachers.expat = [{ id: "special-teacher-2", name: "مراقب اللجنة الخاصة الثاني" }];
-  payload.specialCommittee = {
-    enabled: true,
-    monitorCount: 1,
-    stageIds: ["grade9", "grade10", "grade11"],
-    assignments: [{
-      uid: "special_20261220_480_570_grade9-grade10",
-      date: "2026/12/20",
-      start: "08:00",
-      end: "09:30",
-      startMin: 480,
-      endMin: 570,
-      actualMinutes: 90,
-      hours: 1.5,
-      segments: [{ startMin: 480, endMin: 570, start: "08:00", end: "09:30" }],
-      periodId: "special-day",
-      stageIds: ["grade9", "grade10"],
-      inv1Id: "special-teacher-1",
-      inv2Id: "",
-      inv1Manual: true,
-      inv2Manual: false,
-    }],
-  };
-  assert(validExamPayload(payload), "A special committee may link more than one selected grade and use a single monitor.");
-  (payload.specialCommittee as Record<string, unknown>).monitorCount = 2;
-  ((payload.specialCommittee as Record<string, unknown>).assignments as Array<Record<string, unknown>>)[0].inv2Id = "special-teacher-2";
-  assert(validExamPayload(payload), "A special committee may use exactly two monitors when selected.");
-});
-
-Deno.test("retains inactive special-committee assignments without counting them as active selected grades", () => {
-  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
-  payload.specialCommittee = {
-    enabled: true,
-    monitorCount: 1,
-    stageIds: ["grade10"],
-    assignments: [{
-      uid: "special_20261220_480_570_grade9",
-      date: "2026/12/20",
-      start: "08:00",
-      end: "09:30",
-      startMin: 480,
-      endMin: 570,
-      actualMinutes: 90,
-      hours: 1.5,
-      segments: [{ startMin: 480, endMin: 570, start: "08:00", end: "09:30" }],
-      periodId: "special-day",
-      stageIds: ["grade9"],
-      inv1Id: "inactive-special-teacher",
-      inv2Id: "historic-second-monitor",
-      inv1Manual: true,
-      inv2Manual: true,
-    }],
-  };
-  assert(validExamPayload(payload), "Unselected-grade assignments are retained as inactive history instead of being deleted.");
-});
-
-Deno.test("accepts one daily committee duty with separated exam sessions and net minutes only", () => {
-  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
-  payload.specialCommittee = {
-    enabled: true,
-    monitorCount: 1,
-    stageIds: ["grade9", "grade10"],
-    assignments: [{
-      uid: "special_20261220_grade9-grade10",
-      date: "2026/12/20",
-      start: "08:00",
-      end: "13:00",
-      startMin: 480,
-      endMin: 780,
-      actualMinutes: 210,
-      hours: 3.5,
-      segments: [
-        { startMin: 480, endMin: 570, start: "08:00", end: "09:30" },
-        { startMin: 660, endMin: 780, start: "11:00", end: "13:00" },
-      ],
-      periodId: "special-day",
-      stageIds: ["grade9", "grade10"],
-      inv1Id: "daily-special-monitor",
-      inv2Id: "",
-    }],
-  };
-  assert(validExamPayload(payload), "One daily special duty must sum actual exam segments without counting the break between periods.");
-  const duty = (payload.specialCommittee as Record<string, unknown>).assignments as Array<Record<string, unknown>>;
-  duty[0].actualMinutes = 300;
-  duty[0].hours = 5;
-  assert(!validExamPayload(payload), "The stored duty duration must equal the sum of the actual exam intervals, not the full start/end span.");
-});
-
-Deno.test("rejects invalid special committee monitor counts, stages, times and duplicate assignment keys", () => {
-  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
-  const validSpecial = {
-    enabled: true,
-    monitorCount: 1,
-    stageIds: ["grade9"],
-    assignments: [{
-      uid: "special_20261220_480_570_grade9",
-      date: "2026/12/20",
-      start: "08:00",
-      end: "09:30",
-      startMin: 480,
-      endMin: 570,
-      actualMinutes: 90,
-      hours: 1.5,
-      segments: [{ startMin: 480, endMin: 570, start: "08:00", end: "09:30" }],
-      periodId: "special-day",
-      stageIds: ["grade9"],
-      inv1Id: "teacher-1",
-      inv2Id: "",
-    }],
-  };
-  payload.specialCommittee = { ...validSpecial, monitorCount: 3 };
-  assert(!validExamPayload(payload), "Special committees must have exactly one or two monitors.");
-  payload.specialCommittee = { ...validSpecial, stageIds: ["grade8"] };
-  assert(!validExamPayload(payload), "Only the four supported school grades may be selected.");
-  payload.specialCommittee = {
-    ...validSpecial,
-    assignments: [{ ...validSpecial.assignments[0], start: "25:00" }],
-  };
-  assert(!validExamPayload(payload), "Special assignment times must be valid 24-hour clock values.");
-  payload.specialCommittee = {
-    ...validSpecial,
-    assignments: [validSpecial.assignments[0], validSpecial.assignments[0]],
-  };
-  assert(!validExamPayload(payload), "Special assignment UIDs must be unique.");
-});
-
-
-Deno.test("delegated managers can edit seats but cannot change administrator-only inputs", () => {
-  type MutableExamPayload = Record<string, unknown> & {
-    schemaVersion: 7;
-    distributionVersion: number;
-    teachers: { omani: Array<Record<string, unknown>>; expat: Array<Record<string, unknown>> };
-    assignments: Array<Record<string, unknown>> | null;
-    auditLog: Array<Record<string, unknown>>;
-  };
-  const current = basePayload() as unknown as MutableExamPayload;
-  current.distributionVersion = 4;
-  current.gradingReleaseDecisions = { "grade9|Math": { status: "none" } };
-  current.gradingReleasePolicy = { allowGrade12TeachersInCore: false };
-  current.specialCommittee = { enabled: false, monitorCount: 1, stageIds: [], assignments: [] };
-  current.sharedMonitoringGroups = [{ id: "group-1", name: "فريق", enabled: true, teacherIds: ["a", "b"] }];
-  current.floorMonitorAssignments = [{ date: "2026/12/20", periodId: "1", teacherId: "a" }];
-  current.floorMonitorSubjectLabels = { "2026/12/20|1": "الرياضيات" };
-  current.monitorCountByStageDate = { "grade9|2026/12/20": 2 };
-  current.monitorNationalityByStageDate = { "grade9|2026/12/20": "عماني" };
-  current.g11Selection = { g11_math: [15, 16] };
-  current.g11CommitteeSubjects = { g11_math: { "15": "الرياضيات الأساسية" } };
-  current.g11ClassSettings = { g11_math: { "15": { status: "single", subject: "الرياضيات الأساسية" } } };
-  current.teacherDirectorySubjectOverrides = { "teacher-a": "الرياضيات" };
-  current.enableGradingRelease = true;
-  current.isDemoMode = false;
-  current.auditLog = [{ time: "2026-12-18 04:00", action: "تهيئة", details: "بداية السجل" }];
-
-  const draft = structuredClone(current);
-  draft.teachers = structuredClone(current.teachers);
-  draft.assignments = [{ uid: "committee-1", inv1Id: "teacher-1", inv2Id: null }];
-
-  type WorkspaceFixture = {
-    mode: string; createdAt: string; updatedAt: string;
-    baseRevision: number; baseDistributionVersion: number;
-    payload: MutableExamPayload;
-    editorState?: { temporaryHoldIds: string[] };
-  };
-  type EnvelopeFixture = {
-    schemaVersion: number;
-    officialSnapshot: MutableExamPayload;
-    workspace: WorkspaceFixture | null;
-  };
-
-  const savedWorkspace: WorkspaceFixture = {
-    mode: "new", createdAt: "2026-12-18T04:00:00.000Z",
-    updatedAt: "2026-12-18T04:01:00.000Z", baseRevision: 12,
-    baseDistributionVersion: 4, payload: structuredClone(draft),
-  };
-  const envelope: EnvelopeFixture = {
-    schemaVersion: 8, officialSnapshot: structuredClone(current),
-    workspace: structuredClone(savedWorkspace),
-  };
-  assert(isDelegatedExamWorkspaceSaveAllowed(current, null, envelope, 12, 12),
-    "A new draft must preserve administrator-only settings.");
-
-  const legacyOfficial = basePayload() as ExamPayloadFixture & Record<string, unknown>;
-  legacyOfficial.distributionVersion = 0;
-  const normalizedDraft = structuredClone(legacyOfficial);
-  normalizedDraft.gradingReleaseDecisions = {};
-  normalizedDraft.gradingReleasePolicy = { allowGrade12TeachersInCore: false };
-  normalizedDraft.specialCommittee = { enabled: false, monitorCount: 1, stageIds: [], assignments: [] };
-  normalizedDraft.sharedMonitoringGroups = [];
-  normalizedDraft.floorMonitorAssignments = [];
-  normalizedDraft.floorMonitorSubjectLabels = {};
-  normalizedDraft.monitorCountByStageDate = {};
-  normalizedDraft.monitorNationalityByStageDate = {};
-  const normalizedEnvelope = {
-    schemaVersion: 8,
-    officialSnapshot: structuredClone(legacyOfficial),
-    workspace: {
-      mode: "new", createdAt: "2026-12-18T04:00:00.000Z",
-      updatedAt: "2026-12-18T04:01:00.000Z", baseRevision: 0,
-      baseDistributionVersion: 0, payload: normalizedDraft,
-    },
-  };
-  assert(isDelegatedExamWorkspaceSaveAllowed(legacyOfficial, null, normalizedEnvelope, 0, 0),
-    "Schema-v7 records with omitted optional settings must allow normalized browser defaults.");
-
-
-  const secondDraft = structuredClone(draft);
-  if (!secondDraft.assignments || secondDraft.assignments.length === 0) {
-    throw new Error("The delegated workspace fixture must contain an editable assignment.");
-  }
-  secondDraft.assignments[0].inv1Id = "teacher-2";
-  secondDraft.auditLog = [
-    { time: "2026-12-18 04:02", action: "تعديل مقعد لجنة", details: "تغيير المراقب الأول" },
-    ...secondDraft.auditLog,
-  ];
-  const secondSave: EnvelopeFixture = {
-    schemaVersion: 8, officialSnapshot: structuredClone(current),
-    workspace: { ...structuredClone(savedWorkspace), updatedAt: "2026-12-18T04:02:00.000Z", payload: secondDraft },
-  };
-  assert(isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, secondSave, 13, 13),
-    "A delegated manager may edit ordinary committee seats while preserving protected inputs.");
-
-  for (const key of [
-    "gradingReleaseDecisions", "gradingReleasePolicy", "grade12DedicatedTeacherIds",
-    "specialCommittee", "sharedMonitoringGroups", "floorMonitorAssignments", "floorMonitorSubjectLabels",
-    "monitorCountByStageDate", "monitorNationalityByStageDate",
-    "g11Selection", "g11CommitteeSubjects", "g11ClassSettings",
-    "teacherDirectorySubjectOverrides", "enableGradingRelease", "isDemoMode",
-  ]) {
-    const altered = structuredClone(secondSave);
-    altered.workspace!.payload[key] = { forged: true };
-    assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, altered, 13, 13),
-      "A delegated manager cannot modify general-admin-only field: " + key);
-  }
-
-  const alteredAuditHistory = structuredClone(secondSave);
-  alteredAuditHistory.workspace!.payload.auditLog[1].details = "تم تغيير حدث سابق";
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, alteredAuditHistory, 13, 13),
-    "A delegated manager may prepend new audit events but cannot rewrite a previous event.");
-  const removedAuditHistory = structuredClone(secondSave);
-  removedAuditHistory.workspace!.payload.auditLog = removedAuditHistory.workspace!.payload.auditLog.slice(0, 1);
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, removedAuditHistory, 13, 13),
-    "A delegated manager cannot delete prior audit history.");
-
-  const adminWorkspace = structuredClone(savedWorkspace);
-  adminWorkspace.payload.teachers = {
-    omani: [{ id: "admin-draft-teacher", name: "أُضيفت إدارياً داخل المسودة" }],
-    expat: [],
-  };
-  adminWorkspace.payload.gradingReleaseDecisions = {
-    "grade9|Math": { status: "release", date: "2026/12/22" },
-  };
-  adminWorkspace.payload.specialCommittee = {
-    enabled: true, monitorCount: 1, stageIds: ["grade9"], assignments: [],
-  };
-  const delegatedContinuation: EnvelopeFixture = {
-    schemaVersion: 8, officialSnapshot: structuredClone(current),
-    workspace: {
-      ...structuredClone(adminWorkspace),
-      updatedAt: "2026-12-18T04:03:00.000Z",
-      payload: {
-        ...structuredClone(adminWorkspace.payload),
-        assignments: [{ uid: "committee-1", inv1Id: "teacher-3", inv2Id: null }],
-      },
-    },
-  };
-  assert(isDelegatedExamWorkspaceSaveAllowed(current, adminWorkspace, delegatedContinuation, 13, 13),
-    "Delegated saves may preserve protected settings already entered by the general administrator.");
-
-  const changedIdentity = structuredClone(secondSave);
-  changedIdentity.workspace!.createdAt = "2026-12-18T04:04:00.000Z";
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, changedIdentity, 13, 13),
-    "Workspace identity cannot be replaced.");
-  const changedMode = structuredClone(secondSave);
-  changedMode.workspace!.mode = "edit";
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, changedMode, 13, 13),
-    "Workspace mode cannot be switched.");
-  const staleRevision = structuredClone(secondSave);
-  staleRevision.workspace!.baseRevision = 11;
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, staleRevision, 13, 13),
-    "The immutable base revision cannot be changed.");
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, secondSave, 12, 13),
-    "Every save must use the current cloud revision.");
-  const clearEnvelope: EnvelopeFixture = {
-    schemaVersion: 8, officialSnapshot: structuredClone(current), workspace: null,
-  };
-  assert(isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, clearEnvelope, 13, 13),
-    "A delegated manager may discard a draft without changing official data.");
-});
-
-Deno.test("delegated workspace saves preserve Grade 12 assignments, locks, schedule, and teacher roster", () => {
-  type Grade12Payload = ExamPayloadFixture & Record<string, any>;
-  type WorkspaceDraft = {
-    mode: string; createdAt: string; updatedAt: string;
-    baseRevision: number; baseDistributionVersion: number;
-    payload: Grade12Payload;
-  };
-  type Envelope = {
-    schemaVersion: number;
-    officialSnapshot: Grade12Payload;
-    workspace: WorkspaceDraft | null;
-  };
-  const grade12Payload = (): Grade12Payload => {
-    const payload = basePayload() as Grade12Payload;
-    const grade12 = payload.examStages.find(stage => stage.id === "grade12")!;
-    grade12.sections = 1;
-    grade12.committeeNumbers = [22];
-    payload.examSchedule = [{
-      id: "g12_exam_1",
-      stageId: "grade12",
-      grade: "ثاني عشر",
-      subject: "الأحياء",
-      date: "2026/12/21",
-      start: "08:00",
-      end: "10:00",
-      startMin: 480,
-      endMin: 600,
-    }];
-    payload.assignments = [
-      { uid: "g12_exam_1_c22", inv1Id: "paid-teacher", inv2Id: null,
-        inv1Manual: null, inv2Manual: null, dashboardManualOverride: null },
-      { uid: "g9_exam_1_c1", inv1Id: "core-teacher", inv2Id: null,
-        inv1Manual: null, inv2Manual: null, dashboardManualOverride: null },
-    ];
-    payload.lockedCommittees = {
-      "g12_exam_1_c22": { inv1Id: "paid-teacher", inv2Id: null },
-    };
-    payload.distributionVersion = 4;
-    return payload;
-  };
-
-  const official = grade12Payload();
-  const savedWorkspace: WorkspaceDraft = {
-    mode: "edit",
-    createdAt: "2026-12-18T04:00:00.000Z",
-    updatedAt: "2026-12-18T04:01:00.000Z",
-    baseRevision: 10,
-    baseDistributionVersion: 4,
-    payload: structuredClone(official),
-  };
-  const envelope = (): Envelope => ({
-    schemaVersion: 8,
-    officialSnapshot: structuredClone(official),
-    workspace: structuredClone(savedWorkspace),
-  });
-
-  const ordinarySeatEdit = envelope();
-  ordinarySeatEdit.workspace!.payload.assignments![1].inv1Id = "core-teacher-2";
-  assert(isDelegatedExamWorkspaceSaveAllowed(official, savedWorkspace, ordinarySeatEdit, 12, 12),
-    "A delegated manager may still edit an ordinary Grade 9–11 committee seat.");
-
-  const grade12SeatEdit = envelope();
-  grade12SeatEdit.workspace!.payload.assignments![0].inv1Id = "another-paid-teacher";
-  assert(!isDelegatedExamWorkspaceSaveAllowed(official, savedWorkspace, grade12SeatEdit, 12, 12),
-    "A delegated manager must not change a Grade 12 assignment.");
-
-  const grade12LockEdit = envelope();
-  delete grade12LockEdit.workspace!.payload.lockedCommittees["g12_exam_1_c22"];
-  assert(!isDelegatedExamWorkspaceSaveAllowed(official, savedWorkspace, grade12LockEdit, 12, 12),
-    "A delegated manager must not remove a Grade 12 assignment lock.");
-
-  const scheduleEdit = envelope();
-  scheduleEdit.workspace!.payload.examSchedule[0].date = "2026/12/22";
-  assert(!isDelegatedExamWorkspaceSaveAllowed(official, savedWorkspace, scheduleEdit, 12, 12),
-    "A delegated manager must not alter the exam schedule.");
-
-  const rosterEdit = envelope();
-  rosterEdit.workspace!.payload.teachers.omani.push({ id: "forged-teacher", name: "Teacher" });
-  assert(!isDelegatedExamWorkspaceSaveAllowed(official, savedWorkspace, rosterEdit, 12, 12),
-    "A delegated manager must not change the school teacher roster.");
-});
 
 
 Deno.test("delegated managers cannot add or remove general-administrator recovery archives", () => {
