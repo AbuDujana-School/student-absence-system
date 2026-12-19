@@ -13235,6 +13235,16 @@ test("floor-monitor day save removes existing names even when their eligibility 
     return !saved.some(item => item.date === "2026/12/20");
   }), { timeout:15000 }).toBe(true);
 
+  // Verify the saved empty day survives a fresh boot and a cloud re-read.
+  await page.reload({ waitUntil:"domcontentloaded" });
+  await expectExamBootComplete(page, 15000);
+  await page.waitForFunction(() =>
+    window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout:15000 });
+  await page.locator("#btn-floor-monitor-manager").click();
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
+  const persistedAfterReload = corePayload(calls.latestCloudPayload())?.floorMonitorAssignments || [];
+  expect(persistedAfterReload.some(item => item.date === "2026/12/20")).toBe(false);
+
   const result = await page.evaluate(() => ({
     floor:state.floorMonitorAssignments,
     committeeAssignments:state.assignments
