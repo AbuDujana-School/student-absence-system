@@ -1935,7 +1935,8 @@
 
     // A fresh distribution starts the existing allocation engine in proposal
     // mode. The resulting proposal remains a draft and is not saved or approved.
-    if (mode === 'new' && !activeProposal()) byId('edm-auto-run')?.click();
+    // The administrator explicitly starts allocation from the workspace action;
+    // merely entering the new-distribution area must not calculate or save anything.
     return true;
   }
 
