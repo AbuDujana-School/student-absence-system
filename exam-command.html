@@ -1452,10 +1452,20 @@
           auditLog: state.auditLog.slice(0, 100),
           assignments: state.assignments ? state.assignments.map(c => ({
             uid: c.uid,
+            date: String(c.date || ''),
+            startMin: Number.isSafeInteger(Number(c.startMin)) ? Number(c.startMin) : null,
+            endMin: Number.isSafeInteger(Number(c.endMin)) ? Number(c.endMin) : null,
             inv1Id: c.inv1 ? c.inv1.id : null,
             inv2Id: c.inv2 ? c.inv2.id : null,
             inv1Manual: c.inv1?.externalManual === true ? { ...c.inv1 } : null,
             inv2Manual: c.inv2?.externalManual === true ? { ...c.inv2 } : null,
+            // Same-day multi-committee exceptions are edit-only and must survive
+            // local recovery, cloud workspace saves, and official approval.
+            manualSameDayAssignmentOverrideTeacherIds:
+              Array.isArray(c.manualSameDayAssignmentOverrideTeacherIds)
+                ? [...new Set(c.manualSameDayAssignmentOverrideTeacherIds
+                    .filter(id => typeof id === 'string' && id.trim()).map(String))]
+                : [],
             dashboardManualOverride: c.dashboardManualOverride
               ? { requiredMonitorCount: c.dashboardManualOverride.requiredMonitorCount,
                   nationalityOverride: c.dashboardManualOverride.nationalityOverride === true }
@@ -1590,6 +1600,17 @@
             typeof item.uid === 'string' && item.uid.trim() &&
             (item.inv1Id == null || typeof item.inv1Id === 'string') &&
             (item.inv2Id == null || typeof item.inv2Id === 'string') &&
+            (item.date == null || typeof item.date === 'string') &&
+            (item.startMin == null || (Number.isSafeInteger(item.startMin) && item.startMin >= 0 && item.startMin <= 1440)) &&
+            (item.endMin == null || (Number.isSafeInteger(item.endMin) && item.endMin >= 0 && item.endMin <= 1440)) &&
+            (item.startMin == null || item.endMin == null || item.endMin > item.startMin) &&
+            (item.manualSameDayAssignmentOverrideTeacherIds == null ||
+              (Array.isArray(item.manualSameDayAssignmentOverrideTeacherIds) &&
+                item.manualSameDayAssignmentOverrideTeacherIds.length <= 2 &&
+                item.manualSameDayAssignmentOverrideTeacherIds.every(id =>
+                  typeof id === 'string' && id.trim().length > 0 && id.length <= 256) &&
+                new Set(item.manualSameDayAssignmentOverrideTeacherIds).size ===
+                  item.manualSameDayAssignmentOverrideTeacherIds.length)) &&
             (!String(item.inv1Id || '').startsWith('external:') || !!item.inv1Manual) &&
             (!String(item.inv2Id || '').startsWith('external:') || !!item.inv2Manual) &&
             validManualMonitor(item.inv1Manual, item.inv1Id) &&
@@ -2006,6 +2027,11 @@
                 (s && s.inv1Id && tById[s.inv1Id] ? { ...tById[s.inv1Id] } : null),
               inv2: s?.inv2Manual ? { ...s.inv2Manual } :
                 (s && s.inv2Id && tById[s.inv2Id] ? { ...tById[s.inv2Id] } : null),
+              manualSameDayAssignmentOverrideTeacherIds:
+                Array.isArray(s?.manualSameDayAssignmentOverrideTeacherIds)
+                  ? [...new Set(s.manualSameDayAssignmentOverrideTeacherIds
+                      .filter(id => typeof id === 'string' && id.trim() && id.length <= 256).map(String))]
+                  : [],
               dashboardManualOverride: s?.dashboardManualOverride
                 ? { requiredMonitorCount: s.dashboardManualOverride.requiredMonitorCount,
                     nationalityOverride: s.dashboardManualOverride.nationalityOverride === true }
