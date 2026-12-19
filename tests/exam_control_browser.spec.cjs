@@ -624,7 +624,8 @@ test("new distribution starts without prior core committee pins while retaining 
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-2");
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-3");
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-7");
-  expect(draft.allocation.specialCommitteeHours).toBe(1);
+  // The configured Grade 9 exam session in this fixture is 08:00–10:00 (2 hours).
+  expect(draft.allocation.specialCommitteeHours).toBe(2);
   expect(draft.releaseDecision).toBe("none");
   expect(draft.official.assignments).toEqual(officialBefore.cloudSnapshot.assignments);
   expect(draft.official.distributionVersion).toBe(3);
