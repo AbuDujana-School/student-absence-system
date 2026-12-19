@@ -2595,6 +2595,40 @@
       other:available.filter(item => !isSameSubject(item))
     };
   }
+  async function moveCorrectionReleaseDate(key,targetDate) {
+    if (!canEditGradingRelease() || window.ExamDistributionWorkspace?.activeMode !== 'edit') {
+      showToast('نقل يوم التصحيح متاح لمدير النظام داخل تعديل التوزيع المعتمد فقط.', 'warning');
+      return false;
+    }
+    const row=(state.gradingReleaseSchedule||[]).find(item=>String(item.key)===String(key));
+    if (!row || row.status!=='released') {
+      showToast('تعذر العثور على تكليف التصحيح الفعّال لنقله.', 'warning');
+      return false;
+    }
+    if (row.policyLocked===true) {
+      showToast('هذا التفريغ مثبت بسياسة نظامية ولا يمكن نقله يدوياً.', 'warning');
+      return false;
+    }
+    const date=String(targetDate||'').trim().replace(/-/g,'/');
+    const validDate=/^\d{4}\/\d{2}\/\d{2}$/.test(date) && (() => {
+      const [year,month,day]=date.split('/').map(Number);
+      const parsed=new Date(Date.UTC(year,month-1,day));
+      return parsed.getUTCFullYear()===year&&parsed.getUTCMonth()===month-1&&parsed.getUTCDate()===day;
+    })();
+    if(!validDate){showToast('تاريخ النقل غير صحيح؛ لم يتغير يوم التصحيح.','warning');return false;}
+    if(date===dayKey(row.releaseDate||row.savedReleaseDate))return true;
+    await saveGradingReleaseDecision(row.key,'release',date);
+    const decision=state.gradingReleaseDecisions?.[row.key];
+    const refreshed=(state.gradingReleaseSchedule||[]).find(item=>String(item.key)===String(row.key));
+    const confirmed=decision?.status==='release'&&dayKey(decision.date)===date&&
+      refreshed?.status==='released'&&dayKey(refreshed.releaseDate)===date&&
+      !examCloudPendingPayload&&!examCloudConflict;
+    return confirmed;
+  }
+
+  window.ExamDistributionManagerAPI = {
+    moveCorrectionReleaseDate
+  };
   window.ExamFloorMonitorManagerAPI = {
     getContext:getIndependentFloorMonitorContext,
     getCandidates:getIndependentFloorMonitorCandidates,
