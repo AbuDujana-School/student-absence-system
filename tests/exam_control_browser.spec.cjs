@@ -1010,6 +1010,10 @@ function buildCorrectionReleaseFixture(includeFloorConflict = false) {
 
 test("same-subject teacher is allowed to remain a floor monitor through official edit approval", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
+  // A teacher given a personal exception on this date remains eligible for
+  // the manager-selected floor-monitor support duty, not for committee seats.
+  payload.teachers.omani.find(teacher => teacher.id === "correction-release-math-teacher")
+    .excludedDates = ["2026/12/20"];
   const floorDuty = {
     date:"2026/12/20",
     periodId:"1",
@@ -1033,6 +1037,9 @@ test("same-subject teacher is allowed to remain a floor monitor through official
     .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
   const persisted = calls.latestCloudPayload();
   expect(persisted.officialSnapshot.floorMonitorAssignments).toContainEqual(floorDuty);
+  expect(persisted.officialSnapshot.teachers.omani
+    .find(teacher => teacher.id === "correction-release-math-teacher").excludedDates)
+    .toContain("2026/12/20");
   expect(persisted.workspace).toBeNull();
   expect(persisted.officialEditWorkspace).toBeNull();
 });
@@ -13761,7 +13768,7 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     state.teachers = {
       omani:[{ id:"fm-eng-low", name:"معلم الإنجليزية الأقل نصاباً", subject:"اللغة الإنجليزية", nat:"عماني", excludedDates:[] }],
       expat:[
-        { id:"fm-eng-high", name:"معلم الإنجليزية الأعلى نصاباً", subject:"اللغة الإنجليزية", nat:"وافد", excludedDates:[] },
+        { id:"fm-eng-high", name:"معلم الإنجليزية الأعلى نصاباً", subject:"اللغة الإنجليزية", nat:"وافد", excludedDates:["2026/12/20"] },
         { id:"fm-math-basic", name:"معلم الرياضيات الأساسية", subject:"الرياضيات الأساسية", nat:"وافد", excludedDates:[] },
         { id:"fm-math-advanced", name:"معلم الرياضيات المتقدمة", subject:"الرياضيات المتقدمة", nat:"وافد", excludedDates:[] }
       ]
@@ -13791,6 +13798,8 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   // exam rooms. The subject-conflict rule remains specific to committee seats.
   const sameSubjectTeacherChoice = englishCard.locator("[data-fm-person-choice]");
   await expect(sameSubjectTeacherChoice.locator('option[value="fm-eng-high"]')).toHaveCount(1);
+  await expect(sameSubjectTeacherChoice.locator('option[value="fm-eng-high"]'))
+    .toContainText("استثناء هذا اليوم (متاح لمراقبة الدور)");
   await sameSubjectTeacherChoice.selectOption("fm-eng-high");
   await englishCard.locator("[data-fm-add-person]").click();
   await expect(englishCard.locator("[data-fm-person-row]"))
@@ -13835,9 +13844,11 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   expect(result.distributionVersion).toBe(committeeStateBefore.distributionVersion);
   expect(result.printed.some(item => item.name === "مراقب دور خارجي من خارج الدليل" &&
     item.periodLabel.includes("اللغة الإنجليزية"))).toBe(true);
-  expect(result.matrix).toContain('id="unmatched-alert"');
-  expect(result.matrix).toContain("om-reference-warning no-print");
-  expect(result.matrix).toContain("data-open-floor-manager");
+  // Manual-only names remain in print/signature outputs but never create
+  // a teacher-directory row, a floor dot, or an unmatched-directory warning.
+  expect(result.matrix).not.toContain('id="unmatched-alert"');
+  expect(result.matrix).not.toContain("om-reference-warning no-print");
+  expect(result.matrix).not.toContain("data-open-floor-manager");
   expect(result.matrix).not.toContain('<td class="om-teacher">مراقب دور خارجي من خارج الدليل</td>');
   // The matrix keeps its existing teacher-directory rows only; the separate
   // floor-duty signature list marks external names without inserting rows.
@@ -13964,6 +13975,9 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
   }];
   await openExam(page, { role:"admin", payload, workspaceMode:false });
   await expectExamBootComplete(page, 15000);
+  // The edit controls live inside the distribution manager; open that surface
+  // before entering the official-edit workspace.
+  await ensureDistributionManagerOpen(page);
   await page.locator("#exam-workspace-edit").click();
   mark("waiting for workspace edit mode");
   await expect.poll(() => page.evaluate(() =>
