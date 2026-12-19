@@ -15362,6 +15362,81 @@ test("stale official-edit workspace is archived before a fresh edit opens from t
 });
 
 
+test("legacy local workspace recovery preserves the server recovery archive omitted by the old cache", async ({ page }) => {
+  const official = buildWorkspaceApprovalFixture();
+  official.distributionVersion = 28;
+  const stalePayload = structuredClone(official);
+  stalePayload.assignments[0].inv1Id = "duty-swap-teacher-5";
+  const archivedWorkspace = {
+    mode: "edit",
+    createdAt: "2026-12-17T04:00:00.000Z",
+    updatedAt: "2026-12-18T08:00:00.000Z",
+    baseRevision: 3,
+    baseDistributionVersion: 26,
+    payload: structuredClone(official)
+  };
+  const recoveryRecord = {
+    archivedAt: "2026-12-19T07:00:00.000Z",
+    reason: "official-distribution-advanced",
+    supersededByDistributionVersion: 28,
+    workspace: archivedWorkspace
+  };
+  const cloudEnvelope = {
+    schemaVersion: 8,
+    officialSnapshot: official,
+    workspace: null,
+    officialEditWorkspace: null,
+    recoveryWorkspaces: [recoveryRecord]
+  };
+  const localCache = {
+    cacheVersion: 1,
+    baseRevision: 4,
+    savedAt: "2026-12-19T08:00:00.000Z",
+    // This is a schema-v8 local cache written before recoveryWorkspaces existed.
+    payload: {
+      schemaVersion: 8,
+      officialSnapshot: official,
+      workspace: null,
+      officialEditWorkspace: {
+        mode: "edit",
+        createdAt: "2026-12-18T04:00:00.000Z",
+        updatedAt: "2026-12-19T08:00:00.000Z",
+        baseRevision: 4,
+        baseDistributionVersion: 27,
+        payload: stalePayload
+      }
+    }
+  };
+
+  const calls = await openExam(page, {
+    role: "admin",
+    payload: cloudEnvelope,
+    localRecovery: localCache,
+    workspaceMode: false
+  });
+  await expectExamBootComplete(page);
+  await expect.poll(() => calls.latestCloudPayload()?.recoveryWorkspaces?.length).toBe(1);
+
+  const stateAfterRecovery = await page.evaluate(() => {
+    const local = JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null");
+    return {
+      localRecoveryCount: local?.payload?.recoveryWorkspaces?.length ?? -1,
+      localArchivedVersion: local?.payload?.recoveryWorkspaces?.[0]?.workspace?.baseDistributionVersion ?? null,
+      cloudRevision: examCloudRevision,
+      activeMode: window.ExamDistributionWorkspace?.activeMode ?? null
+    };
+  });
+
+  expect(stateAfterRecovery).toEqual({
+    localRecoveryCount: 1,
+    localArchivedVersion: 26,
+    cloudRevision: 5,
+    activeMode: null
+  });
+  expect(calls.latestCloudPayload().recoveryWorkspaces).toEqual([recoveryRecord]);
+  expect(calls.latestCloudPayload().officialEditWorkspace.baseDistributionVersion).toBe(27);
+});
+
 test("primary distribution action opens the manager and only explicit allocation starts the proposal editor", async ({ page }) => {
   test.setTimeout(90000);
   const payload = buildDutySwapFixture();
