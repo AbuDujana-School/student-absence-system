@@ -1394,7 +1394,18 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursOmitsSignatureLines: !hours.includes("مسؤول الكنترول") &&
         !hours.includes("رئيس لجنة الكنترول") && !hours.includes("اعتماد مدير المدرسة"),
       hoursShowsGrade12Combined: hours.includes("معلم ثاني عشر حصري"),
-      hoursShowsUniqueDates: hours.includes("أيام المراقبة (تواريخ فريدة)"),
+      hoursHasSimpleDaysHeading: hours.includes('<th class="oh-days-head">أيام المراقبة</th>') &&
+        !hours.includes("أيام المراقبة (تواريخ فريدة)"),
+      hoursCorrectionTeacherDaysUnaffected:
+        hoursCombined.roster.find(teacher => teacher.id === "official-print-1")?.actualDutyCount === 1 &&
+        hoursCombined.roster.find(teacher => teacher.id === "official-print-1")?.actualMinutes === 90 &&
+        (hoursCombined.duties.get("id:official-print-1|2026/12/23")?.correctionEntries.length || 0) === 1,
+      hoursFloorDutyVisibleWithoutCommitteeLoad:
+        hoursCombined.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true &&
+        hoursCombined.roster.find(teacher => teacher.id === "official-print-6")?.actualDutyCount === 0 &&
+        hoursCombined.roster.find(teacher => teacher.id === "official-print-6")?.actualMinutes === 0,
+      hoursHasGreenCorrectionCell: hours.includes('<td class="oh-correction-day">'),
+      hoursHasRoseFloorCell: hours.includes('<td class="oh-floor-day">'),
       hoursShowsSeparatedCategories: hours.includes("ساعات المراقبة (9–11)") &&
         hours.includes("مراقبة الثاني عشر") && hours.includes("إجمالي الساعات"),
       comprehensiveShowsCore: printDocuments.comprehensive.includes("الصفوف 9–11"),
@@ -1750,7 +1761,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursFloorOnlyTeacherMinutes).toBe(0);
   expect(result.hoursShowsActualDuration).toBe(true);
   expect(result.hoursShowsGrade12Combined).toBe(true);
-  expect(result.hoursShowsUniqueDates).toBe(true);
+  expect(result.hoursHasSimpleDaysHeading).toBe(true);
+  expect(result.hoursCorrectionTeacherDaysUnaffected).toBe(true);
+  expect(result.hoursFloorDutyVisibleWithoutCommitteeLoad).toBe(true);
+  expect(result.hoursHasGreenCorrectionCell).toBe(true);
+  expect(result.hoursHasRoseFloorCell).toBe(true);
   expect(result.hoursShowsSeparatedCategories).toBe(true);
   expect(result.hoursNoStandardReference).toBe(true);
   expect(result.comprehensiveShowsCore).toBe(true);
