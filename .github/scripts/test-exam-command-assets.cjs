@@ -60,11 +60,11 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261218-w
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-floor-save-4';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-floor-release-draft-2';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
-const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-print-action-routing-3';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261219-print-action-routing-3') &&
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-active-special-duty-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-official-whatsapp-snapshot-1';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261219-official-whatsapp-snapshot-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -949,9 +949,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v304['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v310['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v172['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v178['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1033,7 +1033,7 @@ assert.match(html, /id="btn-print-menu" type="button" aria-haspopup="dialog"/,
 assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
   'Service Worker must precache the independent floor-monitor manager');
 assert.ok(distributionManager.includes('const canOpen = examCloudAccess?.canManage === true') &&
-  distributionManager.includes('async function requireFloorMonitorEditAccess()') &&
+  distributionManager.includes('async function requireDraftEditWorkspaceAccess()') &&
   distributionManager.includes("await workspace.switchTo('edit')") &&
   distributionManager.includes('editable: canOpen && !saving && !activeProposal()'),
   'The general administrator can edit floor-monitor records from the approved view; the first save opens an isolated official-edit draft');
@@ -1314,7 +1314,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v304['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v310['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 

@@ -474,18 +474,18 @@
         <div class="edm-release-heading">
           <div>
             <h2 class="text-lg font-black">تفريغ المواد للتصحيح</h2>
-            <p>كل مادة في كل مرحلة لها قرار مستقل. يحدد مدير النظام وحده «يفرغ» أو «لا تفريغ» ويختار تاريخ التفريغ يدوياً. جميع المواد والمراحل متاحة للاختيار دون استثناءات أو قرارات مفروضة مسبقاً. عند اعتماد التاريخ يُفرّغ معلمو المادة المعنيون بالمرحلة المحددة فقط.</p>
+            <p>كل مادة في كل مرحلة لها قرار مستقل. يحدد مدير النظام «يفرغ» أو «لا تفريغ» ويختار تاريخ التفريغ يدوياً. تحفظ التعديلات في مسودة معاينة غير رسمية؛ وتبقى الكشوفات والإحصائيات والطباعة على آخر نسخة معتمدة حتى اعتماد المعاينة من إدارة التوزيع.</p>
           </div>
           <span class="edm-release-admin-note">مدير النظام فقط</span>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-300/30 bg-teal-950/20 px-4 py-3">
           <div>
-            <strong class="block text-sm font-black text-white">اعتماد مواعيد التفريغ</strong>
-            <span id="edm-release-save-all-status" class="text-xs text-slate-300" role="status" aria-live="polite">لا توجد تعديلات غير محفوظة.</span>
+            <strong class="block text-sm font-black text-white">حفظ تعديلات التفريغ في مسودة المعاينة</strong>
+            <span id="edm-release-save-all-status" class="text-xs text-slate-300" role="status" aria-live="polite">لا توجد تعديلات تفريغ غير محفوظة في المعاينة.</span>
           </div>
           <button id="edm-release-save-all" type="button" disabled
             class="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-black text-white shadow-lg transition hover:bg-teal-500 disabled:cursor-not-allowed disabled:opacity-40">
-            حفظ واعتماد مواعيد التفريغ
+            حفظ تعديلات التفريغ في المعاينة
           </button>
         </div>
         <div class="edm-release-table-wrap">
@@ -1279,12 +1279,12 @@
 <script src="./exam-command-management-view.js?v=20261218-workspace-guards-5"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261218-permission-workspace-5"></script>
-<script src="./exam-command-distribution-manager.js?v=20261218-floor-save-4"></script>
+<script src="./exam-command-distribution-manager.js?v=20261219-floor-release-draft-2"></script>
 <script src="./exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
-<script src="./exam-command-floor-monitor-manager.js?v=20261218-external-floor-3"></script>
+<script src="./exam-command-floor-monitor-manager.js?v=20261219-active-special-duty-1"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-print-center.js?v=20261219-print-action-routing-3"></script>
+<script src="./exam-command-print-center.js?v=20261219-official-whatsapp-snapshot-1"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -3499,12 +3499,78 @@
       return { ok: true, proposal: state.pendingDistributionProposal };
     }
 
-    function getFloorMonitorApprovalViolations(committees, activeSchedule) {
+    function getFloorMonitorApprovalViolations(committees, activeSchedule, approvedReleaseMap = null) {
       if (typeof ConstraintValidator.createFloorMonitorConflictChecker !== 'function') {
         return ['تعذر التحقق من سجلات مراقبة الدور؛ أوقفنا الاعتماد حفاظاً على سلامة التوزيع.'];
       }
       const conflicts = [];
       const hasFloorDuty = ConstraintValidator.createFloorMonitorConflictChecker(activeSchedule);
+      const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+      const teachersById = new Map(roster.map(teacher => [String(teacher?.id || ''), teacher]));
+      const schedule = Array.isArray(activeSchedule) ? activeSchedule : [];
+      const floorRows = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+      const normalizeDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
+      const normalizeSubject = value => String(value || '').normalize('NFKC')
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+        .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+        .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
+      const releaseMap = approvedReleaseMap && typeof approvedReleaseMap === 'object'
+        ? approvedReleaseMap : (state.releaseMap || state.coreReleaseMap || {});
+      const assignedTeacherDays = new Set();
+
+      // Validate the independent duty ledger as well as committee seats. A floor
+      // monitor who later receives an excuse, correction release, subject conflict,
+      // or active special-committee duty remains editable/removable in the draft,
+      // but the draft cannot be approved until the conflict is resolved.
+      floorRows.forEach(item => {
+        if (!item || item.manualOnly === true) return;
+        const teacherId = String(item.teacherId || '');
+        const teacher = teachersById.get(teacherId);
+        if (!teacher || !teacherId || teacherId.startsWith('manual-floor:')) return;
+        const date = normalizeDate(item.date);
+        const periodId = String(item.periodId || '').trim();
+        const periodRecords = schedule.filter(record =>
+          normalizeDate(record.date) === date &&
+          (!periodId || String(getExamPeriodId(record)) === periodId)
+        );
+        // Keep inactive/orphan records for review without blocking a valid approval.
+        if (!date || !periodRecords.length) return;
+
+        const identityKey = teacherId + '|' + date;
+        if (assignedTeacherDays.has(identityKey)) {
+          conflicts.push('المعلم ' + (teacher.name || teacherId) +
+            ' مكرر في أكثر من مجموعة لمراقبي الدور بتاريخ ' + date + '.');
+        } else {
+          assignedTeacherDays.add(identityKey);
+        }
+
+        if (ConstraintValidator.isExcused(teacher, date)) {
+          conflicts.push('المعلم ' + (teacher.name || teacherId) +
+            ' لديه استثناء مثبت بتاريخ ' + date + ' ولا يجوز اعتماده مراقب دور في هذا اليوم.');
+        }
+        if (ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMap)) {
+          conflicts.push('المعلم ' + (teacher.name || teacherId) +
+            ' لديه تفريغ للتصحيح بتاريخ ' + date + ' ويتعارض مع مراقبة الدور.');
+        }
+        if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(teacherId, date)) {
+          conflicts.push('المعلم ' + (teacher.name || teacherId) +
+            ' مكلف باللجنة الخاصة بتاريخ ' + date + ' ويتعارض مع مراقبة الدور.');
+        }
+
+        const subjectKey = normalizeSubject(item.subjectKey || '');
+        const subjectRecords = subjectKey
+          ? periodRecords.filter(record => [record.subject, ...(Array.isArray(record.subjKeys) ? record.subjKeys : [])]
+              .some(subject => normalizeSubject(subject) === subjectKey))
+          : [];
+        if (!subjectKey) {
+          conflicts.push('سجل مراقب الدور للمعلم ' + (teacher.name || teacherId) +
+            ' بتاريخ ' + date + ' غير مرتبط بمادة؛ راجعه أو أزله قبل الاعتماد.');
+        } else if (subjectRecords.some(record => ConstraintValidator.isSubjectConflict(teacher, record))) {
+          conflicts.push('تخصص المعلم ' + (teacher.name || teacherId) +
+            ' يتعارض مع مادة الاختبار المرتبطة بمراقبة الدور بتاريخ ' + date + '.');
+        }
+      });
+
       (Array.isArray(committees) ? committees : []).forEach(committee => {
         [committee?.inv1, committee?.inv2].filter(person =>
           person?.id && person.externalManual !== true
@@ -3631,7 +3697,7 @@
       }
       const proposedCommittees = [...(proposal.committees || []), ...(proposal.grade12Committees || [])];
       const independentAssignmentViolations = [
-        ...getFloorMonitorApprovalViolations(proposedCommittees, allActiveCommittees),
+        ...getFloorMonitorApprovalViolations(proposedCommittees, allActiveCommittees, freshReleasePlan.releaseMap),
         ...getInteractiveAssignmentApprovalViolations(proposedCommittees, allActiveCommittees)
       ];
       if (independentAssignmentViolations.length) {
@@ -3849,7 +3915,7 @@
         return {ok:false,reason,validation};
       }
       const independentAssignmentViolations = [
-        ...getFloorMonitorApprovalViolations(committees, active),
+        ...getFloorMonitorApprovalViolations(committees, active, release.releaseMap),
         ...getInteractiveAssignmentApprovalViolations(committees, active)
       ];
       if(independentAssignmentViolations.length){

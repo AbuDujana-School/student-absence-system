@@ -542,6 +542,13 @@ function buildWorkspaceApprovalFixture() {
 
 test("new distribution starts without prior core committee pins while retaining school inputs", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20", periodId: "1", subjectKey: "اختبار اول",
+    teacherId: "duty-swap-teacher-2"
+  }];
+  const excludedTeacher = [...payload.teachers.omani, ...payload.teachers.expat]
+    .find(teacher => teacher.id === "duty-swap-teacher-3");
+  excludedTeacher.excludedDates = ["2026/12/20"];
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
@@ -571,7 +578,26 @@ test("new distribution starts without prior core committee pins while retaining 
     specialAssignments: state.specialCommittee.assignments.map(item => ({
       uid: item.uid, inv1Id: item.inv1Id, inv1Manual: item.inv1Manual
     })),
+    floorMonitors: state.floorMonitorAssignments.map(item => ({ ...item })),
+    excludedDates: [...state.teachers.omani, ...state.teachers.expat].find(item => item.id === "duty-swap-teacher-3")?.excludedDates || [],
     releaseDecision: state.gradingReleaseDecisions['["grade9","workspace-test","اختبار تجريبي","test"]']?.status,
+    floorMonitorBlocksAssignedTeacher: ConstraintValidator.createFloorMonitorConflictChecker(state.examSchedule)(
+      state.teachers.expat.find(item => item.id === "duty-swap-teacher-2"), { date: "2026/12/20" }),
+    floorMonitorDoesNotBlockUnassignedTeacher: !ConstraintValidator.createFloorMonitorConflictChecker(state.examSchedule)(
+      state.teachers.omani.find(item => item.id === "duty-swap-teacher-1"), { date: "2026/12/20" }),
+    specialCommitteeBlocksOverlappingTeacher: window.ExamSpecialCommittee.hasTeacherDutyOnDate(
+      "duty-swap-teacher-7", "2026/12/20",
+      { date: "2026/12/20", startMin: 480, endMin: 600 }),
+    allocation: (() => {
+      const committee = getActiveCommittees().find(item => item.date === "2026/12/20");
+      const roster = [...state.teachers.omani, ...state.teachers.expat];
+      const result = AllocationEngine.runStrategy([committee], roster, {}, "date_asc");
+      return {
+        assignedTeacherId: result.committees[0]?.inv1?.id || "",
+        specialCommitteeHours: result.teacherStats.find(item => item.id === "duty-swap-teacher-7")?.specialCommitteeHours || 0,
+        metrics: result.metrics
+      };
+    })(),
     official: StorageManager.serialize().officialSnapshot
   }));
 
@@ -587,6 +613,19 @@ test("new distribution starts without prior core committee pins while retaining 
   expect(draft.specialAssignments).toEqual([{
     uid: "special-manual-workspace", inv1Id: "duty-swap-teacher-7", inv1Manual: true
   }]);
+  expect(draft.floorMonitors).toEqual([{
+    date: "2026/12/20", periodId: "1", subjectKey: "اختبار اول",
+    teacherId: "duty-swap-teacher-2"
+  }]);
+  expect(draft.excludedDates).toContain("2026/12/20");
+  expect(draft.floorMonitorBlocksAssignedTeacher).toBe(true);
+  expect(draft.floorMonitorDoesNotBlockUnassignedTeacher).toBe(true);
+  expect(draft.specialCommitteeBlocksOverlappingTeacher).toBe(true);
+  expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-2");
+  expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-3");
+  expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-7");
+  // The configured Grade 9 exam session in this fixture is 08:00–10:00 (2 hours).
+  expect(draft.allocation.specialCommitteeHours).toBe(2);
   expect(draft.releaseDecision).toBe("none");
   expect(draft.official.assignments).toEqual(officialBefore.cloudSnapshot.assignments);
   expect(draft.official.distributionVersion).toBe(3);
@@ -728,6 +767,44 @@ test("legacy daily and Grade 12 print execution reads official assignments while
   expect(result.liveDraftTeacherId).toBe("duty-swap-teacher-5");
 });
 
+test("WhatsApp daily roster keeps approved floor monitors while an edit draft removes them", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "1",
+    subjectKey: "اختبار اول",
+    teacherId: "duty-swap-teacher-2"
+  }];
+  await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#exam-workspace-edit").click();
+  await page.evaluate(() => {
+    state.floorMonitorAssignments = [];
+    if (!StorageManager.save()) throw new Error("Draft floor-monitor removal did not save locally.");
+  });
+  await page.waitForFunction(() => document.getElementById("exam-cloud-status")?.dataset.tone === "good", null, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const official = StorageManager.serialize().officialSnapshot;
+    const draft = StorageManager.serialize().officialEditWorkspace.payload;
+    const daily = window.ExamOfficialPrintCenter.whatsappDailyModel()
+      .find(item => item.date === "2026/12/20");
+    return {
+      activeMode: window.ExamDistributionWorkspace.activeMode,
+      officialFloorIds: official.floorMonitorAssignments.map(item => item.teacherId),
+      draftFloorCount: draft.floorMonitorAssignments.length,
+      liveDraftFloorCount: state.floorMonitorAssignments.length,
+      whatsappFloorNames: daily?.floorNames || []
+    };
+  });
+  expect(result.activeMode).toBe("edit");
+  expect(result.officialFloorIds).toContain("duty-swap-teacher-2");
+  expect(result.draftFloorCount).toBe(0);
+  expect(result.liveDraftFloorCount).toBe(0);
+  expect(result.whatsappFloorNames).toContain("معلم تبديل 2");
+});
+
 test("edit workspace approval uses optimistic cloud revision and preserves official data on conflict", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
@@ -764,6 +841,300 @@ test("edit workspace approval uses optimistic cloud revision and preserves offic
   expect(final.draftMonitor).toBe("duty-swap-teacher-5");
   expect(final.officialMonitor).toBe(officialBefore);
   expect(final.conflict).toContain("تعارض نسخة");
+});
+
+function buildCorrectionReleaseFixture(includeFloorConflict = false) {
+  const mathTeacher = {
+    id: "correction-release-math-teacher",
+    name: "معلم الرياضيات",
+    nat: "عماني",
+    subject: "الرياضيات",
+    directoryGroup: "math",
+    stageIds: ["grade9"],
+    excludedDates: ["2026/12/28"]
+  };
+  const monitorOne = {
+    id: "correction-release-monitor-1",
+    name: "مراقب اللجنة الأول",
+    nat: "عماني",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    stageIds: ["grade9"],
+    excludedDates: []
+  };
+  const monitorTwo = {
+    id: "correction-release-monitor-2",
+    name: "مراقب اللجنة الثاني",
+    // Grade 9's configured single-seat rule requires an Omani monitor.
+    // Keep this fixture valid so the approval regression reaches the intended
+    // correction-release versus floor-monitor conflict.
+    nat: "عماني",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    stageIds: ["grade9"],
+    excludedDates: []
+  };
+  const examSchedule = [{
+    id: "correction-release-math-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "الأحد",
+    date: "2026/12/20",
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "الرياضيات",
+    subjKeys: ["الرياضيات"]
+  }];
+  const assignments = [{
+    uid: "correction-release-math-exam_c1",
+    inv1Id: monitorOne.id,
+    inv2Id: null
+  }];
+  const floorMonitorAssignments = [];
+  if (includeFloorConflict) {
+    examSchedule.push({
+      id: "correction-release-science-exam",
+      stageId: "grade9",
+      grade: "تاسع",
+      day: "الخميس",
+      date: "2026/12/24",
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "العلوم",
+      subjKeys: ["العلوم"]
+    });
+    assignments.push({
+      uid: "correction-release-science-exam_c1",
+      // This is a two-seat committee with a valid mixed-nationality pair.
+      // Keep the fixture valid so approval reaches the intended floor-duty
+      // versus correction-release conflict check.
+      inv1Id: monitorOne.id,
+      inv2Id: monitorTwo.id
+    });
+    // This saved floor-monitor duty remains intact in the edit draft. A new
+    // correction-release decision for the same teacher/date must block approval.
+    floorMonitorAssignments.push({
+      date: "2026/12/24",
+      periodId: "1",
+      subjectKey: "العلوم",
+      teacherId: mathTeacher.id
+    });
+  }
+  return {
+    ...structuredClone(EMPTY_EXAM_PAYLOAD),
+    schemaVersion: 7,
+    examStages: [{
+      id: "grade9",
+      label: "تاسع",
+      sections: 1,
+      committeeNumbers: [1],
+      sortOrder: 9,
+      tone: "grade9"
+    }],
+    examSchedule,
+    g11Selection: {},
+    g11CommitteeSubjects: {},
+    g11ClassSettings: {},
+    teachers: { omani: [mathTeacher, monitorOne, monitorTwo], expat: [] },
+    monitorCountByStageDate: {
+      "grade9|2026/12/20": 1,
+      ...(includeFloorConflict ? { "grade9|2026/12/24": 2 } : {})
+    },
+    monitorNationalityByStageDate: {},
+    gradingReleaseDecisions: {},
+    floorMonitorAssignments,
+    assignments,
+    lockedCommittees: {},
+    distributionDirty: false,
+    distributionVersion: 12,
+    lastDistributedAt: "2026-12-18T06:00:00.000Z"
+  };
+}
+
+test("correction-release changes from the official view are saved to the edit draft and published only after approval", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    workspaceMode: false,
+    url: APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await page.locator("#nav-exam-grading-release").click();
+  const row = page.locator('#grading-release-control-rows tr[data-edm-release-row]')
+    .filter({ hasText: "الرياضيات" })
+    .first();
+  await expect(row).toBeVisible();
+  const key = await row.getAttribute("data-edm-release-row");
+  expect(key).toBeTruthy();
+  await row.locator("[data-edm-release-date]").fill("2026-12-24");
+  await row.locator("[data-edm-release-save]").click();
+
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout: 20000 }).toBe("edit");
+  await expect.poll(() => calls.some(call => call.action === "save_state" &&
+    call.payload?.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key]?.status === "release"), {
+    timeout: 15000
+  }).toBe(true);
+  await expect.poll(() => page.locator("#exam-cloud-status").textContent().then(value =>
+    /تم الحفظ السحابي/.test(value || "")
+  ), { timeout: 15000 }).toBe(true);
+  const cloudDraftDecision = calls.latestCloudPayload().officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key];
+  expect(cloudDraftDecision).toEqual({ status: "release", date: "2026/12/24" });
+  const draftState = await page.evaluate(key => {
+    const envelope = StorageManager.serialize();
+    return {
+      mode: window.ExamDistributionWorkspace.activeMode,
+      officialDecision: envelope.officialSnapshot.gradingReleaseDecisions?.[key] || null,
+      draftDecision: envelope.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key] || null,
+      officialDistributionDirty: envelope.officialSnapshot.distributionDirty,
+      draftDistributionDirty: envelope.officialEditWorkspace?.payload?.distributionDirty,
+      liveDistributionDirty: state.distributionDirty,
+      officialVersion: envelope.officialSnapshot.distributionVersion,
+      officialTeacherExceptions: envelope.officialSnapshot.teachers.omani
+        .find(teacher => teacher.id === "correction-release-math-teacher")?.excludedDates || [],
+      draftTeacherExceptions: envelope.officialEditWorkspace.payload.teachers.omani
+        .find(teacher => teacher.id === "correction-release-math-teacher")?.excludedDates || [],
+      liveDecision: state.gradingReleaseDecisions[key] || null,
+      officialRead: window.ExamDistributionWorkspace.withOfficialRead(() =>
+        state.gradingReleaseDecisions[key] || null
+      )
+    };
+  }, key);
+  expect(draftState.mode).toBe("edit");
+  expect(draftState.officialDecision).toBeNull();
+  expect(draftState.draftDecision).toEqual({ status: "release", date: "2026/12/24" });
+  expect(draftState.liveDecision).toEqual({ status: "release", date: "2026/12/24" });
+  expect(draftState.officialRead).toBeNull();
+  // A correction-release decision is a draft policy input; it must not mark
+  // the committee allocation dirty or block its normal conflict-checked approval.
+  expect(draftState.officialDistributionDirty).toBe(false);
+  expect(draftState.draftDistributionDirty).toBe(false);
+  expect(draftState.liveDistributionDirty).toBe(false);
+  expect(draftState.officialVersion).toBe(12);
+  expect(draftState.officialTeacherExceptions).toContain("2026/12/28");
+  expect(draftState.draftTeacherExceptions).toContain("2026/12/28");
+
+  await page.locator('[data-tab="home"]').click();
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout: 20000 });
+  const approved = await page.evaluate(key => {
+    const envelope = StorageManager.serialize();
+    return {
+      mode: window.ExamDistributionWorkspace.activeMode,
+      officialDecision: envelope.officialSnapshot.gradingReleaseDecisions?.[key] || null,
+      officialExceptions: envelope.officialSnapshot.teachers.omani
+        .find(teacher => teacher.id === "correction-release-math-teacher")?.excludedDates || [],
+      draft: envelope.officialEditWorkspace
+    };
+  }, key);
+  expect(approved.mode).toBeNull();
+  expect(approved.officialDecision).toEqual({ status: "release", date: "2026/12/24" });
+  expect(approved.officialExceptions).toContain("2026/12/28");
+  expect(approved.draft).toBeNull();
+});
+
+test("correction-release decision that conflicts with a saved floor-monitor duty stays draft and cannot be approved", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(true);
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    workspaceMode: false,
+    url: APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await page.locator("#nav-exam-grading-release").click();
+  const row = page.locator('#grading-release-control-rows tr[data-edm-release-row]')
+    .filter({ hasText: "الرياضيات" })
+    .first();
+  await expect(row).toBeVisible();
+  const key = await row.getAttribute("data-edm-release-row");
+  await row.locator("[data-edm-release-date]").fill("2026-12-24");
+  await row.locator("[data-edm-release-save]").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout: 20000 }).toBe("edit");
+  await expect.poll(() => calls.some(call => call.action === "save_state" &&
+    call.payload?.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key]?.status === "release"), {
+    timeout: 15000
+  }).toBe(true);
+  await expect.poll(() => page.locator("#exam-cloud-status").textContent().then(value =>
+    /تم الحفظ السحابي/.test(value || "")
+  ), { timeout: 15000 }).toBe(true);
+
+  await page.locator('[data-tab="home"]').click();
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#toast-container"))
+    .toContainText("تفريغ للتصحيح بتاريخ 2026/12/24", { timeout: 15000 });
+
+  const blocked = await page.evaluate(key => {
+    const envelope = StorageManager.serialize();
+    return {
+      mode: window.ExamDistributionWorkspace.activeMode,
+      officialDecision: envelope.officialSnapshot.gradingReleaseDecisions?.[key] || null,
+      draftDecision: envelope.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key] || null,
+      floorMonitorAssignments: state.floorMonitorAssignments.map(item => ({ ...item })),
+      distributionDirty: state.distributionDirty,
+      distributionVersion: envelope.officialSnapshot.distributionVersion
+    };
+  }, key);
+  expect(blocked.mode).toBe("edit");
+  expect(blocked.officialDecision).toBeNull();
+  expect(blocked.draftDecision).toEqual({ status: "release", date: "2026/12/24" });
+  expect(blocked.floorMonitorAssignments).toContainEqual({
+    date: "2026/12/24",
+    periodId: "1",
+    subjectKey: "العلوم",
+    teacherId: "correction-release-math-teacher"
+  });
+  expect(blocked.distributionDirty).toBe(false);
+  expect(blocked.distributionVersion).toBe(12);
+});
+
+test("floor-monitor approval rejects an active special-committee conflict without publishing the draft", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "1",
+    subjectKey: "اختبار اول",
+    teacherId: "duty-swap-teacher-7"
+  }];
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#exam-workspace-edit").click();
+  await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#toast-container")).toContainText("اللجنة الخاصة", { timeout: 15000 });
+
+  const stateAfter = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return {
+      mode: window.ExamDistributionWorkspace.activeMode,
+      floorMonitorIds: state.floorMonitorAssignments.map(item => item.teacherId),
+      officialFloorMonitorIds: envelope.officialSnapshot.floorMonitorAssignments.map(item => item.teacherId),
+      draftFloorMonitorIds: envelope.officialEditWorkspace.payload.floorMonitorAssignments.map(item => item.teacherId),
+      officialVersion: envelope.officialSnapshot.distributionVersion
+    };
+  });
+  expect(stateAfter.mode).toBe("edit");
+  expect(stateAfter.floorMonitorIds).toContain("duty-swap-teacher-7");
+  expect(stateAfter.officialFloorMonitorIds).toContain("duty-swap-teacher-7");
+  expect(stateAfter.draftFloorMonitorIds).toContain("duty-swap-teacher-7");
+  expect(stateAfter.officialVersion).toBe(3);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(0);
 });
 
 test("edit workspace approval publishes the validated draft and closes the workspace", async ({ page }) => {
@@ -1670,7 +2041,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.whatsappIncludesFloorMonitorAtEnd).toBe(true);
   expect(result.whatsappNamesAreNumbered).toBe(true);
   expect(result.whatsappUsesReferenceHeader).toBe(true);
-  expect(result.whatsappSpecialCommitteeNameIncluded).toBe(true);
+  expect(result.whatsappSpecialCommitteeNameIncluded).toBe(false);
   expect(result.whatsappSpecialCommitteeHasNoRoleLabel).toBe(true);
   expect(result.subjects).toContain("الرياضيات المتقدمة");
   expect(result.subjects).toContain("الرياضيات الأساسية");
@@ -9329,7 +9700,7 @@ test("correction release is chosen independently for each subject and stage", as
   await mathBasicRow.locator("[data-edm-release-date]").fill("2032-05-11");
   await expect(page.locator("#edm-release-save-all")).toBeEnabled();
   await page.locator("#edm-release-save-all").click();
-  await expect(page.locator("#edm-save-status")).toContainText("تم حفظ واعتماد مواعيد التفريغ المحددة سحابياً", { timeout: 15000 });
+  await expect(page.locator("#edm-save-status")).toContainText("تم حفظ تعديلات التفريغ في مسودة المعاينة سحابياً", { timeout: 15000 });
   await expect(page.locator("#edm-release-save-all")).toBeDisabled();
   const savedUiDecision = await page.evaluate(() => {
     const row = state.gradingReleaseSchedule.find(item =>
@@ -9344,7 +9715,7 @@ test("correction release is chosen independently for each subject and stage", as
     .first();
   await arabicNinthRow.locator("[data-edm-release-none]").click();
   await expect(page.locator("#edm-save-status")).toContainText(
-    "تم حفظ قرار «لا تفريغ» سحابياً لهذه المادة والمرحلة.",
+    "تم حفظ قرار «لا تفريغ» في مسودة المعاينة لهذه المادة والمرحلة فقط.",
     { timeout: 15000 }
   );
   await expect(arabicNinthRow.locator(".edm-release-status")).toContainText("لا تفريغ");
@@ -10998,7 +11369,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v172'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v178'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -13163,6 +13534,103 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   expect(result.matrix).not.toContain("مراقب دور (يدوي):");
   expect(result.matrix).not.toContain('<td class="om-teacher">مراقب دور خارجي من خارج الدليل</td>');
 });
+
+test("floor-monitor day save removes existing names even when their eligibility changed and allows a day with no floor monitors", async ({ page }) => {
+  const calls = await openExam(page, {
+    role:"admin",
+    payload:buildDutySwapFixture(),
+    workspaceMode:"new"
+  });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => {
+    const base = state.examSchedule[0] || {};
+    state.examStages = [
+      { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 }
+    ];
+    state.examSchedule = [
+      { ...base, id:"fm-remove-existing-exam", stageId:"grade9", grade:"تاسع",
+        date:"2026/12/20", day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1",
+        start:"08:00", end:"10:00", startMin:480, endMin:600, hours:2 }
+    ];
+    state.teachers = {
+      omani:[{
+        id:"fm-remove-existing-teacher",
+        name:"معلم مراقب الدور الحالي",
+        subject:"اللغة الإنجليزية",
+        nat:"عماني",
+        excludedDates:["2026/12/20"]
+      }],
+      expat:[]
+    };
+    state.assignments = [];
+    state.floorMonitorAssignments = [
+      { date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه",
+        teacherId:"fm-remove-existing-teacher" },
+      { date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه",
+        teacherId:"manual-floor:typed-remove-this", displayName:"اسم خارجي للحذف", manualOnly:true }
+    ];
+    state.floorMonitorSubjectLabels = {};
+    state.coreTeacherStats = [{ id:"fm-remove-existing-teacher", hours:4 }];
+    state.teacherStats = state.coreTeacherStats;
+    state.coreReleaseMap = {};
+    state.releaseMap = {};
+  });
+
+  await page.locator("#btn-floor-monitor-manager").click();
+  const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]');
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(2);
+  await card.locator("[data-fm-person-row]").filter({ hasText:"اسم خارجي للحذف" })
+    .locator("[data-fm-remove-person]").click();
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
+  await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
+
+  await expect(page.locator("#toast-container"))
+    .toContainText("تم حفظ مراقبي الدور يدوياً لهذا اليوم.", { timeout:15000 });
+  await expect.poll(() => calls.some(call => {
+    if (call.action !== "save_state" || !call.payload) return false;
+    const saved = corePayload(call.payload)?.floorMonitorAssignments || [];
+    return saved.some(item => item.teacherId === "fm-remove-existing-teacher") &&
+      !saved.some(item => item.displayName === "اسم خارجي للحذف");
+  }), { timeout:15000 }).toBe(true);
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
+
+  // Removing the last remaining person is a valid saved state for this exam day.
+  await card.locator("[data-fm-person-row] [data-fm-remove-person]").click();
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
+  await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
+  await expect(page.locator("#toast-container"))
+    .toContainText("تم حفظ مراقبي الدور يدوياً لهذا اليوم.", { timeout:15000 });
+  await expect.poll(() => calls.some(call => {
+    if (call.action !== "save_state" || !call.payload) return false;
+    const saved = corePayload(call.payload)?.floorMonitorAssignments || [];
+    return !saved.some(item => item.date === "2026/12/20");
+  }), { timeout:15000 }).toBe(true);
+
+  // Verify the saved empty day survives a fresh boot and a cloud re-read.
+  await page.reload({ waitUntil:"domcontentloaded" });
+  await expectExamBootComplete(page, 15000);
+  const resumedDraft = await page.evaluate(async () => {
+    const workspace = window.ExamDistributionWorkspace;
+    if (!workspace) return false;
+    if (workspace.activeMode === "new") return true;
+    return await workspace.resume("new") === true;
+  });
+  expect(resumedDraft).toBe(true);
+  await page.waitForFunction(() =>
+    window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout:15000 });
+  await page.locator("#btn-floor-monitor-manager").click();
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
+  const persistedAfterReload = corePayload(calls.latestCloudPayload())?.floorMonitorAssignments || [];
+  expect(persistedAfterReload.some(item => item.date === "2026/12/20")).toBe(false);
+
+  const result = await page.evaluate(() => ({
+    floor:state.floorMonitorAssignments,
+    committeeAssignments:state.assignments
+  }));
+  expect(result.floor).toEqual([]);
+  expect(result.committeeAssignments.every(item => !item.inv1?.id && !item.inv2?.id)).toBe(true);
+});
+
 
 test("manual floor-monitor edit remains downloadable when the cloud rejects its stale revision", async ({ page }) => {
   const calls = await openExam(page, {

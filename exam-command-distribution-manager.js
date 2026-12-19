@@ -12,13 +12,20 @@
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
   const hasEditableExamWorkspace = () =>
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
-  async function requireFloorMonitorEditAccess() {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
-      showToast('إدارة مراقبي الدور مخصصة لمدير النظام العام فقط.', 'warning');
+  async function requireDraftEditWorkspaceAccess() {
+    // The ordinary manager guard also requires an already-open workspace.
+    // This entry point must be able to create that workspace from the approved
+    // view, so check the administrator capability directly before switching.
+    const canOpenOfficialEditWorkspace =
+      examCloudAccess?.canManage === true &&
+      examCloudAccess?.isGeneralAdmin === true &&
+      !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict;
+    if (!canOpenOfficialEditWorkspace) {
+      showToast('تعديل بيانات المراقبة والتفريغ متاح لمدير النظام العام فقط.', 'warning');
       return false;
     }
     if (saving || activeProposal()) {
-      showToast('يتعذر تعديل مراقبي الدور أثناء الحفظ أو وجود مقترح توزيع مفتوح.', 'warning');
+      showToast('يتعذر تعديل بيانات المراقبة أو التفريغ أثناء الحفظ أو وجود مقترح توزيع مفتوح.', 'warning');
       return false;
     }
     // Opening Floor Monitor Management from the approved view creates/resumes
@@ -30,7 +37,7 @@
         ? await workspace.switchTo('edit')
         : false;
       if (!opened || !hasEditableExamWorkspace()) {
-        showToast('تعذر فتح مسودة تعديل مستقلة لمراقبي الدور؛ لم تتغير السجلات الرسمية.', 'error');
+        showToast('تعذر فتح مسودة تعديل مستقلة؛ لم تتغير السجلات الرسمية.', 'error');
         return false;
       }
     }
@@ -53,6 +60,20 @@
   const roster = () => getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
 
   const activeProposal = () => state.pendingDistributionProposal || null;
+  const canEditGradingRelease = () =>
+    examCloudAccess?.canManage === true &&
+    examCloudAccess?.isGeneralAdmin === true &&
+    !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict &&
+    !saving && !activeProposal();
+  // A correction-release choice is a draft input, not a committee allocation
+  // change. Persist it through the active workspace without invalidating the
+  // approved distribution (distributionDirty is reserved for changes to the
+  // schedule, teacher directory, or structural allocation constraints).
+  function saveCorrectionReleaseDraft(reason) {
+    if (!hasEditableExamWorkspace()) return false;
+    if (reason) logAudit('تعديل مسودة تفريغ التصحيح', reason);
+    return StorageManager.save() === true;
+  }
   const freshDistributionWorkspaceActive = () =>
     window.ExamDistributionWorkspace?.activeMode === 'new';
   function records() {
@@ -1211,18 +1232,18 @@
   function updateReleaseSaveAllButton() {
     const button = byId('edm-release-save-all');
     const status = byId('edm-release-save-all-status');
-    const canSave = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
+    const canSave = canEditGradingRelease();
     const count = pendingReleaseDateEdits.size;
     if (button) {
       button.disabled = !canSave || count === 0;
       button.textContent = count
-        ? 'حفظ واعتماد مواعيد التفريغ (' + count + ')'
-        : 'حفظ واعتماد مواعيد التفريغ';
+        ? 'حفظ تعديلات التفريغ في المعاينة (' + count + ')'
+        : 'حفظ تعديلات التفريغ في المعاينة';
     }
     if (status) {
       status.textContent = count
-        ? 'توجد ' + count + ' توصيات أو تعديلات على تواريخ التفريغ لم تُعتمد بعد.'
-        : 'لا توجد توصيات غير معتمدة.';
+        ? 'توجد ' + count + ' تعديلات تفريغ غير محفوظة في مسودة المعاينة.'
+        : 'لا توجد تعديلات تفريغ غير محفوظة في المعاينة.';
       status.className = 'text-xs ' + (count ? 'font-bold text-amber-200' : 'text-slate-300');
     }
   }
@@ -1238,7 +1259,7 @@
       updateReleaseSaveAllButton();
       return;
     }
-    const canEdit = canManage() && examCloudAccess?.isGeneralAdmin === true && !saving;
+    const canEdit = canEditGradingRelease();
     const html = rows.map(row => {
       const storedValue = row.releaseDate || row.savedReleaseDate || '';
       const storedDate = storedValue ? dayKey(storedValue).replace(/\//g, '-') : '';
@@ -1298,7 +1319,7 @@
     const rowElement = input.closest('tr[data-edm-release-row]');
     const key = String(rowElement?.dataset.edmReleaseRow || '');
     const row = (state.gradingReleaseSchedule || []).find(item => String(item.key) === key);
-    if (!key || !row || row.policyLocked === true) return;
+    if (!key || !row || row.policyLocked === true || !canEditGradingRelease()) return;
     const value = String(input.value || '');
     const savedValue = row.releaseDate ? dayKey(row.releaseDate).replace(/\//g, '-') : '';
     if (value === savedValue) pendingReleaseDateEdits.delete(key);
@@ -1314,12 +1335,18 @@
   }
 
   async function savePendingGradingReleaseDates() {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving) {
-      showToast('اعتماد مواعيد التفريغ متاح لمدير النظام العام فقط.', 'warning');
+    if (!canEditGradingRelease()) {
+      showToast('تعديل مواعيد التفريغ متاح لمدير النظام العام فقط.', 'warning');
       updateReleaseSaveAllButton();
       return;
     }
     if (!pendingReleaseDateEdits.size) {
+      updateReleaseSaveAllButton();
+      return;
+    }
+    // Match floor-monitor editing: branch into an isolated edit workspace first.
+    // This saves the correction-release changes as an unofficial draft only.
+    if (!await requireDraftEditWorkspaceAccess()) {
       updateReleaseSaveAllButton();
       return;
     }
@@ -1359,7 +1386,9 @@
         ...decisions
       };
       recomputeDerivedState();
-      const localSaved = markDistributionDirty('حفظ واعتماد ' + edits.length + ' من مواعيد تفريغ المواد للتصحيح');
+      const localSaved = saveCorrectionReleaseDraft(
+        'حفظ ' + edits.length + ' من مواعيد تفريغ المواد للتصحيح في مسودة غير معتمدة.'
+      );
       if (localSaved !== true) {
         state.gradingReleaseDecisions = previous.gradingReleaseDecisions;
         state.distributionDirty = previous.distributionDirty;
@@ -1377,12 +1406,12 @@
         edits.forEach(([key, value]) => {
           if (pendingReleaseDateEdits.get(key) === value) pendingReleaseDateEdits.delete(key);
         });
-        setStatus('تم حفظ واعتماد مواعيد التفريغ المحددة سحابياً.', 'good');
-        showToast('تم حفظ واعتماد مواعيد التفريغ المحددة.', 'success');
+        setStatus('تم حفظ تعديلات التفريغ في مسودة المعاينة سحابياً. لم تتغير النسخة الرسمية حتى اعتماد المعاينة.', 'good');
+        showToast('تم حفظ تعديلات التفريغ في المعاينة غير الرسمية.', 'success');
       } else {
         const message = examCloudConflict
-          ? 'تعذر اعتماد التواريخ بسبب تعارض النسخة السحابية. بقيت التغييرات المحلية للمراجعة.'
-          : (saved?.error || 'لم يصل تأكيد الحفظ السحابي؛ بقيت التواريخ معلّمة كتعديلات غير معتمدة.');
+          ? 'تعذر حفظ مسودة التفريغ بسبب تعارض النسخة السحابية. بقيت النسخة الرسمية كما هي، واحتُفظ بنسخة الاسترداد للمراجعة.'
+          : (saved?.error || 'لم يصل تأكيد حفظ مسودة التفريغ؛ بقيت النسخة الرسمية كما هي واحتُفظت تعديلات المعاينة محلياً.');
         setStatus(message, 'bad');
         showToast(message, 'error');
       }
@@ -1415,8 +1444,14 @@
   }
 
   async function saveGradingReleaseDecision(key, status, selectedDate) {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving) {
+    if (!canEditGradingRelease()) {
       showToast('تحديد تفريغ المواد متاح لمدير النظام فقط.', 'warning');
+      renderGradingReleaseControls();
+      return;
+    }
+    // Automatically open/resume the same isolated edit workspace used by
+    // floor-monitor management before mutating any correction-release decision.
+    if (!await requireDraftEditWorkspaceAccess()) {
       renderGradingReleaseControls();
       return;
     }
@@ -1470,9 +1505,9 @@
         [row.key]: decision
       };
       recomputeDerivedState();
-      const localSaved = markDistributionDirty(status === 'release'
-        ? 'تحديد تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel + ' بتاريخ ' + selectedDate
-        : 'اعتماد عدم تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel);
+      const localSaved = saveCorrectionReleaseDraft(status === 'release'
+        ? 'تحديد تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel + ' بتاريخ ' + decision.date
+        : 'تحديد «لا تفريغ» لمادة ' + row.subjectLabel + ' — ' + row.stageLabel);
       if (localSaved !== true) {
         state.gradingReleaseDecisions = previousDecisionState.gradingReleaseDecisions;
         state.distributionDirty = previousDecisionState.distributionDirty;
@@ -1490,14 +1525,14 @@
       if (saved?.ok === true && !examCloudPendingPayload && !examCloudConflict) {
         pendingReleaseDateEdits.delete(String(row.key));
         const message = status === 'release'
-          ? 'تم حفظ تاريخ التفريغ سحابياً وتطبيقه على معلمي التخصص المعني في المرحلة المحددة فقط.'
-          : 'تم حفظ قرار «لا تفريغ» سحابياً لهذه المادة والمرحلة.';
+          ? 'تم حفظ تاريخ التفريغ في مسودة المعاينة لهذه المادة والمرحلة فقط. لم يتغير السجل الرسمي حتى الاعتماد.'
+          : 'تم حفظ قرار «لا تفريغ» في مسودة المعاينة لهذه المادة والمرحلة فقط. لم يتغير السجل الرسمي حتى الاعتماد.';
         setStatus(message, 'good');
-        showToast('تم حفظ قرار التفريغ سحابياً.', 'success');
+        showToast('تم حفظ قرار التفريغ في المعاينة غير الرسمية.', 'success');
       } else {
         const message = examCloudConflict
-          ? 'احتُفظ بالقرار محلياً، لكن توجد نسخة سحابية أحدث. حدّث البيانات قبل أي تعديل آخر.'
-          : (saved?.error || 'احتُفظ بالقرار محلياً، لكن لم يصل تأكيد الحفظ السحابي. أعد المحاولة بعد مراجعة حالة المزامنة.');
+          ? 'تعذر حفظ قرار التفريغ في المسودة بسبب تعارض النسخة السحابية. لم تتغير النسخة الرسمية.'
+          : (saved?.error || 'احتُفظ بقرار التفريغ محلياً كمسودة، لكن لم يصل تأكيد الحفظ السحابي. لم تتغير النسخة الرسمية.');
         setStatus(message, 'bad');
         showToast(message, 'error');
       }
@@ -2286,7 +2321,7 @@
     };
   }
   async function saveIndependentFloorMonitorSelection(date, periodId, subjectKey, selectedIds) {
-    if (!await requireFloorMonitorEditAccess()) return false;
+    if (!await requireDraftEditWorkspaceAccess()) return false;
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : []).map(String).filter(Boolean))];
     const floorContext = getIndependentFloorMonitorContext();
@@ -2389,7 +2424,7 @@
     return 'manual-floor:typed-' + (hash >>> 0).toString(36);
   }
   async function saveManualFloorMonitorDay(date, rawEntries) {
-    if (!await requireFloorMonitorEditAccess()) return false;
+    if (!await requireDraftEditWorkspaceAccess()) return false;
     const keyDate = dayKey(date);
     const context = getIndependentFloorMonitorContext();
     if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) || !Array.isArray(rawEntries) ||
@@ -2430,6 +2465,13 @@
       const candidateResult = getIndependentFloorMonitorCandidates(keyDate, periodId, subjectKey);
       const candidateIds = new Set([...(candidateResult.subject || []), ...(candidateResult.other || [])]
         .map(item => String(item.id || '')));
+      // Existing names must remain removable even when their eligibility changed
+      // after the original appointment (for example, a new committee duty or
+      // correction release). Only newly added teachers must pass current eligibility.
+      const existingGroupTeacherIds = new Set((state.floorMonitorAssignments || []).filter(item =>
+        dayKey(item.date) === keyDate && String(item.periodId || '') === periodId &&
+        floorSubjectKey(item.subjectKey || '') === subjectKey && item.manualOnly !== true
+      ).map(item => String(item.teacherId || '')).filter(Boolean));
       for (const value of rawPeople) {
         const entry = value && typeof value === 'object' ? value : { name:value };
         const teacherId = String(entry.teacherId || '').trim();
@@ -2443,7 +2485,7 @@
         let normalizedPerson;
         if (teacherId) {
           const teacher = context.teachers.find(item => String(item.id) === teacherId);
-          if (!teacher || !candidateIds.has(teacherId)) {
+          if (!teacher || (!candidateIds.has(teacherId) && !existingGroupTeacherIds.has(teacherId))) {
             showToast('المعلم المختار لم يعد مؤهلاً أو متاحاً لمراقبة الدور في هذا اليوم؛ راجع التعارضات.', 'warning');
             return false;
           }
@@ -2512,7 +2554,7 @@
   }
 
   async function resolveLegacyFloorMonitorSelection(date, periodId, teacherId, subjectKey) {
-    if (!await requireFloorMonitorEditAccess()) return false;
+    if (!await requireDraftEditWorkspaceAccess()) return false;
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const context = getIndependentFloorMonitorContext();
     if (!keySubject || !context.exams.some(exam => exam.date === keyDate &&
@@ -2561,7 +2603,10 @@
     const activeFloorPeriodKeys = new Set(context.exams.map(exam => exam.date + '|' + exam.periodId));
     const coreIds = new Set((state.assignments || []).filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id]).filter(Boolean).map(String));
-    const specialDutyIds = new Set((state.specialCommittee?.assignments || [])
+    // Only active special-committee duties block a floor-monitor candidate.
+    // Historical assignments from a disabled/unselected special committee remain
+    // preserved in storage but must not make their former teachers unavailable.
+    const specialDutyIds = new Set((window.ExamSpecialCommittee?.getActiveRecords?.() || [])
       .filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id])
       .filter(Boolean).map(String));
