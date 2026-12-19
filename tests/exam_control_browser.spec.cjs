@@ -14583,7 +14583,7 @@ test("newly added teacher appears immediately in the special committee saved ass
     .toHaveAttribute("value", newTeacherId);
 });
 
-test("core allocator counts special workload and allows only non-overlapping same-day duties", async ({ page }) => {
+test("core allocator reserves special-committee teachers for the full day while the editor remains interval-aware", async ({ page }) => {
   const payload = buildDutySwapFixture();
   const teacherId = "duty-swap-teacher-1";
   payload.examSchedule.push({
@@ -14665,23 +14665,29 @@ test("core allocator counts special workload and allows only non-overlapping sam
       [makeCommittee("core-special-overlap", 690, 750)],
       [teacher], {}, "date_asc"
     );
-    const separateStats = separate.teacherStats?.find(item => item.id === teacherId);
     return {
       specialTeacherId: special?.inv1?.id || null,
+      specialHours: Number(special?.hours || 0),
+      // This interval-aware predicate is the one used by manual editor moves:
+      // a morning slot does not conflict with the teacher's evening special duty.
+      editorIntervalConflict: window.ExamSpecialCommittee.hasTeacherDutyOnDate(
+        teacherId, "2026/12/20", makeCommittee("editor-nonoverlap-check", 480, 600)
+      ),
+      // A fresh automatic distribution must reserve the whole date, even when
+      // the ordinary slot is earlier and does not overlap the special session.
       separateOk: separate.ok,
       separateError: separate.error || null,
       separateTeacherId: separate.committees?.[0]?.inv1?.id || null,
-      separateHours: Number(separateStats?.hours || 0),
-      separateSpecialHours: Number(separateStats?.specialCommitteeHours || 0),
       overlapTeacherId: overlap.committees?.[0]?.inv1?.id || null
     };
   }, teacherId);
 
   expect(result.specialTeacherId).toBe(teacherId);
-  expect(result.separateOk, result.separateError || "A separate time slot should remain eligible").toBe(true);
-  expect(result.separateTeacherId).toBe(teacherId);
-  expect(result.separateHours).toBe(3);
-  expect(result.separateSpecialHours).toBe(1);
+  expect(result.specialHours).toBe(1);
+  expect(result.editorIntervalConflict).toBe(false);
+  expect(result.separateOk).toBe(false);
+  expect(result.separateError).toContain("تعذر توفير مراقب أول");
+  expect(result.separateTeacherId).toBeNull();
   expect(result.overlapTeacherId).toBeNull();
 });
 
