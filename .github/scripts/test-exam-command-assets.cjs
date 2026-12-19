@@ -45,10 +45,10 @@ inlineExamScripts.forEach((match, index) => {
 assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
   'Exam Control must define the Grade 12 print route only once');
 
-const stylesheetHref = './exam-command.css?v=20261218-distribution-actions-2';
+const stylesheetHref = './exam-command.css?v=20261219-standby-plan-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261219-manual-overlap-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261219-linked-correction-cohorts-2';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261218-sohar-diagnostics-2';
@@ -60,8 +60,8 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261218-w
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-correction-release-drag-1';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-teacher-day-matrix-manual-overlap-2';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-correction-standby-integration-2';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-reserve-matrix-fast-3';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-hours-correction-colors-1';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261219-hours-correction-colors-1') &&
