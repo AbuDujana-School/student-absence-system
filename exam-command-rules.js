@@ -1412,6 +1412,187 @@ const ConstraintValidator = {
       searchLimitReached: false
     };
   },
+  analyzeGradingReleaseDates(committees, teacherRoster, scheduleRows, baseReleaseMap = {}) {
+    const coreStages = new Set(['grade9','grade10','grade11']);
+    const source = (Array.isArray(committees) ? committees : []).filter(item =>
+      item && coreStages.has(String(item.stageId || ''))
+    );
+    const roster = (Array.isArray(teacherRoster) ? teacherRoster : [])
+      .filter(teacher => teacher && teacher.id);
+    const rows = Array.isArray(scheduleRows) ? scheduleRows : [];
+    const result = [];
+    if (!source.length || !roster.length || !rows.length) {
+      return { ok:false, recommendations:[], reason:'لا تتوفر لجان نشطة ومعلمون وقرارات تفريغ كافية لتحليل ضغط الأيام.' };
+    }
+
+    const normalizeDate = value => String(value || '').slice(0,10).replace(/-/g,'/');
+    const dates = [...new Set(source.map(item => normalizeDate(item.date)).filter(Boolean))].sort();
+    const committeesByDate = new Map();
+    source.forEach(committee => {
+      const date = normalizeDate(committee.date);
+      if (!committeesByDate.has(date)) committeesByDate.set(date,[]);
+      committeesByDate.get(date).push(committee);
+    });
+    const releaseMapClone = sourceMap => {
+      const copy = {};
+      Object.entries(sourceMap || {}).forEach(([date,tokens]) => {
+        copy[normalizeDate(date)] = new Set(tokens instanceof Set ? [...tokens] : Array.isArray(tokens) ? tokens : []);
+      });
+      return copy;
+    };
+    const analysisMap = releaseMapClone(baseReleaseMap);
+    const addReleaseTokens = (map,row,date) => {
+      if (!date) return;
+      if (!map[date]) map[date]=new Set();
+      (row.subjectMatchKeys || []).forEach(subjectKey => {
+        const normalized=normalizeTeacherExamSubject(subjectKey).replace(/\s+/g,' ').trim();
+        if(normalized)map[date].add('__release__:'+row.groupId+'|'+row.stageId+'|'+normalized);
+      });
+    };
+    const eligible = (teacher,committee,date,map,floorChecker) =>
+      teacherCanMonitorExamStage(teacher,committee.stageId||committee.grade) &&
+      !isCoreTeacherUnavailableOnDate(teacher,date) &&
+      !isTeacherAssignedToSpecialCommitteeOnDate(teacher.id,date,committee) &&
+      !this.isExcused(teacher,date) &&
+      !this.isSubjectConflict(teacher,committee) &&
+      !this.isGradingReleaseDay(teacher,date,map) &&
+      !floorChecker(teacher,committee);
+
+    const floorChecker=this.createFloorMonitorConflictChecker(source);
+    const fixedReleasedRows=rows.filter(row=>row.status==='released'&&row.releaseDate);
+    const plannedRows=[];
+    const priorityRows=rows.filter(row =>
+      !row.policyLocked && row.status!=='none' && Number(row.teacherCount||0)>0 &&
+      normalizeDate(row.examDate)
+    ).sort((a,b)=>
+      Number(b.teacherCount||0)-Number(a.teacherCount||0) ||
+      normalizeDate(a.examDate).localeCompare(normalizeDate(b.examDate)) ||
+      String(a.key).localeCompare(String(b.key))
+    );
+
+    const hasAdjacentRelease=(row,date) => {
+      const relatives=[...fixedReleasedRows,...plannedRows].filter(item =>
+        String(item.groupId||'')===String(row.groupId||'') &&
+        String(item.stageId||'')===String(row.stageId||'') &&
+        normalizeDate(item.releaseDate||item.recommendedReleaseDate)
+      );
+      return relatives.some(item=>{
+        const other=normalizeDate(item.releaseDate||item.recommendedReleaseDate);
+        if(other===date)return false;
+        const earlier=other<date?other:date, later=other<date?date:other;
+        return getSchoolWorkingDayOffset(earlier,later)===0;
+      });
+    };
+
+    const evaluateCandidate=(row,date) => {
+      if(hasAdjacentRelease(row,date))return {date,shortage:9999,slack:-9999,available:0,required:0,releasedTeachers:0,blocked:true};
+      const map=releaseMapClone(analysisMap);
+      addReleaseTokens(map,row,date);
+      const dayCommittees=committeesByDate.get(date)||[];
+      const seats=[];
+      const fixedIds=new Set();
+      let invalidFixed=0;
+      dayCommittees.forEach(committee=>{
+        const required=getRequiredMonitorCount(committee);
+        const lock=(state.lockedCommittees||{})[String(committee.uid)]||{};
+        [['inv1',lock.inv1Id],['inv2',lock.inv2Id]].forEach(([slot,rawId],index)=>{
+          if(index>=required||!rawId)return;
+          const id=String(rawId);
+          const teacher=roster.find(item=>String(item.id)===id);
+          if(!teacher||!eligible(teacher,committee,date,map,floorChecker))invalidFixed++;
+          fixedIds.add(id);
+        });
+        for(let index=0;index<required;index++){
+          const slot=index===0?'inv1':'inv2';
+          if(lock[slot+'Id'])continue;
+          seats.push(committee);
+        }
+      });
+      const remainingTeachers=roster.filter(teacher=>!fixedIds.has(String(teacher.id)));
+      const matrix=remainingTeachers.map(teacher=>seats.map(committee=>
+        eligible(teacher,committee,date,map,floorChecker)
+      ));
+      const eligibleCounts=matrix.map(values=>values.filter(Boolean).length);
+      const order=remainingTeachers.map((teacher,index)=>index).sort((a,b)=>
+        eligibleCounts[a]-eligibleCounts[b] ||
+        String(remainingTeachers[a].id).localeCompare(String(remainingTeachers[b].id))
+      );
+      const seatOwner=Array(seats.length).fill(-1);
+      const teacherSeat=Array(remainingTeachers.length).fill(-1);
+      const augment=(teacherIndex,seenSeats)=>{
+        for(let seat=0;seat<seats.length;seat++){
+          if(!matrix[teacherIndex][seat]||seenSeats.has(seat))continue;
+          seenSeats.add(seat);
+          const owner=seatOwner[seat];
+          if(owner<0||augment(owner,seenSeats)){
+            seatOwner[seat]=teacherIndex;
+            teacherSeat[teacherIndex]=seat;
+            return true;
+          }
+        }
+        return false;
+      };
+      let matched=0;
+      order.forEach(index=>{
+        if(teacherSeat[index]>=0)return;
+        if(augment(index,new Set()))matched++;
+      });
+      const required=seats.length;
+      const shortage=invalidFixed+Math.max(0,required-matched);
+      const available=eligibleCounts.filter(count=>count>0).length;
+      const releasedTeachers=roster.filter(teacher=>this.isGradingReleaseDay(teacher,date,map)).length;
+      return {
+        date,shortage,slack:available-required,available,required,
+        releasedTeachers,blocked:invalidFixed>0
+      };
+    };
+
+    for(const row of priorityRows){
+      const examDate=normalizeDate(row.examDate);
+      const candidates=dates.filter(date=>{
+        const offset=getSchoolWorkingDayOffset(examDate,date);
+        return offset!==null&&offset>=3;
+      });
+      const evaluations=candidates.map(date=>evaluateCandidate(row,date))
+        .filter(item=>!item.blocked||item.shortage<9999);
+      evaluations.sort((a,b)=>
+        a.shortage-b.shortage ||
+        b.slack-a.slack ||
+        a.releasedTeachers-b.releasedTeachers ||
+        a.date.localeCompare(b.date)
+      );
+      const best=evaluations[0]||null;
+      if(!best){
+        result.push({
+          key:String(row.key),groupId:row.groupId,stageId:row.stageId,
+          recommendedReleaseDate:'',shortage:null,available:0,required:0,
+          reason:'لا يوجد يوم اختبار لاحق مستوفٍ لشرط ثلاثة أيام عمل كاملة.'
+        });
+        continue;
+      }
+      const recommendation={
+        key:String(row.key),groupId:row.groupId,stageId:row.stageId,
+        recommendedReleaseDate:best.date,shortage:best.shortage,
+        available:best.available,required:best.required,
+        slack:best.slack,releasedTeachers:best.releasedTeachers,
+        reason:best.shortage
+          ? 'أفضل يوم متاح مبدئياً، لكن بقي عجز تقديري قدره '+best.shortage+' مقعد/مقاعد؛ راجع الاحتياط قبل الاعتماد.'
+          : 'تم اختيار اليوم ذي أفضل هامش تغطية بين أيام الاختبار المتاحة؛ القرار النهائي لمدير النظام.'
+      };
+      result.push(recommendation);
+      if(!analysisMap[best.date])analysisMap[best.date]=new Set();
+      addReleaseTokens(analysisMap,row,best.date);
+      plannedRows.push({...row,recommendedReleaseDate:best.date});
+    }
+
+    return {
+      ok:result.length>0&&result.every(item=>item.recommendedReleaseDate&&item.shortage===0),
+      recommendations:result,
+      analyzedDays:dates.length,
+      analyzedRows:result.length,
+      note:'هذه توصيات حسابية غير معتمدة. لم يتغير أي قرار تفريغ أو توزيع محفوظ.'
+    };
+  },
   validateSchedule(committees, releaseMap, options = {}) {
     const violations = [];
     const warnings = [];
