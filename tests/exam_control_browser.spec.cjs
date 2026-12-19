@@ -13633,8 +13633,9 @@ test("floor-monitor day save removes existing names even when their eligibility 
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
   await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
 
+  mark("waiting for cloud draft save");
   await expect(page.locator("#toast-container"))
-    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:15000 });
+    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:10000 });
   await expect.poll(() => calls.some(call => {
     if (call.action !== "save_state" || !call.payload) return false;
     const saved = corePayload(call.payload)?.floorMonitorAssignments || [];
@@ -13645,7 +13646,8 @@ test("floor-monitor day save removes existing names even when their eligibility 
 
   // Removing the last remaining person is a valid saved state for this exam day.
   await card.locator("[data-fm-person-row] [data-fm-remove-person]").click();
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
+  mark("checking resumed draft roster");
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0, quick);
   await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
   await expect(page.locator("#toast-container"))
     .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:15000 });
@@ -13656,8 +13658,10 @@ test("floor-monitor day save removes existing names even when their eligibility 
   }), { timeout:15000 }).toBe(true);
 
   // Verify the saved empty day survives a fresh boot and a cloud re-read.
+  mark("reloading after persisted deletion");
   await page.reload({ waitUntil:"domcontentloaded" });
   await expectExamBootComplete(page, 15000);
+  mark("boot completed after reload");
   const resumedDraft = await page.evaluate(async () => {
     const workspace = window.ExamDistributionWorkspace;
     if (!workspace) return false;
@@ -13682,6 +13686,8 @@ test("floor-monitor day save removes existing names even when their eligibility 
 
 
 test("saved official-edit floor-monitor draft is clearly distinguished from the official roster after reload", async ({ page }) => {
+  const mark = message => console.log("[floor-monitor-reload] " + message);
+  const quick = { timeout: 5000 };
   const payload = buildDutySwapFixture();
   payload.distributionDirty = false;
   payload.assignments = [
@@ -13697,11 +13703,15 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
   await openExam(page, { role:"admin", payload, workspaceMode:false });
   await expectExamBootComplete(page, 15000);
   await page.locator("#exam-workspace-edit").click();
+  mark("waiting for workspace edit mode");
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
-  ), { timeout:15000 }).toBe("edit");
+  ), { timeout:10000 }).toBe("edit");
+  mark("workspace edit mode active");
 
-  await page.locator("#btn-floor-monitor-manager").click();
+  mark("opening manager before deletion");
+  await page.locator("#btn-floor-monitor-manager").click(quick);
+  await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible(quick);
   const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"]');
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
   await card.locator("[data-fm-remove-person]").click();
@@ -13723,13 +13733,18 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
     hasDraft:window.ExamDistributionWorkspace.hasOfficialEditDraft
   }))).toEqual({ activeMode:null, hasDraft:true });
 
-  await page.locator("#btn-floor-monitor-manager").click();
+  mark("opening manager after reload");
+  await expect(page.locator("#btn-floor-monitor-manager")).toBeVisible(quick);
+  await page.locator("#btn-floor-monitor-manager").click(quick);
+  await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible(quick);
   await expect(page.locator("#floor-monitor-manager-content .fm-draft-status"))
     .toContainText("لديك مسودة تعديل محفوظة ولم تعتمد بعد.");
   await expect(page.locator("#floor-monitor-manager-content .fm-draft-status"))
     .toContainText("الأسماء الظاهرة أدناه هي من النسخة الرسمية");
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
-  await page.locator("[data-fm-resume-draft]").click();
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1, quick);
+  mark("requesting resume from draft notice");
+  await expect(page.locator("[data-fm-resume-draft]")).toBeVisible(quick);
+  await page.locator("[data-fm-resume-draft]").click(quick);
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
   ), { timeout:15000 }).toBe("edit");
