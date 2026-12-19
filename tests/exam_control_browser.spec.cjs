@@ -1008,6 +1008,35 @@ function buildCorrectionReleaseFixture(includeFloorConflict = false) {
   };
 }
 
+test("same-subject teacher is allowed to remain a floor monitor through official edit approval", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  const floorDuty = {
+    date:"2026/12/20",
+    periodId:"1",
+    subjectKey:"الرياضيات",
+    teacherId:"correction-release-math-teacher"
+  };
+  payload.floorMonitorAssignments = [floorDuty];
+  const calls = await openExam(page, {
+    role:"admin",
+    payload,
+    workspaceMode:false,
+    url:APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#exam-workspace-edit").click();
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#exam-workspace-approve-edit").click();
+  await ensureDistributionManagerOpen(page);
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
+  const persisted = calls.latestCloudPayload();
+  expect(persisted.officialSnapshot.floorMonitorAssignments).toContainEqual(floorDuty);
+  expect(persisted.workspace).toBeNull();
+  expect(persisted.officialEditWorkspace).toBeNull();
+});
+
 test("correction-release changes from the official view are saved to the edit draft and published only after approval", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
   const calls = await openExam(page, {
