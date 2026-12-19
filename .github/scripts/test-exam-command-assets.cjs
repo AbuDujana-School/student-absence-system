@@ -395,6 +395,8 @@ assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows\)[
 assert.ok(interactiveEditor.includes("tasks.length?tasks.join(''):'<div class=\"matrix-empty\"") &&
   interactiveEditor.includes("id+' .edm-ie-matrix .matrix-empty{min-height:42px;background:#fff"),
   'A teacher/day cell with no committee, correction, floor or special duty must remain completely white.');
+assert.match(interactiveEditor, /getExamPeriodId\(item\)/,
+  'The matrix must normalize floor-monitor period aliases when matching official exam periods.');
 assert.ok(interactiveEditor.includes('function candidateIssue') &&
   interactiveEditor.includes('dashboardManualOverride') &&
   interactiveEditor.includes('data-editor-store') &&
