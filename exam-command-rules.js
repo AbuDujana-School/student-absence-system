@@ -1601,13 +1601,58 @@ const ConstraintValidator = {
               ? (plannedByKey.get(String(committee.uid))||committee)
               : committee
           );
+          const scenarioStatsById=new Map();
+          const ensureScenarioStats=id=>{
+            const key=String(id||'');
+            if(!key)return null;
+            if(!scenarioStatsById.has(key)){
+              scenarioStatsById.set(key,{
+                id:key,hours:0,daysSet:new Set(),afternoonCount:0,specialCommitteeHours:0
+              });
+            }
+            return scenarioStatsById.get(key);
+          };
+          const recordHours=record=>{
+            const explicit=Number(record?.hours);
+            if(Number.isFinite(explicit)&&explicit>0)return explicit;
+            const start=Number(record?.startMin),end=Number(record?.endMin);
+            return Number.isFinite(start)&&Number.isFinite(end)&&end>start?(end-start)/60:0;
+          };
+          const addScenarioDuty=(rawId,record,isSpecial=false)=>{
+            const stat=ensureScenarioStats(rawId);
+            if(!stat)return;
+            const date=normalizeDate(record?.date);
+            const hours=recordHours(record);
+            stat.hours+=isSpecial?0:hours;
+            if(isSpecial)stat.specialCommitteeHours+=hours;
+            if(date)stat.daysSet.add(date);
+            if(Number(record?.startMin)>=600)stat.afternoonCount++;
+          };
+          // Recalculate workload from the proposed core assignments plus the
+          // live paid Grade 12 and special-duty ledgers. This prevents a reserve
+          // recommendation from using stale hours after a critical-day move.
+          plannedAll.forEach(committee=>{
+            [committee?.inv1?.id||committee?.inv1Id,committee?.inv2?.id||committee?.inv2Id]
+              .filter(Boolean).forEach(id=>addScenarioDuty(id,committee,false));
+          });
+          (Array.isArray(state.assignments)?state.assignments:[])
+            .filter(item=>typeof isGrade12CommitteeRecord==='function'
+              ? isGrade12CommitteeRecord(item)
+              : String(item?.stageId||'')==='grade12')
+            .forEach(committee=>{
+              [committee?.inv1?.id||committee?.inv1Id,committee?.inv2?.id||committee?.inv2Id]
+                .filter(Boolean).forEach(id=>addScenarioDuty(id,committee,false));
+            });
+          (window.ExamSpecialCommittee?.getPrintRecords?.()||[]).forEach(record=>{
+            [record?.inv1?.id||record?.inv1Id,record?.inv2?.id||record?.inv2Id]
+              .filter(Boolean).forEach(id=>addScenarioDuty(id,record,true));
+          });
+          const scenarioTeacherStats=[...scenarioStatsById.values()];
           const reservePlan=standbyPlanner.plan(
             plannedAll,
             roster,
             map,
-            Array.isArray(state.coreTeacherStats)&&state.coreTeacherStats.length
-              ? state.coreTeacherStats
-              : (Array.isArray(state.teacherStats)?state.teacherStats:[]),
+            scenarioTeacherStats,
             state.standbyRequiredPerPeriod ?? 1
           );
           const dayPeriods=(reservePlan?.periods||[]).filter(period=>normalizeDate(period.date)===date);
