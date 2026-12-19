@@ -155,7 +155,7 @@
   function buildRenderContext(rows) {
     const context={
       rows,roster:roster(),rowsByDate:new Map(),dateEntries:[],
-      assignedByTeacherDate:new Map(),assignedAnywhere:new Set(),
+      assignedByTeacherDate:new Map(),assignedCoreAnywhere:new Set(),
       paidTeachers:new Set(),overrideTeachers:new Set(),
       correctionsByTeacher:new Map(),floorDatesByTeacher:new Map(),
       specialDutiesByTeacher:new Map(),specialOverlapByTeacherDate:new Map(),
@@ -169,7 +169,7 @@
       if(date){if(!context.rowsByDate.has(date))context.rowsByDate.set(date,[]);context.rowsByDate.get(date).push(row);}
       ['inv1','inv2'].forEach(slot=>{
         const id=String(row[slot]?.id||'');if(!id)return;
-        context.assignedAnywhere.add(id);
+        if(!paid(row))context.assignedCoreAnywhere.add(id);
         const key=id+'|'+date;
         if(!context.assignedByTeacherDate.has(key))context.assignedByTeacherDate.set(key,[]);
         context.assignedByTeacherDate.get(key).push(row);
@@ -410,8 +410,8 @@
     const unassigned=availableForDay.filter(item=>
       !temporaryHoldIds.has(String(item.teacher.id))&&
       !(activeRenderContext?.rows===rows
-        ? activeRenderContext.assignedAnywhere.has(String(item.teacher.id))
-        : rows.some(row=>['inv1','inv2'].some(slot=>String(row[slot]?.id||'')===String(item.teacher.id))))
+        ? activeRenderContext.assignedCoreAnywhere.has(String(item.teacher.id))
+        : rows.some(row=>!paid(row)&&['inv1','inv2'].some(slot=>String(row[slot]?.id||'')===String(item.teacher.id))))
     ).filter(matches);
     const renderPerson=(item,isHeld)=>{
       const teacher=item.teacher,stat=stats.get(String(teacher.id));

@@ -15945,6 +15945,77 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
   await expect(pool.locator('[data-editor-teacher="pool-correction"]')).toHaveCount(0);
 });
 
+test("interactive editor includes Grade 12 paid-only teachers on free 9-11 dates", async ({ page }) => {
+  const paidOnlyTeacher = {
+    id: "pool-grade12-paid-only",
+    name: "معلم تكليف مدفوع فقط",
+    nat: "عماني",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    excludedDates: [],
+    stageIds: ["grade9", "grade12"]
+  };
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 7,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 },
+      { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [22], sortOrder: 12 }
+    ],
+    examSchedule: [
+      { id: "pool-paid-core-exam", stageId: "grade9", grade: "تاسع",
+        day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اختبار عام", subjKeys: ["اختبار عام"] },
+      { id: "pool-paid-grade12-exam", stageId: "grade12", grade: "ثاني عشر",
+        day: "الاثنين", date: "2026/12/21", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "اختبار الصف الثاني عشر", subjKeys: ["اختبار الصف الثاني عشر"] }
+    ],
+    teachers: { omani: [paidOnlyTeacher], expat: [] },
+    assignments: [
+      { uid: "pool-paid-core-exam_c1", inv1Id: null, inv2Id: null },
+      { uid: "pool-paid-grade12-exam_c22", inv1Id: "pool-grade12-paid-only", inv2Id: null }
+    ],
+    lockedCommittees: {},
+    monitorCountByStageDate: {
+      "grade9|2026/12/20": 1,
+      "grade12|2026/12/21": 1
+    },
+    monitorNationalityByStageDate: {},
+    floorMonitorAssignments: [],
+    gradingReleaseDecisions: {},
+    distributionDirty: false,
+    distributionVersion: 6,
+    lastDistributedAt: "2026-12-10T06:00:00.000Z"
+  };
+
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+  await editor.locator("[data-editor-day]").selectOption("2026/12/20");
+
+  const paidOnlyCard = editor.locator('[data-editor-pool="unassigned"] [data-editor-teacher="pool-grade12-paid-only"]');
+  await expect(paidOnlyCard).toBeVisible();
+  await expect(paidOnlyCard).toContainText("متاح 9–11 · لديه م مدفوع");
+  await expect(paidOnlyCard).toHaveAttribute("draggable", "true");
+
+  // The paid Grade 12 assignment remains a same-day conflict on its own date.
+  await editor.locator("[data-editor-day]").selectOption("2026/12/21");
+  await expect(editor.locator('[data-editor-pool="unassigned"] [data-editor-teacher="pool-grade12-paid-only"]')).toHaveCount(0);
+  const preserved = await page.evaluate(() => ({
+    paidTeacher: state.assignments.find(item => item.uid === "pool-paid-grade12-exam_c22")?.inv1?.id || "",
+    coreTeacher: state.assignments.find(item => item.uid === "pool-paid-core-exam_c1")?.inv1?.id || ""
+  }));
+  expect(preserved).toEqual({
+    paidTeacher: "pool-grade12-paid-only",
+    coreTeacher: ""
+  });
+});
+
 test("interactive editor can replace a paid Grade 12 monitor and persist the new paid recipient", async ({ page }) => {
   test.setTimeout(90000);
   const teachers = Array.from({ length: 6 }, (_, index) => ({
