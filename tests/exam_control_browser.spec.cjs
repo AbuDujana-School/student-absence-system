@@ -16257,6 +16257,7 @@ test("interactive storage keeps an excused teacher unavailable even with a non-o
   await page.evaluate(() => window.openExamDistributionManager());
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
+  await editor.locator('[data-editor-filter="busy"]').click();
 
   const teacherCard = editor.locator('[data-editor-pick-storage="duty-swap-teacher-2"]');
   await expect(teacherCard).toBeVisible();
