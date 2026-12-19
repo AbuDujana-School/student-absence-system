@@ -2916,6 +2916,18 @@
     return { ok:true, message:'' };
   }
 
+  function safeRefreshDateOptions() {
+    try {
+      refreshDateOptions();
+      return true;
+    } catch (error) {
+      root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+      root.__examPrintCenterDiagnostics.dateRefreshError = String(error && error.message || error);
+      notify('تعذر تحديث خيارات التاريخ. يمكنك متابعة المعاينة والطباعة بالنطاق المحفوظ.','error');
+      return false;
+    }
+  }
+
   function handleViewerPrintClick(event) {
     if (event && event.__examPrintCenterHandled) return;
     if (event) event.__examPrintCenterHandled = true;
@@ -2954,7 +2966,7 @@
       var dateMode = document.getElementById('official-print-date-mode');
       if (dateMode) dateMode.value = 'all';
     }
-    refreshDateOptions();
+    safeRefreshDateOptions();
     if (modal) {
       modal.classList.remove('hidden');
       modal.style.setProperty('display','flex','important');
@@ -3021,7 +3033,6 @@
           '<button type="button" data-official-grade12-print class="rounded-lg border border-amber-400 bg-white px-3 py-2 text-xs font-bold text-amber-950">طباعة تقرير الصف الثاني عشر</button>' +
         '</section>';
       host.appendChild(section);
-      renderWhatsAppDailyControls();
       section.addEventListener('click',function (event) {
         var dayButton = event.target.closest('[data-wa-date]');
         if (dayButton) {
@@ -3061,7 +3072,7 @@
         }
         var isPreview = target.hasAttribute('data-official-preview-kind');
         var kind = target.getAttribute(isPreview ? 'data-official-preview-kind' : 'data-official-print-kind');
-        root.__examPrintCenterLastAction = { kind:kind, action:isPreview ? 'preview' : 'print', started:true, at:Date.now() };
+        root.__examPrintCenterLastAction = { kind:kind, action:isPreview ? 'preview' : 'print', source:'section-click', started:true, at:Date.now() };
         try {
           var succeeded = isPreview ? previewOfficial(kind) : printOfficial(kind);
           root.__examPrintCenterLastAction.succeeded = !!succeeded;
@@ -3074,6 +3085,16 @@
           notify('تعذر تنفيذ أمر المعاينة أو الطباعة: ' + String(error && error.message || error), 'error');
         }
       });
+      // WhatsApp is optional: failure to render it must not disable official
+      // preview and print actions.
+      try {
+        renderWhatsAppDailyControls();
+      } catch (error) {
+        var whatsappStatus = document.getElementById('official-whatsapp-status');
+        if (whatsappStatus) whatsappStatus.textContent = 'تعذر تجهيز أدوات واتساب؛ تبقى المعاينة والطباعة متاحتين.';
+        root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+        root.__examPrintCenterDiagnostics.whatsappRenderError = String(error && error.message || error);
+      }
     }
     var viewerActions = document.querySelector('#exam-viewer-root .exam-viewer-header .flex.flex-wrap.items-center.gap-2');
     if (viewerActions && !document.getElementById('exam-viewer-print-center-button')) {
@@ -3101,8 +3122,8 @@
     if (sharedModal && sharedModal.parentElement !== document.body) {
       document.body.appendChild(sharedModal);
     }
-    injectCenter();
-    refreshDateOptions();
+    // Register event routes before injecting optional Print Center content.
+    // A rendering error in a companion panel must not leave visible buttons inert.
     // Resolve official print actions from both real touch pointer-up and click.
     // Some Android WebViews deliver a visual pressed state but fail to synthesize
     // a dependable click after nested modal handlers have cancelled propagation.
@@ -3160,7 +3181,7 @@
           return true;
         }
         var kind = (previewButton || printButton).getAttribute(previewButton ? 'data-official-preview-kind' : 'data-official-print-kind');
-        root.__examPrintCenterLastAction = { kind:kind, action:previewButton ? 'preview' : 'print', started:true, at:Date.now() };
+        root.__examPrintCenterLastAction = { kind:kind, action:previewButton ? 'preview' : 'print', source:event.__examPrintCenterSource || (isPointer ? 'pointerup' : 'window-click'), started:true, at:Date.now() };
         var succeeded = previewButton ? previewOfficial(kind) : printOfficial(kind);
         root.__examPrintCenterLastAction.succeeded = !!succeeded;
         root.__examPrintCenterLastAction.dialogOpened = !!document.getElementById('official-print-preview-dialog');
@@ -3213,6 +3234,7 @@
       if (action.matches('[data-official-preview-kind],[data-official-print-kind]')) {
         var proxy = {
           target:action,
+          __examPrintCenterSource:'touchend',
           preventDefault:function(){ cancelTouchEvent(event); },
           stopPropagation:function(){ if (event.stopPropagation) event.stopPropagation(); },
           stopImmediatePropagation:function(){ if (event.stopImmediatePropagation) event.stopImmediatePropagation(); }
@@ -3251,11 +3273,13 @@
         cancelTouchEvent(event);
         return;
       }
-      // Handle official preview/print clicks at window capture. Relying only
-      // on the section's bubble listener is intermittent: modal ancestors or
-      // embedded UI handlers may stop propagation before the click reaches it.
-      // The capture dispatcher also suppresses the synthetic click following
-      // a touch/pen pointerup, so each physical tap executes exactly once.
+      // Real pointer/touch interactions were handled above. Let ordinary
+      // desktop mouse clicks on official report buttons reach the section's
+      // delegated handler; window-capture interception swallowed those clicks.
+      var officialAction = target && target.closest
+        ? target.closest('[data-official-preview-kind],[data-official-print-kind]')
+        : null;
+      if (officialAction) return;
       dispatchPrintCenterAction(event,false);
     },true);
     // Use delegated handling because the viewer header is re-rendered after cloud hydration.
@@ -3270,7 +3294,22 @@
       handleViewerPrintClick(event);
     },true);
     document.getElementById('btn-print-menu')?.addEventListener('click',function () {
-      root.setTimeout(refreshDateOptions,0);
+      root.setTimeout(safeRefreshDateOptions,0);
+    });
+    // All core event routes are now installed. Render the optional control
+    // surface afterward and keep its errors from preventing future actions.
+    try {
+      injectCenter();
+    } catch (error) {
+      root.__examPrintCenterDiagnostics = root.__examPrintCenterDiagnostics || {};
+      root.__examPrintCenterDiagnostics.injectError = String(error && error.message || error);
+      notify('تعذر تجهيز بعض عناصر مركز الطباعة؛ أعد فتح المركز بعد اكتمال تحميل البيانات.','error');
+    }
+    safeRefreshDateOptions();
+    root.__examPrintCenterDiagnostics = Object.assign(root.__examPrintCenterDiagnostics || {}, {
+      initialized:true,
+      eventRoutesReady:true,
+      controlsReady:!!document.getElementById('official-print-center-controls')
     });
     if (typeof MutationObserver === 'function') {
       var domObserver = new MutationObserver(function () {

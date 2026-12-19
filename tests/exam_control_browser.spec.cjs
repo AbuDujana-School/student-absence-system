@@ -4083,6 +4083,7 @@ test("official Print Center keeps Grade 12 inside the unified daily monitoring m
   expect(previewAction?.action).toBe("preview");
   expect(previewAction?.started).toBe(true);
   expect(previewAction?.dialogOpened).toBe(true);
+  expect(previewAction?.source).toBe("section-click");
   await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
   await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة");
   await expect(page.locator("[data-preview-print]")).toBeEnabled();
@@ -4425,6 +4426,16 @@ test("official print center recovers touchend-only Android WebView taps", async 
   // A compatibility click following touchend must not open a second print window.
   await page.locator("[data-preview-print]").dispatchEvent("click");
   expect(await page.evaluate(() => window.__mobileTouchPrintOpens)).toBe(1);
+  await page.locator("[data-preview-close]").click();
+  await expect(preview).toHaveCount(0);
+
+  // The direct Print button on a phone opens the visible preview, rather than
+  // relying on a hidden iframe or an iframe-only native print call.
+  await touchEnd("[data-official-print-kind=timetable]");
+  await expect(preview).toBeVisible();
+  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
+  await page.locator("[data-preview-close]").click();
+  await expect(preview).toHaveCount(0);
 });
 
 test("preview load timeout closes the fixed preview overlay and restores print-center interaction", async ({ page }) => {
@@ -10987,7 +10998,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v171'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v172'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
