@@ -1,6 +1,6 @@
 // 2026-12-19: complete the teacher-day matrix, correction movement, and colored workload print view.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v310';
+const CACHE_NAME = 'abudujana-app-v311';
 const APP_SHELL = [
   './',
   './index.html',
@@ -23,10 +23,10 @@ const STARTUP_ASSETS = [
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261219-standby-plan-1',
+  './exam-command.css?v=20261219-release-advisory-2',
   './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261219-linked-correction-cohorts-2',
+  './exam-command-rules.js?v=20261219-linked-correction-cohorts-3',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
   './exam-command-print-center.js?v=20261219-hours-report-kpi-afterprint-2',
@@ -47,12 +47,12 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2',
   './exam-command-cloud.js?v=20261218-permission-workspace-5',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261219-correction-standby-integration-2',
+  './exam-command-distribution-manager.js?v=20261219-correction-critical-day-analysis-3',
   './exam-command-interactive-editor.js?v=20261219-reserve-matrix-fast-5',
   './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v178';
+const RUNTIME_CACHE = 'abudujana-static-v179';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
