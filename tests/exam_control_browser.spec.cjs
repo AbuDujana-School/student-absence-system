@@ -1147,7 +1147,7 @@ test("correction-release decision preserves a saved manager-selected floor-monit
     teacherId: "correction-release-math-teacher"
   });
   expect(approved.draft).toBeNull();
-  expect(approved.distributionVersion).toBe(12);
+  expect(approved.distributionVersion).toBe(13);
 });
 
 test("teacher department cards show bulk correction-release dates and hide individual exceptions", async ({ page }) => {
@@ -1173,7 +1173,7 @@ test("teacher department cards show bulk correction-release dates and hide indiv
     .filter({ hasText: "معلمو الرياضيات" });
   await expect(tableHeading).toContainText("2026/12/21");
   await expect(tableHeading).not.toContainText(prepared.individualDate);
-  await expect(page.locator("#tbody-manage-teachers [data-open-excuse]")).toContainText("استثناء فردي (1)");
+  await expect(page.locator('#tbody-manage-teachers [data-open-excuse="correction-release-math-teacher"]')).toContainText("استثناء فردي (1)");
 });
 test("subject correction release blocks committee seats but permits manager-selected floor duty", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(true);
