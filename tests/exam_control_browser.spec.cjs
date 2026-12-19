@@ -13825,6 +13825,8 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   await expect.poll(() => calls.some(call => call.action === "save_state" &&
     call.payload?.floorMonitorAssignments?.some(item =>
       item.displayName === "مراقب دور خارجي من خارج الدليل" && item.manualOnly === true
+    ) && call.payload?.floorMonitorAssignments?.some(item =>
+      item.teacherId === "fm-eng-high" && item.subjectKey === "اللغه الانجليزيه"
     )), { timeout:15000 }).toBe(true);
 
   const result = await page.evaluate(() => ({
