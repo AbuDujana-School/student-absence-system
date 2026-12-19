@@ -483,6 +483,16 @@ assert.match(distributionManager, /row\.reserveShortage[\s\S]*?row\.reserveAddit
 assert.match(rules, /reserveShortage=dayPeriods\.reduce/);
 assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأساسي ناقص/);
 
+const reserveAssignedSetIndex = html.indexOf('const assigned = assignedByDate.get(date) || new Set();');
+const reservePaidFilterIndex = html.indexOf('paidAssignments.forEach(item =>', reserveAssignedSetIndex);
+assert.ok(html.includes('const dutyIdentity = (record, teacherId)') &&
+  html.includes('const workloadById = new Map(people.map(teacher') &&
+  html.includes('floorDuties.forEach(record=>{'),
+  'Reserve workload must include the current core, Grade 12, special and floor-monitor duty ledgers.');
+assert.ok(reserveAssignedSetIndex >= 0 && reservePaidFilterIndex > reserveAssignedSetIndex,
+  'Paid Grade 12 same-day exclusions must run after the per-date assigned-teacher set is initialized.');
+assert.ok(html.includes('const hours = Number(stat.hours || 0);'),
+  'The reserve planner must not add specialCommitteeHours twice after it is already included in hours.');
 assert.ok(/ConstraintValidator\.validateSchedule\(\s*list/.test(distributionManager) &&
   distributionManager.includes('violations.length === 0'),
   'A day must not show complete when its assignments contain same-day or eligibility violations');
