@@ -9,6 +9,7 @@ const html = fs.readFileSync('exam-command.html', 'utf8');
 const editor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
 const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 const manager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+const printCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
 
 // The editor's live mutations may only reach durable storage through explicit Save Draft.
 assert.match(html, /examInteractiveDraftSaveAuthorized/,
@@ -98,7 +99,7 @@ assert.match(rules, /'الدراسات الاجتماعية':\s*\['social'\][\s\
   'Only Social Studies and This Is My Country open a Social release; linked subjects are beneficiaries only.');
 assert.match(rules, /if \(groupId === 'science'\)\s*\{\s*return EXAM_GRADING_RELEASE_GROUP_META\.science\.matchSubjects;\s*\}/,
   'Biology and Environmental Science teachers must match Science cohort release tokens.');
-assert.match(rules, /'هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية'\s*\]\) return 'social';/,
+assert.match(rules, /'الدراسات الاجتماعية \(يشمل التاريخ والجغرافيا\)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية'\s*\]\.includes\(normalized\)\) return 'social';/,
   'Teachers recorded under linked social subject names must resolve to the common Social cohort.');
 assert.match(rules, /workingDayOffset !== null && workingDayOffset >= 3/,
   'A correction release must follow three complete working days and use a school working day.');
@@ -121,8 +122,26 @@ assert.match(editor, /edm-ie-reserve-tag basic/,
   'The unassigned teacher pool must label primary standby teachers.');
 assert.match(editor, /edm-ie-reserve-tag additional/,
   'The unassigned teacher pool must label additional standby teachers.');
-assert.match(editor, /activeRenderContext\.standbyBasicByTeacherDate/,
-  'A primary standby teacher must remain tied to their selected period on that date.');
+assert.match(editor, /standbyBasicByTeacherDateCache\.get\(String\(teacher\.id\)\+'\|'\+dateKey\(target\.date\)\)/,
+  'A primary standby teacher must remain tied to their selected period even after the temporary render context is cleared.');
+assert.match(html, /additionalByDate\.get\(date\)[\s\S]*?additionalReserved\.has\(item\.id\)/,
+  'An additional standby teacher must not be listed for multiple periods in one day.');
+assert.match(html, /specialOverlap[\s\S]*?start<Number\(group\.endMin\)&&Number\(group\.startMin\)<end/,
+  'A special-committee duty blocks standby only when its actual time overlaps the exam period.');
+assert.match(html, /requiredNationality===nationality/,
+  'Standby candidates must meet each committee’s configured nationality requirement.');
+assert.match(printCenter, /oh-correction-day/,
+  'Correction days must be printed with their dedicated green cell class.');
+assert.match(printCenter, /oh-floor-day/,
+  'Floor-monitor days must be printed with their dedicated pink cell class.');
+assert.match(printCenter, /oh-empty-day/,
+  'Days without any duty must retain the empty white cell class.');
+assert.match(printCenter, /if \(!duty \|\| !duty\.entries\.length\) return;[\s\S]*?actualCount\+\+/,
+  'Correction and floor-monitor-only days must not increment actual committee supervision days.');
+assert.match(printCenter, /if \(!duty\.entries\.length && corrections\.length\)[\s\S]*?oh-correction-day/,
+  'Correction-only days must be printed as correction, not as supervision.');
+assert.match(printCenter, /if \(!duty\.entries\.length && duty\.floorMonitor\)[\s\S]*?oh-floor-day/,
+  'Floor-monitor-only days must be printed separately from committee supervision.');
 
 // The fast teacher/day matrix accepts direct committee-card reassignment only in edit mode.
 assert.match(editor, /data-editor-matrix-drop="true"/,
