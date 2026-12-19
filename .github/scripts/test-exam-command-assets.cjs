@@ -484,6 +484,8 @@ assert.match(rules, /scenarioTeacherStats=\[\.\.\.scenarioStatsById\.values\(\)\
   'Reserve ranking must be recalculated from the candidate assignment scenario.');
 assert.match(rules, /state\.pendingDistributionProposal\?\.grade12Committees/,
   'Critical-day release analysis must include proposed, not-yet-approved Grade 12 duties.');
+assert.match(rules, /proposedPaidTeacherDates.has\(String\(teacher\.id\)\+'\\|'\+normalizeDate\(date\)\)/,
+  'Proposed paid Grade 12 recipients must be excluded while matching core committee seats, not only from reserve.');
 assert.match(rules, /state\.standbyRequiredPerPeriod \?\? 1,[\s\S]*?proposedGrade12/,
   'The critical-day reserve projection must pass proposed Grade 12 committees into the shared planner.');
 assert.match(rules, /reserveEvaluationAvailable=false[\s\S]*?reserveEvaluationAvailable===true/,
