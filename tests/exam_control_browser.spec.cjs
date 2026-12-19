@@ -1184,8 +1184,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           paginationCommitteeCodes.every((value, index) => value === "9/" + (index + 1)),
         floorMonitorOnFinalPage: finalPageText.includes("مراقبو الدور") &&
           finalPageText.includes("مراقب دور اختبار التقسيم"),
-        reserveOnFinalPage: finalPageText.includes("معلمو الاحتياط المختارون") &&
-          finalPageText.includes("معلم احتياط اختبار التقسيم")
+        noReserveOnFinalPage: !finalPageText.includes("معلمو الاحتياط المختارون") &&
+          !finalPageText.includes("معلم احتياط اختبار التقسيم")
       };
     } finally {
       state.examStages = paginationSnapshot.stages;
@@ -1233,7 +1233,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappSpecialCommitteeNameIncluded:whatsappSpecialCommitteeMessage.includes("مراقب اللجنة الخاصة"),
       whatsappSpecialCommitteeHasNoRoleLabel:!whatsappSpecialCommitteeMessage.includes("اللجنة الخاصة:"),
       whatsappWithReserve,
-      whatsappReserveSelectedIncluded: whatsappWithReserve.includes("معلم احتياط فعلي") &&
+      whatsappOmitsLegacyReserve: !whatsappWithReserve.includes("معلم احتياط فعلي") &&
         !whatsappWithReserve.includes("الاحتياط:"),
       whatsappReserveSuggestionExcluded: !whatsappWithReserve.includes("مرشح احتياط غير معتمد"),
       whatsappFirstPeriodOrder: whatsappMessage.indexOf("الفترة الأولى") < whatsappMessage.indexOf("الفترة الثانية"),
@@ -1255,7 +1255,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixHasFloorMonitorCell: matrix.includes('<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span>'),
       matrixHasGrayDuty: printDocuments.matrix.includes("background:#F8FAFC!important") && printDocuments.matrix.includes("background:#FEF3C7!important") && printDocuments.matrix.includes("background:#DCFCE7!important"),
       matrixHasReadableFloorMonitor: printDocuments.matrix.includes("om-floor-indicator{display:inline-block!important;font-size:7.4pt!important;line-height:1!important;color:#DC2626!important;"),
-      matrixHasFloorAndReserveStyles: printDocuments.matrix.includes("background:#FFF1F2!important;") && !matrix.includes("om-reserve-cell"),
+      matrixHasNoReserveStyles: !printDocuments.matrix.includes("om-reserve-cell") &&
+        !matrix.includes("om-reserve-cell") && matrix.includes("om-floor-indicator"),
       matrixHasVerticalCorrectionStyle: printDocuments.matrix.includes('.om-ref-correction-cell') && matrix.includes('om-correction-cell'),
       matrixHasVerticalCommittee: matrix.includes('class="om-ref-committee-code"') && printDocuments.matrix.includes('unicode-bidi:isolate!important'),
       matrixIncludesGrade12DedicatedTeacher: matrix.includes("معلم ثاني عشر حصري") && matrix.includes("12/1") && !matrix.includes("تكليفات الصف الثاني عشر — سجل مستقل"),
@@ -1333,17 +1334,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         ) !== null;
       })(),
       signatureOmitsEmptyReserveSection: !signature.includes("reserve-signature-section") && !grade12SignatureHtml.includes("reserve-signature-section"),
-      signatureHasReserveSection: signatureWithReserve.includes("معلمو الاحتياط") && signatureWithReserve.includes("معلم ثاني عشر حصري") && signatureWithReserveModel.reserveNames.includes("معلم ثاني عشر حصري"),
-      signatureExcludesAlreadyAssignedReserve: (() => {
-        const reserveDocument = document.createElement("div");
-        reserveDocument.innerHTML = signatureWithReserve;
-        const reserveSectionText = reserveDocument.querySelector(".reserve-signature-section")?.textContent || "";
-        // This teacher is correctly shown as a committee invigilator; only
-        // assert that the name is absent from the separate reserve section.
-        return !signatureWithReserveModel.reserveNames.includes("معلم مراقبة إضافي") &&
-          !reserveSectionText.includes("معلم مراقبة إضافي");
-      })(),
-      matrixHasSelectedReserve: !matrixWithReserve.includes("om-reserve-cell") && matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20")?.reserve === true,
+      signatureOmitsLegacyReserve: !signatureWithReserve.includes("معلمو الاحتياط") &&
+        !signatureWithReserve.includes("معلم ثاني عشر حصري") &&
+        signatureWithReserveModel.reserveNames.length === 0,
+      matrixHasNoLegacyReserve: !matrixWithReserve.includes("om-reserve-cell") &&
+        matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20")?.reserve !== true,
       matrixHasFirstPeriod: matrix.includes('<td class="om-day-cell om-assigned-cell om-ref-committee-cell">'),
       matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x1") === true,
       matrixGrade9SecondPeriod: matrixModel.duties.get("id:official-print-5|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x2") === true,
@@ -1638,7 +1633,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     committeeCodes: Array.from({ length: 15 }, (_, index) => "9/" + (index + 1)),
     allCommitteesExactlyOnce: true,
     floorMonitorOnFinalPage: true,
-    reserveOnFinalPage: true
+    noReserveOnFinalPage: true
   });
   // Print the synthetic 15-committee day through Chromium's A4 pipeline.
   const paginationPage = await page.context().newPage();
@@ -1661,7 +1656,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(Object.keys(result.printDocuments).sort()).toEqual(["comprehensive", "hours", "matrix", "release", "signature", "summary", "timetable"]);
 
   expect(result.whatsappDates).toEqual(["2026/12/20", "2026/12/27", "2026/12/29"]);
-  expect(result.whatsappReserveSelectedIncluded).toBe(true);
+  expect(result.whatsappOmitsLegacyReserve).toBe(true);
   expect(result.whatsappReserveSuggestionExcluded).toBe(true);
   expect(result.whatsappFirstPeriodOrder).toBe(true);
   expect(result.whatsappUsesOfficialFirstTime).toBe(true);
@@ -1719,10 +1714,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.matrixHasFloorMonitorCell).toBe(true);
   expect(result.matrixHasGrayDuty).toBe(true);
   expect(result.matrixHasReadableFloorMonitor).toBe(true);
-  expect(result.matrixHasFloorAndReserveStyles).toBe(true);
-  expect(result.matrixHasSelectedReserve).toBe(true);
-  expect(result.signatureHasReserveSection).toBe(true);
-  expect(result.signatureExcludesAlreadyAssignedReserve).toBe(true);
+  expect(result.matrixHasNoReserveStyles).toBe(true);
+  expect(result.matrixHasNoLegacyReserve).toBe(true);
+  expect(result.signatureOmitsLegacyReserve).toBe(true);
   expect(result.matrixHasVerticalCorrectionStyle).toBe(true);
   expect(result.matrixHasVerticalCommittee).toBe(true);
   expect(result.matrixGradeOrder[0]).toBe("grade9");
