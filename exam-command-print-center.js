@@ -1549,9 +1549,9 @@
       var actualCount = 0;
       dates.forEach(function (date) {
         var duty = duties.get(personKey(teacher) + '|' + date);
-        if (!duty || (!duty.entries.length && !duty.floorMonitor)) return;
-        // Count a floor-only assignment as a unique supervision day, but keep
-        // its committee-hour contribution at zero.
+        if (!duty || !duty.entries.length) return;
+        // Floor-monitor duty stays visible as its own flag, but only an actual
+        // committee/special-committee entry contributes a supervision day.
         actualCount++;
         totalMinutes += duty.totalMinutes;
         coreMinutes += duty.coreMinutes || 0;
