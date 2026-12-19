@@ -11004,7 +11004,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v186'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v187'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -16599,6 +16599,11 @@ test("matrix committee drag patches only the source and target teacher rows", as
     )
   );
   expect(preservedUnchangedRow).toBe(true);
+  const orderedTeacherIds = await matrix.locator('tbody tr[data-editor-matrix-teacher]')
+    .evaluateAll(rows => rows.map(row => row.getAttribute('data-editor-matrix-teacher')));
+  expect(orderedTeacherIds).toEqual([
+    "duty-swap-teacher-1", "duty-swap-teacher-2", "duty-swap-teacher-3"
+  ]);
   const assignedTeacher = await page.evaluate(() =>
     state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || ""
   );
