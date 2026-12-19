@@ -476,7 +476,7 @@
       (held.map(item=>renderPerson(item,true)).join('')||'<div class="edm-ie-empty">لا يوجد معلمون في الحفظ المؤقت.</div>')+'</section></div>'+
       '<footer><span>ت = تصحيح</span><span>ط = مراقبة الدور</span><span>خ = اللجنة الخاصة</span><span>م = تكليف مدفوع للثاني عشر</span></footer></aside>';
   }
-  function renderTeacherDayMatrix(rows,which) {
+  function renderTeacherDayMatrix(rows,which,stats) {
     const people=activeRenderContext?.rows===rows?activeRenderContext.roster:roster();
     const floorRows=Array.isArray(state?.floorMonitorAssignments)?state.floorMonitorAssignments:[];
     const specialRows=window.ExamSpecialCommittee?.getPrintRecords?.()||[];
@@ -514,7 +514,8 @@
         specialRows.filter(item=>dateKey(item.date)===date&&
           [item.inv1?.id,item.inv2?.id,item.inv1Id,item.inv2Id].some(id=>String(id||'')===String(teacher.id))
         ).forEach(item=>tasks.push('<div class="matrix-task special"><b>اللجنة الخاصة / اللقاء</b><span>'+
-          esc(item.stageLabel||item.grade||'تكليف خاص')+'</span><small>'+esc(item.start||'')+' – '+esc(item.end||'')+'</small></div>'));
+          esc(item.stageLabel||item.grade||'تكليف خاص')+'</span><small>'+esc(item.committeeNum||item.committeeLabel||'خاصة')+' · '+
+          esc(item.start||'')+' – '+esc(item.end||'')+'</small></div>'));
         floorRows.filter(item=>dateKey(item.date)===date&&String(item.teacherId||'')===String(teacher.id))
           .forEach(item=>tasks.push('<div class="matrix-task floor"><b>مراقبة الدور</b><span>'+
             esc(item.subjectLabel||item.subject||'')+'</span><small>'+esc(item.periodLabel||item.periodId||'')+'</small></div>'));
@@ -522,7 +523,10 @@
           tasks.push('<div class="matrix-task correction"><b>تصحيح (ت)</b><span>تفريغ للتصحيح</span></div>');
         return '<td class="matrix-cell">'+(tasks.length?tasks.join(''):'<div class="matrix-empty" aria-label="لا يوجد تكليف"> </div>')+'</td>';
       }).join('');
-      return '<tr><th class="matrix-teacher"><b>'+esc(teacherName(teacher))+'</b><small>'+esc(teacher.subject||'التخصص غير محدد')+'</small></th>'+cells+'</tr>';
+      const stat=stats?.get(String(teacher.id));
+      return '<tr><th class="matrix-teacher"><b>'+esc(teacherName(teacher))+'</b><small>'+esc(teacher.subject||'التخصص غير محدد')+'</small>'+
+        '<small>'+fmtHours(stat?.coreHours||0)+' س 9–11 · '+fmtHours(stat?.paidHours||0)+' س 12 · '+
+        String(stat?.coreDays?.size||0)+' أيام أساسية</small></th>'+cells+'</tr>';
     }).join('');
     return '<div class="edm-ie-matrix-scroll"><table class="edm-ie-matrix">'+header+'<tbody>'+
       (body||'<tr><td colspan="'+(dates.length+1)+'" class="edm-ie-matrix-empty">لا توجد نتائج مطابقة للبحث.</td></tr>')+
@@ -786,7 +790,7 @@
          'هذه هي التشكيلة الرسمية التي تقرؤها بقية القوائم والتقارير والطباعة. ابدأ التعديل لفتح مسودة مستقلة.')+
         (mode==='edit'?' قاعدة التعديل اليدوي: يمكن إسناد لجنتين في اليوم نفسه فقط إذا لم تتداخل أوقاتهما؛ ولا يسمح بذلك في التوزيع الجديد.':' قاعدة السلامة: لا يسمح التوزيع الجديد بتكليفين للمعلم في اليوم نفسه.')+' لا نقل في أيام التصحيح أو مراقبة الدور أو تعارض التخصص.'+
         (validationDeferred?' سيعاد الفحص الشامل للمسودة عند حفظها.':'')+'</div>'+
-        '<div class="main"><div class="edm-ie-board-wrap">'+(editorView==='matrix'?renderTeacherDayMatrix(rowsCache,mode):renderBoard(rowsCache,stats,mode))+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>';
+        '<div class="main"><div class="edm-ie-board-wrap">'+(editorView==='matrix'?renderTeacherDayMatrix(rowsCache,mode,stats):renderBoard(rowsCache,stats,mode))+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>';
       panel.classList.toggle('readonly',!editable);
     }finally{renderBusy=false;renderFloorDutyChecker=previousFloorDutyChecker;activeRenderContext=null;}
   }
