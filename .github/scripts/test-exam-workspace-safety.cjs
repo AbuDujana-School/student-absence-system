@@ -171,6 +171,162 @@ assert.doesNotMatch(editor, /sameDayRows\.length>=2|group\.rows\.length>2/,
 assert.match(editor, /currentMode\(\)!=='edit'\)return 'التوزيع الجديد لا يسمح بأكثر من لجنة للمعلم في اليوم نفسه\.'/,
   'The new-distribution rules must continue to reject multiple committees per teacher/day.');
 
+// Execute the actual standby planner with deterministic exam/teacher fixtures.
+function findMatchingBrace(source, startIndex) {
+  let depth = 0, quote = null, escaped = false, lineComment = false, blockComment = false;
+  for (let i = startIndex; i < source.length; i++) {
+    const ch = source[i], next = source[i + 1];
+    if (lineComment) { if (ch === '\n') lineComment = false; continue; }
+    if (blockComment) {
+      if (ch === '*' && next === '/') { blockComment = false; i++; }
+      continue;
+    }
+    if (quote) {
+      if (escaped) { escaped = false; continue; }
+      if (ch === '\\') { escaped = true; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '/' && next === '/') { lineComment = true; i++; continue; }
+    if (ch === '/' && next === '*') { blockComment = true; i++; continue; }
+    if (ch === "'" || ch === '"' || ch === '`') { quote = ch; continue; }
+    if (ch === '{') depth++;
+    else if (ch === '}' && --depth === 0) return i;
+  }
+  throw new Error('Unable to extract the StandbyAllocator object literal.');
+}
+const standbyAnchor = 'StandbyAllocator: Object.freeze(';
+const standbyAnchorIndex = html.indexOf(standbyAnchor);
+assert.ok(standbyAnchorIndex >= 0, 'StandbyAllocator must exist in the Exam Distribution Engine.');
+const standbyObjectStart = html.indexOf('{', standbyAnchorIndex + standbyAnchor.length);
+const standbyObjectEnd = findMatchingBrace(html, standbyObjectStart);
+const standbyObjectSource = html.slice(standbyObjectStart, standbyObjectEnd + 1);
+const specialRecords = [];
+const standbySandbox = {
+  getExamPeriodGroups(committees) {
+    const groups = new Map();
+    committees.forEach(committee => {
+      const date = String(committee.date || '');
+      const periodId = String(committee.periodId || '');
+      const key = date + '|' + periodId;
+      if (!groups.has(key)) groups.set(key, {
+        key, date, periodId, label:periodId === '1' ? 'الفترة الأولى' : 'الفترة الثانية',
+        startMin:Number(committee.startMin), endMin:Number(committee.endMin), committees:[]
+      });
+      groups.get(key).committees.push(committee);
+    });
+    return [...groups.values()].sort((a,b) =>
+      a.date.localeCompare(b.date) || a.startMin-b.startMin
+    );
+  },
+  getExamPeriodLabel(group) { return group.label; },
+  getRequiredMonitorNationality(committee) { return String(committee.requiredNationality || ''); },
+  teacherCanMonitorExamStage(teacher, stageId) {
+    return !Array.isArray(teacher.ineligibleStages) || !teacher.ineligibleStages.includes(stageId);
+  },
+  isCoreTeacherUnavailableOnDate(teacher, date) {
+    return (teacher.grade12Dates || []).includes(date);
+  },
+  window:{ ExamSpecialCommittee:{ getPrintRecords:() => specialRecords } },
+  ConstraintValidator:{
+    createFloorMonitorConflictChecker() {
+      return (teacher, duty) => (teacher.floorDates || []).includes(String(duty.date || ''));
+    },
+    isExcused(teacher,date) { return (teacher.excusedDates || []).includes(date); },
+    isGradingReleaseDay(teacher,date,map) {
+      return !!map?.[date]?.has(String(teacher.id));
+    },
+    isSubjectConflict(teacher,committee) {
+      return (teacher.blockedSubjects || []).includes(String(committee.subject || ''));
+    }
+  }
+};
+vm.createContext(standbySandbox);
+vm.runInContext('this.StandbyAllocator = Object.freeze(' + standbyObjectSource + ');', standbySandbox);
+const standbyDate = '2026/12/20';
+const makeCommittee = (uid,periodId,subject,startMin,endMin) => ({
+  uid,date:standbyDate,periodId,subject,stageId:'grade9',grade:'تاسع',
+  startMin,endMin,requiredNationality:'عماني',
+  inv1:{id:'already-assigned'},inv2:null
+});
+const standbyCommittees = [
+  makeCommittee('p1-history','1','التاريخ',480,600),
+  makeCommittee('p1-math','1','الرياضيات',480,600),
+  makeCommittee('p2-english','2','اللغة الإنجليزية',630,750)
+];
+const standbyTeachers = [
+  {id:'reserve-high',name:'أعلى نصاب',nat:'عماني',subject:'رياضيات'},
+  {id:'reserve-mid',name:'نصاب متوسط',nat:'عماني',subject:'رياضيات'},
+  {id:'reserve-low',name:'نصاب أقل',nat:'عماني',subject:'رياضيات'},
+  {id:'reserve-subject',name:'متعارض جزئياً',nat:'عماني',subject:'تاريخ',blockedSubjects:['الرياضيات']},
+  {id:'reserve-expat',name:'جنسية غير مطلوبة',nat:'وافد',subject:'رياضيات'},
+  {id:'reserve-absent',name:'غائب',nat:'عماني',subject:'رياضيات',excusedDates:[standbyDate]},
+  {id:'reserve-floor',name:'مراقب دور',nat:'عماني',subject:'رياضيات',floorDates:[standbyDate]},
+  {id:'reserve-grade12',name:'مكلف بالثاني عشر',nat:'عماني',subject:'رياضيات',grade12Dates:[standbyDate]},
+  {id:'reserve-released',name:'مفرغ للتصحيح',nat:'عماني',subject:'رياضيات'}
+];
+const standbyStats = [
+  {id:'reserve-high',hours:12,daysSet:['2026/12/17']},
+  {id:'reserve-mid',hours:8,daysSet:['2026/12/16']},
+  {id:'reserve-low',hours:4,daysSet:[]},
+  {id:'reserve-subject',hours:6,daysSet:[]},
+  {id:'reserve-expat',hours:15,daysSet:[]},
+  {id:'reserve-absent',hours:20,daysSet:[]},
+  {id:'reserve-floor',hours:18,daysSet:[]},
+  {id:'reserve-grade12',hours:17,daysSet:[]},
+  {id:'reserve-released',hours:16,daysSet:[]}
+];
+const releaseMapForStandby = {
+  [standbyDate]:new Set(['reserve-released'])
+};
+const standbyPlan = standbySandbox.StandbyAllocator.plan(
+  standbyCommittees,standbyTeachers,releaseMapForStandby,standbyStats,1
+);
+assert.equal(standbyPlan.periods.length,2,'Each real exam period must receive its own standby result.');
+assert.equal(standbyPlan.periods[0].basic[0]?.id,'reserve-high',
+  'The highest actual monitoring-hours teacher must be selected as the first basic reserve.');
+assert.equal(standbyPlan.periods[1].basic[0]?.id,'reserve-mid',
+  'A primary reserve must not be assigned to two periods on the same date.');
+assert.ok(!standbyPlan.periods.some(period=>period.basic.some(item=>item.id==='already-assigned')),
+  'A teacher already monitoring a committee that date must not be selected as standby.');
+const additionalIdsByPeriod = standbyPlan.periods.map(period => new Set(period.additional.map(item=>item.id)));
+for (const id of additionalIdsByPeriod[0]) {
+  assert.ok(!additionalIdsByPeriod[1].has(id),
+    'The same additional reserve teacher must not be advertised for two periods on one day: ' + id);
+  assert.ok(!standbyPlan.periods.some(period=>period.basic.some(item=>item.id===id)),
+    'A primary reserve for any period must not also appear as additional standby.');
+}
+const allowedSubject = standbyPlan.periods.flatMap(period=>period.basic.concat(period.additional))
+  .find(item=>item.id==='reserve-subject');
+assert.ok(allowedSubject && allowedSubject.eligibleCommitteeUids.includes('p1-history') &&
+  !allowedSubject.eligibleCommitteeUids.includes('p1-math'),
+  'A subject-conflicted reserve may only be listed for committees whose subjects they may monitor.');
+for (const blockedId of ['reserve-expat','reserve-absent','reserve-floor','reserve-grade12','reserve-released']) {
+  assert.ok(!standbyPlan.periods.some(period=>period.basic.concat(period.additional).some(item=>item.id===blockedId)),
+    'Unavailable/incorrectly qualified teachers must not enter a standby list: ' + blockedId);
+}
+const specialTeacher={id:'special-overlap',name:'تكليف خاص',nat:'عماني',subject:'رياضيات'};
+const ordinaryTeacher={id:'ordinary',name:'متاح',nat:'عماني',subject:'رياضيات'};
+specialRecords.push({
+  date:standbyDate,startMin:630,endMin:750,segments:[{startMin:630,endMin:750}],
+  inv1:{id:'special-overlap'}
+});
+const p1Only=standbySandbox.StandbyAllocator.plan(
+  [standbyCommittees[0]],[specialTeacher,ordinaryTeacher],{},[],0
+);
+const p2Only=standbySandbox.StandbyAllocator.plan(
+  [standbyCommittees[2]],[specialTeacher,ordinaryTeacher],{},[],0
+);
+assert.ok(p1Only.periods[0].additional.some(item=>item.id==='special-overlap'),
+  'A non-overlapping special-committee session must not block standby in an earlier period.');
+assert.ok(!p2Only.periods[0].additional.some(item=>item.id==='special-overlap'),
+  'An overlapping special-committee session must block standby in that period.');
+const shortPlan=standbySandbox.StandbyAllocator.plan(
+  [standbyCommittees[0]],[ordinaryTeacher],{},[],2
+);
+assert.equal(shortPlan.shortages[0]?.shortage,1,
+  'A shortage of primary reserve must be reported rather than filled with an ineligible teacher.');
+
 function clone(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));
 }
