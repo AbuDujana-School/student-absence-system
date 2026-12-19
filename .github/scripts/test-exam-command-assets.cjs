@@ -491,7 +491,7 @@ const reserveAssignedSetIndex = html.indexOf('const assigned = assignedByDate.ge
 const reservePaidFilterIndex = html.indexOf('paidAssignments.forEach(item =>', reserveAssignedSetIndex);
 assert.ok(html.includes('const dutyIdentity = (record, teacherId)') &&
   html.includes('const workloadById = new Map(people.map(teacher') &&
-  html.includes('floorDuties.forEach(record=>{'),
+  html.includes('floorDuties.forEach(record => {'),
   'Reserve workload must include the current core, Grade 12, special and floor-monitor duty ledgers.');
 assert.ok(reserveAssignedSetIndex >= 0 && reservePaidFilterIndex > reserveAssignedSetIndex,
   'Paid Grade 12 same-day exclusions must run after the per-date assigned-teacher set is initialized.');
