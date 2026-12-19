@@ -542,6 +542,13 @@ function buildWorkspaceApprovalFixture() {
 
 test("new distribution starts without prior core committee pins while retaining school inputs", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20", periodId: "1", subjectKey: "اختبار اول",
+    teacherId: "duty-swap-teacher-2"
+  }];
+  const excludedTeacher = [...payload.teachers.omani, ...payload.teachers.expat]
+    .find(teacher => teacher.id === "duty-swap-teacher-3");
+  excludedTeacher.excludedDates = ["2026/12/20"];
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
@@ -571,7 +578,26 @@ test("new distribution starts without prior core committee pins while retaining 
     specialAssignments: state.specialCommittee.assignments.map(item => ({
       uid: item.uid, inv1Id: item.inv1Id, inv1Manual: item.inv1Manual
     })),
+    floorMonitors: state.floorMonitorAssignments.map(item => ({ ...item })),
+    excludedDates: state.teachers.expat.find(item => item.id === "duty-swap-teacher-3")?.excludedDates || [],
     releaseDecision: state.gradingReleaseDecisions['["grade9","workspace-test","اختبار تجريبي","test"]']?.status,
+    floorMonitorBlocksAssignedTeacher: ConstraintValidator.createFloorMonitorConflictChecker(state.examSchedule)(
+      state.teachers.expat.find(item => item.id === "duty-swap-teacher-2"), { date: "2026/12/20" }),
+    floorMonitorDoesNotBlockUnassignedTeacher: !ConstraintValidator.createFloorMonitorConflictChecker(state.examSchedule)(
+      state.teachers.omani.find(item => item.id === "duty-swap-teacher-1"), { date: "2026/12/20" }),
+    specialCommitteeBlocksOverlappingTeacher: window.ExamSpecialCommittee.hasTeacherDutyOnDate(
+      "duty-swap-teacher-7", "2026/12/20",
+      { date: "2026/12/20", startMin: 480, endMin: 600 }),
+    allocation: (() => {
+      const committee = getActiveCommittees().find(item => item.date === "2026/12/20");
+      const roster = [...state.teachers.omani, ...state.teachers.expat];
+      const result = AllocationEngine.runStrategy([committee], roster, {}, "date_asc");
+      return {
+        assignedTeacherId: result.committees[0]?.inv1?.id || "",
+        specialCommitteeHours: result.teacherStats.find(item => item.id === "duty-swap-teacher-7")?.specialCommitteeHours || 0,
+        metrics: result.metrics
+      };
+    })(),
     official: StorageManager.serialize().officialSnapshot
   }));
 
@@ -587,6 +613,18 @@ test("new distribution starts without prior core committee pins while retaining 
   expect(draft.specialAssignments).toEqual([{
     uid: "special-manual-workspace", inv1Id: "duty-swap-teacher-7", inv1Manual: true
   }]);
+  expect(draft.floorMonitors).toEqual([{
+    date: "2026/12/20", periodId: "1", subjectKey: "اختبار اول",
+    teacherId: "duty-swap-teacher-2"
+  }]);
+  expect(draft.excludedDates).toContain("2026/12/20");
+  expect(draft.floorMonitorBlocksAssignedTeacher).toBe(true);
+  expect(draft.floorMonitorDoesNotBlockUnassignedTeacher).toBe(true);
+  expect(draft.specialCommitteeBlocksOverlappingTeacher).toBe(true);
+  expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-2");
+  expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-3");
+  expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-7");
+  expect(draft.allocation.specialCommitteeHours).toBe(1);
   expect(draft.releaseDecision).toBe("none");
   expect(draft.official.assignments).toEqual(officialBefore.cloudSnapshot.assignments);
   expect(draft.official.distributionVersion).toBe(3);
