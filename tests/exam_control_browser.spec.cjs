@@ -588,9 +588,20 @@ test("new distribution starts without prior core committee pins while retaining 
     specialCommitteeBlocksOverlappingTeacher: window.ExamSpecialCommittee.hasTeacherDutyOnDate(
       "duty-swap-teacher-7", "2026/12/20",
       { date: "2026/12/20", startMin: 480, endMin: 600 }),
+    // The interactive editor may preserve a different, non-overlapping session;
+    // the fresh auto-distribution must still reserve the whole date.
+    specialCommitteeAllowsManualNonOverlappingSession: !window.ExamSpecialCommittee.hasTeacherDutyOnDate(
+      "duty-swap-teacher-7", "2026/12/20",
+      { date: "2026/12/20", startMin: 630, endMin: 720 }),
     allocation: (() => {
-      const committee = getActiveCommittees().find(item => item.date === "2026/12/20");
-      const roster = [...state.teachers.omani, ...state.teachers.expat];
+      const committee = {
+        ...getActiveCommittees().find(item => item.date === "2026/12/20"),
+        uid: "duty-special-other-period",
+        start: "10:30", end: "12:00", startMin: 630, endMin: 720,
+        hours: 1.5, periodId: "2"
+      };
+      const roster = [...state.teachers.omani, ...state.teachers.expat]
+        .filter(item => item.id === "duty-swap-teacher-7");
       const result = AllocationEngine.runStrategy([committee], roster, {}, "date_asc");
       return {
         assignedTeacherId: result.committees[0]?.inv1?.id || "",
@@ -621,6 +632,9 @@ test("new distribution starts without prior core committee pins while retaining 
   expect(draft.floorMonitorBlocksAssignedTeacher).toBe(true);
   expect(draft.floorMonitorDoesNotBlockUnassignedTeacher).toBe(true);
   expect(draft.specialCommitteeBlocksOverlappingTeacher).toBe(true);
+  expect(draft.specialCommitteeAllowsManualNonOverlappingSession).toBe(true);
+  expect(draft.allocation.assignedTeacherId).toBe("");
+  expect(draft.allocation.specialCommitteeHours).toBe(2);
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-2");
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-3");
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-7");
