@@ -65,6 +65,15 @@
     examCloudAccess?.isGeneralAdmin === true &&
     !EXAM_COMMITTEES_VIEWER_MODE && !examCloudConflict &&
     !saving && !activeProposal();
+  // A correction-release choice is a draft input, not a committee allocation
+  // change. Persist it through the active workspace without invalidating the
+  // approved distribution (distributionDirty is reserved for changes to the
+  // schedule, teacher directory, or structural allocation constraints).
+  function saveCorrectionReleaseDraft(reason) {
+    if (!hasEditableExamWorkspace()) return false;
+    if (reason) logAudit('تعديل مسودة تفريغ التصحيح', reason);
+    return StorageManager.save() === true;
+  }
   const freshDistributionWorkspaceActive = () =>
     window.ExamDistributionWorkspace?.activeMode === 'new';
   function records() {
@@ -1377,7 +1386,9 @@
         ...decisions
       };
       recomputeDerivedState();
-      const localSaved = markDistributionDirty('حفظ واعتماد ' + edits.length + ' من مواعيد تفريغ المواد للتصحيح');
+      const localSaved = saveCorrectionReleaseDraft(
+        'حفظ ' + edits.length + ' من مواعيد تفريغ المواد للتصحيح في مسودة غير معتمدة.'
+      );
       if (localSaved !== true) {
         state.gradingReleaseDecisions = previous.gradingReleaseDecisions;
         state.distributionDirty = previous.distributionDirty;
@@ -1494,9 +1505,9 @@
         [row.key]: decision
       };
       recomputeDerivedState();
-      const localSaved = markDistributionDirty(status === 'release'
-        ? 'تحديد تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel + ' بتاريخ ' + selectedDate
-        : 'اعتماد عدم تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel);
+      const localSaved = saveCorrectionReleaseDraft(status === 'release'
+        ? 'تحديد تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel + ' بتاريخ ' + decision.date
+        : 'تحديد «لا تفريغ» لمادة ' + row.subjectLabel + ' — ' + row.stageLabel);
       if (localSaved !== true) {
         state.gradingReleaseDecisions = previousDecisionState.gradingReleaseDecisions;
         state.distributionDirty = previousDecisionState.distributionDirty;
