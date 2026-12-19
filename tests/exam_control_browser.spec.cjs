@@ -1766,11 +1766,6 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.releaseHtmlHidesNoReleaseAndInvalidRows).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(saveCallsBeforePrint);
 });
-aseHtmlShowsChosenDate).toBe(true);
-  expect(result.releaseHtmlHidesNoReleaseAndInvalidRows).toBe(true);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(saveCallsBeforePrint);
-});
-
 test("incomplete same-revision local recovery is quarantined while valid cloud data still opens", async ({ page }) => {
   const malformedLocalRecovery = {
     cacheVersion: 1,
