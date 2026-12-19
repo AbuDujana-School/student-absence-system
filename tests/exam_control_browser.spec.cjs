@@ -1176,7 +1176,7 @@ test("teacher department cards show bulk correction-release dates and hide indiv
   await expect(tableHeading).not.toContainText(prepared.individualDate);
   await expect(page.locator("#tbody-manage-teachers [data-open-excuse]")).toContainText("استثناء فردي (1)");
 });
-test("individual attendance exceptions allow manager-selected floor duty while subject correction release blocks it", async ({ page }) => {
+test("subject correction release blocks committee seats but permits manager-selected floor duty", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(true);
   const mathTeacher = payload.teachers.omani.find(teacher => teacher.id === "correction-release-math-teacher");
   mathTeacher.excludedDates = ["2026/12/24"];
@@ -1229,12 +1229,22 @@ test("individual attendance exceptions allow manager-selected floor duty while s
 
     state.gradingReleaseDecisions[mathRow.key] = { status: "release", date };
     const releasePlanAfter = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
+    const candidatesAfterRelease = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "العلوم");
+    const candidateIdsAfterRelease = [...(candidatesAfterRelease.subject || []), ...(candidatesAfterRelease.other || [])]
+      .map(item => String(item.id));
     const floorIssuesWithRelease = getFloorMonitorAssignmentIssues(
       getActiveCommittees(), releasePlanAfter.releaseMap
     );
     const finalFloorIssuesWithRelease = getFloorMonitorApprovalViolations(
       getActiveCommittees(), getActiveCommittees(), releasePlanAfter.releaseMap
     );
+    const allocationOnReleaseDay = AllocationEngine.runStrategy(
+      [sameDayCommittee], [...state.teachers.omani, ...state.teachers.expat],
+      releasePlanAfter.releaseMap, "date_asc"
+    );
+    const allocatedIds = allocationOnReleaseDay.ok
+      ? allocationOnReleaseDay.committees.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean).map(String)
+      : [];
     return {
       individualExceptionIsStillRecorded: ConstraintValidator.isExcused(teacher, date),
       personalExceptionDoesNotBlockFloorCandidates: candidateIds.includes(String(teacher.id)),
@@ -1243,14 +1253,13 @@ test("individual attendance exceptions allow manager-selected floor duty while s
       sameDayCommitteeAndFloorDutyAreRejected: duplicateDutyIssues.some(issue =>
         issue.includes("مراقبة الدور") && issue.includes("لجنة مراقبة") && issue.includes(date)
       ),
-      correctionReleaseBlocksTeacher: ConstraintValidator.isGradingReleaseDay(
+      correctionReleaseBlocksCommitteeEligibility: ConstraintValidator.isGradingReleaseDay(
         teacher, date, releasePlanAfter.releaseMap
       ),
-      correctionReleaseBlocksFloorApproval: floorIssuesWithRelease.some(issue =>
-        issue.includes("مفرغ للتصحيح") && issue.includes(teacher.name)
-      ) && finalFloorIssuesWithRelease.some(issue =>
-        issue.includes("تفريغ للتصحيح") && issue.includes(teacher.name)
-      )
+      releasedTeacherNotAssignedToCommittee: allocationOnReleaseDay.ok && !allocatedIds.includes(String(teacher.id)),
+      correctionReleaseDoesNotBlockFloorCandidates: candidateIdsAfterRelease.includes(String(teacher.id)),
+      correctionReleaseDoesNotBlockFloorApproval: floorIssuesWithRelease.length === 0 &&
+        finalFloorIssuesWithRelease.length === 0
     };
   });
 
@@ -1259,8 +1268,10 @@ test("individual attendance exceptions allow manager-selected floor duty while s
     personalExceptionDoesNotBlockFloorCandidates: true,
     personalExceptionDoesNotBlockFloorApproval: true,
     sameDayCommitteeAndFloorDutyAreRejected: true,
-    correctionReleaseBlocksTeacher: true,
-    correctionReleaseBlocksFloorApproval: true
+    correctionReleaseBlocksCommitteeEligibility: true,
+    releasedTeacherNotAssignedToCommittee: true,
+    correctionReleaseDoesNotBlockFloorCandidates: true,
+    correctionReleaseDoesNotBlockFloorApproval: true
   });
 });
 test("floor-monitor approval rejects an active special-committee conflict without publishing the draft", async ({ page }) => {
