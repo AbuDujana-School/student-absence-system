@@ -4697,6 +4697,10 @@ body:not(.theme-light) #exam-distribution-manager .edm-grade12-policy .edm-polic
 .edm-release-status.none{color:#64748b}
 .edm-release-status.pending{color:#a16207}
 .edm-release-status.invalid{color:#b91c1c}
+.edm-release-recommendation{
+  display:block;margin-top:5px;padding:6px 8px;border-right:3px solid #d97706;
+  border-radius:7px;background:#fffbeb;color:#92400e;font-size:9px;font-weight:850;line-height:1.65;
+}
 .edm-release-actions{display:flex;gap:5px;flex-wrap:wrap}
 .edm-release-actions button{
   min-height:32px;padding:6px 9px;border-radius:8px;border:1px solid #0f766e;
@@ -4729,6 +4733,9 @@ body:not(.theme-light) .edm-release-status.released{color:#6ee7b7}
 body:not(.theme-light) .edm-release-status.none{color:#cbd5e1}
 body:not(.theme-light) .edm-release-status.pending{color:#fcd34d}
 body:not(.theme-light) .edm-release-status.invalid{color:#fca5a5}
+body:not(.theme-light) .edm-release-recommendation{
+  background:#3c2b12;color:#fde68a;border-right-color:#f59e0b;
+}
 body:not(.theme-light) .edm-release-count{color:#7dd3fc!important}
 body:not(.theme-light) .edm-release-actions button[data-edm-release-none]{
   background:#243e58;border-color:#69819a;color:#f8fafc;
