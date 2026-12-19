@@ -17547,3 +17547,86 @@ test("critical-day reserve analysis excludes a proposed paid Grade 12 monitor be
   expect(result.unchanged).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+
+test("critical-day analysis never marks a day complete when reserve projection fails", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.teachers = {
+    omani: [
+      { id: "reserve-projection-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
+      { id: "reserve-projection-specialist", name: "أخصائي", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+    ],
+    expat: []
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const date = "2026/12/24";
+    state.monitorCountByStageDate = { ["grade9|" + date]: 2 };
+    state.monitorNationalityByStageDate = {};
+    state.lockedCommittees = {};
+    state.floorMonitorAssignments = [];
+    state.assignments = [{
+      uid: "reserve-projection-committee",
+      stageId: "grade9",
+      grade: "تاسع",
+      committeeNum: 1,
+      date,
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      requiredMonitorCount: 2,
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"],
+      inv1: null,
+      inv2: null
+    }];
+    const row = {
+      key: "grade9|science-project|science",
+      groupId: "science",
+      stageId: "grade9",
+      examDate: "2026/12/20",
+      subjectMatchKeys: ["الفيزياء"],
+      teacherCount: 1,
+      status: "pending",
+      policyLocked: false
+    };
+    const previous = state.standbyRequiredPerPeriod;
+    let analysis;
+    try {
+      // The reserve planner's numeric policy read throws inside its own guarded
+      // projection path. The release analysis must report an unverified reserve,
+      // not convert that failure into a zero shortage.
+      state.standbyRequiredPerPeriod = {
+        valueOf() { throw new Error("synthetic reserve projection failure"); }
+      };
+      analysis = ConstraintValidator.analyzeGradingReleaseDates(
+        state.assignments,
+        [...state.teachers.omani, ...state.teachers.expat],
+        [row],
+        {}
+      );
+    } finally {
+      state.standbyRequiredPerPeriod = previous;
+    }
+    const recommendation = analysis.recommendations[0];
+    return {
+      ok: analysis.ok,
+      recommendation,
+      reserveEvaluationAvailable: recommendation?.reserveEvaluationAvailable,
+      reason: recommendation?.reason
+    };
+  });
+  expect(result.ok).toBe(false);
+  expect(result.recommendation.shortage).toBe(0);
+  expect(result.reserveEvaluationAvailable).toBe(false);
+  expect(result.recommendation.reserveShortage).toBeNull();
+  expect(result.reason).toContain("تعذر التحقق من الاحتياط الأساسي");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
