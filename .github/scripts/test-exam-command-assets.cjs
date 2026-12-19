@@ -477,6 +477,10 @@ assert.match(rules, /const requiredNationality = String\(getRequiredMonitorNatio
 assert.match(rules, /const standbyPlanner=window\.ExamDistributionEngine\?\.StandbyAllocator/,
   'Critical-day analysis must evaluate the mobile reserve planner.');
 assert.match(rules, /scenarioTeacherStats=\[\.\.\.scenarioStatsById\.values\(\)\]/,
+assert.match(rules, /state\.pendingDistributionProposal\?\.grade12Committees/,
+  'Critical-day release analysis must include proposed, not-yet-approved Grade 12 duties.');
+assert.match(rules, /state\.standbyRequiredPerPeriod \?\? 1,[\s\S]*?proposedGrade12/,
+  'The critical-day reserve projection must pass proposed Grade 12 committees into the shared planner.');
   'Reserve ranking must be recalculated from the candidate assignment scenario.');
 assert.match(rules, /state\.floorMonitorAssignments[\s\S]*?addScenarioDuty\(record\?\.teacherId,duty,false\)/,
   'Floor-monitor duties must contribute to actual supervision load.');
