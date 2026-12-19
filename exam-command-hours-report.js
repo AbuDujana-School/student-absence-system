@@ -206,7 +206,8 @@
     const draggable = interactive && card.draggable;
     const classes = 'hr-duty-card ' + card.type + (draggable ? ' is-draggable' : '');
     const payload = draggable
-      ? ' draggable="true" data-hr-drag="assignment" data-hr-uid="' + esc(card.uid) +
+      ? ' draggable="true" tabindex="0" role="button" aria-label="' + esc('نقل ' + card.title + ' للمعلم الآخر') +
+        '" data-hr-drag="assignment" data-hr-uid="' + esc(card.uid) +
         '" data-hr-slot="' + esc(card.slot) + '" data-hr-date="' + esc(card.date) +
         '" data-hr-teacher="' + esc(card.teacherId) + '"'
       : '';
@@ -344,7 +345,6 @@
     const style = document.createElement('style');
     style.id = 'exam-hours-report-style';
     style.textContent = [
-      '@page{size:A4 landscape;margin:8mm}',
       '.hr-report-root{font-family:"Tajawal","Cairo",sans-serif;color:#0F2A44;--hr-navy:#0F2A44;--hr-gold:#C59B27;min-width:0}',
       '.hr-report-root *{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}',
       '.hr-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:10px 12px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px}',
@@ -371,7 +371,7 @@
       '.hr-drop-cell{min-width:45px;background:#fff;transition:background .12s,outline .12s}.hr-drop-cell.is-free{background:#fff}.hr-drop-cell.drag-over{background:#DBEAFE!important;outline:2px dashed #1D4ED8;outline-offset:-3px}.hr-drop-cell:focus-visible{outline:2px solid #C59B27;outline-offset:-2px}',
       '.hr-cell-cards{display:flex;flex-direction:column;gap:3px;min-height:28px}.hr-empty-cell{font-size:9px;color:#CBD5E1}',
       '.hr-duty-card{position:relative;padding:3px 4px;border-radius:4px;line-height:1.22;text-align:center;background:#F4F7FA;border:1px solid #CBD5E1;border-right:3px solid #1E4976;color:#0F2A44;overflow-wrap:anywhere}',
-      '.hr-duty-card.is-draggable{cursor:grab;user-select:none}.hr-duty-card.is-draggable:active{cursor:grabbing;opacity:.65}',
+      '.hr-duty-card.is-draggable{cursor:grab;user-select:none}.hr-duty-card.is-draggable:active{cursor:grabbing;opacity:.65}.hr-duty-card.selected,.hr-staged-seat.selected{outline:2px solid #0E7490;outline-offset:1px}',
       '.hr-duty-card.period-2{background:#EBF7F9;border-color:#BAE6FD;border-right-color:#0E7490}.hr-duty-card.grade-12{background:#FEF9EC;border-color:#F3D999;border-right-color:#D97706}',
       '.hr-duty-card.correction{background:#ECFDF5;border-color:#A7F3D0;border-right-color:#059669}.hr-duty-card.floor-sup{background:#FDF2F8;border-color:#FBCFE8;border-right-color:#DB2777}',
       '.hr-duty-card.unavailable{background:#F8FAFC;border-color:#CBD5E1;border-right-color:#94A3B8;color:#64748B}',
@@ -411,7 +411,7 @@
     const ids=new Set((teacherIds||[]).map(String).filter(Boolean));
     ids.forEach(id=>{
       const teacher=projection.teachers.find(item=>String(item.id)===id);
-      const old=root.querySelector('tr[data-teacher-id="' + CSS.escape(id) + '"]');
+      const old=Array.from(root.querySelectorAll('tr[data-teacher-id]')).find(node=>node.dataset.teacherId===id);
       if(!teacher||!old) return;
       const index=projection.teachers.findIndex(item=>String(item.id)===id);
       const holder=document.createElement('tbody');
@@ -437,6 +437,7 @@
       return false;
     }
     const interactive=model.mode==='edit' && options?.readOnly!==true;
+    target.classList.toggle('hr-host-interactive',interactive);
     target.innerHTML=renderSheet(model,interactive);
     bind(target);
     return true;
@@ -499,11 +500,12 @@
         return;
       }
       if(event.target.closest('[data-hr-print]')) { printCurrent(); return; }
-      const card=event.target.closest('[data-hr-drag="assignment"]');
+      const card=event.target.closest('[data-hr-drag="assignment"],[data-hr-drag="staged-seat"]');
       if(card) {
-        selected={kind:'assignment',uid:card.dataset.hrUid,slot:card.dataset.hrSlot,
-          teacherId:card.dataset.hrTeacher,date:card.dataset.hrDate};
-        root.querySelectorAll('.hr-duty-card.selected').forEach(node=>node.classList.remove('selected'));
+        selected=card.dataset.hrDrag==='staged-seat'
+          ? {kind:'staged-seat',uid:card.dataset.hrUid,slot:card.dataset.hrSlot,date:card.dataset.hrDate}
+          : {kind:'assignment',uid:card.dataset.hrUid,slot:card.dataset.hrSlot,teacherId:card.dataset.hrTeacher,date:card.dataset.hrDate};
+        root.querySelectorAll('.hr-duty-card.selected,.hr-staged-seat.selected').forEach(node=>node.classList.remove('selected'));
         card.classList.add('selected');
         return;
       }
@@ -521,6 +523,15 @@
     });
     root.addEventListener('keydown',event=>{
       if(event.key!=='Enter'&&event.key!==' ') return;
+      const sourceCard=event.target.closest('[data-hr-drag]');
+      if(sourceCard) {
+        event.preventDefault();
+        selected=sourceCard.dataset.hrDrag==='staged-seat'
+          ? {kind:'staged-seat',uid:sourceCard.dataset.hrUid,slot:sourceCard.dataset.hrSlot,date:sourceCard.dataset.hrDate}
+          : {kind:'assignment',uid:sourceCard.dataset.hrUid,slot:sourceCard.dataset.hrSlot,teacherId:sourceCard.dataset.hrTeacher,date:sourceCard.dataset.hrDate};
+        sourceCard.classList.add('selected');
+        return;
+      }
       const cell=event.target.closest('[data-hr-drop-teacher]');
       if(cell&&selected) {
         event.preventDefault();
@@ -533,7 +544,7 @@
     });
     root.addEventListener('dragstart',event=>{
       const card=event.target.closest('[data-hr-drag]');
-      if(!card||!root.classList.contains('is-interactive')) return;
+      if(!card||!root.classList.contains('hr-host-interactive')) return;
       if(card.dataset.hrDrag==='assignment') dragPayload={
         kind:'assignment',uid:card.dataset.hrUid,slot:card.dataset.hrSlot,
         teacherId:card.dataset.hrTeacher,date:card.dataset.hrDate
