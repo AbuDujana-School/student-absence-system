@@ -2642,9 +2642,12 @@
       frame.addEventListener('error',function () {
         failPreview('حدث خطأ أثناء تحميل المعاينة.');
       },{once:true});
-      toolbar.querySelector('[data-preview-close]').addEventListener('click',closePreviewDialog);
+      var closeButton = toolbar.querySelector('[data-preview-close]');
+      // Keep the action callable from touchend-only embedded browsers as well as click.
+      closeButton.__examPrintDirectAction = closePreviewDialog;
+      closeButton.addEventListener('click',closePreviewDialog);
       dialog.addEventListener('click',function(event){if(event.target===dialog)closePreviewDialog();});
-      printButton.addEventListener('click',function(){
+      function printPreviewFromGesture(){
         try {
           if (!frame.contentWindow || !frame.contentDocument || !frame.contentDocument.getElementById(ROOT_ID)) {
             notify('انتظر حتى تكتمل المعاينة قبل الطباعة.','error');
@@ -2693,7 +2696,9 @@
             try { previewDocument.title = previousTitle; } catch (_) {}
           },500);
         } catch (_) { notify('تعذر فتح نافذة الطباعة من المعاينة.','error'); }
-      });
+      }
+      printButton.__examPrintDirectAction = printPreviewFromGesture;
+      printButton.addEventListener('click',printPreviewFromGesture);
       // Attach the iframe before navigating it. Some mobile Chromium/WebView
       // builds do not dispatch the srcdoc load event for a detached browsing
       // context; assigning srcdoc after insertion guarantees the readiness
@@ -3177,7 +3182,69 @@
         dispatchPrintCenterAction(event,true);
       }
     },true);
+    function cancelTouchEvent(event) {
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      if (event && typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+    }
+    function dispatchPrintCenterTouch(event) {
+      var touch = event && event.changedTouches && event.changedTouches[0];
+      if (!touch) return false;
+      var hit = null;
+      try { hit = document.elementFromPoint(touch.clientX, touch.clientY); } catch (_) {}
+      var origin = hit || (event.target && event.target.nodeType === 1 ? event.target : event.target && event.target.parentElement);
+      if (!origin || !origin.closest) return false;
+      var action = origin.closest(
+        '[data-official-preview-kind],[data-official-print-kind],[data-preview-print],[data-preview-close],#btn-print-menu,#exam-viewer-print-center-button'
+      );
+      if (!action) return false;
+      var pointerAge = action.__examPrintPointerAt ? Date.now() - action.__examPrintPointerAt : Infinity;
+      // Pointer Events may already have handled this same physical tap.
+      if (pointerAge < 900) {
+        cancelTouchEvent(event);
+        return true;
+      }
+      if (action.matches('[data-official-preview-kind],[data-official-print-kind]')) {
+        var proxy = {
+          target:action,
+          preventDefault:function(){ cancelTouchEvent(event); },
+          stopPropagation:function(){ if (event.stopPropagation) event.stopPropagation(); },
+          stopImmediatePropagation:function(){ if (event.stopImmediatePropagation) event.stopImmediatePropagation(); }
+        };
+        return dispatchPrintCenterAction(proxy,true);
+      }
+      action.__examPrintPointerAt = Date.now();
+      cancelTouchEvent(event);
+      if (action.id === 'btn-print-menu') {
+        openSharedCenter(false);
+        return true;
+      }
+      if (action.id === 'exam-viewer-print-center-button') {
+        handleViewerPrintClick();
+        return true;
+      }
+      var directAction = action.__examPrintDirectAction;
+      if (typeof directAction === 'function') {
+        directAction();
+        return true;
+      }
+      return false;
+    }
+    // Fallback for Android WebView builds that deliver touchend but fail to
+    // synthesize pointerup/click. The shared timestamp prevents duplicate work
+    // when a browser emits more than one event for the same tap.
+    root.addEventListener('touchend',dispatchPrintCenterTouch,{capture:true,passive:false});
     root.addEventListener('click',function(event) {
+      var target = event.target && event.target.nodeType === 1
+        ? event.target : (event.target && event.target.parentElement);
+      var touchAction = target && target.closest
+        ? target.closest('[data-preview-print],[data-preview-close],#btn-print-menu,#exam-viewer-print-center-button')
+        : null;
+      if (touchAction && touchAction.__examPrintPointerAt &&
+          Date.now() - touchAction.__examPrintPointerAt < 900) {
+        cancelTouchEvent(event);
+        return;
+      }
       // Handle official preview/print clicks at window capture. Relying only
       // on the section's bubble listener is intermittent: modal ancestors or
       // embedded UI handlers may stop propagation before the click reaches it.
