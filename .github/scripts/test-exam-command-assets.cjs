@@ -489,6 +489,10 @@ assert.match(html, /grade12Plan\.committees/,
   'The new-distribution flow must pass its proposed paid Grade 12 assignments into reserve conflict checks.');
 const reserveAssignedSetIndex = html.indexOf('const assigned = assignedByDate.get(date) || new Set();');
 const reservePaidFilterIndex = html.indexOf('paidAssignments.forEach(item =>', reserveAssignedSetIndex);
+assert.match(html, /const rosterById = new Map\(\)[\s\S]*?const people = \[\.\.\.rosterById\.values\(\)\]/,
+  'Duplicate teacher IDs must be collapsed before reserve candidates are generated.');
+assert.match(rules, /endMin:Number\.isFinite\(Number\(record\?\.endMin\)\)[\s\S]*?getExamPeriodId\(scheduled\)/,
+  'Critical-day floor workload must preserve the resolved full scheduled interval for deduplication.');
 assert.ok(html.includes('const dutyIdentity = (record, teacherId)') &&
   html.includes('const workloadById = new Map(people.map(teacher') &&
   html.includes('floorDuties.forEach(record => {'),
