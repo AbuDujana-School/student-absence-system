@@ -1316,8 +1316,12 @@
         : (hasPendingDate
           ? 'موعد معدل غير معتمد — راجع التاريخ ثم اعتمد هذا الصف'
           : (row.status === 'invalid'
-            ? 'التاريخ المحفوظ (' + (storedDate || '—') + ') غير صالح؛ يجب على المدير اختيار تاريخ تقويمي صحيح.'
-            : (row.statusLabel || '')));
+            ? 'التاريخ المحفوظ (' + (storedDate || '—') + ') غير صالح؛ أقرب تاريخ مسموح هو ' +
+              (minimumReleaseDate || 'غير محدد') + '.'
+            : (row.status === 'pending' && minimumReleaseDate
+              ? (row.statusLabel || 'لم يحدد المدير قرار التفريغ') +
+                ' — أقرب تاريخ مسموح: ' + minimumReleaseDate
+              : (row.statusLabel || ''))));
       return '<tr data-edm-release-row="' + esc(row.key) + '">' +
         '<td><strong>' + esc(row.subjectLabel || row.examLabel || '—') + '</strong></td>' +
         '<td>' + esc(row.stageLabel || row.stageId || '—') + '</td>' +
