@@ -1449,7 +1449,7 @@ const ConstraintValidator = {
       if (!date) return;
       if (!map[date]) map[date]=new Set();
       (row.subjectMatchKeys || []).forEach(subjectKey => {
-        const normalized=normalizeTeacherExamSubject(subjectKey).replace(/\\s+/g,' ').trim();
+        const normalized=normalizeTeacherExamSubject(subjectKey).replace(/\s+/g,' ').trim();
         if(normalized)map[date].add('__release__:'+row.groupId+'|'+row.stageId+'|'+normalized);
       });
     };
@@ -1647,6 +1647,25 @@ const ConstraintValidator = {
             [record?.inv1?.id||record?.inv1Id,record?.inv2?.id||record?.inv2Id]
               .filter(Boolean).forEach(id=>addScenarioDuty(id,record,true));
           });
+          // Floor monitoring is a real school supervision duty too. It blocks
+          // same-day eligibility above; its duration and date also belong in
+          // the cross-day reserve workload ranking where schedule data exists.
+          (Array.isArray(state.floorMonitorAssignments)?state.floorMonitorAssignments:[])
+            .forEach(record=>{
+              const date=normalizeDate(record?.date);
+              const periodId=String(record?.periodId||record?.periodNumber||record?.period||'').trim();
+              const scheduled=(Array.isArray(state.examSchedule)?state.examSchedule:[])
+                .find(item=>normalizeDate(item?.date)===date&&
+                  (!periodId||String(getExamPeriodId(item))===periodId));
+              const duty={
+                ...record,
+                date,
+                hours:recordHours(record)>0?recordHours(record):recordHours(scheduled),
+                startMin:Number.isFinite(Number(record?.startMin))
+                  ?Number(record.startMin):Number(scheduled?.startMin)
+              };
+              addScenarioDuty(record?.teacherId,duty,false);
+            });
           const scenarioTeacherStats=[...scenarioStatsById.values()];
           const reservePlan=standbyPlanner.plan(
             plannedAll,
