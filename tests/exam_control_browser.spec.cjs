@@ -910,8 +910,11 @@ function buildCorrectionReleaseFixture(includeFloorConflict = false) {
     });
     assignments.push({
       uid: "correction-release-science-exam_c1",
-      inv1Id: monitorTwo.id,
-      inv2Id: null
+      // This is a two-seat committee with a valid mixed-nationality pair.
+      // Keep the fixture valid so approval reaches the intended floor-duty
+      // versus correction-release conflict check.
+      inv1Id: monitorOne.id,
+      inv2Id: monitorTwo.id
     });
     // This saved floor-monitor duty remains intact in the edit draft. A new
     // correction-release decision for the same teacher/date must block approval.
@@ -940,7 +943,7 @@ function buildCorrectionReleaseFixture(includeFloorConflict = false) {
     teachers: { omani: [mathTeacher, monitorOne], expat: [monitorTwo] },
     monitorCountByStageDate: {
       "grade9|2026/12/20": 1,
-      ...(includeFloorConflict ? { "grade9|2026/12/24": 1 } : {})
+      ...(includeFloorConflict ? { "grade9|2026/12/24": 2 } : {})
     },
     monitorNationalityByStageDate: {},
     gradingReleaseDecisions: {},
