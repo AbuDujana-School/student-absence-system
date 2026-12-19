@@ -7,6 +7,7 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync('exam-command.html', 'utf8');
 const editor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
+const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 
 // The editor's live mutations may only reach durable storage through explicit Save Draft.
 assert.match(html, /examInteractiveDraftSaveAuthorized/,
@@ -84,6 +85,34 @@ assert.doesNotMatch(
   /floorReleasable|متاح بعد إلغاء مراقبة الدور/,
   'Floor monitors must not be offered as available committee candidates.'
 );
+
+// Correction-release cohorts are linked by the school subject structure.
+assert.match(rules, /matchSubjects:\s*\['الأحياء','العلوم البيئية'\]/,
+  'A manager-approved Biology correction day must include Environmental Science teachers.');
+assert.match(rules, /matchSubjects:\s*\['الدراسات الاجتماعية \(يشمل التاريخ والجغرافيا\)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا الاقتصادية','الحضارة الإسلامية'\]/,
+  'Social Studies correction must include This Is My Country, History, Economic Geography and Islamic Civilization.');
+assert.match(rules, /'التاريخ':\s*\['social'\][\s\S]*?'الجغرافيا الاقتصادية':\s*\['social'\][\s\S]*?'الحضارة الإسلامية':\s*\['social'\]/,
+  'Linked social subjects must share the manager-controlled correction-release cohort.');
+assert.match(rules, /if \(groupId === 'science-biology'\)\s*\{\s*return \['العلوم', 'الأحياء', 'العلوم البيئية'\];\s*\}/,
+  'Biology and Environmental Science staff must match the same correction-day token.');
+assert.match(rules, /if \(explicit\) return explicit\.groupId === 'science-environmental' \? 'science-biology' : explicit\.groupId;/,
+  'Environmental Science directory entries must resolve to the shared correction cohort.');
+
+// The fast teacher/day matrix accepts direct committee-card reassignment only in edit mode.
+assert.match(editor, /data-editor-matrix-drop="true"/,
+  'Teacher/day cells must expose the direct committee-card drop target.');
+assert.match(editor, /function matrixCardDropIssue\([\s\S]*?candidateIssue\(teacher,sourceRow,rowsCache,new Set\(\),slot\)/,
+  'Matrix drops must validate the target teacher using the existing eligibility policy.');
+assert.match(editor, /dateKey\(sourceRow\.date\)!==dateKey\(targetDate\)/,
+  'Matrix editing must not alter the official exam date.');
+assert.match(editor, /matrix-drop-blocked/,
+  'Unavailable targets must be shown in red during drag.');
+assert.match(editor, /matrix-drop-ready/,
+  'Available targets must have visible valid-drop feedback.');
+assert.doesNotMatch(editor, /sameDayRows\.length>=2|group\.rows\.length>2/,
+  'Approved editing must allow any number of non-overlapping committees in one day.');
+assert.match(editor, /currentMode\(\)!=='edit'\)return 'التوزيع الجديد لا يسمح بأكثر من لجنة للمعلم في اليوم نفسه\.'/,
+  'The new-distribution rules must continue to reject multiple committees per teacher/day.');
 
 function clone(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));
