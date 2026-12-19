@@ -3213,7 +3213,31 @@
           const source = Array.isArray(committees) ? committees.filter(item =>
             ['grade9','grade10','grade11'].includes(String(item.stageId || ''))
           ) : [];
-          const people = Array.isArray(roster) ? roster.filter(item => item && item.id) : [];
+          const rosterById = new Map();
+          (Array.isArray(roster) ? roster : []).forEach(item => {
+            const id = String(item?.id || '').trim();
+            if (!id) return;
+            const current = rosterById.get(id);
+            if (!current) {
+              rosterById.set(id,{...item,id});
+              return;
+            }
+            current.excludedDates = [...new Set([
+              ...(Array.isArray(current.excludedDates) ? current.excludedDates : []),
+              ...(Array.isArray(item.excludedDates) ? item.excludedDates : [])
+            ])];
+            if (current.nat && item.nat && current.nat !== item.nat) {
+              current.nat = 'غير محدد';
+              current.nationalityNeedsReview = true;
+            }
+            if (String(current.subject || '') !== String(item.subject || '') ||
+                String(current.directoryGroup || '') !== String(item.directoryGroup || '')) {
+              current.subject = 'غير محدد (يلزم تحديد التخصص)';
+              current.directoryGroup = 'unclassified';
+              current.classificationNeedsReview = true;
+            }
+          });
+          const people = [...rosterById.values()];
           const sourceStats = new Map((Array.isArray(teacherStats) ? teacherStats : [])
             .map(item => [String(item.id || ''), item]));
           const dutyDate = value => String(value || '').slice(0,10).replace(/-/g,'/');
