@@ -975,7 +975,15 @@ test("correction-release changes from the official view are saved to the edit dr
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
   )).toBe("edit");
-  await expect.poll(() => calls.some(call => call.action === "save_state"), { timeout: 15000 }).toBe(true);
+  await expect.poll(() => calls.some(call => call.action === "save_state" &&
+    call.payload?.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key]?.status === "release"), {
+    timeout: 15000
+  }).toBe(true);
+  await expect.poll(() => page.locator("#exam-cloud-status").textContent().then(value =>
+    /تم الحفظ السحابي/.test(value || "")
+  ), { timeout: 15000 }).toBe(true);
+  const cloudDraftDecision = calls.latestCloudPayload().officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key];
+  expect(cloudDraftDecision).toEqual({ status: "release", date: "2026/12/24" });
   const draftState = await page.evaluate(key => {
     const envelope = StorageManager.serialize();
     return {
@@ -1034,7 +1042,13 @@ test("correction-release decision that conflicts with a saved floor-monitor duty
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
   )).toBe("edit");
-  await expect.poll(() => calls.some(call => call.action === "save_state"), { timeout: 15000 }).toBe(true);
+  await expect.poll(() => calls.some(call => call.action === "save_state" &&
+    call.payload?.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key]?.status === "release"), {
+    timeout: 15000
+  }).toBe(true);
+  await expect.poll(() => page.locator("#exam-cloud-status").textContent().then(value =>
+    /تم الحفظ السحابي/.test(value || "")
+  ), { timeout: 15000 }).toBe(true);
 
   await page.locator('[data-tab="home"]').click();
   await ensureDistributionManagerOpen(page);
