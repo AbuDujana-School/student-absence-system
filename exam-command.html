@@ -3499,7 +3499,7 @@
       return { ok: true, proposal: state.pendingDistributionProposal };
     }
 
-    function getFloorMonitorApprovalViolations(committees, activeSchedule) {
+    function getFloorMonitorApprovalViolations(committees, activeSchedule, approvedReleaseMap = null) {
       if (typeof ConstraintValidator.createFloorMonitorConflictChecker !== 'function') {
         return ['تعذر التحقق من سجلات مراقبة الدور؛ أوقفنا الاعتماد حفاظاً على سلامة التوزيع.'];
       }
@@ -3514,7 +3514,8 @@
         .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
         .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
         .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
-      const releaseMap = state.releaseMap || state.coreReleaseMap || {};
+      const releaseMap = approvedReleaseMap && typeof approvedReleaseMap === 'object'
+        ? approvedReleaseMap : (state.releaseMap || state.coreReleaseMap || {});
       const assignedTeacherDays = new Set();
 
       // Validate the independent duty ledger as well as committee seats. A floor
@@ -3696,7 +3697,7 @@
       }
       const proposedCommittees = [...(proposal.committees || []), ...(proposal.grade12Committees || [])];
       const independentAssignmentViolations = [
-        ...getFloorMonitorApprovalViolations(proposedCommittees, allActiveCommittees),
+        ...getFloorMonitorApprovalViolations(proposedCommittees, allActiveCommittees, freshReleasePlan.releaseMap),
         ...getInteractiveAssignmentApprovalViolations(proposedCommittees, allActiveCommittees)
       ];
       if (independentAssignmentViolations.length) {
@@ -3914,7 +3915,7 @@
         return {ok:false,reason,validation};
       }
       const independentAssignmentViolations = [
-        ...getFloorMonitorApprovalViolations(committees, active),
+        ...getFloorMonitorApprovalViolations(committees, active, release.releaseMap),
         ...getInteractiveAssignmentApprovalViolations(committees, active)
       ];
       if(independentAssignmentViolations.length){
