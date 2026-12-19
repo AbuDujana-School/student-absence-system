@@ -2568,7 +2568,10 @@
     const activeFloorPeriodKeys = new Set(context.exams.map(exam => exam.date + '|' + exam.periodId));
     const coreIds = new Set((state.assignments || []).filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id]).filter(Boolean).map(String));
-    const specialDutyIds = new Set((state.specialCommittee?.assignments || [])
+    // Only active special-committee duties block a floor-monitor candidate.
+    // Historical assignments from a disabled/unselected special committee remain
+    // preserved in storage but must not make their former teachers unavailable.
+    const specialDutyIds = new Set((window.ExamSpecialCommittee?.getActiveRecords?.() || [])
       .filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id])
       .filter(Boolean).map(String));
