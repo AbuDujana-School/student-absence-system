@@ -1964,9 +1964,9 @@ const directoryReleaseProjectionStart = managementView.indexOf('const releaseEnt
 const directoryReleaseProjectionEnd = managementView.indexOf('heading=`', directoryReleaseProjectionStart);
 const directoryReleaseProjection = managementView.slice(directoryReleaseProjectionStart, directoryReleaseProjectionEnd);
 assert.ok(uiHelpers.includes('function getTeacherGroupGradingReleaseEntries(') &&
-  uiHelpers.includes('releasePlan.scheduleRows.filter(row =>') &&
-  uiHelpers.includes("row.status === 'released'") &&
   !uiHelpers.includes('group.teachers.filter(t => (t.excludedDates || []).includes(date))') &&
+  managementView.includes('ConstraintValidator.buildReleaseMap') &&
+  managementView.includes("row.status === 'released'") &&
   directoryReleaseProjectionStart >= 0 && directoryReleaseProjectionEnd > directoryReleaseProjectionStart &&
   directoryReleaseProjection.includes('أيام التفريغ للتصحيح') &&
   !directoryReleaseProjection.includes('excludedDates'),
