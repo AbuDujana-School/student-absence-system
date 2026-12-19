@@ -3505,6 +3505,71 @@
       }
       const conflicts = [];
       const hasFloorDuty = ConstraintValidator.createFloorMonitorConflictChecker(activeSchedule);
+      const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
+      const teachersById = new Map(roster.map(teacher => [String(teacher?.id || ''), teacher]));
+      const schedule = Array.isArray(activeSchedule) ? activeSchedule : [];
+      const floorRows = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+      const normalizeDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
+      const normalizeSubject = value => String(value || '').normalize('NFKC')
+        .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+        .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+        .replace(/\\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
+      const releaseMap = state.releaseMap || state.coreReleaseMap || {};
+      const assignedTeacherDays = new Set();
+
+      // Validate the independent duty ledger as well as committee seats. A floor
+      // monitor who later receives an excuse, correction release, subject conflict,
+      // or active special-committee duty remains editable/removable in the draft,
+      // but the draft cannot be approved until the conflict is resolved.
+      floorRows.forEach(item => {
+        if (!item || item.manualOnly === true) return;
+        const teacherId = String(item.teacherId || '');
+        const teacher = teachersById.get(teacherId);
+        if (!teacher || !teacherId || teacherId.startsWith('manual-floor:')) return;
+        const date = normalizeDate(item.date);
+        const periodId = String(item.periodId || '').trim();
+        const periodRecords = schedule.filter(record =>
+          normalizeDate(record.date) === date &&
+          (!periodId || String(getExamPeriodId(record)) === periodId)
+        );
+        // Keep inactive/orphan records for review without blocking a valid approval.
+        if (!date || !periodRecords.length) return;
+
+        const identityKey = teacherId + '|' + date;
+        if (assignedTeacherDays.has(identityKey)) {
+          conflicts.push('المعلم ' + (teacher.name || teacherId) +
+            ' مكرر في أكثر من مجموعة لمراقبي الدور بتاريخ ' + date + '.');
+        } else {
+          assignedTeacherDays.add(identityKey);
+        }
+
+        if (ConstraintValidator.isExcused(teacher, date)) {
+          conflicts.push('المعلم ' + (teacher.name || teacherId) +
+            ' لديه استثناء مثبت بتاريخ ' + date + ' ولا يجوز اعتماده مراقب دور في هذا اليوم.');
+        }
+        if (ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMap)) {
+          conflicts.push('المعلم ' + (teacher.name || teacherId) +
+            ' لديه تفريغ للتصحيح بتاريخ ' + date + ' ويتعارض مع مراقبة الدور.');
+        }
+        if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(teacherId, date)) {
+          conflicts.push('المعلم ' + (teacher.name || teacherId) +
+            ' مكلف باللجنة الخاصة بتاريخ ' + date + ' ويتعارض مع مراقبة الدور.');
+        }
+
+        const subjectKey = normalizeSubject(item.subjectKey || '');
+        const subjectRecords = subjectKey
+          ? periodRecords.filter(record => [record.subject, ...(Array.isArray(record.subjKeys) ? record.subjKeys : [])]
+              .some(subject => normalizeSubject(subject) === subjectKey))
+          : [];
+        if (!subjectKey) {
+          conflicts.push('سجل مراقب الدور للمعلم ' + (teacher.name || teacherId) +
+            ' بتاريخ ' + date + ' غير مرتبط بمادة؛ راجعه أو أزله قبل الاعتماد.');
+        } else if (subjectRecords.some(record => ConstraintValidator.isSubjectConflict(teacher, record))) {
+          conflicts.push('تخصص المعلم ' + (teacher.name || teacherId) +
+            ' يتعارض مع مادة الاختبار المرتبطة بمراقبة الدور بتاريخ ' + date + '.');
+        }
+      });
+
       (Array.isArray(committees) ? committees : []).forEach(committee => {
         [committee?.inv1, committee?.inv2].filter(person =>
           person?.id && person.externalManual !== true
