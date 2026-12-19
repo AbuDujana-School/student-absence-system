@@ -593,7 +593,7 @@ function renderPrintArea(committees, stats, totalHours, mode = 'stages', dailyDa
           <thead><tr><th>يوم التفريغ</th><th>فئة المعلمين المفرّغين</th><th>المادة والصف المُصحَّح</th><th>تاريخ الاختبار</th><th class="text-center">العدد</th></tr></thead>
           <tbody>
             ${(state.gradingReleaseSchedule || []).map(row => {
-              const count = allT.filter(t => row.matchSubjects.includes(t.subject)).length;
+              const count = Number(row.teacherCount || 0);
               return `<tr><td class="font-bold">${SecurityUtils.escapeHtml(row.releaseDateLabel)}</td><td>${SecurityUtils.escapeHtml(row.groupLabel)}</td><td>تفريغ لتصحيح: ${SecurityUtils.escapeHtml(row.examLabel)}</td><td>${SecurityUtils.escapeHtml(row.examDateLabel)}</td><td class="text-center font-bold">${count}</td></tr>`;
             }).join('')}
           </tbody>

@@ -550,10 +550,15 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
 function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
-  // The shared "العلوم" key still covers a combined science paper, while
-  // named subjects retain independent correction-release dates.
-  if (['science-physics','science-chemistry','science-biology'].includes(groupId)) {
-    return subject ? ['العلوم', subject] : ['العلوم'];
+  // Correction release is a full-department pool. Physics and Chemistry remain
+  // independent; Biology and Environmental Science share one correction pool.
+  // Named science teachers do not inherit a broad "العلوم" alias.
+  if (groupId === 'science-biology') {
+    return EXAM_GRADING_RELEASE_GROUP_META['science-biology'].matchSubjects.slice();
+  }
+  if (groupId === 'science-physics' || groupId === 'science-chemistry') {
+    const matchSubjects = EXAM_GRADING_RELEASE_GROUP_META[groupId]?.matchSubjects || [];
+    return matchSubjects.length ? matchSubjects.slice() : (subject ? [subject] : []);
   }
 
   // Correction release follows the teacher's school department rather than
@@ -611,13 +616,17 @@ function teacherStageScopeIncludes(teacherObj, stageId) {
 }
 
 function teacherServesReleaseStage(teacherObj, stageId) {
+  // Correction release is independent of the teacher's invigilation-stage checkboxes.
+  // Grades 9–11 use the matching correction specialty; Grade 12 stays a separate pool.
+  const grade12Stage = isGrade12CommitteeRecord({ stageId });
   const hasExplicitStageScope = ['stageIds','stages','teachingStages','allowedStages','gradeIds','grades']
     .some(field => teacherObj && Object.prototype.hasOwnProperty.call(teacherObj, field));
-  if (!hasExplicitStageScope && isGrade12OnlyTeacher(teacherObj)) {
-    if (isGrade12CommitteeRecord({ stageId })) return true;
+  if (!grade12Stage && isGrade12OnlyTeacher(teacherObj)) {
+    if (hasExplicitStageScope) return teacherStageScopeIncludes(teacherObj, stageId);
     return state.gradingReleasePolicy?.allowGrade12TeachersInCore === true;
   }
-  return teacherStageScopeIncludes(teacherObj, stageId);
+  if (grade12Stage) return teacherStageScopeIncludes(teacherObj, stageId);
+  return true;
 }
 // School correction releases may be scheduled only on working days (Sunday–Thursday).
 // Offset counts complete working days strictly after the exam and before the release date.
@@ -839,9 +848,12 @@ const ConstraintValidator = {
   isSubjectConflict(teacherObj, committee) {
     const keys = this.getBlockedKeys(teacherObj.subject, teacherObj.directoryGroup)
       .map(normalizeTeacherExamSubject);
-    const committeeKeys = Array.isArray(committee?.subjKeys)
-      ? committee.subjKeys.map(normalizeTeacherExamSubject)
-      : [];
+    // Legacy/manual committee rows may omit subjKeys; use the visible subject
+    // as a fail-safe so a missing key array never permits own-subject supervision.
+    const rawCommitteeKeys = Array.isArray(committee?.subjKeys) && committee.subjKeys.length
+      ? committee.subjKeys
+      : [committee?.subject];
+    const committeeKeys = rawCommitteeKeys.map(normalizeTeacherExamSubject).filter(Boolean);
     return keys.length > 0 && committeeKeys.some(key => keys.includes(key));
   },
   isExcused(teacherObj, date) {
@@ -1036,6 +1048,17 @@ const ConstraintValidator = {
         if (!groups.length) return;
 
         groups.forEach(group => {
+          // All Biology / Environmental Science teachers are one correction team.
+          // A combined Science exam expands into three independent correction pools.
+          const isNamedScienceGroup = ['science-physics','science-chemistry','science-biology'].includes(group.groupId);
+          const isCombinedScienceEvent = subjectMatchKeys.includes('العلوم');
+          const groupMeta = EXAM_GRADING_RELEASE_GROUP_META[group.groupId];
+          const groupSubjectMatchKeys = group.groupId === 'science-biology' ||
+            (isCombinedScienceEvent && isNamedScienceGroup)
+            ? (groupMeta?.matchSubjects || subjectMatchKeys).map(normalizeKey)
+            : (isNamedScienceGroup
+                ? (groupMeta?.matchSubjects || []).filter(key => subjectMatchKeys.includes(normalizeKey(key))).map(normalizeKey)
+                : subjectMatchKeys);
           const key = JSON.stringify([event.stageId, event.examId, subjectKey, group.groupId]);
           const decision = decisions[key] && typeof decisions[key] === 'object' ? decisions[key] : null;
           const policySchedule = [...examRows.values()].map(row => row.exam || row.records[0]).filter(Boolean);
@@ -1056,7 +1079,7 @@ const ConstraintValidator = {
             : roster.filter(teacher =>
                 getTeacherGradingReleaseGroupId(teacher) === group.groupId &&
                 teacherServesReleaseStage(teacher, event.stageId) &&
-                getTeacherGradingReleaseSubjectKeys(teacher).some(key => subjectMatchKeys.includes(key))
+                getTeacherGradingReleaseSubjectKeys(teacher).some(key => groupSubjectMatchKeys.includes(normalizeKey(key)))
               ).length;
 
           let status = decisionStatus;
@@ -1073,7 +1096,7 @@ const ConstraintValidator = {
               ? policy.reason
               : 'تفريغ معتمد في التاريخ الذي حدده المدير';
             releaseDateLabel = selectedDate;
-            subjectMatchKeys.forEach(matchKey => addToken(selectedDate, group.groupId, event.stageId, matchKey));
+            groupSubjectMatchKeys.forEach(matchKey => addToken(selectedDate, group.groupId, event.stageId, matchKey));
           } else if (decisionStatus === 'release') {
             status = 'invalid';
             statusLabel = policy.mode === 'fixed-release'
@@ -1098,10 +1121,10 @@ const ConstraintValidator = {
             examId: event.examId,
             subjectKey,
             subjectLabel,
-            subjectMatchKeys,
+            subjectMatchKeys: groupSubjectMatchKeys,
             groupId: group.groupId,
             groupLabel: group.groupLabel,
-            matchSubjects: subjectMatchKeys,
+            matchSubjects: groupSubjectMatchKeys,
             triggerSubjects: group.triggerSubjects,
             examLabel: subjectLabel,
             examDate: event.examDate,

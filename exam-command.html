@@ -1268,10 +1268,10 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261217-special-duty-1"></script>
+<script src="./exam-command-rules.js?v=20261219-full-subject-correction-pool-1"></script>
 <script src="./exam-command-viewer.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-reports.js?v=20261218-grade12-paid-print-1"></script>
-<script src="./exam-command-allocation.js?v=20261219-special-full-day-reservation-1"></script>
+<script src="./exam-command-allocation.js?v=20261219-release-independent-fairness-1"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
 <script src="./exam-command-ui-helpers.js?v=20261219-subject-release-dates-1"></script>
 <script src="./exam-command-dashboard.js?v=20261218-render-reuse-1"></script>
@@ -3727,10 +3727,12 @@
       return [...new Set(conflicts)];
     }
 
-    function getInteractiveAssignmentApprovalViolations(committees, activeSchedule) {
+    function getInteractiveAssignmentApprovalViolations(committees, activeSchedule, releaseMap) {
       const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
       const byId = new Map(roster.map(teacher => [String(teacher?.id || ''), teacher]));
       const violations = [];
+      const resolvedReleaseMap = releaseMap || {};
+      const byTeacherDate = new Map();
       (Array.isArray(committees) ? committees : []).forEach(committee => {
         [committee?.inv1, committee?.inv2].filter(person =>
           person?.id && person.externalManual !== true
@@ -3740,16 +3742,35 @@
             violations.push('المعلم ' + (person.name || person.id) + ' غير موجود في دليل المدرسة.');
             return;
           }
+          const teacherName = teacher.name || teacher.id;
           if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
-            violations.push('المعلم ' + (teacher.name || teacher.id) +
+            violations.push('المعلم ' + teacherName +
               ' غير مؤهل للمرحلة ' + (committee.grade || committee.stageId || '') + '.');
+          }
+          if (ConstraintValidator.isSubjectConflict(teacher, committee)) {
+            violations.push('تعارض تخصص (' + teacherName + ') في ' +
+              (committee.committeeLabel || committee.uid || 'اللجنة') + '.');
+          }
+          if (ConstraintValidator.isExcused(teacher, committee.date)) {
+            violations.push('المعلم ' + teacherName + ' لديه استثناء مراقبة بتاريخ ' + committee.date + '.');
+          }
+          if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, resolvedReleaseMap)) {
+            violations.push('ممنوع تكليف ' + teacherName + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date + '.');
           }
           if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
             String(teacher.id), committee.date, committee
           )) {
-            violations.push('المعلم ' + (teacher.name || teacher.id) +
+            violations.push('المعلم ' + teacherName +
               ' لديه تكليف في اللجنة الخاصة بتاريخ ' + committee.date + '.');
           }
+          const key = String(teacher.id) + '|' + String(committee.date || '');
+          if (!byTeacherDate.has(key)) byTeacherDate.set(key, new Set());
+          const uids = byTeacherDate.get(key);
+          const uid = String(committee.uid || '');
+          if ([...uids].some(existing => existing !== uid)) {
+            violations.push('ممنوع تكليف المعلم ' + teacherName + ' بأكثر من لجنة في اليوم نفسه: ' + committee.date + '.');
+          }
+          uids.add(uid);
         });
       });
       return [...new Set(violations)];
@@ -3840,7 +3861,7 @@
       const proposedCommittees = [...(proposal.committees || []), ...(proposal.grade12Committees || [])];
       const independentAssignmentViolations = [
         ...getFloorMonitorApprovalViolations(proposedCommittees, allActiveCommittees, freshReleasePlan.releaseMap),
-        ...getInteractiveAssignmentApprovalViolations(proposedCommittees, allActiveCommittees)
+        ...getInteractiveAssignmentApprovalViolations(proposedCommittees, allActiveCommittees, freshReleasePlan.releaseMap)
       ];
       if (independentAssignmentViolations.length) {
         const reason = [...new Set(independentAssignmentViolations)].slice(0, 5).join('؛ ');
@@ -4058,7 +4079,7 @@
       }
       const independentAssignmentViolations = [
         ...getFloorMonitorApprovalViolations(committees, active, release.releaseMap),
-        ...getInteractiveAssignmentApprovalViolations(committees, active)
+        ...getInteractiveAssignmentApprovalViolations(committees, active, release.releaseMap)
       ];
       if(independentAssignmentViolations.length){
         const reason=[...new Set(independentAssignmentViolations)].slice(0,6).join('؛ ');

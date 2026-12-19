@@ -9790,8 +9790,8 @@ test("correction release is chosen independently for each subject and stage", as
         allBiologyTeachersReleasedOnTheirStageChemistryDay: ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/02", selected.releaseMap) &&
           ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/02", selected.releaseMap) &&
           ConstraintValidator.isGradingReleaseDay(science10, "2032/05/03", selected.releaseMap),
-        noCrossStageLeak: !ConstraintValidator.isGradingReleaseDay(science10, "2032/05/02", selected.releaseMap) &&
-          !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/03", selected.releaseMap),
+        fullBiologyPoolCrossesGrade9And10ReleaseDates: ConstraintValidator.isGradingReleaseDay(science10, "2032/05/02", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/03", selected.releaseMap),
         gradeElevenBiologyNotReleased: !ConstraintValidator.isGradingReleaseDay(science11, "2032/05/06", selected.releaseMap),
         unrelatedDepartmentUnaffected: !ConstraintValidator.isGradingReleaseDay(arabic9, "2032/05/11", selected.releaseMap),
         explicitNoRelease: selected.scheduleRows.find(row => row.key === arabic9Row.key)?.status === "none",
@@ -9931,7 +9931,7 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.compatibility.socialCannotInvigilateHistory).toBe(true);
   expect(result.selected.exactDatePreserved).toBe(true);
   expect(result.selected.allBiologyTeachersReleasedOnTheirStageChemistryDay).toBe(true);
-  expect(result.selected.noCrossStageLeak).toBe(true);
+  expect(result.selected.fullBiologyPoolCrossesGrade9And10ReleaseDates).toBe(true);
   expect(result.selected.gradeElevenBiologyNotReleased).toBe(true);
   expect(result.selected.unrelatedDepartmentUnaffected).toBe(true);
   expect(result.selected.explicitNoRelease).toBe(true);
@@ -13972,12 +13972,24 @@ test("correction-release decisions remain independent by subject and stage with 
       row && row.policyLocked === false && row.status === "released" &&
       row.releaseDate === dates[index]
     );
-    const eachTeacherBlockedOnlyOnTheirApprovedDate = teachers.every((teacher, index) =>
-      ConstraintValidator.isGradingReleaseDay(teacher, dates[index], plan.releaseMap) &&
-      dates.every((date, otherIndex) => otherIndex === index ||
-        !ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap))
+    // Physics and Chemistry remain independent teams. Biology and Environmental
+    // Science are one correction team, so either approved release date releases
+    // every teacher in that linked pool, across Grades 9–11.
+    const expectedReleaseDatesByTeacher = [
+      [dates[0]],
+      [dates[1]],
+      [dates[2], dates[3]],
+      [dates[2], dates[3]]
+    ];
+    const teacherPoolsMatchApprovedDates = teachers.every((teacher, index) => {
+      const expectedDates = new Set(expectedReleaseDatesByTeacher[index]);
+      return dates.every(date =>
+        ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap) === expectedDates.has(date)
+      );
+    });
+    const teacherCountsMatchSubjectPools = rows.every((row, index) =>
+      row.teacherCount === (index < 2 ? 1 : 2)
     );
-    const teacherCountsAreSubjectSpecific = rows.every(row => row.teacherCount === 1);
 
     // A combined science paper keeps the shared science release key so each
     // named science group remains represented and blocked on its approved day.
@@ -14018,16 +14030,16 @@ test("correction-release decisions remain independent by subject and stage with 
     return {
       allRowsFound: rows.every(Boolean),
       eachDecisionIsIndependent,
-      eachTeacherBlockedOnlyOnTheirApprovedDate,
-      teacherCountsAreSubjectSpecific,
+      teacherPoolsMatchApprovedDates,
+      teacherCountsMatchSubjectPools,
       combinedPaperKeepsAllScienceGroups,
       combinedTeachersShareApprovedDate
     };
   });
   expect(result.allRowsFound).toBe(true);
   expect(result.eachDecisionIsIndependent).toBe(true);
-  expect(result.eachTeacherBlockedOnlyOnTheirApprovedDate).toBe(true);
-  expect(result.teacherCountsAreSubjectSpecific).toBe(true);
+  expect(result.teacherPoolsMatchApprovedDates).toBe(true);
+  expect(result.teacherCountsMatchSubjectPools).toBe(true);
   expect(result.combinedPaperKeepsAllScienceGroups).toBe(true);
   expect(result.combinedTeachersShareApprovedDate).toBe(true);
 });
@@ -17291,4 +17303,112 @@ test("interactive editor excludes one-day monitors only from the day-equity comp
   });
   expect(insufficientComparison).toContain("—");
   expect(insufficientComparison).toContain("لا توجد مقارنة كافية");
+});
+
+
+test("correction release covers full subject pools independently of monitoring stage exceptions", async ({ page }) => {
+  const schedule = [
+    { id: "release-chem-9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20", subject: "الكيمياء", subjKeys: ["الكيمياء"] },
+    { id: "release-physics-9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20", subject: "الفيزياء", subjKeys: ["الفيزياء"] },
+    { id: "release-biology-9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20", subject: "الأحياء", subjKeys: ["الأحياء"] },
+    { id: "release-environment-10", stageId: "grade10", grade: "عاشر", day: "الإثنين", date: "2026/12/21", subject: "العلوم البيئية", subjKeys: ["العلوم البيئية"] },
+    { id: "release-arabic-9", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20", subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+    { id: "release-combined-science-11", stageId: "grade11", grade: "حادي عشر", day: "الثلاثاء", date: "2026/12/22", subject: "العلوم", subjKeys: ["العلوم"] }
+  ];
+  const teachers = [
+    { id: "chem-1", name: "كيمياء 1", nat: "عماني", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade10"], excludedDates: ["2026/12/24"] },
+    { id: "chem-2", name: "كيمياء 2", nat: "وافد", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade11"], excludedDates: [] },
+    { id: "chem-3", name: "كيمياء 3", nat: "عماني", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade10","grade11"], excludedDates: [] },
+    { id: "chem-12", name: "كيمياء صف 12", nat: "عماني", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade12"], excludedDates: [] },
+    { id: "physics-1", name: "فيزياء 1", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade10"], excludedDates: [] },
+    { id: "physics-2", name: "فيزياء 2", nat: "وافد", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade11"], excludedDates: [] },
+    { id: "biology-1", name: "أحياء 1", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade10"], excludedDates: [] },
+    { id: "biology-2", name: "أحياء 2", nat: "وافد", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade11"], excludedDates: [] },
+    { id: "environment-1", name: "علوم بيئية 1", nat: "عماني", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade10"], excludedDates: [] },
+    { id: "arabic-qais", name: "قيس محمد الخميسي", nat: "عماني", subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade10","grade11","grade12"], excludedDates: [] }
+  ];
+  const decisions = {};
+  const setRelease = (stage, exam, subject, group, date) => {
+    decisions[JSON.stringify([stage, exam, subject, group])] = { status: "release", date };
+  };
+  setRelease("grade9","release-chem-9","الكيمياء","science-chemistry","2026/12/24");
+  setRelease("grade9","release-physics-9","الفيزياء","science-physics","2026/12/28");
+  setRelease("grade9","release-biology-9","الأحياء","science-biology","2026/12/29");
+  setRelease("grade10","release-environment-10","العلوم البيئية","science-biology","2026/12/30");
+  setRelease("grade9","release-arabic-9","اللغة العربية","arabic","2026/12/30");
+  for (const group of ["science-physics","science-chemistry","science-biology"]) {
+    setRelease("grade11","release-combined-science-11","العلوم",group,"2026/12/27");
+  }
+  // Boot from the fully valid fixture first. Then replace only in-memory test
+  // state; do not weaken the cloud hydration guard with an incomplete payload.
+  await openExam(page, { role: "admin", payload: buildDutySwapFixture(), workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const teacherPayload = {
+    omani: teachers.filter(item => item.nat === "عماني"),
+    expat: teachers.filter(item => item.nat !== "عماني")
+  };
+  await page.evaluate(({ scheduleRows, roster, releaseDecisions }) => {
+    state.examSchedule = scheduleRows;
+    state.teachers = roster;
+    state.gradingReleaseDecisions = releaseDecisions;
+    state.enableGradingRelease = true;
+    state.assignments = null;
+    state.lockedCommittees = {};
+    state.floorMonitorAssignments = [];
+  }, { scheduleRows: schedule, roster: teacherPayload, releaseDecisions: decisions });
+
+  const result = await page.evaluate(() => {
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const plan = ConstraintValidator.buildReleaseMap(state.examSchedule, roster, { skipRecommendationOptimization: true });
+    const teacherById = new Map(roster.map(item => [item.id, item]));
+    const isReleased = (id, date) => ConstraintValidator.isGradingReleaseDay(teacherById.get(id), date, plan.releaseMap);
+    const rows = plan.scheduleRows;
+    const qaisApproval = getInteractiveAssignmentApprovalViolations([{
+      uid:"qa-own-arabic", date:"2026/12/30", stageId:"grade9", grade:"تاسع",
+      subject:"اللغة العربية", subjKeys:["اللغة العربية"], inv1:{id:"arabic-qais"}, inv2:null
+    }], state.examSchedule, plan.releaseMap);
+    const ownSubjectApproval = getInteractiveAssignmentApprovalViolations([{
+      uid:"qa-own-chem", date:"2026/12/24", stageId:"grade9", grade:"تاسع",
+      subject:"الكيمياء", subjKeys:["الكيمياء"], inv1:{id:"chem-1"}, inv2:null
+    }], state.examSchedule, plan.releaseMap);
+    const biologyCounts = rows.filter(row => row.groupId === "science-biology").map(row => row.teacherCount);
+    const chemCount = rows.find(row => row.examId === "release-chem-9")?.teacherCount;
+    const physicsCount = rows.find(row => row.examId === "release-physics-9")?.teacherCount;
+    return {
+      ok: plan.ok,
+      chemCount,
+      physicsCount,
+      biologyCounts,
+      allChemReleasedEvenIfMonitoringScopeDiffers: ["chem-1","chem-2","chem-3"].every(id => isReleased(id,"2026/12/24")),
+      chemistryMonitoringExceptionDoesNotCancelCorrection: isReleased("chem-1","2026/12/24"),
+      grade12PoolRemainsSeparate: !isReleased("chem-12","2026/12/24"),
+      noChemCrossRelease: ["physics-1","physics-2","biology-1","biology-2","environment-1"].every(id => !isReleased(id,"2026/12/24")),
+      allBiologyAndEnvironmentalTeachersReleasedTogether: ["biology-1","biology-2","environment-1"].every(id =>
+        isReleased(id,"2026/12/29") && isReleased(id,"2026/12/30")),
+      allThreeScienceTeamsReleasedForCombinedPaper: ["chem-1","chem-2","chem-3","physics-1","physics-2","biology-1","biology-2","environment-1"].every(id => isReleased(id,"2026/12/27")),
+      arabicStageExemptionDoesNotCancelGrade9Correction: isReleased("arabic-qais","2026/12/30"),
+      monitoringScopeUnchanged: !teacherCanMonitorExamStage(teacherById.get("chem-1"),"grade9") &&
+        teacherCanMonitorExamStage(teacherById.get("chem-1"),"grade10"),
+      ownSubjectBlockedAtManualApproval: ownSubjectApproval.some(item => item.includes("تعارض تخصص")),
+      correctionDateBlockedAtManualApproval: qaisApproval.some(item => item.includes("يوم تصحيح"))
+    };
+  });
+  expect(result.ok).toBe(true);
+  expect(result.chemCount).toBe(3);
+  expect(result.physicsCount).toBe(2);
+  expect(result.biologyCounts.every(count => count === 3)).toBe(true);
+  expect(result.allChemReleasedEvenIfMonitoringScopeDiffers).toBe(true);
+  expect(result.chemistryMonitoringExceptionDoesNotCancelCorrection).toBe(true);
+  expect(result.grade12PoolRemainsSeparate).toBe(true);
+  expect(result.noChemCrossRelease).toBe(true);
+  expect(result.allBiologyAndEnvironmentalTeachersReleasedTogether).toBe(true);
+  expect(result.allThreeScienceTeamsReleasedForCombinedPaper).toBe(true);
+  expect(result.arabicStageExemptionDoesNotCancelGrade9Correction).toBe(true);
+  expect(result.monitoringScopeUnchanged).toBe(true);
+  expect(result.ownSubjectBlockedAtManualApproval).toBe(true);
+  expect(result.correctionDateBlockedAtManualApproval).toBe(true);
+
+  const allocationSource = fs.readFileSync(path.join(REPO_ROOT, "exam-command-allocation.js"), "utf8");
+  expect(allocationSource).not.toContain("releaseAttendanceDatesByTeacher");
+  expect(allocationSource).toContain("!ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)");
 });
