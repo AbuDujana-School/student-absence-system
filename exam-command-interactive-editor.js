@@ -612,6 +612,9 @@
       });
     });
 
+    const sortedTeacherOrder=new Map(allPeople.slice()
+      .sort((a,b)=>teacherName(a).localeCompare(teacherName(b),'ar'))
+      .map((teacher,index)=>[String(teacher.id||''),index]));
     const query=searchQuery.trim().toLocaleLowerCase('ar');
     const filtered=people.filter(teacher=>{
       if(!query)return true;
@@ -667,7 +670,7 @@
           (tasks.length?tasks.join(''):'<div class="matrix-empty" aria-label="لا يوجد تكليف"> </div>')+'</td>';
       }).join('');
       const stat=stats?.get(teacherId);
-      return '<tr data-editor-matrix-teacher="'+esc(teacherId)+'"><th class="matrix-teacher"><b>'+esc(teacherName(teacher))+'</b><small>'+esc(teacher.subject||'التخصص غير محدد')+'</small>'+
+      return '<tr data-editor-matrix-teacher="'+esc(teacherId)+'" data-editor-matrix-order="'+String(sortedTeacherOrder.get(teacherId)??Number.MAX_SAFE_INTEGER)+'"><th class="matrix-teacher"><b>'+esc(teacherName(teacher))+'</b><small>'+esc(teacher.subject||'التخصص غير محدد')+'</small>'+
         '<small>'+fmtHours(stat?.coreHours||0)+' س 9–11 · '+fmtHours(stat?.paidHours||0)+' س 12 · '+
         String(stat?.coreDays?.size||0)+' أيام أساسية</small></th>'+cells+'</tr>';
     }).join('');
@@ -1094,7 +1097,18 @@
           .find(item=>item.getAttribute('data-editor-matrix-teacher')===String(id));
         if(current)current.remove();
       });
-      partialRows.forEach(nextRow=>body.appendChild(nextRow));
+      partialRows.sort((a,b)=>
+        Number(a.getAttribute('data-editor-matrix-order')||Number.MAX_SAFE_INTEGER)-
+        Number(b.getAttribute('data-editor-matrix-order')||Number.MAX_SAFE_INTEGER)
+      );
+      partialRows.forEach(nextRow=>{
+        const order=Number(nextRow.getAttribute('data-editor-matrix-order'));
+        const before=[...body.querySelectorAll('tr[data-editor-matrix-teacher]')].find(current=>{
+          const currentOrder=Number(current.getAttribute('data-editor-matrix-order'));
+          return Number.isFinite(currentOrder)&&currentOrder>order;
+        });
+        body.insertBefore(nextRow,before||null);
+      });
       // Keep unaffected matching rows in place. Only show the empty-state row
       // when no teacher remains visible after applying the search-filter delta.
       if(!body.querySelector('tr[data-editor-matrix-teacher]')){
