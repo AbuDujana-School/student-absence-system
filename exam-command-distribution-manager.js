@@ -1294,8 +1294,10 @@
       const storedDate = storedValue ? dayKey(storedValue).replace(/\//g, '-') : '';
       const policyLocked = row.policyLocked === true;
       const canEditRow = canEdit && !policyLocked;
-      const expectedReleaseDate = '';
-      const minimumReleaseDate = '';
+      const expectedReleaseDate = row.status === 'invalid' && row.minimumReleaseDate
+        ? String(row.minimumReleaseDate).replace(/\//g, '-') : '';
+      const minimumReleaseDate = !policyLocked && row.minimumReleaseDate
+        ? String(row.minimumReleaseDate).replace(/\//g, '-') : '';
       const maximumReleaseDate = '';
       const releaseKey = String(row.key);
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
