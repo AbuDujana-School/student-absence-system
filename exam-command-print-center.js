@@ -2177,7 +2177,14 @@
     return String(hour) + ':' + String(minute).padStart(2,'0');
   }
 
+  // WhatsApp daily rosters are official school outputs just like PDF reports.
+  // Read the approved snapshot while an edit/new workspace is active so unsaved
+  // floor-monitor changes never leak into messages sent to staff.
   function whatsappDailyModel() {
+    return withPrintDataSnapshot(function () { return whatsappDailyModelFromSnapshot(); });
+  }
+
+  function whatsappDailyModelFromSnapshot() {
     var records = activeRecords().filter(function (record) {
       return record.date >= '2026/12/20' && record.date <= '2026/12/30';
     });
