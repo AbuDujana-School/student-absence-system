@@ -17358,3 +17358,67 @@ test("core reserve excludes a proposed Grade 12 monitor before the proposal is a
   expect(result.additional).toEqual(["proposed-extra-teacher"]);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+
+test("unresolved duplicate teacher specialization is excluded from committee and reserve eligibility without blocking explicit broad Science classification", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [1], sortOrder: 10, tone: "grade10" }
+  ];
+  payload.teachers = {
+    omani: [
+      { id: "classification-valid", name: "أخصائي مؤهل", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade10"], excludedDates: [] },
+      { id: "classification-ambiguous", name: "معلم تصنيفه متعارض أ", nat: "عماني", subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade10"], excludedDates: [] }
+    ],
+    expat: [
+      { id: "classification-ambiguous", name: "معلم تصنيفه متعارض ب", nat: "وافد", subject: "الرياضيات", directoryGroup: "math", stageIds: ["grade10"], excludedDates: [] },
+      { id: "classification-broad-science", name: "معلم علوم عام", nat: "عماني", subject: "العلوم", directoryGroup: "science-unclassified", stageIds: ["grade10"], excludedDates: [] }
+    ]
+  };
+  payload.monitorCountByStageDate = { "grade10|2026/12/20": 2 };
+  payload.monitorNationalityByStageDate = {};
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const source = {
+      uid: "classification-test-committee",
+      stageId: "grade10",
+      grade: "عاشر",
+      date: "2026/12/20",
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      requiredMonitorCount: 2,
+      subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"],
+      committeeNum: 1
+    };
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const strategy = AllocationEngine.runStrategy([source], roster, {}, "date_asc");
+    const standby = ExamDistributionEngine.StandbyAllocator.plan(
+      [{...source,inv1:null,inv2:null}], roster, {}, [], 1
+    );
+    const broad = roster.find(item => item.id === "classification-broad-science");
+    const broadScienceCanCoverHistory = !!broad &&
+      !ConstraintValidator.isSubjectConflict(broad, {...source,subject:"التاريخ",subjKeys:["التاريخ"]});
+    return {
+      strategyOk: strategy.ok,
+      assignedIds: strategy.ok
+        ? [strategy.committees[0].inv1?.id,strategy.committees[0].inv2?.id].filter(Boolean)
+        : [],
+      ambiguousMerged: roster.find(item=>item.id==="classification-ambiguous")?.classificationNeedsReview === true,
+      ambiguousSubject: roster.find(item=>item.id==="classification-ambiguous")?.subject,
+      reserveIds: standby.periods.flatMap(item=>[...item.basic,...item.additional]).map(item=>item.id),
+      broadScienceCanCoverHistory
+    };
+  });
+  expect(result.ambiguousMerged).toBe(true);
+  expect(result.ambiguousSubject).toContain("يلزم تحديد التخصص");
+  expect(result.assignedIds).not.toContain("classification-ambiguous");
+  expect(result.reserveIds).not.toContain("classification-ambiguous");
+  expect(result.broadScienceCanCoverHistory).toBe(true);
+  expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
+});
