@@ -2260,6 +2260,10 @@
     // starting a draft; only edit operations require an active workspace.
     const canOpen = examCloudAccess?.canManage === true &&
       examCloudAccess?.isGeneralAdmin === true && !EXAM_COMMITTEES_VIEWER_MODE;
+    // Keep the approved view editable until its first save opens an isolated edit draft.
+    // After reload, an unresumed official-edit draft must stay read-only until explicitly resumed.
+    const hasUnresumedOfficialEditDraft = window.ExamDistributionWorkspace?.hasOfficialEditDraft === true &&
+      !['new','edit'].includes(window.ExamDistributionWorkspace?.activeMode);
     const subjectsByPeriod = new Map();
     exams.forEach(exam => {
       const key = exam.date + '|' + exam.periodId;
@@ -2287,7 +2291,7 @@
         ? { ...state.floorMonitorSubjectLabels } : {},
       legacyAssignments,
       canOpen,
-      editable: canOpen && ['new','edit'].includes(window.ExamDistributionWorkspace?.activeMode) && !saving && !activeProposal()
+      editable: canOpen && !hasUnresumedOfficialEditDraft && !saving && !activeProposal()
     };
   }
   async function saveIndependentFloorMonitorSelection(date, periodId, subjectKey, selectedIds) {
