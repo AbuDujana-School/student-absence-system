@@ -5037,3 +5037,99 @@ body:not(.theme-light) #exam-distribution-manager .edm-special-heading h3,body:n
 body:not(.theme-light) #exam-distribution-manager .edm-special-note,body:not(.theme-light) #exam-distribution-manager .edm-special-event p,body:not(.theme-light) #exam-distribution-manager .edm-special-heading p{color:#CBD5E1}
 @media(max-width:760px){#exam-distribution-manager .edm-special-config{grid-template-columns:1fr}#exam-distribution-manager .edm-special-stage-list{grid-template-columns:repeat(2,minmax(0,1fr))}#exam-distribution-manager [data-special-save-config]{width:100%}}
 @media(max-width:520px){#exam-distribution-manager .edm-special-slots{grid-template-columns:1fr}#exam-distribution-manager .edm-special-events-heading{align-items:stretch;flex-direction:column}#exam-distribution-manager .edm-special-events-heading button{width:100%}#exam-distribution-manager .edm-special-proposal{grid-template-columns:1fr}#exam-distribution-manager .edm-special-proposal [data-special-proposal-save],#exam-distribution-manager .edm-special-proposal [data-special-proposal-cancel]{grid-column:1;width:100%}}
+
+
+/* Primary and additional standby plan — isolated from the committee allocation grid. */
+#exam-distribution-manager .edm-standby-policy-control{
+  display:grid;grid-template-columns:minmax(220px,320px) minmax(0,1fr);align-items:center;gap:12px;
+  margin-top:12px;padding:13px;border:1px solid rgba(6,95,70,.22);border-radius:13px;
+  background:linear-gradient(110deg,rgba(236,253,245,.92),rgba(248,250,252,.94));
+}
+#exam-distribution-manager .edm-standby-policy-control label{
+  display:grid;gap:6px;color:#0b192c;font-size:.84rem;font-weight:900;
+}
+#exam-distribution-manager .edm-standby-policy-control select{
+  width:100%;min-height:40px;padding:7px 10px;border:1px solid #9bcdb8;border-radius:9px;
+  background:#fff;color:#064e3b;font:inherit;font-weight:800;
+}
+#exam-distribution-manager .edm-standby-policy-control .edm-policy-hint{
+  margin:0;color:#475569;font-size:.78rem;line-height:1.8;
+}
+#exam-distribution-manager .edm-standby-plan{display:grid;gap:10px}
+#exam-distribution-manager .edm-standby-period{
+  display:grid;gap:10px;padding:12px;border:1px solid rgba(6,95,70,.2);border-radius:12px;
+  background:linear-gradient(145deg,#fff,#f8fbf9);
+}
+#exam-distribution-manager .edm-standby-period>header{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding-bottom:7px;border-bottom:1px solid #dce9e2;color:#0b192c;font-size:.86rem;
+}
+#exam-distribution-manager .edm-standby-period>header span{
+  padding:3px 8px;border-radius:20px;background:#e7f5ed;color:#065f46;font-size:.74rem;font-weight:900;
+}
+#exam-distribution-manager .edm-standby-columns{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+}
+#exam-distribution-manager .edm-standby-columns section{
+  min-width:0;padding:10px;border:1px solid #d9e7df;border-radius:10px;background:#fff;
+}
+#exam-distribution-manager .edm-standby-columns section:first-child{
+  border-color:#93c5fd;background:linear-gradient(145deg,#eff6ff,#fff);
+}
+#exam-distribution-manager .edm-standby-columns section:last-child{
+  border-color:#fcd34d;background:linear-gradient(145deg,#fffbeb,#fff);
+}
+#exam-distribution-manager .edm-standby-columns h4{
+  margin:0 0 7px;color:#0b192c;font-size:.82rem;font-weight:950;
+}
+#exam-distribution-manager .edm-standby-columns ol,
+#exam-distribution-manager .edm-standby-columns ul{
+  display:grid;gap:7px;margin:0;padding-inline-start:23px;
+}
+#exam-distribution-manager .edm-standby-columns li{
+  padding:6px 7px;border-radius:8px;background:rgba(255,255,255,.82);color:#0b192c;
+  font-size:.78rem;line-height:1.65;
+}
+#exam-distribution-manager .edm-standby-columns li strong{display:block;font-weight:950}
+#exam-distribution-manager .edm-standby-columns li small{
+  display:block;color:#52647a;font-size:.72rem;line-height:1.65;
+}
+#exam-distribution-manager .edm-standby-shortage{
+  margin:0;padding:8px 10px;border:1px solid #fca5a5;border-radius:8px;
+  background:#fef2f2;color:#991b1b;font-size:.78rem;font-weight:900;line-height:1.7;
+}
+#exam-distribution-manager .edm-proposal-notice details>ul{
+  max-height:290px;overflow:auto;overscroll-behavior:contain;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-policy-control{
+  border-color:rgba(45,212,191,.28);background:linear-gradient(110deg,rgba(6,78,59,.35),rgba(11,25,44,.82));
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-policy-control label,
+body:not(.theme-light) #exam-distribution-manager .edm-standby-period>header{
+  color:#F8FAFC;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-policy-control select{
+  border-color:rgba(45,212,191,.4);background:#102338;color:#F8FAFC;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-policy-control .edm-policy-hint,
+body:not(.theme-light) #exam-distribution-manager .edm-standby-columns li small{
+  color:#CBD5E1;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-period{
+  border-color:rgba(45,212,191,.24);background:linear-gradient(145deg,rgba(15,23,42,.86),rgba(11,25,44,.96));
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-columns section,
+body:not(.theme-light) #exam-distribution-manager .edm-standby-columns li{
+  border-color:rgba(148,163,184,.26);background:rgba(15,23,42,.55);color:#F8FAFC;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-columns section:first-child{
+  border-color:rgba(96,165,250,.4);background:rgba(30,64,175,.13);
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-columns section:last-child{
+  border-color:rgba(251,191,36,.38);background:rgba(146,64,14,.12);
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-columns h4{color:#F8FAFC}
+@media(max-width:760px){
+  #exam-distribution-manager .edm-standby-policy-control{grid-template-columns:1fr}
+  #exam-distribution-manager .edm-standby-columns{grid-template-columns:1fr}
+}
