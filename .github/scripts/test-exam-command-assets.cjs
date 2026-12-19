@@ -1257,8 +1257,10 @@ const refinementSource = allocation.slice(refinementStart, refinementEnd);
 assert.ok(refinementStart >= 0 && refinementEnd > refinementStart &&
   !/standbyEligibleByPeriod|minimumStandbyToPreserve|standbyCountByPeriod/.test(refinementSource),
   'Final fairness refinement must optimize core committee seats without making optional reserve coverage a required seat');
-assert.doesNotMatch(rules, /buildStandbyPlan|StandbyAllocator|requiredStandby|standbyShortages/,
-  'The exam rules must not generate reserve plans, quotas or shortage metrics');
+assert.doesNotMatch(rules, /buildStandbyPlan|requiredStandby|standbyShortages/,
+  'The exam rules must not define a duplicate reserve allocator or independent reserve quota.');
+assert.match(rules, /window\.ExamDistributionEngine\?\.StandbyAllocator/,
+  'Critical-day reserve coverage must reuse the shared public standby planner instead of a second allocator.');
 assert.match(html, /const minimumDailyMonitorStaff = Math\.max\(0,[\s\S]*?Number\(item\.minimumTeachers \?\? item\.requiredSeats \?\? 0\)/);
 assert.doesNotMatch(html, /const minimumDailyStaff = dailyRequirement\.peak/,
   'The automatic distribution precheck must not include the optional reserve target in monitor-seat capacity');
