@@ -384,6 +384,9 @@ assert.equal(html.split(distributionManagerScriptHref).length - 1, 1,
   'Exam Control must load exactly one dedicated distribution manager');
 assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
   'Exam Control must load the versioned interactive distribution editor');
+assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
+  html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
+  'The settings copy must explain that multiple same-day committees are a non-overlapping edit-only exception.');
 assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.length[\s\S]*?intervals\.some\(\(item,index\)=>index>0&&item\.start<intervals\[index-1\]\.end\)/,
   'Manual edit may retain multiple same-day committees only when every reliable interval is non-overlapping.');
 assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
@@ -1008,9 +1011,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v314['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v315['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v182['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v183['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
