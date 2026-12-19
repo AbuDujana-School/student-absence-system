@@ -752,10 +752,34 @@
 
   function matrixHtml(dateFilter) {
     var model = matrixModel(dateFilter);
-    if (!model.dates.length || !model.roster.length) return '';
-    var pages = [model.roster.slice(0, 20)];
-    for (var pageOffset = 20; pageOffset < model.roster.length; pageOffset += 22) {
-      pages.push(model.roster.slice(pageOffset, pageOffset + 22));
+    if (!model.dates.length) return '';
+    // External floor-monitor names are printable as their own rows, but never
+    // join the teacher roster, teacher totals, workload or fairness calculations.
+    var activeFloorPeriodKeys = new Set(model.records.map(function (record) {
+      return dateKey(record.date) + '|' + getExamPeriodId(record);
+    }));
+    var externalFloorRowsByName = new Map();
+    (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function (assignment) {
+      if (!assignment || assignment.manualOnly !== true || !val(assignment.displayName)) return;
+      var date = dateKey(assignment.date), periodId = val(assignment.periodId);
+      var name = val(assignment.displayName).replace(/\\s+/g, ' ').trim();
+      if (!name || !model.dates.includes(date) ||
+          !activeFloorPeriodKeys.has(date + '|' + periodId)) return;
+      var identity = name.normalize('NFKC').replace(/\\s+/g, ' ').toLocaleLowerCase('ar');
+      var key = 'manual-floor:matrix:' + identity;
+      if (!externalFloorRowsByName.has(key)) {
+        externalFloorRowsByName.set(key, {
+          id:key, name:name, key:'id:' + key, order:Number.MAX_SAFE_INTEGER,
+          externalFloorDates:new Set()
+        });
+      }
+      externalFloorRowsByName.get(key).externalFloorDates.add(date);
+    });
+    var externalFloorRows = Array.from(externalFloorRowsByName.values());
+    var displayRoster = model.roster.concat(externalFloorRows);
+    var pages = [displayRoster.slice(0, 20)];
+    for (var pageOffset = 20; pageOffset < displayRoster.length; pageOffset += 22) {
+      pages.push(displayRoster.slice(pageOffset, pageOffset + 22));
     }
     var dims = computeColumnWidthsMm(model.dates.length);
     var pageWidthMm = 287.95, numberWidthMm = dims.numberMm, nameWidthMm = dims.nameMm;
@@ -804,13 +828,7 @@
         teacher = model.roster.find(function (person) { return String(person.id || '') === teacherId; }) || null;
       }
       if (assignment.manualOnly === true && assignment.displayName) {
-        // A manually typed external name is never resolved against the teacher
-        // directory and is never painted into the general teacher matrix.
-        var externalWarningKey = date + '|external-manual-only';
-        if (!floorWarningKeys.has(externalWarningKey)) {
-          floorWarningKeys.add(externalWarningKey);
-          floorWarnings.push('يوجد اسم خارجي لمراقب الدور؛ سيظهر في كشف التوقيع اليومي فقط.');
-        }
+        // Hand-entered floor monitors are printed as independent rows below.
       } else if (!teacher && assignment.displayName) {
         var matched = resolveManualFloorName(assignment.displayName);
         if (matched.status === 'matched') teacher = matched.teacher;
@@ -889,6 +907,11 @@
       }).join('');
       return '<td class="om-day-cell ' + cellClass + '">' + content + '</td>';
     }
+    externalFloorRows.forEach(function (person) {
+      person.externalFloorDates.forEach(function (date) {
+        manualFloorDots.add(personKey(person) + '|' + date);
+      });
+    });
     function floorCell(teacher, date, band) {
       var duty = model.duties.get(personKey(teacher) + '|' + date);
       var active = !!(duty && duty.floorMonitor) || manualFloorDots.has(personKey(teacher) + '|' + date);
@@ -911,7 +934,7 @@
           '<div class="om-ref-school">مدرسة أبو دجانة الأنصاري للبنين <bdi dir="ltr">(9-12)</bdi></div></div>' +
           '<div class="om-ref-header-center"><h1>كشف توزيع المراقبين ومراقبي الدور — الاختبارات النهائية</h1>' +
           '<div class="om-ref-meta">الفترة: <bdi dir="ltr">' + esc(periodRange) + '</bdi> | عدد المعلمين: <strong>' +
-          model.roster.length + '</strong> | الصفوف: <bdi dir="ltr">9 - 10 - 11 - 12</bdi></div></div>' +
+          displayRoster.length + '</strong> | الصفوف: <bdi dir="ltr">9 - 10 - 11 - 12</bdi></div></div>' +
           '<div class="om-ref-header-left"><div>الفصل الدراسي: <strong>' + esc(semesterLabel) + '</strong></div>' +
           '<div>العام الدراسي: <strong><bdi dir="ltr">' + esc(academicYear) + '</bdi></strong></div></div></header>' +
           '<div class="om-reference-legend">' +
@@ -2321,9 +2344,7 @@
       var floorNames = [], seenFloor = new Set();
       periods.forEach(function (period) { period.floorNames = []; });
       floorSource.filter(function (item) {
-        return item && item.manualOnly !== true &&
-          String(item.teacherId || '').indexOf('manual-floor:') !== 0 &&
-          dateKey(item.date) === date;
+        return item && dateKey(item.date) === date;
       }).forEach(function (item) {
         var periodId = val(item.periodId);
         var targetPeriod = periods.find(function (period) {
