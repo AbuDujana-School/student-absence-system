@@ -63,14 +63,16 @@ const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditi
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-floor-save-4';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-print-action-routing-3';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261219-print-action-routing-3') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-preview-readiness-poll-1';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261219-preview-readiness-poll-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
   officialPrintCenter.includes("source:'section-click'") &&
   officialPrintCenter.includes("printWindow.print()") &&
-  officialPrintCenter.includes("function safeRefreshDateOptions()"),
+  officialPrintCenter.includes("function safeRefreshDateOptions()") &&
+  officialPrintCenter.includes("function checkPreviewFrameReady()") &&
+  officialPrintCenter.includes("root.setInterval(checkPreviewFrameReady,120)"),
   'The print-center asset must preserve the desktop delegated click path, both mobile touch routes, the top-level print handoff, and safe startup');
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
