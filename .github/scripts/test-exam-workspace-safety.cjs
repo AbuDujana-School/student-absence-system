@@ -444,3 +444,6 @@ function pauseContext({ unsaved = false, saveOk = true, cloudOk = true } = {}) {
     assert.equal(context.lastDurableExamSnapshot.marker,'saved-envelope');
     assert.ok(calls.toast.some(item => item.tone === 'success'));
   }
+
+  console.log('Exam workspace explicit-save, safe pause, floor-duty protection and no-discard tests passed.');
+})().catch(error => { console.error(error); process.exitCode = 1; });
