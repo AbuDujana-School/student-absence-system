@@ -139,10 +139,9 @@
             return '<option value="' + esc(person.id) + '" data-name="' + esc(person.name || person.id) + '">' +
               esc(label) + '</option>';
           }).join('');
-          const exceptionOptions = buildOptions(exceptionCandidates
-            .filter(person => !selectedIds.has(String(person.id))));
-          const regularOptions = buildOptions(regularCandidates
-            .filter(person => !selectedIds.has(String(person.id))));
+          const exceptionIds = new Set(exceptionCandidates.map(person => String(person?.id || '')).filter(Boolean));
+          const exceptionOptions = buildOptions(candidates.filter(person => exceptionIds.has(String(person.id))));
+          const regularOptions = buildOptions(candidates.filter(person => !exceptionIds.has(String(person.id))));
           const options = [
             exceptionOptions ? '<optgroup label="المعلمون المستثنون لهذا اليوم — متاحون لمراقبة الدور">' +
               exceptionOptions + '</optgroup>' : '',
