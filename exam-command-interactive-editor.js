@@ -11,6 +11,9 @@
   let floorDutyCheckerCache = null;
   let lastValidatedRows = null, lastValidatedResult = null;
   let derivedStateDirty = false;
+  // Cache drag-target eligibility while a card is moving; clear it as soon as
+  // a drag starts/ends or a new render replaces the matrix.
+  const dragValidationCache = new Map();
 
   const byId = id => document.getElementById(id);
   const esc = value => typeof SecurityUtils !== 'undefined' && SecurityUtils.escapeHtml
@@ -955,18 +958,30 @@
     return ok;
   }
   function matrixCardDropIssue(data,targetTeacherId,targetDate) {
-    if(currentMode()!=='edit')return 'السحب المباشر إلى خلية المعلم متاح في تعديل التوزيع المعتمد فقط.';
-    const sourceRow=rowsCache.find(row=>String(row.uid)===String(data?.fromUid||''));
-    const slot=String(data?.fromSlot||'');
-    if(!sourceRow||!['inv1','inv2'].includes(slot)||String(sourceRow[slot]?.id||'')!==String(data?.teacherId||''))
-      return 'تغير موقع بطاقة اللجنة؛ حدّث المصفوفة ثم أعد السحب.';
-    if(dateKey(sourceRow.date)!==dateKey(targetDate))
-      return 'تاريخ الاختبار ثابت في الجدول الرسمي؛ انقل البطاقة إلى معلم آخر في التاريخ نفسه فقط.';
-    const teacher=rosterTeacher(targetTeacherId);
-    if(!teacher)return 'المعلم الهدف غير موجود في دليل المدرسة.';
-    if(String(teacher.id)===String(sourceRow[slot]?.id||''))return '';
-    const issue=candidateIssue(teacher,sourceRow,rowsCache,new Set(),slot);
-    return issue.startsWith('استثناء إداري:')?'':issue;
+    const cacheKey=['committee',String(data?.fromUid||''),String(data?.fromSlot||''),
+      String(data?.teacherId||''),String(targetTeacherId||''),dateKey(targetDate)].join('|');
+    if(dragValidationCache.has(cacheKey))return dragValidationCache.get(cacheKey);
+    let issue='';
+    if(currentMode()!=='edit')issue='السحب المباشر إلى خلية المعلم متاح في تعديل التوزيع المعتمد فقط.';
+    else {
+      const sourceRow=rowsCache.find(row=>String(row.uid)===String(data?.fromUid||''));
+      const slot=String(data?.fromSlot||'');
+      if(!sourceRow||!['inv1','inv2'].includes(slot)||String(sourceRow[slot]?.id||'')!==String(data?.teacherId||''))
+        issue='تغير موقع بطاقة اللجنة؛ حدّث المصفوفة ثم أعد السحب.';
+      else if(dateKey(sourceRow.date)!==dateKey(targetDate))
+        issue='تاريخ الاختبار ثابت في الجدول الرسمي؛ انقل البطاقة إلى معلم آخر في التاريخ نفسه فقط.';
+      else {
+        const teacher=rosterTeacher(targetTeacherId);
+        if(!teacher)issue='المعلم الهدف غير موجود في دليل المدرسة.';
+        else if(String(teacher.id)!==String(sourceRow[slot]?.id||'')){
+          const candidate=candidateIssue(teacher,sourceRow,rowsCache,new Set(),slot);
+          issue=candidate.startsWith('استثناء إداري:')?'':candidate;
+        }
+      }
+    }
+    if(dragValidationCache.size>512)dragValidationCache.clear();
+    dragValidationCache.set(cacheKey,issue);
+    return issue;
   }
   function moveMatrixCardToTeacher(data,targetTeacherId,targetDate) {
     const issue=matrixCardDropIssue(data,targetTeacherId,targetDate);
@@ -1143,6 +1158,7 @@
     }
   }
   function dragStart(event) {
+    dragValidationCache.clear();
     const correction=event.target.closest('[data-editor-drag="correction"]');
     const seat=event.target.closest('[data-editor-drag="seat"]');
     const storage=event.target.closest('[data-editor-drag="storage"]');
@@ -1158,22 +1174,31 @@
     try{event.dataTransfer.setData('application/json',JSON.stringify(dragPayload));event.dataTransfer.effectAllowed='move';}catch(_){}
   }
   function correctionMoveIssue(data,targetDate) {
-    if(currentMode()!=='edit')return 'نقل يوم التصحيح متاح في تعديل التوزيع المعتمد فقط.';
-    const row=(state.gradingReleaseSchedule||[]).find(item=>String(item.key)===String(data?.releaseKey||''));
-    if(!row||row.status!=='released')return 'بطاقة التصحيح لم تعد فعّالة؛ حدّث المصفوفة ثم أعد المحاولة.';
-    if(row.policyLocked===true)return 'هذا الموعد مثبت ولا يمكن نقله يدوياً.';
-    const teacher=rosterTeacher(data?.teacherId);
-    if(!teacher)return 'المعلم غير موجود في دليل المدرسة.';
     const date=dateKey(targetDate);
-    if(!date)return 'حدد تاريخاً صحيحاً لنقل التصحيح.';
-    if(date===dateKey(data?.sourceDate))return '';
-    if(assignmentsOnDate(rowsCache,teacher.id,date,new Set()).length)
-      return 'لا يمكن نقل التصحيح إلى هذا اليوم؛ لدى المعلم تكليف لجنة مراقبة.';
-    if(floorDuty(teacher,{date}))
-      return 'لا يمكن نقل التصحيح إلى هذا اليوم؛ لدى المعلم مراقبة دور.';
-    if(specialDuty(teacher,{date}))
-      return 'لا يمكن نقل التصحيح إلى هذا اليوم؛ لدى المعلم لجنة خاصة أو لقاء.';
-    return '';
+    const cacheKey=['correction',String(data?.releaseKey||''),String(data?.teacherId||''),
+      dateKey(data?.sourceDate),date].join('|');
+    if(dragValidationCache.has(cacheKey))return dragValidationCache.get(cacheKey);
+    let issue='';
+    if(currentMode()!=='edit')issue='نقل يوم التصحيح متاح في تعديل التوزيع المعتمد فقط.';
+    else {
+      const row=(state.gradingReleaseSchedule||[]).find(item=>String(item.key)===String(data?.releaseKey||''));
+      const teacher=rosterTeacher(data?.teacherId);
+      if(!row||row.status!=='released')issue='بطاقة التصحيح لم تعد فعّالة؛ حدّث المصفوفة ثم أعد المحاولة.';
+      else if(row.policyLocked===true)issue='هذا الموعد مثبت ولا يمكن نقله يدوياً.';
+      else if(!teacher)issue='المعلم غير موجود في دليل المدرسة.';
+      else if(!date)issue='حدد تاريخاً صحيحاً لنقل التصحيح.';
+      else if(date!==dateKey(data?.sourceDate)){
+        if(assignmentsOnDate(rowsCache,teacher.id,date,new Set()).length)
+          issue='لا يمكن نقل التصحيح إلى هذا اليوم؛ لدى المعلم تكليف لجنة مراقبة.';
+        else if(floorDuty(teacher,{date}))
+          issue='لا يمكن نقل التصحيح إلى هذا اليوم؛ لدى المعلم مراقبة دور.';
+        else if(specialDuty(teacher,{date}))
+          issue='لا يمكن نقل التصحيح إلى هذا اليوم؛ لدى المعلم لجنة خاصة أو لقاء.';
+      }
+    }
+    if(dragValidationCache.size>512)dragValidationCache.clear();
+    dragValidationCache.set(cacheKey,issue);
+    return issue;
   }
   function dragOver(event) {
     const pool=event.target.closest('[data-editor-pool]');
@@ -1285,6 +1310,7 @@
     root.addEventListener('dragleave',dragLeave);root.addEventListener('drop',drop);
     root.addEventListener('dragend',()=>{
       dragPayload=null;
+      dragValidationCache.clear();
       root.querySelectorAll('.drop-active,.matrix-drop-ready,.matrix-drop-blocked,.correction-drop-active,.correction-drop-blocked')
         .forEach(item=>item.classList.remove('drop-active','matrix-drop-ready','matrix-drop-blocked','correction-drop-active','correction-drop-blocked'));
       root.querySelectorAll('[data-editor-matrix-drop][title]').forEach(item=>item.removeAttribute('title'));
