@@ -2978,20 +2978,20 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     date: item.date, periodId: item.periodId
   })));
   expect(orphanAfterRemoval).toEqual([{ date: "2026/12/25", periodId: "7" }]);
+  // Deliberately give an otherwise eligible teacher the exact subject of the
+  // exam: subject compatibility is irrelevant to corridor/floor monitoring.
+  await page.evaluate(teacherId => {
+    const teacher = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+      .find(item => String(item.id) === String(teacherId));
+    if (!teacher) throw new Error("Floor-monitor fixture teacher missing");
+    teacher.subject = "اختبار أول";
+    teacher.directoryGroup = "";
+    refreshExamDistributionManager();
+  }, seeded.spare.id);
   const suggestionGroups = await page.locator("#edm-floor-monitor-list optgroup").count();
   expect(suggestionGroups).toBe(0);
   expect(floorOptions.length).toBeGreaterThan(0);
-  const floorEligibility = await page.evaluate(optionIds => {
-    const committees = getActiveCommittees();
-    const group = getExamPeriodGroups(committees).find(item =>
-      item.date === "2026/12/20" && String(item.periodId || "") === "1"
-    );
-    const subjects = committees.filter(item =>
-      item.date === "2026/12/20" &&
-      Number(item.startMin) === Number(group?.startMin) &&
-      Number(item.endMin) === Number(group?.endMin)
-    ).flatMap(item => Array.isArray(item.subjKeys) && item.subjKeys.length
-      ? item.subjKeys : [item.subject || ""]).map(normalizeTeacherExamSubject).filter(Boolean);
+  const floorEligibility = await page.evaluate(({ optionIds, teacherId }) => {
     const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
     const entries = optionIds.map(id => {
       const teacher = roster.find(item => String(item.id) === String(id));
@@ -2999,27 +2999,25 @@ test("floor monitor assignments persist separately, preserve core seats, and app
       const hours = Number(stats?.hours);
       return {
         id: String(id),
-        subjectConflict: ConstraintValidator.isSubjectConflict(teacher, { subjKeys: subjects }),
-        subjectTeacher: ConstraintValidator.getBlockedKeys(teacher?.subject, teacher?.directoryGroup)
-          .map(normalizeTeacherExamSubject).filter(Boolean).length > 0,
         hours: Number.isFinite(hours) ? hours : null,
         name: String(teacher?.name || "")
       };
     });
     return {
-      subjectConflicts: entries.filter(item => item.subjectConflict).map(item => item.id),
+      sameSubjectTeacherIncluded: entries.some(item => item.id === String(teacherId)),
       expectedOrder: entries.sort((left, right) => {
-        if (left.subjectTeacher !== right.subjectTeacher) return Number(right.subjectTeacher) - Number(left.subjectTeacher);
         if (left.hours === null && right.hours !== null) return 1;
         if (left.hours !== null && right.hours === null) return -1;
         return (left.hours === null ? 0 : left.hours - right.hours) ||
           left.name.localeCompare(right.name, "ar");
       }).map(item => item.id)
     };
-  }, floorOptions);
-  expect(floorEligibility.subjectConflicts).toEqual([]);
+  }, { optionIds:floorOptions, teacherId:seeded.spare.id });
+  expect(floorEligibility.sameSubjectTeacherIncluded).toBe(true);
   expect(floorOptions).toEqual(floorEligibility.expectedOrder);
   expect(floorOptions).not.toEqual(expect.arrayContaining(coreAssignedIds));
+  await expect(page.locator("#edm-floor-monitor-list"))
+    .not.toContainText("يُستبعد معلمو مادة الاختبار");
 
   // Remove only the synthetic obsolete fixture; production code never deletes it silently.
   await page.evaluate(() => {
