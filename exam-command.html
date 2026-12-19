@@ -6628,8 +6628,16 @@
         showToast(error?.message || 'تعذر احتساب التوزيع. لم يتم حفظ أي تغيير.', 'error');
       });
     };
-    document.getElementById('btn-run-algo').addEventListener('click', runLegacyDistribution);
-    document.getElementById('btn-run-algo-empty').addEventListener('click', runLegacyDistribution);
+    const openDistributionLanding = () => {
+      if (typeof window.openExamDistributionManager === 'function') {
+        window.openExamDistributionManager('home');
+      } else {
+        showToast('تعذر فتح خيارات توزيع المراقبة في هذه النسخة. أعد تحميل الصفحة.', 'error');
+      }
+    };
+    document.getElementById('btn-run-algo').addEventListener('click', openDistributionLanding);
+    document.getElementById('btn-run-algo-empty').addEventListener('click', openDistributionLanding);
+    // The optimization control remains available only inside the existing new-workspace flow.
     document.getElementById('btn-smart-rebalance')?.addEventListener('click', runLegacyDistribution);
 
     // Theme Toggle (Dark / Light)
