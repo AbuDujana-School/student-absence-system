@@ -15415,7 +15415,7 @@ test("legacy local workspace recovery preserves the server recovery archive omit
     workspaceMode: false
   });
   await expectExamBootComplete(page);
-  await expect.poll(() => calls.latestCloudPayload()?.recoveryWorkspaces?.length).toBe(1);
+  await expect.poll(() => calls.currentCloudRevision()).toBe(5);
 
   const stateAfterRecovery = await page.evaluate(() => {
     const local = JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null");
