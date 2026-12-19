@@ -1162,12 +1162,14 @@
         if (!val(item.name) || val(item.name) === '—') return '';
         floorNumber += 1;
         return '<tr><td class="floor-index">' + floorNumber + '</td><td class="floor-name">' +
-          esc(item.name) + '</td><td class="floor-signature"></td></tr>';
+          esc(item.name) + '</td><td class="floor-period">' +
+          esc(item.periodLabel || periodLabel(periodNumber({ periodId:item.periodId })) || item.periodId || '—') +
+          '</td><td class="floor-signature"></td></tr>';
       }).join('');
       var dutyList = model.floorMonitors.length && lastPage && floorRows
         ? '<section class="floor-duty-section"><div class="floor-duty-title">مراقبو الدور</div>' +
           '<table class="os-table floor-duty-table"><thead><tr><th>م</th>' +
-          '<th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead><tbody>' + floorRows + '</tbody></table></section>'
+          '<th>اسم مراقب الدور</th><th>الفترة</th><th>التوقيع</th></tr></thead><tbody>' + floorRows + '</tbody></table></section>'
         : '';
       return '<section class="os-page"><header class="official-header">' +
         '<div class="header-right" dir="rtl"><span class="sig-header-line">سلطنة عُمان</span>' +
@@ -1820,9 +1822,10 @@
       '#'+ROOT_ID+' .os-page .floor-duty-title{font-size:9pt;font-weight:800;padding:1mm 2mm;background:#1e293b!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table{margin:0;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table th,#'+ROOT_ID+' .os-page .floor-duty-table td{font-size:8pt;padding:.55mm 1mm;height:5.2mm;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:10%;text-align:center;font-weight:800;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:55%;text-align:right;padding-right:2mm;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:35%;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:8%;text-align:center;font-weight:800;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:42%;text-align:right;padding-right:2mm;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-period{width:25%;text-align:center;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:25%;}',
       '#'+ROOT_ID+' .os-page .os-approvals{grid-template-columns:repeat(2,minmax(0,1fr));gap:8mm;margin-top:2mm;padding:1.5mm 2mm;font-size:8.5pt;}',
       '#'+ROOT_ID+' .os-page .os-approvals .approval-line{margin-top:5mm;border-bottom:1px dotted #334155;min-height:5mm;}',
       '#'+ROOT_ID+' .os-page .split-row{height:auto;min-height:9mm;line-height:1.3;padding:4px 8px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;display:flex;align-items:center;text-align:right;}',

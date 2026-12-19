@@ -1493,7 +1493,9 @@ assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMo
 assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
   officialPrintCenter.includes('class="floor-duty-title"') &&
   officialPrintCenter.includes('class="os-table floor-duty-table"') &&
-  officialPrintCenter.includes("(lastPage ? dutyList + reserveSection + approvalHtml() : '')") &&
+  officialPrintCenter.includes('<th>الفترة</th>') &&
+  officialPrintCenter.includes('class="floor-period"') &&
+  officialPrintCenter.includes("(lastPage ? dutyList + approvalHtml() : '')") &&
   officialPrintCenter.includes(".floor-duty-title{display:block!important") &&
   officialPrintCenter.includes(".floor-duty-table{display:table!important"),
   'The daily signature sheet must print the saved floor-monitor names and periods visibly, only once on the final page');
