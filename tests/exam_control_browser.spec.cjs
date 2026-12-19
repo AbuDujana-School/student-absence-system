@@ -13238,6 +13238,10 @@ test("floor-monitor day save removes existing names even when their eligibility 
   // Verify the saved empty day survives a fresh boot and a cloud re-read.
   await page.reload({ waitUntil:"domcontentloaded" });
   await expectExamBootComplete(page, 15000);
+  const resumedDraft = await page.evaluate(() =>
+    window.ExamDistributionWorkspace?.resume("new") === true
+  );
+  expect(resumedDraft).toBe(true);
   await page.waitForFunction(() =>
     window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout:15000 });
   await page.locator("#btn-floor-monitor-manager").click();
