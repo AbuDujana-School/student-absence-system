@@ -1028,9 +1028,12 @@ const ConstraintValidator = {
         const isTrackSubject = trackOptions.some(option => normalizeKey(option) === subjectKey);
         const rawSubjectKeys = isTrackSubject
           ? [subjectLabel]
-          : matchingRecords.flatMap(record =>
-              Array.isArray(record.subjKeys) && record.subjKeys.length ? record.subjKeys : [record.subject || subjectLabel]
-            );
+          : [
+              ...matchingRecords.flatMap(record =>
+                Array.isArray(record.subjKeys) && record.subjKeys.length ? record.subjKeys : [record.subject || subjectLabel]
+              ),
+              subjectLabel
+            ];
         const subjectMatchKeys = [...new Set((rawSubjectKeys.length ? rawSubjectKeys : [subjectLabel])
           .map(normalizeKey)
           .filter(Boolean)
