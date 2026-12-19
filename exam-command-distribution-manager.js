@@ -402,10 +402,8 @@
         ? record.subjKeys
         : [record.subject || ''])
       .map(normalizeTeacherExamSubject).filter(Boolean);
-    if (periodSubjects.length && ConstraintValidator.isSubjectConflict(teacher, { subjKeys: periodSubjects })) {
-      return 'لا يجوز تكليف معلم المادة بمراقبة اختبار مادته في الفترة نفسها.';
-    }
-
+    // Floor monitors supervise corridors and common areas, not exam rooms.
+    // Their teaching subject must not block a floor-monitor duty.
     // A dirty distribution is still the currently saved duty roster until a new
     // distribution is approved and persisted. Never allow a manual floor duty to
     // overlap an existing committee assignment merely because a rerun is pending.
