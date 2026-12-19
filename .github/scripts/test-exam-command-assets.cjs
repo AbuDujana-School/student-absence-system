@@ -490,7 +490,10 @@ assert.match(rules, /تعذر التحقق من الاحتياط الأساسي 
   'The admin must see an explicit unverified-reserve warning if reserve scoring fails.');
 assert.match(rules, /state\.floorMonitorAssignments[\s\S]*?addScenarioDuty\(record\?\.teacherId,duty\)/,
   'Floor-monitor duties must contribute to actual supervision load.');
-assert.match(html, /isPaid\s*=\s*typeof isGrade12CommitteeRecord[\s\S]*?isGrade12CommitteeRecord\(item\)/);
+assert.match(html, /const isPaidRecord = item => typeof isGrade12CommitteeRecord === 'function'[\s\S]*?isGrade12CommitteeRecord\(item\)/,
+  'The live reserve planner must identify Grade 12 paid assignments through the shared stage-record helper.');
+assert.match(html, /paidAssignments\.forEach\(item => \{[\s\S]*?assigned\.add\(String\(id\)\)/,
+  'The live reserve plan must exclude paid Grade 12 teachers from the same-date core reserve pool.');
 assert.match(html, /assigned\.add\(String\(id\)\)/);
 assert.match(distributionManager, /row\.reserveShortage[\s\S]*?row\.reserveAdditionalAvailable/,
   'The admin must see primary and additional reserve coverage beside each critical-day recommendation.');
