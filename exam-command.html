@@ -1453,8 +1453,8 @@
           assignments: state.assignments ? state.assignments.map(c => ({
             uid: c.uid,
             date: String(c.date || ''),
-            startMin: Number.isSafeInteger(Number(c.startMin)) ? Number(c.startMin) : null,
-            endMin: Number.isSafeInteger(Number(c.endMin)) ? Number(c.endMin) : null,
+            startMin: Number.isSafeInteger(c.startMin) ? c.startMin : null,
+            endMin: Number.isSafeInteger(c.endMin) ? c.endMin : null,
             inv1Id: c.inv1 ? c.inv1.id : null,
             inv2Id: c.inv2 ? c.inv2.id : null,
             inv1Manual: c.inv1?.externalManual === true ? { ...c.inv1 } : null,
