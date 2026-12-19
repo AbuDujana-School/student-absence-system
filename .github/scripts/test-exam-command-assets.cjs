@@ -520,6 +520,8 @@ assert.match(rules, /const shortage=invalidFixed\+Math\.max\(0,required-matched\
 assert.match(rules, /reserveShortage=dayPeriods\.reduce/);
 assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأساسي ناقص/);
 
+assert.match(html, /StandbyAllocator: Object\\.freeze/);
+assert.match(html, /standbyPlanner\.plan|StandbyAllocator/);
 assert.match(html, /plan\(committees, roster, releaseMap, teacherStats, requiredPerPeriod = 1, additionalAssignments = \[\]\)/,
   'The reserve planner must accept proposed Grade 12 duties without saving them as official assignments.');
 assert.match(html, /grade12Plan\.committees/,
