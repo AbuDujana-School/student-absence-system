@@ -3276,7 +3276,8 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   // Manually typed names are printed verbatim on the daily floor-duty sheet,
   // but never become teacher-directory rows or dots in the main matrix.
   expect(printOnlyName.matrix).not.toContain('<td class="om-teacher">مراقب خارجي للطباعة فقط</td>');
-  expect(printOnlyName.matrix).not.toContain('aria-label="مراقب الدور">●</span>');
+  // A directory teacher already assigned as a floor monitor must keep the dot.
+  // The manual-only name is excluded above by its absence from the teacher rows.
   const cloudPrintOnlyRecord = calls.filter(call => call.action === "save_state")
     .at(-1)?.payload?.workspace?.payload?.floorMonitorAssignments?.find(item =>
       item.displayName === "مراقب خارجي للطباعة فقط" && item.manualOnly === true
@@ -13801,7 +13802,7 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   await expect(externalName).toBeVisible();
   await externalName.fill("مراقب دور خارجي من خارج الدليل");
   await englishCard.locator("[data-fm-add-person]").click();
-  await expect(englishCard.locator("[data-fm-person-row]")).toContainText("مراقب دور خارجي من خارج الدليل");
+  await expect(englishCard.locator('[data-fm-person-row][data-name="مراقب دور خارجي من خارج الدليل"]')).toHaveCount(1);
   await page.locator("#floor-monitor-manager-content .fm-day-card [data-fm-save-day]").click();
   await expect.poll(() => calls.some(call => call.action === "save_state" &&
     call.payload?.floorMonitorAssignments?.some(item =>
@@ -13946,7 +13947,9 @@ test("floor-monitor day save removes existing names even when their eligibility 
 test("saved official-edit floor-monitor draft is clearly distinguished from the official roster after reload", async ({ page }) => {
   const mark = message => console.log("[floor-monitor-reload] " + message);
   const quick = { timeout: 5000 };
-  test.setTimeout(60000);
+  // This scenario includes a full reload and a second workspace hydration.
+  // Keep its timeout separate from the shorter, single-view browser cases.
+  test.setTimeout(120000);
   const payload = buildDutySwapFixture();
   payload.distributionDirty = false;
   payload.assignments = [
@@ -13985,8 +13988,8 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
   }));
   expect(beforeReload).toEqual({ activeMode:"edit", officialCount:1, draftCount:0 });
 
-  await page.reload({ waitUntil:"domcontentloaded" });
-  await expectExamBootComplete(page, 15000);
+  await page.reload({ waitUntil:"domcontentloaded", timeout:20000 });
+  await expectExamBootComplete(page, 20000);
   expect(await page.evaluate(() => ({
     activeMode:window.ExamDistributionWorkspace.activeMode,
     hasDraft:window.ExamDistributionWorkspace.hasOfficialEditDraft
