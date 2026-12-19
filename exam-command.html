@@ -3239,6 +3239,17 @@
           const periods = groups.map(group => {
             const date = String(group.date || '').slice(0,10).replace(/-/g,'/');
             if (!primaryByDate.has(date)) primaryByDate.set(date, new Set());
+            // Paid Grade 12 duties live in a separate allocation track, but a
+            // teacher already assigned there must never reappear as a 9–11 reserve
+            // candidate on the same date.
+            (Array.isArray(state.assignments) ? state.assignments : []).forEach(item => {
+              const isPaid = typeof isGrade12CommitteeRecord === 'function'
+                ? isGrade12CommitteeRecord(item)
+                : (String(item?.stageId || '') === 'grade12' || /ثاني عشر/.test(String(item?.grade || '')));
+              if (!isPaid || String(item?.date || '').slice(0,10).replace(/-/g,'/') !== date) return;
+              [item.inv1?.id,item.inv2?.id,item.inv1Id,item.inv2Id].filter(Boolean)
+                .forEach(id => assigned.add(String(id)));
+            });
             const assigned = assignedByDate.get(date) || new Set();
             const reserved = primaryByDate.get(date);
             if (!Number.isFinite(Number(group.startMin)) ||
