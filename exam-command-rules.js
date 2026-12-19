@@ -1422,7 +1422,11 @@ const ConstraintValidator = {
     const rows = Array.isArray(scheduleRows) ? scheduleRows : [];
     const result = [];
     if (!source.length || !roster.length || !rows.length) {
-      return { ok:false, recommendations:[], reason:'لا تتوفر لجان نشطة ومعلمون وقرارات تفريغ كافية لتحليل ضغط الأيام.' };
+      return {
+        ok:false,
+        recommendations:[],
+        reason:'لا تتوفر لجان نشطة ومعلمون وقرارات تفريغ كافية لتحليل ضغط الأيام.'
+      };
     }
 
     const normalizeDate = value => String(value || '').slice(0,10).replace(/-/g,'/');
@@ -1445,18 +1449,22 @@ const ConstraintValidator = {
       if (!date) return;
       if (!map[date]) map[date]=new Set();
       (row.subjectMatchKeys || []).forEach(subjectKey => {
-        const normalized=normalizeTeacherExamSubject(subjectKey).replace(/\s+/g,' ').trim();
+        const normalized=normalizeTeacherExamSubject(subjectKey).replace(/\\s+/g,' ').trim();
         if(normalized)map[date].add('__release__:'+row.groupId+'|'+row.stageId+'|'+normalized);
       });
     };
-    const eligible = (teacher,committee,date,map,floorChecker) =>
-      teacherCanMonitorExamStage(teacher,committee.stageId||committee.grade) &&
-      !isCoreTeacherUnavailableOnDate(teacher,date) &&
-      !isTeacherAssignedToSpecialCommitteeOnDate(teacher.id,date,committee) &&
-      !this.isExcused(teacher,date) &&
-      !this.isSubjectConflict(teacher,committee) &&
-      !this.isGradingReleaseDay(teacher,date,map) &&
-      !floorChecker(teacher,committee);
+    const eligible = (teacher,committee,date,map,floorChecker) => {
+      const requiredNationality = String(getRequiredMonitorNationality(committee) || '').trim();
+      const nationality = String(teacher?.nat || teacher?.nationality || '').trim();
+      return teacherCanMonitorExamStage(teacher,committee.stageId||committee.grade) &&
+        (!requiredNationality || (nationality === requiredNationality && teacher.nationalityNeedsReview !== true)) &&
+        !isCoreTeacherUnavailableOnDate(teacher,date) &&
+        !isTeacherAssignedToSpecialCommitteeOnDate(teacher.id,date,committee) &&
+        !this.isExcused(teacher,date) &&
+        !this.isSubjectConflict(teacher,committee) &&
+        !this.isGradingReleaseDay(teacher,date,map) &&
+        !floorChecker(teacher,committee);
+    };
 
     const floorChecker=this.createFloorMonitorConflictChecker(source);
     const fixedReleasedRows=rows.filter(row=>row.status==='released'&&row.releaseDate);
@@ -1485,32 +1493,62 @@ const ConstraintValidator = {
     };
 
     const evaluateCandidate=(row,date) => {
-      if(hasAdjacentRelease(row,date))return {date,shortage:9999,slack:-9999,available:0,required:0,releasedTeachers:0,blocked:true};
+      if(hasAdjacentRelease(row,date))return {
+        date,shortage:9999,reserveShortage:9999,slack:-9999,
+        available:0,required:0,reserveRequired:0,reserveAvailable:0,
+        reserveAdditionalAvailable:0,releasedTeachers:0,blocked:true
+      };
       const map=releaseMapClone(analysisMap);
       addReleaseTokens(map,row,date);
       const dayCommittees=committeesByDate.get(date)||[];
+      const plannedByUid=new Map(dayCommittees.map(committee=>[
+        String(committee.uid),
+        {...committee,inv1:null,inv2:null}
+      ]));
       const seats=[];
       const fixedIds=new Set();
+      const fixedUsesByTeacher=new Map();
       let invalidFixed=0;
+
       dayCommittees.forEach(committee=>{
         const required=getRequiredMonitorCount(committee);
         const lock=(state.lockedCommittees||{})[String(committee.uid)]||{};
+        if(required<2&&lock.inv2Id)invalidFixed++;
         [['inv1',lock.inv1Id],['inv2',lock.inv2Id]].forEach(([slot,rawId],index)=>{
           if(index>=required||!rawId)return;
           const id=String(rawId);
-          const teacher=roster.find(item=>String(item.id)===id);
-          if(!teacher||!eligible(teacher,committee,date,map,floorChecker))invalidFixed++;
           fixedIds.add(id);
+          const uses=fixedUsesByTeacher.get(id)||[];
+          uses.push({committee,slot,id});
+          fixedUsesByTeacher.set(id,uses);
         });
         for(let index=0;index<required;index++){
           const slot=index===0?'inv1':'inv2';
           if(lock[slot+'Id'])continue;
-          seats.push(committee);
+          seats.push({committee,slot});
         }
       });
+
+      fixedUsesByTeacher.forEach((uses,id)=>{
+        if(uses.length>1){
+          // A duplicate manual pin invalidates every occurrence; neither one
+          // wins merely because it appeared first in the saved committee array.
+          invalidFixed+=uses.length;
+          return;
+        }
+        const use=uses[0];
+        const teacher=roster.find(item=>String(item.id)===id);
+        if(!teacher||!eligible(teacher,use.committee,date,map,floorChecker)){
+          invalidFixed++;
+          return;
+        }
+        const planned=plannedByUid.get(String(use.committee.uid));
+        if(planned)planned[use.slot]={...teacher};
+      });
+
       const remainingTeachers=roster.filter(teacher=>!fixedIds.has(String(teacher.id)));
-      const matrix=remainingTeachers.map(teacher=>seats.map(committee=>
-        eligible(teacher,committee,date,map,floorChecker)
+      const matrix=remainingTeachers.map(teacher=>seats.map(seat=>
+        eligible(teacher,seat.committee,date,map,floorChecker)
       ));
       const eligibleCounts=matrix.map(values=>values.filter(Boolean).length);
       const order=remainingTeachers.map((teacher,index)=>index).sort((a,b)=>
@@ -1537,12 +1575,56 @@ const ConstraintValidator = {
         if(teacherSeat[index]>=0)return;
         if(augment(index,new Set()))matched++;
       });
+      seatOwner.forEach((teacherIndex,seatIndex)=>{
+        if(teacherIndex<0)return;
+        const seat=seats[seatIndex];
+        const planned=plannedByUid.get(String(seat.committee.uid));
+        if(planned)planned[seat.slot]={...remainingTeachers[teacherIndex]};
+      });
       const required=seats.length;
       const shortage=invalidFixed+Math.max(0,required-matched);
       const available=eligibleCounts.filter(count=>count>0).length;
       const releasedTeachers=roster.filter(teacher=>this.isGradingReleaseDay(teacher,date,map)).length;
+
+      // Re-score the same candidate day against the live mobile-reserve planner.
+      // This reuses its nationality, subject, Grade 12, absence, correction and
+      // floor-duty rules, and never writes the generated plan into official state.
+      let reserveRequired=null,reserveAvailable=null,reserveShortage=null,reserveAdditionalAvailable=null;
+      const standbyPlanner=window.ExamDistributionEngine?.StandbyAllocator;
+      if(shortage===0&&typeof standbyPlanner?.plan==='function'){
+        try{
+          const plannedDay=[...plannedByUid.values()];
+          const plannedByKey=new Map(plannedDay.map(item=>[String(item.uid),item]));
+          const plannedAll=source.map(committee=>
+            normalizeDate(committee.date)===date
+              ? (plannedByKey.get(String(committee.uid))||committee)
+              : committee
+          );
+          const reservePlan=standbyPlanner.plan(
+            plannedAll,
+            roster,
+            map,
+            Array.isArray(state.coreTeacherStats)&&state.coreTeacherStats.length
+              ? state.coreTeacherStats
+              : (Array.isArray(state.teacherStats)?state.teacherStats:[]),
+            state.standbyRequiredPerPeriod ?? 1
+          );
+          const dayPeriods=(reservePlan?.periods||[]).filter(period=>normalizeDate(period.date)===date);
+          reserveRequired=dayPeriods.reduce((sum,period)=>sum+Number(period.required||0),0);
+          reserveAvailable=dayPeriods.reduce((sum,period)=>sum+(Array.isArray(period.basic)?period.basic.length:0),0);
+          reserveShortage=dayPeriods.reduce((sum,period)=>sum+Number(period.shortage||0),0);
+          reserveAdditionalAvailable=dayPeriods.reduce((sum,period)=>sum+(Array.isArray(period.additional)?period.additional.length:0),0);
+        }catch(_){
+          // A reserve projection error must not be converted into a false zero.
+          reserveRequired=null;
+          reserveAvailable=null;
+          reserveShortage=null;
+          reserveAdditionalAvailable=null;
+        }
+      }
       return {
         date,shortage,slack:available-required,available,required,
+        reserveRequired,reserveAvailable,reserveShortage,reserveAdditionalAvailable,
         releasedTeachers,blocked:invalidFixed>0
       };
     };
@@ -1557,7 +1639,10 @@ const ConstraintValidator = {
         .filter(item=>!item.blocked);
       evaluations.sort((a,b)=>
         a.shortage-b.shortage ||
+        (a.reserveShortage===null?Number.MAX_SAFE_INTEGER:a.reserveShortage)-
+          (b.reserveShortage===null?Number.MAX_SAFE_INTEGER:b.reserveShortage) ||
         b.slack-a.slack ||
+        Number(b.reserveAdditionalAvailable||0)-Number(a.reserveAdditionalAvailable||0) ||
         a.releasedTeachers-b.releasedTeachers ||
         a.date.localeCompare(b.date)
       );
@@ -1565,8 +1650,9 @@ const ConstraintValidator = {
       if(!best){
         result.push({
           key:String(row.key),groupId:row.groupId,stageId:row.stageId,
-          recommendedReleaseDate:'',shortage:null,available:0,required:0,
-          reason:'لا يوجد يوم اختبار لاحق مستوفٍ لشرط ثلاثة أيام عمل كاملة.'
+          recommendedReleaseDate:'',shortage:null,reserveShortage:null,
+          available:0,required:0,reserveRequired:null,reserveAvailable:null,
+          reason:'لا يوجد يوم اختبار لاحق مستوفٍ لشرط ثلاثة أيام عمل كاملة، أو أن جميع الأيام المتاحة تتعارض مع تثبيت يدوي غير صالح.'
         });
         continue;
       }
@@ -1574,10 +1660,15 @@ const ConstraintValidator = {
         key:String(row.key),groupId:row.groupId,stageId:row.stageId,
         recommendedReleaseDate:best.date,shortage:best.shortage,
         available:best.available,required:best.required,
+        reserveRequired:best.reserveRequired,reserveAvailable:best.reserveAvailable,
+        reserveShortage:best.reserveShortage,
+        reserveAdditionalAvailable:best.reserveAdditionalAvailable,
         slack:best.slack,releasedTeachers:best.releasedTeachers,
         reason:best.shortage
-          ? 'أفضل يوم متاح مبدئياً، لكن بقي عجز تقديري قدره '+best.shortage+' مقعد/مقاعد؛ راجع الاحتياط قبل الاعتماد.'
-          : 'تم اختيار اليوم ذي أفضل هامش تغطية بين أيام الاختبار المتاحة؛ القرار النهائي لمدير النظام.'
+          ? 'أفضل يوم متاح مبدئياً، لكن بقي عجز تقديري قدره '+best.shortage+' مقعد/مقاعد مراقبة.'
+          : (best.reserveShortage>0
+            ? 'تغطي اللجان كلها، لكن الاحتياط الأساسي ناقص '+best.reserveShortage+' مراقب/مراقبين في فترات ذلك اليوم.'
+            : 'تم اختيار اليوم الذي يغطي اللجان والاحتياط الأساسي بأفضل هامش متاح؛ القرار النهائي لمدير النظام.')
       };
       result.push(recommendation);
       if(!analysisMap[best.date])analysisMap[best.date]=new Set();
@@ -1586,7 +1677,10 @@ const ConstraintValidator = {
     }
 
     return {
-      ok:result.length>0&&result.every(item=>item.recommendedReleaseDate&&item.shortage===0),
+      ok:result.length>0&&result.every(item=>
+        item.recommendedReleaseDate&&item.shortage===0&&
+        (item.reserveShortage===null||item.reserveShortage===0)
+      ),
       recommendations:result,
       analyzedDays:dates.length,
       analyzedRows:result.length,
