@@ -397,6 +397,8 @@ assert.ok(interactiveEditor.includes("tasks.length?tasks.join(''):'<div class=\"
   'A teacher/day cell with no committee, correction, floor or special duty must remain completely white.');
 assert.match(interactiveEditor, /getExamPeriodId\(item\)/,
   'The matrix must normalize floor-monitor period aliases when matching official exam periods.');
+assert.match(html, /date: String\(c\.date \|\| ''\),[\s\S]*?startMin: Number\.isSafeInteger\(c\.startMin\) \? c\.startMin : null,[\s\S]*?endMin: Number\.isSafeInteger\(c\.endMin\) \? c\.endMin : null/,
+  'Same-day edit approvals must persist the official committee date and safe integer time intervals.');
 assert.match(html, /manualSameDayAssignmentOverrideTeacherIds:\s*Array\.isArray\(c\.manualSameDayAssignmentOverrideTeacherIds\)/,
   'StorageManager must serialize same-day manual edit exception markers on committee rows.');
 assert.match(html, /manualSameDayAssignmentOverrideTeacherIds:\s*Array\.isArray\(s\?\.manualSameDayAssignmentOverrideTeacherIds\)/,
