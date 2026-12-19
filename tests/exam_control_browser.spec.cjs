@@ -951,6 +951,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   // The distribution manager is a modal. Close its surface, not the saved draft,
   // before opening the independent floor-monitor manager from the school page.
   await page.locator("#edm-close").click();
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
   await expect(page.locator('[data-fm-person-choice] option[value="__other__"]').first())
@@ -13116,6 +13117,7 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     state.releaseMap = {};
   });
 
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
   await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(1);
@@ -13193,6 +13195,7 @@ test("manual floor-monitor edit remains downloadable when the cloud rejects its 
     state.releaseMap = {};
   });
 
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(1);
   const subjectCard = page.locator("#floor-monitor-manager-content .fm-subject-card").first();
@@ -13263,6 +13266,7 @@ test("ambiguous legacy floor-monitor records remain saved until an administrator
     state.releaseMap = {};
   });
 
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   const legacy = page.locator("#floor-monitor-manager-content .fm-legacy-card");
   await expect(legacy).toHaveCount(1);
