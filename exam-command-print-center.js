@@ -3190,13 +3190,19 @@
     function dispatchPrintCenterTouch(event) {
       var touch = event && event.changedTouches && event.changedTouches[0];
       if (!touch) return false;
-      var hit = null;
-      try { hit = document.elementFromPoint(touch.clientX, touch.clientY); } catch (_) {}
-      var origin = hit || (event.target && event.target.nodeType === 1 ? event.target : event.target && event.target.parentElement);
-      if (!origin || !origin.closest) return false;
-      var action = origin.closest(
-        '[data-official-preview-kind],[data-official-print-kind],[data-preview-print],[data-preview-close],#btn-print-menu,#exam-viewer-print-center-button'
-      );
+      var actionSelector =
+        '[data-official-preview-kind],[data-official-print-kind],[data-preview-print],[data-preview-close],#btn-print-menu,#exam-viewer-print-center-button';
+      // Touch Events retain their original target even when the finger drifts
+      // before release. Prefer that target; use hit-testing only as a fallback
+      // for embedded browsers that retarget the event to a wrapper.
+      var origin = event.target && event.target.nodeType === 1
+        ? event.target : (event.target && event.target.parentElement);
+      var action = origin && origin.closest ? origin.closest(actionSelector) : null;
+      if (!action) {
+        var hit = null;
+        try { hit = document.elementFromPoint(touch.clientX, touch.clientY); } catch (_) {}
+        action = hit && hit.closest ? hit.closest(actionSelector) : null;
+      }
       if (!action) return false;
       var pointerAge = action.__examPrintPointerAt ? Date.now() - action.__examPrintPointerAt : Infinity;
       // Pointer Events may already have handled this same physical tap.
