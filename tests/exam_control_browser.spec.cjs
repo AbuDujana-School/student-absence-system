@@ -2326,7 +2326,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursGrade12RosterCount).toBe(2);
   expect(result.hoursRosterIncludesGrade12Teacher).toBe(true);
   expect(result.hoursRosterExcludesExternalFloorMonitor).toBe(true);
-  expect(result.hoursFloorOnlyTeacherDays).toBe(1);
+  expect(result.hoursFloorOnlyTeacherDays).toBe(0);
   expect(result.hoursFloorOnlyTeacherMinutes).toBe(0);
   expect(result.hoursShowsActualDuration).toBe(true);
   expect(result.hoursShowsGrade12Combined).toBe(true);
