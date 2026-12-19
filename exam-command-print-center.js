@@ -635,50 +635,6 @@
         });
       });
     });
-    // Only explicitly selected reserve teachers are shown. Suggested candidates
-    // (additionalTeachers) are deliberately excluded from official printouts.
-    var standbyByPeriod = state.standbyPlan && state.standbyPlan.byPeriod &&
-      typeof state.standbyPlan.byPeriod === 'object' ? state.standbyPlan.byPeriod : {};
-    var manualStandby = state.standbyManualByPeriod &&
-      typeof state.standbyManualByPeriod === 'object' ? state.standbyManualByPeriod : {};
-    var reserveMaps = mapsForRoster(false);
-    Object.keys(standbyByPeriod).concat(Object.keys(manualStandby)).filter(function(key,index,all){
-      return all.indexOf(key)===index;
-    }).forEach(function(key){
-      var parts=String(key).split('|'), date=parts.shift();
-      var periodId=parts.join('|');
-      if (!dates.includes(date) || !records.some(function(record){return dateKey(record.date)===date && getExamPeriodId(record)===periodId;})) return;
-      var plan=standbyByPeriod[key] || {};
-      var selected=Array.isArray(plan.teachers) ? plan.teachers : [];
-      var pinned=Array.isArray(manualStandby[key]) ? manualStandby[key].map(function(id){return {id:String(id)};}) : [];
-      var assignedInPeriod=new Set();
-      records.filter(function(record){return dateKey(record.date)===date && getExamPeriodId(record)===periodId;})
-        .forEach(function(record){
-          var saved=assignments.get(record.uid);
-          ['inv1','inv2'].forEach(function(slot){
-            // Exclude by the persisted teacher ID even when the roster lookup
-            // cannot resolve a legacy/temporarily missing directory entry.
-            var rawId=val(saved && (saved[slot+'Id'] || (saved[slot] && saved[slot].id)));
-            if(rawId) assignedInPeriod.add('id:'+rawId);
-            var rawName=val(saved && (saved[slot+'Name'] || (saved[slot] && saved[slot].name))).replace(/\\s+/g,' ');
-            if(rawName) assignedInPeriod.add('name:'+rawName);
-            var assignedPerson=resolveSavedPerson(saved,slot,reserveMaps);
-            var assignedKey=personKey(assignedPerson);
-            if(assignedKey) assignedInPeriod.add(assignedKey);
-          });
-        });
-      var seen=new Set();
-      selected.concat(pinned).forEach(function(entry){
-        var person=entry && (entry.name || entry.displayName)
-          ? resolvePerson({id:val(entry.id),name:val(entry.name || entry.displayName)},reserveMaps)
-          : reserveMaps.byId.get(val(entry && entry.id));
-        var keyPerson=personKey(person);
-        if (!person || !keyPerson || seen.has(keyPerson) || assignedInPeriod.has(keyPerson)) return;
-        seen.add(keyPerson);
-        var duty=ensureDuty(person,date);
-        if (duty) duty.reserve=true;
-      });
-    });
     // Only assignments tied to a period in the active committee schedule
     // count in the duty matrix. Orphaned records remain in storage for review.
     var activeFloorPeriodKeys = new Set(records.map(function (record) {
@@ -1125,72 +1081,7 @@
       periodLabel:first && typeof getExamPeriodLabel === 'function' ? val(getExamPeriodLabel(first)) : '',
       floorMonitors:floorMonitors,
       monitorCount:monitorNames.size,
-      reserveNames:(function(){
-        var byPeriod=state.standbyPlan && state.standbyPlan.byPeriod && typeof state.standbyPlan.byPeriod==='object' ? state.standbyPlan.byPeriod : {};
-        var manual=state.standbyManualByPeriod && typeof state.standbyManualByPeriod==='object' ? state.standbyManualByPeriod : {};
-        var allowedPeriods=new Set(scheduledOnDate.filter(function(record){return scope==='grade12'?record.stageId==='grade12':['grade9','grade10','grade11'].includes(record.stageId);})
-          .filter(function(record){return periodId===undefined || resolvedPeriod(record)===String(periodId || '');})
-          .map(function(record){return date+'|'+resolvedPeriod(record);}).filter(function(key){return key.slice(date.length+1);}));
-        var people=new Map();
-        allowedPeriods.forEach(function(key){
-          var plan=byPeriod[key] || {}, selected=Array.isArray(plan.teachers)?plan.teachers:[];
-          var currentPeriodId=key.slice(date.length+1);
-          var assignedInPeriod=new Set();
-          // The signature rows are the authoritative, already-resolved view of
-          // assignments in this report scope and period. Seed their identity keys
-          // directly so reserve exclusion does not depend on rebuilding a committee
-          // UID or resolving the same assignment a second time.
-          rows.forEach(function(row){
-            [row.inv1Key,row.inv2Key].forEach(function(key){
-              if(key) assignedInPeriod.add(key);
-            });
-          });
-          // Also inspect every scheduled stage in this period, including the
-          // separate Grade 12 scope when building the core signature sheet.
-          scheduledOnDate.filter(function(record){return resolvedPeriod(record)===currentPeriodId;})
-            .forEach(function(record){
-              var examId=val(record.examId || record.id), committee=val(record.committeeNum);
-              var expectedUid=examId && committee ? examId+'_c'+committee : '';
-              // Prefer the already-resolved signature row for this exact exam/committee.
-              // It is built from the same official assignment snapshot as the printed rows,
-              // so reserve exclusion does not depend on a second roster lookup succeeding.
-              var signatureRow=rows.find(function(candidate){
-                return (val(candidate.uid) && val(candidate.uid)===val(record.uid)) ||
-                  (examId && committee && val(candidate.examId || candidate.id)===examId &&
-                    val(candidate.committeeNum)===committee);
-              }) || null;
-              var saved=assignments.get(record.uid) || (expectedUid ? assignments.get(expectedUid) : null);
-              if (!saved) {
-                saved=(Array.isArray(state.assignments)?state.assignments:[]).find(function(item){
-                  return item && (val(item.uid)===val(record.uid) || (expectedUid && val(item.uid)===expectedUid));
-                }) || null;
-              }
-              ['inv1','inv2'].forEach(function(slot){
-                var rowKey=val(signatureRow && signatureRow[slot+'Key']);
-                if(rowKey) assignedInPeriod.add(rowKey);
-                var rawId=val(saved && saved[slot+'Id']);
-                if(rawId) assignedInPeriod.add('id:'+rawId);
-                var assignedPerson=resolveSavedPerson(saved,slot,maps);
-                var assignedKey=personKey(assignedPerson);
-                if(assignedKey) assignedInPeriod.add(assignedKey);
-              });
-            });
-          var pinned=Array.isArray(manual[key])?manual[key].map(function(id){return {id:String(id)};}):[];
-          selected.concat(pinned).forEach(function(entry){
-            // Compare the persisted reserve ID before roster resolution. A
-            // missing/renamed directory entry must never let an already
-            // assigned teacher reappear as available reserve.
-            var selectedId=val(entry && entry.id);
-            if(selectedId && assignedInPeriod.has('id:'+selectedId)) return;
-            var person=entry && (entry.name || entry.displayName)
-              ? resolvePerson({id:selectedId,name:val(entry.name || entry.displayName)},maps)
-              : maps.byId.get(selectedId);
-            var personId=personKey(person);
-            if(person && personId && !assignedInPeriod.has(personId)) people.set(personId,person.name);
-          });
-        });
-        return Array.from(people.values()).sort(function(a,b){return a.localeCompare(b,'ar');});
-      })()
+      reserveNames:[]
     };
   }
   function signatureGradeHtml(record) {
@@ -1278,12 +1169,6 @@
           '<table class="os-table floor-duty-table"><thead><tr><th>م</th>' +
           '<th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead><tbody>' + floorRows + '</tbody></table></section>'
         : '';
-      var reserveSection = lastPage && model.reserveNames.length
-        ? '<section class="reserve-signature-section"><div class="floor-duty-title">معلمو الاحتياط المختارون</div>' +
-          '<table class="os-table reserve-signature-table"><thead><tr><th>الاسم</th><th>التكليف / اللجنة</th><th>التوقيع</th></tr></thead><tbody>' +
-          model.reserveNames.map(function(name) { return '<tr><td>' + esc(name) + '</td><td></td><td></td></tr>'; }).join('') +
-          '</tbody></table></section>'
-        : '';
       return '<section class="os-page"><header class="official-header">' +
         '<div class="header-right" dir="rtl"><span class="sig-header-line">سلطنة عُمان</span>' +
         '<span class="sig-header-line">وزارة التعليم</span>' +
@@ -1298,7 +1183,7 @@
         '<col style="width:13%"><col style="width:9%"><col style="width:20%"><col style="width:26%"><col style="width:32%">' +
         '</colgroup><thead><tr><th>رقم اللجنة</th><th>الصف</th><th>المادة</th>' +
         '<th>أسماء المراقبين</th><th>التوقيع</th></tr></thead><tbody>' + body +
-        '</tbody></table>' + (lastPage ? dutyList + reserveSection + approvalHtml() : '') + '</section>';
+        '</tbody></table>' + (lastPage ? dutyList + approvalHtml() : '') + '</section>';
     }).join('');
   }
   // Kept as a no-op compatibility hook; the daily sheet no longer prints approval blocks.
@@ -2454,32 +2339,6 @@
           targetPeriod.names.push(val(person.name));
         }
         targetPeriod.floorNames.push(val(person.name));
-      });
-      // Only explicitly selected reserve teachers are included. Suggested candidates
-      // (additionalTeachers) are deliberately excluded from public messages.
-      var standbyByPeriod = state.standbyPlan && state.standbyPlan.byPeriod &&
-        typeof state.standbyPlan.byPeriod === 'object' ? state.standbyPlan.byPeriod : {};
-      var manualStandby = state.standbyManualByPeriod &&
-        typeof state.standbyManualByPeriod === 'object' ? state.standbyManualByPeriod : {};
-      periods.forEach(function (period) {
-        var reservePlan = standbyByPeriod[date + '|' + period.id] || {};
-        var selected = Array.isArray(reservePlan.teachers) ? reservePlan.teachers : [];
-        var pinnedIds = Array.isArray(manualStandby[date + '|' + period.id])
-          ? manualStandby[date + '|' + period.id] : [];
-        var seenReserve = new Set();
-        period.reserveNames = [];
-        selected.concat(pinnedIds.map(function (id) { return {id:String(id)}; })).forEach(function (entry) {
-          var person = entry && (entry.name || entry.displayName)
-            ? {id:val(entry.id),name:val(entry.name || entry.displayName)}
-            : maps.byId.get(val(entry && entry.id));
-          if (!person || !val(person.name)) return;
-          var key = personKey(person);
-          if (!key || seenReserve.has(key) || period.seenNames.has(key)) return;
-          seenReserve.add(key);
-          period.reserveNames.push(val(person.name));
-          period.seenNames.add(key);
-          period.names.push(val(person.name));
-        });
       });
       // Keep the complete floor-monitor list available to the UI, while each
       // name is rendered under its actual period in the daily WhatsApp message.
