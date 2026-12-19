@@ -216,12 +216,12 @@ function getTeacherGroupGradingReleaseEntries(group, releaseRows) {
     if (String(row?.groupId || '') !== groupId || row.status !== 'released') return;
     const date = String(row.releaseDate || '').trim().replace(/-/g, '/');
     const stageId = String(row.stageId || '');
-    if (!/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(date)) return;
+    if (!/^\d{4}\/\d{2}\/\d{2}$/.test(date)) return;
     const key = date + '|' + stageId;
     if (!entries.has(key)) {
       let dateLabel = date;
       try {
-        const match = /^(\\d{4})\\/(\\d{2})\\/(\\d{2})$/.exec(date);
+        const match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(date);
         if (match) {
           const day = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
           const weekday = new Intl.DateTimeFormat('ar-OM', { weekday: 'long', timeZone: 'UTC' }).format(day);
