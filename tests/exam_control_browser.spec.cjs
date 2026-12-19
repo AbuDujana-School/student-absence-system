@@ -588,14 +588,58 @@ test("new distribution starts without prior core committee pins while retaining 
     specialCommitteeBlocksOverlappingTeacher: window.ExamSpecialCommittee.hasTeacherDutyOnDate(
       "duty-swap-teacher-7", "2026/12/20",
       { date: "2026/12/20", startMin: 480, endMin: 600 }),
+    // The interactive editor may preserve a different, non-overlapping session;
+    // the fresh auto-distribution must still reserve the whole date.
+    specialCommitteeAllowsManualNonOverlappingSession: !window.ExamSpecialCommittee.hasTeacherDutyOnDate(
+      "duty-swap-teacher-7", "2026/12/20",
+      { date: "2026/12/20", startMin: 630, endMin: 720 }),
+    specialCommitteeHours: window.ExamSpecialCommittee.getPrintRecords()
+      .filter(record => record.inv1Id === "duty-swap-teacher-7" || record.inv2Id === "duty-swap-teacher-7")
+      .reduce((sum, record) => sum + (Number(record.hours) || 0), 0),
+    // Regression for a nested edit that keeps the special-assignments array
+    // reference unchanged: the UI date index remains stale, but auto allocation
+    // must rebuild from the current array before selecting any candidate.
+    specialCommitteeFreshSnapshotBlocksInPlaceChange: (() => {
+      const assignment = state.specialCommittee.assignments.find(item =>
+        item.uid === "special-manual-workspace");
+      if (!assignment) return false;
+      const originalId = assignment.inv1Id;
+      const date = "2026/12/20";
+      window.ExamSpecialCommittee.hasTeacherDutyOnDate(originalId, date);
+      assignment.inv1Id = "duty-swap-teacher-9";
+      try {
+        const staleIndexMissesNewId =
+          !window.ExamSpecialCommittee.hasTeacherDutyOnDate("duty-swap-teacher-9", date);
+        const sourceCommittee = getActiveCommittees().find(item => item.date === date);
+        const committee = {
+          ...sourceCommittee,
+          uid: "duty-special-fresh-snapshot",
+          start: "10:30", end: "12:00", startMin: 630, endMin: 720,
+          hours: 1.5, periodId: "2"
+        };
+        const teacher = [...state.teachers.omani, ...state.teachers.expat]
+          .find(item => item.id === "duty-swap-teacher-9");
+        const result = AllocationEngine.runStrategy([committee], teacher ? [teacher] : [], {}, "date_asc");
+        return staleIndexMissesNewId && result.ok === false &&
+          String(result.error || "").includes("تعذر توفير مراقب أول");
+      } finally {
+        assignment.inv1Id = originalId;
+      }
+    })(),
     allocation: (() => {
-      const committee = getActiveCommittees().find(item => item.date === "2026/12/20");
-      const roster = [...state.teachers.omani, ...state.teachers.expat];
+      const committee = {
+        ...getActiveCommittees().find(item => item.date === "2026/12/20"),
+        uid: "duty-special-other-period",
+        start: "10:30", end: "12:00", startMin: 630, endMin: 720,
+        hours: 1.5, periodId: "2"
+      };
+      const roster = [...state.teachers.omani, ...state.teachers.expat]
+        .filter(item => item.id === "duty-swap-teacher-7");
       const result = AllocationEngine.runStrategy([committee], roster, {}, "date_asc");
       return {
-        assignedTeacherId: result.committees[0]?.inv1?.id || "",
-        specialCommitteeHours: result.teacherStats.find(item => item.id === "duty-swap-teacher-7")?.specialCommitteeHours || 0,
-        metrics: result.metrics
+        ok: result.ok === true,
+        assignedTeacherId: result.committees?.[0]?.inv1?.id || "",
+        error: result.error || ""
       };
     })(),
     official: StorageManager.serialize().officialSnapshot
@@ -621,11 +665,16 @@ test("new distribution starts without prior core committee pins while retaining 
   expect(draft.floorMonitorBlocksAssignedTeacher).toBe(true);
   expect(draft.floorMonitorDoesNotBlockUnassignedTeacher).toBe(true);
   expect(draft.specialCommitteeBlocksOverlappingTeacher).toBe(true);
+  expect(draft.specialCommitteeAllowsManualNonOverlappingSession).toBe(true);
+  expect(draft.specialCommitteeFreshSnapshotBlocksInPlaceChange).toBe(true);
+  expect(draft.allocation.ok).toBe(false);
+  expect(draft.allocation.assignedTeacherId).toBe("");
+  expect(draft.allocation.error).toContain("تعذر توفير مراقب أول");
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-2");
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-3");
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-7");
   // The configured Grade 9 exam session in this fixture is 08:00–10:00 (2 hours).
-  expect(draft.allocation.specialCommitteeHours).toBe(2);
+  expect(draft.specialCommitteeHours).toBe(2);
   expect(draft.releaseDecision).toBe("none");
   expect(draft.official.assignments).toEqual(officialBefore.cloudSnapshot.assignments);
   expect(draft.official.distributionVersion).toBe(3);
@@ -14534,7 +14583,7 @@ test("newly added teacher appears immediately in the special committee saved ass
     .toHaveAttribute("value", newTeacherId);
 });
 
-test("core allocator counts special workload and allows only non-overlapping same-day duties", async ({ page }) => {
+test("core allocator reserves special-committee teachers for the full day while the editor remains interval-aware", async ({ page }) => {
   const payload = buildDutySwapFixture();
   const teacherId = "duty-swap-teacher-1";
   payload.examSchedule.push({
@@ -14616,23 +14665,29 @@ test("core allocator counts special workload and allows only non-overlapping sam
       [makeCommittee("core-special-overlap", 690, 750)],
       [teacher], {}, "date_asc"
     );
-    const separateStats = separate.teacherStats?.find(item => item.id === teacherId);
     return {
       specialTeacherId: special?.inv1?.id || null,
+      specialHours: Number(special?.hours || 0),
+      // This interval-aware predicate is the one used by manual editor moves:
+      // a morning slot does not conflict with the teacher's evening special duty.
+      editorIntervalConflict: window.ExamSpecialCommittee.hasTeacherDutyOnDate(
+        teacherId, "2026/12/20", makeCommittee("editor-nonoverlap-check", 480, 600)
+      ),
+      // A fresh automatic distribution must reserve the whole date, even when
+      // the ordinary slot is earlier and does not overlap the special session.
       separateOk: separate.ok,
       separateError: separate.error || null,
       separateTeacherId: separate.committees?.[0]?.inv1?.id || null,
-      separateHours: Number(separateStats?.hours || 0),
-      separateSpecialHours: Number(separateStats?.specialCommitteeHours || 0),
       overlapTeacherId: overlap.committees?.[0]?.inv1?.id || null
     };
   }, teacherId);
 
   expect(result.specialTeacherId).toBe(teacherId);
-  expect(result.separateOk, result.separateError || "A separate time slot should remain eligible").toBe(true);
-  expect(result.separateTeacherId).toBe(teacherId);
-  expect(result.separateHours).toBe(3);
-  expect(result.separateSpecialHours).toBe(1);
+  expect(result.specialHours).toBe(1);
+  expect(result.editorIntervalConflict).toBe(false);
+  expect(result.separateOk).toBe(false);
+  expect(result.separateError).toContain("تعذر توفير مراقب أول");
+  expect(result.separateTeacherId).toBeNull();
   expect(result.overlapTeacherId).toBeNull();
 });
 
