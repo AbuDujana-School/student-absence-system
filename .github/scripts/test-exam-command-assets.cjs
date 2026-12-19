@@ -397,6 +397,12 @@ assert.ok(interactiveEditor.includes("tasks.length?tasks.join(''):'<div class=\"
   'A teacher/day cell with no committee, correction, floor or special duty must remain completely white.');
 assert.match(interactiveEditor, /getExamPeriodId\(item\)/,
   'The matrix must normalize floor-monitor period aliases when matching official exam periods.');
+assert.match(html, /manualSameDayAssignmentOverrideTeacherIds:\s*Array\.isArray\(c\.manualSameDayAssignmentOverrideTeacherIds\)/,
+  'StorageManager must serialize same-day manual edit exception markers on committee rows.');
+assert.match(html, /manualSameDayAssignmentOverrideTeacherIds:\s*Array\.isArray\(s\?\.manualSameDayAssignmentOverrideTeacherIds\)/,
+  'StorageManager must restore same-day manual edit exception markers from local or cloud workspace snapshots.');
+assert.match(html, /item\.manualSameDayAssignmentOverrideTeacherIds == null[\s\S]*?new Set\(item\.manualSameDayAssignmentOverrideTeacherIds\)/,
+  'The local recovery parser must validate same-day exception marker arrays before hydration.');
 assert.ok(interactiveEditor.includes('function candidateIssue') &&
   interactiveEditor.includes('dashboardManualOverride') &&
   interactiveEditor.includes('data-editor-store') &&
