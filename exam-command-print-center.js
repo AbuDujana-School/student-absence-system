@@ -1055,15 +1055,15 @@
           group.names.push({ id:String(person.id), name:person.name });
         }
       });
-    // The daily signature sheet lists each actually appointed floor monitor
-    // once for this date/period, even when the same person covers multiple
-    // subject groups. Subject-level records remain intact in the manager.
-    var seenFloorMonitorIds = new Set();
+    // List each person once per period (deduplicating subject groups), while
+    // retaining a second legitimate assignment on a different period.
+    var seenFloorMonitorSlots = new Set();
     floorGroups.forEach(function (group) {
       group.names.forEach(function (person) {
         var identity = String(person.id || person.name || '').trim();
-        if (!identity || seenFloorMonitorIds.has(identity)) return;
-        seenFloorMonitorIds.add(identity);
+        var slotKey = identity + '|' + String(group.periodId || '');
+        if (!identity || seenFloorMonitorSlots.has(slotKey)) return;
+        seenFloorMonitorSlots.add(slotKey);
         floorMonitors.push({ name:person.name, periodId:group.periodId, periodLabel:group.label });
       });
     });
@@ -1163,7 +1163,7 @@
         floorNumber += 1;
         return '<tr><td class="floor-index">' + floorNumber + '</td><td class="floor-name">' +
           esc(item.name) + '</td><td class="floor-period">' +
-          esc(item.periodLabel || periodLabel(periodNumber({ periodId:item.periodId })) || item.periodId || '—') +
+          esc(item.periodLabel || item.periodId || '—') +
           '</td><td class="floor-signature"></td></tr>';
       }).join('');
       var dutyList = model.floorMonitors.length && lastPage && floorRows
