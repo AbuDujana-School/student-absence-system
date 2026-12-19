@@ -453,17 +453,25 @@ assert.ok(distributionManager.includes('StorageManager.save()') &&
   distributionManager.includes('flushExamCloudSave()') &&
   distributionManager.includes('runDistribution(true)'),
   'Manual and automatic allocation changes must use the existing cloud-save and authorized distribution paths');
-assert.match(rules, /analyzeGradingReleaseDates\\(committees, teacherRoster, scheduleRows, baseReleaseMap/);
-assert.match(distributionManager, /async function analyzeGradingReleaseDates\\(\\)[\\s\\S]*?ConstraintValidator\\.analyzeGradingReleaseDates/);
-assert.match(distributionManager, /row\\.recommendationAnalyzed&&row\\.recommendedReleaseDate/);
+assert.match(rules, /analyzeGradingReleaseDates\(committees, teacherRoster, scheduleRows, baseReleaseMap/);
+assert.match(distributionManager, /async function analyzeGradingReleaseDates\(\)[\s\S]*?ConstraintValidator\.analyzeGradingReleaseDates/);
+assert.match(distributionManager, /row\.recommendationAnalyzed&&row\.recommendedReleaseDate/);
 assert.ok(html.includes('id="edm-release-analyze"') && html.includes('id="edm-release-analysis-status"'),
   'The correction-release panel must expose an explicit admin analysis action and status.');
 assert.match(distributionManager, /لم يتغير أي تاريخ أو توزيع محفوظ/);
-assert.match(rules, /const requiredNationality = String\\(getRequiredMonitorNationality\\(committee\\) \\|\\| ''\\)/);
-assert.match(rules, /reservePlanner\\.plan|StandbyAllocator/);
-assert.match(html, /paid\\s*\\?\\s*isGrade12CommitteeRecord/);
-assert.match(html, /assigned\\.add\\(String\\(id\\)\\)/);
-assert.match(distributionManager, /row\\.reserveShortage[\\s\\S]*?row\\.reserveAdditionalAvailable/);
+assert.match(rules, /const requiredNationality = String\(getRequiredMonitorNationality\(committee\) \|\| ''\)/);
+assert.match(rules, /const standbyPlanner=window\.ExamDistributionEngine\?\.StandbyAllocator/);
+assert.match(html, /isPaid\s*=\s*typeof isGrade12CommitteeRecord[\s\S]*?isGrade12CommitteeRecord\(item\)/);
+assert.match(html, /assigned\.add\(String\(id\)\)/);
+assert.match(distributionManager, /row\.reserveShortage[\s\S]*?row\.reserveAdditionalAvailable/);
+assert.match(rules, /getRequiredMonitorNationality\(committee\)/,
+  'Critical-day recommendations must respect the same one-seat nationality policy as committee allocation.');
+assert.match(rules, /const standbyPlanner=window\.ExamDistributionEngine\?\.StandbyAllocator/,
+  'Critical-day analysis must expose the mobile-reserve impact, not only committee seat coverage.');
+assert.match(distributionManager, /row\.reserveShortage[\s\S]*?row\.reserveAdditionalAvailable/,
+  'The admin must see primary and additional reserve coverage beside each critical-day recommendation.');
+assert.match(html, /isPaid\s*=\s*typeof isGrade12CommitteeRecord[\s\S]*?assigned\.add\(String\(id\)\)/,
+  'The live reserve plan must exclude teachers assigned to paid Grade 12 committees on the same date.');
 
 assert.match(rules, /getRequiredMonitorNationality\\(committee\\)/,
   'Critical-day recommendations must respect the same one-seat nationality policy as committee allocation.');
