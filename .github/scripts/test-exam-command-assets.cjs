@@ -459,31 +459,22 @@ assert.match(distributionManager, /row\.recommendationAnalyzed&&row\.recommended
 assert.ok(html.includes('id="edm-release-analyze"') && html.includes('id="edm-release-analysis-status"'),
   'The correction-release panel must expose an explicit admin analysis action and status.');
 assert.match(distributionManager, /لم يتغير أي تاريخ أو توزيع محفوظ/);
-assert.match(rules, /const requiredNationality = String\(getRequiredMonitorNationality\(committee\) \|\| ''\)/);
-assert.match(rules, /const standbyPlanner=window\.ExamDistributionEngine\?\.StandbyAllocator/);
+assert.ok(rules.includes(".replace(/\\s+/g,' ').trim()"),
+  'Release tokens must normalize Arabic subject whitespace instead of matching literal backslashes.');
+assert.match(rules, /const requiredNationality = String\(getRequiredMonitorNationality\(committee\) \|\| ''\)/,
+  'Critical-day analysis must enforce the existing one-seat nationality policy.');
+assert.match(rules, /const standbyPlanner=window\.ExamDistributionEngine\?\.StandbyAllocator/,
+  'Critical-day analysis must evaluate the mobile reserve planner.');
+assert.match(rules, /scenarioTeacherStats=\[\.\.\.scenarioStatsById\.values\(\)\]/,
+  'Reserve ranking must be recalculated from the candidate assignment scenario.');
+assert.match(rules, /state\.floorMonitorAssignments[\s\S]*?addScenarioDuty\(record\?\.teacherId,duty,false\)/,
+  'Floor-monitor duties must contribute to actual supervision load.');
 assert.match(html, /isPaid\s*=\s*typeof isGrade12CommitteeRecord[\s\S]*?isGrade12CommitteeRecord\(item\)/);
 assert.match(html, /assigned\.add\(String\(id\)\)/);
-assert.match(distributionManager, /row\.reserveShortage[\s\S]*?row\.reserveAdditionalAvailable/);
-assert.match(rules, /getRequiredMonitorNationality\(committee\)/,
-  'Critical-day recommendations must respect the same one-seat nationality policy as committee allocation.');
-assert.match(rules, /const standbyPlanner=window\.ExamDistributionEngine\?\.StandbyAllocator/,
-  'Critical-day analysis must expose the mobile-reserve impact, not only committee seat coverage.');
 assert.match(distributionManager, /row\.reserveShortage[\s\S]*?row\.reserveAdditionalAvailable/,
   'The admin must see primary and additional reserve coverage beside each critical-day recommendation.');
 assert.match(rules, /reserveShortage=dayPeriods\.reduce/);
 assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأساسي ناقص/);
-
-assert.match(html, /isPaid\s*=\s*typeof isGrade12CommitteeRecord[\s\S]*?assigned\.add\(String\(id\)\)/,
-  'The live reserve plan must exclude teachers assigned to paid Grade 12 committees on the same date.');
-
-assert.match(rules, /getRequiredMonitorNationality\\(committee\\)/,
-  'Critical-day recommendations must respect the same one-seat nationality policy as committee allocation.');
-assert.match(rules, /StandbyAllocator[\\s\\S]*|reserveShortage/,
-  'Critical-day analysis must expose the mobile-reserve impact, not only committee seat coverage.');
-assert.match(distributionManager, /row\\.reserveShortage[\\s\\S]*?row\\.reserveAdditionalAvailable/,
-  'The admin must see primary and additional reserve coverage beside each critical-day recommendation.');
-assert.match(html, /isGrade12CommitteeRecord\\(item\\)[\\s\\S]*?assigned\\.add\\(String\\(id\\)\\)/,
-  'The live reserve plan must exclude teachers assigned to paid Grade 12 committees on the same date.');
 
 assert.ok(/ConstraintValidator\.validateSchedule\(\s*list/.test(distributionManager) &&
   distributionManager.includes('violations.length === 0'),
