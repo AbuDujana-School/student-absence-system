@@ -2595,7 +2595,12 @@
         String(item.teacherId || '') === teacher.id &&
         activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
       ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
-      const repeatAllowed = !previousFloorDays.size ||
+      const hasExplicitDayException = !!source && Array.isArray(source.excludedDates) &&
+        source.excludedDates.some(value => dayKey(value) === keyDate);
+      // A date-specific exception reserves the teacher for school duty on this date.
+      // Do not hide that teacher behind cross-day floor-duty fairness; true same-day
+      // committee, Grade 12, special-committee and duplicate-duty conflicts still block below.
+      const repeatAllowed = hasExplicitDayException || !previousFloorDays.size ||
         (hasKnownHours(teacher.hours) && Number(teacher.hours) <= highestHours - 5);
       // Keep teachers already selected for this exact group visible so the
       // administrator can remove them even when a later duty made them ineligible.
