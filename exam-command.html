@@ -3510,8 +3510,6 @@
         .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
         .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
         .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
-      const releaseMap = approvedReleaseMap && typeof approvedReleaseMap === 'object'
-        ? approvedReleaseMap : (state.releaseMap || state.coreReleaseMap || {});
       const assignedTeacherDays = new Set();
 
       // Validate the independent duty ledger as well as committee seats. A floor
