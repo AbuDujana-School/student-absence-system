@@ -3152,12 +3152,10 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   });
   expect(printOnlyName.teacherCount).toBe(teacherCountBeforePrintOnlyName);
   expect(printOnlyName.signature).toBe(true);
-  expect(printOnlyName.matrix).toContain('<td class="om-teacher">مراقب خارجي للطباعة فقط</td>');
-  const printOnlyRow = printOnlyName.matrix.split('<tr class="om-reference-row">')
-    .find(row => row.includes('<td class="om-teacher">مراقب خارجي للطباعة فقط</td>'));
-  expect(printOnlyRow).toBeTruthy();
-  expect(printOnlyRow.slice(0, printOnlyRow.indexOf("</tr>")))
-    .toContain('aria-label="مراقب الدور"');
+  // Manually typed names are printed verbatim on the daily floor-duty sheet,
+  // but never become teacher-directory rows or dots in the main matrix.
+  expect(printOnlyName.matrix).not.toContain('<td class="om-teacher">مراقب خارجي للطباعة فقط</td>');
+  expect(printOnlyName.matrix).not.toContain('aria-label="مراقب الدور">●</span>');
   const cloudPrintOnlyRecord = calls.filter(call => call.action === "save_state")
     .at(-1)?.payload?.workspace?.payload?.floorMonitorAssignments?.find(item =>
       item.displayName === "مراقب خارجي للطباعة فقط" && item.manualOnly === true
@@ -3235,7 +3233,12 @@ test("floor-monitor dot stays in the existing narrow daily column and WhatsApp n
     };
   });
   expect(result.whatsapp).toContain("معلم تبديل 2");
+  expect(result.whatsapp).toContain("معلم تبديل 4");
   expect(result.whatsapp).toContain("سالم بن راشد");
+  expect(result.whatsapp).not.toContain("آخر —");
+  expect(result.signature).toContain("سالم بن راشد");
+  expect(result.signature).toContain("معلم تبديل 4");
+  expect(result.signature).not.toContain("آخر —");
   expect(result.whatsapp).not.toContain("آخر — اسم من خارج دليل المعلمين");
   expect(result.whatsapp).not.toContain("اسم من خارج دليل المعلمين");
   expect(result.whatsapp).not.toContain("مراقب الدور");
