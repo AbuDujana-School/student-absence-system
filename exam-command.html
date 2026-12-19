@@ -3511,9 +3511,9 @@
       const floorRows = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
       const normalizeDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
       const normalizeSubject = value => String(value || '').normalize('NFKC')
-        .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
         .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
-        .replace(/\\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
+        .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
       const releaseMap = state.releaseMap || state.coreReleaseMap || {};
       const assignedTeacherDays = new Set();
 
