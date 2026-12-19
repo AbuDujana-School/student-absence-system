@@ -990,6 +990,9 @@ test("correction-release changes from the official view are saved to the edit dr
       mode: window.ExamDistributionWorkspace.activeMode,
       officialDecision: envelope.officialSnapshot.gradingReleaseDecisions?.[key] || null,
       draftDecision: envelope.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key] || null,
+      officialDistributionDirty: envelope.officialSnapshot.distributionDirty,
+      draftDistributionDirty: envelope.officialEditWorkspace?.payload?.distributionDirty,
+      liveDistributionDirty: state.distributionDirty,
       officialVersion: envelope.officialSnapshot.distributionVersion,
       officialTeacherExceptions: envelope.officialSnapshot.teachers.omani
         .find(teacher => teacher.id === "correction-release-math-teacher")?.excludedDates || [],
@@ -1006,6 +1009,11 @@ test("correction-release changes from the official view are saved to the edit dr
   expect(draftState.draftDecision).toEqual({ status: "release", date: "2026/12/24" });
   expect(draftState.liveDecision).toEqual({ status: "release", date: "2026/12/24" });
   expect(draftState.officialRead).toBeNull();
+  // A correction-release decision is a draft policy input; it must not mark
+  // the committee allocation dirty or block its normal conflict-checked approval.
+  expect(draftState.officialDistributionDirty).toBe(false);
+  expect(draftState.draftDistributionDirty).toBe(false);
+  expect(draftState.liveDistributionDirty).toBe(false);
   expect(draftState.officialVersion).toBe(12);
   expect(draftState.officialTeacherExceptions).toContain("2026/12/28");
   expect(draftState.draftTeacherExceptions).toContain("2026/12/28");
@@ -1072,6 +1080,7 @@ test("correction-release decision that conflicts with a saved floor-monitor duty
       officialDecision: envelope.officialSnapshot.gradingReleaseDecisions?.[key] || null,
       draftDecision: envelope.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key] || null,
       floorMonitorAssignments: state.floorMonitorAssignments.map(item => ({ ...item })),
+      distributionDirty: state.distributionDirty,
       distributionVersion: envelope.officialSnapshot.distributionVersion
     };
   }, key);
@@ -1084,6 +1093,7 @@ test("correction-release decision that conflicts with a saved floor-monitor duty
     subjectKey: "العلوم",
     teacherId: "correction-release-math-teacher"
   });
+  expect(blocked.distributionDirty).toBe(false);
   expect(blocked.distributionVersion).toBe(12);
 });
 
