@@ -53,14 +53,14 @@ const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-override
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261219-special-full-day-reservation-1';
 const fairnessScriptHref = './exam-command-fairness.js?v=20261212-fairness-1';
-const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-3';
+const uiHelpersScriptHref = './exam-command-ui-helpers.js?v=20261219-subject-release-dates-1';
 const dashboardScriptHref = './exam-command-dashboard.js?v=20261218-render-reuse-1';
 const resultsViewScriptHref = './exam-command-results-view.js?v=20261216-committee-overrides-1';
-const managementViewScriptHref = './exam-command-management-view.js?v=20261218-workspace-guards-5';
+const managementViewScriptHref = './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-floor-release-draft-2';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-floor-release-manual-2';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-active-special-duty-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-official-whatsapp-snapshot-1';
@@ -949,7 +949,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v312['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v314['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v178['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1314,7 +1314,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v312['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v314['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1945,4 +1945,45 @@ assert.ok(!allocation.includes('floorMonitorConflict(') &&
   !html.includes('floorMonitorConflictForBalance') &&
   !html.includes('ConstraintValidator.isFloorMonitorConflict(teacher, committee'),
   'Committee allocation and manual committee replacement must not consume the independent floor-monitor records');
+const floorConflictStart = distributionManager.indexOf('function floorMonitorConflict(');
+const floorConflictEnd = distributionManager.indexOf('function renderFloorMonitorAssignments(', floorConflictStart);
+const floorConflictSource = distributionManager.slice(floorConflictStart, floorConflictEnd);
+const independentFloorSaveStart = distributionManager.indexOf('async function saveIndependentFloorMonitorSelection(');
+const independentFloorSaveEnd = distributionManager.indexOf('function typedFloorMonitorId(', independentFloorSaveStart);
+const independentFloorSaveSource = distributionManager.slice(independentFloorSaveStart, independentFloorSaveEnd);
+const independentFloorCandidatesStart = distributionManager.indexOf('function getIndependentFloorMonitorCandidates(');
+const independentFloorCandidatesEnd = distributionManager.indexOf('window.ExamFloorMonitorManagerAPI', independentFloorCandidatesStart);
+const independentFloorCandidatesSource = distributionManager.slice(independentFloorCandidatesStart, independentFloorCandidatesEnd);
+const finalFloorApprovalStart = html.indexOf('function getFloorMonitorApprovalViolations(');
+const finalFloorApprovalEnd = html.indexOf('function getInteractiveAssignmentApprovalViolations(', finalFloorApprovalStart);
+const finalFloorApprovalSource = html.slice(finalFloorApprovalStart, finalFloorApprovalEnd);
+const floorApprovalStart = html.indexOf('function getFloorMonitorAssignmentIssues(');
+const floorApprovalEnd = html.indexOf('async function runDistribution(', floorApprovalStart);
+const floorApprovalSource = html.slice(floorApprovalStart, floorApprovalEnd);
+const directoryReleaseProjectionStart = managementView.indexOf('const releaseEntries=getTeacherGroupGradingReleaseEntries(');
+const directoryReleaseProjectionEnd = managementView.indexOf('heading=`', directoryReleaseProjectionStart);
+const directoryReleaseProjection = managementView.slice(directoryReleaseProjectionStart, directoryReleaseProjectionEnd);
+assert.ok(uiHelpers.includes('function getTeacherGroupGradingReleaseEntries(') &&
+  !uiHelpers.includes('group.teachers.filter(t => (t.excludedDates || []).includes(date))') &&
+  managementView.includes('ConstraintValidator.buildReleaseMap') &&
+  managementView.includes("row.status === 'released'") &&
+  directoryReleaseProjectionStart >= 0 && directoryReleaseProjectionEnd > directoryReleaseProjectionStart &&
+  managementView.includes('أيام التفريغ للتصحيح') &&
+  !directoryReleaseProjection.includes('excludedDates'),
+  'Teacher department cards and group headings must show approved bulk subject release dates only; individual exclusions stay out of the group projection');
+assert.ok(floorConflictStart >= 0 && floorConflictEnd > floorConflictStart &&
+  !floorConflictSource.includes('ConstraintValidator.isExcused') && !floorConflictSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  independentFloorSaveStart >= 0 && independentFloorSaveEnd > independentFloorSaveStart &&
+  !independentFloorSaveSource.includes('ConstraintValidator.isExcused') && !independentFloorSaveSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  independentFloorCandidatesStart >= 0 && independentFloorCandidatesEnd > independentFloorCandidatesStart &&
+  !independentFloorCandidatesSource.includes('ConstraintValidator.isExcused') && !independentFloorCandidatesSource.includes('ConstraintValidator.isGradingReleaseDay'),
+  'Manual floor-monitor candidate, save and conflict paths must allow correction-release teachers while still rejecting other same-day conflicts');
+assert.ok(floorApprovalStart >= 0 && floorApprovalEnd > floorApprovalStart &&
+  !floorApprovalSource.includes('ConstraintValidator.isExcused') && !floorApprovalSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  finalFloorApprovalStart >= 0 && finalFloorApprovalEnd > finalFloorApprovalStart &&
+  !finalFloorApprovalSource.includes('ConstraintValidator.isExcused') && !finalFloorApprovalSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  finalFloorApprovalSource.includes('hasFloorDuty(person, committee)') &&
+  rules.includes('this.isExcused(inv, c.date)') && allocation.includes('!ConstraintValidator.isExcused(teacher, committee.date)') &&
+  allocation.includes('!ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)'),
+  'Floor duty is an optional manual exception on correction days; committee allocation still rejects unavailable teachers and same-day committee/floor double-booking remains blocked');
 console.log('Exam Control external asset and offline stylesheet tests passed.');

@@ -385,10 +385,8 @@
     if (isCoreTeacherUnavailableOnDate(teacher, dateValue)) {
       return 'المعلم مكلف فعلياً بمراقبة الصف الثاني عشر في اليوم نفسه.';
     }
-    if (ConstraintValidator.isExcused(teacher, dateValue)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
-    if (ConstraintValidator.isGradingReleaseDay(teacher, dateValue, activeProposal()?.releaseMap || state.coreReleaseMap || state.releaseMap || {})) {
-      return 'المعلم مفرغ لتصحيح مادته في هذا اليوم.';
-    }
+    // Floor monitoring is an administrator-selected support duty, not a committee assignment.
+    // Teachers released for correction may still be selected for this duty manually.
     const activeDayRecords = getActiveCommittees().filter(record =>
       dayKey(record.date) === dateValue &&
       getExamPeriodId(record) === String(periodId || '') &&
@@ -2350,7 +2348,6 @@
         dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
         floorSubjectKey(item.subjectKey || '') === keySubject
       ));
-    const releaseMap = activeProposal()?.releaseMap || state.releaseMap || state.coreReleaseMap || {};
     const currentStats = floorContext.teachers;
     const hasKnownHours = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
     const highestHours = currentStats.reduce((max, item) => hasKnownHours(item.hours) ? Math.max(max, Number(item.hours)) : max, 0);
@@ -2368,12 +2365,7 @@
       if (previousFloorDays.size && teacherHours > highestHours - 5) {
         showToast('لا يمكن تكرار اختيار ' + teacher.name + ' في يوم آخر؛ نصابه لم يعد منخفضاً بما يكفي مقارنة بأعلى نصاب.', 'warning'); return false;
       }
-      if (ConstraintValidator.isExcused(teacher, keyDate)) {
-        showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه عذر أو استثناء في هذا اليوم.', 'warning'); return false;
-      }
-      if (ConstraintValidator.isGradingReleaseDay(teacher, keyDate, releaseMap)) {
-        showToast('لا يمكن اختيار ' + teacher.name + '؛ هو مفرغ للتصحيح في هذا اليوم.', 'warning'); return false;
-      }
+      // Bulk correction release blocks committee seats, not a manager-selected floor-monitor duty.
       if (isCoreTeacherUnavailableOnDate(teacher, keyDate)) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تكليف للصف الثاني عشر في هذا اليوم.', 'warning'); return false;
       }
@@ -2614,7 +2606,6 @@
       activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || '')) &&
       !(String(item.periodId || '') === keyPeriod && floorSubjectKey(item.subjectKey || '') === keySubject))
       .map(item => String(item.teacherId || '')));
-    const releaseMap = activeProposal()?.releaseMap || state.releaseMap || state.coreReleaseMap || {};
     const hasKnownHours = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
     const highestHours = context.teachers.reduce((max, item) => hasKnownHours(item.hours) ? Math.max(max, Number(item.hours)) : max, 0);
     const available = context.teachers.filter(teacher => {
@@ -2628,8 +2619,6 @@
         (hasKnownHours(teacher.hours) && Number(teacher.hours) <= highestHours - 5);
       return source && repeatAllowed && !coreIds.has(teacher.id) &&
         !specialDutyIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
-        !ConstraintValidator.isExcused(source, keyDate) &&
-        !ConstraintValidator.isGradingReleaseDay(source, keyDate, releaseMap) &&
         !ConstraintValidator.isSubjectConflict(source, exams[0]) &&
         !isCoreTeacherUnavailableOnDate(source, keyDate);
     }).sort((a,b) => (hasKnownHours(a.hours) ? Number(a.hours) : Infinity) -

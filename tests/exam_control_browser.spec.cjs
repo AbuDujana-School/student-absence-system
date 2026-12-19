@@ -1152,6 +1152,128 @@ test("correction-release decision that conflicts with a saved floor-monitor duty
   expect(blocked.distributionVersion).toBe(12);
 });
 
+test("teacher department cards show bulk correction-release dates and hide individual exceptions", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  await openExam(page, { role: "admin", payload, workspaceMode: false, url: APP_URL + "?mode=admin" });
+  await expectExamBootComplete(page);
+  const prepared = await page.evaluate(() => {
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const plan = ConstraintValidator.buildReleaseMap(state.examSchedule, roster, { skipRecommendationOptimization: true });
+    const row = plan.scheduleRows.find(item => item.groupId === "math" && item.stageId === "grade9");
+    if (!row) throw new Error("Math bulk correction-release row was not built.");
+    state.gradingReleaseDecisions[row.key] = { status: "release", date: "2026/12/21" };
+    return { key: row.key, individualDate: "2026/12/28" };
+  });
+  await page.locator('[data-tab="teachers"]').click();
+  const card = page.locator("#teacher-group-overview > section:not(#teacher-monitoring-assignment-overview)")
+    .filter({ hasText: "معلمو الرياضيات" });
+  await expect(card).toContainText("أيام التفريغ للتصحيح");
+  await expect(card).toContainText("2026/12/21");
+  await expect(card).not.toContainText(prepared.individualDate);
+  const tableHeading = page.locator("#tbody-manage-teachers tr.teacher-directory-group-heading")
+    .filter({ hasText: "معلمو الرياضيات" });
+  await expect(tableHeading).toContainText("2026/12/21");
+  await expect(tableHeading).not.toContainText(prepared.individualDate);
+  await expect(page.locator("#tbody-manage-teachers [data-open-excuse]")).toContainText("استثناء فردي (1)");
+});
+test("subject correction release blocks committee seats but permits manager-selected floor duty", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(true);
+  const mathTeacher = payload.teachers.omani.find(teacher => teacher.id === "correction-release-math-teacher");
+  mathTeacher.excludedDates = ["2026/12/24"];
+  await openExam(page, {
+    role: "admin",
+    payload,
+    workspaceMode: false,
+    url: APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+
+  const result = await page.evaluate(() => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "correction-release-math-teacher");
+    const date = "2026/12/24";
+    const candidates = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "العلوم");
+    const candidateIds = [...(candidates.subject || []), ...(candidates.other || [])]
+      .map(item => String(item.id));
+    const releasePlanBefore = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
+    const mathRow = releasePlanBefore.scheduleRows.find(row =>
+      row.examId === "correction-release-math-exam" && row.groupId === "math"
+    );
+    if (!mathRow) throw new Error("Math correction-release row was not built.");
+
+    state.floorMonitorAssignments = [{
+      date,
+      periodId: "1",
+      subjectKey: "العلوم",
+      teacherId: teacher.id
+    }];
+    const floorIssuesWithoutRelease = getFloorMonitorAssignmentIssues(
+      getActiveCommittees(), releasePlanBefore.releaseMap
+    );
+    const finalFloorIssuesWithoutRelease = getFloorMonitorApprovalViolations(
+      getActiveCommittees(), getActiveCommittees(), releasePlanBefore.releaseMap
+    );
+    const sameDayCommittee = getActiveCommittees().find(item => item.date === date);
+    if (!sameDayCommittee) throw new Error("Same-day committee fixture was not built.");
+    const duplicateCommittee = {
+      ...sameDayCommittee,
+      uid: "floor-monitor-double-booking-regression",
+      inv1: { id: teacher.id, name: teacher.name, nat: teacher.nat },
+      inv2: null
+    };
+    const duplicateDutyIssues = getFloorMonitorApprovalViolations(
+      [...getActiveCommittees(), duplicateCommittee],
+      getActiveCommittees(),
+      releasePlanBefore.releaseMap
+    );
+
+    state.gradingReleaseDecisions[mathRow.key] = { status: "release", date };
+    const releasePlanAfter = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
+    const candidatesAfterRelease = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "العلوم");
+    const candidateIdsAfterRelease = [...(candidatesAfterRelease.subject || []), ...(candidatesAfterRelease.other || [])]
+      .map(item => String(item.id));
+    const floorIssuesWithRelease = getFloorMonitorAssignmentIssues(
+      getActiveCommittees(), releasePlanAfter.releaseMap
+    );
+    const finalFloorIssuesWithRelease = getFloorMonitorApprovalViolations(
+      getActiveCommittees(), getActiveCommittees(), releasePlanAfter.releaseMap
+    );
+    const allocationOnReleaseDay = AllocationEngine.runStrategy(
+      [sameDayCommittee], [...state.teachers.omani, ...state.teachers.expat],
+      releasePlanAfter.releaseMap, "date_asc"
+    );
+    const allocatedIds = allocationOnReleaseDay.ok
+      ? allocationOnReleaseDay.committees.flatMap(item => [item.inv1?.id, item.inv2?.id]).filter(Boolean).map(String)
+      : [];
+    return {
+      individualExceptionIsStillRecorded: ConstraintValidator.isExcused(teacher, date),
+      personalExceptionDoesNotBlockFloorCandidates: candidateIds.includes(String(teacher.id)),
+      personalExceptionDoesNotBlockFloorApproval: floorIssuesWithoutRelease.length === 0 &&
+        finalFloorIssuesWithoutRelease.length === 0,
+      sameDayCommitteeAndFloorDutyAreRejected: duplicateDutyIssues.some(issue =>
+        issue.includes("مراقبة الدور") && issue.includes("لجنة مراقبة") && issue.includes(date)
+      ),
+      correctionReleaseBlocksCommitteeEligibility: ConstraintValidator.isGradingReleaseDay(
+        teacher, date, releasePlanAfter.releaseMap
+      ),
+      releasedTeacherNotAssignedToCommittee: allocationOnReleaseDay.ok && !allocatedIds.includes(String(teacher.id)),
+      correctionReleaseDoesNotBlockFloorCandidates: candidateIdsAfterRelease.includes(String(teacher.id)),
+      correctionReleaseDoesNotBlockFloorApproval: floorIssuesWithRelease.length === 0 &&
+        finalFloorIssuesWithRelease.length === 0
+    };
+  });
+
+  expect(result).toEqual({
+    individualExceptionIsStillRecorded: true,
+    personalExceptionDoesNotBlockFloorCandidates: true,
+    personalExceptionDoesNotBlockFloorApproval: true,
+    sameDayCommitteeAndFloorDutyAreRejected: true,
+    correctionReleaseBlocksCommitteeEligibility: true,
+    releasedTeacherNotAssignedToCommittee: true,
+    correctionReleaseDoesNotBlockFloorCandidates: true,
+    correctionReleaseDoesNotBlockFloorApproval: true
+  });
+});
 test("floor-monitor approval rejects an active special-committee conflict without publishing the draft", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.floorMonitorAssignments = [{

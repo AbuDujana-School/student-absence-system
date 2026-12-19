@@ -213,7 +213,7 @@
         <div>
           <h3 class="font-black text-slate-900 text-base">استثناء المعلم من المراقبة في أيام محددة</h3>
           <p id="modal-excuse-teacher-name" class="text-xs font-bold text-teal-700"></p>
-          <p class="text-[11px] text-slate-600">في التعديل الفردي، تستبدل الاختيارات قائمة أيام المعلم ويمكن إزالة الأيام السابقة. في الاستثناء الجماعي، تُضاف الأيام المختارة إلى استثناءات المعلمين المحددين مع الحفاظ على استثناءاتهم السابقة. بقية المعلمين يظلون مؤهلين، ولا يُسجل إلا تاريخ اختبار فعلي من الجدول.</p>
+          <p class="text-[11px] text-slate-600">في التعديل الفردي، تستبدل الاختيارات قائمة أيام المعلم ويمكن إزالة الأيام السابقة. في الاستثناء الجماعي، تُضاف الأيام المختارة إلى استثناءات المعلمين المحددين مع الحفاظ على استثناءاتهم السابقة. هذا الاستثناء يمنع مراقبة اللجان فقط ولا يمنع المدير من اختيار المعلم مراقب دور. بقية المعلمين يظلون مؤهلين، ولا يُسجل إلا تاريخ اختبار فعلي من الجدول.</p>
         </div>
         <button id="btn-close-excuse" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer">إغلاق</button>
       </div>
@@ -906,9 +906,9 @@
             <option value="all">كل التخصصات</option>
           </select>
           <select id="t-filter-excuse" aria-label="فرز حسب أيام الاستثناء من المراقبة" title="فرز حسب أيام الاستثناء من المراقبة" class="teacher-filter-control">
-            <option value="all">كل أيام الاستثناء</option>
-            <option value="has">لديهم أيام استثناء</option>
-            <option value="none">بدون استثناءات</option>
+            <option value="all">كل الاستثناءات الفردية</option>
+            <option value="has">لديهم استثناءات فردية</option>
+            <option value="none">بدون استثناءات فردية</option>
           </select>
           <input id="t-filter-search" type="text" placeholder="ابحث باسم المعلم..." aria-label="البحث باسم المعلم" class="teacher-filter-control teacher-filter-search" />
           <div class="flex-1"></div>
@@ -1273,13 +1273,13 @@
 <script src="./exam-command-reports.js?v=20261218-grade12-paid-print-1"></script>
 <script src="./exam-command-allocation.js?v=20261219-special-full-day-reservation-1"></script>
 <script src="./exam-command-fairness.js?v=20261212-fairness-1"></script>
-<script src="./exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-3"></script>
+<script src="./exam-command-ui-helpers.js?v=20261219-subject-release-dates-1"></script>
 <script src="./exam-command-dashboard.js?v=20261218-render-reuse-1"></script>
 <script src="./exam-command-results-view.js?v=20261216-committee-overrides-1"></script>
-<script src="./exam-command-management-view.js?v=20261218-workspace-guards-5"></script>
+<script src="./exam-command-management-view.js?v=20261219-teacher-release-groups-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261218-permission-workspace-5"></script>
-<script src="./exam-command-distribution-manager.js?v=20261219-floor-release-draft-2"></script>
+<script src="./exam-command-distribution-manager.js?v=20261219-floor-release-manual-2"></script>
 <script src="./exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261219-active-special-duty-1"></script>
@@ -3415,12 +3415,6 @@
           } else {
             usedTeacherDates.add(teacherDateKey);
           }
-          if (ConstraintValidator.isExcused(teacher, period.date)) {
-            issues.push('المعلم ' + teacher.name + ' لديه عذر أو استثناء في يوم مراقبة الدور ' + period.date + '.');
-          }
-          if (releaseMap && ConstraintValidator.isGradingReleaseDay(teacher, period.date, releaseMap)) {
-            issues.push('المعلم ' + teacher.name + ' مفرغ للتصحيح في يوم مراقبة الدور ' + period.date + '.');
-          }
           if (isTeacherAssignedToGrade12OnDate(teacher.id, period.date)) {
             issues.push('المعلم ' + teacher.name + ' مكلف بمراقبة الصف الثاني عشر في يوم مراقبة الدور ' + period.date + '.');
           }
@@ -3672,14 +3666,12 @@
         .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
         .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
         .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
-      const releaseMap = approvedReleaseMap && typeof approvedReleaseMap === 'object'
-        ? approvedReleaseMap : (state.releaseMap || state.coreReleaseMap || {});
       const assignedTeacherDays = new Set();
 
-      // Validate the independent duty ledger as well as committee seats. A floor
-      // monitor who later receives an excuse, correction release, subject conflict,
-      // or active special-committee duty remains editable/removable in the draft,
-      // but the draft cannot be approved until the conflict is resolved.
+      // Validate the independent floor-duty ledger as well as committee seats.
+      // Correction-release dates and individual committee exceptions do not block
+      // this optional manual support duty. Real same-day committee, special-duty,
+      // repeated floor-duty and subject conflicts are still checked below.
       floorRows.forEach(item => {
         if (!item || item.manualOnly === true) return;
         const teacherId = String(item.teacherId || '');
@@ -3702,14 +3694,6 @@
           assignedTeacherDays.add(identityKey);
         }
 
-        if (ConstraintValidator.isExcused(teacher, date)) {
-          conflicts.push('المعلم ' + (teacher.name || teacherId) +
-            ' لديه استثناء مثبت بتاريخ ' + date + ' ولا يجوز اعتماده مراقب دور في هذا اليوم.');
-        }
-        if (ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMap)) {
-          conflicts.push('المعلم ' + (teacher.name || teacherId) +
-            ' لديه تفريغ للتصحيح بتاريخ ' + date + ' ويتعارض مع مراقبة الدور.');
-        }
         if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(teacherId, date)) {
           conflicts.push('المعلم ' + (teacher.name || teacherId) +
             ' مكلف باللجنة الخاصة بتاريخ ' + date + ' ويتعارض مع مراقبة الدور.');
