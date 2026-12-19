@@ -1414,7 +1414,7 @@
     setStatus('تم حفظ سياسة موارد الصف الثاني عشر.', 'warn');
   }
 
-  async function saveGradingReleaseDecision(key, status, selectedDate) {
+  async function saveGradingReleaseDecision(key, status, selectedDate, options = {}) {
     if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving) {
       showToast('تحديد تفريغ المواد متاح لمدير النظام فقط.', 'warning');
       renderGradingReleaseControls();
@@ -1470,9 +1470,22 @@
         [row.key]: decision
       };
       recomputeDerivedState();
-      const localSaved = markDistributionDirty(status === 'release'
-        ? 'تحديد تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel + ' بتاريخ ' + selectedDate
-        : 'اعتماد عدم تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel);
+      const preserveEditWorkspace = options?.preserveEditWorkspace === true &&
+        window.ExamDistributionWorkspace?.activeMode === 'edit' &&
+        state.distributionDirty !== true;
+      let localSaved = false;
+      if (preserveEditWorkspace) {
+        // Moving a correction day inside the approved edit workspace is a
+        // scoped edit, not a change to the allocation inputs. Keep the official
+        // distribution clean; approval revalidates every affected teacher/day.
+        logAudit('تعديل يوم التصحيح ضمن مسودة التوزيع المعتمد',
+          'نقل تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel + ' إلى ' + selectedDate + '.');
+        localSaved = StorageManager.save() === true;
+      } else {
+        localSaved = markDistributionDirty(status === 'release'
+          ? 'تحديد تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel + ' بتاريخ ' + selectedDate
+          : 'اعتماد عدم تفريغ ' + row.subjectLabel + ' — ' + row.stageLabel);
+      }
       if (localSaved !== true) {
         state.gradingReleaseDecisions = previousDecisionState.gradingReleaseDecisions;
         state.distributionDirty = previousDecisionState.distributionDirty;
@@ -1494,17 +1507,20 @@
           : 'تم حفظ قرار «لا تفريغ» سحابياً لهذه المادة والمرحلة.';
         setStatus(message, 'good');
         showToast('تم حفظ قرار التفريغ سحابياً.', 'success');
+        return true;
       } else {
         const message = examCloudConflict
           ? 'احتُفظ بالقرار محلياً، لكن توجد نسخة سحابية أحدث. حدّث البيانات قبل أي تعديل آخر.'
           : (saved?.error || 'احتُفظ بالقرار محلياً، لكن لم يصل تأكيد الحفظ السحابي. أعد المحاولة بعد مراجعة حالة المزامنة.');
         setStatus(message, 'bad');
         showToast(message, 'error');
+        return false;
       }
     } catch (error) {
       const message = error?.message || 'تعذر تأكيد حفظ قرار التفريغ سحابياً.';
       setStatus('احتُفظ بالقرار في النسخة المحلية للمراجعة، ولم يتأكد حفظه سحابياً: ' + message, 'bad');
       showToast(message, 'error');
+      return false;
     } finally {
       renderGradingReleaseControls();
       updateReleaseSaveAllButton();
@@ -2617,12 +2633,64 @@
     })();
     if(!validDate){showToast('تاريخ النقل غير صحيح؛ لم يتغير يوم التصحيح.','warning');return false;}
     if(date===dayKey(row.releaseDate||row.savedReleaseDate))return true;
-    await saveGradingReleaseDecision(row.key,'release',date);
+
+    // Rebuild the proposed release map before touching persisted data. Every
+    // teacher in the linked subject cohort must be free of committee, special-
+    // committee and floor-monitor duties on the destination date.
+    const previousDecisions={...(state.gradingReleaseDecisions||{})};
+    state.gradingReleaseDecisions={
+      ...previousDecisions,
+      [row.key]:{status:'release',date}
+    };
+    let releasePlan;
+    try {
+      const roster=[...(state.teachers?.omani||[]),...(state.teachers?.expat||[])];
+      releasePlan=ConstraintValidator.buildReleaseMap(
+        getActiveCommittees(),
+        getCoreDistributionTeacherRoster(roster),
+        {skipRecommendationOptimization:true}
+      );
+    } finally {
+      state.gradingReleaseDecisions=previousDecisions;
+    }
+    const proposedRow=(releasePlan?.scheduleRows||[]).find(item=>String(item.key)===String(row.key));
+    if(!releasePlan?.ok||proposedRow?.status!=='released'||dayKey(proposedRow.releaseDate)!==date){
+      const reason=releasePlan?.unresolved?.[0]?.reason||
+        'تاريخ النقل يتعارض مع قرارات التفريغ الأخرى أو لا يطابق سياسة أيام العمل.';
+      showToast('تعذر نقل يوم التصحيح: '+reason,'warning');
+      return false;
+    }
+    const roster=[...(state.teachers?.omani||[]),...(state.teachers?.expat||[])];
+    const affected=roster.filter(teacher=>
+      ConstraintValidator.isGradingReleaseDay(teacher,date,releasePlan.releaseMap)
+    );
+    const assignments=Array.isArray(state.assignments)?state.assignments:[];
+    const specialRecords=window.ExamSpecialCommittee?.getPrintRecords?.()||
+      (Array.isArray(state.specialCommittee?.assignments)?state.specialCommittee.assignments:[]);
+    const floorRecords=Array.isArray(state.floorMonitorAssignments)?state.floorMonitorAssignments:[];
+    const conflicts=[];
+    affected.forEach(teacher=>{
+      const id=String(teacher.id||'');
+      if(!id)return;
+      const committee=assignments.find(item=>dayKey(item.date)===date&&
+        [item.inv1?.id,item.inv2?.id,item.inv1Id,item.inv2Id].some(value=>String(value||'')===id));
+      if(committee)conflicts.push(teacher.name+' لديه لجنة مراقبة في هذا اليوم.');
+      const special=specialRecords.find(item=>dayKey(item.date)===date&&
+        [item.inv1?.id,item.inv2?.id,item.inv1Id,item.inv2Id].some(value=>String(value||'')===id));
+      if(special)conflicts.push(teacher.name+' لديه تكليف لجنة خاصة أو لقاء في هذا اليوم.');
+      const floor=floorRecords.find(item=>dayKey(item.date)===date&&String(item.teacherId||'')===id);
+      if(floor)conflicts.push(teacher.name+' مكلف بمراقبة الدور في هذا اليوم.');
+    });
+    if(conflicts.length){
+      showToast('لا يمكن نقل التصحيح إلى '+date+'؛ '+[...new Set(conflicts)].slice(0,4).join(' '),'warning');
+      return false;
+    }
+    const saved=await saveGradingReleaseDecision(row.key,'release',date,{preserveEditWorkspace:true});
     const decision=state.gradingReleaseDecisions?.[row.key];
     const refreshed=(state.gradingReleaseSchedule||[]).find(item=>String(item.key)===String(row.key));
-    const confirmed=decision?.status==='release'&&dayKey(decision.date)===date&&
+    const confirmed=saved===true&&decision?.status==='release'&&dayKey(decision.date)===date&&
       refreshed?.status==='released'&&dayKey(refreshed.releaseDate)===date&&
-      !examCloudPendingPayload&&!examCloudConflict;
+      state.distributionDirty!==true&&!examCloudPendingPayload&&!examCloudConflict;
     return confirmed;
   }
 
