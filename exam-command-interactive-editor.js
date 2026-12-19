@@ -453,7 +453,8 @@
     const standbyPlan=which==='proposal'&&state.pendingDistributionProposal?.standbyPlan
       ? state.pendingDistributionProposal.standbyPlan
       : (window.ExamDistributionEngine?.StandbyAllocator?.plan?.(
-          rows,coreRoster,getReleaseMap(),[...stats.values()],state.standbyRequiredPerPeriod??1
+          rows,coreRoster,getReleaseMap(),[...stats.values()],state.standbyRequiredPerPeriod??1,
+          which==='proposal'?(state.pendingDistributionProposal?.grade12Committees||[]):[]
         ) || {periods:[]});
     const standbyBasicByTeacherDate=new Map(),standbyMetaByTeacherDate=new Map();
     (standbyPlan.periods||[]).forEach(period=>{
@@ -1139,7 +1140,8 @@
         state.pendingDistributionProposal.standbyPlan=window.ExamDistributionEngine?.StandbyAllocator?.plan?.(
           rows.filter(row=>['grade9','grade10','grade11'].includes(String(row.stageId||''))),
           getCoreDistributionTeacherRoster(roster()),getReleaseMap(),
-          [...statsFor(rows).values()],state.standbyRequiredPerPeriod??1
+          [...statsFor(rows).values()],state.standbyRequiredPerPeriod??1,
+          state.pendingDistributionProposal.grade12Committees||[]
         ) || state.pendingDistributionProposal.standbyPlan;
         if(state.pendingDistributionProposal.engineReport)
           state.pendingDistributionProposal.engineReport.standbyPlan=state.pendingDistributionProposal.standbyPlan;
