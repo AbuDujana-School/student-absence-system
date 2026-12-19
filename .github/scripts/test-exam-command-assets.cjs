@@ -443,7 +443,7 @@ assert.ok(distributionManager.includes('StorageManager.save()') &&
   'Manual and automatic allocation changes must use the existing cloud-save and authorized distribution paths');
 assert.match(rules, /analyzeGradingReleaseDates\\(committees, teacherRoster, scheduleRows, baseReleaseMap/);
 assert.match(distributionManager, /async function analyzeGradingReleaseDates\\(\\)[\\s\\S]*?ConstraintValidator\\.analyzeGradingReleaseDates/);
-assert.match(distributionManager, /recommendationAnalyzed\\?row\\.recommendedReleaseDate/);
+assert.match(distributionManager, /row\\.recommendationAnalyzed&&row\\.recommendedReleaseDate/);
 assert.ok(html.includes('id="edm-release-analyze"') && html.includes('id="edm-release-analysis-status"'),
   'The correction-release panel must expose an explicit admin analysis action and status.');
 assert.match(distributionManager, /لم يتغير أي تاريخ أو توزيع محفوظ/);
