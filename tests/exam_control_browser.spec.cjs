@@ -1228,8 +1228,11 @@ test("subject correction release blocks committee seats but permits manager-sele
       .find(item => item.id === "correction-release-math-teacher");
     const date = "2026/12/24";
     const candidates = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "العلوم");
-    const candidateIds = [...(candidates.subject || []), ...(candidates.other || [])]
-      .map(item => String(item.id));
+    const candidateIds = [
+      ...(candidates.exception || []),
+      ...(candidates.subject || []),
+      ...(candidates.other || [])
+    ].map(item => String(item.id));
     const releasePlanBefore = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
     const mathRow = releasePlanBefore.scheduleRows.find(row =>
       row.examId === "correction-release-math-exam" && row.groupId === "math"
@@ -1265,8 +1268,11 @@ test("subject correction release blocks committee seats but permits manager-sele
     state.gradingReleaseDecisions[mathRow.key] = { status: "release", date };
     const releasePlanAfter = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
     const candidatesAfterRelease = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "العلوم");
-    const candidateIdsAfterRelease = [...(candidatesAfterRelease.subject || []), ...(candidatesAfterRelease.other || [])]
-      .map(item => String(item.id));
+    const candidateIdsAfterRelease = [
+      ...(candidatesAfterRelease.exception || []),
+      ...(candidatesAfterRelease.subject || []),
+      ...(candidatesAfterRelease.other || [])
+    ].map(item => String(item.id));
     const floorIssuesWithRelease = getFloorMonitorAssignmentIssues(
       getActiveCommittees(), releasePlanAfter.releaseMap
     );
@@ -1283,6 +1289,8 @@ test("subject correction release blocks committee seats but permits manager-sele
     return {
       individualExceptionIsStillRecorded: ConstraintValidator.isExcused(teacher, date),
       personalExceptionDoesNotBlockFloorCandidates: candidateIds.includes(String(teacher.id)),
+      personalExceptionHasDedicatedPriorityGroup: (candidates.exception || [])
+        .some(item => String(item.id) === String(teacher.id)),
       personalExceptionDoesNotBlockFloorApproval: floorIssuesWithoutRelease.length === 0 &&
         finalFloorIssuesWithoutRelease.length === 0,
       sameDayCommitteeAndFloorDutyAreRejected: duplicateDutyIssues.some(issue =>
@@ -1301,6 +1309,7 @@ test("subject correction release blocks committee seats but permits manager-sele
   expect(result).toEqual({
     individualExceptionIsStillRecorded: true,
     personalExceptionDoesNotBlockFloorCandidates: true,
+    personalExceptionHasDedicatedPriorityGroup: true,
     personalExceptionDoesNotBlockFloorApproval: true,
     sameDayCommitteeAndFloorDutyAreRejected: true,
     correctionReleaseBlocksCommitteeEligibility: true,
@@ -11664,7 +11673,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v184'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v185'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -13801,9 +13810,10 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   // Same-subject teachers are valid floor monitors because they do not enter
   // exam rooms. The subject-conflict rule remains specific to committee seats.
   const sameSubjectTeacherChoice = englishCard.locator("[data-fm-person-choice]");
-  await expect(sameSubjectTeacherChoice.locator('option[value="fm-eng-high"]')).toHaveCount(1);
+  await expect(sameSubjectTeacherChoice.locator('optgroup[label="المعلمون المستثنون لهذا اليوم — متاحون لمراقبة الدور"] option[value="fm-eng-high"]'))
+    .toHaveCount(1);
   await expect(sameSubjectTeacherChoice.locator('option[value="fm-eng-high"]'))
-    .toContainText("استثناء هذا اليوم (متاح لمراقبة الدور)");
+    .toContainText("استثناء هذا اليوم");
   await sameSubjectTeacherChoice.selectOption("fm-eng-high");
   await englishCard.locator("[data-fm-add-person]").click();
   await expect(englishCard.locator("[data-fm-person-row]"))
@@ -13821,6 +13831,8 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   await expect.poll(() => calls.some(call => call.action === "save_state" &&
     call.payload?.floorMonitorAssignments?.some(item =>
       item.displayName === "مراقب دور خارجي من خارج الدليل" && item.manualOnly === true
+    ) && call.payload?.floorMonitorAssignments?.some(item =>
+      item.teacherId === "fm-eng-high" && item.subjectKey === "اللغه الانجليزيه"
     )), { timeout:15000 }).toBe(true);
 
   const result = await page.evaluate(() => ({
@@ -15803,7 +15815,9 @@ test("legacy local workspace recovery preserves the server recovery archive omit
     workspaceMode: false
   });
   await expectExamBootComplete(page);
-  await expect.poll(() => calls.currentCloudRevision()).toBe(5);
+  // Wait until the browser has received and applied the successful save response,
+  // not merely until the mocked server has incremented its revision.
+  await page.waitForFunction(() => examCloudRevision === 5, null, { timeout: 15000 });
 
   const stateAfterRecovery = await page.evaluate(() => {
     const local = JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null");

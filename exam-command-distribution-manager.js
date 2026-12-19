@@ -2338,7 +2338,9 @@
         String(item.teacherId || '') === id &&
         activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
       ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
-      if (previousFloorDays.size && teacherHours > highestHours - 5) {
+      const hasExplicitDayException = Array.isArray(teacher.excludedDates) &&
+        teacher.excludedDates.some(value => dayKey(value) === keyDate);
+      if (previousFloorDays.size && !hasExplicitDayException && teacherHours > highestHours - 5) {
         showToast('لا يمكن تكرار اختيار ' + teacher.name + ' في يوم آخر؛ نصابه لم يعد منخفضاً بما يكفي مقارنة بأعلى نصاب.', 'warning'); return false;
       }
       // Bulk correction release blocks committee seats, not a manager-selected floor-monitor duty.
@@ -2431,8 +2433,11 @@
       const people = [];
       const seenPeople = new Set();
       const candidateResult = getIndependentFloorMonitorCandidates(keyDate, periodId, subjectKey);
-      const candidateIds = new Set([...(candidateResult.subject || []), ...(candidateResult.other || [])]
-        .map(item => String(item.id || '')));
+      const candidateIds = new Set([
+        ...(candidateResult.exception || []),
+        ...(candidateResult.subject || []),
+        ...(candidateResult.other || [])
+      ].map(item => String(item.id || '')));
       // Existing names must remain removable even when their eligibility changed
       // after the original appointment (for example, a new committee duty or
       // correction release). Only newly added teachers must pass current eligibility.
@@ -2614,9 +2619,18 @@
     }).sort((a,b) => (hasKnownHours(a.hours) ? Number(a.hours) : Infinity) -
       (hasKnownHours(b.hours) ? Number(b.hours) : Infinity) || a.name.localeCompare(b.name, 'ar'));
     const isSameSubject = item => item.subjectKey === keySubject;
+    const isDayException = teacher => {
+      const source = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+        .find(item => String(item.id) === String(teacher.id));
+      return !!source && Array.isArray(source.excludedDates) &&
+        source.excludedDates.some(value => dayKey(value) === keyDate);
+    };
+    const exception = available.filter(isDayException);
+    const regular = available.filter(item => !isDayException(item));
     return {
-      subject:available.filter(isSameSubject),
-      other:available.filter(item => !isSameSubject(item))
+      exception,
+      subject:regular.filter(isSameSubject),
+      other:regular.filter(item => !isSameSubject(item))
     };
   }
   window.ExamFloorMonitorManagerAPI = {
