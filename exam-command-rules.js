@@ -1524,11 +1524,13 @@ const ConstraintValidator = {
       const seats=[];
       const fixedIds=new Set();
       const fixedUsesByTeacher=new Map();
+      let invalidFixed=0;
 
 
       dayCommittees.forEach(committee=>{
         const required=getRequiredMonitorCount(committee);
         const lock=(state.lockedCommittees||{})[String(committee.uid)]||{};
+        if(required<2&&lock.inv2Id)invalidFixed++;
         [['inv1',lock.inv1Id],['inv2',lock.inv2Id]].forEach(([slot,rawId],index)=>{
           if(index>=required||!rawId)return;
           const id=String(rawId);
@@ -1599,7 +1601,7 @@ const ConstraintValidator = {
         if(planned)planned[seat.slot]={...remainingTeachers[teacherIndex]};
       });
       const required=seats.length;
-      const shortage=Math.max(0,required-matched);
+      const shortage=invalidFixed+Math.max(0,required-matched);
       const available=eligibleCounts.filter(count=>count>0).length;
       const releasedTeachers=roster.filter(teacher=>this.isGradingReleaseDay(teacher,date,map)).length;
 
