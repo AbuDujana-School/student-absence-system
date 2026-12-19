@@ -4374,6 +4374,59 @@ test("preview ignores the iframe's initial about:blank load and waits for srcdoc
   await expect(page.locator("#modal-print-center")).toBeVisible();
 });
 
+test("official print center recovers touchend-only Android WebView taps", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2026-12-20T04:00:00.000Z"));
+  await openExam(page, { role: "admin", payload: buildPrintCenterPayload() });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const touchEnd = selector => page.locator(selector).evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const touch = new Touch({ identifier: 91, target: element, clientX: x, clientY: y });
+    element.dispatchEvent(new TouchEvent("touchend", {
+      bubbles: true, cancelable: true, changedTouches: [touch], touches: [], targetTouches: []
+    }));
+  });
+
+  // Exercise the open button without click or pointerup, as seen in older WebViews.
+  await touchEnd("#btn-print-menu");
+  await expect(page.locator("#modal-print-center")).toBeVisible();
+  await touchEnd("[data-official-preview-kind=timetable]");
+  const preview = page.locator("#official-print-preview-dialog");
+  await expect(preview).toBeVisible();
+  await expect(page.locator("[data-preview-status]")).toHaveText("المعاينة جاهزة", { timeout: 15000 });
+  await expect(page.locator("[data-preview-print]")).toBeEnabled();
+
+  await page.evaluate(() => {
+    window.__mobileTouchPrintOpens = 0;
+    window.__mobilePrintPopup = null;
+    window.open = (_url, _target) => {
+      window.__mobileTouchPrintOpens += 1;
+      const popup = {
+        html: "",
+        document: {
+          open() {},
+          write(value) { popup.html = value; },
+          close() {},
+          getElementById() { return { addEventListener() {} }; }
+        },
+        focus() {}
+      };
+      window.__mobilePrintPopup = popup;
+      return popup;
+    };
+  });
+  await touchEnd("[data-preview-print]");
+  await expect.poll(() => page.evaluate(() => !!window.__mobilePrintPopup?.html)).toBe(true);
+  expect(await page.evaluate(() => window.__mobilePrintPopup.html.includes('id="mobile-native-print"'))).toBe(true);
+
+  // A compatibility click following touchend must not open a second print window.
+  await page.locator("[data-preview-print]").dispatchEvent("click");
+  expect(await page.evaluate(() => window.__mobileTouchPrintOpens)).toBe(1);
+});
+
 test("preview load timeout closes the fixed preview overlay and restores print-center interaction", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install({ time: new Date("2026-12-20T04:00:00.000Z") });
