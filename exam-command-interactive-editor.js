@@ -706,7 +706,7 @@
       id+' .edm-ie-matrix .matrix-empty{min-height:42px;background:#fff;border-radius:5px}',
       id+' .matrix-task{display:grid;gap:2px;margin:2px 0;padding:5px;border:1px solid #dbe3ec;border-radius:7px;background:#eff6ff;color:#1e3a8a;line-height:1.45}',
       id+' .matrix-task b{font-size:9.5px}',
-      id+' .matrix-task span,'+id+' .matrix-task small{font-size:8.5px;color:inherit}',
+      id+' .matrix-task span,'+id+' .matrix-task small{font-size:9px;color:inherit}',
       id+' .matrix-task[draggable=true]{cursor:grab}',
       id+' .matrix-task.stage-grade10{background:#ecfdf5;border-color:#a7e7d2;color:#065f46}',
       id+' .matrix-task.stage-grade11{background:#fffbeb;border-color:#e7d2a3;color:#854d0e}',
