@@ -2029,8 +2029,34 @@
       if (exceptionLink) {
         event.preventDefault();
         if (!requireExamManageAccess()) return;
-        closeManager();
-        document.querySelector('[data-tab="teachers"]')?.click();
+        const workspace = window.ExamDistributionWorkspace;
+        if (!workspace) {
+          showToast('تعذر فتح مساحة التوزيع. لم نفتح إعدادات الاستثناءات حتى لا تُحفظ خارج المسودة.', 'error');
+          return;
+        }
+        if (workspace.activeMode === 'edit') {
+          showToast('أنت داخل مسودة تعديل التشكيلة الحالية. للبدء من جديد، احفظ مسودة التعديل ثم افتح «توزيع جديد» بصورة مستقلة؛ لم نغيّر أي تكليف.', 'warning');
+          return;
+        }
+        const openTeacherExceptions = () => {
+          closeManager();
+          document.querySelector('[data-tab="teachers"]')?.click();
+        };
+        if (workspace.activeMode === 'new') {
+          openTeacherExceptions();
+          return;
+        }
+        // Exception dates must be edited inside a new-distribution workspace.
+        // Start it (or resume its saved draft) before unlocking the teacher controls.
+        Promise.resolve(workspace.switchTo?.('new')).then(opened => {
+          if (opened !== true) {
+            showToast('لم نفتح إعدادات الاستثناءات لأن مسودة التوزيع الجديد لم تُفتح أو لم يكتمل حفظها. لم تتغير النسخة الرسمية.', 'error');
+            return;
+          }
+          openTeacherExceptions();
+        }).catch(() => {
+          showToast('تعذر فتح مسودة التوزيع الجديد. بقيت النسخة الرسمية دون تغيير.', 'error');
+        });
         return;
       }
       const applyPolicy = event.target.closest('[data-pre-apply]');
