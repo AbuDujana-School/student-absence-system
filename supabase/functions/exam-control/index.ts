@@ -1,6 +1,10 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isDelegatedExamWorkspaceSaveAllowed, validExamPayload } from "./payload-validation.ts";
+import {
+  isDelegatedExamWorkspaceSaveAllowed,
+  preserveExamRecoveryArchiveWhenOmitted,
+  validExamPayload,
+} from "./payload-validation.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -229,8 +233,19 @@ async function handle(req: Request): Promise<Response> {
     if (body.action === "save_state") {
       const access = await getAccess(principal);
       if (!access.can_manage) return reply(403, { error: "هذه العملية متاحة لمن يملك صلاحية إدارة كنترول الاختبارات فقط." });
-      if (!validExamPayload(body.payload)) return reply(400, { error: "بنية بيانات الكنترول غير صالحة." });
-      const encoded = JSON.stringify(body.payload);
+      let savePayload: unknown = body.payload;
+      let currentStateForSave: Record<string, unknown> | null = null;
+      if (isPlainObject(savePayload) && savePayload.schemaVersion === 8 &&
+          !Object.prototype.hasOwnProperty.call(savePayload, "recoveryWorkspaces")) {
+        const { data: current, error: currentError } = await db.rpc("exam_control_fetch_state");
+        if (currentError) throw new Error("Unable to preserve Exam Control recovery archive for an older client");
+        currentStateForSave = isPlainObject(current) ? current : null;
+        savePayload = preserveExamRecoveryArchiveWhenOmitted(
+          savePayload, currentStateForSave?.payload
+        );
+      }
+      if (!validExamPayload(savePayload)) return reply(400, { error: "بنية بيانات الكنترول غير صالحة." });
+      const encoded = JSON.stringify(savePayload);
       if (encoded.length > 6_000_000) return reply(413, { error: "حجم بيانات الكنترول يتجاوز الحد المسموح." });
       const expectedRevision = body.expected_revision;
       if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
@@ -242,8 +257,12 @@ async function handle(req: Request): Promise<Response> {
       // ordinary saves by the general administrator use the existing atomic
       // expected-revision check in exam_control_save_state.
       if (!principal.isGeneralAdmin) {
-        const { data: current, error: currentError } = await db.rpc("exam_control_fetch_state");
-        if (currentError) throw new Error("Unable to verify current exam-control release decisions");
+        let current: Record<string, unknown> | null = currentStateForSave;
+        if (!current) {
+          const result = await db.rpc("exam_control_fetch_state");
+          if (result.error) throw new Error("Unable to verify current exam-control release decisions");
+          current = isPlainObject(result.data) ? result.data : null;
+        }
         const currentRevision = Number(current?.revision || 0);
         if (currentRevision !== expectedRevision) {
           return reply(409, {
@@ -255,7 +274,7 @@ async function handle(req: Request): Promise<Response> {
         const currentPayload = currentEnvelope.schemaVersion === 8 && isPlainObject(currentEnvelope.officialSnapshot)
           ? currentEnvelope.officialSnapshot
           : currentEnvelope;
-        const requestedEnvelope = isPlainObject(body.payload) ? body.payload : {};
+        const requestedEnvelope = isPlainObject(savePayload) ? savePayload : {};
         const requestedPayload = requestedEnvelope.schemaVersion === 8 && isPlainObject(requestedEnvelope.officialSnapshot)
           ? requestedEnvelope.officialSnapshot
           : requestedEnvelope;
@@ -296,7 +315,7 @@ async function handle(req: Request): Promise<Response> {
 
       const { data: saved, error: saveError } = await db.rpc("exam_control_save_state", {
         p_expected_revision: expectedRevision,
-        p_payload: body.payload,
+        p_payload: savePayload,
         p_actor: principal.name,
       });
       if (saveError) throw new Error("Unable to save exam-control state");
