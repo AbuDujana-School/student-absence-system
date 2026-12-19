@@ -598,8 +598,10 @@ assert.match(html, /getEffectiveCommitteeRequiredMonitorCount\(committee\)/, 'Da
 assert.match(html, /committee\.dashboardManualOverride/, 'Committee validation must honor only a committee-scoped dashboard override');
 assert.match(html, /assignment\?\.dashboardManualOverride\?\.requiredMonitorCount/, 'Dashboard status must use the committee-specific effective seat count');
 assert.match(officialPrintCenter, /saved\.dashboardManualOverride/, 'Official signature printouts must reflect the saved committee seat count');
-assert.match(officialPrintCenter, /typeof teacherServesReleaseStage !== 'function'[\s\S]*?!teacherServesReleaseStage\(source, stage\)/,
-  'Correction marks must be restricted to teachers eligible for the exact stage shown in the matrix');
+assert.match(officialPrintCenter, /ConstraintValidator\.isGradingReleaseDay\(source, date, releaseMap\)/,
+  'Correction marks must follow the teacher specialty release pool, regardless of invigilation stage scope');
+assert.doesNotMatch(officialPrintCenter, /teacherServesReleaseStage\(source, stage\)/,
+  'Correction marks must not be filtered by the teacher invigilation-stage checkboxes');
 assert.match(html, /dashboardManualOverride\?\.requiredMonitorCount/, 'Official report rows must reflect committee-specific seat counts');
 assert.match(html, /function getRequiredMonitorCount\(committee\)[\s\S]*?state\.monitorCountByStageDate/, 'The allocator seat policy helper must remain stage/date based and must not read dashboard overrides');
 
