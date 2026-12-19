@@ -13164,6 +13164,86 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   expect(result.matrix).not.toContain('<td class="om-teacher">مراقب دور خارجي من خارج الدليل</td>');
 });
 
+test("floor-monitor day save removes existing names even when their eligibility changed and allows a day with no floor monitors", async ({ page }) => {
+  const calls = await openExam(page, {
+    role:"admin",
+    payload:buildDutySwapFixture(),
+    workspaceMode:"new"
+  });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => {
+    const base = state.examSchedule[0] || {};
+    state.examStages = [
+      { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 }
+    ];
+    state.examSchedule = [
+      { ...base, id:"fm-remove-existing-exam", stageId:"grade9", grade:"تاسع",
+        date:"2026/12/20", day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1",
+        start:"08:00", end:"10:00", startMin:480, endMin:600, hours:2 }
+    ];
+    state.teachers = {
+      omani:[{
+        id:"fm-remove-existing-teacher",
+        name:"معلم مراقب الدور الحالي",
+        subject:"اللغة الإنجليزية",
+        nat:"عماني",
+        excludedDates:["2026/12/20"]
+      }],
+      expat:[]
+    };
+    state.assignments = [];
+    state.floorMonitorAssignments = [
+      { date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه",
+        teacherId:"fm-remove-existing-teacher" },
+      { date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه",
+        teacherId:"manual-floor:typed-remove-this", displayName:"اسم خارجي للحذف", manualOnly:true }
+    ];
+    state.floorMonitorSubjectLabels = {};
+    state.coreTeacherStats = [{ id:"fm-remove-existing-teacher", hours:4 }];
+    state.teacherStats = state.coreTeacherStats;
+    state.coreReleaseMap = {};
+    state.releaseMap = {};
+  });
+
+  await page.locator("#btn-floor-monitor-manager").click();
+  const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]');
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(2);
+  await card.locator("[data-fm-person-row]").filter({ hasText:"اسم خارجي للحذف" })
+    .locator("[data-fm-remove-person]").click();
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
+  await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
+
+  await expect(page.locator("#toast-container"))
+    .toContainText("تم حفظ مراقبي الدور يدوياً لهذا اليوم.", { timeout:15000 });
+  await expect.poll(() => calls.some(call => {
+    if (call.action !== "save_state" || !call.payload) return false;
+    const saved = corePayload(call.payload)?.floorMonitorAssignments || [];
+    return saved.some(item => item.teacherId === "fm-remove-existing-teacher") &&
+      !saved.some(item => item.displayName === "اسم خارجي للحذف");
+  }), { timeout:15000 }).toBe(true);
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
+
+  // Removing the last remaining person is a valid saved state for this exam day.
+  await card.locator("[data-fm-person-row] [data-fm-remove-person]").click();
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
+  await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
+  await expect(page.locator("#toast-container"))
+    .toContainText("تم حفظ مراقبي الدور يدوياً لهذا اليوم.", { timeout:15000 });
+  await expect.poll(() => calls.some(call => {
+    if (call.action !== "save_state" || !call.payload) return false;
+    const saved = corePayload(call.payload)?.floorMonitorAssignments || [];
+    return !saved.some(item => item.date === "2026/12/20");
+  }), { timeout:15000 }).toBe(true);
+
+  const result = await page.evaluate(() => ({
+    floor:state.floorMonitorAssignments,
+    committeeAssignments:state.assignments
+  }));
+  expect(result.floor).toEqual([]);
+  expect(result.committeeAssignments).toEqual([]);
+});
+
+
 test("manual floor-monitor edit remains downloadable when the cloud rejects its stale revision", async ({ page }) => {
   const calls = await openExam(page, {
     role: "admin",
