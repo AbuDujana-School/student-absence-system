@@ -32,6 +32,51 @@ function basePayload(): ExamPayloadFixture {
   };
 }
 
+Deno.test("rejects unmarked or overlapping same-day committee assignments", () => {
+  const payload = basePayload();
+  payload.assignments = [
+    { uid:"c1", date:"2026/12/20", startMin:480, endMin:600, inv1:{ id:"teacher-1" } },
+    { uid:"c2", date:"2026/12/20", startMin:540, endMin:660, inv1:{ id:"teacher-1" } },
+  ];
+  assert(!validExamPayload(payload), "Unmarked same-day duplicates must be rejected.");
+  payload.assignments = [
+    { uid:"c1", date:"2026/12/20", startMin:480, endMin:600, inv1:{ id:"teacher-1" }, manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
+    { uid:"c2", date:"2026/12/20", startMin:540, endMin:660, inv1:{ id:"teacher-1" }, manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
+  ];
+  const envelope = { schemaVersion:8, officialSnapshot:payload, workspace:null };
+  assert(!validExamPayload(envelope), "Even explicitly marked assignments must be rejected when their times overlap.");
+});
+
+Deno.test("accepts only two marked, non-overlapping assignments in an edit workspace or official snapshot", () => {
+  const payload = basePayload();
+  payload.assignments = [
+    { uid:"c1", date:"2026/12/20", startMin:480, endMin:600, inv1:{ id:"teacher-1" }, manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
+    { uid:"c2", date:"2026/12/20", startMin:600, endMin:690, inv1:{ id:"teacher-1" }, manualSameDayAssignmentOverrideTeacherIds:["teacher-1"] },
+  ];
+  assert(!validExamPayload(payload), "Legacy schema-v7 writes cannot introduce the manual exception.");
+  const envelope = {
+    schemaVersion:8,
+    officialSnapshot:payload,
+    workspace:{
+      mode:"edit",createdAt:"2026-12-18T04:00:00.000Z",updatedAt:"2026-12-18T04:01:00.000Z",
+      baseRevision:12,baseDistributionVersion:4,payload,
+    },
+  };
+  assert(validExamPayload(envelope), "The official snapshot and isolated edit workspace may retain the marked non-overlapping pair.");
+  envelope.workspace.mode = "new";
+  assert(!validExamPayload(envelope), "The new-distribution workspace must not use the manual same-day exception.");
+});
+
+Deno.test("rejects a third same-day committee even when all records are marked", () => {
+  const payload = basePayload();
+  payload.assignments = [480,600,720].map((startMin,index)=>({
+    uid:"c"+index,date:"2026/12/20",startMin,endMin:startMin+60,
+    inv1:{id:"teacher-1"},manualSameDayAssignmentOverrideTeacherIds:["teacher-1"],
+  }));
+  assert(!validExamPayload({schemaVersion:8,officialSnapshot:payload,workspace:null}),
+    "A manual exception is limited to two same-day committees.");
+});
+
 Deno.test("accepts schema v8 envelopes with an official snapshot and no draft", () => {
   const envelope = {
     schemaVersion: 8,

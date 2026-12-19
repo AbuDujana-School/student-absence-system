@@ -2,7 +2,7 @@
   'use strict';
   const ROOT_ID = 'edm-interactive-editor';
   let root = null, rowsCache = [], selected = null, storageDay = '', storageFilter = 'available';
-  let searchQuery = '', history = [], mode = 'hidden', renderBusy = false, dragPayload = null, hasUnsavedChanges = false;
+  let searchQuery = '', history = [], mode = 'hidden', renderBusy = false, dragPayload = null, hasUnsavedChanges = false, editorView = 'board';
   let temporaryHoldIds = new Set();
   // Reuse the schedule-derived floor-duty index throughout one editor render.
   // Rebuilding it for every teacher/date badge made a single render quadratic.
@@ -21,7 +21,9 @@
   const clonePerson = value => value ? { ...value } : null;
   const cloneRows = rows => (Array.isArray(rows) ? rows : []).map(row => ({
     ...row, inv1:clonePerson(row.inv1), inv2:clonePerson(row.inv2),
-    dashboardManualOverride:row.dashboardManualOverride ? {...row.dashboardManualOverride} : null
+    dashboardManualOverride:row.dashboardManualOverride ? {...row.dashboardManualOverride} : null,
+    manualSameDayAssignmentOverrideTeacherIds:Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
+      ? row.manualSameDayAssignmentOverrideTeacherIds.map(String) : []
   }));
   const roster = () => [...(state?.teachers?.omani || []), ...(state?.teachers?.expat || [])].filter(item => item?.id);
   const rosterMap = () => new Map(roster().map(item => [String(item.id),item]));
@@ -238,7 +240,17 @@
     if(floorDuty(teacher,target))return 'لدى المعلم تكليف مراقب دور في هذا التاريخ.';
     if(specialDuty(teacher,target))return 'لدى المعلم تكليف في اللجنة الخاصة يتعارض مع هذا التاريخ.';
     if(ConstraintValidator.isSubjectConflict(teacher,target))return 'تخصص المعلم يتعارض مع مادة الاختبار.';
-    if(assignmentsOnDate(rows,teacher.id,dateKey(target.date),ignored).length)return 'المعلم مكلف بلجنة أخرى في التاريخ نفسه؛ لا يسمح النظام بأكثر من تكليف مراقبة واحد يومياً.';
+    const sameDayRows=assignmentsOnDate(rows,teacher.id,dateKey(target.date),ignored);
+    if(sameDayRows.length){
+      if(currentMode()!=='edit')return 'التوزيع الجديد لا يسمح بأكثر من لجنة للمعلم في اليوم نفسه.';
+      if(sameDayRows.length>=2)return 'يسمح بالتكليف اليدوي بلجنتين كحد أقصى للمعلم في اليوم نفسه.';
+      const intervals=[...sameDayRows,target].map(row=>({start:Number(row.startMin),end:Number(row.endMin)}))
+        .sort((a,b)=>a.start-b.start||a.end-b.end);
+      if(intervals.some(item=>!Number.isFinite(item.start)||!Number.isFinite(item.end)||item.end<=item.start))
+        return 'لا يمكن السماح بتكليفين في اليوم نفسه دون أوقات بداية ونهاية موثوقة لكل لجنة.';
+      if(intervals.some((item,index)=>index>0&&item.start<intervals[index-1].end))
+        return 'يتعارض توقيت اللجنة مع تكليف آخر للمعلم في اليوم نفسه؛ لا يمكن إسناد لجنتين متداخلتين.';
+    }
     if(paid(target)&&paidElsewhere(rows,teacher.id,ignored))return 'تكليف الصف الثاني عشر مدفوع لمرة واحدة فقط طوال فترة الاختبارات.';
     if(!paid(target)&&rows.some(row=>paid(row)&&!ignored.has(String(row.uid))&&dateKey(row.date)===dateKey(target.date)&&
       [row.inv1?.id,row.inv2?.id].some(value=>String(value||'')===String(teacher.id))))return 'لدى المعلم تكليف مدفوع في اليوم نفسه.';
@@ -248,6 +260,27 @@
     const ninthException=stageKey(target)==='grade9'&&requiredSeats(target)===1&&required==='عماني'&&teacherNat(teacher)==='وافد';
     if(required&&teacherNat(teacher)!==required&&!ninthException)return 'إعداد هذه اللجنة يتطلب مراقباً من فئة '+required+'.';
     return ninthException?'استثناء إداري: إسناد معلم وافد إلى لجنة الصف التاسع.':'';
+  }
+  function refreshManualSameDayOverrides(rows) {
+    rows.forEach(row => { row.manualSameDayAssignmentOverrideTeacherIds=[]; });
+    if(currentMode()!=='edit')return true;
+    const groups=new Map();
+    rows.forEach(row=>['inv1','inv2'].forEach(slot=>{
+      const id=String(row[slot]?.id||'');if(!id)return;
+      const key=id+'|'+dateKey(row.date);
+      if(!groups.has(key))groups.set(key,{id,rows:[]});
+      groups.get(key).rows.push(row);
+    }));
+    for(const group of groups.values()){
+      if(group.rows.length>2)return false;
+      if(group.rows.length<2)continue;
+      const intervals=group.rows.map(row=>({row,start:Number(row.startMin),end:Number(row.endMin)}))
+        .sort((a,b)=>a.start-b.start||a.end-b.end);
+      if(intervals.some(item=>!Number.isFinite(item.start)||!Number.isFinite(item.end)||item.end<=item.start))return false;
+      if(intervals.some((item,index)=>index>0&&item.start<intervals[index-1].end))return false;
+      intervals.forEach(item=>item.row.manualSameDayAssignmentOverrideTeacherIds.push(group.id));
+    }
+    return true;
   }
   function markNationalityException(row) {
     const count=requiredSeats(row),required=getRequiredMonitorNationality(row),teacher=row.inv1;
@@ -443,6 +476,67 @@
       (held.map(item=>renderPerson(item,true)).join('')||'<div class="edm-ie-empty">لا يوجد معلمون في الحفظ المؤقت.</div>')+'</section></div>'+
       '<footer><span>ت = تصحيح</span><span>ط = مراقبة الدور</span><span>خ = اللجنة الخاصة</span><span>م = تكليف مدفوع للثاني عشر</span></footer></aside>';
   }
+  function renderTeacherDayMatrix(rows,which,stats) {
+    const people=activeRenderContext?.rows===rows?activeRenderContext.roster:roster();
+    const floorSchedule=Array.isArray(state?.examSchedule)?state.examSchedule:[];
+    const activeFloorPeriods=new Set(floorSchedule
+      .filter(exam=>['grade9','grade10','grade11'].includes(String(exam.stageId||'')))
+      .map(exam=>dateKey(exam.date)+'|'+String(getExamPeriodId(exam))));
+    const floorRows=(Array.isArray(state?.floorMonitorAssignments)?state.floorMonitorAssignments:[])
+      .filter(item=>activeFloorPeriods.has(dateKey(item.date)+'|'+String(item.periodId||'')));
+    const specialRows=window.ExamSpecialCommittee?.getPrintRecords?.()||[];
+    const releaseMap=getReleaseMap();
+    const dateSet=new Set(rows.map(row=>dateKey(row.date)).filter(Boolean));
+    Object.keys(releaseMap||{}).forEach(date=>{const key=dateKey(date);if(key)dateSet.add(key);});
+    floorRows.forEach(item=>{const key=dateKey(item.date);if(key)dateSet.add(key);});
+    specialRows.forEach(item=>{const key=dateKey(item.date);if(key)dateSet.add(key);});
+    const dates=[...dateSet].sort();
+    if(!people.length||!dates.length)return '<div class="edm-ie-matrix-empty">لا توجد بيانات معلمين أو أيام لعرضها.</div>';
+    const query=searchQuery.trim().toLocaleLowerCase('ar');
+    const filtered=people.filter(teacher=>!query||
+      (teacherName(teacher)+' '+String(teacher.subject||'')).toLocaleLowerCase('ar').includes(query)||
+      dates.some(date=>rows.some(row=>dateKey(row.date)===date&&
+        [row.inv1?.id,row.inv2?.id].some(id=>String(id||'')===String(teacher.id))&&
+        ('لجنة '+String(row.committeeNum||row.committeeLabel||row.uid)+' '+String(row.subject||'')).toLocaleLowerCase('ar').includes(query)))
+    ).sort((a,b)=>teacherName(a).localeCompare(teacherName(b),'ar'));
+    const header='<thead><tr><th class="matrix-teacher-head">المعلم / التخصص</th>'+
+      dates.map(date=>'<th><strong>'+esc(dayNo(date))+'</strong><small>'+esc(date)+'</small></th>').join('')+
+      '</tr></thead>';
+    const body=filtered.map(teacher=>{
+      const cells=dates.map(date=>{
+        const tasks=[];
+        rows.filter(row=>dateKey(row.date)===date).forEach(row=>{
+          ['inv1','inv2'].forEach(slot=>{
+            if(String(row[slot]?.id||'')!==String(teacher.id))return;
+            const editable=which==='edit'||which==='proposal';
+            const label='لجنة '+String(row.committeeNum??row.committeeLabel??row.uid);
+            tasks.push('<div class="matrix-task committee stage-'+stageKey(row)+'"'+
+              (editable?' draggable="true" data-editor-drag="seat" data-editor-drop="true" data-editor-uid="'+esc(row.uid)+'" data-editor-slot="'+slot+'"':'')+'>'+
+              '<b>'+esc(label)+'</b><span>'+esc(stageName(stageKey(row)))+' · '+esc(row.subject||'المادة غير محددة')+'</span>'+
+              '<small>'+esc(row.start||'')+' – '+esc(row.end||'')+'</small></div>');
+          });
+        });
+        specialRows.filter(item=>dateKey(item.date)===date&&
+          [item.inv1?.id,item.inv2?.id,item.inv1Id,item.inv2Id].some(id=>String(id||'')===String(teacher.id))
+        ).forEach(item=>tasks.push('<div class="matrix-task special"><b>اللجنة الخاصة / اللقاء</b><span>'+
+          esc(item.stageLabel||item.grade||'تكليف خاص')+'</span><small>'+esc(item.committeeNum||item.committeeLabel||'خاصة')+' · '+
+          esc(item.start||'')+' – '+esc(item.end||'')+'</small></div>'));
+        floorRows.filter(item=>dateKey(item.date)===date&&String(item.teacherId||'')===String(teacher.id))
+          .forEach(item=>tasks.push('<div class="matrix-task floor"><b>مراقبة الدور</b><span>'+
+            esc(item.subjectLabel||item.subject||'')+'</span><small>'+esc(item.periodLabel||item.periodId||'')+'</small></div>'));
+        if(ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMap))
+          tasks.push('<div class="matrix-task correction"><b>تصحيح (ت)</b><span>تفريغ للتصحيح</span></div>');
+        return '<td class="matrix-cell">'+(tasks.length?tasks.join(''):'<div class="matrix-empty" aria-label="لا يوجد تكليف"> </div>')+'</td>';
+      }).join('');
+      const stat=stats?.get(String(teacher.id));
+      return '<tr><th class="matrix-teacher"><b>'+esc(teacherName(teacher))+'</b><small>'+esc(teacher.subject||'التخصص غير محدد')+'</small>'+
+        '<small>'+fmtHours(stat?.coreHours||0)+' س 9–11 · '+fmtHours(stat?.paidHours||0)+' س 12 · '+
+        String(stat?.coreDays?.size||0)+' أيام أساسية</small></th>'+cells+'</tr>';
+    }).join('');
+    return '<div class="edm-ie-matrix-scroll"><table class="edm-ie-matrix">'+header+'<tbody>'+
+      (body||'<tr><td colspan="'+(dates.length+1)+'" class="edm-ie-matrix-empty">لا توجد نتائج مطابقة للبحث.</td></tr>')+
+      '</tbody></table></div><div class="edm-ie-matrix-legend"><span class="committee">لجنة / مراقبة</span><span class="correction">تصحيح</span><span class="floor">مراقبة الدور</span><span class="special">اللجنة الخاصة / اللقاء</span><span class="empty">خلية بيضاء: لا يوجد تكليف</span></div>';
+  }
   function renderKpis(rows,computed,validationDeferred=false) {
     const s=computed||summary(rows),m=s.metrics;
     const dayEquityValue=s.measured>=2?m.daysPct+'%':'—';
@@ -598,6 +692,35 @@
       '@media(prefers-reduced-motion:reduce){'+id+' *, '+id+' *:before, '+id+' *:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}'
     );
     lines.push(
+      id+' .edm-ie-matrix-scroll{max-width:100%;overflow:auto;border:1px solid #cbded4;border-radius:12px;background:#fff;max-height:72vh;overscroll-behavior:contain}',
+      id+' .edm-ie-matrix{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;font-size:10px;direction:rtl}',
+      id+' .edm-ie-matrix th,'+id+' .edm-ie-matrix td{min-width:132px;max-width:180px;padding:5px;border-inline-start:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;vertical-align:top;background:#fff}',
+      id+' .edm-ie-matrix thead th{position:sticky;top:0;z-index:4;background:#e7f5ed;color:#064e3b;text-align:center;min-width:118px}',
+      id+' .edm-ie-matrix thead th strong{display:block;font-size:13px}',
+      id+' .edm-ie-matrix thead th small{display:block;color:#526779;font-size:9px}',
+      id+' .edm-ie-matrix .matrix-teacher-head,'+id+' .edm-ie-matrix .matrix-teacher{position:sticky;right:0;z-index:5;min-width:190px;max-width:220px;background:#f8fbf9;text-align:right;box-shadow:-3px 0 7px rgba(15,23,42,.05)}',
+      id+' .edm-ie-matrix .matrix-teacher-head{z-index:7;background:#d9eee3}',
+      id+' .edm-ie-matrix .matrix-teacher b{display:block;color:#0b192c;font-size:10.5px}',
+      id+' .edm-ie-matrix .matrix-teacher small{display:block;color:#64748b;font-size:9px}',
+      id+' .edm-ie-matrix .matrix-cell{background:#fff;min-height:60px}',
+      id+' .edm-ie-matrix .matrix-empty{min-height:42px;background:#fff;border-radius:5px}',
+      id+' .matrix-task{display:grid;gap:2px;margin:2px 0;padding:5px;border:1px solid #dbe3ec;border-radius:7px;background:#eff6ff;color:#1e3a8a;line-height:1.45}',
+      id+' .matrix-task b{font-size:9.5px}',
+      id+' .matrix-task span,'+id+' .matrix-task small{font-size:9px;color:inherit}',
+      id+' .matrix-task[draggable=true]{cursor:grab}',
+      id+' .matrix-task.stage-grade10{background:#ecfdf5;border-color:#a7e7d2;color:#065f46}',
+      id+' .matrix-task.stage-grade11{background:#fffbeb;border-color:#e7d2a3;color:#854d0e}',
+      id+' .matrix-task.stage-grade12{background:#f1f5f9;border-color:#c5b579;color:#0b192c}',
+      id+' .matrix-task.correction{background:#dcfce7;border-color:#86efac;color:#166534}',
+      id+' .matrix-task.floor{background:#fce7f3;border-color:#f9a8d4;color:#9d174d}',
+      id+' .matrix-task.special{background:#e2e8f0;border-color:#cbd5e1;color:#334155}',
+      id+' .edm-ie-matrix-legend{display:flex;flex-wrap:wrap;gap:7px;padding:8px 2px;color:#475569;font-size:9px}',
+      id+' .edm-ie-matrix-legend span{padding:4px 7px;border:1px solid #dbe3ec;border-radius:6px;background:#fff}',
+      id+' .edm-ie-matrix-legend .correction{background:#dcfce7;color:#166534}',
+      id+' .edm-ie-matrix-legend .floor{background:#fce7f3;color:#9d174d}',
+      id+' .edm-ie-matrix-legend .special{background:#e2e8f0;color:#334155}',
+      id+' .edm-ie-matrix-legend .committee{background:#eff6ff;color:#1e3a8a}',
+      id+' .edm-ie-matrix-empty{padding:16px;text-align:center;color:#64748b;background:#fff}',
       id+' .edm-ie-seat.drop-ready{border:2px dashed #059669;background:linear-gradient(135deg,#ecfdf5,#fff);box-shadow:0 0 0 2px rgba(5,150,105,.08),0 5px 12px rgba(5,150,105,.08);cursor:pointer}',
       id+' .edm-ie-seat.drop-ready:after{content:"مقعد هدف";display:block;margin-top:4px;color:#047857;font-size:9px;font-weight:900;text-align:center}',
       id+' .edm-ie-storage-person.selected{border:2px solid #059669!important;background:linear-gradient(135deg,#d1fae5,#fff)!important;box-shadow:0 0 0 3px rgba(5,150,105,.12),0 6px 13px rgba(6,78,59,.09)}',
@@ -662,6 +785,8 @@
         mode==='edit'?'تعديل التوزيع المعتمد — مسودة حتى الاعتماد':'التوزيع الرسمي المعتمد — عرض فقط حتى بدء التعديل';
       panel.innerHTML='<div class="head"><div><h2>محرر التوزيع التفاعلي</h2><p class="hint">جميع اللجان حسب التاريخ والصف، مع ساعات المعلمين والتصحيح ومراقبة الدور والتكليفات المدفوعة.</p></div><span class="status">'+esc(label)+'</span></div>'+
         renderKpis(rowsCache,renderSummary,validationDeferred)+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
+        '<button type="button" class="btn'+(editorView==='board'?' primary':'')+'" data-editor-view="board">لوحة اللجان</button>'+
+        '<button type="button" class="btn'+(editorView==='matrix'?' primary':'')+'" data-editor-view="matrix">مصفوفة المعلمين والأيام</button>'+
         '<button type="button" class="btn" data-editor-undo'+(!history.length?' disabled':'')+'>تراجع عن آخر حركة</button>'+
         (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal'+(discardDisabled?' disabled':'')+'>إلغاء المعاينة</button>':'')+
         (editable?(mode==='edit'?'<button type="button" class="btn" data-editor-save-draft'+(!hasUnsavedChanges?' disabled':'')+'>حفظ المسودة</button>':'')+'<button type="button" class="btn primary" data-editor-approve'+(approvalDisabled?' disabled':'')+'>'+(mode==='proposal'?'اعتماد المقترح وحفظه':'اعتماد التعديلات وحفظها')+'</button>':
@@ -670,9 +795,9 @@
         (mode==='proposal'?'كل حركة تعدّل المقترح فقط؛ لا تتغير السجلات الرسمية قبل الاعتماد.':
          mode==='edit'?(hasUnsavedChanges?'توجد تغييرات غير محفوظة؛ تبقى في المحرر ولا يتغير التوزيع الرسمي حتى الحفظ ثم الاعتماد.':'المسودة محفوظة؛ لا يتغير التوزيع الرسمي إلا بعد الاعتماد الصريح.'):
          'هذه هي التشكيلة الرسمية التي تقرؤها بقية القوائم والتقارير والطباعة. ابدأ التعديل لفتح مسودة مستقلة.')+
-        ' قاعدة السلامة: لا تكليفين للمعلم في التاريخ نفسه، ولا نقل في أيام التصحيح أو مراقبة الدور أو الاستثناءات أو تعارض التخصص.'+
+        (mode==='edit'?' قاعدة التعديل اليدوي: يمكن إسناد لجنتين في اليوم نفسه فقط إذا لم تتداخل أوقاتهما؛ ولا يسمح بذلك في التوزيع الجديد.':' قاعدة السلامة: لا يسمح التوزيع الجديد بتكليفين للمعلم في اليوم نفسه.')+' لا نقل في أيام التصحيح أو مراقبة الدور أو تعارض التخصص.'+
         (validationDeferred?' سيعاد الفحص الشامل للمسودة عند حفظها.':'')+'</div>'+
-        '<div class="main"><div class="edm-ie-board-wrap">'+renderBoard(rowsCache,stats,mode)+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>';
+        '<div class="main"><div class="edm-ie-board-wrap">'+(editorView==='matrix'?renderTeacherDayMatrix(rowsCache,mode,stats):renderBoard(rowsCache,stats,mode))+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>';
       panel.classList.toggle('readonly',!editable);
     }finally{renderBusy=false;renderFloorDutyChecker=previousFloorDutyChecker;activeRenderContext=null;}
   }
@@ -739,6 +864,9 @@
     else if(sourceRow&&sourceSlot){sourceRow[sourceSlot]=null;markNationalityException(sourceRow);setLock(sourceRow.uid,sourceSlot,null,which);}
     if(!sourceRow)temporaryHoldIds.delete(String(person.id));
     target[targetSlot]=clonePerson(person);markNationalityException(target);setLock(target.uid,targetSlot,person,which);
+    if(which==='edit'&&!refreshManualSameDayOverrides(rows)){
+      notify('تعذر حفظ الحركة؛ لا يمكن اعتماد لجنتين متداخلتين أو دون أوقات مؤكدة.','error');return false;
+    }
     history.push(before);if(history.length>40)history.shift();
     const sourceLabel=sourceRow?(sourceRow.committeeLabel||sourceRow.uid):'التخزين';
     const targetLabel=target.committeeLabel||target.uid;
@@ -869,6 +997,7 @@
   function clickHandler(event) {
     const button=event.target.closest('button');
     if(button){
+      if(button.matches('[data-editor-view]')){editorView=button.dataset.editorView==='matrix'?'matrix':'board';render();return;}
       if(button.matches('[data-editor-store]')){const p=button.dataset.editorStore.split('|');sendToStorage(p[0],p[1]);return;}
       if(button.matches('[data-editor-pick-seat]')){const p=button.dataset.editorPickSeat.split('|');if(selected&&['proposal','edit'].includes(currentMode()))move(selected,p[0],p[1]);else chooseSeat(p[0],p[1]);return;}
       if(button.matches('[data-editor-pick-storage]')){chooseStorage(button.dataset.editorPickStorage);return;}
