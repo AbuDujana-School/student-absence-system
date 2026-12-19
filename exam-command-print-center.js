@@ -752,34 +752,12 @@
 
   function matrixHtml(dateFilter) {
     var model = matrixModel(dateFilter);
-    if (!model.dates.length) return '';
-    // External floor-monitor names are printable as their own rows, but never
-    // join the teacher roster, teacher totals, workload or fairness calculations.
-    var activeFloorPeriodKeys = new Set(model.records.map(function (record) {
-      return dateKey(record.date) + '|' + getExamPeriodId(record);
-    }));
-    var externalFloorRowsByName = new Map();
-    (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function (assignment) {
-      if (!assignment || assignment.manualOnly !== true || !val(assignment.displayName)) return;
-      var date = dateKey(assignment.date), periodId = val(assignment.periodId);
-      var name = val(assignment.displayName).replace(/\\s+/g, ' ').trim();
-      if (!name || !model.dates.includes(date) ||
-          !activeFloorPeriodKeys.has(date + '|' + periodId)) return;
-      var identity = name.normalize('NFKC').replace(/\\s+/g, ' ').toLocaleLowerCase('ar');
-      var key = 'manual-floor:matrix:' + identity;
-      if (!externalFloorRowsByName.has(key)) {
-        externalFloorRowsByName.set(key, {
-          id:key, name:name, key:'id:' + key, order:Number.MAX_SAFE_INTEGER,
-          externalFloorDates:new Set()
-        });
-      }
-      externalFloorRowsByName.get(key).externalFloorDates.add(date);
-    });
-    var externalFloorRows = Array.from(externalFloorRowsByName.values());
-    var displayRoster = model.roster.concat(externalFloorRows);
-    var pages = [displayRoster.slice(0, 20)];
-    for (var pageOffset = 20; pageOffset < displayRoster.length; pageOffset += 22) {
-      pages.push(displayRoster.slice(pageOffset, pageOffset + 22));
+    if (!model.dates.length || !model.roster.length) return '';
+    // Preserve the official teacher-matrix layout and pagination unchanged.
+    // Floor-monitor dots are applied only to existing teacher-directory rows.
+    var pages = [model.roster.slice(0, 20)];
+    for (var pageOffset = 20; pageOffset < model.roster.length; pageOffset += 22) {
+      pages.push(model.roster.slice(pageOffset, pageOffset + 22));
     }
     var dims = computeColumnWidthsMm(model.dates.length);
     var pageWidthMm = 287.95, numberWidthMm = dims.numberMm, nameWidthMm = dims.nameMm;
@@ -827,9 +805,7 @@
       if (assignment.manualOnly !== true && teacherId) {
         teacher = model.roster.find(function (person) { return String(person.id || '') === teacherId; }) || null;
       }
-      if (assignment.manualOnly === true && assignment.displayName) {
-        // Hand-entered floor monitors are printed as independent rows below.
-      } else if (!teacher && assignment.displayName) {
+      if (!teacher && assignment.displayName) {
         var matched = resolveManualFloorName(assignment.displayName);
         if (matched.status === 'matched') teacher = matched.teacher;
         else {
@@ -837,8 +813,8 @@
           if (!floorWarningKeys.has(warningKey)) {
             floorWarningKeys.add(warningKey);
             floorWarnings.push(matched.status === 'ambiguous'
-              ? 'يوجد اسم خارجي لمراقب الدور يطابق أكثر من معلم؛ يلزم تحديد المراقب من دليل الكنترول.'
-              : 'يوجد اسم خارجي لمراقب الدور غير مرتبط بدليل المعلمين؛ سيظهر في كشف التوقيع اليومي فقط.');
+              ? 'يوجد اسم لمراقب الدور يطابق أكثر من معلم؛ يلزم تحديد المعلم الصحيح من الدليل.'
+              : 'اسم مراقب الدور غير مرتبط بدليل المعلمين؛ سيظهر في كشف التوقيع والواتساب، ولا يمكن وضع نقطة على صف معلم قبل ربطه بمعلم من الدليل.');
           }
         }
       }
@@ -907,11 +883,6 @@
       }).join('');
       return '<td class="om-day-cell ' + cellClass + '">' + content + '</td>';
     }
-    externalFloorRows.forEach(function (person) {
-      person.externalFloorDates.forEach(function (date) {
-        manualFloorDots.add(personKey(person) + '|' + date);
-      });
-    });
     function floorCell(teacher, date, band) {
       var duty = model.duties.get(personKey(teacher) + '|' + date);
       var active = !!(duty && duty.floorMonitor) || manualFloorDots.has(personKey(teacher) + '|' + date);
