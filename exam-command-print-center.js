@@ -1155,7 +1155,6 @@
         if (!val(item.name) || val(item.name) === '—') return '';
         floorNumber += 1;
         return '<tr><td class="floor-index">' + floorNumber + '</td><td class="floor-name">' +
-          '<span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span> ' +
           esc(item.name) + '</td><td class="floor-period">' +
           esc(item.periodLabel || item.periodId || '—') +
           '</td><td class="floor-signature"></td></tr>';
@@ -1315,7 +1314,7 @@
             ? '<div class="cr-section-title">مراقبو الدور — تعيين يدوي</div>' +
               '<table class="cr-table"><thead><tr><th>اسم مراقب الدور</th><th>الفترة</th></tr></thead><tbody>' +
               model.floorMonitors.map(function (item) {
-                return '<tr><td><span class="om-floor-indicator" role="img" aria-label="مراقب الدور">●</span> '+esc(item.name)+'</td><td>'+esc(item.periodLabel)+'</td></tr>';
+                return '<tr><td>'+esc(item.name)+'</td><td>'+esc(item.periodLabel)+'</td></tr>';
               }).join('') + '</tbody></table>'
             : '';
           var header = '<header class="cr-header"><div class="cr-header-right">سلطنة عُمان<br>وزارة التعليم<br>'+
