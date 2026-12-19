@@ -476,8 +476,23 @@
       (held.map(item=>renderPerson(item,true)).join('')||'<div class="edm-ie-empty">لا يوجد معلمون في الحفظ المؤقت.</div>')+'</section></div>'+
       '<footer><span>ت = تصحيح</span><span>ط = مراقبة الدور</span><span>خ = اللجنة الخاصة</span><span>م = تكليف مدفوع للثاني عشر</span></footer></aside>';
   }
+  function releaseRowMatchesTeacher(teacher,row) {
+    const source=teacher?.source||teacher;
+    const date=dateKey(row?.releaseDate||row?.savedReleaseDate||row?.date);
+    const groupId=String(row?.groupId||'').trim();
+    const keys=Array.isArray(row?.subjectMatchKeys)?row.subjectMatchKeys:
+      Array.isArray(row?.matchSubjects)?row.matchSubjects:(row?.subjectKey?[row.subjectKey]:[]);
+    const stages=Array.isArray(row?.stageIds)&&row.stageIds.length?row.stageIds:(row?.stageId?[row.stageId]:[]);
+    if(!source||!date||!groupId||!keys.length||!stages.length)return false;
+    const tokens=new Set();
+    stages.forEach(stage=>keys.forEach(key=>{
+      if(String(key||'').trim())tokens.add('__release__:'+groupId+'|'+String(stage)+'|'+String(key));
+    }));
+    return tokens.size>0&&ConstraintValidator.isGradingReleaseDay(source,date,{[date]:tokens});
+  }
   function renderTeacherDayMatrix(rows,which,stats) {
-    const people=activeRenderContext?.rows===rows?activeRenderContext.roster:roster();
+    const context=activeRenderContext?.rows===rows?activeRenderContext:buildRenderContext(rows);
+    const people=context.roster||roster();
     const floorSchedule=Array.isArray(state?.examSchedule)?state.examSchedule:[];
     const activeFloorPeriods=new Set(floorSchedule
       .filter(exam=>['grade9','grade10','grade11'].includes(String(exam.stageId||'')))
@@ -485,29 +500,65 @@
     const floorRows=(Array.isArray(state?.floorMonitorAssignments)?state.floorMonitorAssignments:[])
       .filter(item=>activeFloorPeriods.has(dateKey(item.date)+'|'+String(item.periodId||'')));
     const specialRows=window.ExamSpecialCommittee?.getPrintRecords?.()||[];
-    const releaseMap=getReleaseMap();
+    const releaseRows=(Array.isArray(state?.gradingReleaseSchedule)?state.gradingReleaseSchedule:[])
+      .filter(item=>item&&item.status==='released'&&dateKey(item.releaseDate||item.savedReleaseDate||item.date));
     const dateSet=new Set(rows.map(row=>dateKey(row.date)).filter(Boolean));
-    Object.keys(releaseMap||{}).forEach(date=>{const key=dateKey(date);if(key)dateSet.add(key);});
+    releaseRows.forEach(item=>dateSet.add(dateKey(item.releaseDate||item.savedReleaseDate||item.date)));
     floorRows.forEach(item=>{const key=dateKey(item.date);if(key)dateSet.add(key);});
     specialRows.forEach(item=>{const key=dateKey(item.date);if(key)dateSet.add(key);});
     const dates=[...dateSet].sort();
     if(!people.length||!dates.length)return '<div class="edm-ie-matrix-empty">لا توجد بيانات معلمين أو أيام لعرضها.</div>';
+
+    // Index every task source once. Rendering each teacher/date cell is now O(1)
+    // look-up rather than repeatedly filtering all committees and duty records.
+    const floorByTeacherDate=new Map(),specialByTeacherDate=new Map();
+    const correctionByTeacherDate=new Map(),correctionRowsByTeacher=new Map();
+    const addToIndex=(index,key,value)=>{
+      if(!index.has(key))index.set(key,[]);
+      index.get(key).push(value);
+    };
+    floorRows.forEach(item=>{
+      const id=String(item.teacherId||'').trim(),date=dateKey(item.date);
+      if(id&&date)addToIndex(floorByTeacherDate,id+'|'+date,item);
+    });
+    specialRows.forEach(item=>{
+      const date=dateKey(item.date);
+      if(!date)return;
+      const ids=new Set([item.inv1?.id,item.inv2?.id,item.inv1Id,item.inv2Id]
+        .map(value=>String(value||'').trim()).filter(Boolean));
+      ids.forEach(id=>addToIndex(specialByTeacherDate,id+'|'+date,item));
+    });
+    releaseRows.forEach(item=>{
+      const date=dateKey(item.releaseDate||item.savedReleaseDate||item.date);
+      people.forEach(teacher=>{
+        const id=String(teacher.id||'').trim();
+        if(!id||!releaseRowMatchesTeacher(teacher,item))return;
+        addToIndex(correctionByTeacherDate,id+'|'+date,item);
+        addToIndex(correctionRowsByTeacher,id,item);
+      });
+    });
+
     const query=searchQuery.trim().toLocaleLowerCase('ar');
-    const filtered=people.filter(teacher=>!query||
-      (teacherName(teacher)+' '+String(teacher.subject||'')).toLocaleLowerCase('ar').includes(query)||
-      dates.some(date=>rows.some(row=>dateKey(row.date)===date&&
-        [row.inv1?.id,row.inv2?.id].some(id=>String(id||'')===String(teacher.id))&&
-        ('لجنة '+String(row.committeeNum||row.committeeLabel||row.uid)+' '+String(row.subject||'')).toLocaleLowerCase('ar').includes(query)))
-    ).sort((a,b)=>teacherName(a).localeCompare(teacherName(b),'ar'));
+    const filtered=people.filter(teacher=>{
+      if(!query)return true;
+      if((teacherName(teacher)+' '+String(teacher.subject||'')).toLocaleLowerCase('ar').includes(query))return true;
+      return dates.some(date=>(context.assignedByTeacherDate.get(String(teacher.id)+'|'+date)||[])
+        .some(row=>('لجنة '+String(row.committeeNum||row.committeeLabel||row.uid)+' '+String(row.subject||''))
+          .toLocaleLowerCase('ar').includes(query)));
+    }).sort((a,b)=>teacherName(a).localeCompare(teacherName(b),'ar'));
     const header='<thead><tr><th class="matrix-teacher-head">المعلم / التخصص</th>'+
       dates.map(date=>'<th><strong>'+esc(dayNo(date))+'</strong><small>'+esc(date)+'</small></th>').join('')+
       '</tr></thead>';
     const body=filtered.map(teacher=>{
+      const teacherId=String(teacher.id||'');
+      const canMoveCorrection=which==='edit'&&
+        (correctionRowsByTeacher.get(teacherId)||[]).some(item=>item.policyLocked!==true);
       const cells=dates.map(date=>{
-        const tasks=[];
-        rows.filter(row=>dateKey(row.date)===date).forEach(row=>{
+        const key=teacherId+'|'+date,tasks=[];
+        const assigned=context.assignedByTeacherDate.get(key)||[];
+        assigned.forEach(row=>{
           ['inv1','inv2'].forEach(slot=>{
-            if(String(row[slot]?.id||'')!==String(teacher.id))return;
+            if(String(row[slot]?.id||'')!==teacherId)return;
             const editable=which==='edit'||which==='proposal';
             const label='لجنة '+String(row.committeeNum??row.committeeLabel??row.uid);
             tasks.push('<div class="matrix-task committee stage-'+stageKey(row)+'"'+
@@ -516,28 +567,38 @@
               '<small>'+esc(row.start||'')+' – '+esc(row.end||'')+'</small></div>');
           });
         });
-        specialRows.filter(item=>dateKey(item.date)===date&&
-          [item.inv1?.id,item.inv2?.id,item.inv1Id,item.inv2Id].some(id=>String(id||'')===String(teacher.id))
-        ).forEach(item=>tasks.push('<div class="matrix-task special"><b>اللجنة الخاصة / اللقاء</b><span>'+
+        (specialByTeacherDate.get(key)||[]).forEach(item=>tasks.push('<div class="matrix-task special"><b>اللجنة الخاصة / اللقاء</b><span>'+
           esc(item.stageLabel||item.grade||'تكليف خاص')+'</span><small>'+esc(item.committeeNum||item.committeeLabel||'خاصة')+' · '+
           esc(item.start||'')+' – '+esc(item.end||'')+'</small></div>'));
-        floorRows.filter(item=>dateKey(item.date)===date&&String(item.teacherId||'')===String(teacher.id))
-          .forEach(item=>tasks.push('<div class="matrix-task floor"><b>مراقبة الدور</b><span>'+
-            esc(item.subjectLabel||item.subject||'')+'</span><small>'+esc(item.periodLabel||item.periodId||'')+'</small></div>'));
-        if(ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMap))
-          tasks.push('<div class="matrix-task correction"><b>تصحيح (ت)</b><span>تفريغ للتصحيح</span></div>');
-        return '<td class="matrix-cell">'+(tasks.length?tasks.join(''):'<div class="matrix-empty" aria-label="لا يوجد تكليف"> </div>')+'</td>';
+        (floorByTeacherDate.get(key)||[]).forEach(item=>tasks.push('<div class="matrix-task floor"><b>مراقبة الدور</b><span>'+
+          esc(item.subjectLabel||item.subject||'')+'</span><small>'+esc(item.periodLabel||item.periodId||'')+'</small></div>'));
+        (correctionByTeacherDate.get(key)||[]).forEach(item=>{
+          const movable=which==='edit'&&item.policyLocked!==true;
+          const releaseKey=String(item.key||'');
+          tasks.push('<div class="matrix-task correction"'+
+            (movable?' draggable="true" data-editor-drag="correction" data-editor-correction-key="'+esc(releaseKey)+
+              '" data-editor-source-date="'+esc(date)+'" data-editor-teacher="'+esc(teacherId)+'"':'')+'>'+
+            '<b>تصحيح (ت)</b><span>'+esc(item.subjectLabel||item.groupLabel||'تفريغ للتصحيح')+
+            ' · '+esc(item.stageLabel||'')+'</span>'+
+            (movable?'<small>اسحب البطاقة إلى يوم آخر لنقل موعد التفريغ للمجموعة كاملة</small>':'<small>موعد تصحيح مثبت حسب إعدادات النظام</small>')+
+            '</div>');
+        });
+        const correctionDrop=canMoveCorrection
+          ?' data-editor-correction-drop="true" data-editor-target-date="'+esc(date)+
+            '" data-editor-target-teacher="'+esc(teacherId)+'"':'';
+        return '<td class="matrix-cell"'+correctionDrop+'>'+
+          (tasks.length?tasks.join(''):'<div class="matrix-empty" aria-label="لا يوجد تكليف"> </div>')+'</td>';
       }).join('');
-      const stat=stats?.get(String(teacher.id));
+      const stat=stats?.get(teacherId);
       return '<tr><th class="matrix-teacher"><b>'+esc(teacherName(teacher))+'</b><small>'+esc(teacher.subject||'التخصص غير محدد')+'</small>'+
         '<small>'+fmtHours(stat?.coreHours||0)+' س 9–11 · '+fmtHours(stat?.paidHours||0)+' س 12 · '+
         String(stat?.coreDays?.size||0)+' أيام أساسية</small></th>'+cells+'</tr>';
     }).join('');
     return '<div class="edm-ie-matrix-scroll"><table class="edm-ie-matrix">'+header+'<tbody>'+
       (body||'<tr><td colspan="'+(dates.length+1)+'" class="edm-ie-matrix-empty">لا توجد نتائج مطابقة للبحث.</td></tr>')+
-      '</tbody></table></div><div class="edm-ie-matrix-legend"><span class="committee">لجنة / مراقبة</span><span class="correction">تصحيح</span><span class="floor">مراقبة الدور</span><span class="special">اللجنة الخاصة / اللقاء</span><span class="empty">خلية بيضاء: لا يوجد تكليف</span></div>';
+      '</tbody></table></div><div class="edm-ie-matrix-legend"><span class="committee">لجنة / مراقبة</span><span class="correction">تصحيح — اسحب الأخضر لتحريك موعده في التعديل</span><span class="floor">مراقبة الدور</span><span class="special">اللجنة الخاصة / اللقاء</span><span class="empty">خلية بيضاء: لا يوجد تكليف</span></div>';
   }
-  function renderKpis(rows,computed,validationDeferred=false) {
+    function renderKpis(rows,computed,validationDeferred=false) {
     const s=computed||summary(rows),m=s.metrics;
     const dayEquityValue=s.measured>=2?m.daysPct+'%':'—';
     const dayEquityNote=s.measured>=2
@@ -712,6 +773,9 @@
       id+' .matrix-task.stage-grade11{background:#fffbeb;border-color:#e7d2a3;color:#854d0e}',
       id+' .matrix-task.stage-grade12{background:#f1f5f9;border-color:#c5b579;color:#0b192c}',
       id+' .matrix-task.correction{background:#dcfce7;border-color:#86efac;color:#166534}',
+      id+' .matrix-task.correction[draggable=true]{cursor:grab;border-style:dashed}',
+      id+' .matrix-task.correction[draggable=true]:active{cursor:grabbing}',
+      id+' .edm-ie-matrix .matrix-cell.correction-drop-active{outline:2px dashed #059669;outline-offset:-4px;background:#f0fdf4;box-shadow:inset 0 0 0 3px rgba(5,150,105,.1)}',
       id+' .matrix-task.floor{background:#fce7f3;border-color:#f9a8d4;color:#9d174d}',
       id+' .matrix-task.special{background:#e2e8f0;border-color:#cbd5e1;color:#334155}',
       id+' .edm-ie-matrix-legend{display:flex;flex-wrap:wrap;gap:7px;padding:8px 2px;color:#475569;font-size:9px}',
@@ -1020,9 +1084,15 @@
     }
   }
   function dragStart(event) {
-    const seat=event.target.closest('[data-editor-drag="seat"]'),storage=event.target.closest('[data-editor-drag="storage"]');
-    if(!seat&&!storage)return;
-    if(seat){
+    const correction=event.target.closest('[data-editor-drag="correction"]');
+    const seat=event.target.closest('[data-editor-drag="seat"]');
+    const storage=event.target.closest('[data-editor-drag="storage"]');
+    if(!correction&&!seat&&!storage)return;
+    if(correction){
+      if(currentMode()!=='edit')return;
+      dragPayload={kind:'correction',releaseKey:String(correction.dataset.editorCorrectionKey||''),
+        sourceDate:String(correction.dataset.editorSourceDate||''),teacherId:String(correction.dataset.editorTeacher||'')};
+    } else if(seat){
       const uid=seat.dataset.editorUid,slot=seat.dataset.editorSlot,row=rowsCache.find(item=>String(item.uid)===String(uid));
       dragPayload={kind:'seat',teacherId:String(row?.[slot]?.id||''),fromUid:uid,fromSlot:slot};
     } else dragPayload={kind:'storage',teacherId:String(storage.dataset.editorTeacher||''),fromHeld:storage.dataset.editorHeld==='true'};
@@ -1031,9 +1101,17 @@
   function dragOver(event) {
     const pool=event.target.closest('[data-editor-pool]');
     const seat=event.target.closest('[data-editor-drop="true"]');
+    const correctionTarget=event.target.closest('[data-editor-correction-drop="true"]');
     if(['proposal','edit'].includes(currentMode())&&pool?.dataset.editorPool==='unassigned'&&dragPayload?.kind==='storage'&&dragPayload.fromHeld){event.preventDefault();pool.classList.add('drop-active');return;}
     if(['proposal','edit'].includes(currentMode())&&pool?.dataset.editorPool==='held'&&dragPayload?.kind==='seat'){
       event.preventDefault();pool.classList.add('drop-active');return;
+    }
+    if(currentMode()==='edit'&&dragPayload?.kind==='correction'&&correctionTarget&&
+       String(correctionTarget.dataset.editorTargetTeacher||'')===String(dragPayload.teacherId||'')){
+      event.preventDefault();
+      if(event.dataTransfer)event.dataTransfer.dropEffect='move';
+      correctionTarget.classList.add('correction-drop-active');
+      return;
     }
     if(seat&&['proposal','edit'].includes(currentMode())){event.preventDefault();seat.classList.add('drop-active');}
   }
@@ -1044,9 +1122,33 @@
     if(pool&&!pool.contains(event.relatedTarget))pool.classList.remove('drop-active');
     const seat=event.target.closest('[data-editor-drop="true"]');
     if(seat&&!seat.contains(event.relatedTarget))seat.classList.remove('drop-active');
+    const correctionTarget=event.target.closest('[data-editor-correction-drop="true"]');
+    if(correctionTarget&&!correctionTarget.contains(event.relatedTarget))correctionTarget.classList.remove('correction-drop-active');
   }
-  function drop(event) {
+  async function drop(event) {
     let data=dragPayload;try{data=JSON.parse(event.dataTransfer.getData('application/json')||'null')||data;}catch(_){}
+    const correctionTarget=event.target.closest('[data-editor-correction-drop="true"]');
+    if(data?.kind==='correction'&&correctionTarget&&currentMode()==='edit'&&
+       String(correctionTarget.dataset.editorTargetTeacher||'')===String(data.teacherId||'')){
+      event.preventDefault();correctionTarget.classList.remove('correction-drop-active');
+      const targetDate=String(correctionTarget.dataset.editorTargetDate||'');
+      dragPayload=null;
+      if(!data.releaseKey||!targetDate||targetDate===data.sourceDate)return;
+      const api=window.ExamDistributionManagerAPI;
+      if(typeof api?.moveCorrectionReleaseDate!=='function'){
+        notify('تعذر نقل التصحيح؛ مسار الحفظ الآمن غير متاح في هذه النسخة.','error');
+        return;
+      }
+      try{
+        const saved=await api.moveCorrectionReleaseDate(data.releaseKey,targetDate);
+        render();
+        notify(saved?'تم نقل يوم التصحيح وحفظه في مسودة التعديل.':'لم يتم نقل التصحيح؛ راجع صلاحية الصف والمادة وحالة الحفظ السحابي.',saved?'success':'error');
+      }catch(error){
+        render();
+        notify(error?.message||'تعذر نقل يوم التصحيح وحفظه.','error');
+      }
+      return;
+    }
     const pool=event.target.closest('[data-editor-pool]');
     if(pool?.dataset.editorPool==='unassigned'&&data?.kind==='storage'&&data.fromHeld){
       event.preventDefault();pool.classList.remove('drop-active');returnToUnassigned(data.teacherId);dragPayload=null;return;
