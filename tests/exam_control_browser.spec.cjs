@@ -842,6 +842,40 @@ test("edit workspace approval uses optimistic cloud revision and preserves offic
   expect(final.conflict).toContain("تعارض نسخة");
 });
 
+test("floor-monitor approval rejects an active special-committee conflict without publishing the draft", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "1",
+    subjectKey: "اختبار اول",
+    teacherId: "duty-swap-teacher-7"
+  }];
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#exam-workspace-edit").click();
+  await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
+  await page.locator("#exam-workspace-approve-edit").click();
+  await expect(page.locator("#toast-container")).toContainText("اللجنة الخاصة", { timeout: 15000 });
+
+  const stateAfter = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return {
+      mode: window.ExamDistributionWorkspace.activeMode,
+      floorMonitorIds: state.floorMonitorAssignments.map(item => item.teacherId),
+      officialFloorMonitorIds: envelope.officialSnapshot.floorMonitorAssignments.map(item => item.teacherId),
+      draftFloorMonitorIds: envelope.officialEditWorkspace.payload.floorMonitorAssignments.map(item => item.teacherId),
+      officialVersion: envelope.officialSnapshot.distributionVersion
+    };
+  });
+  expect(stateAfter.mode).toBe("edit");
+  expect(stateAfter.floorMonitorIds).toContain("duty-swap-teacher-7");
+  expect(stateAfter.officialFloorMonitorIds).toContain("duty-swap-teacher-7");
+  expect(stateAfter.draftFloorMonitorIds).toContain("duty-swap-teacher-7");
+  expect(stateAfter.officialVersion).toBe(3);
+  expect(calls.filter(call => call.action === "save_state").length).toBe(0);
+});
+
 test("edit workspace approval publishes the validated draft and closes the workspace", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
