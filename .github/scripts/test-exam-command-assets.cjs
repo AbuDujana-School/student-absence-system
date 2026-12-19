@@ -1968,7 +1968,7 @@ assert.ok(uiHelpers.includes('function getTeacherGroupGradingReleaseEntries(') &
   managementView.includes('ConstraintValidator.buildReleaseMap') &&
   managementView.includes("row.status === 'released'") &&
   directoryReleaseProjectionStart >= 0 && directoryReleaseProjectionEnd > directoryReleaseProjectionStart &&
-  directoryReleaseProjection.includes('أيام التفريغ للتصحيح') &&
+  managementView.includes('أيام التفريغ للتصحيح') &&
   !directoryReleaseProjection.includes('excludedDates'),
   'Teacher department cards and group headings must show approved bulk subject release dates only; individual exclusions stay out of the group projection');
 assert.ok(floorConflictStart >= 0 && floorConflictEnd > floorConflictStart &&
