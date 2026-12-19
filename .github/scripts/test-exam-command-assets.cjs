@@ -384,6 +384,10 @@ assert.equal(html.split(distributionManagerScriptHref).length - 1, 1,
   'Exam Control must load exactly one dedicated distribution manager');
 assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
   'Exam Control must load the versioned interactive distribution editor');
+assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.length[\s\S]*?intervals\.some\(\(item,index\)=>index>0&&item\.start<intervals\[index-1\]\.end\)/,
+  'Manual edit may retain multiple same-day committees only when every reliable interval is non-overlapping.');
+assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
+  'Every committee in a multi-committee same-day edit must carry the same teacher override marker.');
 assert.ok(interactiveEditor.includes('function candidateIssue') &&
   interactiveEditor.includes('dashboardManualOverride') &&
   interactiveEditor.includes('data-editor-store') &&
