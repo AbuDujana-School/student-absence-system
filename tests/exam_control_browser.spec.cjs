@@ -17630,3 +17630,108 @@ test("critical-day analysis never marks a day complete when reserve projection f
   expect(result.reason).toContain("تعذر التحقق من الاحتياط الأساسي");
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+
+test("critical-day committee coverage cannot double-book a teacher from the proposed Grade 12 paid roster", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  const date = "2026/12/24";
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.teachers = {
+    omani: [
+      { id: "critical-paid-candidate", name: "معلم مدفوع مقترح", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+    ],
+    expat: []
+  };
+  payload.monitorCountByStageDate = { ["grade9|" + date]: 1 };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const date = "2026/12/24";
+    state.monitorCountByStageDate = { ["grade9|" + date]: 1 };
+    state.monitorNationalityByStageDate = {};
+    state.lockedCommittees = {};
+    state.floorMonitorAssignments = [];
+    const coreCommittee = {
+      uid: "critical-paid-candidate-core-seat",
+      stageId: "grade9",
+      grade: "تاسع",
+      committeeNum: 1,
+      date,
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"],
+      inv1: null,
+      inv2: null
+    };
+    state.assignments = [coreCommittee];
+    const paidProposal = [{
+      uid: "critical-paid-candidate-grade12",
+      stageId: "grade12",
+      grade: "ثاني عشر",
+      committeeNum: 1,
+      date,
+      periodId: "1",
+      start: "10:00",
+      end: "12:00",
+      startMin: 600,
+      endMin: 720,
+      hours: 2,
+      subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"],
+      inv1: {
+        id: "critical-paid-candidate",
+        name: "معلم مدفوع مقترح",
+        nat: "عماني",
+        subject: "أخصائي",
+        directoryGroup: "specialists"
+      },
+      inv2: null
+    }];
+    state.pendingDistributionProposal = {
+      committees: [],
+      grade12Committees: paidProposal
+    };
+    const row = {
+      key: "grade9|life-skills|activities",
+      groupId: "activities-life-skills",
+      stageId: "grade9",
+      examDate: "2026/12/20",
+      subjectMatchKeys: ["المهارات الحياتية"],
+      teacherCount: 1,
+      status: "pending",
+      policyLocked: false
+    };
+    const before = JSON.stringify({
+      assignments: state.assignments,
+      proposal: state.pendingDistributionProposal,
+      decisions: state.gradingReleaseDecisions || {}
+    });
+    const analysis = ConstraintValidator.analyzeGradingReleaseDates(
+      state.assignments,
+      [...state.teachers.omani, ...state.teachers.expat],
+      [row],
+      {}
+    );
+    return {
+      recommendation: analysis.recommendations[0],
+      unchanged: before === JSON.stringify({
+        assignments: state.assignments,
+        proposal: state.pendingDistributionProposal,
+        decisions: state.gradingReleaseDecisions || {}
+      })
+    };
+  });
+  expect(result.recommendation.recommendedReleaseDate).toBe(date);
+  expect(result.recommendation.shortage).toBe(1);
+  expect(result.recommendation.reserveEvaluationAvailable).toBe(false);
+  expect(result.recommendation.reason).toContain("1 مقعد");
+  expect(result.unchanged).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
