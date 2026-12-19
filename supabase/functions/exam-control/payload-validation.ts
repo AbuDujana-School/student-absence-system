@@ -365,13 +365,22 @@ function validExamCorePayload(value: unknown, allowManualSameDayAssignments = fa
 function validWorkspaceEditorState(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isPlainObject(value)) return false;
-  const allowedFields = new Set(["temporaryHoldIds"]);
+  const allowedFields = new Set(["temporaryHoldIds", "stagedSeatKeys"]);
   if (Object.keys(value).some(key => !allowedFields.has(key)) ||
       !Array.isArray(value.temporaryHoldIds) || value.temporaryHoldIds.length > 500) return false;
   const seen = new Set<string>();
   for (const rawId of value.temporaryHoldIds) {
     if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 || seen.has(rawId)) return false;
     seen.add(rawId);
+  }
+  if (value.stagedSeatKeys !== undefined) {
+    if (!Array.isArray(value.stagedSeatKeys) || value.stagedSeatKeys.length > 1000) return false;
+    const stagedSeen = new Set<string>();
+    for (const rawKey of value.stagedSeatKeys) {
+      if (typeof rawKey !== "string" || rawKey.length > 264 ||
+          !/^[^|\r\n]{1,256}\|(inv1|inv2)$/.test(rawKey) || stagedSeen.has(rawKey)) return false;
+      stagedSeen.add(rawKey);
+    }
   }
   return true;
 }
