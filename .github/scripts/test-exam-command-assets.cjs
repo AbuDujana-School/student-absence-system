@@ -48,7 +48,7 @@ assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
 const stylesheetHref = './exam-command.css?v=20261219-three-card-settings-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261220-proposed-grade12-seat-exclusion-6';
+const rulesScriptHref = './exam-command-rules.js?v=20261220-critical-day-invalid-seat-7';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261219-classification-eligibility-1';
@@ -505,6 +505,10 @@ assert.match(html, /paidAssignments\.forEach\(item => \{[\s\S]*?assigned\.add\(S
 assert.match(html, /assigned\.add\(String\(id\)\)/);
 assert.match(distributionManager, /row\.reserveShortage[\s\S]*?row\.reserveAdditionalAvailable/,
   'The admin must see primary and additional reserve coverage beside each critical-day recommendation.');
+assert.match(rules, /if\(required<2&&lock\.inv2Id\)invalidFixed\+\+/,
+  'A fixed second-seat pin must invalidate a one-seat committee in critical-day coverage analysis.');
+assert.match(rules, /const shortage=invalidFixed\+Math\.max\(0,required-matched\)/,
+  'Critical-day coverage must include invalid extra manual seat locks in its shortage score.');
 assert.match(rules, /reserveShortage=dayPeriods\.reduce/);
 assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأساسي ناقص/);
 
@@ -1057,9 +1061,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v327['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v328['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v195['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v196['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1429,7 +1433,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v327['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v328['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
