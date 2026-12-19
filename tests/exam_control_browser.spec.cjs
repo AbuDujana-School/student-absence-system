@@ -3117,7 +3117,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
       item: item || null,
       teacherCount: (state.teachers?.omani || []).length + (state.teachers?.expat || []).length,
       signature: ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]).includes("مراقب خارجي للطباعة فقط"),
-      matrix: ExamOfficialPrintCenter.matrixHtml(["2026/12/20"]).includes("مراقب خارجي للطباعة فقط")
+      matrix: ExamOfficialPrintCenter.matrixHtml(["2026/12/20"])
     };
   });
   expect(printOnlyName.item).toMatchObject({
@@ -3125,7 +3125,12 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   });
   expect(printOnlyName.teacherCount).toBe(teacherCountBeforePrintOnlyName);
   expect(printOnlyName.signature).toBe(true);
-  expect(printOnlyName.matrix).toBe(false);
+  expect(printOnlyName.matrix).toContain('<td class="om-teacher">مراقب خارجي للطباعة فقط</td>');
+  const printOnlyRow = printOnlyName.matrix.split('<tr class="om-reference-row">')
+    .find(row => row.includes('<td class="om-teacher">مراقب خارجي للطباعة فقط</td>'));
+  expect(printOnlyRow).toBeTruthy();
+  expect(printOnlyRow.slice(0, printOnlyRow.indexOf("</tr>")))
+    .toContain('aria-label="مراقب الدور"');
   const cloudPrintOnlyRecord = calls.filter(call => call.action === "save_state")
     .at(-1)?.payload?.workspace?.payload?.floorMonitorAssignments?.find(item =>
       item.displayName === "مراقب خارجي للطباعة فقط" && item.manualOnly === true
@@ -3148,6 +3153,35 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     periodId: "1",
     teacherId: seeded.spare.id
   });
+});
+
+test("official floor-monitor names appear as ordinary WhatsApp names and marked rows in the matrix", async ({ page }) => {
+  await openExam(page, { role:"admin", payload:buildDutySwapFixture(), workspaceMode:false });
+  await expectExamBootComplete(page, 15000);
+  const result = await page.evaluate(() => {
+    state.floorMonitorAssignments = [{
+      date:"2026/12/20",
+      periodId:"1",
+      subjectKey:"اختبار اول",
+      teacherId:"manual-floor:typed-salem",
+      displayName:"سالم بن راشد",
+      manualOnly:true
+    }];
+    return {
+      whatsapp:ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20"),
+      matrix:ExamOfficialPrintCenter.matrixHtml(["2026/12/20"]),
+      signature:ExamOfficialPrintCenter.signatureHtml(["2026/12/20"])
+    };
+  });
+  expect(result.whatsapp).toContain("1. سالم بن راشد");
+  expect(result.whatsapp).not.toContain("مراقب الدور");
+  expect(result.whatsapp).not.toContain("مراقب دور");
+  expect(result.matrix).toContain('<td class="om-teacher">سالم بن راشد</td>');
+  const row = result.matrix.split('<tr class="om-reference-row">')
+    .find(value => value.includes('<td class="om-teacher">سالم بن راشد</td>'));
+  expect(row).toBeTruthy();
+  expect(row.slice(0, row.indexOf("</tr>"))).toContain('aria-label="مراقب الدور"');
+  expect(result.signature).toContain("سالم بن راشد");
 });
 
 test("unauthorized teacher is rejected before the exam state is requested", async ({ page }) => {
@@ -13599,9 +13633,12 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   expect(result.matrix).toContain('id="unmatched-alert"');
   expect(result.matrix).toContain("om-reference-warning no-print");
   expect(result.matrix).toContain("data-open-floor-manager");
-  expect(result.matrix).not.toContain("مراقب دور خارجي من خارج الدليل");
-  expect(result.matrix).not.toContain("مراقب دور (يدوي):");
-  expect(result.matrix).not.toContain('<td class="om-teacher">مراقب دور خارجي من خارج الدليل</td>');
+  expect(result.matrix).toContain('<td class="om-teacher">مراقب دور خارجي من خارج الدليل</td>');
+  const externalFloorRow = result.matrix.split('<tr class="om-reference-row">')
+    .find(row => row.includes('<td class="om-teacher">مراقب دور خارجي من خارج الدليل</td>'));
+  expect(externalFloorRow).toBeTruthy();
+  expect(externalFloorRow.slice(0, externalFloorRow.indexOf("</tr>")))
+    .toContain('aria-label="مراقب الدور"');
 });
 
 test("floor-monitor day save removes existing names even when their eligibility changed and allows a day with no floor monitors", async ({ page }) => {
