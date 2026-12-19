@@ -1078,6 +1078,21 @@ assert.ok(floorMonitorManager.includes('getContext') &&
   floorMonitorManager.includes('resolveLegacySelection') &&
   floorMonitorManager.includes('سجلات مراقبي الدور القديمة'),
   'The manager must provide subject-aware selection and a legacy-record review panel');
+const floorConflictSource = distributionManager.match(/function floorMonitorConflict\([\s\S]*?\n  }/);
+assert.ok(floorConflictSource &&
+  !floorConflictSource[0].includes('isSubjectConflict') &&
+  !distributionManager.includes('يُستبعد معلمو مادة الاختبار من الفترة نفسها') &&
+  distributionManager.includes('لا يُشترط توافق تخصص المعلم مع مادة الاختبار'),
+  'Floor-monitor eligibility must not apply committee subject conflicts or subject-based exclusions');
+assert.ok(officialPrintCenter.includes('floorSource.filter(function (item) {') &&
+  officialPrintCenter.includes("return item && dateKey(item.date) === date;") &&
+  officialPrintCenter.includes('targetPeriod.names.push(val(person.name))'),
+  'Every official floor-monitor assignment, including a manual name, must be added to the regular WhatsApp period roster without a marker');
+assert.ok(officialPrintCenter.includes('manualFloorDots.add(personKey(teacher) + \'|\' + date)') &&
+  officialPrintCenter.includes('floorCell(teacher, date, band)') &&
+  officialPrintCenter.includes('om-floor-indicator'),
+  'A matched floor-monitor assignment must mark only the existing narrow floor-monitor cell on the teacher row');
+
 assert.ok(distributionManager.includes('window.ExamFloorMonitorManagerAPI') &&
   distributionManager.includes('subjectKey') &&
   distributionManager.includes('persistDutyEditAtomically(snapshot)'),
@@ -1766,7 +1781,7 @@ const dailyMatrixChecks = {
   committeeCode9_2: dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>'),
   noDutySubjectOrReserve: !dayMatrixHtml.includes('om-duty-subject') && !dayMatrixHtml.includes('om-reserve-cell'),
   genericDailyOnlyWarning: dayMatrixHtml.includes('om-reference-warning no-print') &&
-    dayMatrixHtml.includes('سيظهر في كشف التوقيع اليومي فقط'),
+    dayMatrixHtml.includes('ولا يمكن وضع نقطة على صف معلم قبل ربطه بمعلم من الدليل'),
   noDuplicateTeacherRow: !dayMatrixHtml.includes('<td class="om-teacher">هشام البدوي</td>')
 };
 const failedDailyMatrixChecks = Object.entries(dailyMatrixChecks)
@@ -1832,7 +1847,7 @@ const referenceFloorDots = (reference64Html.match(/class="om-floor-indicator"/g)
 const referenceUnmatchedAlert = reference64Html.match(/<aside id="unmatched-alert"[\s\S]*?<\/aside>/);
 assert.equal(referenceFloorDots,17,'The 64-teacher reference matrix must show exactly 17 matched floor-monitor dots');
 assert.ok(referenceUnmatchedAlert && (referenceUnmatchedAlert[0].match(/<li>/g)||[]).length===1 &&
-  referenceUnmatchedAlert[0].includes('سيظهر في كشف التوقيع اليومي فقط') &&
+  referenceUnmatchedAlert[0].includes('ولا يمكن وضع نقطة على صف معلم قبل ربطه بمعلم من الدليل') &&
   !referenceUnmatchedAlert[0].includes('هشام البدوي') &&
   referenceUnmatchedAlert[0].includes('data-open-floor-manager'),
   'The 17 matched floor-monitor names must create one generic on-screen-only alert and a link to teacher selection, without exposing an external name');
