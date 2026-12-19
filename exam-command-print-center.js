@@ -1081,7 +1081,6 @@
       periodLabel:first && typeof getExamPeriodLabel === 'function' ? val(getExamPeriodLabel(first)) : '',
       floorMonitors:floorMonitors,
       monitorCount:monitorNames.size,
-      reserveNames:[]
     };
   }
   function signatureGradeHtml(record) {

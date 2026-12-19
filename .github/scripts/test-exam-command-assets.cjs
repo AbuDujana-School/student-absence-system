@@ -1514,18 +1514,16 @@ const whatsappModelSource = officialPrintCenter.slice(
   officialPrintCenter.indexOf('function whatsappDailyMessage(')
 );
 assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = new Map()') &&
-  officialPrintCenter.includes('state.floorMonitorAssignments') &&
-  officialPrintCenter.includes('model.floorMonitors.length') &&
-  matrixModelSource.includes('state.standbyPlan') &&
-  matrixModelSource.includes('state.standbyManualByPeriod') &&
-  !matrixModelSource.includes('plan.additionalTeachers') &&
-  signatureModelSource.includes('state.standbyPlan') &&
-  signatureModelSource.includes('state.standbyManualByPeriod') &&
-  !signatureModelSource.includes('plan.additionalTeachers') &&
-  whatsappModelSource.includes('state.standbyPlan') &&
-  whatsappModelSource.includes('reservePlan.teachers') &&
-  !whatsappModelSource.includes('reservePlan.additionalTeachers'),
-  'Official matrix and signature reports must use only selected reserve teachers while keeping floor-monitor records separate');
+  matrixModelSource.includes('state.floorMonitorAssignments') &&
+  matrixModelSource.includes('duty.floorMonitor = true') &&
+  !matrixModelSource.includes('standby') &&
+  signatureModelSource.includes('state.floorMonitorAssignments') &&
+  signatureModelSource.includes('floorMonitors.push') &&
+  !signatureModelSource.includes('standby') &&
+  whatsappModelSource.includes('floorSource.filter') &&
+  whatsappModelSource.includes('targetPeriod.floorNames.push') &&
+  !whatsappModelSource.includes('standby'),
+  'Official matrix, signature and WhatsApp reports must keep floor-monitor duties separate and contain no reserve/standby assignments');
 
 assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2026/12/30'])") &&
   officialPrintCenter.includes("'*📋 كشف مراقبي الاختبارات ليوم غد*'") &&
