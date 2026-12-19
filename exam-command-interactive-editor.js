@@ -448,16 +448,19 @@
         ) || {periods:[]});
     const standbyBasicByTeacherDate=new Map(),standbyMetaByTeacherDate=new Map();
     (standbyPlan.periods||[]).forEach(period=>{
+      const periodDate=dateKey(period.date);
+      if(!periodDate)return;
+      const showOnSelectedDay=periodDate===storageDay;
       (period.basic||[]).forEach(item=>{
-        const key=String(item.id)+'|'+storageDay;
+        const key=String(item.id)+'|'+periodDate;
         standbyBasicByTeacherDate.set(key,String(period.periodId||''));
-        standbyMetaByTeacherDate.set(key,{
+        if(showOnSelectedDay)standbyMetaByTeacherDate.set(key,{
           type:'basic',periods:[String(period.label||period.periodId||'')]
         });
       });
       (period.additional||[]).forEach(item=>{
-        const key=String(item.id)+'|'+storageDay;
-        if(standbyBasicByTeacherDate.has(key))return;
+        const key=String(item.id)+'|'+periodDate;
+        if(!showOnSelectedDay||standbyBasicByTeacherDate.has(key))return;
         const meta=standbyMetaByTeacherDate.get(key)||{type:'additional',periods:[]};
         if(!meta.periods.includes(String(period.label||period.periodId||'')))
           meta.periods.push(String(period.label||period.periodId||''));
