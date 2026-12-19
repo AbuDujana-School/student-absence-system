@@ -274,9 +274,9 @@ const AllocationEngine = {
     const totalWorkHours = baseCommittees.reduce((sum, c) =>
       sum + (Number(c.hours) || 0) * getRequiredMonitorCount(c), 0) + specialMonitorHours;
     const averageWorkHours = allTeachers.length ? totalWorkHours / allTeachers.length : 0;
-    // A special-committee duty may share a calendar day with an ordinary
-    // committee when the sessions do not overlap. The ordinary one-duty-per-day
-    // rule still applies to the ordinary allocation slots themselves.
+    // Ordinary auto-allocation slots are one duty per day. Any active
+    // special-committee duty also reserves the teacher for that whole date;
+    // non-overlapping same-day exceptions belong only to explicit editor moves.
     const hasSameDay = (tm, c) =>
       (tm?.slots || []).some(slot => String(slot.date || '') === String(c.date || ''));
     const hasOverlap = (tm, c) =>
