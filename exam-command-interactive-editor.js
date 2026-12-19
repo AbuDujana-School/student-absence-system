@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const ROOT_ID = 'edm-interactive-editor';
-  let root = null, rowsCache = [], selected = null, storageDay = '', storageFilter = 'all';
+  let root = null, rowsCache = [], selected = null, storageDay = '', storageFilter = 'available';
   let searchQuery = '', history = [], mode = 'hidden', renderBusy = false, dragPayload = null, hasUnsavedChanges = false;
   let temporaryHoldIds = new Set();
   // Reuse the schedule-derived floor-duty index throughout one editor render.
@@ -437,7 +437,7 @@
       '<button type="button" data-editor-filter="busy" class="'+(storageFilter==='busy'?'active':'')+'">عليه التزام</button></div>'+
       '<small>بلا تكليف: '+unassigned.length+' · الحفظ المؤقت: '+held.length+'</small></div>'+
       '<div class="edm-ie-pools" data-editor-storage-drop>'+
-      '<section class="edm-ie-pool" data-editor-pool="unassigned"><h3>صندوق المعلمين بلا تكليف</h3><p>المعلمون الذين لا يشغلون أي مقعد في التوزيع الجاري. تُفحص إتاحتهم حسب اليوم عند النقل.</p>'+
+      '<section class="edm-ie-pool" data-editor-pool="unassigned"><h3>صندوق المعلمين بلا تكليف</h3><p>يعرض افتراضياً المعلمين غير الموزعين والمتاحين في اليوم المحدد فقط؛ ويُستبعد من لديهم اختبار في مادتهم أو تفريغ للتصحيح.</p>'+
       (unassigned.map(item=>renderPerson(item,false)).join('')||'<div class="edm-ie-empty">لا يوجد معلمون بلا تكليف.</div>')+'</section>'+
       '<section class="edm-ie-pool" data-editor-pool="held"><h3>صندوق الحفظ المؤقت</h3><p>معلمون أُخرجوا من مقاعدهم يدوياً؛ تبقى التزاماتهم السابقة محفوظة ويمكن إعادتهم إلى الصندوق الأول.</p>'+
       (held.map(item=>renderPerson(item,true)).join('')||'<div class="edm-ie-empty">لا يوجد معلمون في الحفظ المؤقت.</div>')+'</section></div>'+
@@ -806,8 +806,12 @@
   function dayStatus(teacher,date,rows) {
     const context=activeRenderContext,id=String(teacher?.id||''),day=dateKey(date),cacheKey=id+'|'+day;
     if(context?.rows===rows&&context.statusByTeacherDate.has(cacheKey))return context.statusByTeacherDate.get(cacheKey);
+    const dayRows=context?.rows===rows
+      ? (context.rowsByDate.get(day)||[])
+      : rows.filter(row=>dateKey(row.date)===day);
     let result;
     if(assignmentsOnDate(rows,id,day,new Set()).length)result={type:'busy',label:'مكلف بلجنة'};
+    else if(dayRows.some(committee=>ConstraintValidator.isSubjectConflict(teacher,committee)))result={type:'busy',label:'اختبار مادته اليوم'};
     else if(ConstraintValidator.isGradingReleaseDay(teacher,day,context?.rows===rows?context.releaseMap:getReleaseMap()))result={type:'busy',label:'ت — تصحيح'};
     else {
       const sample=context?.rows===rows?context.rowsByDate.get(day)?.[0]:rows.find(row=>dateKey(row.date)===day);
