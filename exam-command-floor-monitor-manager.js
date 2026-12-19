@@ -27,6 +27,16 @@
     });
     return names;
   }
+  function hasIndividualExceptionOnDate(teacherId, date) {
+    const roster = [
+      ...(state.teachers?.omani || []),
+      ...(state.teachers?.expat || [])
+    ];
+    const teacher = roster.find(item => String(item?.id || '') === String(teacherId || ''));
+    return Array.isArray(teacher?.excludedDates) && teacher.excludedDates.some(value =>
+      String(value || '').slice(0, 10).replace(/-/g, '/') === String(date || '').slice(0, 10).replace(/-/g, '/')
+    );
+  }
   function render() {
     const target = $('floor-monitor-manager-content');
     if (!target) return;
@@ -120,8 +130,12 @@
           const candidates = [...(candidatesResult.subject || []), ...(candidatesResult.other || [])]
             .filter((person,index,all) => person && person.id && !selectedIds.has(String(person.id)) &&
               all.findIndex(item => String(item?.id || '') === String(person.id)) === index);
-          const options = candidates.map(person => '<option value="' + esc(person.id) + '">' +
-            esc(person.name || person.id) + '</option>').join('');
+          const options = candidates.map(person => {
+            const hasException = hasIndividualExceptionOnDate(person.id, day.date);
+            const label = String(person.name || person.id) +
+              (hasException ? ' — استثناء هذا اليوم (متاح لمراقبة الدور)' : '');
+            return '<option value="' + esc(person.id) + '">' + esc(label) + '</option>';
+          }).join('');
           const label = context.subjectLabels?.[key] || subject.subject;
           const grades = [...subject.grades].filter(Boolean).join('، ');
           return '<article class="fm-subject-card" data-fm-entry data-period-id="' + esc(period.periodId) +
@@ -155,7 +169,7 @@
         (disabled ? ' disabled' : '') + '>حفظ اليوم في المسودة</button></div></article>';
     }).join('');
     target.innerHTML = legacyPanel +
-      '<p class="fm-intro">تُعرض الأيام والمواد تلقائياً من جدول الاختبارات. اختر مراقب الدور من دليل المعلمين، أو اختر «آخر» لإضافة اسم خارجي كما تريد ظهوره في الكشف. الأسماء الخارجية لا تُضاف إلى دليل المعلمين ولا تدخل في توزيع مراقبي اللجان أو حساب ساعاتهم.</p>' +
+      '<p class="fm-intro">تُعرض الأيام والمواد تلقائياً من جدول الاختبارات. اختر مراقب الدور من دليل المعلمين، أو اختر «آخر» لإضافة اسم خارجي كما تريد ظهوره في الكشف. الاستثناء الفردي للمعلم في هذا التاريخ يمنعه من مقاعد اللجان فقط، ولا يمنع تكليفه مراقب دور ما دام لا يوجد تعارض فعلي مع لجنة أو مهمة مراقبة أخرى. تظهر ملاحظة الاستثناء بجوار اسم المعلم في القائمة. الأسماء الخارجية لا تُضاف إلى دليل المعلمين ولا تدخل في توزيع مراقبي اللجان أو حساب ساعاتهم.</p>' +
       cards;
     if (context.editable) {
       const notice = activeMode === 'edit'
