@@ -802,13 +802,15 @@
       var date = dateKey(assignment.date), periodId = String(assignment.periodId || '');
       if (!model.dates.includes(date) || !activeFloorPeriodKeys.has(date + '|' + periodId)) return;
       var teacher = null, teacherId = String(assignment.teacherId || '');
-      if (assignment.manualOnly !== true && teacherId) {
+      var isManualFloorName = assignment.manualOnly === true ||
+        teacherId.indexOf('manual-floor:') === 0;
+      if (!isManualFloorName && teacherId) {
         teacher = model.roster.find(function (person) { return String(person.id || '') === teacherId; }) || null;
       }
-      // Names entered through the manual "آخر" option remain external names:
-      // print them on the daily floor-duty sheet and list them in WhatsApp, but do
-      // not create a teacher-matrix row/dot for someone not selected from the directory.
-      if (!teacher && assignment.displayName && assignment.manualOnly !== true) {
+      // Names entered through the manual "آخر" option remain external names,
+      // including legacy rows that carry a manual-floor id without manualOnly.
+      // They appear in daily reports and WhatsApp, but never create a matrix dot.
+      if (!teacher && assignment.displayName && !isManualFloorName) {
         var matched = resolveManualFloorName(assignment.displayName);
         if (matched.status === 'matched') teacher = matched.teacher;
         else {
@@ -822,7 +824,7 @@
         }
       }
       if (teacher) manualFloorDots.add(personKey(teacher) + '|' + date);
-      else if (teacherId && assignment.manualOnly !== true) {
+      else if (teacherId && !isManualFloorName) {
         var key = date + '|' + teacherId;
         if (!floorWarningKeys.has(key)) {
           floorWarningKeys.add(key);
