@@ -172,16 +172,66 @@ function buildTeacherMonitoringOverviewModel(
     : null;
   const sourceAssignments = isProposalPreview ? proposalRows : savedAssignments;
   const sourceCommittees = isProposalPreview ? proposalRows : activeCommittees;
+  // Subject cards read only the official bulk correction-release decisions.
+  // Individual excludedDates remain attached to each teacher and are never
+  // projected into a department card as subject-wide correction days.
+  let gradingReleaseRows = [];
+  try {
+    const schedule = Array.isArray(state?.examSchedule) ? state.examSchedule : [];
+    const releasePlan = typeof ConstraintValidator !== 'undefined' &&
+      typeof ConstraintValidator.buildReleaseMap === 'function'
+      ? ConstraintValidator.buildReleaseMap(schedule, Array.isArray(teachers) ? teachers : [], {
+          skipRecommendationOptimization: true
+        })
+      : null;
+    gradingReleaseRows = Array.isArray(releasePlan?.scheduleRows)
+      ? releasePlan.scheduleRows.filter(row =>
+          row && row.status === 'released' && row.releaseDate &&
+          Number(row.teacherCount || 0) > 0
+        ).map(row => ({ ...row }))
+      : [];
+  } catch (error) {
+    console.warn('Unable to build teacher-directory correction-release projection.', error);
+  }
   return {
     counts: computeTeacherMonitoringCounts(
       teachers, sourceAssignments, sourceCommittees, specialRecords
     ),
+    gradingReleaseRows,
     isProposalPreview,
     isWorkspaceDraft,
     source: isProposalPreview ? 'proposal' : isWorkspaceDraft ? 'draft' : 'saved',
     workspaceMode: isWorkspaceDraft ? String(workspaceMode) : '',
     createdAt: isProposalPreview ? String(pendingProposal.createdAt || '') : ''
   };
+}
+
+// Department-level release dates are derived from the saved material decisions,
+// grouped by subject, date and stage. Per-teacher exceptions are intentionally ignored.
+function getTeacherGroupGradingReleaseEntries(group, releaseRows) {
+  const groupId = String(group?.id || '');
+  if (!groupId) return [];
+  const entries = new Map();
+  (Array.isArray(releaseRows) ? releaseRows : []).forEach(row => {
+    if (String(row?.groupId || '') !== groupId || row.status !== 'released') return;
+    const date = String(row.releaseDate || '').trim().replace(/-/g, '/');
+    const stageId = String(row.stageId || '');
+    if (!/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(date)) return;
+    const key = date + '|' + stageId;
+    if (!entries.has(key)) {
+      let dateLabel = date;
+      try {
+        const match = /^(\\d{4})\\/(\\d{2})\\/(\\d{2})$/.exec(date);
+        if (match) {
+          const day = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+          const weekday = new Intl.DateTimeFormat('ar-OM', { weekday: 'long', timeZone: 'UTC' }).format(day);
+          dateLabel = weekday + ' ' + date;
+        }
+      } catch (_) {}
+      entries.set(key, { date, dateLabel, stageId, stageLabel: String(row.stageLabel || stageId || 'مرحلة غير محددة') });
+    }
+  });
+  return [...entries.values()].sort((a, b) => a.date.localeCompare(b.date) || a.stageId.localeCompare(b.stageId));
 }
 
 // Stateless teacher-directory presentation helpers.
@@ -263,15 +313,13 @@ function renderTeacherDirectoryOverview(groups, monitoringModel) {
     '</section>';
   const groupsHtml = items.length ? items.map(group => {
     const names = group.teachers.map(t => SecurityUtils.escapeHtml(t.name)).join('، ');
-    const days = ExamConfig.EXAM_DATES_ORDER.map(date => {
-      const dayNames = group.teachers.filter(t => (t.excludedDates || []).includes(date))
-        .map(t => SecurityUtils.escapeHtml(t.name));
-      return dayNames.length
-        ? '<p class="mt-1 text-[10px] text-slate-600"><b>' +
-          SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date] || date) +
-          ':</b> ' + dayNames.join('، ') + '</p>'
-        : '';
-    }).join('');
+    const releaseEntries = getTeacherGroupGradingReleaseEntries(group, model.gradingReleaseRows);
+    const days = releaseEntries.map(entry =>
+      '<span class="inline-flex items-center gap-1 rounded-lg border border-teal-200/20 bg-teal-400/15 px-2 py-1 text-[10px]">' +
+        '<b>' + SecurityUtils.escapeHtml(entry.dateLabel) + '</b>' +
+        '<span class="opacity-80">· ' + SecurityUtils.escapeHtml(entry.stageLabel) + '</span>' +
+      '</span>'
+    ).join('');
     return '<section class="rounded-2xl border border-white/15 bg-white/10 p-4 text-white shadow-lg">' +
       '<div class="flex items-center justify-between gap-2"><b class="text-sm">' +
       SecurityUtils.escapeHtml(group.label) + '</b><span class="rounded-full bg-white/15 px-2 py-1 text-[10px]">' +
@@ -283,8 +331,10 @@ function renderTeacherDirectoryOverview(groups, monitoringModel) {
       '</span><span class="rounded-full bg-rose-500/20 px-2 py-1">غير مؤكد ' +
       group.teachers.filter(t => t.nat === 'غير محدد').length +
       '</span></div>' +
-      (days ? '<div class="mt-3 border-t border-white/10 pt-2"><b class="text-[10px] text-teal-200">أيام التفريغ للتصحيح</b>' +
-        days + '</div>' : '<p class="mt-3 text-[10px] text-slate-300">لم تحدد أيام التفريغ بعد.</p>') +
+      (days
+        ? '<div class="mt-3 border-t border-white/10 pt-2"><b class="text-[10px] text-teal-200">أيام التفريغ للتصحيح</b><div class="mt-2 flex flex-wrap gap-1">' +
+          days + '</div><p class="mt-2 text-[9px] text-slate-300">وفق قرارات تفريغ المادة المحفوظة؛ الاستثناءات الفردية لا تظهر هنا.</p></div>'
+        : '<div class="mt-3 border-t border-white/10 pt-2"><b class="text-[10px] text-teal-200">أيام التفريغ للتصحيح</b><p class="mt-1 text-[10px] text-slate-300">لم يعتمد تفريغ جماعي لهذه المادة بعد.</p><p class="mt-1 text-[9px] text-slate-400">الاستثناءات الفردية تظهر في صف المعلم ولا تمثل تفريغاً للمادة.</p></div>') +
       '</section>';
   }).join('') : '<div class="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 md:col-span-2 xl:col-span-3">استورد دليل المدرسة لعرض الأسماء حسب الأقسام.</div>';
   root.innerHTML = overview + groupsHtml;
@@ -318,7 +368,7 @@ function populateSubjectDropdowns() {
   const selectedSubject = subjectFilter.value || 'all';
   subjectFilter.innerHTML = '<option value="all">كل التخصصات</option>' + ExamConfig.SUBJECT_OPTIONS.map(s => `<option value="${SecurityUtils.escapeHtml(s)}">${SecurityUtils.escapeHtml(s)}</option>`).join('');
   if ([...subjectFilter.options].some(option => option.value === selectedSubject)) subjectFilter.value = selectedSubject;
-  document.getElementById('t-filter-excuse').innerHTML = '<option value="all">كل أيام الاعتذار</option><option value="has">لديهم أيام اعتذار</option><option value="none">بدون أيام اعتذار</option>' + ExamConfig.EXAM_DATES_ORDER.map(date => `<option value="${SecurityUtils.escapeHtml(date)}">${SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date] || date)}</option>`).join('');
+  document.getElementById('t-filter-excuse').innerHTML = '<option value="all">كل الاستثناءات الفردية</option><option value="has">لديهم استثناءات فردية</option><option value="none">بدون استثناءات فردية</option>' + ExamConfig.EXAM_DATES_ORDER.map(date => `<option value="${SecurityUtils.escapeHtml(date)}">${SecurityUtils.escapeHtml(ExamConfig.EXAM_DATES_LABELS[date] || date)}</option>`).join('');
   document.getElementById('bulk-assign-subject').innerHTML = ExamConfig.SUBJECT_OPTIONS.map(s => `<option value="${SecurityUtils.escapeHtml(s)}">${SecurityUtils.escapeHtml(s)}</option>`).join('');
 }
 
