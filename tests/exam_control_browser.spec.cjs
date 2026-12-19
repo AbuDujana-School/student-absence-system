@@ -16765,3 +16765,96 @@ test("critical-day release analysis suggests a valid covered date without persis
   expect(analysis.assignmentsUnchanged).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+
+test("mobile standby excludes a teacher with an actual Grade 12 duty and prioritizes higher actual supervision load", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  const date = "2026/12/24";
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.examSchedule = [{
+    id: "reserve-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "الخميس",
+    date,
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "اللغة العربية",
+    subjKeys: ["اللغة العربية"]
+  }];
+  const teachers = [
+    { id: "reserve-paid-duty", name: "مكلف بالثاني عشر", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+    { id: "reserve-heavy", name: "أعلى نصاب فعلي", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+    { id: "reserve-middle", name: "نصاب متوسط", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+    { id: "reserve-light", name: "نصاب أقل", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+  ];
+  payload.teachers = { omani: teachers, expat: [] };
+  payload.assignments = [{
+    uid: "reserve-paid-grade12",
+    stageId: "grade12",
+    grade: "ثاني عشر",
+    date,
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    inv1Id: "reserve-paid-duty",
+    inv2Id: null
+  }];
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const date = "2026/12/24";
+    const committee = {
+      uid: "reserve-target-committee",
+      stageId: "grade9",
+      grade: "تاسع",
+      date,
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      requiredMonitorCount: 2,
+      committeeNum: 1,
+      subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"],
+      inv1: null,
+      inv2: null
+    };
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const stats = [
+      { id: "reserve-paid-duty", hours: 99, daysSet: new Set(["2026/12/20"]) },
+      { id: "reserve-heavy", hours: 18, daysSet: new Set(["2026/12/20","2026/12/21"]) },
+      { id: "reserve-middle", hours: 9, daysSet: new Set(["2026/12/20"]) },
+      { id: "reserve-light", hours: 2, daysSet: new Set() }
+    ];
+    const before = JSON.stringify(state.assignments);
+    const plan = ExamDistributionEngine.StandbyAllocator.plan(
+      [committee], roster, {}, stats, 1
+    );
+    const period = plan.periods.find(item => item.date === date);
+    return {
+      primary: period?.basic.map(item => item.id) || [],
+      additional: period?.additional.map(item => item.id) || [],
+      shortage: period?.shortage ?? null,
+      assignmentsUnchanged: before === JSON.stringify(state.assignments)
+    };
+  });
+  expect(result.primary).toEqual(["reserve-heavy"]);
+  expect(result.additional).toEqual(["reserve-middle","reserve-light"]);
+  expect(result.primary).not.toContain("reserve-paid-duty");
+  expect(result.additional).not.toContain("reserve-paid-duty");
+  expect(result.shortage).toBe(0);
+  expect(result.assignmentsUnchanged).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
