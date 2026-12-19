@@ -13437,6 +13437,8 @@ test("Science trigger subjects retain independent decisions while Biology remain
 
     return {
       allTriggerRowsFound: rows.every(Boolean),
+      physicsActualSubjectRetainedAsBeneficiaryKey: initial.scheduleRows
+        .find(item => item.examId === records[0].examId)?.subjectMatchKeys.includes("الفيزياء") === true,
       biologyHasNoIndependentTriggerRow: biologyRows.length === 0 &&
         !ConstraintValidator.getGradingGroupsForExam({
           subject: "الأحياء", subjKeys: ["الأحياء", "العلوم"]
