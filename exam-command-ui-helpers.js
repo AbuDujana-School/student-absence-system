@@ -160,7 +160,7 @@ function computeTeacherMonitoringCounts(teachers, assignments, committees, speci
 // the allocation engine. While a proposal exists, its 9–11 and paid Grade 12
 // rows take precedence; the official saved assignments remain untouched.
 function buildTeacherMonitoringOverviewModel(
-  teachers, savedAssignments, activeCommittees, specialRecords, pendingProposal, workspaceMode
+  teachers, savedAssignments, activeCommittees, specialRecords, pendingProposal, workspaceMode, gradingReleaseRows = []
 ) {
   const isProposalPreview = !!pendingProposal &&
     Array.isArray(pendingProposal.committees) &&
@@ -172,32 +172,11 @@ function buildTeacherMonitoringOverviewModel(
     : null;
   const sourceAssignments = isProposalPreview ? proposalRows : savedAssignments;
   const sourceCommittees = isProposalPreview ? proposalRows : activeCommittees;
-  // Subject cards read only the official bulk correction-release decisions.
-  // Individual excludedDates remain attached to each teacher and are never
-  // projected into a department card as subject-wide correction days.
-  let gradingReleaseRows = [];
-  try {
-    const schedule = Array.isArray(state?.examSchedule) ? state.examSchedule : [];
-    const releasePlan = typeof ConstraintValidator !== 'undefined' &&
-      typeof ConstraintValidator.buildReleaseMap === 'function'
-      ? ConstraintValidator.buildReleaseMap(schedule, Array.isArray(teachers) ? teachers : [], {
-          skipRecommendationOptimization: true
-        })
-      : null;
-    gradingReleaseRows = Array.isArray(releasePlan?.scheduleRows)
-      ? releasePlan.scheduleRows.filter(row =>
-          row && row.status === 'released' && row.releaseDate &&
-          Number(row.teacherCount || 0) > 0
-        ).map(row => ({ ...row }))
-      : [];
-  } catch (error) {
-    console.warn('Unable to build teacher-directory correction-release projection.', error);
-  }
   return {
     counts: computeTeacherMonitoringCounts(
       teachers, sourceAssignments, sourceCommittees, specialRecords
     ),
-    gradingReleaseRows,
+    gradingReleaseRows: Array.isArray(gradingReleaseRows) ? gradingReleaseRows.slice() : [],
     isProposalPreview,
     isWorkspaceDraft,
     source: isProposalPreview ? 'proposal' : isWorkspaceDraft ? 'draft' : 'saved',
