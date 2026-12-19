@@ -535,7 +535,13 @@ async function bootExamCloud() {
             schemaVersion: 8,
             officialSnapshot: cloudOfficial,
             workspace: localCache.payload.workspace ?? null,
-            officialEditWorkspace: localCache.payload.officialEditWorkspace ?? null
+            officialEditWorkspace: localCache.payload.officialEditWorkspace ?? null,
+            // Older local caches predate the recovery archive field. Never
+            // let their rehydration turn an existing server archive into [].
+            recoveryWorkspaces: Array.isArray(localCache.payload.recoveryWorkspaces)
+              ? localCache.payload.recoveryWorkspaces
+              : (Array.isArray(cloud.payload?.recoveryWorkspaces)
+                ? cloud.payload.recoveryWorkspaces : [])
           };
           if (StorageManager.hydrate(recoveredEnvelope, { skipReleaseOptimization: true })) {
             const serialized = StorageManager.serialize();
