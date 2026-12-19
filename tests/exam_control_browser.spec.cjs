@@ -9084,8 +9084,14 @@ test("correction release is chosen independently for each subject and stage", as
       biologyIsBeneficiaryOnly: ConstraintValidator.getGradingGroupsForExam({ subject: "الأحياء", subjKeys: ["الأحياء"] }).length === 0 &&
         getTeacherGradingReleaseGroupId(science9a) === "science" &&
         getTeacherGradingReleaseSubjectKeys(science9a).includes("الأحياء"),
-      historyDoesNotTriggerSocialRelease: !history,
-      geographyDoesNotTriggerSocialRelease: !geography,
+      historyDoesNotTriggerSocialRelease: !history &&
+        ConstraintValidator.getGradingGroupsForExam({
+          subject: "التاريخ", subjKeys: ["التاريخ", "الدراسات الاجتماعية"]
+        }).length === 0,
+      geographyDoesNotTriggerSocialRelease: !geography &&
+        ConstraintValidator.getGradingGroupsForExam({
+          subject: "الجغرافيا الاقتصادية", subjKeys: ["الجغرافيا الاقتصادية", "الدراسات الاجتماعية"]
+        }).length === 0,
       socialTriggerHasManualReleaseOption: !!socialRow &&
         ConstraintValidator.getGradingGroupsForExam({ subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }).some(item => item.groupId === "social"),
       artsIsEditable: arts?.policyLocked === false && arts.status === "pending",
