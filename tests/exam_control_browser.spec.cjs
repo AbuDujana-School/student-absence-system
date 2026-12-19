@@ -17163,3 +17163,121 @@ test("teacher-day matrix colors saved correction release green and actual floor-
   expect(colors.correction).toBe("rgb(220, 252, 231)");
   expect(colors.floor).toBe("rgb(252, 231, 243)");
 });
+
+
+test("mobile reserve ranks by unique actual core, paid Grade 12 and floor-monitor workload", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  const dates = ["2026/12/20","2026/12/21","2026/12/24"];
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.examSchedule = dates.map((date,index)=>({
+    id: "reserve-ledger-exam-" + index,
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "اختبار",
+    date,
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "اللغة العربية",
+    subjKeys: ["اللغة العربية"]
+  }));
+  const teachers = [
+    { id: "reserve-core-heavy", name: "عبء اللجان الأساسي", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+    { id: "reserve-paid-heavy", name: "عبء الثاني عشر المدفوع", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+    { id: "reserve-floor-heavy", name: "عبء مراقبة الدور", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+    { id: "reserve-anchor", name: "تكليف سابق", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+  ];
+  payload.teachers = { omani: teachers, expat: [] };
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1,
+    "grade9|2026/12/24": 2
+  };
+  payload.monitorNationalityByStageDate = {};
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const [coreDate,floorDate,targetDate] = ["2026/12/20","2026/12/21","2026/12/24"];
+    const byId = id => ({
+      id,
+      name: state.teachers.omani.find(item => item.id === id)?.name || id,
+      nat: "عماني",
+      subject: "أخصائي",
+      directoryGroup: "specialists"
+    });
+    const core = {
+      uid: "reserve-ledger-core",
+      stageId: "grade9", grade: "تاسع", committeeNum: 1,
+      date: coreDate, periodId: "1", startMin: 480, endMin: 720, hours: 4,
+      subject: "اللغة العربية", subjKeys: ["اللغة العربية"],
+      inv1: byId("reserve-core-heavy"), inv2: null
+    };
+    const floorAnchor = {
+      uid: "reserve-ledger-floor-anchor",
+      stageId: "grade9", grade: "تاسع", committeeNum: 1,
+      date: floorDate, periodId: "1", startMin: 480, endMin: 600, hours: 2,
+      subject: "اللغة العربية", subjKeys: ["اللغة العربية"],
+      inv1: byId("reserve-anchor"), inv2: null
+    };
+    const target = {
+      uid: "reserve-ledger-target",
+      stageId: "grade9", grade: "تاسع", committeeNum: 1,
+      date: targetDate, periodId: "1", startMin: 480, endMin: 600, hours: 2,
+      requiredMonitorCount: 2,
+      subject: "اللغة العربية", subjKeys: ["اللغة العربية"],
+      inv1: null, inv2: null
+    };
+    const paid = {
+      uid: "reserve-ledger-grade12",
+      stageId: "grade12", grade: "ثاني عشر", committeeNum: 1,
+      date: "2026/12/22", periodId: "1", startMin: 480, endMin: 960, hours: 8,
+      subject: "اللغة العربية", subjKeys: ["اللغة العربية"],
+      inv1: byId("reserve-paid-heavy"), inv2: null
+    };
+    state.assignments = [core,floorAnchor,target,paid];
+    state.floorMonitorAssignments = [{
+      teacherId: "reserve-floor-heavy",
+      date: floorDate,
+      periodId: "1",
+      subjectLabel: "اللغة العربية"
+    }];
+    const scheduleHours = state.examSchedule.find(item => item.date === floorDate);
+    scheduleHours.end = "14:00";
+    scheduleHours.endMin = 840;
+    scheduleHours.hours = 6;
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const before = JSON.stringify({
+      assignments: state.assignments,
+      floor: state.floorMonitorAssignments
+    });
+    const plan = ExamDistributionEngine.StandbyAllocator.plan(
+      [core,floorAnchor,target], roster, {}, [], 2
+    );
+    const period = plan.periods.find(item => item.date === targetDate);
+    return {
+      primary: period?.basic.map(item => item.id) || [],
+      additional: period?.additional.map(item => item.id) || [],
+      hours: Object.fromEntries(
+        [...(period?.basic || []), ...(period?.additional || [])]
+          .map(item => [item.id,item.hours])
+      ),
+      assignmentsUnchanged: before === JSON.stringify({
+        assignments: state.assignments,
+        floor: state.floorMonitorAssignments
+      })
+    };
+  });
+  expect(result.primary).toEqual(["reserve-paid-heavy","reserve-floor-heavy"]);
+  expect(result.additional).toEqual(["reserve-core-heavy","reserve-anchor"]);
+  expect(result.hours["reserve-paid-heavy"]).toBe(8);
+  expect(result.hours["reserve-floor-heavy"]).toBe(6);
+  expect(result.hours["reserve-core-heavy"]).toBe(4);
+  expect(result.hours["reserve-anchor"]).toBe(2);
+  expect(result.assignmentsUnchanged).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
