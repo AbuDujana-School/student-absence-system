@@ -17072,3 +17072,94 @@ test("manual edit permits three or more non-overlapping same-day committees and 
   expect(result.overlapping.length).toBeGreaterThan(0);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+
+test("teacher-day matrix colors saved correction release green and actual floor-monitor duty rose red", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.examSchedule = [
+    {
+      id: "matrix-physics-paper",
+      stageId: "grade9",
+      grade: "تاسع",
+      day: "الأحد",
+      date: "2026/12/20",
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "الفيزياء",
+      subjKeys: ["الفيزياء"]
+    },
+    {
+      id: "matrix-floor-paper",
+      stageId: "grade9",
+      grade: "تاسع",
+      day: "الخميس",
+      date: "2026/12/24",
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"]
+    }
+  ];
+  payload.teachers = {
+    omani: [
+      { id: "matrix-correction-teacher", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
+      { id: "matrix-floor-teacher", name: "مراقب الدور", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+    ],
+    expat: []
+  };
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/24": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.gradingReleaseDecisions = {
+    [JSON.stringify(["grade9","matrix-physics-paper","الفيزياء","science"])]: {
+      status: "release",
+      date: "2026/12/24"
+    }
+  };
+  payload.assignments = [
+    { uid: "matrix-physics-paper_c1", inv1Id: null, inv2Id: null },
+    { uid: "matrix-floor-paper_c1", inv1Id: null, inv2Id: null }
+  ];
+  payload.floorMonitorAssignments = [
+    { teacherId: "matrix-floor-teacher", date: "2026/12/24", periodId: "1", subjectLabel: "الرياضيات" }
+  ];
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => {
+    recomputeDerivedState({ skipReleaseOptimization: true });
+    window.ExamInteractiveAssignmentEditor.setView("matrix");
+  });
+  const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
+  await expect(matrix).toBeVisible();
+  const correctionRow = matrix.locator('tr[data-editor-matrix-teacher="matrix-correction-teacher"]');
+  const floorRow = matrix.locator('tr[data-editor-matrix-teacher="matrix-floor-teacher"]');
+  const correctionCard = correctionRow.locator('.matrix-task.correction');
+  const floorCard = floorRow.locator('.matrix-task.floor');
+  await expect(correctionCard).toHaveCount(1);
+  await expect(correctionCard).toContainText("تصحيح (ت)");
+  await expect(floorCard).toHaveCount(1);
+  await expect(floorCard).toContainText("مراقبة الدور");
+  const colors = await page.evaluate(() => ({
+    correction: getComputedStyle(document.querySelector(
+      '#edm-interactive-editor .matrix-task.correction'
+    )).backgroundColor,
+    floor: getComputedStyle(document.querySelector(
+      '#edm-interactive-editor .matrix-task.floor'
+    )).backgroundColor
+  }));
+  expect(colors.correction).toBe("rgb(220, 252, 231)");
+  expect(colors.floor).toBe("rgb(252, 231, 243)");
+});
