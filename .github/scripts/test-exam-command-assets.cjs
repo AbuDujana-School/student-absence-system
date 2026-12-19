@@ -391,6 +391,10 @@ assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.l
   'Manual edit may retain multiple same-day committees only when every reliable interval is non-overlapping.');
 assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
   'Every committee in a multi-committee same-day edit must carry the same teacher override marker.');
+
+assert.ok(interactiveEditor.includes("tasks.length?tasks.join(''):'<div class=\"matrix-empty\"") &&
+  interactiveEditor.includes("id+' .edm-ie-matrix .matrix-empty{min-height:42px;background:#fff"),
+  'A teacher/day cell with no committee, correction, floor or special duty must remain completely white.');
 assert.ok(interactiveEditor.includes('function candidateIssue') &&
   interactiveEditor.includes('dashboardManualOverride') &&
   interactiveEditor.includes('data-editor-store') &&
