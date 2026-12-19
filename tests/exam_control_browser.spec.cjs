@@ -17314,9 +17314,14 @@ test("core reserve excludes a proposed Grade 12 monitor before the proposal is a
       inv1: { id: "proposed-paid-teacher", name: "مرشح الثاني عشر", nat: "عماني" },
       inv2: null
     }];
+    state.monitorCountByStageDate = { ["grade9|" + date]: 1 };
     const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const stats = [
+      { id: "proposed-core-teacher", hours: 4, daysSet: new Set(["2026/12/20"]) },
+      { id: "proposed-extra-teacher", hours: 1, daysSet: new Set() }
+    ];
     const plan = ExamDistributionEngine.StandbyAllocator.plan(
-      [committee], roster, {}, [], 1, paidProposal
+      [committee], roster, {}, stats, 1, paidProposal
     );
     const period = plan.periods.find(item => item.date === date);
     return {
