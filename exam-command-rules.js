@@ -700,10 +700,14 @@ const EXAM_GRADING_RELEASE_GROUP_META = {
 };
 
 function getGradingGroupsForExam(exam) {
-  const rawKeys = Array.isArray(exam?.subjKeys) && exam.subjKeys.length
-    ? exam.subjKeys
-    : [exam?.subject || ''];
-  const keys = [...new Set(rawKeys.map(normalizeTeacherExamSubject).filter(Boolean))];
+  // Only the actual configured exam subject can trigger a release decision.
+  // subjKeys are beneficiary-link metadata used after a group is triggered;
+  // treating them as trigger subjects incorrectly releases History/Geography
+  // or Biology when they share a cohort with another subject.
+  const actualSubject = String(exam?.subject || '').trim();
+  const keys = actualSubject
+    ? [...new Set([normalizeTeacherExamSubject(actualSubject)].filter(Boolean))]
+    : [];
   const subjectToGroups = {
     // Only Physics, Chemistry and Environmental Science grant the Science
     // department a release entitlement. Biology is part of the beneficiary
@@ -1034,10 +1038,7 @@ const ConstraintValidator = {
         // Trigger eligibility follows the actual configured exam subject only.
         // subjectMatchKeys remain beneficiary-matching keys and must never turn
         // linked History/Economic Geography/Biology aliases into trigger subjects.
-        const groups = this.getGradingGroupsForExam({
-          subject: subjectKey,
-          subjKeys: [subjectKey]
-        });
+        const groups = this.getGradingGroupsForExam({ subject: subjectKey });
         if (!groups.length) return;
 
         groups.forEach(group => {
