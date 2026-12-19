@@ -262,8 +262,12 @@ async function handle(req: Request): Promise<Response> {
         const currentWorkspace = currentEnvelope.schemaVersion === 8
           ? currentEnvelope.workspace
           : null;
+        const currentOfficialEditWorkspace = currentEnvelope.schemaVersion === 8
+          ? currentEnvelope.officialEditWorkspace ?? null
+          : null;
         if (!isDelegatedExamWorkspaceSaveAllowed(
-          currentPayload, currentWorkspace, requestedEnvelope, expectedRevision, currentRevision
+          currentPayload, currentWorkspace, requestedEnvelope, expectedRevision, currentRevision,
+          currentOfficialEditWorkspace
         )) {
           return reply(403, {
             error: "الحساب المفوّض يستطيع حفظ مسودة مرتبطة بالنسخة الحالية فقط؛ لا يمكنه تعديل النسخة الرسمية أو اعتمادها.",

@@ -559,7 +559,7 @@
       var dutyKey = key + '|' + date;
       if (!duties.has(dutyKey)) duties.set(dutyKey, {
         assignments:[],assignmentsByStage:null,seenUids:new Set(),grade9:false,grade10:false,
-        grade11:new Set(),grade12:new Set(),floorMonitor:false,reserve:false
+        grade11:new Set(),grade12:new Set(),floorMonitor:false
       });
       return duties.get(dutyKey);
     }
@@ -633,50 +633,6 @@
             });
           });
         });
-      });
-    });
-    // Only explicitly selected reserve teachers are shown. Suggested candidates
-    // (additionalTeachers) are deliberately excluded from official printouts.
-    var standbyByPeriod = state.standbyPlan && state.standbyPlan.byPeriod &&
-      typeof state.standbyPlan.byPeriod === 'object' ? state.standbyPlan.byPeriod : {};
-    var manualStandby = state.standbyManualByPeriod &&
-      typeof state.standbyManualByPeriod === 'object' ? state.standbyManualByPeriod : {};
-    var reserveMaps = mapsForRoster(false);
-    Object.keys(standbyByPeriod).concat(Object.keys(manualStandby)).filter(function(key,index,all){
-      return all.indexOf(key)===index;
-    }).forEach(function(key){
-      var parts=String(key).split('|'), date=parts.shift();
-      var periodId=parts.join('|');
-      if (!dates.includes(date) || !records.some(function(record){return dateKey(record.date)===date && getExamPeriodId(record)===periodId;})) return;
-      var plan=standbyByPeriod[key] || {};
-      var selected=Array.isArray(plan.teachers) ? plan.teachers : [];
-      var pinned=Array.isArray(manualStandby[key]) ? manualStandby[key].map(function(id){return {id:String(id)};}) : [];
-      var assignedInPeriod=new Set();
-      records.filter(function(record){return dateKey(record.date)===date && getExamPeriodId(record)===periodId;})
-        .forEach(function(record){
-          var saved=assignments.get(record.uid);
-          ['inv1','inv2'].forEach(function(slot){
-            // Exclude by the persisted teacher ID even when the roster lookup
-            // cannot resolve a legacy/temporarily missing directory entry.
-            var rawId=val(saved && (saved[slot+'Id'] || (saved[slot] && saved[slot].id)));
-            if(rawId) assignedInPeriod.add('id:'+rawId);
-            var rawName=val(saved && (saved[slot+'Name'] || (saved[slot] && saved[slot].name))).replace(/\\s+/g,' ');
-            if(rawName) assignedInPeriod.add('name:'+rawName);
-            var assignedPerson=resolveSavedPerson(saved,slot,reserveMaps);
-            var assignedKey=personKey(assignedPerson);
-            if(assignedKey) assignedInPeriod.add(assignedKey);
-          });
-        });
-      var seen=new Set();
-      selected.concat(pinned).forEach(function(entry){
-        var person=entry && (entry.name || entry.displayName)
-          ? resolvePerson({id:val(entry.id),name:val(entry.name || entry.displayName)},reserveMaps)
-          : reserveMaps.byId.get(val(entry && entry.id));
-        var keyPerson=personKey(person);
-        if (!person || !keyPerson || seen.has(keyPerson) || assignedInPeriod.has(keyPerson)) return;
-        seen.add(keyPerson);
-        var duty=ensureDuty(person,date);
-        if (duty) duty.reserve=true;
       });
     });
     // Only assignments tied to a period in the active committee schedule
@@ -847,7 +803,15 @@
       if (assignment.manualOnly !== true && teacherId) {
         teacher = model.roster.find(function (person) { return String(person.id || '') === teacherId; }) || null;
       }
-      if (!teacher && assignment.displayName) {
+      if (assignment.manualOnly === true && assignment.displayName) {
+        // A manually typed external name is never resolved against the teacher
+        // directory and is never painted into the general teacher matrix.
+        var externalWarningKey = date + '|external-manual-only';
+        if (!floorWarningKeys.has(externalWarningKey)) {
+          floorWarningKeys.add(externalWarningKey);
+          floorWarnings.push('يوجد اسم خارجي لمراقب الدور؛ سيظهر في كشف التوقيع اليومي فقط.');
+        }
+      } else if (!teacher && assignment.displayName) {
         var matched = resolveManualFloorName(assignment.displayName);
         if (matched.status === 'matched') teacher = matched.teacher;
         else {
@@ -855,11 +819,8 @@
           if (!floorWarningKeys.has(warningKey)) {
             floorWarningKeys.add(warningKey);
             floorWarnings.push(matched.status === 'ambiguous'
-              ? 'اسم مراقب الدور «' + String(assignment.displayName) + '» بتاريخ ' + displayDate(date) +
-                ' يطابق أكثر من معلم (' + matched.candidates.map(function (person) { return person.name; }).join(' / ') +
-                ')؛ يلزم تحديد المعلم من دليل الكنترول.'
-              : 'تعذر مطابقة مراقب الدور «' + String(assignment.displayName) + '» بتاريخ ' +
-                displayDate(date) + ' مع دليل المعلمين؛ لم يُدرج كصف مكرر.');
+              ? 'يوجد اسم خارجي لمراقب الدور يطابق أكثر من معلم؛ يلزم تحديد المراقب من دليل الكنترول.'
+              : 'يوجد اسم خارجي لمراقب الدور غير مرتبط بدليل المعلمين؛ سيظهر في كشف التوقيع اليومي فقط.');
           }
         }
       }
@@ -1094,15 +1055,15 @@
           group.names.push({ id:String(person.id), name:person.name });
         }
       });
-    // The daily signature sheet lists each actually appointed floor monitor
-    // once for this date/period, even when the same person covers multiple
-    // subject groups. Subject-level records remain intact in the manager.
-    var seenFloorMonitorIds = new Set();
+    // List each person once per period (deduplicating subject groups), while
+    // retaining a second legitimate assignment on a different period.
+    var seenFloorMonitorSlots = new Set();
     floorGroups.forEach(function (group) {
       group.names.forEach(function (person) {
         var identity = String(person.id || person.name || '').trim();
-        if (!identity || seenFloorMonitorIds.has(identity)) return;
-        seenFloorMonitorIds.add(identity);
+        var slotKey = identity + '|' + String(group.periodId || '');
+        if (!identity || seenFloorMonitorSlots.has(slotKey)) return;
+        seenFloorMonitorSlots.add(slotKey);
         floorMonitors.push({ name:person.name, periodId:group.periodId, periodLabel:group.label });
       });
     });
@@ -1120,72 +1081,6 @@
       periodLabel:first && typeof getExamPeriodLabel === 'function' ? val(getExamPeriodLabel(first)) : '',
       floorMonitors:floorMonitors,
       monitorCount:monitorNames.size,
-      reserveNames:(function(){
-        var byPeriod=state.standbyPlan && state.standbyPlan.byPeriod && typeof state.standbyPlan.byPeriod==='object' ? state.standbyPlan.byPeriod : {};
-        var manual=state.standbyManualByPeriod && typeof state.standbyManualByPeriod==='object' ? state.standbyManualByPeriod : {};
-        var allowedPeriods=new Set(scheduledOnDate.filter(function(record){return scope==='grade12'?record.stageId==='grade12':['grade9','grade10','grade11'].includes(record.stageId);})
-          .filter(function(record){return periodId===undefined || resolvedPeriod(record)===String(periodId || '');})
-          .map(function(record){return date+'|'+resolvedPeriod(record);}).filter(function(key){return key.slice(date.length+1);}));
-        var people=new Map();
-        allowedPeriods.forEach(function(key){
-          var plan=byPeriod[key] || {}, selected=Array.isArray(plan.teachers)?plan.teachers:[];
-          var currentPeriodId=key.slice(date.length+1);
-          var assignedInPeriod=new Set();
-          // The signature rows are the authoritative, already-resolved view of
-          // assignments in this report scope and period. Seed their identity keys
-          // directly so reserve exclusion does not depend on rebuilding a committee
-          // UID or resolving the same assignment a second time.
-          rows.forEach(function(row){
-            [row.inv1Key,row.inv2Key].forEach(function(key){
-              if(key) assignedInPeriod.add(key);
-            });
-          });
-          // Also inspect every scheduled stage in this period, including the
-          // separate Grade 12 scope when building the core signature sheet.
-          scheduledOnDate.filter(function(record){return resolvedPeriod(record)===currentPeriodId;})
-            .forEach(function(record){
-              var examId=val(record.examId || record.id), committee=val(record.committeeNum);
-              var expectedUid=examId && committee ? examId+'_c'+committee : '';
-              // Prefer the already-resolved signature row for this exact exam/committee.
-              // It is built from the same official assignment snapshot as the printed rows,
-              // so reserve exclusion does not depend on a second roster lookup succeeding.
-              var signatureRow=rows.find(function(candidate){
-                return (val(candidate.uid) && val(candidate.uid)===val(record.uid)) ||
-                  (examId && committee && val(candidate.examId || candidate.id)===examId &&
-                    val(candidate.committeeNum)===committee);
-              }) || null;
-              var saved=assignments.get(record.uid) || (expectedUid ? assignments.get(expectedUid) : null);
-              if (!saved) {
-                saved=(Array.isArray(state.assignments)?state.assignments:[]).find(function(item){
-                  return item && (val(item.uid)===val(record.uid) || (expectedUid && val(item.uid)===expectedUid));
-                }) || null;
-              }
-              ['inv1','inv2'].forEach(function(slot){
-                var rowKey=val(signatureRow && signatureRow[slot+'Key']);
-                if(rowKey) assignedInPeriod.add(rowKey);
-                var rawId=val(saved && saved[slot+'Id']);
-                if(rawId) assignedInPeriod.add('id:'+rawId);
-                var assignedPerson=resolveSavedPerson(saved,slot,maps);
-                var assignedKey=personKey(assignedPerson);
-                if(assignedKey) assignedInPeriod.add(assignedKey);
-              });
-            });
-          var pinned=Array.isArray(manual[key])?manual[key].map(function(id){return {id:String(id)};}):[];
-          selected.concat(pinned).forEach(function(entry){
-            // Compare the persisted reserve ID before roster resolution. A
-            // missing/renamed directory entry must never let an already
-            // assigned teacher reappear as available reserve.
-            var selectedId=val(entry && entry.id);
-            if(selectedId && assignedInPeriod.has('id:'+selectedId)) return;
-            var person=entry && (entry.name || entry.displayName)
-              ? resolvePerson({id:selectedId,name:val(entry.name || entry.displayName)},maps)
-              : maps.byId.get(selectedId);
-            var personId=personKey(person);
-            if(person && personId && !assignedInPeriod.has(personId)) people.set(personId,person.name);
-          });
-        });
-        return Array.from(people.values()).sort(function(a,b){return a.localeCompare(b,'ar');});
-      })()
     };
   }
   function signatureGradeHtml(record) {
@@ -1266,18 +1161,14 @@
         if (!val(item.name) || val(item.name) === '—') return '';
         floorNumber += 1;
         return '<tr><td class="floor-index">' + floorNumber + '</td><td class="floor-name">' +
-          esc(item.name) + '</td><td class="floor-signature"></td></tr>';
+          esc(item.name) + '</td><td class="floor-period">' +
+          esc(item.periodLabel || item.periodId || '—') +
+          '</td><td class="floor-signature"></td></tr>';
       }).join('');
       var dutyList = model.floorMonitors.length && lastPage && floorRows
         ? '<section class="floor-duty-section"><div class="floor-duty-title">مراقبو الدور</div>' +
           '<table class="os-table floor-duty-table"><thead><tr><th>م</th>' +
-          '<th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead><tbody>' + floorRows + '</tbody></table></section>'
-        : '';
-      var reserveSection = lastPage && model.reserveNames.length
-        ? '<section class="reserve-signature-section"><div class="floor-duty-title">معلمو الاحتياط المختارون</div>' +
-          '<table class="os-table reserve-signature-table"><thead><tr><th>الاسم</th><th>التكليف / اللجنة</th><th>التوقيع</th></tr></thead><tbody>' +
-          model.reserveNames.map(function(name) { return '<tr><td>' + esc(name) + '</td><td></td><td></td></tr>'; }).join('') +
-          '</tbody></table></section>'
+          '<th>اسم مراقب الدور</th><th>الفترة</th><th>التوقيع</th></tr></thead><tbody>' + floorRows + '</tbody></table></section>'
         : '';
       return '<section class="os-page"><header class="official-header">' +
         '<div class="header-right" dir="rtl"><span class="sig-header-line">سلطنة عُمان</span>' +
@@ -1293,7 +1184,7 @@
         '<col style="width:13%"><col style="width:9%"><col style="width:20%"><col style="width:26%"><col style="width:32%">' +
         '</colgroup><thead><tr><th>رقم اللجنة</th><th>الصف</th><th>المادة</th>' +
         '<th>أسماء المراقبين</th><th>التوقيع</th></tr></thead><tbody>' + body +
-        '</tbody></table>' + (lastPage ? dutyList + reserveSection + approvalHtml() : '') + '</section>';
+        '</tbody></table>' + (lastPage ? dutyList + approvalHtml() : '') + '</section>';
     }).join('');
   }
   // Kept as a no-op compatibility hook; the daily sheet no longer prints approval blocks.
@@ -1930,9 +1821,10 @@
       '#'+ROOT_ID+' .os-page .floor-duty-title{font-size:9pt;font-weight:800;padding:1mm 2mm;background:#1e293b!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table{margin:0;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table th,#'+ROOT_ID+' .os-page .floor-duty-table td{font-size:8pt;padding:.55mm 1mm;height:5.2mm;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:10%;text-align:center;font-weight:800;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:55%;text-align:right;padding-right:2mm;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:35%;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:8%;text-align:center;font-weight:800;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:42%;text-align:right;padding-right:2mm;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-period{width:25%;text-align:center;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:25%;}',
       '#'+ROOT_ID+' .os-page .os-approvals{grid-template-columns:repeat(2,minmax(0,1fr));gap:8mm;margin-top:2mm;padding:1.5mm 2mm;font-size:8.5pt;}',
       '#'+ROOT_ID+' .os-page .os-approvals .approval-line{margin-top:5mm;border-bottom:1px dotted #334155;min-height:5mm;}',
       '#'+ROOT_ID+' .os-page .split-row{height:auto;min-height:9mm;line-height:1.3;padding:4px 8px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;display:flex;align-items:center;text-align:right;}',
@@ -1941,7 +1833,7 @@
       '#'+ROOT_ID+' .os-page .duty-heading{font-weight:700;font-size:11.5pt;text-decoration:underline;margin-bottom:2mm;text-align:right;}',
       '#'+ROOT_ID+' .os-page .duty-list{margin:0;padding-right:5mm;line-height:1.65;font-weight:700;}',
       '#'+ROOT_ID+' .os-page .section-title{display:none!important;}',
-      '#'+ROOT_ID+' .os-page .os-approvals{display:flex!important;justify-content:space-between;gap:4mm;margin-top:5mm;padding:3mm 2mm;border:1px solid #000;font-size:9.5pt;font-weight:700;break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .os-page .os-approvals>div{flex:1;display:flex;flex-direction:column;gap:3mm;text-align:center;}#'+ROOT_ID+' .os-page .approval-line{display:block;min-height:8mm;border-bottom:1px dotted #000;}#'+ROOT_ID+' .os-page .sig-daily-stats{font-size:9pt;font-weight:700;margin-top:1mm;text-align:center;}#'+ROOT_ID+' .os-page .reserve-signature-section{margin-top:3mm;break-inside:auto;}#'+ROOT_ID+' .os-page .reserve-signature-table th,#'+ROOT_ID+' .os-page .reserve-signature-table td{padding:1.2mm 1mm;font-size:9pt;height:7mm;}#'+ROOT_ID+' .os-page .reserve-signature-table tbody tr{break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .os-page .reserve-signature-table th:nth-child(1){width:42%;}#'+ROOT_ID+' .os-page .reserve-signature-table th:nth-child(2){width:33%;}#'+ROOT_ID+' .os-page .reserve-signature-table th:nth-child(3){width:25%;}',
+      '#'+ROOT_ID+' .os-page .os-approvals{display:flex!important;justify-content:space-between;gap:4mm;margin-top:5mm;padding:3mm 2mm;border:1px solid #000;font-size:9.5pt;font-weight:700;break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .os-page .os-approvals>div{flex:1;display:flex;flex-direction:column;gap:3mm;text-align:center;}#'+ROOT_ID+' .os-page .approval-line{display:block;min-height:8mm;border-bottom:1px dotted #000;}#'+ROOT_ID+' .os-page .sig-daily-stats{font-size:9pt;font-weight:700;margin-top:1mm;text-align:center;}',
       '#'+ROOT_ID+' .os-page .floor-duty-title{display:block!important;font-size:11pt;font-weight:800;margin:2.5mm 0 1mm;background:#ececec!important;color:#111!important;border:1px solid #000;padding:1.2mm 2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table{display:table!important;width:100%;margin-top:2mm;break-inside:avoid;page-break-inside:avoid;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table thead{display:table-header-group!important;}',
@@ -1989,7 +1881,6 @@
       '#'+ROOT_ID+' .om-matrix-table .day-head{font-size:8pt;line-height:1.15;}',
       '#'+ROOT_ID+' .om-matrix-table .day-head span,#'+ROOT_ID+' .om-matrix-table .day-head bdi,#'+ROOT_ID+' .om-matrix-table .day-head small{display:block;}',
       '#'+ROOT_ID+' .om-matrix-table .day-head small{font-size:6.5pt;font-weight:600;margin-top:.4mm;}',
-      '#'+ROOT_ID+' .om-matrix-table .om-day-cell{min-height:22px;height:auto;font-size:7.2pt;line-height:1.15;border-left:1pt solid #000;border-right:1pt solid #000;}#'+ROOT_ID+' .om-matrix-table tbody tr:nth-child(even) td{background:#f0f0f0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}#'+ROOT_ID+' .om-matrix-table tbody tr td.om-reserve-cell{font-weight:700;background:#e7e7e7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-matrix-table tbody tr td.om-assigned-cell{background:#d9d9d9!important;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{background:transparent!important;}',
       '#'+ROOT_ID+' .om-matrix-table .om-monitor-cell{padding:0!important;}',
@@ -2423,7 +2314,9 @@
       var floorNames = [], seenFloor = new Set();
       periods.forEach(function (period) { period.floorNames = []; });
       floorSource.filter(function (item) {
-        return item && dateKey(item.date) === date;
+        return item && item.manualOnly !== true &&
+          String(item.teacherId || '').indexOf('manual-floor:') !== 0 &&
+          dateKey(item.date) === date;
       }).forEach(function (item) {
         var periodId = val(item.periodId);
         var targetPeriod = periods.find(function (period) {
@@ -2447,32 +2340,6 @@
           targetPeriod.names.push(val(person.name));
         }
         targetPeriod.floorNames.push(val(person.name));
-      });
-      // Only explicitly selected reserve teachers are included. Suggested candidates
-      // (additionalTeachers) are deliberately excluded from public messages.
-      var standbyByPeriod = state.standbyPlan && state.standbyPlan.byPeriod &&
-        typeof state.standbyPlan.byPeriod === 'object' ? state.standbyPlan.byPeriod : {};
-      var manualStandby = state.standbyManualByPeriod &&
-        typeof state.standbyManualByPeriod === 'object' ? state.standbyManualByPeriod : {};
-      periods.forEach(function (period) {
-        var reservePlan = standbyByPeriod[date + '|' + period.id] || {};
-        var selected = Array.isArray(reservePlan.teachers) ? reservePlan.teachers : [];
-        var pinnedIds = Array.isArray(manualStandby[date + '|' + period.id])
-          ? manualStandby[date + '|' + period.id] : [];
-        var seenReserve = new Set();
-        period.reserveNames = [];
-        selected.concat(pinnedIds.map(function (id) { return {id:String(id)}; })).forEach(function (entry) {
-          var person = entry && (entry.name || entry.displayName)
-            ? {id:val(entry.id),name:val(entry.name || entry.displayName)}
-            : maps.byId.get(val(entry && entry.id));
-          if (!person || !val(person.name)) return;
-          var key = personKey(person);
-          if (!key || seenReserve.has(key) || period.seenNames.has(key)) return;
-          seenReserve.add(key);
-          period.reserveNames.push(val(person.name));
-          period.seenNames.add(key);
-          period.names.push(val(person.name));
-        });
       });
       // Keep the complete floor-monitor list available to the UI, while each
       // name is rendered under its actual period in the daily WhatsApp message.
@@ -3136,7 +3003,7 @@
         '</section>' +
         '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">1. جداول الاختبارات لجميع اللجان</strong><small>التاسع والعاشر والحادي عشر، المواد التفصيلية والشعب واللجان والأوقات.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="timetable" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-900 shadow-sm active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">معاينة</button><button type="button" data-official-print-kind="timetable" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-800 bg-slate-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">طباعة</button></div></div>' +
-          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">2. كشف توزيع المراقبين والاحتياط</strong><small>أسماء المعلمين وتكليفات اللجان والاحتياط ومراقبو الدور للصفوف 9–12.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="matrix" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-900 shadow-sm active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">معاينة</button><button type="button" data-official-print-kind="matrix" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-800 bg-slate-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">طباعة</button></div></div>' +
+          '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">2. كشف توزيع المراقبين ومراقبي الدور</strong><small>أسماء المعلمين وتكليفات لجان المراقبة ومراقبو الدور للصفوف 9–12.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="matrix" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-900 shadow-sm active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">معاينة</button><button type="button" data-official-print-kind="matrix" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-800 bg-slate-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">3. كشف المراقبة اليومي</strong><small>كشف مستقل لكل يوم وفترة للصفوف 9–11، وكشف مستقل للصف الثاني عشر في أيام وفترات اختباراته الفعلية فقط.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="signature" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-900 shadow-sm active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">معاينة</button><button type="button" data-official-print-kind="signature" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-800 bg-slate-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">4. كشف رصد ساعات المراقبة الفعلية للمعلمين</strong><small>اللجان الفعلية ومددها بالدقائق ومجموع الوقت لكل معلم.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="hours" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-900 shadow-sm active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">معاينة</button><button type="button" data-official-print-kind="hours" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-800 bg-slate-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">طباعة</button></div></div>' +
           '<div class="rounded-xl border border-slate-300 bg-white p-3 text-right text-slate-900"><strong class="block text-sm">5. الكشف الشامل للجان والمراقبين (9–12)</strong><small>كشف رسمي متعدد الصفحات، يعرض اللجان والصفوف والمواد والأوقات وأسماء المراقبين والتوقيع، ويُبقي الثاني عشر في قسم مستقل.</small><div class="mt-2 flex gap-2"><button type="button" data-official-preview-kind="comprehensive" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-500 bg-white px-4 py-3 text-sm font-extrabold text-slate-900 shadow-sm active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">معاينة</button><button type="button" data-official-print-kind="comprehensive" class="relative z-10 pointer-events-auto touch-manipulation select-none min-h-[44px] min-w-[76px] rounded-lg border-2 border-slate-800 bg-slate-800 px-4 py-3 text-sm font-extrabold text-white shadow-sm active:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700" style="position:relative;z-index:10;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(4,120,87,.18)">طباعة</button></div></div>' +

@@ -379,7 +379,9 @@
     // Use the shared validator so an active floor duty reserves the whole date,
     // while an orphaned numeric period no longer present in the timetable stays
     // visible for administrator review without blocking a valid assignment.
-    return ConstraintValidator.isFloorMonitorConflict(teacher, event, getActiveCommittees());
+    const activeSchedule = Array.isArray(state.examSchedule)
+      ? state.examSchedule : getActiveCommittees();
+    return ConstraintValidator.isFloorMonitorConflict(teacher, event, activeSchedule);
   }
 
   function dutyPartsOverlap(leftParts, rightParts) {
@@ -412,7 +414,12 @@
   }
 
   function buildProposalValidationContext(events, teachers) {
-    const activeSchedule = typeof getActiveCommittees === 'function' ? getActiveCommittees() : [];
+    // Floor-monitor records are keyed to the official exam schedule's period
+    // identifiers. Use those source rows directly so orphaned numeric periods
+    // are reviewable but do not falsely block special-committee candidates.
+    const activeSchedule = Array.isArray(state.examSchedule)
+      ? state.examSchedule
+      : (typeof getActiveCommittees === 'function' ? getActiveCommittees() : []);
     const floorMonitorConflictChecker =
       typeof ConstraintValidator?.createFloorMonitorConflictChecker === 'function'
         ? ConstraintValidator.createFloorMonitorConflictChecker(activeSchedule)

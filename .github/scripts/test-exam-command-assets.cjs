@@ -45,7 +45,7 @@ inlineExamScripts.forEach((match, index) => {
 assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
   'Exam Control must define the Grade 12 print route only once');
 
-const stylesheetHref = './exam-command.css?v=20261217-special-committee-1';
+const stylesheetHref = './exam-command.css?v=20261218-distribution-actions-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261217-special-duty-1';
@@ -61,7 +61,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-d
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-floor-save-4';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261218-deferred-board-render-1';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261218-visible-proposal-summary-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-local-fonts-1';
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
@@ -941,9 +941,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v299['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v301['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v168['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v169['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1025,17 +1025,34 @@ assert.match(html, /id="btn-print-menu" type="button" aria-haspopup="dialog"/,
 assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
   'Service Worker must precache the independent floor-monitor manager');
 assert.ok(distributionManager.includes('const canOpen = examCloudAccess?.canManage === true') &&
-  distributionManager.includes('hasEditableExamWorkspace()') &&
-  distributionManager.includes('editable: canOpen && hasEditableExamWorkspace()'),
-  'The general administrator can inspect floor-monitor records before starting a draft, while writes remain workspace-gated');
+  distributionManager.includes('async function requireFloorMonitorEditAccess()') &&
+  distributionManager.includes("await workspace.switchTo('edit')") &&
+  distributionManager.includes('editable: canOpen && !saving && !activeProposal()'),
+  'The general administrator can edit floor-monitor records from the approved view; the first save opens an isolated official-edit draft');
 const distributionTriggerStart = distributionManager.indexOf('async function handleDistributionTrigger');
 const distributionTriggerEnd = distributionManager.indexOf("document.addEventListener('click'", distributionTriggerStart);
 const distributionTrigger = distributionManager.slice(distributionTriggerStart, distributionTriggerEnd);
-assert.ok(distributionManager.includes("await workspace?.begin?.('new')") &&
-  distributionTrigger.includes('openManager();') &&
+assert.ok(distributionTrigger.includes('openManager();') &&
+  distributionTrigger.includes("await workspace.begin('new')") &&
+  distributionTrigger.includes('window.refreshExamDistributionManager?.()') &&
   !distributionTrigger.includes('runAutoAllocation(') &&
-  distributionManager.includes("trigger.matches('#btn-run-algo, #btn-run-algo-empty')"),
-  'The primary action starts an isolated draft and opens the manager; calculation remains an explicit action inside the manager');
+  html.includes('id="exam-workspace-new" class="edm-workspace-action edm-action-primary hidden"') &&
+  html.includes('id="exam-workspace-edit"') &&
+  html.includes('id="exam-workspace-resume"') &&
+  !html.includes('id="exam-workspace-resume-edit"') &&
+  html.includes('switchExamDistributionWorkspace(\'edit\')') &&
+  html.includes('edm-workspace-action-list') &&
+  html.includes("editButton.textContent = 'تعديل التشكيلة الرسمية'") &&
+  html.includes('id="edm-auto-run"') &&
+  distributionManager.includes("byId('edm-auto-run')?.addEventListener('click', runAutoAllocation)") &&
+  css.includes('#edm-auto-run') &&
+  !/\.edm-workspace-actions[\s\S]{0,260}#exam-workspace-new[\s\S]{0,100}display:\s*none/i.test(css) &&
+  html.includes('id="exam-workspace-new"') &&
+  html.includes("toggle('edm-auto-run', mode === 'new' && !state.pendingDistributionProposal)"),
+  'The primary action only opens the distribution manager; allocation is explicit and official/draft editing stays distinct');
+assert.ok(!html.includes('id="exam-workspace-discard"') &&
+  !html.includes('discard: discardExamDistributionWorkspace'),
+  'Draft cancellation must not be exposed as a visible control or public workspace API');
 assert.ok(html.includes('function requireExamScheduleWorkspace()') &&
   html.includes('if (!isExamScheduleWorkspaceEditable())') &&
   html.includes('schedule-workspace-notice'),
@@ -1289,7 +1306,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v299['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v301['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1476,7 +1493,9 @@ assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMo
 assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
   officialPrintCenter.includes('class="floor-duty-title"') &&
   officialPrintCenter.includes('class="os-table floor-duty-table"') &&
-  officialPrintCenter.includes("(lastPage ? dutyList + reserveSection + approvalHtml() : '')") &&
+  officialPrintCenter.includes('<th>الفترة</th>') &&
+  officialPrintCenter.includes('class="floor-period"') &&
+  officialPrintCenter.includes("(lastPage ? dutyList + approvalHtml() : '')") &&
   officialPrintCenter.includes(".floor-duty-title{display:block!important") &&
   officialPrintCenter.includes(".floor-duty-table{display:table!important"),
   'The daily signature sheet must print the saved floor-monitor names and periods visibly, only once on the final page');
@@ -1495,18 +1514,16 @@ const whatsappModelSource = officialPrintCenter.slice(
   officialPrintCenter.indexOf('function whatsappDailyMessage(')
 );
 assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = new Map()') &&
-  officialPrintCenter.includes('state.floorMonitorAssignments') &&
-  officialPrintCenter.includes('model.floorMonitors.length') &&
-  matrixModelSource.includes('state.standbyPlan') &&
-  matrixModelSource.includes('state.standbyManualByPeriod') &&
-  !matrixModelSource.includes('plan.additionalTeachers') &&
-  signatureModelSource.includes('state.standbyPlan') &&
-  signatureModelSource.includes('state.standbyManualByPeriod') &&
-  !signatureModelSource.includes('plan.additionalTeachers') &&
-  whatsappModelSource.includes('state.standbyPlan') &&
-  whatsappModelSource.includes('reservePlan.teachers') &&
-  !whatsappModelSource.includes('reservePlan.additionalTeachers'),
-  'Official matrix and signature reports must use only selected reserve teachers while keeping floor-monitor records separate');
+  matrixModelSource.includes('state.floorMonitorAssignments') &&
+  matrixModelSource.includes('duty.floorMonitor = true') &&
+  !matrixModelSource.includes('standby') &&
+  signatureModelSource.includes('state.floorMonitorAssignments') &&
+  signatureModelSource.includes('floorMonitors.push') &&
+  !signatureModelSource.includes('standby') &&
+  whatsappModelSource.includes('floorSource.filter') &&
+  whatsappModelSource.includes('targetPeriod.floorNames.push') &&
+  !whatsappModelSource.includes('standby'),
+  'Official matrix, signature and WhatsApp reports must keep floor-monitor duties separate and contain no reserve/standby assignments');
 
 assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2026/12/30'])") &&
   officialPrintCenter.includes("'*📋 كشف مراقبي الاختبارات ليوم غد*'") &&
@@ -1589,8 +1606,8 @@ const demoState = {
     {date:printDate1,periodId:'1',teacherId:'print-t5'},
     {date:printDate1,periodId:'99',teacherId:'print-t4'},
     {date:printDate1,periodId:'1',displayName:'هشام البدوي',manualOnly:true,subjectKey:'الرياضيات'},
-    {date:printDate1,periodId:'1',displayName:'اختبار أول',manualOnly:true,subjectKey:'الرياضيات'},
-    {date:printDate1,periodId:'1',displayName:'معلم اختبار',manualOnly:true,subjectKey:'الرياضيات'}
+    {date:printDate1,periodId:'1',displayName:'اسم خارجي رقم 1',manualOnly:true,subjectKey:'الرياضيات'},
+    {date:printDate1,periodId:'1',displayName:'مراقب خارجي مجهول',manualOnly:true,subjectKey:'الرياضيات'}
   ],
 };
 const printDocument = {
@@ -1721,28 +1738,31 @@ assert.ok(!singlePeriodMatrix.doublePeriodDates.has(printDate2) &&
   t1DayTwo.grade11.has('x') && !t1DayTwo.grade11.has('x1') && !t1DayTwo.grade11.has('x2'),
   'A Grade 11 day with only one configured period must show x without a period number');
 const dayMatrixHtml = printApi.matrixHtml([printDate1]);
-assert.ok(!dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('الكيمياء') &&
-  dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell') &&
-  dayMatrixHtml.includes('class="day-head om-day-head day-a"') &&
-  dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">9</th>') &&
-  dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">10</th>') &&
-  dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">11</th>') &&
-  dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">12</th>') &&
-  dayMatrixHtml.includes('class="stage-subhead floor-subhead om-floor-head">د</th>') &&
-  dayMatrixHtml.includes('class="om-index"') &&
-  dayMatrixHtml.includes('class="om-reference-legend"') &&
-  (dayMatrixHtml.match(/class="om-floor-indicator"/g) || []).length === 2 &&
-  dayMatrixHtml.includes('اختبار أول') &&
-  dayMatrixHtml.includes('معلم اختبار') &&
-  dayMatrixHtml.includes('هشام البدوي') &&
-  dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>') &&
-  dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>') &&
-  !dayMatrixHtml.includes('om-duty-subject') &&
-  !dayMatrixHtml.includes('om-reserve-cell') &&
-  dayMatrixHtml.includes('om-reference-warning no-print') &&
-  dayMatrixHtml.includes('هشام البدوي') &&
-  !dayMatrixHtml.includes('<td class="om-teacher">هشام البدوي</td>'),
-  'The daily reference matrix shows all grade/floor cells with serial numbers and LTR committee codes, keeps unmatched floor names in an on-screen warning, and never creates a duplicate teacher row');
+const dailyMatrixChecks = {
+  excludesPhysicsAndChemistry: !dayMatrixHtml.includes('الفيزياء') && !dayMatrixHtml.includes('الكيمياء'),
+  includesFloorAndAssignedCells: dayMatrixHtml.includes('om-floor-indicator') && dayMatrixHtml.includes('om-assigned-cell'),
+  dayHeader: dayMatrixHtml.includes('class="day-head om-day-head day-a"'),
+  grade9Header: dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">9</th>'),
+  grade10Header: dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">10</th>'),
+  grade11Header: dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">11</th>'),
+  grade12Header: dayMatrixHtml.includes('class="stage-subhead om-stage-head day-a">12</th>'),
+  floorHeader: dayMatrixHtml.includes('class="stage-subhead floor-subhead om-floor-head">د</th>'),
+  serialColumn: dayMatrixHtml.includes('class="om-index"'),
+  legend: dayMatrixHtml.includes('class="om-reference-legend"'),
+  oneDirectoryFloorDot: (dayMatrixHtml.match(/class="om-floor-indicator"/g) || []).length === 1,
+  externalNameMissingFromMatrix: !dayMatrixHtml.includes('اسم خارجي رقم 1') &&
+    !dayMatrixHtml.includes('مراقب خارجي مجهول') && !dayMatrixHtml.includes('هشام البدوي'),
+  committeeCode9_1: dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>'),
+  committeeCode9_2: dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>'),
+  noDutySubjectOrReserve: !dayMatrixHtml.includes('om-duty-subject') && !dayMatrixHtml.includes('om-reserve-cell'),
+  genericDailyOnlyWarning: dayMatrixHtml.includes('om-reference-warning no-print') &&
+    dayMatrixHtml.includes('سيظهر في كشف التوقيع اليومي فقط'),
+  noDuplicateTeacherRow: !dayMatrixHtml.includes('<td class="om-teacher">هشام البدوي</td>')
+};
+const failedDailyMatrixChecks = Object.entries(dailyMatrixChecks)
+  .filter(([, passed]) => !passed).map(([name]) => name);
+assert.deepEqual(failedDailyMatrixChecks, [],
+  'Daily reference matrix failed named checks: ' + failedDailyMatrixChecks.join(', '));
 assert.ok(officialPrintCenter.includes("if (kind === 'matrix') return '4.5mm';") &&
   officialPrintCenter.includes('width:287.95mm!important') &&
   officialPrintCenter.includes('background:#1E3A5F!important') &&
@@ -1792,7 +1812,7 @@ demoState.teachers = {
 };
 demoState.assignments = [];
 demoState.floorMonitorAssignments = referenceSupervisorRoster.map(teacher => ({
-  date:printDate1,periodId:'1',displayName:teacher.name,manualOnly:true,subjectKey:'الرياضيات'
+  date:printDate1,periodId:'1',teacherId:teacher.id,subjectKey:'الرياضيات'
 })).concat([{
   date:printDate1,periodId:'1',displayName:'هشام البدوي',manualOnly:true,subjectKey:'الرياضيات'
 }]);
@@ -1802,9 +1822,10 @@ const referenceFloorDots = (reference64Html.match(/class="om-floor-indicator"/g)
 const referenceUnmatchedAlert = reference64Html.match(/<aside id="unmatched-alert"[\s\S]*?<\/aside>/);
 assert.equal(referenceFloorDots,17,'The 64-teacher reference matrix must show exactly 17 matched floor-monitor dots');
 assert.ok(referenceUnmatchedAlert && (referenceUnmatchedAlert[0].match(/<li>/g)||[]).length===1 &&
-  referenceUnmatchedAlert[0].includes('هشام البدوي') &&
+  referenceUnmatchedAlert[0].includes('سيظهر في كشف التوقيع اليومي فقط') &&
+  !referenceUnmatchedAlert[0].includes('هشام البدوي') &&
   referenceUnmatchedAlert[0].includes('data-open-floor-manager'),
-  'The 17 matched floor-monitor names must create one on-screen-only alert for هشام البدوي, with a link to teacher selection');
+  'The 17 matched floor-monitor names must create one generic on-screen-only alert and a link to teacher selection, without exposing an external name');
 const reference64Pages = reference64Html.split('<section class="om-page om-reference-page ').slice(1)
   .map(section => section.split('</section>')[0]);
 assert.equal(reference64Pages.length,3,'Sixty-four teachers must occupy exactly three A4 landscape pages');
@@ -1868,6 +1889,10 @@ const singleSeatSignatureHtml = printApi.signatureHtml([printDate2]);
 assert.ok(singleSeatSignatureHtml.includes('aria-label="المراقب الثاني: —">—</div>'),
   'A single-monitor committee must print a dash instead of implying that a second monitor is missing');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
+assert.ok(daySignatureHtml.includes('هشام البدوي') &&
+  daySignatureHtml.includes('اسم خارجي رقم 1') &&
+  daySignatureHtml.includes('مراقب خارجي مجهول'),
+  'Manually typed external floor-monitor names belong on the daily signature sheet only');
 const dailySignatureChecks = {
   floorTitle: daySignatureHtml.includes('مراقبو الدور'),
   floorTeacher: daySignatureHtml.includes('معلم مراقب دور فعلي'),

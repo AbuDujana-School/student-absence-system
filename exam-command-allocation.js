@@ -690,6 +690,8 @@ const AllocationEngine = {
 
     // Pass 3: Hours Fairness Swaps (skipping locked committees)
     // Nationality must never veto an otherwise valid hours-fairness or day-spread improvement.
+    let fairnessWorkSinceYield = 0;
+    const FAIRNESS_WORK_PER_SLICE = 1000;
     for (let iter = 0; iter < 600; iter++) {
       if (iter % 8 === 0) yield;
       const list = Object.values(teacherMap).sort((a, b) => b.hours - a.hours || b.daysSet.size - a.daysSet.size);
@@ -722,6 +724,10 @@ const AllocationEngine = {
         }
 
         for (const cMin of minT.slots) {
+          if (++fairnessWorkSinceYield >= FAIRNESS_WORK_PER_SLICE) {
+            fairnessWorkSinceYield = 0;
+            yield;
+          }
           if (!cMin.inv1) continue;
           const isInv1Min = cMin.inv1.id === minT.id;
           const minRole = isInv1Min ? 'inv1' : 'inv2';
@@ -771,6 +777,10 @@ const AllocationEngine = {
         if (!isBaseEligibleForCommittee(earlyT, cLate)) continue;
         if (cLate.inv1.id === earlyT.id || cLate.inv2?.id === earlyT.id) continue;
         for (const cEarly of earlyT.slots) {
+          if (++fairnessWorkSinceYield >= FAIRNESS_WORK_PER_SLICE) {
+            fairnessWorkSinceYield = 0;
+            yield;
+          }
           if (!cEarly.inv1) continue;
           const earlyIsInv1 = cEarly.inv1.id === earlyT.id;
           const earlyRole = earlyIsInv1 ? 'inv1' : 'inv2';
@@ -823,14 +833,33 @@ const AllocationEngine = {
         const date = String(slot.date || '');
         if (date) dateCounts.set(date, (dateCounts.get(date) || 0) + 1);
       });
+      // A removed assignment changes the latest occupied date only if it is
+      // the unique slot on the highest indexed day. Track the top two indexes
+      // once, instead of rescanning the entire duty ledger for every slot.
+      let highestIndex = -1;
+      let secondHighestIndex = -1;
+      let highestIndexCount = 0;
+      const slotDateIndexes = new Map();
+      dutySlots.forEach(slot => {
+        const index = activeDateIndex.get(String(slot.date || '')) ?? -1;
+        slotDateIndexes.set(slot, index);
+        if (index > highestIndex) {
+          secondHighestIndex = highestIndex;
+          highestIndex = index;
+          highestIndexCount = 1;
+        } else if (index === highestIndex) {
+          highestIndexCount++;
+        } else if (index > secondHighestIndex) {
+          secondHighestIndex = index;
+        }
+      });
       const maxIndexWithoutSlot = new Map();
       teacher.slots.forEach(removedSlot => {
-        let maxIndex = -1;
-        dutySlots.forEach(slot => {
-          if (slot === removedSlot) return;
-          maxIndex = Math.max(maxIndex, activeDateIndex.get(String(slot.date || '')) ?? -1);
-        });
-        maxIndexWithoutSlot.set(removedSlot, maxIndex);
+        const removedIndex = slotDateIndexes.get(removedSlot) ?? -1;
+        maxIndexWithoutSlot.set(removedSlot,
+          removedIndex === highestIndex && highestIndexCount === 1
+            ? secondHighestIndex
+            : highestIndex);
       });
       return { dateCounts, maxIndexWithoutSlot, dayCount: dateCounts.size };
     };
@@ -870,9 +899,10 @@ const AllocationEngine = {
     let lastAcceptedExchangeType = null;
     let exchangeIterations = 0;
     let exchangeEvaluations = 0;
-    // Keep the full fairness search depth. The asynchronous UI path yields
-    // between small batches, so preserving the 120-sweep search no longer
-    // monopolizes the browser or sacrifices workload balance.
+    let exchangeWorkSinceYield = 0;
+    const EXCHANGE_WORK_PER_SLICE = 1000;
+    // Preserve the complete search and all strategy variants, but yield inside
+    // the nested pair scan so one dense sweep cannot monopolize the UI thread.
     const MAX_EXCHANGE_ITERATIONS = 120;
     for (let iter = 0; iter < MAX_EXCHANGE_ITERATIONS; iter++) {
       // Yield after every bounded local-search sweep so even dense rosters
@@ -916,6 +946,10 @@ const AllocationEngine = {
             for (const cHigh of highT.slots) {
               if (!cHigh.inv1) continue;
               exchangeEvaluations++;
+              if (++exchangeWorkSinceYield >= EXCHANGE_WORK_PER_SLICE) {
+                exchangeWorkSinceYield = 0;
+                yield;
+              }
               if (cLow.uid === cHigh.uid) continue;
               const highRole = cHigh.inv1?.id === highT.id ? 'inv1' : (cHigh.inv2?.id === highT.id ? 'inv2' : null);
               if (!highRole || isMonitorSeatPinned(cHigh, highRole)) continue;
