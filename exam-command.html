@@ -2014,16 +2014,8 @@
       };
     }
     function appendExamWorkspaceRecovery(existing, workspace, supersedingVersion) {
-      const signature = item => [
-        item?.workspace?.mode,
-        item?.workspace?.createdAt,
-        item?.workspace?.baseRevision,
-        item?.workspace?.baseDistributionVersion
-      ].join('|');
-      const key = [
-        workspace?.mode, workspace?.createdAt,
-        workspace?.baseRevision, workspace?.baseDistributionVersion
-      ].join('|');
+      const signature = item => canonicalExamJson(item?.workspace || null);
+      const key = canonicalExamJson(workspace);
       const next = (Array.isArray(existing) ? existing : [])
         .filter(item => signature(item) !== key);
       next.push(createExamWorkspaceRecoveryRecord(workspace, supersedingVersion));
