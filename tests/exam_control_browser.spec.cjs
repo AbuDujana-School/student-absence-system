@@ -17250,7 +17250,11 @@ test("mobile reserve ranks by unique actual core, paid Grade 12 and floor-monito
     scheduleHours.end = "14:00";
     scheduleHours.endMin = 840;
     scheduleHours.hours = 6;
-    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const roster = [
+      ...state.teachers.omani,
+      ...state.teachers.expat,
+      {...state.teachers.omani.find(item=>item.id==="reserve-core-heavy")}
+    ];
     const before = JSON.stringify({
       assignments: state.assignments,
       floor: state.floorMonitorAssignments
