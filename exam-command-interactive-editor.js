@@ -243,6 +243,7 @@
     const sameDayRows=assignmentsOnDate(rows,teacher.id,dateKey(target.date),ignored);
     if(sameDayRows.length){
       if(currentMode()!=='edit')return 'التوزيع الجديد لا يسمح بأكثر من لجنة للمعلم في اليوم نفسه.';
+      if(sameDayRows.length>=2)return 'يسمح بالتكليف اليدوي بلجنتين كحد أقصى للمعلم في اليوم نفسه.';
       const intervals=[...sameDayRows,target].map(row=>({start:Number(row.startMin),end:Number(row.endMin)}))
         .sort((a,b)=>a.start-b.start||a.end-b.end);
       if(intervals.some(item=>!Number.isFinite(item.start)||!Number.isFinite(item.end)||item.end<=item.start))
@@ -271,6 +272,7 @@
       groups.get(key).rows.push(row);
     }));
     for(const group of groups.values()){
+      if(group.rows.length>2)return false;
       if(group.rows.length<2)continue;
       const intervals=group.rows.map(row=>({row,start:Number(row.startMin),end:Number(row.endMin)}))
         .sort((a,b)=>a.start-b.start||a.end-b.end);
