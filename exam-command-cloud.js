@@ -569,8 +569,9 @@ async function bootExamCloud() {
       const quarantinedLocalCache = readExamQuarantinedLocalBackup();
       if (!examCloudLocalBackup && quarantinedLocalCache?.payload) {
         examCloudLocalBackup = quarantinedLocalCache;
+        // Keep the prior recovery snapshot downloadable without repeating a
+        // warning on every page refresh. It is preserved and never auto-restored.
         document.getElementById('btn-exam-download-local-recovery')?.classList.remove('hidden');
-        showToast('توجد نسخة استرداد محلية محفوظة من جلسة سابقة؛ يمكنك تنزيلها للمراجعة دون اعتمادها تلقائياً.', 'warning');
       }
     }
     // One-time, explicit migration from the original standalone browser key.
