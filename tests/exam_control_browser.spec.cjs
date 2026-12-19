@@ -1283,6 +1283,8 @@ test("subject correction release blocks committee seats but permits manager-sele
     return {
       individualExceptionIsStillRecorded: ConstraintValidator.isExcused(teacher, date),
       personalExceptionDoesNotBlockFloorCandidates: candidateIds.includes(String(teacher.id)),
+      personalExceptionHasDedicatedPriorityGroup: (candidates.exception || [])
+        .some(item => String(item.id) === String(teacher.id)),
       personalExceptionDoesNotBlockFloorApproval: floorIssuesWithoutRelease.length === 0 &&
         finalFloorIssuesWithoutRelease.length === 0,
       sameDayCommitteeAndFloorDutyAreRejected: duplicateDutyIssues.some(issue =>
@@ -1301,6 +1303,7 @@ test("subject correction release blocks committee seats but permits manager-sele
   expect(result).toEqual({
     individualExceptionIsStillRecorded: true,
     personalExceptionDoesNotBlockFloorCandidates: true,
+    personalExceptionHasDedicatedPriorityGroup: true,
     personalExceptionDoesNotBlockFloorApproval: true,
     sameDayCommitteeAndFloorDutyAreRejected: true,
     correctionReleaseBlocksCommitteeEligibility: true,
@@ -11664,7 +11667,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v184'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v185'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -13801,9 +13804,10 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   // Same-subject teachers are valid floor monitors because they do not enter
   // exam rooms. The subject-conflict rule remains specific to committee seats.
   const sameSubjectTeacherChoice = englishCard.locator("[data-fm-person-choice]");
-  await expect(sameSubjectTeacherChoice.locator('option[value="fm-eng-high"]')).toHaveCount(1);
+  await expect(sameSubjectTeacherChoice.locator('optgroup[label="المعلمون المستثنون لهذا اليوم — متاحون لمراقبة الدور"] option[value="fm-eng-high"]'))
+    .toHaveCount(1);
   await expect(sameSubjectTeacherChoice.locator('option[value="fm-eng-high"]'))
-    .toContainText("استثناء هذا اليوم (متاح لمراقبة الدور)");
+    .toContainText("استثناء هذا اليوم");
   await sameSubjectTeacherChoice.selectOption("fm-eng-high");
   await englishCard.locator("[data-fm-add-person]").click();
   await expect(englishCard.locator("[data-fm-person-row]"))

@@ -2614,9 +2614,18 @@
     }).sort((a,b) => (hasKnownHours(a.hours) ? Number(a.hours) : Infinity) -
       (hasKnownHours(b.hours) ? Number(b.hours) : Infinity) || a.name.localeCompare(b.name, 'ar'));
     const isSameSubject = item => item.subjectKey === keySubject;
+    const isDayException = teacher => {
+      const source = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+        .find(item => String(item.id) === String(teacher.id));
+      return !!source && Array.isArray(source.excludedDates) &&
+        source.excludedDates.some(value => dayKey(value) === keyDate);
+    };
+    const exception = available.filter(isDayException);
+    const regular = available.filter(item => !isDayException(item));
     return {
-      subject:available.filter(isSameSubject),
-      other:available.filter(item => !isSameSubject(item))
+      exception,
+      subject:regular.filter(isSameSubject),
+      other:regular.filter(item => !isSameSubject(item))
     };
   }
   window.ExamFloorMonitorManagerAPI = {

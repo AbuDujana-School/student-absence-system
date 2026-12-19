@@ -127,16 +127,27 @@
           }).join('');
           const candidatesResult = typeof service.getCandidates === 'function'
             ? (service.getCandidates(day.date, period.periodId, subject.subjectKey) || {}) : {};
-          const candidates = [...(candidatesResult.subject || []), ...(candidatesResult.other || [])]
+          const exceptionCandidates = (candidatesResult.exception || []);
+          const regularCandidates = [...(candidatesResult.subject || []), ...(candidatesResult.other || [])];
+          const candidates = [...exceptionCandidates, ...regularCandidates]
             .filter((person,index,all) => person && person.id && !selectedIds.has(String(person.id)) &&
               all.findIndex(item => String(item?.id || '') === String(person.id)) === index);
-          const options = candidates.map(person => {
+          const buildOptions = people => people.map(person => {
             const hasException = hasIndividualExceptionOnDate(person.id, day.date);
             const label = String(person.name || person.id) +
-              (hasException ? ' — استثناء هذا اليوم (متاح لمراقبة الدور)' : '');
+              (hasException ? ' — استثناء هذا اليوم' : '');
             return '<option value="' + esc(person.id) + '" data-name="' + esc(person.name || person.id) + '">' +
               esc(label) + '</option>';
           }).join('');
+          const exceptionOptions = buildOptions(exceptionCandidates
+            .filter(person => !selectedIds.has(String(person.id))));
+          const regularOptions = buildOptions(regularCandidates
+            .filter(person => !selectedIds.has(String(person.id))));
+          const options = [
+            exceptionOptions ? '<optgroup label="المعلمون المستثنون لهذا اليوم — متاحون لمراقبة الدور">' +
+              exceptionOptions + '</optgroup>' : '',
+            regularOptions ? '<optgroup label="بقية المعلمين">' + regularOptions + '</optgroup>' : ''
+          ].join('');
           const label = context.subjectLabels?.[key] || subject.subject;
           const grades = [...subject.grades].filter(Boolean).join('، ');
           return '<article class="fm-subject-card" data-fm-entry data-period-id="' + esc(period.periodId) +
