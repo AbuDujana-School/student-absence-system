@@ -1,6 +1,6 @@
 // 2026-12-19: refresh the day-eligibility editor and precache the current Exam Control assets.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v310';
+const CACHE_NAME = 'abudujana-app-v311';
 const APP_SHELL = [
   './',
   './index.html',
@@ -38,7 +38,7 @@ const EXAM_CONTROL_ASSETS = [
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1',
-  './exam-command-allocation.js?v=20261218-sohar-diagnostics-2',
+  './exam-command-allocation.js?v=20261219-special-full-day-reservation-1',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-3',
   './exam-command-dashboard.js?v=20261218-render-reuse-1',
