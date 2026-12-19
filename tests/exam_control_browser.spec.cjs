@@ -593,6 +593,9 @@ test("new distribution starts without prior core committee pins while retaining 
     specialCommitteeAllowsManualNonOverlappingSession: !window.ExamSpecialCommittee.hasTeacherDutyOnDate(
       "duty-swap-teacher-7", "2026/12/20",
       { date: "2026/12/20", startMin: 630, endMin: 720 }),
+    specialCommitteeHours: window.ExamSpecialCommittee.getPrintRecords()
+      .filter(record => record.inv1Id === "duty-swap-teacher-7" || record.inv2Id === "duty-swap-teacher-7")
+      .reduce((sum, record) => sum + (Number(record.hours) || 0), 0),
     allocation: (() => {
       const committee = {
         ...getActiveCommittees().find(item => item.date === "2026/12/20"),
@@ -640,7 +643,7 @@ test("new distribution starts without prior core committee pins while retaining 
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-3");
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-7");
   // The configured Grade 9 exam session in this fixture is 08:00–10:00 (2 hours).
-  expect(draft.allocation.specialCommitteeHours).toBe(2);
+  expect(draft.specialCommitteeHours).toBe(2);
   expect(draft.releaseDecision).toBe("none");
   expect(draft.official.assignments).toEqual(officialBefore.cloudSnapshot.assignments);
   expect(draft.official.distributionVersion).toBe(3);
