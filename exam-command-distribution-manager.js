@@ -1326,7 +1326,7 @@
   }
 
   async function savePendingGradingReleaseDates() {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving) {
+    if (!canEditGradingRelease()) {
       showToast('تعديل مواعيد التفريغ متاح لمدير النظام العام فقط.', 'warning');
       updateReleaseSaveAllButton();
       return;
@@ -1433,7 +1433,7 @@
   }
 
   async function saveGradingReleaseDecision(key, status, selectedDate) {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true || saving) {
+    if (!canEditGradingRelease()) {
       showToast('تحديد تفريغ المواد متاح لمدير النظام فقط.', 'warning');
       renderGradingReleaseControls();
       return;
