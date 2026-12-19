@@ -3677,9 +3677,9 @@
       const assignedTeacherDays = new Set();
 
       // Validate the independent duty ledger as well as committee seats. A floor
-      // monitor who later receives an excuse, correction release, subject conflict,
-      // or active special-committee duty remains editable/removable in the draft,
-      // but the draft cannot be approved until the conflict is resolved.
+      // monitor who later receives an excuse, correction release, or active
+      // special-committee duty remains editable/removable in the draft, but the
+      // draft cannot be approved until the conflict is resolved.
       floorRows.forEach(item => {
         if (!item || item.manualOnly === true) return;
         const teacherId = String(item.teacherId || '');
@@ -3716,10 +3716,6 @@
         }
 
         const subjectKey = normalizeSubject(item.subjectKey || '');
-        const subjectRecords = subjectKey
-          ? periodRecords.filter(record => [record.subject, ...(Array.isArray(record.subjKeys) ? record.subjKeys : [])]
-              .some(subject => normalizeSubject(subject) === subjectKey))
-          : [];
         if (!subjectKey) {
           conflicts.push('سجل مراقب الدور للمعلم ' + (teacher.name || teacherId) +
             ' بتاريخ ' + date + ' غير مرتبط بمادة؛ راجعه أو أزله قبل الاعتماد.');
