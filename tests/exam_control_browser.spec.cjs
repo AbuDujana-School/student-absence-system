@@ -16928,3 +16928,87 @@ test("critical-day release analysis respects the Grade 9 Omani one-seat policy",
   expect(result.unchanged).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+
+test("critical-day analysis reports a reserve shortage even when every committee seat is covered", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  const examDate = "2026/12/20";
+  const releaseDate = "2026/12/24";
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.teachers = {
+    omani: [
+      { id: "shortage-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [releaseDate] },
+      { id: "shortage-specialist-1", name: "أخصائي أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+    ],
+    expat: [
+      { id: "shortage-specialist-2", name: "أخصائي ثان", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+    ]
+  };
+  payload.standbyRequiredPerPeriod = 1;
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const examDate = "2026/12/20";
+    const releaseDate = "2026/12/24";
+    state.monitorCountByStageDate = { ["grade9|" + releaseDate]: 2 };
+    state.monitorNationalityByStageDate = {};
+    state.lockedCommittees = {};
+    state.floorMonitorAssignments = [];
+    const committee = {
+      uid: "critical-reserve-shortage",
+      stageId: "grade9",
+      grade: "تاسع",
+      committeeNum: 1,
+      requiredMonitorCount: 2,
+      date: releaseDate,
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"],
+      inv1: null,
+      inv2: null
+    };
+    state.assignments = [committee];
+    const row = {
+      key: "grade9|physics-shortage|science",
+      groupId: "science",
+      stageId: "grade9",
+      examDate,
+      subjectMatchKeys: ["الفيزياء"],
+      teacherCount: 1,
+      status: "pending",
+      policyLocked: false
+    };
+    const before = JSON.stringify({
+      decisions: state.gradingReleaseDecisions || {},
+      assignments: state.assignments
+    });
+    const analysis = ConstraintValidator.analyzeGradingReleaseDates(
+      state.assignments,
+      [...state.teachers.omani, ...state.teachers.expat],
+      [row],
+      {}
+    );
+    return {
+      recommendation: analysis.recommendations[0],
+      unchanged: before === JSON.stringify({
+        decisions: state.gradingReleaseDecisions || {},
+        assignments: state.assignments
+      })
+    };
+  });
+  expect(result.recommendation.recommendedReleaseDate).toBe(releaseDate);
+  expect(result.recommendation.shortage).toBe(0);
+  expect(result.recommendation.reserveRequired).toBe(1);
+  expect(result.recommendation.reserveAvailable).toBe(0);
+  expect(result.recommendation.reserveShortage).toBe(1);
+  expect(result.recommendation.reason).toContain("الاحتياط الأساسي ناقص 1");
+  expect(result.unchanged).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
