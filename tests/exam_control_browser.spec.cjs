@@ -11664,7 +11664,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v178'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v183'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -13855,6 +13855,8 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
 });
 
 test("floor-monitor day save removes existing names even when their eligibility changed and allows a day with no floor monitors", async ({ page }) => {
+  const mark = message => console.log("[floor-monitor-day-save] " + message);
+  const quick = { timeout: 5000 };
   const calls = await openExam(page, {
     role:"admin",
     payload:buildDutySwapFixture(),
