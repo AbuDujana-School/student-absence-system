@@ -15859,6 +15859,7 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
 
   await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
   await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
   await page.evaluate(() => {
     state.pendingDistributionProposal = null;
     state.coreReleaseMap = {
