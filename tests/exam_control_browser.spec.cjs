@@ -16760,6 +16760,9 @@ test("critical-day release analysis suggests a valid covered date without persis
   expect(analysis.analyzedDays).toBe(1);
   expect(analysis.recommendation.recommendedReleaseDate).toBe("2026/12/24");
   expect(analysis.recommendation.shortage).toBe(0);
+  expect(analysis.recommendation.reserveRequired).toBeGreaterThan(0);
+  expect(analysis.recommendation.reserveShortage).toBe(0);
+  expect(analysis.recommendation.reserveAvailable).toBeGreaterThanOrEqual(1);
   expect(analysis.recommendedIsAfterThreeWorkingDays).toBe(true);
   expect(analysis.decisionsUnchanged).toBe(true);
   expect(analysis.assignmentsUnchanged).toBe(true);
@@ -16856,5 +16859,72 @@ test("mobile standby excludes a teacher with an actual Grade 12 duty and priorit
   expect(result.additional).not.toContain("reserve-paid-duty");
   expect(result.shortage).toBe(0);
   expect(result.assignmentsUnchanged).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+
+test("critical-day release analysis respects the Grade 9 Omani one-seat policy", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.teachers = {
+    omani: [],
+    expat: [
+      { id: "critical-only-expat", name: "مراقب وافد فقط", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+    ]
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const date = "2026/12/24";
+    state.monitorCountByStageDate = { ["grade9|" + date]: 1 };
+    state.monitorNationalityByStageDate = {};
+    state.lockedCommittees = {};
+    state.floorMonitorAssignments = [];
+    state.assignments = [{
+      uid: "critical-grade9-one-seat",
+      stageId: "grade9",
+      grade: "تاسع",
+      committeeNum: 1,
+      requiredMonitorCount: 1,
+      date,
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"],
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      inv1: null,
+      inv2: null
+    }];
+    const row = {
+      key: "grade9|physics|science",
+      groupId: "science",
+      stageId: "grade9",
+      examDate: "2026/12/20",
+      subjectMatchKeys: ["الفيزياء"],
+      teacherCount: 1,
+      status: "pending",
+      policyLocked: false
+    };
+    const before = JSON.stringify(state.gradingReleaseDecisions || {});
+    const plan = ConstraintValidator.analyzeGradingReleaseDates(
+      state.assignments,
+      [...state.teachers.omani, ...state.teachers.expat],
+      [row],
+      {}
+    );
+    return {
+      shortage: plan.recommendations[0]?.shortage,
+      reserveShortage: plan.recommendations[0]?.reserveShortage,
+      unchanged: before === JSON.stringify(state.gradingReleaseDecisions || {})
+    };
+  });
+  expect(result.shortage).toBe(1);
+  expect(result.reserveShortage).toBeNull();
+  expect(result.unchanged).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
