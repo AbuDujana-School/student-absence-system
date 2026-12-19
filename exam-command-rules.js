@@ -1976,3 +1976,20 @@ function getMonitorSelectionReason(teacher, committee, teacherStats, releaseMap)
   facts.push(ConstraintValidator.isSubjectConflict(stats, committee)
     ? 'تعارض تخصص يحتاج مراجعة'
     : 'التخصص متوافق مع اللجنة');
+  facts.push(ConstraintValidator.isExcused(stats, committee.date)
+    ? 'يوجد اعتذار في هذا اليوم'
+    : 'لا يوجد اعتذار في هذا اليوم');
+  facts.push(ConstraintValidator.isGradingReleaseDay(stats, committee.date, releaseMap)
+    ? 'هذا يوم تصحيح للمعلم'
+    : 'ليس يوم تصحيح للمعلم');
+
+  const otherSameDay = (stats.slots || []).some(slot =>
+    slot.uid !== committee.uid && slot.date === committee.date
+  );
+  facts.push(otherSameDay ? 'لديه تكليف آخر في اليوم نفسه' : 'لا يوجد تكليف مراقبة آخر في اليوم');
+
+  facts.push(`الساعات: ${Number(stats.hours || 0).toFixed(1)} مقابل متوسط ${avgHours.toFixed(1)}`);
+  facts.push(`أيام المراقبة: ${stats.daysSet?.size || 0} مقابل متوسط ${avgDays.toFixed(1)}`);
+  facts.push(`الفترات المتأخرة: ${Number(stats.afternoonCount || 0)} مقابل متوسط ${avgAfternoon.toFixed(1)}`);
+  return facts.join(' • ');
+}
