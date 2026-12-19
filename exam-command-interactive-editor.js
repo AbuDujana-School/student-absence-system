@@ -960,7 +960,7 @@
     }finally{renderBusy=false;renderFloorDutyChecker=previousFloorDutyChecker;activeRenderContext=null;}
   }
   function notify(message,type){if(typeof showToast==='function')showToast(message,type||'info');}
-  function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],floorMonitorAssignments:JSON.parse(JSON.stringify(state.floorMonitorAssignments||[])),proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice(),holds:[...temporaryHoldIds]};}
+  function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],floorMonitorAssignments:JSON.parse(JSON.stringify(state.floorMonitorAssignments||[])),proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice(),holds:[...temporaryHoldIds],stagedSeats:[...stagedSeatKeys]};}
   function clearFloorDutyForDate(teacher,date) {
     const id=String(teacher?.id||''),day=dateKey(date);
     if(!id||!day)return 0;
@@ -1000,7 +1000,7 @@
       'تخزين بطاقة لجنة '+(row.committeeLabel||row.committeeNum||row.uid)+' بتاريخ '+dateKey(row.date)+
       ' بعد إخلاء مقعد '+(slot==='inv1'?'المراقب الأول':'المراقب الثاني')+'.');
     if(!saved){
-      history.pop();stagedSeatKeys.delete(key);
+      history.pop();stagedSeatKeys=new Set(before.stagedSeats||[]);
       temporaryHoldIds=new Set(before.holds||[]);
       return false;
     }
@@ -1017,13 +1017,13 @@
     history.push(before);if(history.length>40)history.shift();
     const saved=saveRows(cloneRows(rowsCache),currentMode(),before,
       'إعادة بطاقة اللجنة '+(row.committeeLabel||row.committeeNum||row.uid)+' إلى المقعد الشاغر في اللوحة.');
-    if(!saved){history.pop();stagedSeatKeys.add(String(key));return false;}
+    if(!saved){history.pop();stagedSeatKeys=new Set(before.stagedSeats||[]);return false;}
     notify('أعيدت البطاقة إلى مقعدها الشاغر في لوحة اللجان.','success');
     return true;
   }
   function assignStagedSeatToTeacher(data,targetTeacherId,targetDate) {
     const which=currentMode(),parsed=parseSeatKey(seatKey(data?.fromUid,data?.fromSlot));
-    if(which!=='edit'||!parsed||!stagedSeatKeys.has(seatKey(parsed.uid,parsed.slot)))return false;
+    if(!['edit','proposal'].includes(which)||!parsed||!stagedSeatKeys.has(seatKey(parsed.uid,parsed.slot)))return false;
     const rows=cloneRows(rowsCache),row=rows.find(item=>String(item.uid)===parsed.uid);
     const teacher=rosterTeacher(targetTeacherId);
     if(!row||row[parsed.slot]?.id||!teacher)return false;
@@ -1045,11 +1045,11 @@
       notify('تعذر إسناد البطاقة؛ أوقات اللجان متداخلة أو غير مكتملة.','error');return false;
     }
     history.push(before);if(history.length>40)history.shift();
-    const saved=saveRows(rows,'edit',before,
+    const saved=saveRows(rows,which,before,
       'إسناد بطاقة اللجنة '+(row.committeeLabel||row.committeeNum||row.uid)+' إلى '+teacherName(teacher)+
       ' من صندوق التخزين بتاريخ '+dateKey(row.date)+'.');
     if(!saved){
-      history.pop();stagedSeatKeys.add(seatKey(parsed.uid,parsed.slot));
+      history.pop();stagedSeatKeys=new Set(before.stagedSeats||[]);
       temporaryHoldIds=new Set(before.holds||[]);
       return false;
     }
@@ -1224,10 +1224,11 @@
     state.lockedCommittees=JSON.parse(JSON.stringify(previous.locks||{}));
     state.floorMonitorAssignments=JSON.parse(JSON.stringify(previous.floorMonitorAssignments||[]));
     temporaryHoldIds=new Set(previous.holds||[]);
+    stagedSeatKeys=new Set(previous.stagedSeats||[]);
     if(previous.audit)state.auditLog=previous.audit.slice();
     if(which==='proposal'&&state.pendingDistributionProposal)state.pendingDistributionProposal.editorManualChanges=(previous.proposalChanges||[]).slice();
     const ok=saveRows(previous.rows,which,current,'تراجع عن آخر حركة يدوية في المحرر.');
-    if(!ok){history.push(previous);state.floorMonitorAssignments=JSON.parse(JSON.stringify(current.floorMonitorAssignments||[]));temporaryHoldIds=new Set(current.holds||[]);notify('تعذر تنفيذ التراجع؛ بقيت الحركة السابقة كما هي.','error');return false;}
+    if(!ok){history.push(previous);state.floorMonitorAssignments=JSON.parse(JSON.stringify(current.floorMonitorAssignments||[]));temporaryHoldIds=new Set(current.holds||[]);stagedSeatKeys=new Set(current.stagedSeats||[]);notify('تعذر تنفيذ التراجع؛ بقيت الحركة السابقة كما هي.','error');return false;}
     notify('تم التراجع عن آخر حركة.','success');
     return true;
   }
