@@ -2630,7 +2630,8 @@
         !specialDutyIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
         !ConstraintValidator.isExcused(source, keyDate) &&
         !ConstraintValidator.isGradingReleaseDay(source, keyDate, releaseMap) &&
-        !ConstraintValidator.isSubjectConflict(source, exams[0]) &&
+        // Floor monitors do not enter exam rooms. Subject compatibility is a
+        // committee-invigilation rule, not a floor-monitor eligibility rule.
         !isCoreTeacherUnavailableOnDate(source, keyDate);
     }).sort((a,b) => (hasKnownHours(a.hours) ? Number(a.hours) : Infinity) -
       (hasKnownHours(b.hours) ? Number(b.hours) : Infinity) || a.name.localeCompare(b.name, 'ar'));
