@@ -1,6 +1,6 @@
 // 2026-12-19: complete the teacher-day matrix, correction movement, and colored workload print view.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v331';
+const CACHE_NAME = 'abudujana-app-v332';
 const APP_SHELL = [
   './',
   './index.html',
@@ -52,7 +52,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v199';
+const RUNTIME_CACHE = 'abudujana-static-v200';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
