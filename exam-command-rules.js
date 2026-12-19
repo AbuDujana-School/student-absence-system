@@ -1430,6 +1430,18 @@ const ConstraintValidator = {
     }
 
     const normalizeDate = value => String(value || '').slice(0,10).replace(/-/g,'/');
+    const isPaidCommittee=item=>typeof isGrade12CommitteeRecord==='function'
+      ? isGrade12CommitteeRecord(item)
+      : (String(item?.stageId||'')==='grade12'||/ثاني عشر/.test(String(item?.grade||'')));
+    const proposedGrade12=Array.isArray(state.pendingDistributionProposal?.grade12Committees)
+      ?state.pendingDistributionProposal.grade12Committees.filter(isPaidCommittee):[];
+    const proposedPaidTeacherDates=new Set();
+    proposedGrade12.forEach(committee=>{
+      const date=normalizeDate(committee?.date);
+      if(!date)return;
+      [committee?.inv1?.id||committee?.inv1Id,committee?.inv2?.id||committee?.inv2Id]
+        .filter(Boolean).forEach(id=>proposedPaidTeacherDates.add(String(id)+'|'+date));
+    });
     const dates = [...new Set(source.map(item => normalizeDate(item.date)).filter(Boolean))].sort();
     const committeesByDate = new Map();
     source.forEach(committee => {
@@ -1462,6 +1474,7 @@ const ConstraintValidator = {
         teacherCanMonitorExamStage(teacher,committee.stageId||committee.grade) &&
         (!requiredNationality || (nationality === requiredNationality && teacher.nationalityNeedsReview !== true)) &&
         !isCoreTeacherUnavailableOnDate(teacher,date) &&
+        !proposedPaidTeacherDates.has(String(teacher.id)+'|'+normalizeDate(date)) &&
         !isTeacherAssignedToSpecialCommitteeOnDate(teacher.id,date,committee) &&
         !this.isExcused(teacher,date) &&
         !this.isSubjectConflict(teacher,committee) &&
@@ -1647,9 +1660,6 @@ const ConstraintValidator = {
             [committee?.inv1?.id||committee?.inv1Id,committee?.inv2?.id||committee?.inv2Id]
               .filter(Boolean).forEach(id=>addScenarioDuty(id,committee));
           });
-          const isPaidCommittee=item=>typeof isGrade12CommitteeRecord==='function'
-            ? isGrade12CommitteeRecord(item)
-            : (String(item?.stageId||'')==='grade12'||/ثاني عشر/.test(String(item?.grade||'')));
           const paidScenarioByUid=new Map();
           const addPaidScenarioRecords=records=>(Array.isArray(records)?records:[])
             .filter(isPaidCommittee).forEach(item=>{
@@ -1662,8 +1672,6 @@ const ConstraintValidator = {
               paidScenarioByUid.set(key,item);
             });
           addPaidScenarioRecords(state.assignments);
-          const proposedGrade12=Array.isArray(state.pendingDistributionProposal?.grade12Committees)
-            ?state.pendingDistributionProposal.grade12Committees.filter(isPaidCommittee):[];
           // Proposed Grade 12 assignments replace their official same-UID
           // counterparts for scenario scoring; they are not written to state.
           addPaidScenarioRecords(proposedGrade12);
