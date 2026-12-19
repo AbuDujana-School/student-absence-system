@@ -503,7 +503,10 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   const directoryGroup = String(teacherObj?.directoryGroup || '').trim();
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   const explicit = getTeacherDirectorySubjectClassification(subject);
-  if (explicit) return explicit.groupId === 'science-environmental' ? 'science-biology' : explicit.groupId;
+  if (explicit) {
+    return ['science-physics','science-chemistry','science-biology','science-environmental'].includes(explicit.groupId)
+      ? 'science' : explicit.groupId;
+  }
   const subjectGroups = {
     'الفيزياء': 'science',
     'الكيمياء': 'science',
@@ -712,6 +715,7 @@ function getGradingGroupsForExam(exam) {
     // Only Social Studies and "This Is My Country" grant the Social department
     // a release entitlement. History, Economic Geography and Islamic Civilization
     // are linked beneficiaries, not independent triggers.
+    'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)': ['social'],
     'الدراسات الاجتماعية': ['social'],
     'هذا وطني': ['social'],
     'التاريخ': [],
