@@ -3214,19 +3214,122 @@
             ['grade9','grade10','grade11'].includes(String(item.stageId || ''))
           ) : [];
           const people = Array.isArray(roster) ? roster.filter(item => item && item.id) : [];
-          const statsById = new Map((Array.isArray(teacherStats) ? teacherStats : [])
+          const sourceStats = new Map((Array.isArray(teacherStats) ? teacherStats : [])
             .map(item => [String(item.id || ''), item]));
+          const dutyDate = value => String(value || '').slice(0,10).replace(/-/g,'/');
+          const dutyIdentity = (record, teacherId) => String(record?.uid || [
+            String(teacherId || ''),
+            dutyDate(record?.date),
+            String(record?.stageId || record?.grade || ''),
+            String(record?.examId || ''),
+            String(record?.committeeNum || ''),
+            String(record?.periodId || record?.periodNumber || record?.period || ''),
+            String(record?.startMin ?? ''),
+            String(record?.endMin ?? ''),
+            String(record?.subject || '')
+          ].join('|'));
+          const actualHours = record => {
+            const direct = Number(record?.hours);
+            if (Number.isFinite(direct) && direct > 0) return direct;
+            const start = Number(record?.startMin);
+            const end = Number(record?.endMin);
+            return Number.isFinite(start) && Number.isFinite(end) && end > start
+              ? (end - start) / 60 : 0;
+          };
+          const workloadById = new Map(people.map(teacher => {
+            const id = String(teacher.id);
+            const base = sourceStats.get(id) || {};
+            const daysSet = new Set(base.daysSet instanceof Set
+              ? [...base.daysSet]
+              : (Array.isArray(base.daysSet) ? base.daysSet : []));
+            const slots = [
+              ...(Array.isArray(base.slots) ? base.slots : []),
+              ...(Array.isArray(base.specialSlots) ? base.specialSlots : [])
+            ];
+            const seen = new Set(slots.map(record => dutyIdentity(record, id)));
+            const workload = {
+              id,
+              hours: Number(base.hours ?? base.coreHours ?? 0) || 0,
+              daysSet,
+              afternoonCount: Number(base.afternoonCount || 0) || 0,
+              seen,
+              slots
+            };
+            return [id, workload];
+          }));
+          const addActualDuty = (rawId, record) => {
+            const id = String(rawId || '').trim();
+            const workload = workloadById.get(id);
+            if (!workload || !record) return;
+            const identity = dutyIdentity(record, id);
+            if (workload.seen.has(identity)) return;
+            workload.seen.add(identity);
+            workload.slots.push(record);
+            const hours = actualHours(record);
+            if (hours > 0) workload.hours += hours;
+            const date = dutyDate(record.date);
+            if (date) workload.daysSet.add(date);
+            const start = Number(record.startMin);
+            if (Number.isFinite(start) && start >= 600) workload.afternoonCount++;
+          };
+
+          // Include the real core duties in the ledger even when a caller supplies
+          // only partial stats. Existing slots are recognized and never counted twice.
+          source.forEach(committee => {
+            [committee.inv1?.id || committee.inv1Id, committee.inv2?.id || committee.inv2Id]
+              .filter(Boolean).forEach(id => addActualDuty(id, committee));
+          });
+          const paidAssignments = (Array.isArray(state.assignments) ? state.assignments : [])
+            .filter(item => typeof isGrade12CommitteeRecord === 'function'
+              ? isGrade12CommitteeRecord(item)
+              : (String(item?.stageId || '') === 'grade12' || /ثاني عشر/.test(String(item?.grade || ''))));
+          paidAssignments.forEach(committee => {
+            [committee.inv1?.id || committee.inv1Id, committee.inv2?.id || committee.inv2Id]
+              .filter(Boolean).forEach(id => addActualDuty(id, committee));
+          });
+          const specialRecords = window.ExamSpecialCommittee?.getPrintRecords?.() || [];
+          specialRecords.forEach(record => {
+            [record.inv1?.id || record.inv1Id, record.inv2?.id || record.inv2Id]
+              .filter(Boolean).forEach(id => addActualDuty(id, record));
+          });
+
+          // Floor duty blocks the whole exam date. Its actual hours/day also
+          // contribute to later reserve ordering, using the active scheduled period.
+          const floorSchedule = Array.isArray(state.examSchedule) ? state.examSchedule : source;
+          const floorDuties = Array.isArray(state.floorMonitorAssignments)
+            ? state.floorMonitorAssignments : [];
+          floorDuties.forEach(record => {
+            const date = dutyDate(record?.date);
+            const periodId = String(record?.periodId || record?.periodNumber || record?.period || '').trim();
+            const scheduled = floorSchedule.find(item =>
+              dutyDate(item?.date) === date &&
+              (!periodId || String(getExamPeriodId(item)) === periodId)
+            );
+            if (!scheduled) return;
+            const duty = {
+              ...record,
+              date,
+              hours: actualHours(record) > 0 ? actualHours(record) : actualHours(scheduled),
+              startMin: Number.isFinite(Number(record?.startMin))
+                ? Number(record.startMin) : Number(scheduled.startMin),
+              endMin: Number.isFinite(Number(record?.endMin))
+                ? Number(record.endMin) : Number(scheduled.endMin),
+              periodId: periodId || String(getExamPeriodId(scheduled))
+            };
+            addActualDuty(record?.teacherId, duty);
+          });
+
           const groups = getExamPeriodGroups(source);
           const assignedByDate = new Map();
           source.forEach(committee => {
-            const date = String(committee.date || '').slice(0,10).replace(/-/g,'/');
+            const date = dutyDate(committee.date);
             if (!assignedByDate.has(date)) assignedByDate.set(date, new Set());
             [committee.inv1?.id, committee.inv2?.id].filter(Boolean)
               .forEach(id => assignedByDate.get(date).add(String(id)));
           });
           const specialByDate = new Map();
-          (window.ExamSpecialCommittee?.getPrintRecords?.() || []).forEach(record => {
-            const date = String(record.date || '').slice(0,10).replace(/-/g,'/');
+          specialRecords.forEach(record => {
+            const date = dutyDate(record.date);
             if (!date) return;
             if (!specialByDate.has(date)) specialByDate.set(date, []);
             specialByDate.get(date).push(record);
@@ -3237,21 +3340,17 @@
           const primaryByDate = new Map();
           const additionalByDate = new Map();
           const periods = groups.map(group => {
-            const date = String(group.date || '').slice(0,10).replace(/-/g,'/');
+            const date = dutyDate(group.date);
             if (!primaryByDate.has(date)) primaryByDate.set(date, new Set());
-            // Paid Grade 12 duties live in a separate allocation track, but a
-            // teacher already assigned there must never reappear as a 9–11 reserve
-            // candidate on the same date.
-            (Array.isArray(state.assignments) ? state.assignments : []).forEach(item => {
-              const isPaid = typeof isGrade12CommitteeRecord === 'function'
-                ? isGrade12CommitteeRecord(item)
-                : (String(item?.stageId || '') === 'grade12' || /ثاني عشر/.test(String(item?.grade || '')));
-              if (!isPaid || String(item?.date || '').slice(0,10).replace(/-/g,'/') !== date) return;
+            const assigned = assignedByDate.get(date) || new Set();
+            const reserved = primaryByDate.get(date);
+            // Paid Grade 12 duties use a separate paid workflow, but still make
+            // their recipients unavailable for core reserve on that same date.
+            paidAssignments.forEach(item => {
+              if (dutyDate(item.date) !== date) return;
               [item.inv1?.id,item.inv2?.id,item.inv1Id,item.inv2Id].filter(Boolean)
                 .forEach(id => assigned.add(String(id)));
             });
-            const assigned = assignedByDate.get(date) || new Set();
-            const reserved = primaryByDate.get(date);
             if (!Number.isFinite(Number(group.startMin)) ||
                 !Number.isFinite(Number(group.endMin)) ||
                 Number(group.endMin) <= Number(group.startMin)) {
@@ -3292,9 +3391,8 @@
                   !ConstraintValidator.isSubjectConflict(teacher,committee);
               });
               if (!compatible.length) return null;
-              const stat = statsById.get(id) || {};
-              const hours = Number(stat.hours ?? stat.coreHours ?? 0) +
-                Number(stat.specialCommitteeHours || 0);
+              const stat = workloadById.get(id) || {hours:0,daysSet:new Set(),afternoonCount:0};
+              const hours = Number(stat.hours || 0);
               const days = stat.daysSet instanceof Set ? stat.daysSet.size :
                 Array.isArray(stat.daysSet) ? new Set(stat.daysSet).size : 0;
               const afternoon = Number(stat.afternoonCount || 0);
