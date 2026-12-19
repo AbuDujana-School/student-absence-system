@@ -1462,8 +1462,8 @@ const ConstraintValidator = {
     const fixedReleasedRows=rows.filter(row=>row.status==='released'&&row.releaseDate);
     const plannedRows=[];
     const priorityRows=rows.filter(row =>
-      !row.policyLocked && row.status!=='none' && Number(row.teacherCount||0)>0 &&
-      normalizeDate(row.examDate)
+      !row.policyLocked && ['pending','invalid'].includes(String(row.status||'')) &&
+      Number(row.teacherCount||0)>0 && normalizeDate(row.examDate)
     ).sort((a,b)=>
       Number(b.teacherCount||0)-Number(a.teacherCount||0) ||
       normalizeDate(a.examDate).localeCompare(normalizeDate(b.examDate)) ||
@@ -1554,7 +1554,7 @@ const ConstraintValidator = {
         return offset!==null&&offset>=3;
       });
       const evaluations=candidates.map(date=>evaluateCandidate(row,date))
-        .filter(item=>!item.blocked||item.shortage<9999);
+        .filter(item=>!item.blocked);
       evaluations.sort((a,b)=>
         a.shortage-b.shortage ||
         b.slack-a.slack ||
