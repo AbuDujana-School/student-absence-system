@@ -17422,3 +17422,128 @@ test("unresolved duplicate teacher specialization is excluded from committee and
   expect(result.broadScienceCanCoverHistory).toBe(true);
   expect(calls.filter(call=>call.action==="save_state")).toHaveLength(0);
 });
+
+
+test("critical-day reserve analysis excludes a proposed paid Grade 12 monitor before approval", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  const date = "2026/12/24";
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.examSchedule = [{
+    id: "critical-proposal-reserve-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "الخميس",
+    date,
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "الرياضيات",
+    subjKeys: ["الرياضيات"]
+  }];
+  payload.teachers = {
+    omani: [
+      { id: "critical-proposed-paid", name: "مرشح الثاني عشر", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+      { id: "critical-fixed-core", name: "مراقب اللجنة", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+    ],
+    expat: []
+  };
+  payload.monitorCountByStageDate = { ["grade9|" + date]: 1 };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const date = "2026/12/24";
+    const committee = {
+      uid: "critical-proposed-paid-core-committee",
+      stageId: "grade9",
+      grade: "تاسع",
+      committeeNum: 1,
+      date,
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"],
+      inv1: null,
+      inv2: null
+    };
+    state.monitorCountByStageDate = { ["grade9|" + date]: 1 };
+    state.monitorNationalityByStageDate = {};
+    state.lockedCommittees = {
+      [committee.uid]: { inv1Id: "critical-fixed-core", inv2Id: null }
+    };
+    state.floorMonitorAssignments = [];
+    state.assignments = [committee];
+    const proposedPaid = [{
+      uid: "critical-proposed-grade12-paid",
+      stageId: "grade12",
+      grade: "ثاني عشر",
+      committeeNum: 1,
+      date,
+      periodId: "1",
+      start: "10:00",
+      end: "12:00",
+      startMin: 600,
+      endMin: 720,
+      hours: 2,
+      subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"],
+      inv1: {
+        id: "critical-proposed-paid",
+        name: "مرشح الثاني عشر",
+        nat: "عماني",
+        subject: "أخصائي",
+        directoryGroup: "specialists"
+      },
+      inv2: null
+    }];
+    state.pendingDistributionProposal = {
+      committees: [],
+      grade12Committees: proposedPaid
+    };
+    state.standbyRequiredPerPeriod = 1;
+    const row = {
+      key: "grade9|life-skills|activities",
+      groupId: "activities-life-skills",
+      stageId: "grade9",
+      examDate: "2026/12/20",
+      subjectMatchKeys: ["المهارات الحياتية"],
+      teacherCount: 1,
+      status: "pending",
+      policyLocked: false
+    };
+    const before = JSON.stringify({
+      assignments: state.assignments,
+      proposal: state.pendingDistributionProposal,
+      decisions: state.gradingReleaseDecisions || {}
+    });
+    const analysis = ConstraintValidator.analyzeGradingReleaseDates(
+      state.assignments,
+      [...state.teachers.omani, ...state.teachers.expat],
+      [row],
+      {}
+    );
+    return {
+      recommendation: analysis.recommendations[0],
+      unchanged: before === JSON.stringify({
+        assignments: state.assignments,
+        proposal: state.pendingDistributionProposal,
+        decisions: state.gradingReleaseDecisions || {}
+      })
+    };
+  });
+  expect(result.recommendation.recommendedReleaseDate).toBe(date);
+  expect(result.recommendation.shortage).toBe(0);
+  expect(result.recommendation.reserveRequired).toBe(1);
+  expect(result.recommendation.reserveAvailable).toBe(0);
+  expect(result.recommendation.reserveShortage).toBe(1);
+  expect(result.unchanged).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
