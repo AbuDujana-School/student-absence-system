@@ -12,13 +12,13 @@
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
   const hasEditableExamWorkspace = () =>
     ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
-  async function requireFloorMonitorEditAccess() {
+  async function requireDraftEditWorkspaceAccess() {
     if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
-      showToast('إدارة مراقبي الدور مخصصة لمدير النظام العام فقط.', 'warning');
+      showToast('تعديل بيانات المراقبة والتفريغ متاح لمدير النظام العام فقط.', 'warning');
       return false;
     }
     if (saving || activeProposal()) {
-      showToast('يتعذر تعديل مراقبي الدور أثناء الحفظ أو وجود مقترح توزيع مفتوح.', 'warning');
+      showToast('يتعذر تعديل بيانات المراقبة أو التفريغ أثناء الحفظ أو وجود مقترح توزيع مفتوح.', 'warning');
       return false;
     }
     // Opening Floor Monitor Management from the approved view creates/resumes
@@ -30,7 +30,7 @@
         ? await workspace.switchTo('edit')
         : false;
       if (!opened || !hasEditableExamWorkspace()) {
-        showToast('تعذر فتح مسودة تعديل مستقلة لمراقبي الدور؛ لم تتغير السجلات الرسمية.', 'error');
+        showToast('تعذر فتح مسودة تعديل مستقلة؛ لم تتغير السجلات الرسمية.', 'error');
         return false;
       }
     }
@@ -1330,7 +1330,7 @@
     }
     // Match floor-monitor editing: branch into an isolated edit workspace first.
     // This saves the correction-release changes as an unofficial draft only.
-    if (!await requireFloorMonitorEditAccess()) {
+    if (!await requireDraftEditWorkspaceAccess()) {
       updateReleaseSaveAllButton();
       return;
     }
@@ -1433,7 +1433,7 @@
     }
     // Automatically open/resume the same isolated edit workspace used by
     // floor-monitor management before mutating any correction-release decision.
-    if (!await requireFloorMonitorEditAccess()) {
+    if (!await requireDraftEditWorkspaceAccess()) {
       renderGradingReleaseControls();
       return;
     }
@@ -2303,7 +2303,7 @@
     };
   }
   async function saveIndependentFloorMonitorSelection(date, periodId, subjectKey, selectedIds) {
-    if (!await requireFloorMonitorEditAccess()) return false;
+    if (!await requireDraftEditWorkspaceAccess()) return false;
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const ids = [...new Set((Array.isArray(selectedIds) ? selectedIds : []).map(String).filter(Boolean))];
     const floorContext = getIndependentFloorMonitorContext();
@@ -2406,7 +2406,7 @@
     return 'manual-floor:typed-' + (hash >>> 0).toString(36);
   }
   async function saveManualFloorMonitorDay(date, rawEntries) {
-    if (!await requireFloorMonitorEditAccess()) return false;
+    if (!await requireDraftEditWorkspaceAccess()) return false;
     const keyDate = dayKey(date);
     const context = getIndependentFloorMonitorContext();
     if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) || !Array.isArray(rawEntries) ||
@@ -2536,7 +2536,7 @@
   }
 
   async function resolveLegacyFloorMonitorSelection(date, periodId, teacherId, subjectKey) {
-    if (!await requireFloorMonitorEditAccess()) return false;
+    if (!await requireDraftEditWorkspaceAccess()) return false;
     const keyDate = dayKey(date), keyPeriod = String(periodId || ''), keySubject = floorSubjectKey(subjectKey);
     const context = getIndependentFloorMonitorContext();
     if (!keySubject || !context.exams.some(exam => exam.date === keyDate &&
