@@ -948,6 +948,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   await ensureDistributionManagerOpen(page);
   await page.locator("#exam-workspace-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
+  // The distribution manager is a modal. Close its surface, not the saved draft,
+  // before opening the independent floor-monitor manager from the school page.
+  await page.locator("#edm-close").click();
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
   await expect(page.locator('[data-fm-person-choice] option[value="__other__"]').first())
@@ -1760,6 +1763,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.summaryOmitsGrade12OnOtherDates).toBe(true);
   expect(result.releaseRowsAreIndependent).toBe(true);
   expect(result.releaseHtmlShowsChosenDate).toBe(true);
+  expect(result.releaseHtmlHidesNoReleaseAndInvalidRows).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(saveCallsBeforePrint);
+});
+aseHtmlShowsChosenDate).toBe(true);
   expect(result.releaseHtmlHidesNoReleaseAndInvalidRows).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(saveCallsBeforePrint);
 });
@@ -9468,11 +9475,10 @@ test("Grade 12 monitor replacement accepts eligible Grade 12 staff but preserves
 test("monitor replacement uses all live eligible teachers from the school directory", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await runDistributionThroughManager(page);
-  await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
+  // Keep the independent edit draft active while using the normal committee UI.
+  await page.locator("#edm-close").click();
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -9525,11 +9531,10 @@ test("monitor replacement uses all live eligible teachers from the school direct
 test("failed cloud replacement restores the old assignments and confirms a cloud rollback", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await runDistributionThroughManager(page);
-  await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
+  // Keep the independent edit draft active while using the normal committee UI.
+  await page.locator("#edm-close").click();
 
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" && call.payload &&
@@ -9607,11 +9612,10 @@ test("two monitors can exchange their assignments across different days atomical
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await runDistributionThroughManager(page);
-  await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
+  // Keep the independent edit draft active while using the normal committee UI.
+  await page.locator("#edm-close").click();
   // Clear synthetic floor-monitor duties so this test isolates cross-day exchange.
   await page.evaluate(() => {
     state.floorMonitorAssignments = [];
@@ -11054,7 +11058,9 @@ test("distribution action opens date summaries and does not allocate or write st
   await expect(page.locator("#edm-details-panel")).toBeVisible();
   await expect(page.locator("#edm-committee-body tr").first()).toBeVisible();
   await expect(page.locator("#edm-committee-body")).toContainText("لم يعيّن");
-  await expect(page.locator("#edm-auto-run")).toBeHidden();
+  await expect(page.locator("#edm-auto-run")).toBeVisible();
+  await expect(page.locator("#edm-auto-run")).toBeEnabled();
+  expect(await page.evaluate(() => !!state.pendingDistributionProposal)).toBe(false);
   expect(await page.locator("#edm-committee-body tr").count()).toBeGreaterThan(1);
   expect(calls.filter(call => call.action === "save_state").length).toBe(savesBefore);
 });
@@ -11092,8 +11098,8 @@ test("general administrator can open the official exam schedule read-only before
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-new").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout: 15000 });
+  await page.locator("#edm-close").click();
   await expect(page.locator("#schedule-exam-rows [data-field='subject']").first()).toBeEnabled();
   await expect(page.locator("#btn-schedule-add-exam")).toBeEnabled();
   await expect(page.locator("#btn-schedule-save")).toBeEnabled();
@@ -11148,8 +11154,8 @@ test("teacher directory stays browsable while edit controls remain locked until 
   await expect(page.locator("#tbody-manage-teachers [data-teacher-stage]").first()).toBeDisabled();
 
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-new").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout: 15000 });
+  await page.locator("#edm-close").click();
   await expect(page.locator("#teacher-workspace-notice")).toBeHidden();
   await expect(page.locator("#tbody-manage-teachers [data-row-name]").first()).toBeEnabled();
   await expect(page.locator("#btn-save-teacher-directory-changes")).toBeEnabled();
@@ -13416,8 +13422,8 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
-  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await ensureDistributionManagerOpen(page);
+  await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
   await expect(page.locator("#edm-shared-groups")).toBeVisible();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
@@ -13469,9 +13475,7 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-resume").click();
-  await ensureDistributionManagerOpen(page);
-  await expect(page.locator("#exam-workspace-status")).toContainText("مسودة توزيع جديدة نشطة");
+  await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#edm-shared-group-add")).toBeEnabled();
   const reloadedCard = page.locator('#edm-shared-monitor-groups [data-shared-group-card="' + groupId + '"]');
