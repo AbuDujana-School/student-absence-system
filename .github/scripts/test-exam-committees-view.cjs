@@ -282,8 +282,12 @@ assert.ok(
   html.includes('استثناء المعلم من المراقبة في أيام محددة') && html.includes('تُضاف الأيام المختارة إلى استثناءات المعلمين المحددين') &&
   html.includes('state.editingExcuseTeacherIds = selectedIds') &&
   html.includes('targets.forEach(teacher => {') && html.includes('state.editingExcuseBulk') && html.includes('teacher.excludedDates = state.editingExcuseBulk') &&
-  html.includes('const actualDates=[...new Set((state.examSchedule||[]).map(item=>dayKey(item.date)).filter(Boolean))]'),
-  'Managers must be able to apply the same real-date monitoring exception to multiple selected teachers and see the saved date summary'
+  html.includes('const actualDates = new Set((state.examSchedule || []).map(item => dayKey(item.date)).filter(Boolean));') &&
+  html.includes('const releaseEntries=getTeacherGroupGradingReleaseEntries(group,monitoringModel.gradingReleaseRows)') &&
+  html.includes("أيام التفريغ للتصحيح: لم يعتمد تفريغ جماعي لهذه المادة بعد") &&
+  html.includes('استثناء فردي (${exc})') &&
+  !html.includes('dayBadges=group.teachers.flatMap'),
+  'Managers must be able to save real-date exceptions on individual teacher records while department headings show only bulk subject correction-release dates'
 );
 
 assert.ok(!html.includes('requiredStandby') && !html.includes('buildStandbyPlan'), 'Daily staffing requirements must contain committee seats only, with no reserve quota or allocator');
