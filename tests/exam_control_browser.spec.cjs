@@ -17681,3 +17681,220 @@ test("correction release covers full subject pools independently of monitoring s
   expect(allocationSource).not.toContain("releaseAttendanceDatesByTeacher");
   expect(allocationSource).toContain("!ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap)");
 });
+
+test("teacher-by-day matrix shows committee duties and leaves no-duty cells white", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 5;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    workspaceMode: "edit"
+  });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible({ timeout: 15000 });
+  await editor.locator('[data-editor-view="matrix"]').click();
+
+  const matrix = editor.locator(".edm-ie-matrix");
+  await expect(matrix).toBeVisible();
+  await expect(matrix.locator("thead th")).toHaveCount(3);
+  const firstTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 1" });
+  const thirdTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 3" });
+  await expect(firstTeacher.locator(".matrix-cell").nth(0).locator(".matrix-task")).toContainText("لجنة");
+  await expect(firstTeacher.locator(".matrix-cell").nth(0).locator(".matrix-task")).toContainText("اختبار أول");
+  await expect(firstTeacher.locator(".matrix-cell").nth(1).locator(".matrix-empty")).toBeVisible();
+  await expect(thirdTeacher.locator(".matrix-cell").nth(0).locator(".matrix-empty")).toBeVisible();
+  await expect(thirdTeacher.locator(".matrix-cell").nth(1).locator(".matrix-task")).toContainText("اختبار ثانٍ");
+
+  const emptyCellBackground = await firstTeacher.locator(".matrix-cell").nth(1)
+    .evaluate(element => getComputedStyle(element).backgroundColor);
+  expect(emptyCellBackground).toBe("rgb(255, 255, 255)");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("a staged committee seat can be reassigned from the gold storage box and remains a draft", async ({ page }) => {
+  test.setTimeout(60000);
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 9;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    workspaceMode: "edit"
+  });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible({ timeout: 15000 });
+
+  const sourceSeat = editor.locator(
+    '[data-editor-drag="seat"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]'
+  );
+  const staging = editor.locator('[data-editor-staging-drop="true"]');
+  await sourceSeat.dragTo(staging);
+  await expect(editor.locator(".edm-ie-staged-card")).toHaveCount(1);
+  await expect(editor.locator(".edm-ie-staged-card")).toContainText("لجنة");
+  await expect(editor.locator('[data-editor-approve]')).toBeDisabled();
+  const staged = await page.evaluate(() => ({
+    keys: window.ExamInteractiveAssignmentEditor.getPersistentState().stagedSeatKeys,
+    firstSeat: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || null
+  }));
+  expect(staged).toEqual({
+    keys: ["duty-day-one_c1|inv1"],
+    firstSeat: null
+  });
+
+  await editor.locator('[data-editor-view="matrix"]').click();
+  const matrix = editor.locator(".edm-ie-matrix");
+  const stagedCard = editor.locator(
+    '[data-editor-drag="staged-seat"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]'
+  );
+  const targetCell = matrix.locator(
+    '.matrix-cell[data-editor-matrix-drop="true"][data-editor-target-date="2026/12/20"][data-editor-target-teacher="duty-swap-teacher-3"]'
+  );
+  await stagedCard.dragTo(targetCell);
+  await expect(editor.locator(".edm-ie-staged-card")).toHaveCount(0);
+  const reassigned = await page.evaluate(() => ({
+    teacherId: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || null,
+    staged: window.ExamInteractiveAssignmentEditor.getPersistentState().stagedSeatKeys
+  }));
+  expect(reassigned).toEqual({ teacherId: "duty-swap-teacher-3", staged: [] });
+
+  await editor.locator('[data-editor-save-draft]').click();
+  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+    .toBeGreaterThan(0);
+  await expect(editor.locator('[data-editor-approve]')).toBeEnabled();
+});
+
+test("manual matrix editing accepts two same-day committees only when their periods do not overlap", async ({ page }) => {
+  test.setTimeout(60000);
+  const payload = buildDutySwapFixture();
+  payload.examSchedule = [
+    ...payload.examSchedule,
+    {
+      ...payload.examSchedule[0],
+      id: "duty-day-one-afternoon",
+      periodId: "2",
+      start: "11:00",
+      end: "12:30",
+      startMin: 660,
+      endMin: 750,
+      hours: 1.5,
+      subject: "اختبار مسائي",
+      subjKeys: ["اختبار مسائي"]
+    }
+  ];
+  payload.monitorCountByStageDate = { "grade9|2026/12/20": 1, "grade9|2026/12/21": 1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 10;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-one-afternoon_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-5", inv2Id: null }
+  ];
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
+
+  const source = editor.locator(
+    '[data-editor-drag="seat"][data-editor-uid="duty-day-one-afternoon_c1"][data-editor-slot="inv1"]'
+  );
+  const target = editor.locator(
+    '.matrix-cell[data-editor-matrix-drop="true"][data-editor-target-date="2026/12/20"][data-editor-target-teacher="duty-swap-teacher-1"]'
+  );
+  await source.dragTo(target);
+  const assigned = await page.evaluate(() => {
+    const rows = state.assignments.filter(item => item.date === "2026/12/20" &&
+      item.inv1?.id === "duty-swap-teacher-1");
+    return {
+      count: rows.length,
+      marked: rows.every(item =>
+        item.manualSameDayAssignmentOverrideTeacherIds?.includes("duty-swap-teacher-1")),
+      intervals: rows.map(item => [item.startMin, item.endMin]).sort((a,b) => a[0]-b[0])
+    };
+  });
+  expect(assigned.count).toBe(2);
+  expect(assigned.marked).toBe(true);
+  expect(assigned.intervals).toEqual([[480, 600], [660, 750]]);
+});
+
+test("manual matrix editing blocks two same-day committee cards when their periods overlap", async ({ page }) => {
+  test.setTimeout(60000);
+  const payload = buildDutySwapFixture();
+  payload.examSchedule = [
+    ...payload.examSchedule,
+    {
+      ...payload.examSchedule[0],
+      id: "duty-day-one-overlap",
+      periodId: "2",
+      start: "09:00",
+      end: "11:00",
+      startMin: 540,
+      endMin: 660,
+      hours: 2,
+      subject: "اختبار متداخل",
+      subjKeys: ["اختبار متداخل"]
+    }
+  ];
+  payload.monitorCountByStageDate = { "grade9|2026/12/20": 1, "grade9|2026/12/21": 1 };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 10;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-one-overlap_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-5", inv2Id: null }
+  ];
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await editor.locator('[data-editor-view="matrix"]').click();
+
+  const source = editor.locator(
+    '[data-editor-drag="seat"][data-editor-uid="duty-day-one-overlap_c1"][data-editor-slot="inv1"]'
+  );
+  const target = editor.locator(
+    '.matrix-cell[data-editor-matrix-drop="true"][data-editor-target-date="2026/12/20"][data-editor-target-teacher="duty-swap-teacher-1"]'
+  );
+  await source.dragTo(target);
+  const afterDrop = await page.evaluate(() => ({
+    first: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || null,
+    second: state.assignments.find(item => item.uid === "duty-day-one-overlap_c1")?.inv1?.id || null,
+    firstMarkers: state.assignments.find(item => item.uid === "duty-day-one_c1")?.manualSameDayAssignmentOverrideTeacherIds || [],
+    secondMarkers: state.assignments.find(item => item.uid === "duty-day-one-overlap_c1")?.manualSameDayAssignmentOverrideTeacherIds || []
+  }));
+  expect(afterDrop).toEqual({
+    first: "duty-swap-teacher-1",
+    second: "duty-swap-teacher-3",
+    firstMarkers: [],
+    secondMarkers: []
+  });
+});
