@@ -13558,7 +13558,7 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await ensureDistributionManagerOpen(page);
   // A reload restores the saved official-edit draft as an isolated inactive draft.
-  await page.locator("#exam-workspace-edit").click();
+  await page.locator("#edm-home-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
@@ -16185,11 +16185,12 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   await ensureDistributionManagerOpen(page);
   await page.locator("#exam-workspace-pause").click();
   await ensureDistributionManagerOpen(page);
-  await expect(page.locator("#exam-workspace-edit")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#edm-home-view .edm-home-card")).toHaveCount(3);
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await ensureDistributionManagerOpen(page);
-  await expect(page.locator("#exam-workspace-edit")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#edm-home-view")).toBeVisible();
+  await expect(page.locator("#edm-home-edit")).toBeVisible({ timeout: 15000 });
   const savedBeforeResume = await page.evaluate(() => {
     const envelope = StorageManager.serialize();
     const draftRow = envelope.officialEditWorkspace?.payload?.assignments
@@ -16209,7 +16210,7 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   });
 
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
+  await page.locator("#edm-home-edit").click();
   await page.waitForFunction(() =>
     window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
   await page.evaluate(() => window.openExamDistributionManager());
