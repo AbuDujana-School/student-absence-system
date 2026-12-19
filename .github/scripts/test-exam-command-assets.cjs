@@ -1033,7 +1033,7 @@ assert.match(html, /id="btn-print-menu" type="button" aria-haspopup="dialog"/,
 assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
   'Service Worker must precache the independent floor-monitor manager');
 assert.ok(distributionManager.includes('const canOpen = examCloudAccess?.canManage === true') &&
-  distributionManager.includes('async function requireFloorMonitorEditAccess()') &&
+  distributionManager.includes('async function requireDraftEditWorkspaceAccess()') &&
   distributionManager.includes("await workspace.switchTo('edit')") &&
   distributionManager.includes('editable: canOpen && !saving && !activeProposal()'),
   'The general administrator can edit floor-monitor records from the approved view; the first save opens an isolated official-edit draft');
