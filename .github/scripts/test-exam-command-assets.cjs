@@ -62,7 +62,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-floor-monitor-any-teacher-1';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
-const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-3';
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-4';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-floor-monitor-dot-wa-1';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261219-floor-monitor-dot-wa-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
@@ -949,9 +949,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v316['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v317['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v180['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v181['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1335,7 +1335,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v316['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v317['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
