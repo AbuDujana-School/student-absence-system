@@ -3155,7 +3155,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   });
 });
 
-test("official floor-monitor names appear as ordinary WhatsApp names and marked report entries", async ({ page }) => {
+test("floor-monitor dot stays in the existing narrow daily column and WhatsApp names remain ordinary", async ({ page }) => {
   await openExam(page, { role:"admin", payload:buildDutySwapFixture(), workspaceMode:false });
   await expectExamBootComplete(page, 15000);
   const result = await page.evaluate(() => {
@@ -3164,15 +3164,17 @@ test("official floor-monitor names appear as ordinary WhatsApp names and marked 
         date:"2026/12/20",
         periodId:"1",
         subjectKey:"اختبار اول",
-        teacherId:"manual-floor:typed-salem",
-        displayName:"سالم بن راشد",
+        teacherId:"manual-floor:typed-matched",
+        displayName:"معلم تبديل 2",
         manualOnly:true
       },
       {
         date:"2026/12/20",
         periodId:"1",
         subjectKey:"اختبار اول",
-        teacherId:"duty-swap-teacher-2"
+        teacherId:"manual-floor:typed-unmatched",
+        displayName:"سالم بن راشد",
+        manualOnly:true
       }
     ];
     const matrix = ExamOfficialPrintCenter.matrixHtml(["2026/12/20"]);
@@ -3186,16 +3188,25 @@ test("official floor-monitor names appear as ordinary WhatsApp names and marked 
       comprehensive:ExamOfficialPrintCenter.comprehensiveReportHtml(["2026/12/20"])
     };
   });
-  expect(result.whatsapp).toContain("1. سالم بن راشد");
-  expect(result.whatsapp).toContain("معلم تبديل 2");
+  expect(result.whatsapp).toContain("1. معلم تبديل 2");
+  expect(result.whatsapp).toContain("2. سالم بن راشد");
   expect(result.whatsapp).not.toContain("مراقب الدور");
   expect(result.whatsapp).not.toContain("مراقب دور");
+  expect(result.whatsapp).not.toContain("●");
+  // No new matrix rows, columns or name-prefix markers: the dot uses only the
+  // existing dedicated floor-monitor cell on the existing teacher row.
   expect(result.matrix).not.toContain('<td class="om-teacher">سالم بن راشد</td>');
-  expect(result.teacherRow).toContain('aria-label="مراقب الدور"');
+  expect(result.teacherRow).toContain('om-floor-cell om-monitor-cell om-floor-active');
+  expect(result.teacherRow).toContain('aria-label="مراقب الدور">●</span>');
+  expect(result.teacherRow).not.toContain('om-floor-indicator');
+  // Signature and comprehensive floor-monitor lists retain their original names
+  // and layout; the dot belongs exclusively to the matrix's narrow daily cell.
+  expect(result.signature).toContain("معلم تبديل 2");
   expect(result.signature).toContain("سالم بن راشد");
-  expect(result.signature).toContain('aria-label="مراقب الدور">●</span>');
+  expect(result.signature).not.toContain('aria-label="مراقب الدور">●</span>');
+  expect(result.comprehensive).toContain("معلم تبديل 2");
   expect(result.comprehensive).toContain("سالم بن راشد");
-  expect(result.comprehensive).toContain('aria-label="مراقب الدور">●</span>');
+  expect(result.comprehensive).not.toContain('aria-label="مراقب الدور">●</span>');
 });
 
 
