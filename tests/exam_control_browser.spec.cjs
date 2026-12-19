@@ -13995,7 +13995,8 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
   const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"]');
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
   await card.locator("[data-fm-remove-person]").click();
-  await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
+  const dayOneCard = page.locator('#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]');
+  await dayOneCard.locator("[data-fm-save-day]").click();
   await expect(page.locator("#toast-container"))
     .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:15000 });
 
