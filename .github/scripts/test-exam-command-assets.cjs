@@ -61,7 +61,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-d
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-correction-standby-integration-2';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-reserve-matrix-fast-3';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-reserve-matrix-fast-4';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-hours-report-kpi-afterprint-2';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261219-hours-report-kpi-afterprint-2') &&
@@ -414,6 +414,12 @@ assert.ok(interactiveEditor.includes('data-editor-cancel-proposal') && interacti
 assert.ok(interactiveEditor.includes('approvalDisabled=!approvalButton||approvalButton.disabled||approvalButton.classList.contains(\'hidden\')') &&
   interactiveEditor.includes("data-editor-approve'+(approvalDisabled?' disabled':'')"),
   'The editor approval control must mirror the general-administrator authorization state');
+assert.match(interactiveEditor, /function patchMatrixAfterSave\([\s\S]*?renderTeacherDayMatrix\(rows,'edit',stats,affectedIds\)/,
+  'Interactive matrix moves must rerender only the affected teacher rows.');
+assert.match(interactiveEditor, /data-editor-matrix-teacher=/,
+  'Teacher rows must expose stable identities for surgical DOM updates.');
+assert.match(interactiveEditor, /current\.replaceWith\(nextRow\)/,
+  'The matrix must preserve unaffected DOM rows instead of rebuilding the entire table.');
 assert.ok(html.includes('src="' + distributionManagerScriptHref + '"'),
   'Exam Control must load the versioned distribution manager');
 assert.ok(html.includes('id="exam-distribution-manager"') &&
@@ -961,9 +967,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v308['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v309['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v176['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v177['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
