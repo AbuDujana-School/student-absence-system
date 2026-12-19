@@ -483,6 +483,10 @@ assert.match(distributionManager, /row\.reserveShortage[\s\S]*?row\.reserveAddit
 assert.match(rules, /reserveShortage=dayPeriods\.reduce/);
 assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأساسي ناقص/);
 
+assert.match(html, /plan\(committees, roster, releaseMap, teacherStats, requiredPerPeriod = 1, additionalAssignments = \[\]\)/,
+  'The reserve planner must accept proposed Grade 12 duties without saving them as official assignments.');
+assert.match(html, /grade12Plan\.committees/,
+  'The new-distribution flow must pass its proposed paid Grade 12 assignments into reserve conflict checks.');
 const reserveAssignedSetIndex = html.indexOf('const assigned = assignedByDate.get(date) || new Set();');
 const reservePaidFilterIndex = html.indexOf('paidAssignments.forEach(item =>', reserveAssignedSetIndex);
 assert.ok(html.includes('const dutyIdentity = (record, teacherId)') &&
