@@ -9261,7 +9261,7 @@ test("correction release is chosen independently for each subject and stage", as
         ["grade11", "arabic-g11"],
         ["grade12", "arabic-g12"]
       ].every(([stageId, examId]) => !!findRow(stageId, examId, "اللغة العربية")),
-      separateBiologyStages: biologyRows.length === 0,
+      biologyHasNoIndependentReleaseRows: biologyRows.length === 0,
       separateMathTracks: !!mathBasic && !!mathAdvanced && mathBasic.key !== mathAdvanced.key,
       historyAndGeographyDoNotTrigger: !history && !geography,
       socialTeacherCountIsFive: socialRow?.teacherCount === 5,
@@ -9398,7 +9398,7 @@ test("correction release is chosen independently for each subject and stage", as
   expect(convertedNoReleaseDecision).toEqual({ status: "release", date: "2032/05/12" });
   await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 30000 })
     .toBeGreaterThan(savesBeforeRules);
-  expect(result.separateBiologyStages).toBe(true);
+  expect(result.biologyHasNoIndependentReleaseRows).toBe(true);
   expect(result.separateMathTracks).toBe(true);
   expect(result.historyAndGeographyDoNotTrigger).toBe(true);
   expect(result.coverageOptimization.planOk).toBe(true);
@@ -9406,8 +9406,8 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.coverageOptimization.recommendedDate).toBe("");
   expect(result.coverageOptimization.reason).toContain("يحدد مدير النظام قرار التفريغ وتاريخه يدوياً");
   expect(result.coverageOptimization.savedReleaseMapUntouched).toBe(true);
-  expect(result.compatibility.biologyGroupIsRecognized).toBe(true);
-  expect(result.compatibility.socialStudiesHasManualReleaseOption).toBe(true);
+  expect(result.compatibility.biologyIsBeneficiaryOnly).toBe(true);
+  expect(result.compatibility.socialTriggerHasManualReleaseOption).toBe(true);
   expect(result.compatibility.scienceCannotInvigilateBiology).toBe(true);
   expect(result.compatibility.biologyCanInvigilateChemistry).toBe(true);
   expect(result.compatibility.biologyCanInvigilatePhysics).toBe(true);
