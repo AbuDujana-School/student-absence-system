@@ -15791,6 +15791,7 @@ test("interactive edit preserves same-day floor-monitor duty and blocks committe
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
   await editor.locator("[data-editor-day]").selectOption("2026/12/21");
+  await editor.locator('[data-editor-filter="busy"]').click();
 
   const floorTeacher = editor.locator('[data-editor-teacher="duty-swap-teacher-3"]');
   await expect(floorTeacher).toContainText("مراقب دور");
@@ -15808,6 +15809,87 @@ test("interactive edit preserves same-day floor-monitor duty and blocks committe
     floor: true,
     held: []
   });
+});
+
+test("interactive editor unassigned pool only lists teachers eligible on the selected exam day", async ({ page }) => {
+  test.setTimeout(60000);
+  const teachers = [
+    { id: "pool-own-subject", name: "معلم الرياضيات", nat: "عماني",
+      subject: "الرياضيات", directoryGroup: "math", stageIds: ["grade9"], excludedDates: [] },
+    { id: "pool-correction", name: "معلم اللغة العربية", nat: "وافد",
+      subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: [] },
+    { id: "pool-available", name: "معلم متاح", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+    { id: "pool-anchor", name: "معلم مثبت لفتح مساحة التعديل", nat: "وافد",
+      subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+  ];
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion: 7,
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9 }
+    ],
+    examSchedule: [
+      { id: "pool-own-subject-exam", stageId: "grade9", grade: "تاسع",
+        day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "1",
+        subject: "الرياضيات", subjKeys: ["الرياضيات"] },
+      { id: "pool-anchor-exam", stageId: "grade9", grade: "تاسع",
+        day: "الاثنين", date: "2026/12/21", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "2",
+        subject: "اختبار عام", subjKeys: ["اختبار عام"] }
+    ],
+    teachers: {
+      omani: teachers.filter(teacher => teacher.nat === "عماني"),
+      expat: teachers.filter(teacher => teacher.nat === "وافد")
+    },
+    assignments: [
+      { uid: "pool-own-subject-exam_c1", inv1Id: null, inv2Id: null },
+      { uid: "pool-anchor-exam_c1", inv1Id: "pool-anchor", inv2Id: null }
+    ],
+    lockedCommittees: {},
+    monitorCountByStageDate: { "grade9|2026/12/20": 1 },
+    monitorNationalityByStageDate: {},
+    floorMonitorAssignments: [],
+    gradingReleaseDecisions: {},
+    distributionDirty: false,
+    distributionVersion: 6,
+    lastDistributedAt: "2026-12-10T06:00:00.000Z"
+  };
+
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+  await page.evaluate(() => {
+    state.pendingDistributionProposal = null;
+    state.coreReleaseMap = {
+      "2026/12/20": new Set(["__release__:arabic|grade9|اللغة العربية"])
+    };
+    window.ExamInteractiveAssignmentEditor.render();
+  });
+
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+  const pool = editor.locator('[data-editor-pool="unassigned"]');
+
+  // The default pool is the actionable list: no own-subject exam and no correction release.
+  await expect(pool.locator('[data-editor-teacher="pool-available"]')).toBeVisible();
+  await expect(pool.locator('[data-editor-teacher="pool-own-subject"]')).toHaveCount(0);
+  await expect(pool.locator('[data-editor-teacher="pool-correction"]')).toHaveCount(0);
+
+  // Busy teachers remain inspectable, but the editor explains why they cannot be moved.
+  await editor.locator('[data-editor-filter="busy"]').click();
+  const ownSubject = pool.locator('[data-editor-teacher="pool-own-subject"]');
+  const correction = pool.locator('[data-editor-teacher="pool-correction"]');
+  await expect(ownSubject).toContainText("اختبار مادته اليوم");
+  await expect(correction).toContainText("ت — تصحيح");
+  await expect(ownSubject.locator('[data-editor-pick-storage]')).toBeDisabled();
+  await expect(correction.locator('[data-editor-pick-storage]')).toBeDisabled();
+
+  await editor.locator('[data-editor-filter="available"]').click();
+  await expect(pool.locator('[data-editor-teacher="pool-available"]')).toBeVisible();
+  await expect(pool.locator('[data-editor-teacher="pool-own-subject"]')).toHaveCount(0);
+  await expect(pool.locator('[data-editor-teacher="pool-correction"]')).toHaveCount(0);
 });
 
 test("interactive editor can replace a paid Grade 12 monitor and persist the new paid recipient", async ({ page }) => {
@@ -16176,6 +16258,7 @@ test("interactive storage keeps an excused teacher unavailable even with a non-o
   await page.evaluate(() => window.openExamDistributionManager());
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
+  await editor.locator('[data-editor-filter="busy"]').click();
 
   const teacherCard = editor.locator('[data-editor-pick-storage="duty-swap-teacher-2"]');
   await expect(teacherCard).toBeVisible();
