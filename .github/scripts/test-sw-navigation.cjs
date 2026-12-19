@@ -114,10 +114,10 @@ async function navigate(path) {
   const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261219-special-full-day-reservation-1';
   const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
-  const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-3';
+  const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261219-subject-release-dates-1';
   const dashboardUrl = scope + './exam-command-dashboard.js?v=20261218-render-reuse-1';
   const resultsViewUrl = scope + './exam-command-results-view.js?v=20261216-committee-overrides-1';
-  const managementViewUrl = scope + './exam-command-management-view.js?v=20261219-release-exception-label-1';
+  const managementViewUrl = scope + './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261218-permission-workspace-5';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
