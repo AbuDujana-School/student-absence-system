@@ -1093,6 +1093,10 @@ assert.ok(officialPrintCenter.includes('manualFloorDots.add(personKey(teacher) +
   officialPrintCenter.includes('om-floor-indicator'),
   'A matched floor-monitor assignment must mark only the existing narrow floor-monitor cell on the teacher row');
 
+const floorApprovalSource = html.match(/function getFloorMonitorApprovalViolations\\([\\s\\S]*?\\n    function getInteractiveAssignmentApprovalViolations/);
+assert.ok(floorApprovalSource && !floorApprovalSource[0].includes('isSubjectConflict'),
+  'Official edit approval must never apply a subject conflict to a floor monitor');
+
 assert.ok(distributionManager.includes('window.ExamFloorMonitorManagerAPI') &&
   distributionManager.includes('subjectKey') &&
   distributionManager.includes('persistDutyEditAtomically(snapshot)'),
