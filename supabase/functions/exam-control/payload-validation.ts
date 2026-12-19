@@ -334,6 +334,25 @@ function validExamRecoveryWorkspaceRecord(value: unknown): boolean {
     validExamWorkspaceRecord(recovery.workspace);
 }
 
+export function preserveExamRecoveryArchiveWhenOmitted(
+  requested: unknown,
+  current: unknown,
+): unknown {
+  if (!isPlainObject(requested) || requested.schemaVersion !== 8 ||
+      Object.prototype.hasOwnProperty.call(requested, "recoveryWorkspaces")) {
+    return requested;
+  }
+  const currentEnvelope = isPlainObject(current) ? current : {};
+  const recoveryWorkspaces = currentEnvelope.schemaVersion === 8 &&
+      Array.isArray(currentEnvelope.recoveryWorkspaces)
+    ? currentEnvelope.recoveryWorkspaces
+    : [];
+  // Older installed pages do not know this envelope field. Preserve the
+  // server-side recovery archive instead of treating an omitted field as a
+  // request to erase the archived drafts.
+  return { ...requested, recoveryWorkspaces };
+}
+
 export function validExamPayload(value: unknown): value is Record<string, unknown> {
   if (!isPlainObject(value)) return false;
   if (value.schemaVersion === 7) return validExamCorePayload(value);
