@@ -1078,9 +1078,9 @@ assert.ok(floorMonitorManager.includes('getContext') &&
   floorMonitorManager.includes('resolveLegacySelection') &&
   floorMonitorManager.includes('سجلات مراقبي الدور القديمة'),
   'The manager must provide unrestricted subject selection and a legacy-record review panel');
-const floorConflictSource = distributionManager.match(/function floorMonitorConflict\([\s\S]*?\n  }/);
-assert.ok(floorConflictSource &&
-  !floorConflictSource[0].includes('isSubjectConflict') &&
+const floorMonitorSubjectGateSource = distributionManager.match(/function floorMonitorConflict\([\s\S]*?\n  }/);
+assert.ok(floorMonitorSubjectGateSource &&
+  !floorMonitorSubjectGateSource[0].includes('isSubjectConflict') &&
   !distributionManager.includes('يُستبعد معلمو مادة الاختبار من الفترة نفسها') &&
   distributionManager.includes('لا يُشترط توافق تخصص المعلم مع مادة الاختبار'),
   'Floor-monitor eligibility must not apply committee subject conflicts or subject-based exclusions');
@@ -1093,8 +1093,8 @@ assert.ok(officialPrintCenter.includes('manualFloorDots.add(personKey(teacher) +
   officialPrintCenter.includes('om-floor-indicator'),
   'A matched floor-monitor assignment must mark only the existing narrow floor-monitor cell on the teacher row');
 
-const floorApprovalSource = html.match(/function getFloorMonitorApprovalViolations\([\s\S]*?\n    function getInteractiveAssignmentApprovalViolations/);
-assert.ok(floorApprovalSource && !floorApprovalSource[0].includes('isSubjectConflict'),
+const officialFloorApprovalSubjectGateSource = html.match(/function getFloorMonitorApprovalViolations\([\s\S]*?\n    function getInteractiveAssignmentApprovalViolations/);
+assert.ok(officialFloorApprovalSubjectGateSource && !officialFloorApprovalSubjectGateSource[0].includes('isSubjectConflict'),
   'Official edit approval must never apply a subject conflict to a floor monitor');
 
 assert.ok(distributionManager.includes('window.ExamFloorMonitorManagerAPI') &&
