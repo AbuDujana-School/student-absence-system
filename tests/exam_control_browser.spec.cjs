@@ -13548,6 +13548,15 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     distributionVersion: state.distributionVersion,
     teacherCount: (state.teachers.omani || []).length + (state.teachers.expat || []).length
   }));
+  // Same-subject teachers are valid floor monitors because they do not enter
+  // exam rooms. The subject-conflict rule remains specific to committee seats.
+  const sameSubjectTeacherChoice = englishCard.locator("[data-fm-person-choice]");
+  await expect(sameSubjectTeacherChoice.locator('option[value="fm-eng-high"]')).toHaveCount(1);
+  await sameSubjectTeacherChoice.selectOption("fm-eng-high");
+  await englishCard.locator("[data-fm-add-person]").click();
+  await expect(englishCard.locator("[data-fm-person-row]"))
+    .toContainText("معلم الإنجليزية الأعلى نصاباً");
+
   const externalChoice = englishCard.locator("[data-fm-person-choice]");
   await externalChoice.selectOption("__other__");
   const externalName = englishCard.locator("[data-fm-other-name]");
@@ -13567,11 +13576,22 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     distributionVersion: state.distributionVersion,
     teacherCount: (state.teachers.omani || []).length + (state.teachers.expat || []).length,
     printed: ExamOfficialPrintCenter.signatureModel("2026/12/20", "core", "1").floorMonitors,
-    matrix: ExamOfficialPrintCenter.matrixHtml(["2026/12/20"])
+    matrix: ExamOfficialPrintCenter.matrixHtml(["2026/12/20"]),
+    sameSubjectTeacherSaved: (state.floorMonitorAssignments || []).some(item =>
+      item.teacherId === "fm-eng-high" && item.subjectKey === "اللغه الانجليزيه"
+    )
   }));
   expect(result.floor.some(item => item.displayName === "مراقب دور خارجي من خارج الدليل" &&
     item.manualOnly === true && item.subjectKey === "اللغه الانجليزيه")).toBe(true);
   expect(result.teacherCount).toBe(committeeStateBefore.teacherCount);
+  expect(result.sameSubjectTeacherSaved).toBe(true);
+  expect(result.printed.some(item => item.name === "معلم الإنجليزية الأعلى نصاباً" &&
+    item.periodLabel.includes("اللغة الإنجليزية"))).toBe(true);
+  const sameSubjectTeacherRow = result.matrix.split('<tr class="om-reference-row">')
+    .find(row => row.includes('<td class="om-teacher">معلم الإنجليزية الأعلى نصاباً</td>'));
+  expect(sameSubjectTeacherRow).toBeTruthy();
+  expect(sameSubjectTeacherRow.slice(0, sameSubjectTeacherRow.indexOf("</tr>")))
+    .toContain('aria-label="مراقب الدور"');
   expect(result.assignments).toBe(committeeStateBefore.assignments);
   expect(result.distributionVersion).toBe(committeeStateBefore.distributionVersion);
   expect(result.printed.some(item => item.name === "مراقب دور خارجي من خارج الدليل" &&
