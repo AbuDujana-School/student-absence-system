@@ -1487,9 +1487,25 @@ const ConstraintValidator = {
       });
     });
 
-    Object.values(byTeacherDate).forEach(list => {
-      if (list.length > 1) {
-        violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه: ${list[0].date}`);
+    Object.entries(byTeacherDate).forEach(([teacherDateKey, list]) => {
+      if (list.length <= 1) return;
+      // The default policy remains strict for allocation/proposals. Only the
+      // approved-manual-edit validator may accept multiple same-day duties,
+      // and only when every pair has explicit, non-overlapping time ranges.
+      const allowSeparatedManualDuties = options.allowNonOverlappingSameDay === true;
+      let overlaps = !allowSeparatedManualDuties;
+      if (!overlaps) {
+        for (let index = 0; index < list.length && !overlaps; index++) {
+          for (let other = index + 1; other < list.length; other++) {
+            if (examDutyTimesOverlap(list[index], list[other])) {
+              overlaps = true;
+              break;
+            }
+          }
+        }
+      }
+      if (overlaps) {
+        violations.push(`ممنوع تكليف المعلم بأكثر من لجنة متداخلة في اليوم نفسه: ${list[0].date}`);
       }
     });
 
