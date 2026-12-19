@@ -934,7 +934,8 @@
       }
       const editable=mode==='proposal'||mode==='edit';
       const approvalButton=byId(mode==='proposal'?'edm-proposal-approve':'exam-workspace-approve-edit');
-      const approvalDisabled=!approvalButton||approvalButton.disabled||approvalButton.classList.contains('hidden')||(mode==='edit'&&hasUnsavedChanges);
+      const approvalDisabled=!approvalButton||approvalButton.disabled||approvalButton.classList.contains('hidden')||
+        (mode==='edit'&&hasUnsavedChanges)||stagedSeatKeys.size>0;
       const editOfficialDisabled=examCloudAccess?.canManage!==true||
         examCloudAccess?.isGeneralAdmin!==true||EXAM_COMMITTEES_VIEWER_MODE===true;
       const discardButton=byId('edm-proposal-discard');
