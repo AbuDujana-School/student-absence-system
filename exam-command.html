@@ -2001,7 +2001,7 @@
       'floorMonitorAssignments', 'floorMonitorSubjectLabels', 'g11Selection',
       'g11CommitteeSubjects', 'g11ClassSettings', 'teachers',
       'teacherDirectorySubjectOverrides', 'enableGradingRelease', 'gradingReleasePolicy',
-      'gradingReleaseDecisions', 'grade12DedicatedTeacherIds', 'sharedMonitoringGroups',
+      'gradingReleaseDecisions', 'standbyRequiredPerPeriod', 'grade12DedicatedTeacherIds', 'sharedMonitoringGroups',
       'specialCommittee', 'isDemoMode', 'distributionDirty', 'distributionVersion',
       'lastDistributedAt', 'lockedCommittees', 'auditLog', 'assignments'
     ];
@@ -3161,7 +3161,7 @@
           const groups = getExamPeriodGroups(source);
           const assignedByDate = new Map();
           source.forEach(committee => {
-            const date = String(committee.date || '');
+            const date = String(committee.date || '').slice(0,10).replace(/-/g,'/');
             if (!assignedByDate.has(date)) assignedByDate.set(date, new Set());
             [committee.inv1?.id, committee.inv2?.id].filter(Boolean)
               .forEach(id => assignedByDate.get(date).add(String(id)));
