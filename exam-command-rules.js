@@ -1671,7 +1671,10 @@ const ConstraintValidator = {
                 date,
                 hours:recordHours(record)>0?recordHours(record):recordHours(scheduled),
                 startMin:Number.isFinite(Number(record?.startMin))
-                  ?Number(record.startMin):Number(scheduled?.startMin)
+                  ?Number(record.startMin):Number(scheduled?.startMin),
+                endMin:Number.isFinite(Number(record?.endMin))
+                  ?Number(record.endMin):Number(scheduled?.endMin),
+                periodId:periodId || String(getExamPeriodId(scheduled))
               };
               addScenarioDuty(record?.teacherId,duty);
             });
