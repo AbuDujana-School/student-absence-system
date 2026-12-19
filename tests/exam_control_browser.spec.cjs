@@ -13634,7 +13634,7 @@ test("floor-monitor day save removes existing names even when their eligibility 
   await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
 
   await expect(page.locator("#toast-container"))
-    .toContainText("تم حفظ مراقبي الدور يدوياً لهذا اليوم.", { timeout:15000 });
+    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:15000 });
   await expect.poll(() => calls.some(call => {
     if (call.action !== "save_state" || !call.payload) return false;
     const saved = corePayload(call.payload)?.floorMonitorAssignments || [];
@@ -13648,7 +13648,7 @@ test("floor-monitor day save removes existing names even when their eligibility 
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
   await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
   await expect(page.locator("#toast-container"))
-    .toContainText("تم حفظ مراقبي الدور يدوياً لهذا اليوم.", { timeout:15000 });
+    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:15000 });
   await expect.poll(() => calls.some(call => {
     if (call.action !== "save_state" || !call.payload) return false;
     const saved = corePayload(call.payload)?.floorMonitorAssignments || [];
@@ -13680,6 +13680,68 @@ test("floor-monitor day save removes existing names even when their eligibility 
   expect(result.committeeAssignments.every(item => !item.inv1?.id && !item.inv2?.id)).toBe(true);
 });
 
+
+test("saved official-edit floor-monitor draft is clearly distinguished from the official roster after reload", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
+    { uid:"duty-day-two_c1", inv1Id:"duty-swap-teacher-3", inv2Id:null }
+  ];
+  payload.floorMonitorAssignments = [{
+    date:"2026/12/20",
+    periodId:"1",
+    subjectKey:"اختبار اول",
+    teacherId:"duty-swap-teacher-2"
+  }];
+  await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page, 15000);
+  await page.locator("#exam-workspace-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
+
+  await page.locator("#btn-floor-monitor-manager").click();
+  const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"]');
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
+  await card.locator("[data-fm-remove-person]").click();
+  await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
+  await expect(page.locator("#toast-container"))
+    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:15000 });
+
+  const beforeReload = await page.evaluate(() => ({
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    officialCount:StorageManager.serialize().officialSnapshot.floorMonitorAssignments.length,
+    draftCount:StorageManager.serialize().officialEditWorkspace.payload.floorMonitorAssignments.length
+  }));
+  expect(beforeReload).toEqual({ activeMode:"edit", officialCount:1, draftCount:0 });
+
+  await page.reload({ waitUntil:"domcontentloaded" });
+  await expectExamBootComplete(page, 15000);
+  expect(await page.evaluate(() => ({
+    activeMode:window.ExamDistributionWorkspace.activeMode,
+    hasDraft:window.ExamDistributionWorkspace.hasOfficialEditDraft
+  }))).toEqual({ activeMode:null, hasDraft:true });
+
+  await page.locator("#btn-floor-monitor-manager").click();
+  await expect(page.locator("#floor-monitor-manager-content .fm-draft-status"))
+    .toContainText("لديك مسودة تعديل محفوظة ولم تعتمد بعد.");
+  await expect(page.locator("#floor-monitor-manager-content .fm-draft-status"))
+    .toContainText("الأسماء الظاهرة أدناه هي من النسخة الرسمية");
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
+  await page.locator("[data-fm-resume-draft]").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
+
+  const afterResume = await page.evaluate(() => ({
+    officialCount:StorageManager.serialize().officialSnapshot.floorMonitorAssignments.length,
+    draftCount:StorageManager.serialize().officialEditWorkspace.payload.floorMonitorAssignments.length,
+    liveCount:state.floorMonitorAssignments.length
+  }));
+  expect(afterResume).toEqual({ officialCount:1, draftCount:0, liveCount:0 });
+});
 
 test("manual floor-monitor edit remains downloadable when the cloud rejects its stale revision", async ({ page }) => {
   const calls = await openExam(page, {
