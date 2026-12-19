@@ -1336,9 +1336,14 @@
             parsed.getUTCMonth() === month - 1 &&
             parsed.getUTCDate() === day;
         })();
-      if (!row || row.policyLocked === true || !validDate) {
-        setStatus('يحدد مدير النظام تاريخ التفريغ يدوياً؛ اختر تاريخاً تقويمياً صحيحاً.', 'bad');
-        showToast('تعذر الاعتماد: أدخل تاريخاً تقويمياً صحيحاً يحدده مدير النظام.', 'warning');
+      if (!row || row.policyLocked === true || !validDate ||
+          typeof getSchoolWorkingDayOffset !== 'function' ||
+          getSchoolWorkingDayOffset(String(row?.examDate || ''), date) === null) {
+        const message = !validDate
+          ? 'أدخل تاريخاً تقويمياً صحيحاً يحدده مدير النظام.'
+          : 'يجب أن يكون تاريخ التصحيح بعد الاختبار المؤهل وفي يوم عمل من الأحد إلى الخميس.';
+        setStatus(message, 'bad');
+        showToast('تعذر الاعتماد: ' + message, 'warning');
         return;
       }
       decisions[key] = { status: 'release', date };
@@ -1359,6 +1364,30 @@
         ...decisions
       };
       recomputeDerivedState();
+      const scheduleRows = Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [];
+      const invalidEdited = edits.map(([key]) => scheduleRows.find(row => String(row.key) === key))
+        .filter(row => !row || row.status !== 'released');
+      const invalidCohorts = edits.map(([key]) => scheduleRows.find(row => String(row.key) === key))
+        .filter(Boolean)
+        .filter(row => scheduleRows.some(item =>
+          String(item.groupId || '') === String(row.groupId || '') &&
+          String(item.stageId || '') === String(row.stageId || '') &&
+          item.status === 'invalid'
+        ));
+      if (invalidEdited.length || invalidCohorts.length) {
+        state.gradingReleaseDecisions = previous.gradingReleaseDecisions;
+        state.distributionDirty = previous.distributionDirty;
+        state.lastOptimizationDiagnostics = previous.lastOptimizationDiagnostics;
+        state.pendingDistributionProposal = previous.pendingDistributionProposal;
+        state.auditLog = previous.auditLog;
+        recomputeDerivedState();
+        const reason = invalidEdited[0]?.statusLabel ||
+          invalidCohorts[0]?.statusLabel ||
+          'تتعارض تواريخ التفريغ مع استحقاق آخر للمجموعة نفسها.';
+        setStatus(reason, 'bad');
+        showToast('لم تُحفظ تواريخ التفريغ: ' + reason, 'warning');
+        return;
+      }
       const localSaved = markDistributionDirty('حفظ واعتماد ' + edits.length + ' من مواعيد تفريغ المواد للتصحيح');
       if (localSaved !== true) {
         state.gradingReleaseDecisions = previous.gradingReleaseDecisions;
