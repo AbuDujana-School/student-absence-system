@@ -3170,32 +3170,58 @@
           (window.ExamSpecialCommittee?.getPrintRecords?.() || []).forEach(record => {
             const date = String(record.date || '').slice(0,10).replace(/-/g,'/');
             if (!date) return;
-            const ids = [record.inv1?.id, record.inv2?.id, record.inv1Id, record.inv2Id]
-              .map(value => String(value || '')).filter(Boolean);
-            if (!specialByDate.has(date)) specialByDate.set(date, new Set());
-            ids.forEach(id => specialByDate.get(date).add(id));
+            if (!specialByDate.has(date)) specialByDate.set(date, []);
+            specialByDate.get(date).push(record);
           });
           const floorChecker = ConstraintValidator.createFloorMonitorConflictChecker(source);
           const required = Number.isSafeInteger(Number(requiredPerPeriod))
             ? Math.max(0, Math.min(5, Number(requiredPerPeriod))) : 1;
           const primaryByDate = new Map();
+          const additionalByDate = new Map();
           const periods = groups.map(group => {
             const date = String(group.date || '').slice(0,10).replace(/-/g,'/');
             if (!primaryByDate.has(date)) primaryByDate.set(date, new Set());
             const assigned = assignedByDate.get(date) || new Set();
             const reserved = primaryByDate.get(date);
+            if (!Number.isFinite(Number(group.startMin)) ||
+                !Number.isFinite(Number(group.endMin)) ||
+                Number(group.endMin) <= Number(group.startMin)) {
+              return {
+                key:String(group.key || date+'|'+group.periodId),
+                date, periodId:String(group.periodId || ''), label:String(group.label || getExamPeriodLabel(group)),
+                startMin:Number(group.startMin || 0), endMin:Number(group.endMin || 0),
+                committeeCount:group.committees.length, committeeUids:group.committees.map(item=>String(item.uid)),
+                required, basic:[], additional:[], shortage:required, availableCount:0
+              };
+            }
+            const additionalReserved = additionalByDate.get(date) || new Set();
             const eligible = people.map(teacher => {
               const id = String(teacher.id || '');
+              const specialOverlap = (specialByDate.get(date) || []).some(record => {
+                const recordIds = [record.inv1?.id,record.inv2?.id,record.inv1Id,record.inv2Id]
+                  .map(value=>String(value || ''));
+                if (!recordIds.includes(id)) return false;
+                const segments = Array.isArray(record.segments) && record.segments.length
+                  ? record.segments : [{startMin:record.startMin,endMin:record.endMin}];
+                return segments.some(segment => {
+                  const start=Number(segment.startMin),end=Number(segment.endMin);
+                  return !Number.isFinite(start)||!Number.isFinite(end)||end<=start||
+                    start<Number(group.endMin)&&Number(group.startMin)<end;
+                });
+              });
               if (!id || assigned.has(id) || reserved.has(id) ||
-                  specialByDate.get(date)?.has(id) ||
+                  specialOverlap ||
                   ConstraintValidator.isExcused(teacher,date) ||
                   ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMap) ||
                   isCoreTeacherUnavailableOnDate(teacher,date) ||
                   floorChecker(teacher,{date})) return null;
-              const compatible = group.committees.filter(committee =>
-                teacherCanMonitorExamStage(teacher,committee.stageId || committee.grade) &&
-                !ConstraintValidator.isSubjectConflict(teacher,committee)
-              );
+              const nationality=String(teacher.nat || teacher.nationality || '').trim();
+              const compatible = group.committees.filter(committee => {
+                const requiredNationality=String(getRequiredMonitorNationality(committee) || '').trim();
+                return teacherCanMonitorExamStage(teacher,committee.stageId || committee.grade) &&
+                  (!requiredNationality || nationality===requiredNationality) &&
+                  !ConstraintValidator.isSubjectConflict(teacher,committee);
+              });
               if (!compatible.length) return null;
               const stat = statsById.get(id) || {};
               const hours = Number(stat.hours ?? stat.coreHours ?? 0) +
@@ -3215,6 +3241,9 @@
             );
             const basic = eligible.slice(0,required);
             basic.forEach(item=>reserved.add(item.id));
+            const additional = eligible.slice(required).filter(item=>!additionalReserved.has(item.id));
+            additional.forEach(item=>additionalReserved.add(item.id));
+            additionalByDate.set(date,additionalReserved);
             return {
               key:String(group.key || date+'|'+group.periodId),
               date, periodId:String(group.periodId || ''),
@@ -3222,7 +3251,7 @@
               startMin:Number(group.startMin || 0), endMin:Number(group.endMin || 0),
               committeeCount:group.committees.length,
               committeeUids:group.committees.map(item=>String(item.uid)),
-              required, basic, additional:eligible.slice(required),
+              required, basic, additional,
               shortage:Math.max(0,required-basic.length),
               availableCount:eligible.length
             };
