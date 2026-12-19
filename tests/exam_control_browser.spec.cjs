@@ -17281,3 +17281,51 @@ test("mobile reserve ranks by unique actual core, paid Grade 12 and floor-monito
   expect(result.assignmentsUnchanged).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+
+test("core reserve excludes a proposed Grade 12 monitor before the proposal is approved", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  const date = "2026/12/24";
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  const teachers = [
+    { id: "proposed-paid-teacher", name: "مرشح الثاني عشر", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+    { id: "proposed-core-teacher", name: "مرشح أساسي", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+    { id: "proposed-extra-teacher", name: "مرشح إضافي", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+  ];
+  payload.teachers = { omani: teachers, expat: [] };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const date = "2026/12/24";
+    const committee = {
+      uid: "proposal-core-reserve-target",
+      stageId: "grade9", grade: "تاسع", committeeNum: 1,
+      date, periodId: "1", startMin: 480, endMin: 600, hours: 2,
+      requiredMonitorCount: 1,
+      subject: "اللغة العربية", subjKeys: ["اللغة العربية"],
+      inv1: null, inv2: null
+    };
+    const paidProposal = [{
+      uid: "proposal-paid-grade12",
+      stageId: "grade12", grade: "ثاني عشر", committeeNum: 1,
+      date, periodId: "1", startMin: 600, endMin: 720, hours: 2,
+      inv1: { id: "proposed-paid-teacher", name: "مرشح الثاني عشر", nat: "عماني" },
+      inv2: null
+    }];
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
+    const plan = ExamDistributionEngine.StandbyAllocator.plan(
+      [committee], roster, {}, [], 1, paidProposal
+    );
+    const period = plan.periods.find(item => item.date === date);
+    return {
+      primary: period?.basic.map(item => item.id) || [],
+      additional: period?.additional.map(item => item.id) || []
+    };
+  });
+  expect(result.primary).toEqual(["proposed-core-teacher"]);
+  expect(result.primary).not.toContain("proposed-paid-teacher");
+  expect(result.additional).toEqual(["proposed-extra-teacher"]);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
