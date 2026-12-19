@@ -17012,3 +17012,63 @@ test("critical-day analysis reports a reserve shortage even when every committee
   expect(result.unchanged).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+
+test("manual edit permits three or more non-overlapping same-day committees and rejects a missing marker or overlap", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 3, committeeNumbers: [1,2,3], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.teachers = {
+    omani: [
+      { id: "multi-committee-teacher", name: "معلم اللجان المتعددة", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+    ],
+    expat: []
+  };
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(() => {
+    const date = "2026/12/20";
+    state.monitorCountByStageDate = { ["grade9|" + date]: 1 };
+    state.monitorNationalityByStageDate = {};
+    state.lockedCommittees = {};
+    const teacher = { ...state.teachers.omani[0] };
+    const rows = [480,600,720].map((startMin,index) => ({
+      uid: "multi-edit-" + (index+1),
+      stageId: "grade9",
+      grade: "تاسع",
+      committeeNum: index+1,
+      committeeLabel: "لجنة " + (index+1),
+      date,
+      start: String(Math.floor(startMin/60)).padStart(2,"0") + ":00",
+      end: String(Math.floor((startMin+120)/60)).padStart(2,"0") + ":00",
+      startMin,
+      endMin: startMin+120,
+      hours: 2,
+      subject: "أخصائي",
+      subjKeys: ["أخصائي"],
+      inv1: { ...teacher },
+      inv2: null,
+      manualSameDayAssignmentOverrideTeacherIds: [teacher.id]
+    }));
+    const approved = ConstraintValidator.validateSchedule(rows, {});
+    const missingMarker = rows.map(item => ({...item,manualSameDayAssignmentOverrideTeacherIds:[...item.manualSameDayAssignmentOverrideTeacherIds]}));
+    missingMarker[2].manualSameDayAssignmentOverrideTeacherIds = [];
+    const unmarked = ConstraintValidator.validateSchedule(missingMarker, {});
+    const overlapping = rows.map(item => ({...item,manualSameDayAssignmentOverrideTeacherIds:[...item.manualSameDayAssignmentOverrideTeacherIds]}));
+    overlapping[2].startMin = 590;
+    overlapping[2].start = "09:50";
+    const collision = ConstraintValidator.validateSchedule(overlapping, {});
+    return {
+      approved: approved.violations.filter(item => item.includes("أكثر من لجنة في اليوم نفسه")),
+      unmarked: unmarked.violations.filter(item => item.includes("أكثر من لجنة في اليوم نفسه")),
+      overlapping: collision.violations.filter(item => item.includes("أكثر من لجنة في اليوم نفسه")),
+      sourceCount: rows.length
+    };
+  });
+  expect(result.sourceCount).toBe(3);
+  expect(result.approved).toEqual([]);
+  expect(result.unmarked.length).toBeGreaterThan(0);
+  expect(result.overlapping.length).toBeGreaterThan(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
