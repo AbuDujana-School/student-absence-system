@@ -550,9 +550,13 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
 function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
-  // The shared "العلوم" key still covers a combined science paper, while
-  // named subjects retain independent correction-release dates.
+  // The shared "العلوم" key covers combined science. Named physics/chemistry
+  // releases remain independent. Biology teachers also correct Environmental
+  // Science, so its release includes the biology correction pool.
   if (['science-physics','science-chemistry','science-biology'].includes(groupId)) {
+    if (groupId === 'science-biology' && subject === 'الأحياء') {
+      return ['العلوم','الأحياء','العلوم البيئية'];
+    }
     return subject ? ['العلوم', subject] : ['العلوم'];
   }
 
@@ -611,13 +615,17 @@ function teacherStageScopeIncludes(teacherObj, stageId) {
 }
 
 function teacherServesReleaseStage(teacherObj, stageId) {
+  // Correction release is independent of the teacher's invigilation-stage checkboxes.
+  // Grades 9–11 use the matching correction specialty; Grade 12 stays a separate pool.
+  const grade12Stage = isGrade12CommitteeRecord({ stageId });
   const hasExplicitStageScope = ['stageIds','stages','teachingStages','allowedStages','gradeIds','grades']
     .some(field => teacherObj && Object.prototype.hasOwnProperty.call(teacherObj, field));
-  if (!hasExplicitStageScope && isGrade12OnlyTeacher(teacherObj)) {
-    if (isGrade12CommitteeRecord({ stageId })) return true;
+  if (!grade12Stage && isGrade12OnlyTeacher(teacherObj)) {
+    if (hasExplicitStageScope) return teacherStageScopeIncludes(teacherObj, stageId);
     return state.gradingReleasePolicy?.allowGrade12TeachersInCore === true;
   }
-  return teacherStageScopeIncludes(teacherObj, stageId);
+  if (grade12Stage) return teacherStageScopeIncludes(teacherObj, stageId);
+  return true;
 }
 // School correction releases may be scheduled only on working days (Sunday–Thursday).
 // Offset counts complete working days strictly after the exam and before the release date.
@@ -839,9 +847,12 @@ const ConstraintValidator = {
   isSubjectConflict(teacherObj, committee) {
     const keys = this.getBlockedKeys(teacherObj.subject, teacherObj.directoryGroup)
       .map(normalizeTeacherExamSubject);
-    const committeeKeys = Array.isArray(committee?.subjKeys)
-      ? committee.subjKeys.map(normalizeTeacherExamSubject)
-      : [];
+    // Legacy/manual committee rows may omit subjKeys; use the visible subject
+    // as a fail-safe so a missing key array never permits own-subject supervision.
+    const rawCommitteeKeys = Array.isArray(committee?.subjKeys) && committee.subjKeys.length
+      ? committee.subjKeys
+      : [committee?.subject];
+    const committeeKeys = rawCommitteeKeys.map(normalizeTeacherExamSubject).filter(Boolean);
     return keys.length > 0 && committeeKeys.some(key => keys.includes(key));
   },
   isExcused(teacherObj, date) {
