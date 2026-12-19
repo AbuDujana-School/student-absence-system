@@ -480,6 +480,10 @@ assert.ok(rules.includes(".replace(/\\s+/g,' ').trim()"),
   'Release tokens must normalize Arabic subject whitespace instead of matching literal backslashes.');
 assert.match(rules, /const requiredNationality = String\(getRequiredMonitorNationality\(committee\) \|\| ''\)/,
   'Critical-day analysis must enforce the existing one-seat nationality policy.');
+assert.match(rules, /function getGradingGroupsForExam\(exam\)[\s\S]*?const actualSubject = String\(exam\?\.subject \|\| ''\)\.trim\(\);[\s\S]*?const keys = actualSubject[\s\S]*?normalizeTeacherExamSubject\(actualSubject\)/,
+  'Release triggers must be derived from the actual subject field, never linked beneficiary subject keys.');
+assert.doesNotMatch(rules, /exam\?\.subjKeys/,
+  'The trigger-group resolver must not read beneficiary-link subject keys.');
 assert.match(rules, /const groups = this\.getGradingGroupsForExam\(\{\s*subject: subjectKey,\s*subjKeys: \[subjectKey\]\s*\}\)/,
   'The actual exam subject alone must trigger a release; beneficiary subject keys must not become triggers.');
 assert.doesNotMatch(rules, /subject: subjectLabel,\s*subjKeys: subjectMatchKeys/,
