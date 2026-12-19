@@ -851,7 +851,7 @@ function buildCorrectionReleaseFixture(includeFloorConflict = false) {
     subject: "الرياضيات",
     directoryGroup: "math",
     stageIds: ["grade9"],
-    excludedDates: []
+    excludedDates: ["2026/12/28"]
   };
   const monitorOne = {
     id: "correction-release-monitor-1",
@@ -991,6 +991,10 @@ test("correction-release changes from the official view are saved to the edit dr
       officialDecision: envelope.officialSnapshot.gradingReleaseDecisions?.[key] || null,
       draftDecision: envelope.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key] || null,
       officialVersion: envelope.officialSnapshot.distributionVersion,
+      officialTeacherExceptions: envelope.officialSnapshot.teachers.omani
+        .find(teacher => teacher.id === "correction-release-math-teacher")?.excludedDates || [],
+      draftTeacherExceptions: envelope.officialEditWorkspace.payload.teachers.omani
+        .find(teacher => teacher.id === "correction-release-math-teacher")?.excludedDates || [],
       liveDecision: state.gradingReleaseDecisions[key] || null,
       officialRead: window.ExamDistributionWorkspace.withOfficialRead(() =>
         state.gradingReleaseDecisions[key] || null
@@ -1003,6 +1007,8 @@ test("correction-release changes from the official view are saved to the edit dr
   expect(draftState.liveDecision).toEqual({ status: "release", date: "2026/12/24" });
   expect(draftState.officialRead).toBeNull();
   expect(draftState.officialVersion).toBe(12);
+  expect(draftState.officialTeacherExceptions).toContain("2026/12/28");
+  expect(draftState.draftTeacherExceptions).toContain("2026/12/28");
 
   await page.locator('[data-tab="home"]').click();
   await ensureDistributionManagerOpen(page);
@@ -1014,11 +1020,14 @@ test("correction-release changes from the official view are saved to the edit dr
     return {
       mode: window.ExamDistributionWorkspace.activeMode,
       officialDecision: envelope.officialSnapshot.gradingReleaseDecisions?.[key] || null,
+      officialExceptions: envelope.officialSnapshot.teachers.omani
+        .find(teacher => teacher.id === "correction-release-math-teacher")?.excludedDates || [],
       draft: envelope.officialEditWorkspace
     };
   }, key);
   expect(approved.mode).toBeNull();
   expect(approved.officialDecision).toEqual({ status: "release", date: "2026/12/24" });
+  expect(approved.officialExceptions).toContain("2026/12/28");
   expect(approved.draft).toBeNull();
 });
 
