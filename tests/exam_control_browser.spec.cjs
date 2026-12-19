@@ -16491,3 +16491,46 @@ test("interactive editor excludes one-day monitors only from the day-equity comp
   expect(insufficientComparison).toContain("—");
   expect(insufficientComparison).toContain("لا توجد مقارنة كافية");
 });
+
+
+test("teacher-by-day matrix shows committee duties and leaves no-duty cells white", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 5;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    workspaceMode: "edit"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible({ timeout: 15000 });
+  await editor.locator('[data-editor-view="matrix"]').click();
+
+  const matrix = editor.locator(".edm-ie-matrix");
+  await expect(matrix).toBeVisible();
+  await expect(matrix.locator("thead th")).toHaveCount(3);
+  const firstTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 1" });
+  const thirdTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 3" });
+  await expect(firstTeacher.locator(".matrix-cell").nth(0).locator(".matrix-task")).toContainText("لجنة");
+  await expect(firstTeacher.locator(".matrix-cell").nth(0).locator(".matrix-task")).toContainText("اختبار أول");
+  await expect(firstTeacher.locator(".matrix-cell").nth(1).locator(".matrix-empty")).toBeVisible();
+  await expect(thirdTeacher.locator(".matrix-cell").nth(0).locator(".matrix-empty")).toBeVisible();
+  await expect(thirdTeacher.locator(".matrix-cell").nth(1).locator(".matrix-task")).toContainText("اختبار ثانٍ");
+
+  const emptyCellBackground = await firstTeacher.locator(".matrix-cell").nth(1)
+    .evaluate(element => getComputedStyle(element).backgroundColor);
+  expect(emptyCellBackground).toBe("rgb(255, 255, 255)");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
