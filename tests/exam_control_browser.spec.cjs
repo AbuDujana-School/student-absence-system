@@ -1186,21 +1186,46 @@ test("individual attendance exceptions allow manager-selected floor duty while s
     const floorIssuesWithoutRelease = getFloorMonitorAssignmentIssues(
       getActiveCommittees(), releasePlanBefore.releaseMap
     );
+    const finalFloorIssuesWithoutRelease = getFloorMonitorApprovalViolations(
+      getActiveCommittees(), getActiveCommittees(), releasePlanBefore.releaseMap
+    );
+    const sameDayCommittee = getActiveCommittees().find(item => item.date === date);
+    if (!sameDayCommittee) throw new Error("Same-day committee fixture was not built.");
+    const duplicateCommittee = {
+      ...sameDayCommittee,
+      uid: "floor-monitor-double-booking-regression",
+      inv1: { id: teacher.id, name: teacher.name, nat: teacher.nat },
+      inv2: null
+    };
+    const duplicateDutyIssues = getFloorMonitorApprovalViolations(
+      [...getActiveCommittees(), duplicateCommittee],
+      getActiveCommittees(),
+      releasePlanBefore.releaseMap
+    );
 
     state.gradingReleaseDecisions[mathRow.key] = { status: "release", date };
     const releasePlanAfter = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
     const floorIssuesWithRelease = getFloorMonitorAssignmentIssues(
       getActiveCommittees(), releasePlanAfter.releaseMap
     );
+    const finalFloorIssuesWithRelease = getFloorMonitorApprovalViolations(
+      getActiveCommittees(), getActiveCommittees(), releasePlanAfter.releaseMap
+    );
     return {
       individualExceptionIsStillRecorded: ConstraintValidator.isExcused(teacher, date),
       personalExceptionDoesNotBlockFloorCandidates: candidateIds.includes(String(teacher.id)),
-      personalExceptionDoesNotBlockFloorApproval: floorIssuesWithoutRelease.length === 0,
+      personalExceptionDoesNotBlockFloorApproval: floorIssuesWithoutRelease.length === 0 &&
+        finalFloorIssuesWithoutRelease.length === 0,
+      sameDayCommitteeAndFloorDutyAreRejected: duplicateDutyIssues.some(issue =>
+        issue.includes("مراقبة الدور") && issue.includes("لجنة مراقبة") && issue.includes(date)
+      ),
       correctionReleaseBlocksTeacher: ConstraintValidator.isGradingReleaseDay(
         teacher, date, releasePlanAfter.releaseMap
       ),
       correctionReleaseBlocksFloorApproval: floorIssuesWithRelease.some(issue =>
         issue.includes("مفرغ للتصحيح") && issue.includes(teacher.name)
+      ) && finalFloorIssuesWithRelease.some(issue =>
+        issue.includes("تفريغ للتصحيح") && issue.includes(teacher.name)
       )
     };
   });
@@ -1209,6 +1234,7 @@ test("individual attendance exceptions allow manager-selected floor duty while s
     individualExceptionIsStillRecorded: true,
     personalExceptionDoesNotBlockFloorCandidates: true,
     personalExceptionDoesNotBlockFloorApproval: true,
+    sameDayCommitteeAndFloorDutyAreRejected: true,
     correctionReleaseBlocksTeacher: true,
     correctionReleaseBlocksFloorApproval: true
   });
