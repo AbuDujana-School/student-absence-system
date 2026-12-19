@@ -2028,7 +2028,7 @@
               workspace.editorState.temporarySeatHolds.every(item =>
                 item && typeof item.uid === 'string' && item.uid.trim().length > 0 && item.uid.length <= 256 &&
                 ['inv1','inv2'].includes(item.slot) &&
-                typeof item.date === 'string' && /^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(item.date)) &&
+                typeof item.date === 'string' && item.date.length === 10 && item.date[4] === '/' && item.date[7] === '/' && item.date.replaceAll('/','').split('').every(char => char >= '0' && char <= '9')) &&
               new Set(workspace.editorState.temporarySeatHolds.map(item => item.uid + '|' + item.slot)).size === workspace.editorState.temporarySeatHolds.length))
         ))
       );
