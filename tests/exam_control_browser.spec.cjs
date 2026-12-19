@@ -9238,9 +9238,9 @@ test("correction release is chosen independently for each subject and stage", as
     })();
 
     return {
-      engineModules: ["ScheduleAnalyzer","SubjectCompatibility","GradingReleasePlanner","CommitteeAllocator","FairnessOptimizer","ConflictValidator","DistributionReporter"]
+      engineModules: ["ScheduleAnalyzer","SubjectCompatibility","GradingReleasePlanner","CommitteeAllocator","FairnessOptimizer","ConflictValidator","DistributionReporter","StandbyAllocator"]
         .every(name => typeof window.ExamDistributionEngine?.[name] === "object"),
-      noStandbyEngine: typeof window.ExamDistributionEngine?.StandbyAllocator === "undefined",
+      standbyPlannerIsFunctional: typeof window.ExamDistributionEngine?.StandbyAllocator?.plan === "function",
       noUnselectedManualRelease: !ConstraintValidator.isGradingReleaseDay(math11, "2032/05/10", noDecision.releaseMap),
       workingDayOffsets: getSchoolWorkingDayOffset("2032/05/05", "2032/05/06") === 0 &&
         getSchoolWorkingDayOffset("2032/05/05", "2032/05/10") === 2 &&
@@ -9308,7 +9308,7 @@ test("correction release is chosen independently for each subject and stage", as
   });
 
   expect(result.engineModules).toBe(true);
-  expect(result.noStandbyEngine).toBe(true);
+  expect(result.standbyPlannerIsFunctional).toBe(true);
   expect(result.noUnselectedManualRelease).toBe(true);
   expect(result.workingDayOffsets).toBe(true);
   expect(result.biologyRowsRemainBeneficiaryOnly).toBe(true);
