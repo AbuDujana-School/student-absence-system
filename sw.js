@@ -1,6 +1,6 @@
-// 2026-12-19: separate individual monitoring exceptions from bulk subject correction-release dates and floor-duty eligibility.
+// 2026-12-19: keep full subject correction pools separate from shared monitoring fairness.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v314';
+const CACHE_NAME = 'abudujana-app-v315';
 const APP_SHELL = [
   './',
   './index.html',
@@ -26,7 +26,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261218-distribution-actions-2',
   './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261217-special-duty-1',
+  './exam-command-rules.js?v=20261219-full-subject-correction-pool-1',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
   './exam-command-print-center.js?v=20261219-official-whatsapp-snapshot-1',
@@ -38,7 +38,7 @@ const EXAM_CONTROL_ASSETS = [
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1',
-  './exam-command-allocation.js?v=20261219-special-full-day-reservation-1',
+  './exam-command-allocation.js?v=20261219-release-independent-fairness-1',
   './exam-command-fairness.js?v=20261212-fairness-1',
   './exam-command-ui-helpers.js?v=20261219-subject-release-dates-1',
   './exam-command-dashboard.js?v=20261218-render-reuse-1',

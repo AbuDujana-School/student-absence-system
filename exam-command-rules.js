@@ -550,14 +550,15 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
 function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
-  // The shared "العلوم" key covers combined science. Named physics/chemistry
-  // releases remain independent. Biology teachers also correct Environmental
-  // Science, so its release includes the biology correction pool.
-  if (['science-physics','science-chemistry','science-biology'].includes(groupId)) {
-    if (groupId === 'science-biology' && subject === 'الأحياء') {
-      return ['العلوم','الأحياء','العلوم البيئية'];
-    }
-    return subject ? ['العلوم', subject] : ['العلوم'];
+  // Correction release is a full-department pool. Physics and Chemistry remain
+  // independent; Biology and Environmental Science share one correction pool.
+  // Named science teachers do not inherit a broad "العلوم" alias.
+  if (groupId === 'science-biology') {
+    return EXAM_GRADING_RELEASE_GROUP_META['science-biology'].matchSubjects.slice();
+  }
+  if (groupId === 'science-physics' || groupId === 'science-chemistry') {
+    const matchSubjects = EXAM_GRADING_RELEASE_GROUP_META[groupId]?.matchSubjects || [];
+    return matchSubjects.length ? matchSubjects.slice() : (subject ? [subject] : []);
   }
 
   // Correction release follows the teacher's school department rather than
@@ -1047,6 +1048,17 @@ const ConstraintValidator = {
         if (!groups.length) return;
 
         groups.forEach(group => {
+          // All Biology / Environmental Science teachers are one correction team.
+          // A combined Science exam expands into three independent correction pools.
+          const isNamedScienceGroup = ['science-physics','science-chemistry','science-biology'].includes(group.groupId);
+          const isCombinedScienceEvent = subjectMatchKeys.includes('العلوم');
+          const groupMeta = EXAM_GRADING_RELEASE_GROUP_META[group.groupId];
+          const groupSubjectMatchKeys = group.groupId === 'science-biology' ||
+            (isCombinedScienceEvent && isNamedScienceGroup)
+            ? (groupMeta?.matchSubjects || subjectMatchKeys).map(normalizeKey)
+            : (isNamedScienceGroup
+                ? (groupMeta?.matchSubjects || []).filter(key => subjectMatchKeys.includes(normalizeKey(key))).map(normalizeKey)
+                : subjectMatchKeys);
           const key = JSON.stringify([event.stageId, event.examId, subjectKey, group.groupId]);
           const decision = decisions[key] && typeof decisions[key] === 'object' ? decisions[key] : null;
           const policySchedule = [...examRows.values()].map(row => row.exam || row.records[0]).filter(Boolean);
@@ -1067,7 +1079,7 @@ const ConstraintValidator = {
             : roster.filter(teacher =>
                 getTeacherGradingReleaseGroupId(teacher) === group.groupId &&
                 teacherServesReleaseStage(teacher, event.stageId) &&
-                getTeacherGradingReleaseSubjectKeys(teacher).some(key => subjectMatchKeys.includes(key))
+                getTeacherGradingReleaseSubjectKeys(teacher).some(key => groupSubjectMatchKeys.includes(normalizeKey(key)))
               ).length;
 
           let status = decisionStatus;
@@ -1084,7 +1096,7 @@ const ConstraintValidator = {
               ? policy.reason
               : 'تفريغ معتمد في التاريخ الذي حدده المدير';
             releaseDateLabel = selectedDate;
-            subjectMatchKeys.forEach(matchKey => addToken(selectedDate, group.groupId, event.stageId, matchKey));
+            groupSubjectMatchKeys.forEach(matchKey => addToken(selectedDate, group.groupId, event.stageId, matchKey));
           } else if (decisionStatus === 'release') {
             status = 'invalid';
             statusLabel = policy.mode === 'fixed-release'
@@ -1109,10 +1121,10 @@ const ConstraintValidator = {
             examId: event.examId,
             subjectKey,
             subjectLabel,
-            subjectMatchKeys,
+            subjectMatchKeys: groupSubjectMatchKeys,
             groupId: group.groupId,
             groupLabel: group.groupLabel,
-            matchSubjects: subjectMatchKeys,
+            matchSubjects: groupSubjectMatchKeys,
             triggerSubjects: group.triggerSubjects,
             examLabel: subjectLabel,
             examDate: event.examDate,
