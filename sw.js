@@ -1,6 +1,6 @@
-// 2026-12-19: separate individual monitoring exceptions from bulk subject correction-release dates and floor-duty eligibility.
+// 2026-12-19: make personal day-exception status clear in floor-monitor candidates while preserving committee restrictions.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v315';
+const CACHE_NAME = 'abudujana-app-v316';
 const APP_SHELL = [
   './',
   './index.html',
@@ -49,10 +49,10 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261219-floor-monitor-any-teacher-1',
   './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1',
-  './exam-command-floor-monitor-manager.js?v=20261219-floor-draft-clarity-2',
+  './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-3',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v179';
+const RUNTIME_CACHE = 'abudujana-static-v180';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
