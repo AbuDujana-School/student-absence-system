@@ -2041,12 +2041,18 @@
         (workspace.editorState === undefined || (
           workspace.editorState && typeof workspace.editorState === 'object' &&
           !Array.isArray(workspace.editorState) &&
-          Object.keys(workspace.editorState).every(key => key === 'temporaryHoldIds') &&
+          Object.keys(workspace.editorState).every(key => ['temporaryHoldIds','stagedSeatKeys'].includes(key)) &&
           Array.isArray(workspace.editorState.temporaryHoldIds) &&
           workspace.editorState.temporaryHoldIds.length <= 500 &&
           workspace.editorState.temporaryHoldIds.every(id =>
             typeof id === 'string' && id.trim().length > 0 && id.length <= 256) &&
-          new Set(workspace.editorState.temporaryHoldIds).size === workspace.editorState.temporaryHoldIds.length
+          new Set(workspace.editorState.temporaryHoldIds).size === workspace.editorState.temporaryHoldIds.length &&
+          (workspace.editorState.stagedSeatKeys === undefined ||
+            (Array.isArray(workspace.editorState.stagedSeatKeys) &&
+             workspace.editorState.stagedSeatKeys.length <= 1000 &&
+             workspace.editorState.stagedSeatKeys.every(key =>
+               typeof key === 'string' && /^[^|\r\n]{1,256}\|(inv1|inv2)$/.test(key)) &&
+             new Set(workspace.editorState.stagedSeatKeys).size === workspace.editorState.stagedSeatKeys.length))
         ))
       );
     }
@@ -3943,6 +3949,12 @@
         const reason = 'توجد تغييرات غير محفوظة في محرر التوزيع. احفظ المسودة أولاً قبل الاعتماد.';
         showToast(reason, 'warning');
         return {ok:false,reason};
+      }
+      if (window.ExamInteractiveAssignmentEditor?.hasStagedSeats?.() === true) {
+        const count = window.ExamInteractiveAssignmentEditor?.getStagedSeatCount?.() || 0;
+        const reason = 'لا يمكن اعتماد التوزيع وفي صندوق تخزين بطاقات اللجان '+count+' مقعداً غير مسند. أعد البطاقات إلى اللجان وأسند لها مراقبين أولاً.';
+        showToast(reason, 'error');
+        return {ok:false,reason,stagedSeats:count};
       }
       if (state.distributionDirty === true) {
         const reason = 'تغير الجدول أو دليل المعلمين أو القيود الأساسية. لا يمكن اعتماد تعديل موضعي على توزيع لم يعد مطابقاً لمدخلاته؛ ابدأ توزيعاً جديداً.';
