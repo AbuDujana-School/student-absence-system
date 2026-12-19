@@ -482,11 +482,18 @@
           <div>
             <strong class="block text-sm font-black text-white">اعتماد مواعيد التفريغ</strong>
             <span id="edm-release-save-all-status" class="text-xs text-slate-300" role="status" aria-live="polite">لا توجد تعديلات غير محفوظة.</span>
+          <span id="edm-release-analysis-status" class="mt-1 block text-xs text-amber-100/80" role="status" aria-live="polite">تحليل ضغط الأيام متاح لمدير النظام عند الطلب، ولا يعتمد المواعيد تلقائياً.</span>
           </div>
-          <button id="edm-release-save-all" type="button" disabled
-            class="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-black text-white shadow-lg transition hover:bg-teal-500 disabled:cursor-not-allowed disabled:opacity-40">
-            حفظ واعتماد مواعيد التفريغ
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="edm-release-analyze" type="button" disabled
+              class="rounded-xl border border-amber-300/40 bg-amber-500/15 px-4 py-2.5 text-sm font-black text-amber-100 shadow transition hover:bg-amber-500/25 disabled:cursor-not-allowed disabled:opacity-40">
+              تحليل ضغط الأيام واقتراح المواعيد
+            </button>
+            <button id="edm-release-save-all" type="button" disabled
+              class="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-black text-white shadow-lg transition hover:bg-teal-500 disabled:cursor-not-allowed disabled:opacity-40">
+              حفظ واعتماد مواعيد التفريغ
+            </button>
+          </div>
         </div>
         <div class="edm-release-table-wrap">
           <table class="edm-release-table">
