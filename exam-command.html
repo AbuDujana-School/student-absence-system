@@ -401,10 +401,6 @@
           <span>توزيع المراقبة</span>
         </button>
 
-        <button id="btn-floor-monitor-manager" type="button" title="مراقبو الدور" aria-label="مراقبو الدور" class="exam-header-action w-9 h-9 min-w-[36px] p-0 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 text-amber-100 border border-amber-300/30 font-bold transition flex items-center justify-center cursor-pointer" aria-haspopup="dialog" aria-controls="modal-floor-monitor-manager">
-          <span aria-hidden="true" class="text-base leading-none">👁️</span>
-        </button>
-
         <button id="btn-print-menu" type="button" aria-haspopup="dialog" aria-controls="modal-print-center" class="exam-header-action bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold transition flex items-center justify-center gap-2 cursor-pointer">
           <span aria-hidden="true">🖨️</span><span>مركز الطباعة</span>
         </button>
@@ -1180,6 +1176,32 @@
           <button id="edm-close" type="button" aria-label="إغلاق إدارة التوزيع">إغلاق</button>
         </div>
       </header>
+      <section id="edm-landing" class="edm-landing" aria-label="خيارات توزيع المراقبة">
+        <div class="edm-landing-grid">
+          <button type="button" class="edm-landing-card" data-edm-open-view="edit">
+            <span class="edm-landing-icon">▦</span>
+            <strong>تعديل التوزيع المعتمد</strong>
+            <small>محرر التوزيع التفاعلي وكشف رصد ساعات المراقبة</small>
+            <span class="edm-landing-arrow">الدخول للتعديل ←</span>
+          </button>
+          <button type="button" class="edm-landing-card" data-edm-open-view="new">
+            <span class="edm-landing-icon">✦</span>
+            <strong>توزيع جديد</strong>
+            <small>توليد مقترح بالخوارزمية الحالية، ثم معاينته قبل الاعتماد</small>
+            <span class="edm-landing-arrow">إنشاء ومعاينة ←</span>
+          </button>
+          <button type="button" class="edm-landing-card" data-edm-open-view="settings">
+            <span class="edm-landing-icon">⚙</span>
+            <strong>إعدادات التوزيع</strong>
+            <small>المعلمون المشتركون، اللجنة الخاصة، ومراقبو الدور</small>
+            <span class="edm-landing-arrow">فتح الإعدادات ←</span>
+          </button>
+        </div>
+      </section>
+      <div id="edm-subview-topbar" class="edm-subview-topbar hidden">
+        <button type="button" data-edm-back-home>→ العودة إلى شاشة توزيع المراقبة الرئيسية</button>
+        <strong id="edm-subview-title">توزيع المراقبة</strong>
+      </div>
       <section id="edm-workspace-toolbar" class="edm-workspace-actions" aria-label="خيارات التشكيلة">
         <p id="exam-workspace-status" class="sr-only" role="status" aria-live="polite">التشكيلة الرسمية معروضة للقراءة والطباعة.</p>
         <span id="edm-workspace-version" class="sr-only">الطباعة تقرأ النسخة الرسمية فقط</span>
@@ -1191,7 +1213,12 @@
           <button id="exam-workspace-approve-edit" class="edm-workspace-action edm-action-approve hidden" type="button">حفظ واعتماد التعديلات الرسمية</button>
         </div>
       </section>
+      <nav id="edm-edit-tabs" class="edm-edit-tabs hidden" aria-label="أدوات تعديل التوزيع">
+        <button type="button" data-edm-edit-tab="editor">محرر التوزيع التفاعلي</button>
+        <button type="button" data-edm-edit-tab="hours" class="active">كشف رصد ساعات المراقبة التفاعلي</button>
+      </nav>
       <section id="edm-proposal-notice" class="edm-proposal-notice hidden" aria-live="polite"></section>
+      <section id="edm-hours-report-mount" class="hidden" aria-label="كشف رصد ساعات المراقبة التفاعلي"></section>
       <section id="edm-floor-monitor-orphans-global" class="edm-policy-box edm-floor-monitor-orphans hidden" aria-label="تكليفات مراقب الدور القديمة" aria-live="polite"></section>
 
       <section class="edm-policy-box" aria-label="إعدادات المراقبين قبل التوزيع">
@@ -1215,6 +1242,12 @@
 
       <section id="edm-special-committee-panel" class="edm-policy-box edm-special-committee" aria-label="إدارة اللجنة الخاصة" aria-live="polite"></section>
 
+      <section id="edm-settings-floor-monitor" class="edm-policy-box" aria-label="إدارة مراقبي الدور">
+        <div class="edm-shared-groups-heading">
+          <div><h3>مراقبو الدور</h3><p class="edm-policy-hint">إدارة مراقبي الدور حسب اليوم والفترة والمادة. تبقى سجلاتهم منفصلة عن تكليفات مراقبي اللجان.</p></div>
+          <button id="btn-floor-monitor-manager" type="button" class="edm-floor-monitor-entry" title="إدارة مراقبي الدور" aria-label="إدارة مراقبي الدور" aria-haspopup="dialog" aria-controls="modal-floor-monitor-manager">👁️ إدارة مراقبي الدور</button>
+        </div>
+      </section>
       <section class="edm-policy-box edm-grade12-policy" aria-label="المراقبة المشتركة لجميع صفوف المدرسة">
         <div><strong>دليل المراقبين الموحد — الصفوف 9–12</strong>
           <p id="edm-shared-roster-note">جميع المعلمين المسجلين في دليل المدرسة مؤهلون للمراقبة في جميع الصفوف. لا تُنشأ أسماء جديدة ولا تُعزل قائمة معلمي الصف الثاني عشر عن بقية المدرسة.</p>
@@ -1280,7 +1313,8 @@
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261218-permission-workspace-5"></script>
 <script src="./exam-command-distribution-manager.js?v=20261218-floor-save-4"></script>
-<script src="./exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1"></script>
+<script src="./exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-2"></script>
+<script src="./exam-command-hours-report.js?v=20261219-hours-report-1"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261218-external-floor-3"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
