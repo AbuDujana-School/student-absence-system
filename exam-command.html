@@ -3512,11 +3512,10 @@
         .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
       const assignedTeacherDays = new Set();
 
-      // Validate the independent duty ledger as well as committee seats. A floor
-      // monitor who later receives correction release, a subject conflict, or an
-      // active special-committee duty remains editable/removable in the draft,
-      // but the draft cannot be approved until the conflict is resolved. Individual
-      // no-committee exceptions intentionally still allow manager-selected floor duty.
+      // Validate the independent floor-duty ledger as well as committee seats.
+      // Correction-release dates and individual committee exceptions do not block
+      // this optional manual support duty. Real same-day committee, special-duty,
+      // repeated floor-duty and subject conflicts are still checked below.
       floorRows.forEach(item => {
         if (!item || item.manualOnly === true) return;
         const teacherId = String(item.teacherId || '');
