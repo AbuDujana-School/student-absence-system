@@ -657,7 +657,7 @@
         const correctionDrop=canMoveCorrection
           ?' data-editor-correction-drop="true" data-editor-target-date="'+esc(date)+
             '" data-editor-target-teacher="'+esc(teacherId)+'"':'';
-        const matrixDrop=which==='edit'
+        const matrixDrop=['edit','proposal'].includes(which)
           ?' data-editor-matrix-drop="true" data-editor-target-date="'+esc(date)+
             '" data-editor-target-teacher="'+esc(teacherId)+'"':'';
         return '<td class="matrix-cell"'+matrixDrop+correctionDrop+'>'+
@@ -1038,7 +1038,7 @@
     const before=makeSnapshot(rowsCache);
     row[parsed.slot]=clonePerson(teacher);
     markNationalityException(row);
-    setLock(row.uid,parsed.slot,teacher,'edit');
+    setLock(row.uid,parsed.slot,teacher,which);
     stagedSeatKeys.delete(seatKey(parsed.uid,parsed.slot));
     if(!refreshManualSameDayOverrides(rows)){
       stagedSeatKeys.add(seatKey(parsed.uid,parsed.slot));
@@ -1403,7 +1403,7 @@
       if(event.dataTransfer)event.dataTransfer.dropEffect='move';
       return;
     }
-    if(currentMode()==='edit'&&dragPayload?.kind==='staged-seat'&&matrixCell){
+    if(['edit','proposal'].includes(currentMode())&&dragPayload?.kind==='staged-seat'&&matrixCell){
       event.preventDefault();
       const source=rowsCache.find(row=>String(row.uid)===String(dragPayload.fromUid||''));
       const teacherId=String(matrixCell.dataset.editorTargetTeacher||'');
@@ -1501,7 +1501,7 @@
       stageCommitteeSeat(data);dragPayload=null;return;
     }
     const matrixCell=event.target.closest('[data-editor-matrix-drop="true"]');
-    if(data?.kind==='staged-seat'&&matrixCell&&currentMode()==='edit'){
+    if(data?.kind==='staged-seat'&&matrixCell&&['edit','proposal'].includes(currentMode())){
       event.preventDefault();
       matrixCell.classList.remove('matrix-drop-ready','matrix-drop-blocked');
       matrixCell.removeAttribute('title');
