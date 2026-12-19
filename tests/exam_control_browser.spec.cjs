@@ -4475,13 +4475,20 @@ test("preview load timeout closes the fixed preview overlay and restores print-c
   await page.locator("#btn-print-menu").click();
   await expect(page.locator("#modal-print-center")).toBeVisible();
 
-  // Simulate an embedded WebView that never reports iframe readiness.
+  // Simulate a broken embedded WebView that never commits the assigned
+  // srcdoc document and therefore remains on its initial empty about:blank page.
+  // Missing load events alone are covered by the polling-recovery regression above.
   await page.evaluate(() => {
-    const nativeAdd = HTMLIFrameElement.prototype.addEventListener;
-    HTMLIFrameElement.prototype.addEventListener = function (type, listener, options) {
-      if (type === "load" && this.title === "معاينة المستند الرسمي قبل الطباعة") return;
-      return nativeAdd.call(this, type, listener, options);
-    };
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "srcdoc");
+    Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", {
+      configurable: true,
+      enumerable: descriptor.enumerable,
+      get() { return descriptor.get.call(this); },
+      set(value) {
+        if (this.title === "معاينة المستند الرسمي قبل الطباعة") return;
+        descriptor.set.call(this, value);
+      }
+    });
   });
   await page.locator("[data-official-preview-kind=timetable]").click();
   await expect(page.locator("#official-print-preview-dialog")).toBeVisible();
