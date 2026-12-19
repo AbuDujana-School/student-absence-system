@@ -318,19 +318,38 @@ function validExamWorkspaceRecord(value: unknown): value is Record<string, unkno
     validWorkspaceEditorState(workspace.editorState);
 }
 
+function validExamRecoveryWorkspaceRecord(value: unknown): boolean {
+  if (!isPlainObject(value)) return false;
+  const recovery = value;
+  const allowedFields = new Set([
+    "archivedAt", "reason", "supersededByDistributionVersion", "workspace",
+  ]);
+  return !Object.keys(recovery).some(key => !allowedFields.has(key)) &&
+    typeof recovery.archivedAt === "string" && recovery.archivedAt.length <= 64 &&
+    Number.isFinite(Date.parse(recovery.archivedAt)) &&
+    typeof recovery.reason === "string" && recovery.reason.length > 0 && recovery.reason.length <= 120 &&
+    typeof recovery.supersededByDistributionVersion === "number" &&
+    Number.isSafeInteger(recovery.supersededByDistributionVersion) &&
+    recovery.supersededByDistributionVersion >= 0 &&
+    validExamWorkspaceRecord(recovery.workspace);
+}
+
 export function validExamPayload(value: unknown): value is Record<string, unknown> {
   if (!isPlainObject(value)) return false;
   if (value.schemaVersion === 7) return validExamCorePayload(value);
   if (value.schemaVersion !== 8) return false;
 
   const envelopeFields = new Set([
-    "schemaVersion", "officialSnapshot", "workspace", "officialEditWorkspace",
+    "schemaVersion", "officialSnapshot", "workspace", "officialEditWorkspace", "recoveryWorkspaces",
   ]);
   if (Object.keys(value).some(key => !envelopeFields.has(key)) ||
       !validExamCorePayload(value.officialSnapshot)) return false;
 
   const workspace = value.workspace ?? null;
   const officialEditWorkspace = value.officialEditWorkspace ?? null;
+  const recoveryWorkspaces = value.recoveryWorkspaces ?? [];
+  if (!Array.isArray(recoveryWorkspaces) || recoveryWorkspaces.length > 10 ||
+      !recoveryWorkspaces.every(validExamRecoveryWorkspaceRecord)) return false;
   if (workspace !== null && !validExamWorkspaceRecord(workspace)) return false;
   if (officialEditWorkspace !== null &&
       (!validExamWorkspaceRecord(officialEditWorkspace) ||
@@ -516,6 +535,7 @@ export function isDelegatedExamWorkspaceSaveAllowed(
   expectedRevision: unknown,
   currentRevision: number,
   currentOfficialEditWorkspace: unknown = null,
+  currentRecoveryWorkspaces: unknown = [],
 ): boolean {
   if (!validExamCorePayload(currentOfficial) || !isPlainObject(requestedEnvelope) ||
       requestedEnvelope.schemaVersion !== 8 ||
@@ -531,6 +551,10 @@ export function isDelegatedExamWorkspaceSaveAllowed(
   const requestedOfficialEditWorkspace = requestedEnvelope.officialEditWorkspace ?? null;
   const currentOfficialEdit = currentOfficialEditWorkspace ?? null;
   if (stableJson(requestedOfficialEditWorkspace) !== stableJson(currentOfficialEdit)) return false;
+  // Delegated managers may update the active committee workspace only; archived
+  // general-administrator recovery drafts remain immutable and cannot be removed.
+  if (stableJson(requestedEnvelope.recoveryWorkspaces ?? []) !==
+      stableJson(currentRecoveryWorkspaces ?? [])) return false;
 
   const savedWorkspace = isPlainObject(currentWorkspace) ? currentWorkspace : null;
   const requestedWorkspace = requestedEnvelope.workspace ?? null;
