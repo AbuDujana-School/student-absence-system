@@ -2100,6 +2100,13 @@
     }
     const proposal = activeProposal();
     if (!proposal) return;
+    if (window.ExamInteractiveAssignmentEditor?.hasStagedSeats?.() === true) {
+      const count = window.ExamInteractiveAssignmentEditor?.getStagedSeatCount?.() || 0;
+      const reason = 'لا يمكن اعتماد المقترح وفي صندوق تخزين بطاقات اللجان '+count+' مقعداً غير مسند. أعد كل بطاقة إلى مقعدها وأسند لها مراقباً أولاً.';
+      setStatus(reason, 'bad');
+      showToast(reason, 'error');
+      return;
+    }
     openConfirmModal(
       'اعتماد توزيع الاختبارات وحفظه',
       'سيتم حفظ ' + proposal.committees.length +
@@ -2140,6 +2147,7 @@
   function discardProposal() {
     if (saving) return;
     state.pendingDistributionProposal = null;
+    window.ExamInteractiveAssignmentEditor?.resetState?.();
     renderManager();
     if (typeof renderTeachers === 'function') renderTeachers();
     setStatus('تم إلغاء المعاينة دون تغيير التوزيع المحفوظ.', 'neutral');
