@@ -10998,7 +10998,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v178'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v179'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -16671,5 +16671,81 @@ test("grading release cohorts include linked science and social subjects without
   expect(result.socialTeacherCount).toBe(4);
   expect(result.scienceTeacherCanSuperviseHistory).toBe(true);
   expect(result.scienceReleaseDateIsValid).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+
+test("critical-day release analysis suggests a valid covered date without persisting any decision", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  const teachers = [
+    { id: "critical-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
+    { id: "critical-chemistry", name: "معلم الكيمياء", nat: "وافد", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
+    { id: "critical-biology", name: "معلم الأحياء", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"], excludedDates: [] },
+    { id: "critical-environment", name: "معلم العلوم البيئية", nat: "وافد", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade9"], excludedDates: [] },
+    { id: "critical-history", name: "معلم التاريخ", nat: "عماني", subject: "التاريخ", directoryGroup: "social", stageIds: ["grade9"], excludedDates: [] },
+    { id: "critical-geo", name: "معلم الجغرافيا الاقتصادية", nat: "وافد", subject: "الجغرافيا الاقتصادية", directoryGroup: "social", stageIds: ["grade9"], excludedDates: [] },
+    { id: "critical-arabic", name: "معلم اللغة العربية", nat: "عماني", subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: [] }
+  ];
+  payload.teachers = {
+    omani: teachers.filter(teacher => teacher.nat === "عماني"),
+    expat: teachers.filter(teacher => teacher.nat === "وافد")
+  };
+  const calls = await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const analysis = await page.evaluate(() => {
+    state.monitorCountByStageDate = { "grade9|2026/12/24": 2 };
+    state.lockedCommittees = {};
+    state.floorMonitorAssignments = [];
+    state.assignments = [{
+      uid: "critical-day-math-committee",
+      stageId: "grade9",
+      grade: "تاسع",
+      committeeNum: 1,
+      date: "2026/12/24",
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"],
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      inv1: null,
+      inv2: null
+    }];
+    const allTeachers = [...state.teachers.omani, ...state.teachers.expat];
+    const exam = {
+      id: "critical-physics-exam",
+      stageId: "grade9",
+      grade: "تاسع",
+      date: "2026/12/20",
+      subject: "الفيزياء",
+      subjKeys: ["الفيزياء"]
+    };
+    const plan = ConstraintValidator.buildReleaseMap([exam], allTeachers);
+    const beforeDecisions = JSON.stringify(state.gradingReleaseDecisions || {});
+    const beforeAssignments = JSON.stringify(state.assignments);
+    const result = ConstraintValidator.analyzeGradingReleaseDates(
+      state.assignments,
+      allTeachers,
+      plan.scheduleRows,
+      plan.releaseMap
+    );
+    return {
+      recommendation: result.recommendations[0],
+      analyzedDays: result.analyzedDays,
+      decisionsUnchanged: beforeDecisions === JSON.stringify(state.gradingReleaseDecisions || {}),
+      assignmentsUnchanged: beforeAssignments === JSON.stringify(state.assignments),
+      recommendedIsAfterThreeWorkingDays:
+        result.recommendations[0]?.recommendedReleaseDate === "2026/12/24"
+    };
+  });
+  expect(analysis.analyzedDays).toBe(1);
+  expect(analysis.recommendation.recommendedReleaseDate).toBe("2026/12/24");
+  expect(analysis.recommendation.shortage).toBe(0);
+  expect(analysis.recommendedIsAfterThreeWorkingDays).toBe(true);
+  expect(analysis.decisionsUnchanged).toBe(true);
+  expect(analysis.assignmentsUnchanged).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
