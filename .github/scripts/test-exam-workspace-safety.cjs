@@ -8,6 +8,7 @@ const vm = require('node:vm');
 const html = fs.readFileSync('exam-command.html', 'utf8');
 const editor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
 const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
+const manager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 
 // The editor's live mutations may only reach durable storage through explicit Save Draft.
 assert.match(html, /examInteractiveDraftSaveAuthorized/,
@@ -109,6 +110,18 @@ assert.match(editor, /matrix-drop-blocked/,
   'Unavailable targets must be shown in red during drag.');
 assert.match(editor, /matrix-drop-ready/,
   'Available targets must have visible valid-drop feedback.');
+assert.match(editor, /function correctionMoveIssue\([\s\S]*?floorDuty\(teacher,\{date\}\)[\s\S]*?specialDuty\(teacher,\{date\}\)/,
+  'Correction-day moves must turn red and be blocked when a teacher has committee/floor/special duty conflicts.');
+assert.match(editor, /correction-drop-blocked/,
+  'Unavailable correction destinations must be highlighted red.');
+assert.match(editor, /dragValidationCache/,
+  'Drag eligibility must be cached during pointer movement to avoid repeated full checks.');
+assert.match(manager, /preserveEditWorkspace[\s\S]*?StorageManager\.save\(\)/,
+  'A correction move in edit mode must persist inside the edit workspace without invalidating the allocation.');
+assert.match(manager, /const affected=roster\.filter\([\s\S]*?isGradingReleaseDay[\s\S]*?floorChecker\(teacher,\{date\}\)/,
+  'A moved correction day must validate every linked teacher against committees, special duties and active floor-monitor duties.');
+assert.match(manager, /saveGradingReleaseDecision\(row\.key,'release',date,\{preserveEditWorkspace:true\}\)/,
+  'Correction moves must use the safe edit-workspace save path.');
 assert.doesNotMatch(editor, /sameDayRows\.length>=2|group\.rows\.length>2/,
   'Approved editing must allow any number of non-overlapping committees in one day.');
 assert.match(editor, /currentMode\(\)!=='edit'\)return 'التوزيع الجديد لا يسمح بأكثر من لجنة للمعلم في اليوم نفسه\.'/,
