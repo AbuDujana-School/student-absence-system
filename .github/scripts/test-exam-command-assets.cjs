@@ -1069,9 +1069,11 @@ assert.ok(managementView.includes('scheduleWorkspaceEditable') &&
   managementView.includes('button:not([data-schedule-stage])') &&
   managementView.includes('control.disabled = true'),
   'Dynamically rendered schedule controls are disabled until a draft workspace is active');
-assert.ok(floorMonitorManager.includes('ابدأ «تعديل التوزيع المعتمد»') &&
-  floorMonitorManager.includes('window.ExamDistributionWorkspace?.activeMode'),
-  'Floor-monitor management explains the workspace requirement instead of misreporting missing administrator access');
+assert.ok(floorMonitorManager.includes('hasOfficialEditDraft') &&
+  floorMonitorManager.includes('استئناف مسودة التعديل المحفوظة') &&
+  floorMonitorManager.includes('data-fm-resume-draft') &&
+  floorMonitorManager.includes('اعتماد التعديلات'),
+  'Floor-monitor management distinguishes an unapproved saved draft from the official roster and offers to resume it');
 assert.ok(floorMonitorManager.includes('getContext') &&
   floorMonitorManager.includes('resolveLegacySelection') &&
   floorMonitorManager.includes('سجلات مراقبي الدور القديمة'),
