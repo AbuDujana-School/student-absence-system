@@ -103,6 +103,12 @@ assert.match(rules, /'الدراسات الاجتماعية \(يشمل التا�
   'Teachers recorded under linked social subject names must resolve to the common Social cohort.');
 assert.match(rules, /workingDayOffset !== null && workingDayOffset >= 3/,
   'A correction release must follow three complete working days and use a school working day.');
+assert.match(rules, /minimumReleaseDate,\s*releaseDate: status === 'released'/,
+  'Every release row, including a pending one, must expose its earliest eligible date.');
+assert.match(manager, /const minimumReleaseDate = !policyLocked && row\.minimumReleaseDate/,
+  'The correction date picker must enforce the earliest eligible date before any save attempt.');
+assert.match(manager, /أقرب تاريخ مسموح: '\+ minimumReleaseDate/,
+  'The pending release row must tell the administrator the earliest eligible date without saving it.');
 assert.match(manager, /releaseOffset === null \|\| releaseOffset < 3/,
   'Individual correction decisions must reject dates before three complete working days.');
 assert.match(manager, /releaseOffset === null \|\| releaseOffset < 3/,
@@ -418,5 +424,3 @@ function pauseContext({ unsaved = false, saveOk = true, cloudOk = true } = {}) {
     assert.equal(context.lastDurableExamSnapshot.marker,'saved-envelope');
     assert.ok(calls.toast.some(item => item.tone === 'success'));
   }
-
-  console.log('Exam workspace explicit-save, safe pause, floor-duty protection and no-discard tests passed.');
