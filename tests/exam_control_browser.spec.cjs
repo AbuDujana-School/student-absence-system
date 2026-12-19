@@ -865,7 +865,10 @@ function buildCorrectionReleaseFixture(includeFloorConflict = false) {
   const monitorTwo = {
     id: "correction-release-monitor-2",
     name: "مراقب اللجنة الثاني",
-    nat: "وافد",
+    // Grade 9's configured single-seat rule requires an Omani monitor.
+    // Keep this fixture valid so the approval regression reaches the intended
+    // correction-release versus floor-monitor conflict.
+    nat: "عماني",
     subject: "أخصائي",
     directoryGroup: "specialists",
     stageIds: ["grade9"],
@@ -940,7 +943,7 @@ function buildCorrectionReleaseFixture(includeFloorConflict = false) {
     g11Selection: {},
     g11CommitteeSubjects: {},
     g11ClassSettings: {},
-    teachers: { omani: [mathTeacher, monitorOne], expat: [monitorTwo] },
+    teachers: { omani: [mathTeacher, monitorOne, monitorTwo], expat: [] },
     monitorCountByStageDate: {
       "grade9|2026/12/20": 1,
       ...(includeFloorConflict ? { "grade9|2026/12/24": 2 } : {})
