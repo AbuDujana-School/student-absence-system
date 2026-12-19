@@ -45,10 +45,10 @@ inlineExamScripts.forEach((match, index) => {
 assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
   'Exam Control must define the Grade 12 print route only once');
 
-const stylesheetHref = './exam-command.css?v=20261219-standby-plan-1';
+const stylesheetHref = './exam-command.css?v=20261219-release-advisory-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261219-linked-correction-cohorts-2';
+const rulesScriptHref = './exam-command-rules.js?v=20261219-linked-correction-cohorts-3';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261218-sohar-diagnostics-2';
@@ -60,7 +60,7 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261218-w
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-correction-standby-integration-2';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-correction-critical-day-analysis-3';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-reserve-matrix-fast-5';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-hours-report-kpi-afterprint-2';
@@ -441,6 +441,13 @@ assert.ok(distributionManager.includes('StorageManager.save()') &&
   distributionManager.includes('flushExamCloudSave()') &&
   distributionManager.includes('runDistribution(true)'),
   'Manual and automatic allocation changes must use the existing cloud-save and authorized distribution paths');
+assert.match(rules, /analyzeGradingReleaseDates\\(committees, teacherRoster, scheduleRows, baseReleaseMap/);
+assert.match(distributionManager, /async function analyzeGradingReleaseDates\\(\\)[\\s\\S]*?ConstraintValidator\\.analyzeGradingReleaseDates/);
+assert.match(distributionManager, /recommendationAnalyzed\\?row\\.recommendedReleaseDate/);
+assert.ok(html.includes('id="edm-release-analyze"') && html.includes('id="edm-release-analysis-status"'),
+  'The correction-release panel must expose an explicit admin analysis action and status.');
+assert.match(distributionManager, /لم يتغير أي تاريخ أو توزيع محفوظ/);
+
 assert.ok(/ConstraintValidator\.validateSchedule\(\s*list/.test(distributionManager) &&
   distributionManager.includes('violations.length === 0'),
   'A day must not show complete when its assignments contain same-day or eligibility violations');
@@ -969,9 +976,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v310['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v311['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v178['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v179['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
