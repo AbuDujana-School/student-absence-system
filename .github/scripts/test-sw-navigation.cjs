@@ -103,10 +103,10 @@ async function navigate(path) {
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
 
-  const cssUrl = scope + 'exam-command.css?v=20261218-distribution-actions-2';
+  const cssUrl = scope + 'exam-command.css?v=20261219-standby-plan-1';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + './exam-command-rules.js?v=20261219-manual-overlap-1';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261219-linked-correction-cohorts-2';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261218-grade12-paid-print-1';
   const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261219-hours-correction-colors-1';
@@ -121,8 +121,8 @@ async function navigate(path) {
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261218-permission-workspace-5';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261219-correction-release-drag-1';
-  const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261219-teacher-day-matrix-manual-overlap-2';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261219-correction-standby-integration-2';
+  const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261219-reserve-matrix-fast-3';
   const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
