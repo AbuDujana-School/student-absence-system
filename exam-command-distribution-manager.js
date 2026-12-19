@@ -736,6 +736,55 @@
       if (activeDate) renderDetails(activeDate);
     }
   }
+  function getCurrentStandbyPlan() {
+    const proposal = activeProposal();
+    if (proposal?.standbyPlan) return proposal.standbyPlan;
+    const planner = window.ExamDistributionEngine?.StandbyAllocator;
+    if (typeof planner?.plan !== 'function') return { periods:[], shortages:[] };
+    const current = records();
+    const rosterRows = getCoreDistributionTeacherRoster([
+      ...(state.teachers?.omani || []), ...(state.teachers?.expat || [])
+    ]);
+    return planner.plan(
+      current, rosterRows, state.coreReleaseMap || state.releaseMap || {},
+      state.coreTeacherStats || [], state.standbyRequiredPerPeriod ?? 1
+    );
+  }
+  function renderStandbyAssignments(date) {
+    const target = byId('edm-standby-list');
+    if (!target) return;
+    const plan = getCurrentStandbyPlan();
+    const periods = (plan.periods || []).filter(item => dayKey(item.date) === dayKey(date));
+    if (!periods.length) {
+      target.innerHTML = '<p class="edm-policy-hint">لا توجد فترات اختبار نشطة أو لم تتوفر خطة احتياط لهذا اليوم.</p>';
+      return;
+    }
+    target.innerHTML = periods.map(period => {
+      const people = items => (items || []).map(item =>
+        '<li><strong>' + esc(item.name || item.id) + '</strong>' +
+        (item.subject ? '<small>' + esc(item.subject) + '</small>' : '') +
+        '<small>' + Number(item.hours || 0).toFixed(1) + ' ساعة مراقبة فعلية · ' +
+        Number(item.days || 0) + ' أيام · متوافق مع ' +
+        (item.eligibleCommitteeLabels || []).map(esc).join('، ') + '</small></li>'
+      ).join('');
+      const basicHtml = people(period.basic);
+      const additionalHtml = people(period.additional);
+      return '<article class="edm-standby-period">' +
+        '<header><strong>' + esc(period.label || 'الفترة ' + period.periodId) + '</strong>' +
+        '<span>' + Number(period.committeeCount || 0) + ' لجنة</span></header>' +
+        '<div class="edm-standby-columns">' +
+        '<section><h4>الاحتياط الأساسي (' + period.basic.length + '/' + period.required + ')</h4>' +
+        (basicHtml ? '<ol>' + basicHtml + '</ol>' : '<p>لا يوجد معلم مؤهل للاحتياط الأساسي.</p>') +
+        '</section><section><h4>الاحتياط الإضافي (' + period.additional.length + ')</h4>' +
+        (additionalHtml ? '<ul>' + additionalHtml + '</ul>' : '<p>لا يوجد احتياط إضافي متاح.</p>') +
+        '</section></div>' +
+        (period.shortage ? '<p class="edm-standby-shortage">عجز الاحتياط الأساسي: ' + period.shortage +
+          ' — المتاحون المؤهلون: ' + period.availableCount + '</p>' : '') +
+        '</article>';
+    }).join('') +
+    (plan.shortages?.some(item => dayKey(item.date) === dayKey(date))
+      ? '<p class="edm-policy-hint">العجز ظاهر في الخطة ولا يُعالج بإسناد معلم غير مؤهل أو معلم عليه تكليف في اليوم نفسه.</p>' : '');
+  }
   function renderDetails(date) {
     const list = orderedRecords(date);
     const summary = daySummary(date, records());
@@ -749,6 +798,7 @@
       summary.assignedSeats + '/' + summary.requiredSeats + ' مقعد مراقبة معبأ • ' + summary.missingSeats + ' مقعد شاغر';
     renderSeatPolicies(date, list);
     renderFloorMonitorAssignments(date, list);
+    renderStandbyAssignments(date);
     if (!body) return;
     body.innerHTML = list.map(item => {
       const locked = !!state.lockedCommittees?.[item.uid];
@@ -1609,6 +1659,12 @@
     panel.classList.remove('hidden');
     const metrics = proposal.metrics || {};
     const releaseRows = proposal.releasePlan?.scheduleRows || [];
+    const standbyPlan = proposal.standbyPlan || { periods:[], shortages:[] };
+    const standbyHtml = (standbyPlan.periods || []).map(period =>
+      '<li><strong>' + esc(period.date) + ' — ' + esc(period.label) + '</strong>: الأساسي ' +
+      period.basic.length + '/' + period.required + '، الإضافي ' + period.additional.length +
+      (period.shortage ? '، عجز ' + period.shortage : '') + '</li>'
+    ).join('');
     const invalidatedPins = proposal.optimizationDiagnostics?.invalidatedManualPins || [];
     const grade12Diagnostics = proposal.grade12Diagnostics || {};
     const grade12Recipients = grade12Diagnostics.recipients || [];
@@ -1680,6 +1736,9 @@
       '<details><summary>عرض خطة التفريغ المحسوبة من الجدول الحالي</summary><ul>' +
       (releaseHtml || '<li>لا توجد استحقاقات تفريغ حسب مواد الجدول الحالي.</li>') +
       '</ul></details>' +
+      '<details><summary>الاحتياط الأساسي والإضافي حسب الفترات</summary><ul>' +
+      (standbyHtml || '<li>لا توجد فترات احتياط في جدول الاختبارات الحالي.</li>') +
+      '</ul><p>اختير الاحتياط الأساسي من المؤهلين الأعلى في ساعات المراقبة الفعلية. لا يُحتسب له نصاب لجنة ما لم يُكلّف فعلياً.</p></details>' +
       '<p class="edm-proposal-note">المعاينة لم تغيّر الجدول الرسمي أو التكليفات المحفوظة. الاعتماد والحفظ يتطلبان حساب مدير النظام العام.</p>' +
       '<div class="edm-proposal-actions"><button id="edm-proposal-approve" type="button">اعتماد المقترح وحفظه</button>' +
       '<button id="edm-proposal-discard" type="button">إلغاء المعاينة</button></div>';
@@ -1705,9 +1764,59 @@
       ' • السلامة: '+Number(metrics.safetyPct||0)+'%';
   }
 
+  function renderStandbyPolicyControl() {
+    const input = byId('edm-standby-required');
+    if (!input) return;
+    const value = Number.isSafeInteger(Number(state.standbyRequiredPerPeriod))
+      ? Math.max(0, Math.min(5, Number(state.standbyRequiredPerPeriod))) : 1;
+    input.value = String(value);
+    const editable = freshDistributionWorkspaceActive() &&
+      canManage() && examCloudAccess?.isGeneralAdmin === true &&
+      !saving && !activeProposal();
+    input.disabled = !editable;
+    input.title = editable
+      ? 'يُطبق العدد على كل فترة اختبار نشطة في التوزيع الجديد.'
+      : 'يُحدد عدد الاحتياط قبل احتساب مقترح التوزيع الجديد.';
+  }
+  function saveStandbyRequiredPerPeriod(rawValue) {
+    if (!freshDistributionWorkspaceActive() || !canManage() ||
+        examCloudAccess?.isGeneralAdmin !== true || saving || activeProposal()) {
+      renderStandbyPolicyControl();
+      showToast('يمكن تغيير عدد الاحتياط داخل مساحة توزيع جديدة قبل احتساب المقترح فقط.', 'warning');
+      return false;
+    }
+    const next = Number(rawValue);
+    if (!Number.isSafeInteger(next) || next < 0 || next > 5) {
+      renderStandbyPolicyControl();
+      showToast('عدد الاحتياط الأساسي يجب أن يكون عدداً صحيحاً من صفر إلى خمسة لكل فترة.', 'warning');
+      return false;
+    }
+    const previous = Number(state.standbyRequiredPerPeriod ?? 1);
+    if (next === previous) return true;
+    const previousDirty = state.distributionDirty;
+    const previousProposal = state.pendingDistributionProposal;
+    const previousDiagnostics = state.lastOptimizationDiagnostics;
+    const previousAudit = Array.isArray(state.auditLog) ? state.auditLog.slice() : state.auditLog;
+    state.standbyRequiredPerPeriod = next;
+    const saved = markDistributionDirty('تغيير عدد الاحتياط الأساسي لكل فترة إلى ' + next);
+    if (saved !== true) {
+      state.standbyRequiredPerPeriod = previous;
+      state.distributionDirty = previousDirty;
+      state.pendingDistributionProposal = previousProposal;
+      state.lastOptimizationDiagnostics = previousDiagnostics;
+      state.auditLog = previousAudit;
+      renderStandbyPolicyControl();
+      showToast('تعذر حفظ عدد الاحتياط؛ أُعيدت القيمة السابقة.', 'error');
+      return false;
+    }
+    renderManager();
+    showToast('تم حفظ إعداد الاحتياط الأساسي. أعد احتساب المقترح لتحديث الاحتياط لكل فترة.', 'success');
+    return true;
+  }
   function renderManager() {
     if (!root()) return;
     renderProposalNotice();
+    renderStandbyPolicyControl();
     renderSharedMonitoringGroups();
     renderPolicySettings();
     renderPreDistributionSettings();
@@ -2063,6 +2172,8 @@
     byId('edm-close')?.addEventListener('click', closeManager);
     byId('edm-back-dates')?.addEventListener('click', showDates);
     byId('edm-auto-run')?.addEventListener('click', runAutoAllocation);
+    byId('edm-standby-required')?.addEventListener('change', event =>
+      saveStandbyRequiredPerPeriod(event.target.value));
     root()?.addEventListener('change', event => {
       const card = event.target.closest('[data-pre-stage]');
       if (!card) return;
