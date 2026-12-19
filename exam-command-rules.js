@@ -1647,14 +1647,31 @@ const ConstraintValidator = {
             [committee?.inv1?.id||committee?.inv1Id,committee?.inv2?.id||committee?.inv2Id]
               .filter(Boolean).forEach(id=>addScenarioDuty(id,committee));
           });
-          (Array.isArray(state.assignments)?state.assignments:[])
-            .filter(item=>typeof isGrade12CommitteeRecord==='function'
-              ? isGrade12CommitteeRecord(item)
-              : String(item?.stageId||'')==='grade12')
-            .forEach(committee=>{
-              [committee?.inv1?.id||committee?.inv1Id,committee?.inv2?.id||committee?.inv2Id]
-                .filter(Boolean).forEach(id=>addScenarioDuty(id,committee,false));
+          const isPaidCommittee=item=>typeof isGrade12CommitteeRecord==='function'
+            ? isGrade12CommitteeRecord(item)
+            : (String(item?.stageId||'')==='grade12'||/ثاني عشر/.test(String(item?.grade||'')));
+          const paidScenarioByUid=new Map();
+          const addPaidScenarioRecords=records=>(Array.isArray(records)?records:[])
+            .filter(isPaidCommittee).forEach(item=>{
+              const key=String(item?.uid||[
+                normalizeDate(item?.date),
+                String(item?.periodId||item?.periodNumber||item?.period||''),
+                String(item?.inv1?.id||item?.inv1Id||''),
+                String(item?.inv2?.id||item?.inv2Id||'')
+              ].join('|'));
+              paidScenarioByUid.set(key,item);
             });
+          addPaidScenarioRecords(state.assignments);
+          const proposedGrade12=Array.isArray(state.pendingDistributionProposal?.grade12Committees)
+            ?state.pendingDistributionProposal.grade12Committees.filter(isPaidCommittee):[];
+          // Proposed Grade 12 assignments replace their official same-UID
+          // counterparts for scenario scoring; they are not written to state.
+          addPaidScenarioRecords(proposedGrade12);
+          const paidScenarioRows=[...paidScenarioByUid.values()];
+          paidScenarioRows.forEach(committee=>{
+            [committee?.inv1?.id||committee?.inv1Id,committee?.inv2?.id||committee?.inv2Id]
+              .filter(Boolean).forEach(id=>addScenarioDuty(id,committee));
+          });
           (window.ExamSpecialCommittee?.getPrintRecords?.()||[]).forEach(record=>{
             [record?.inv1?.id||record?.inv1Id,record?.inv2?.id||record?.inv2Id]
               .filter(Boolean).forEach(id=>addScenarioDuty(id,record));
@@ -1687,7 +1704,8 @@ const ConstraintValidator = {
             roster,
             map,
             scenarioTeacherStats,
-            state.standbyRequiredPerPeriod ?? 1
+            state.standbyRequiredPerPeriod ?? 1,
+            proposedGrade12
           );
           const dayPeriods=(reservePlan?.periods||[]).filter(period=>normalizeDate(period.date)===date);
           reserveRequired=dayPeriods.reduce((sum,period)=>sum+Number(period.required||0),0);
