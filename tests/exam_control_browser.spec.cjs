@@ -13331,58 +13331,82 @@ test("Pass 5 2-Opt never worsens the unique monitoring-day spread", async () => 
 });
 
 
-test("correction-release decisions remain independent by subject and stage with no automatic legacy date rules", async ({ page }) => {
+test("Science trigger subjects retain independent decisions while Biology remains a beneficiary-only subject", async ({ page }) => {
   await openExam(page, { role: "admin" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
     state.examStages = [{ id: "grade9", label: "تاسع", sortOrder: 9 }];
     state.gradingReleaseDecisions = {};
-    const subjects = ["الفيزياء", "الكيمياء", "الأحياء", "العلوم البيئية"];
-    const dates = ["2033/06/07", "2033/06/08", "2033/06/09", "2033/06/12"];
-    const records = subjects.map((subject, index) => ({
-      uid: "science-release-" + index,
-      examId: "science-release-" + index,
+    const triggerSubjects = ["الفيزياء", "الكيمياء", "العلوم البيئية"];
+    const examDates = ["2033/06/01", "2033/06/02", "2033/06/04"];
+    const releaseDates = ["2033/06/07", "2033/06/08", "2033/06/12"];
+    const records = triggerSubjects.map((subject, index) => ({
+      uid: "science-trigger-" + index,
+      examId: "science-trigger-" + index,
       stageId: "grade9",
       grade: "تاسع",
-      date: ["2033/06/01", "2033/06/02", "2033/06/03", "2033/06/04"][index],
-      day: ["الأربعاء", "الخميس", "الجمعة", "السبت"][index],
+      date: examDates[index],
+      day: ["الأربعاء", "الخميس", "السبت"][index],
       startMin: 480,
       endMin: 600,
       hours: 2,
       subject,
       subjKeys: [subject]
     }));
+    const biologyRecord = {
+      uid: "biology-beneficiary-only",
+      examId: "biology-beneficiary-only",
+      stageId: "grade9",
+      grade: "تاسع",
+      date: "2033/06/03",
+      day: "الجمعة",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "الأحياء",
+      subjKeys: ["الأحياء"]
+    };
     const teachers = [
       { id: "physics-teacher", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"] },
       { id: "chemistry-teacher", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"] },
       { id: "biology-teacher", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] },
-      { id: "environment-teacher", subject: "العلوم البيئية", directoryGroup: "science-biology", stageIds: ["grade9"] }
+      { id: "environment-teacher", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade9"] }
     ];
-    const initial = ConstraintValidator.buildReleaseMap(records, teachers);
-    const initialRows = subjects.map(subject =>
-      initial.scheduleRows.find(item => item.subjectLabel === subject)
+    const initial = ConstraintValidator.buildReleaseMap(
+      [...records, biologyRecord],
+      teachers
     );
-    if (initialRows.some(row => !row)) return { allRowsFound: false };
-    state.gradingReleaseDecisions = Object.fromEntries(initialRows.map((row, index) =>
-      [row.key, { status: "release", date: dates[index] }]
+    const triggerRows = triggerSubjects.map(subject =>
+      initial.scheduleRows.find(item => item.examId === records[triggerSubjects.indexOf(subject)].examId &&
+        item.subjectLabel === subject)
+    );
+    const biologyRows = initial.scheduleRows.filter(item =>
+      item.examId === biologyRecord.examId && item.subjectLabel === "الأحياء"
+    );
+    if (triggerRows.some(row => !row)) return { allTriggerRowsFound: false };
+
+    state.gradingReleaseDecisions = Object.fromEntries(triggerRows.map((row, index) =>
+      [row.key, { status: "release", date: releaseDates[index] }]
     ));
-    const plan = ConstraintValidator.buildReleaseMap(records, teachers);
-    const rows = subjects.map(subject =>
+    const plan = ConstraintValidator.buildReleaseMap([...records, biologyRecord], teachers);
+    const rows = triggerSubjects.map(subject =>
       plan.scheduleRows.find(item => item.subjectLabel === subject)
     );
-    const eachDecisionIsIndependent = rows.every((row, index) =>
+    const independentDecisions = rows.every((row, index) =>
       row && row.policyLocked === false && row.status === "released" &&
-      row.releaseDate === dates[index]
+      row.releaseDate === releaseDates[index]
     );
-    const eachTeacherBlockedOnlyOnTheirApprovedDate = teachers.every((teacher, index) =>
-      ConstraintValidator.isGradingReleaseDay(teacher, dates[index], plan.releaseMap) &&
-      dates.every((date, otherIndex) => otherIndex === index ||
-        !ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap))
+    const everyScienceTeacherBenefitsFromEveryTriggerDate = teachers.every(teacher =>
+      releaseDates.every(date => ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap))
     );
-    const teacherCountsAreSubjectSpecific = rows.every(row => row.teacherCount === 1);
+    const noScienceReleaseLeakToUnselectedDates = teachers.every(teacher =>
+      !ConstraintValidator.isGradingReleaseDay(teacher, "2033/06/05", plan.releaseMap)
+    );
+    const allTriggerRowsUseTheCompleteCohort = rows.every(row => row.teacherCount === teachers.length);
 
-    // A combined science paper keeps the shared science release key so each
-    // named science group remains represented and blocked on its approved day.
+    // A combined science paper is one actual trigger and therefore one
+    // administrator decision for the shared Science cohort, not three
+    // separate department entries or an independently triggered Biology row.
     const combinedSubject = "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)";
     const combinedRecord = {
       uid: "combined-science-release",
@@ -13398,43 +13422,41 @@ test("correction-release decisions remain independent by subject and stage with 
       subjKeys: [combinedSubject]
     };
     const combinedInitial = ConstraintValidator.buildReleaseMap([combinedRecord], teachers);
-    const combinedRows = combinedInitial.scheduleRows;
-    const combinedTeacherCounts = {
-      physics: combinedRows.find(row => row.groupId === "science-physics")?.teacherCount,
-      chemistry: combinedRows.find(row => row.groupId === "science-chemistry")?.teacherCount,
-      biology: combinedRows.find(row => row.groupId === "science-biology")?.teacherCount
+    const combinedRow = combinedInitial.scheduleRows[0];
+    state.gradingReleaseDecisions = {
+      [combinedRow.key]: { status: "release", date: "2033/06/13" }
     };
-    const combinedDate = "2033/06/13";
-    state.gradingReleaseDecisions = Object.fromEntries(combinedRows.map(row =>
-      [row.key, { status: "release", date: combinedDate }]
-    ));
     const combinedPlan = ConstraintValidator.buildReleaseMap([combinedRecord], teachers);
-    const combinedTeachersShareApprovedDate = teachers.every(teacher =>
-      ConstraintValidator.isGradingReleaseDay(teacher, combinedDate, combinedPlan.releaseMap)
-    );
-    const combinedPaperKeepsAllScienceGroups =
-      combinedTeacherCounts.physics === 1 &&
-      combinedTeacherCounts.chemistry === 1 &&
-      combinedTeacherCounts.biology === 2;
+    const combinedDecisionIsSingleAndComplete =
+      combinedPlan.scheduleRows.length === 1 &&
+      combinedPlan.scheduleRows[0].groupId === "science" &&
+      combinedPlan.scheduleRows[0].teacherCount === teachers.length &&
+      teachers.every(teacher =>
+        ConstraintValidator.isGradingReleaseDay(teacher, "2033/06/13", combinedPlan.releaseMap)
+      );
 
     return {
-      allRowsFound: rows.every(Boolean),
-      eachDecisionIsIndependent,
-      eachTeacherBlockedOnlyOnTheirApprovedDate,
-      teacherCountsAreSubjectSpecific,
-      combinedPaperKeepsAllScienceGroups,
-      combinedTeachersShareApprovedDate
+      allTriggerRowsFound: rows.every(Boolean),
+      biologyHasNoIndependentTriggerRow: biologyRows.length === 0 &&
+        !ConstraintValidator.getGradingGroupsForExam({
+          subject: "الأحياء", subjKeys: ["الأحياء", "العلوم"]
+        }).length,
+      independentDecisions,
+      everyScienceTeacherBenefitsFromEveryTriggerDate,
+      noScienceReleaseLeakToUnselectedDates,
+      allTriggerRowsUseTheCompleteCohort,
+      combinedDecisionIsSingleAndComplete
     };
   });
-  expect(result.allRowsFound).toBe(true);
-  expect(result.eachDecisionIsIndependent).toBe(true);
-  expect(result.eachTeacherBlockedOnlyOnTheirApprovedDate).toBe(true);
-  expect(result.teacherCountsAreSubjectSpecific).toBe(true);
-  expect(result.combinedPaperKeepsAllScienceGroups).toBe(true);
-  expect(result.combinedTeachersShareApprovedDate).toBe(true);
+  expect(result.allTriggerRowsFound).toBe(true);
+  expect(result.biologyHasNoIndependentTriggerRow).toBe(true);
+  expect(result.independentDecisions).toBe(true);
+  expect(result.everyScienceTeacherBenefitsFromEveryTriggerDate).toBe(true);
+  expect(result.noScienceReleaseLeakToUnselectedDates).toBe(true);
+  expect(result.allTriggerRowsUseTheCompleteCohort).toBe(true);
+  expect(result.combinedDecisionIsSingleAndComplete).toBe(true);
 });
-
-
+ 
 test("all Grade 9–12 teachers share invigilation while correction-release scope stays stage-specific", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: buildDutySwapFixture() });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
