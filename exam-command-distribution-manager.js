@@ -1909,6 +1909,10 @@
 
   async function openWorkspaceFromLanding(mode) {
     if (!['new','edit'].includes(mode) || !requireExamManageAccess()) return false;
+    if (mode === 'new' && examCloudAccess?.isGeneralAdmin !== true) {
+      showToast('إنشاء توزيع جديد متاح لمدير النظام العام فقط.', 'warning');
+      return false;
+    }
     const workspace = window.ExamDistributionWorkspace;
     if (!workspace) {
       showToast('مساحة التوزيع غير متاحة في هذه النسخة.', 'error');
@@ -1949,7 +1953,10 @@
     // separate new-workspace draft if needed so settings edits use the same
     // persistence path and never overwrite official committee assignments.
     if (!workspace.activeMode) {
-      const opened = await workspace.begin('new');
+      const hasOfficialAssignment = Array.isArray(state.assignments) &&
+        state.assignments.some(item => item?.inv1?.id || item?.inv2?.id || item?.inv1Id || item?.inv2Id);
+      const initialMode = hasOfficialAssignment ? 'edit' : 'new';
+      const opened = await workspace.begin(initialMode);
       if (opened !== true) return false;
     }
     openManager('settings');
