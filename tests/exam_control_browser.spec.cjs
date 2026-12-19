@@ -806,7 +806,7 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator("#official-print-center-controls")).toBeVisible();
   await expect(page.locator('[data-official-print-kind="timetable"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="timetable"]').locator("xpath=../..")).toContainText("جداول الاختبارات لجميع اللجان");
-  await expect(page.locator('[data-official-print-kind="matrix"]').locator("xpath=../..")).toContainText("كشف توزيع المراقبين والاحتياط");
+  await expect(page.locator('[data-official-print-kind="matrix"]').locator("xpath=../..")).toContainText("كشف توزيع المراقبين ومراقبي الدور");
   await expect(page.locator('[data-official-print-kind="signature"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="signature"]').locator("xpath=../..")).toContainText("كشف المراقبة اليومي");
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف المراقبة اليومي");
@@ -1318,9 +1318,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         const table = doc.querySelector(".floor-duty-table");
         const headers = [...(table?.querySelectorAll("thead th") || [])].map(cell => cell.textContent.trim());
         const rows = [...(table?.querySelectorAll("tbody tr") || [])];
-        return headers.join("|") === "م|اسم مراقب الدور|التوقيع" &&
+        return headers.join("|") === "م|اسم مراقب الدور|الفترة|التوقيع" &&
           rows.length === 2 && rows[0].cells[0].textContent.trim() === "1" &&
-          rows[1].cells[0].textContent.trim() === "2";
+          rows[1].cells[0].textContent.trim() === "2" &&
+          rows.every(row => row.cells.length === 4 && row.cells[2].textContent.trim().length > 0);
       })(),
       signatureDocumentTitle: printDocuments.signature.includes("<title>كشف المراقبة اليومي</title>"),
       signaturePageMargins: printDocuments.signature.includes("margin:7.5mm 10mm 8mm 10mm"),
@@ -9478,14 +9479,12 @@ test("monitor replacement uses all live eligible teachers from the school direct
   // Keep the independent edit draft active while using the normal committee UI.
   await page.locator("#edm-close").click();
 
-  await expect.poll(() => calls.some(call =>
-    call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
-  ), { timeout: 15000 }).toBe(true);
-  const before = calls.filter(call =>
-    call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
-  ).at(-1).payload;
+  const before = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    return envelope.officialEditWorkspace?.payload || null;
+  });
+  expect(before && Array.isArray(before.assignments) && before.assignments.length === 2)
+    .toBe(true);
   const firstBefore = before.assignments.find(item => item.uid === "duty-day-one_c1");
   const outgoingId = firstBefore.inv1Id;
 
@@ -9508,18 +9507,23 @@ test("monitor replacement uses all live eligible teachers from the school direct
   await candidateButton.click();
 
   await expect.poll(() => {
-    const saved = calls.filter(call => call.action === "save_state" && call.payload &&
-      Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
-    ).at(-1)?.payload;
-    const first = saved?.assignments.find(item => item.uid === "duty-day-one_c1");
+    const envelope = calls.filter(call => call.action === "save_state" && call.payload?.schemaVersion === 8)
+      .at(-1)?.payload;
+    const draft = envelope?.officialEditWorkspace?.payload;
+    const first = draft?.assignments?.find(item => item.uid === "duty-day-one_c1");
     return first?.inv1Id === candidateId;
   }, { timeout: 15000 }).toBe(true);
 
-  const saved = calls.filter(call => call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
-  ).at(-1).payload;
+  const savedEnvelope = calls.filter(call => call.action === "save_state" && call.payload?.schemaVersion === 8)
+    .at(-1).payload;
+  const saved = savedEnvelope.officialEditWorkspace.payload;
   expect(saved.assignments.find(item => item.uid === "duty-day-one_c1").inv1Id).not.toBe(outgoingId);
   expect(saved).not.toHaveProperty("standbyManualByPeriod");
+  expect(savedEnvelope.officialSnapshot.assignments.map(item => ({
+    uid:item.uid, inv1Id:item.inv1Id, inv2Id:item.inv2Id
+  }))).toEqual(before.assignments.map(item => ({
+    uid:item.uid, inv1Id:item.inv1Id, inv2Id:item.inv2Id
+  })));
   const floorIdentity = records => (records || []).map(item => ({
     date: item.date, periodId: item.periodId, teacherId: item.teacherId
   }));
@@ -9540,10 +9544,6 @@ test("failed cloud replacement restores the old assignments and confirms a cloud
   // Keep the independent edit draft active while using the normal committee UI.
   await page.locator("#edm-close").click();
 
-  await expect.poll(() => calls.some(call =>
-    call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
-  ), { timeout: 15000 }).toBe(true);
   const before = await page.evaluate(() => ({
     assignments: state.assignments.map(item => ({
       uid: item.uid, inv1Id: item.inv1?.id || null, inv2Id: item.inv2?.id || null
@@ -9599,8 +9599,8 @@ test("failed cloud replacement restores the old assignments and confirms a cloud
   expect(after.floorAssignments).toEqual(before.floorAssignments);
   expect(after.audit).toEqual(before.audit);
 
-  const rollbackSave = calls.filter(call => call.action === "save_state").at(-1);
-  expect(rollbackSave.payload.assignments.map(item => ({
+  const rollbackSave = calls.filter(call => call.action === "save_state" && call.payload?.schemaVersion === 8).at(-1);
+  expect(rollbackSave.payload.officialEditWorkspace.payload.assignments.map(item => ({
     uid: item.uid, inv1Id: item.inv1Id, inv2Id: item.inv2Id
   }))).toEqual(before.assignments);
   expect(corePayload(after.cache.payload).assignments.map(item => ({
@@ -9631,14 +9631,8 @@ test("two monitors can exchange their assignments across different days atomical
     recomputeDerivedState();
   });
 
-  await expect.poll(() => calls.some(call =>
-    call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
-  ), { timeout: 15000 }).toBe(true);
-  const before = calls.filter(call =>
-    call.action === "save_state" && call.payload &&
-    Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
-  ).at(-1).payload;
+  const before = await page.evaluate(() => StorageManager.serialize().officialEditWorkspace?.payload || null);
+  expect(before && Array.isArray(before.assignments) && before.assignments.length === 2).toBe(true);
   const firstBefore = before.assignments.find(item => item.uid === "duty-day-one_c1");
   const secondBefore = before.assignments.find(item => item.uid === "duty-day-two_c1");
   const firstTeacherId = firstBefore.inv1Id;
@@ -9657,11 +9651,10 @@ test("two monitors can exchange their assignments across different days atomical
   await exchangeOption.click();
 
   await expect.poll(() => {
-    const saved = calls.filter(call =>
-      call.action === "save_state" && call.payload &&
-      Array.isArray(call.payload.assignments) && call.payload.assignments.length === 2
-    ).at(-1)?.payload;
-    if (!saved) return false;
+    const envelope = calls.filter(call => call.action === "save_state" && call.payload?.schemaVersion === 8)
+      .at(-1)?.payload;
+    const saved = envelope?.officialEditWorkspace?.payload;
+    if (!saved?.assignments) return false;
     const first = saved.assignments.find(item => item.uid === "duty-day-one_c1");
     const second = saved.assignments.find(item => item.uid === "duty-day-two_c1");
     return first?.inv1Id === secondTeacherId && second?.inv1Id === firstTeacherId;
@@ -13494,7 +13487,7 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
-  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#edm-shared-group-add")).toBeEnabled();
   const reloadedCard = page.locator('#edm-shared-monitor-groups [data-shared-group-card="' + groupId + '"]');
   await expect(reloadedCard).toContainText("مجموعة النقل من المناطق البعيدة");
