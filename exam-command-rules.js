@@ -503,17 +503,17 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   const directoryGroup = String(teacherObj?.directoryGroup || '').trim();
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   const explicit = getTeacherDirectorySubjectClassification(subject);
-  if (explicit) return explicit.groupId === 'science-environmental' ? 'science-biology' : explicit.groupId;
+  if (explicit) return explicit.groupId;
   const subjectGroups = {
     'الفيزياء': 'science-physics',
     'الكيمياء': 'science-chemistry',
     'الأحياء': 'science-biology',
-    'العلوم البيئية': 'science-biology'
+    'العلوم البيئية': 'science-environmental'
   };
   // Resolve each science subject separately before considering a legacy
   // combined science directory marker.
   if (subjectGroups[subject]) return subjectGroups[subject];
-  if (directoryGroup === 'science-environmental') return 'science-biology'; // legacy alias
+  if (directoryGroup === 'science-environmental') return 'science-environmental';
   if (['science','science-unclassified'].includes(directoryGroup)) return null;
   const knownGroups = new Set([
     'science-physics','science-chemistry','science-biology','science-environmental',
@@ -552,7 +552,7 @@ function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   // The shared "العلوم" key still covers a combined science paper, while
   // named subjects retain independent correction-release dates.
-  if (['science-physics','science-chemistry','science-biology'].includes(groupId)) {
+  if (['science-physics','science-chemistry','science-biology','science-environmental'].includes(groupId)) {
     return subject ? ['العلوم', subject] : ['العلوم'];
   }
 
@@ -688,11 +688,15 @@ const EXAM_GRADING_RELEASE_GROUP_META = {
   },
   'science-biology': {
     label: 'معلمو الأحياء',
-    matchSubjects: ['الأحياء','العلوم البيئية']
+    matchSubjects: ['الأحياء']
+  },
+  'science-environmental': {
+    label: 'معلمو العلوم البيئية',
+    matchSubjects: ['العلوم البيئية']
   },
   social: {
     label: 'معلمو الدراسات الاجتماعية',
-    matchSubjects: ['الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا الاقتصادية','الحضارة الإسلامية']
+    matchSubjects: ['الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)','الدراسات الاجتماعية','هذا وطني']
   },
   math: { label: 'معلمو الرياضيات', matchSubjects: ['الرياضيات','الرياضيات الأساسية','الرياضيات المتقدمة'] },
   english: { label: 'معلمو اللغة الإنجليزية', matchSubjects: ['اللغة الإنجليزية'] },
@@ -711,17 +715,17 @@ function getGradingGroupsForExam(exam) {
     : [exam?.subject || ''];
   const keys = [...new Set(rawKeys.map(normalizeTeacherExamSubject).filter(Boolean))];
   const subjectToGroups = {
-    'العلوم': ['science-physics','science-chemistry','science-biology'],
-    'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)': ['science-physics','science-chemistry','science-biology'],
+    // A general/combined science paper triggers only the qualifying groups:
+    // Physics, Chemistry and Environmental Science. Biology alone is not a release trigger.
+    'العلوم': ['science-physics','science-chemistry','science-environmental'],
+    'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)': ['science-physics','science-chemistry','science-environmental'],
     'الفيزياء': ['science-physics'],
     'الكيمياء': ['science-chemistry'],
-    'الأحياء': ['science-biology'],
-    'العلوم البيئية': ['science-biology'],
+    'العلوم البيئية': ['science-environmental'],
+    // Social Studies and "This Is My Country" trigger the full social department.
+    // History, Economic Geography and Islamic Civilization alone do not trigger release.
     'الدراسات الاجتماعية': ['social'],
     'هذا وطني': ['social'],
-    'التاريخ': ['social'],
-    'الجغرافيا الاقتصادية': ['social'],
-    'الحضارة الإسلامية': ['social'],
     'الرياضيات': ['math'],
     'الرياضيات الأساسية': ['math'],
     'الرياضيات المتقدمة': ['math'],
@@ -1121,6 +1125,54 @@ const ConstraintValidator = {
     });
 
 
+    // A department/stage cannot be released on two consecutive working days.
+    // Friday and Saturday are excluded by getSchoolWorkingDayOffset(), so a
+    // Thursday-to-Sunday transition is also treated as consecutive school days.
+    const releasedRowsByGroupStage = new Map();
+    scheduleRows.filter(row => row.status === 'released').forEach(row => {
+      const key = String(row.groupId || '') + '|' + String(row.stageId || '');
+      if (!releasedRowsByGroupStage.has(key)) releasedRowsByGroupStage.set(key, []);
+      releasedRowsByGroupStage.get(key).push(row);
+    });
+    releasedRowsByGroupStage.forEach(rows => {
+      rows.sort((a, b) =>
+        String(a.releaseDate || '').localeCompare(String(b.releaseDate || '')) ||
+        String(a.examDate || '').localeCompare(String(b.examDate || ''))
+      );
+      let previousDate = '';
+      rows.forEach(row => {
+        const date = String(row.releaseDate || '').replace(/-/g, '/');
+        if (!date) return;
+        const gap = previousDate && previousDate !== date
+          ? getSchoolWorkingDayOffset(previousDate, date) : null;
+        if (gap === 0) {
+          row.status = 'invalid';
+          row.statusLabel = 'لا يسمح بتفريغ المجموعة نفسها في يومي عمل متتاليين؛ اختر يوماً آخر.';
+          row.releaseDate = null;
+          row.releaseDateLabel = '—';
+          unresolved.push({
+            key: row.key, groupId: row.groupId, stageId: row.stageId,
+            examId: row.examId, date: row.examDate, selectedDate: date,
+            minimumReleaseDate: '', groupLabel: row.groupLabel,
+            reason: row.statusLabel
+          });
+        } else {
+          previousDate = date;
+        }
+      });
+    });
+
+    // Rebuild the map after consecutive-day validation so invalid decisions
+    // never reserve staff or silently remove their correction entitlement.
+    Object.keys(releaseMap).forEach(date => delete releaseMap[date]);
+    scheduleRows.filter(row => row.status === 'released').forEach(row => {
+      const date = String(row.releaseDate || row.savedReleaseDate || '').replace(/-/g, '/');
+      if (!date) return;
+      (row.subjectMatchKeys || []).forEach(subjectKey => {
+        addToken(date, row.groupId, row.stageId, normalizeKey(subjectKey));
+      });
+    });
+
     // Recommend correction-release dates against the real 9–11 committee demand only.
     const hasManualCommitteeLocks = Object.keys(state.lockedCommittees || {}).length > 0;
     // Release dates are an explicit General Admin decision. The engine may
@@ -1197,8 +1249,7 @@ const ConstraintValidator = {
           const eligibleByCommittee = dayCommittees.map(committee =>
             roster.filter(teacher =>
               teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade) &&
-              !isCoreTeacherUnavailableOnDate(teacher, date) &&
-              !isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, date, committee) &&
+              !isCoreTeacherUnavailableOnDate(teacher, date) &&              !isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, date, committee) &&
               !ConstraintValidator.isExcused(teacher, date) &&
               !ConstraintValidator.isSubjectConflict(teacher, committee) &&
               !ConstraintValidator.isGradingReleaseDay(teacher, date, map)
@@ -1502,7 +1553,8 @@ const ConstraintValidator = {
       const overlaps = !hasReliableIntervals || intervals.some((item,index) =>
         index > 0 && item.start < intervals[index-1].end
       );
-      if (!explicitlyMarked || overlaps) {
+      const distinctCommitteeCount = new Set(list.map(item => String(item.uid || ''))).size;
+      if (!explicitlyMarked || distinctCommitteeCount !== list.length || overlaps) {
         violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه أو في فترتين متداخلتين: ${list[0].date}`);
       }
     });
