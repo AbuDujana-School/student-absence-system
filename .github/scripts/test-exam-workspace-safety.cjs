@@ -67,7 +67,7 @@ assert.ok(moveStart >= 0 && moveEnd > moveStart,
 const moveSource = editor.slice(moveStart, moveEnd);
 assert.doesNotMatch(moveSource, /clearFloorDutyForDate/,
   'Moving a committee monitor must never erase a same-day floor-monitor duty.');
-assert.match(moveSource, /candidateIssue\(person,target,rows,ignored,targetSlot\)/,
+assert.match(editor, /currentMode\(\)!=='edit'\)return 'التوزيع الجديد لا يسمح بأكثر من لجنة للمعلم في اليوم نفسه.'/ ,\n  'Only manual editing of the approved distribution may allow a second same-day committee.');\nassert.match(editor, /manualSameDayAssignmentOverrideTeacherIds/ ,\n  'Manual same-day assignments must be explicitly marked on every involved committee record.');\nassert.match(editor, /item.start<intervals\[index-1\].end/ ,\n  'Manual same-day committee assignments must reject overlapping time intervals.');\nassert.match(moveSource, /candidateIssue\(person,target,rows,ignored,targetSlot\)/,
   'A floor-monitor duty must be validated as a same-day conflict before committee assignment.');
 assert.doesNotMatch(
   editor.slice(editor.indexOf('function renderStorage('), editor.indexOf('function renderKpis(')),
