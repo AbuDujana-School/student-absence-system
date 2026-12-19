@@ -505,22 +505,22 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   const explicit = getTeacherDirectorySubjectClassification(subject);
   if (explicit) return explicit.groupId === 'science-environmental' ? 'science-biology' : explicit.groupId;
   const subjectGroups = {
-    'الفيزياء': 'science-physics',
-    'الكيمياء': 'science-chemistry',
-    'الأحياء': 'science-biology',
-    'العلوم البيئية': 'science-environmental'
+    'الفيزياء': 'science',
+    'الكيمياء': 'science',
+    'الأحياء': 'science',
+    'العلوم البيئية': 'science'
   };
-  // Resolve each science subject separately before considering a legacy
-  // combined science directory marker.
+  // Biology and Environmental Science belong to the same correction cohort
+  // as Physics/Chemistry, but only the configured trigger subjects below can
+  // create a release entitlement on their own.
   if (subjectGroups[subject]) return subjectGroups[subject];
-  if (directoryGroup === 'science-environmental') return 'science-biology';
+  if (['science-physics','science-chemistry','science-biology','science-environmental'].includes(directoryGroup)) return 'science';
   if (['science','science-unclassified'].includes(directoryGroup)) return null;
   const knownGroups = new Set([
-    'science-physics','science-chemistry','science-biology','science-environmental',
-    'social','math','english','arabic','islamic',
+    'science','social','math','english','arabic','islamic',
     'activities-life-skills','activities-individual-skills','activities-it','activities-sports','activities-arts','activities-music'
   ]);
-  if (knownGroups.has(directoryGroup)) return directoryGroup === 'science-environmental' ? 'science-biology' : directoryGroup;
+  if (knownGroups.has(directoryGroup)) return directoryGroup;
   if (!subject || [
     'العلوم','العلوم البيئية','العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)',
     'أخصائي','فني','إداري / أخرى',
@@ -543,27 +543,21 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   return 'subject:' + normalized;
 }
 
-// Correction-release matching has its own subject-family keys and must not
-// inherit invigilation eligibility rules. Environmental science shares the
-// biology release family while retaining its own subject-specific release date.
-// This grouping does not restrict science teachers from invigilating science exams.
+// Correction-release matching has its own cohort keys and must not inherit
+// invigilation eligibility rules. A qualifying science release benefits the
+// entire science department, including Biology and Environmental Science;
+// a qualifying Social Studies release benefits every linked social subject.
+// This grouping does not alter which teachers may invigilate a subject.
 function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
-  // The shared "العلوم" key still covers a combined science paper, while
-  // named subjects retain independent correction-release dates.
-  if (groupId === 'science-biology') {
-    return ['العلوم', 'الأحياء', 'العلوم البيئية'];
-  }
-  if (['science-physics','science-chemistry'].includes(groupId)) {
-    return subject ? ['العلوم', subject] : ['العلوم'];
+  if (groupId === 'science') {
+    return EXAM_GRADING_RELEASE_GROUP_META.science.matchSubjects;
   }
 
-  // Correction release follows the teacher's school department rather than
-  // the exact exam-paper label. Social Studies staff share dates across history,
-  // economic geography, This Is My Country and Islamic Civilization; Mathematics
-  // staff share basic and advanced Mathematics. Sports and Arts aliases are
-  // likewise grouped under their single school department.
+  // Social Studies staff share release dates across History, Economic Geography,
+  // This Is My Country and Islamic Civilization. Mathematics staff share Basic
+  // and Advanced Mathematics. Sports and Arts aliases share their departments.
   if (groupId === 'social') return EXAM_GRADING_RELEASE_GROUP_META.social.matchSubjects;
   if (groupId === 'math') return EXAM_GRADING_RELEASE_GROUP_META.math.matchSubjects;
   if (groupId === 'activities-sports') return EXAM_GRADING_RELEASE_GROUP_META['activities-sports'].matchSubjects;
@@ -681,17 +675,9 @@ function getCorrectionReleasePolicy(stageId, groupId, subjectMatchKeys, schedule
 }
 
 const EXAM_GRADING_RELEASE_GROUP_META = {
-  'science-physics': {
-    label: 'معلمو الفيزياء',
-    matchSubjects: ['الفيزياء']
-  },
-  'science-chemistry': {
-    label: 'معلمو الكيمياء',
-    matchSubjects: ['الكيمياء']
-  },
-  'science-biology': {
-    label: 'معلمو الأحياء والعلوم البيئية',
-    matchSubjects: ['الأحياء','العلوم البيئية']
+  science: {
+    label: 'معلمو العلوم (الفيزياء والكيمياء والأحياء والعلوم البيئية)',
+    matchSubjects: ['العلوم','الفيزياء','الكيمياء','العلوم البيئية','الأحياء']
   },
   social: {
     label: 'معلمو الدراسات الاجتماعية',
@@ -714,21 +700,23 @@ function getGradingGroupsForExam(exam) {
     : [exam?.subject || ''];
   const keys = [...new Set(rawKeys.map(normalizeTeacherExamSubject).filter(Boolean))];
   const subjectToGroups = {
-    // Linked science specialties share correction-release eligibility:
-    // a Biology decision also releases Environmental Science teachers, and vice versa.
-    'العلوم': ['science-physics','science-chemistry','science-biology'],
-    'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)': ['science-physics','science-chemistry','science-biology'],
-    'الفيزياء': ['science-physics'],
-    'الكيمياء': ['science-chemistry'],
-    'الأحياء': ['science-biology'],
-    'العلوم البيئية': ['science-biology'],
-    // Social Studies, History, Economic Geography and "This Is My Country"
-    // are one correction cohort. Releasing the main group releases every linked specialty.
+    // Only Physics, Chemistry and Environmental Science grant the Science
+    // department a release entitlement. Biology is part of the beneficiary
+    // cohort, but an exam in Biology alone must not trigger that entitlement.
+    'العلوم': ['science'],
+    'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)': ['science'],
+    'الفيزياء': ['science'],
+    'الكيمياء': ['science'],
+    'العلوم البيئية': ['science'],
+    'الأحياء': [],
+    // Only Social Studies and "This Is My Country" grant the Social department
+    // a release entitlement. History, Economic Geography and Islamic Civilization
+    // are linked beneficiaries, not independent triggers.
     'الدراسات الاجتماعية': ['social'],
     'هذا وطني': ['social'],
-    'التاريخ': ['social'],
-    'الجغرافيا الاقتصادية': ['social'],
-    'الحضارة الإسلامية': ['social'],
+    'التاريخ': [],
+    'الجغرافيا الاقتصادية': [],
+    'الحضارة الإسلامية': [],
     'الرياضيات': ['math'],
     'الرياضيات الأساسية': ['math'],
     'الرياضيات المتقدمة': ['math'],
@@ -1055,7 +1043,9 @@ const ConstraintValidator = {
             : (decisionStatus === 'release' ? String(decision.date || '').trim().replace(/-/g, '/') : '');
           const workingDayOffset = policy.mode === 'manual'
             ? getSchoolWorkingDayOffset(event.examDate, selectedDate) : null;
-          const dateIsValid = decisionStatus !== 'release' || validExamDate(selectedDate);
+          const dateIsValid = decisionStatus !== 'release' ||
+            (validExamDate(selectedDate) &&
+              (policy.mode !== 'manual' || workingDayOffset !== null));
           // The school has no dedicated Grade 12 sports-teacher release pool.
           // Grade 12 sports remains visible in the schedule but must show zero.
           const teacherCount = group.groupId === 'activities-sports' && event.stageId === 'grade12'
@@ -1085,7 +1075,9 @@ const ConstraintValidator = {
             status = 'invalid';
             statusLabel = policy.mode === 'fixed-release'
               ? policy.reason
-              : 'تاريخ التفريغ المحدد غير صالح؛ اختر تاريخاً تقويمياً صحيحاً';
+              : (!validExamDate(selectedDate)
+                ? 'تاريخ التفريغ المحدد غير صالح؛ اختر تاريخاً تقويمياً صحيحاً'
+                : 'يجب أن يكون يوم التصحيح بعد الاختبار المؤهل وفي يوم عمل من الأحد إلى الخميس');
             unresolved.push({
               key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
               date: event.examDate, selectedDate,
