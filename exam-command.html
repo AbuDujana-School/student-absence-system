@@ -1279,12 +1279,12 @@
 <script src="./exam-command-management-view.js?v=20261219-teacher-release-groups-2"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261218-permission-workspace-5"></script>
-<script src="./exam-command-distribution-manager.js?v=20261219-floor-release-manual-2"></script>
+<script src="./exam-command-distribution-manager.js?v=20261219-floor-monitor-any-teacher-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
-<script src="./exam-command-floor-monitor-manager.js?v=20261219-active-special-duty-1"></script>
+<script src="./exam-command-floor-monitor-manager.js?v=20261219-floor-draft-clarity-2"></script>
 <script src="./exam-command-print-gates.js?v=20261214-unconditional-print-2"></script>
-<script src="./exam-command-print-center.js?v=20261219-official-whatsapp-snapshot-1"></script>
+<script src="./exam-command-print-center.js?v=20261219-floor-monitor-dot-wa-1"></script>
 <script>
     // =========================================================================
     // MODULE 3: Application State & Storage Manager
@@ -3700,17 +3700,12 @@
         }
 
         const subjectKey = normalizeSubject(item.subjectKey || '');
-        const subjectRecords = subjectKey
-          ? periodRecords.filter(record => [record.subject, ...(Array.isArray(record.subjKeys) ? record.subjKeys : [])]
-              .some(subject => normalizeSubject(subject) === subjectKey))
-          : [];
         if (!subjectKey) {
           conflicts.push('سجل مراقب الدور للمعلم ' + (teacher.name || teacherId) +
             ' بتاريخ ' + date + ' غير مرتبط بمادة؛ راجعه أو أزله قبل الاعتماد.');
-        } else if (subjectRecords.some(record => ConstraintValidator.isSubjectConflict(teacher, record))) {
-          conflicts.push('تخصص المعلم ' + (teacher.name || teacherId) +
-            ' يتعارض مع مادة الاختبار المرتبطة بمراقبة الدور بتاريخ ' + date + '.');
         }
+        // A floor monitor is stationed outside exam rooms. Subject compatibility
+        // is enforced for committee seats, never for floor-monitor assignments.
       });
 
       (Array.isArray(committees) ? committees : []).forEach(committee => {
