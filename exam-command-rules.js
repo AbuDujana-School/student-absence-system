@@ -1487,9 +1487,23 @@ const ConstraintValidator = {
       });
     });
 
-    Object.values(byTeacherDate).forEach(list => {
-      if (list.length > 1) {
-        violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه: ${list[0].date}`);
+    Object.entries(byTeacherDate).forEach(([key, list]) => {
+      if (list.length <= 1) return;
+      const teacherId = key.split('|')[0];
+      const explicitlyMarked = list.every(item =>
+        Array.isArray(item.manualSameDayAssignmentOverrideTeacherIds) &&
+        item.manualSameDayAssignmentOverrideTeacherIds.map(String).includes(String(teacherId))
+      );
+      const intervals = list.map(item => ({ start:Number(item.startMin), end:Number(item.endMin) }))
+        .sort((a,b) => a.start-b.start || a.end-b.end);
+      const hasReliableIntervals = intervals.every(item =>
+        Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start
+      );
+      const overlaps = !hasReliableIntervals || intervals.some((item,index) =>
+        index > 0 && item.start < intervals[index-1].end
+      );
+      if (!explicitlyMarked || overlaps) {
+        violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه أو في فترتين متداخلتين: ${list[0].date}`);
       }
     });
 
