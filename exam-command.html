@@ -3412,7 +3412,9 @@
                     start<Number(group.endMin)&&Number(group.startMin)<end;
                 });
               });
-              if (!id || assigned.has(id) || reserved.has(id) ||
+              const hasResolvableClassification = teacher.classificationNeedsReview !== true ||
+                !!getTeacherDirectorySubjectClassification(teacher.subject);
+              if (!id || !hasResolvableClassification || assigned.has(id) || reserved.has(id) ||
                   specialOverlap ||
                   ConstraintValidator.isExcused(teacher,date) ||
                   ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMap) ||
