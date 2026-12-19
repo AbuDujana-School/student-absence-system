@@ -385,24 +385,9 @@
     if (isCoreTeacherUnavailableOnDate(teacher, dateValue)) {
       return 'المعلم مكلف فعلياً بمراقبة الصف الثاني عشر في اليوم نفسه.';
     }
-    // Floor monitoring is an administrator-selected support duty, not a committee assignment.
+    // Floor monitors supervise corridors and common areas, not exam rooms.
+    // Subject compatibility is enforced for committee seats, never floor duty.
     // Teachers released for correction may still be selected for this duty manually.
-    const activeDayRecords = getActiveCommittees().filter(record =>
-      dayKey(record.date) === dateValue &&
-      getExamPeriodId(record) === String(periodId || '') &&
-      Number(record.startMin) === startMin &&
-      Number(record.endMin) === endMin
-    );
-    const periodSubjects = (activeDayRecords.length ? activeDayRecords : (dayRecords || []))
-      .filter(record => dayKey(record.date) === dateValue &&
-        Number(record.startMin) === startMin && Number(record.endMin) === endMin)
-      .flatMap(record => Array.isArray(record.subjKeys) && record.subjKeys.length
-        ? record.subjKeys
-        : [record.subject || ''])
-      .map(normalizeTeacherExamSubject).filter(Boolean);
-    if (periodSubjects.length && ConstraintValidator.isSubjectConflict(teacher, { subjKeys: periodSubjects })) {
-      return 'لا يجوز تكليف معلم المادة بمراقبة اختبار مادته في الفترة نفسها.';
-    }
 
     // A dirty distribution is still the currently saved duty roster until a new
     // distribution is approved and persisted. Never allow a manual floor duty to
@@ -461,31 +446,18 @@
           ' data-date="' + esc(date) + '" data-period-id="' + esc(periodId) + '"' +
           (disabled ? ' disabled' : '') + '>إزالة</button></div>';
       }).join('');
-      // Manual-only assignment: prefer teachers whose subject matches an exam
-      // in this exact period, then balance by lower recorded workload.
-      // The manager must explicitly select and save; no automatic assignment occurs.
-      const periodSubjects = new Set((list || [])
-        .filter(committee => String(getExamPeriodId(committee)) === periodId)
-        .flatMap(committee => Array.isArray(committee.subjKeys) && committee.subjKeys.length
-          ? committee.subjKeys : [committee.subject || ''])
-        .map(normalizeTeacherExamSubject).filter(Boolean));
+      // Subject does not restrict a floor monitor: they remain outside exam rooms.
+      // Offer every otherwise-eligible teacher and keep a predictable workload order.
       const candidates = floorRoster.filter(teacher =>
         !selectedIds.has(String(teacher.id)) &&
         !floorMonitorConflict(teacher.id, date, periodId, group, list || [], groups)
       ).map(teacher => {
         const stats = (state.teacherStats || []).find(item => String(item.id) === String(teacher.id));
         const hours = Number(stats?.hours);
-        const subjectKeys = ConstraintValidator.getBlockedKeys(teacher.subject, teacher.directoryGroup)
-          .map(normalizeTeacherExamSubject).filter(Boolean);
-        return {
-          teacher,
-          subjectTeacher: subjectKeys.some(key => periodSubjects.has(key)),
-          hours: Number.isFinite(hours) ? hours : null
-        };
+        return { teacher, hours: Number.isFinite(hours) ? hours : null };
       }).sort((left, right) => {
-        return Number(right.subjectTeacher) - Number(left.subjectTeacher) ||
-          (left.hours === null ? (right.hours === null ? 0 : 1) :
-            (right.hours === null ? -1 : left.hours - right.hours)) ||
+        return (left.hours === null ? (right.hours === null ? 0 : 1) :
+          (right.hours === null ? -1 : left.hours - right.hours)) ||
           String(left.teacher.name || '').localeCompare(String(right.teacher.name || ''), 'ar');
       });
       const options = candidates.map(({ teacher, hours }) =>
@@ -497,7 +469,7 @@
         '<div class="edm-floor-monitor-period-head"><strong>' + esc(group.label || 'الفترة') +
         '</strong><span>' + selected.length + ' مراقب دور</span></div>' +
         (selectedHtml || '<p class="edm-policy-hint">لم يُكلّف مراقب دور لهذه الفترة.</p>') +
-        '<label class="edm-floor-monitor-add"><span>اختيار مراقب الدور من دليل معلمي المدرسة — تظهر معلمو المواد أولاً ثم الأقل نصاباً</span>' +
+        '<label class="edm-floor-monitor-add"><span>اختيار مراقب الدور من دليل معلمي المدرسة — تُرتّب الأسماء حسب ساعات المراقبة الفعلية</span>' +
         '<select data-edm-floor-monitor-add="true" data-date="' + esc(date) +
         '" data-period-id="' + esc(periodId) + '"' + (disabled || !options ? ' disabled' : '') + '>' +
         '<option value="">' + (options ? 'اختر المعلم المتاح' : 'لا يوجد معلم متاح لهذه الفترة') + '</option>' +
@@ -509,7 +481,7 @@
         esc(date) + '" data-period-id="' + esc(periodId) + '"' + (disabled ? ' disabled' : '') +
         '>إضافة إلى الكشف</button></div></article>';
     }).join('') +
-      '<p class="edm-policy-hint">تعيين مراقب الدور اختياري ويعتمده المدير يدوياً فقط. يُستبعد معلمو مادة الاختبار من الفترة نفسها، وتُرتب بقية الأسماء تصاعدياً حسب ساعات المراقبة الفعلية المسجلة. لا يعيّن النظام أحداً تلقائياً ولا يحتسب مراقب الدور ضمن مقاعد اللجان. يُمنع جمعه مع أي تكليف مراقبة آخر للمعلم في التاريخ نفسه مهما اختلفت الفترة.</p>';
+      '<p class="edm-policy-hint">تعيين مراقب الدور اختياري ويعتمده المدير يدوياً فقط. لا يُشترط توافق تخصص المعلم مع مادة الاختبار لأن مراقب الدور لا يدخل قاعات الاختبار. تُرتّب الأسماء حسب ساعات المراقبة الفعلية المسجلة. لا يعيّن النظام أحداً تلقائياً ولا يحتسب مراقب الدور ضمن مقاعد اللجان. تبقى قيود العذر والتفريغ والتكليفات الأخرى في اليوم نفسه سارية.</p>';
   }
 
   async function saveManualFloorMonitorName(date, periodId, rawName, remove = false) {
@@ -2534,8 +2506,8 @@
     try {
       const saved = await persistDutyEditAtomically(snapshot);
       if (saved) {
-        setStatus('تم حفظ أسماء مراقبي الدور لهذا اليوم في النسخة السحابية.', 'good');
-        showToast('تم حفظ مراقبي الدور يدوياً لهذا اليوم.', 'success');
+        setStatus('حُفظت أسماء مراقبي الدور لهذا اليوم سحابياً داخل مسودة التعديل فقط. لم تتغير النسخة الرسمية أو المعاينة؛ اضغط «اعتماد التعديلات» لنشرها.', 'good');
+        showToast('حُفظ مراقبو الدور في المسودة فقط. لم تتغير النسخة الرسمية؛ اضغط «اعتماد التعديلات» بعد الانتهاء.', 'success');
       }
       return saved;
     } finally {
@@ -2627,7 +2599,6 @@
       if (currentGroupIds.has(teacher.id)) return !!source;
       return source && repeatAllowed && !coreIds.has(teacher.id) &&
         !specialDutyIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
-        !ConstraintValidator.isSubjectConflict(source, exams[0]) &&
         !isCoreTeacherUnavailableOnDate(source, keyDate);
     }).sort((a,b) => (hasKnownHours(a.hours) ? Number(a.hours) : Infinity) -
       (hasKnownHours(b.hours) ? Number(b.hours) : Infinity) || a.name.localeCompare(b.name, 'ar'));

@@ -309,11 +309,12 @@ assert.ok(
 );
 
 assert.ok(
-  distributionManager.includes('const periodSubjects = new Set((list || [])') &&
-  distributionManager.includes('Number(right.subjectTeacher) - Number(left.subjectTeacher)') &&
+  !distributionManager.includes('const periodSubjects = new Set((list || [])') &&
+  !distributionManager.includes('subjectTeacher: subjectKeys.some') &&
+  !distributionManager.includes('Number(right.subjectTeacher) - Number(left.subjectTeacher)') &&
   distributionManager.includes('left.hours - right.hours') &&
   distributionManager.includes('لا يعيّن النظام أحداً تلقائياً'),
-  'Manual floor-monitor options must rank available subject teachers first and then lower actual workloads without auto-assigning anyone'
+  'Manual floor-monitor options must allow every otherwise-eligible teacher regardless of subject and order only by actual workload without auto-assigning anyone'
 );
 
 assert.ok(

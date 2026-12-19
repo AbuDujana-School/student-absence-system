@@ -60,11 +60,11 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261219-t
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-floor-release-manual-2';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-floor-monitor-any-teacher-1';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
-const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-active-special-duty-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-official-whatsapp-snapshot-1';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261219-official-whatsapp-snapshot-1') &&
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-draft-clarity-2';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-floor-monitor-dot-wa-1';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261219-floor-monitor-dot-wa-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -949,9 +949,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v314['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v315['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v178['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v179['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1069,13 +1069,34 @@ assert.ok(managementView.includes('scheduleWorkspaceEditable') &&
   managementView.includes('button:not([data-schedule-stage])') &&
   managementView.includes('control.disabled = true'),
   'Dynamically rendered schedule controls are disabled until a draft workspace is active');
-assert.ok(floorMonitorManager.includes('ابدأ «تعديل التوزيع المعتمد»') &&
-  floorMonitorManager.includes('window.ExamDistributionWorkspace?.activeMode'),
-  'Floor-monitor management explains the workspace requirement instead of misreporting missing administrator access');
+assert.ok(floorMonitorManager.includes('hasOfficialEditDraft') &&
+  floorMonitorManager.includes('استئناف مسودة التعديل المحفوظة') &&
+  floorMonitorManager.includes('data-fm-resume-draft') &&
+  floorMonitorManager.includes('اعتماد التعديلات'),
+  'Floor-monitor management distinguishes an unapproved saved draft from the official roster and offers to resume it');
 assert.ok(floorMonitorManager.includes('getContext') &&
   floorMonitorManager.includes('resolveLegacySelection') &&
   floorMonitorManager.includes('سجلات مراقبي الدور القديمة'),
-  'The manager must provide subject-aware selection and a legacy-record review panel');
+  'The manager must provide unrestricted subject selection and a legacy-record review panel');
+const floorMonitorSubjectGateSource = distributionManager.match(/function floorMonitorConflict\([\s\S]*?\n  }/);
+assert.ok(floorMonitorSubjectGateSource &&
+  !floorMonitorSubjectGateSource[0].includes('isSubjectConflict') &&
+  !distributionManager.includes('يُستبعد معلمو مادة الاختبار من الفترة نفسها') &&
+  distributionManager.includes('لا يُشترط توافق تخصص المعلم مع مادة الاختبار'),
+  'Floor-monitor eligibility must not apply committee subject conflicts or subject-based exclusions');
+assert.ok(officialPrintCenter.includes('floorSource.filter(function (item) {') &&
+  officialPrintCenter.includes("return item && dateKey(item.date) === date;") &&
+  officialPrintCenter.includes('targetPeriod.names.push(val(person.name))'),
+  'Every official floor-monitor assignment, including a manual name, must be added to the regular WhatsApp period roster without a marker');
+assert.ok(officialPrintCenter.includes('manualFloorDots.add(personKey(teacher) + \'|\' + date)') &&
+  officialPrintCenter.includes('floorCell(teacher, date, band)') &&
+  officialPrintCenter.includes('om-floor-indicator'),
+  'A matched floor-monitor assignment must mark only the existing narrow floor-monitor cell on the teacher row');
+
+const officialFloorApprovalSubjectGateSource = html.match(/function getFloorMonitorApprovalViolations\([\s\S]*?\n    function getInteractiveAssignmentApprovalViolations/);
+assert.ok(officialFloorApprovalSubjectGateSource && !officialFloorApprovalSubjectGateSource[0].includes('isSubjectConflict'),
+  'Official edit approval must never apply a subject conflict to a floor monitor');
+
 assert.ok(distributionManager.includes('window.ExamFloorMonitorManagerAPI') &&
   distributionManager.includes('subjectKey') &&
   distributionManager.includes('persistDutyEditAtomically(snapshot)'),
@@ -1314,7 +1335,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v314['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v315['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1763,8 +1784,9 @@ const dailyMatrixChecks = {
   committeeCode9_1: dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>'),
   committeeCode9_2: dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>'),
   noDutySubjectOrReserve: !dayMatrixHtml.includes('om-duty-subject') && !dayMatrixHtml.includes('om-reserve-cell'),
-  genericDailyOnlyWarning: dayMatrixHtml.includes('om-reference-warning no-print') &&
-    dayMatrixHtml.includes('سيظهر في كشف التوقيع اليومي فقط'),
+  manualOnlyNamesStayOutOfMatrix: !dayMatrixHtml.includes('هشام البدوي') &&
+    !dayMatrixHtml.includes('اسم خارجي رقم 1') && !dayMatrixHtml.includes('مراقب خارجي مجهول'),
+  noManualOnlyWarning: !dayMatrixHtml.includes('om-reference-warning no-print'),
   noDuplicateTeacherRow: !dayMatrixHtml.includes('<td class="om-teacher">هشام البدوي</td>')
 };
 const failedDailyMatrixChecks = Object.entries(dailyMatrixChecks)
@@ -1829,11 +1851,8 @@ const reference64Html = printApi.matrixHtml([printDate1,matrixRangeStart,matrixR
 const referenceFloorDots = (reference64Html.match(/class="om-floor-indicator"/g) || []).length;
 const referenceUnmatchedAlert = reference64Html.match(/<aside id="unmatched-alert"[\s\S]*?<\/aside>/);
 assert.equal(referenceFloorDots,17,'The 64-teacher reference matrix must show exactly 17 matched floor-monitor dots');
-assert.ok(referenceUnmatchedAlert && (referenceUnmatchedAlert[0].match(/<li>/g)||[]).length===1 &&
-  referenceUnmatchedAlert[0].includes('سيظهر في كشف التوقيع اليومي فقط') &&
-  !referenceUnmatchedAlert[0].includes('هشام البدوي') &&
-  referenceUnmatchedAlert[0].includes('data-open-floor-manager'),
-  'The 17 matched floor-monitor names must create one generic on-screen-only alert and a link to teacher selection, without exposing an external name');
+assert.equal(referenceUnmatchedAlert, null,
+  'Manual-only names must stay out of the teacher matrix without adding warning panels or changing its layout');
 const reference64Pages = reference64Html.split('<section class="om-page om-reference-page ').slice(1)
   .map(section => section.split('</section>')[0]);
 assert.equal(reference64Pages.length,3,'Sixty-four teachers must occupy exactly three A4 landscape pages');
