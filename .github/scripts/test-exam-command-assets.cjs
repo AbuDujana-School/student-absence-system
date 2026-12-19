@@ -45,7 +45,7 @@ inlineExamScripts.forEach((match, index) => {
 assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
   'Exam Control must define the Grade 12 print route only once');
 
-const stylesheetHref = './exam-command.css?v=20261219-release-advisory-2';
+const stylesheetHref = './exam-command.css?v=20261219-three-card-settings-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261219-linked-correction-cohorts-3';
@@ -60,8 +60,8 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261218-w
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-correction-critical-day-analysis-3';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-reserve-matrix-fast-5';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-three-card-flow-1';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-synchronized-report-tabs-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-hours-report-kpi-afterprint-2';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261219-hours-report-kpi-afterprint-2') &&
@@ -428,6 +428,18 @@ assert.ok(html.includes('id="exam-distribution-manager"') &&
   html.includes('id="edm-date-list"') && html.includes('id="edm-committee-body"') &&
   html.includes('id="edm-auto-run"'),
   'The distribution manager must expose the date summary, committee table and explicit whole-period allocation action');
+assert.ok(html.includes('id="edm-home-view"') &&
+  html.includes('data-edm-home-action="edit"') &&
+  html.includes('data-edm-home-action="new"') &&
+  html.includes('data-edm-home-action="settings"') &&
+  html.includes('id="edm-workspace-view"') &&
+  html.includes('id="edm-settings-view"'),
+  'Distribution management must begin with the three-card landing and separate workspace/settings views');
+assert.ok(distributionManager.includes("async function openWorkspaceFromLanding(mode)") &&
+  distributionManager.includes("async function openSettingsFromLanding()") &&
+  distributionManager.includes("applyManagerView('home')") &&
+  distributionManager.includes("workspace.begin(mode)"),
+  'The three distribution cards must navigate to the existing isolated edit/new workspace APIs');
 assert.ok(html.indexOf(cloudScriptHref) < html.indexOf(distributionManagerScriptHref) &&
   html.indexOf(distributionManagerScriptHref) < html.indexOf(printGatesScriptHref) &&
   html.indexOf(printGatesScriptHref) < html.lastIndexOf('<script>'),
@@ -976,9 +988,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v311['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v312['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v179['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v180['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1048,13 +1060,20 @@ assert.ok(assetsMatch[1].includes(distributionManagerScriptHref),
   'Service Worker must precache the exact versioned distribution manager URL');
 assert.ok(assetsMatch[1].includes(interactiveEditorScriptHref),
   'Service Worker must precache the interactive editor for offline operation');
-assert.ok(html.includes('id="btn-floor-monitor-manager"') &&
+const floorMonitorEntryIndex = html.indexOf('id="btn-floor-monitor-manager"');
+const settingsViewIndex = html.indexOf('id="edm-settings-view"');
+const headerStartIndex = html.indexOf('class="exam-command-header-main');
+const navigationStartIndex = html.indexOf('class="exam-command-navigation');
+assert.ok(floorMonitorEntryIndex > settingsViewIndex &&
+  html.includes('id="edm-floor-monitor-settings"') &&
   html.includes('title="مراقبو الدور"') &&
-  html.includes('aria-label="مراقبو الدور"') &&
-  html.includes('w-9 h-9') &&
+  html.includes('aria-label="إدارة مراقبي الدور"') &&
+  html.includes('class="edm-floor-settings-button"') &&
   html.includes('id="modal-floor-monitor-manager"') &&
-  html.includes('src="' + floorMonitorManagerScriptHref + '"'),
-  'The independent floor-monitor manager must be a compact accessible icon beside committee distribution');
+  html.includes('src="' + floorMonitorManagerScriptHref + '"') &&
+  headerStartIndex >= 0 && navigationStartIndex > headerStartIndex &&
+  !html.slice(headerStartIndex,navigationStartIndex).includes('id="btn-floor-monitor-manager"'),
+  'The floor-monitor entry must live in unified distribution settings, outside the page header, while preserving its original modal and script');
 assert.match(html, /id="btn-print-menu" type="button" aria-haspopup="dialog"/,
   'The print center button must retain valid dialog semantics');
 assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
