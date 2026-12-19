@@ -232,7 +232,7 @@ function validManualSameDayCommitteeAssignments(
     const date = typeof row.date === "string" ? row.date : "";
     const rawMarker = row.manualSameDayAssignmentOverrideTeacherIds;
     if (rawMarker !== undefined) {
-      if (!allowManualSameDay || !Array.isArray(rawMarker) || rawMarker.length > 2) return false;
+      if (!Array.isArray(rawMarker) || rawMarker.length > 2 || (rawMarker.length > 0 && !allowManualSameDay)) return false;
       const markerIds = new Set<string>();
       for (const rawId of rawMarker) {
         if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 || markerIds.has(rawId)) return false;
@@ -267,7 +267,7 @@ function validManualSameDayCommitteeAssignments(
       typeof item.end === "number" && Number.isSafeInteger(item.end) &&
       item.start >= 0 && item.end <= 1440 && item.end > item.start
     )) return false;
-    if (intervals[1].start as number < (intervals[0].end as number)) return false;
+    if ((intervals[1].start as number) < (intervals[0].end as number)) return false;
   }
   for (const row of rows) {
     const marker = row.manualSameDayAssignmentOverrideTeacherIds;
