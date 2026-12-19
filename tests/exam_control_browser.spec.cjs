@@ -15791,6 +15791,7 @@ test("interactive edit preserves same-day floor-monitor duty and blocks committe
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
   await editor.locator("[data-editor-day]").selectOption("2026/12/21");
+  await editor.locator('[data-editor-filter="busy"]').click();
 
   const floorTeacher = editor.locator('[data-editor-teacher="duty-swap-teacher-3"]');
   await expect(floorTeacher).toContainText("مراقب دور");
@@ -15818,6 +15819,8 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
     { id: "pool-correction", name: "معلم اللغة العربية", nat: "وافد",
       subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade9"], excludedDates: [] },
     { id: "pool-available", name: "معلم متاح", nat: "عماني",
+      subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+    { id: "pool-anchor", name: "معلم مثبت لفتح مساحة التعديل", nat: "وافد",
       subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
   ];
   const payload = {
@@ -15830,14 +15833,19 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
       { id: "pool-own-subject-exam", stageId: "grade9", grade: "تاسع",
         day: "الأحد", date: "2026/12/20", start: "08:00", end: "10:00",
         startMin: 480, endMin: 600, hours: 2, periodId: "1",
-        subject: "الرياضيات", subjKeys: ["الرياضيات"] }
+        subject: "الرياضيات", subjKeys: ["الرياضيات"] },
+      { id: "pool-anchor-exam", stageId: "grade9", grade: "تاسع",
+        day: "الاثنين", date: "2026/12/21", start: "08:00", end: "10:00",
+        startMin: 480, endMin: 600, hours: 2, periodId: "2",
+        subject: "اختبار عام", subjKeys: ["اختبار عام"] }
     ],
     teachers: {
       omani: teachers.filter(teacher => teacher.nat === "عماني"),
       expat: teachers.filter(teacher => teacher.nat === "وافد")
     },
     assignments: [
-      { uid: "pool-own-subject-exam_c1", inv1Id: null, inv2Id: null }
+      { uid: "pool-own-subject-exam_c1", inv1Id: null, inv2Id: null },
+      { uid: "pool-anchor-exam_c1", inv1Id: "pool-anchor", inv2Id: null }
     ],
     lockedCommittees: {},
     monitorCountByStageDate: { "grade9|2026/12/20": 1 },
