@@ -1031,9 +1031,12 @@ const ConstraintValidator = {
           .map(normalizeKey)
           .filter(Boolean)
           .flatMap(key => key === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)' ? ['العلوم'] : [key]))];
+        // Trigger eligibility follows the actual configured exam subject only.
+        // subjectMatchKeys remain beneficiary-matching keys and must never turn
+        // linked History/Economic Geography/Biology aliases into trigger subjects.
         const groups = this.getGradingGroupsForExam({
-          subject: subjectLabel,
-          subjKeys: subjectMatchKeys
+          subject: subjectKey,
+          subjKeys: [subjectKey]
         });
         if (!groups.length) return;
 
