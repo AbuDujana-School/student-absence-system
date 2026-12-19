@@ -3723,10 +3723,9 @@
         if (!subjectKey) {
           conflicts.push('سجل مراقب الدور للمعلم ' + (teacher.name || teacherId) +
             ' بتاريخ ' + date + ' غير مرتبط بمادة؛ راجعه أو أزله قبل الاعتماد.');
-        } else if (subjectRecords.some(record => ConstraintValidator.isSubjectConflict(teacher, record))) {
-          conflicts.push('تخصص المعلم ' + (teacher.name || teacherId) +
-            ' يتعارض مع مادة الاختبار المرتبطة بمراقبة الدور بتاريخ ' + date + '.');
         }
+        // A floor monitor is stationed outside exam rooms. Subject compatibility
+        // is enforced for committee seats, never for floor-monitor assignments.
       });
 
       (Array.isArray(committees) ? committees : []).forEach(committee => {
