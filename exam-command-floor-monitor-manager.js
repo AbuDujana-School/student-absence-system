@@ -27,6 +27,16 @@
     });
     return names;
   }
+  function hasIndividualExceptionOnDate(teacherId, date) {
+    const roster = [
+      ...(state.teachers?.omani || []),
+      ...(state.teachers?.expat || [])
+    ];
+    const teacher = roster.find(item => String(item?.id || '') === String(teacherId || ''));
+    return Array.isArray(teacher?.excludedDates) && teacher.excludedDates.some(value =>
+      String(value || '').slice(0, 10).replace(/-/g, '/') === String(date || '').slice(0, 10).replace(/-/g, '/')
+    );
+  }
   function render() {
     const target = $('floor-monitor-manager-content');
     if (!target) return;
@@ -71,6 +81,9 @@
       return;
     }
     const assignments = context.assignments || [];
+    const workspace = window.ExamDistributionWorkspace || {};
+    const activeMode = workspace.activeMode || null;
+    const hasSavedEditDraft = workspace.hasOfficialEditDraft === true;
     const disabled = !context.editable;
     const legacy = (context.legacyAssignments || []).map(item => {
       const who = item.displayName || context.teachers.find(person => person.id === String(item.teacherId))?.name || 'معلم محفوظ سابقاً';
@@ -117,8 +130,13 @@
           const candidates = [...(candidatesResult.subject || []), ...(candidatesResult.other || [])]
             .filter((person,index,all) => person && person.id && !selectedIds.has(String(person.id)) &&
               all.findIndex(item => String(item?.id || '') === String(person.id)) === index);
-          const options = candidates.map(person => '<option value="' + esc(person.id) + '">' +
-            esc(person.name || person.id) + '</option>').join('');
+          const options = candidates.map(person => {
+            const hasException = hasIndividualExceptionOnDate(person.id, day.date);
+            const label = String(person.name || person.id) +
+              (hasException ? ' — استثناء هذا اليوم (متاح لمراقبة الدور)' : '');
+            return '<option value="' + esc(person.id) + '" data-name="' + esc(person.name || person.id) + '">' +
+              esc(label) + '</option>';
+          }).join('');
           const label = context.subjectLabels?.[key] || subject.subject;
           const grades = [...subject.grades].filter(Boolean).join('، ');
           return '<article class="fm-subject-card" data-fm-entry data-period-id="' + esc(period.periodId) +
@@ -149,18 +167,29 @@
         periodCards + '<div class="fm-day-actions">' +
         '<span>احفظ اليوم كاملاً؛ ويمكن الجمع بين أسماء المعلمين وأسماء «آخر» الخارجية.</span>' +
         '<button type="button" data-fm-save-day data-date="' + esc(day.date) + '"' +
-        (disabled ? ' disabled' : '') + '>حفظ مراقبي هذا اليوم</button></div></article>';
+        (disabled ? ' disabled' : '') + '>حفظ اليوم في المسودة</button></div></article>';
     }).join('');
     target.innerHTML = legacyPanel +
-      '<p class="fm-intro">تُعرض الأيام والمواد تلقائياً من جدول الاختبارات. اختر مراقب الدور من دليل المعلمين، أو اختر «آخر» لإضافة اسم خارجي كما تريد ظهوره في الكشف. الأسماء الخارجية لا تُضاف إلى دليل المعلمين ولا تدخل في توزيع مراقبي اللجان أو حساب ساعاتهم.</p>' +
+      '<p class="fm-intro">تُعرض الأيام والمواد تلقائياً من جدول الاختبارات. اختر مراقب الدور من دليل المعلمين، أو اختر «آخر» لإضافة اسم خارجي كما تريد ظهوره في الكشف. الاستثناء الفردي للمعلم في هذا التاريخ يمنعه من مقاعد اللجان فقط، ولا يمنع تكليفه مراقب دور ما دام لا يوجد تعارض فعلي مع لجنة أو مهمة مراقبة أخرى. تظهر ملاحظة الاستثناء بجوار اسم المعلم في القائمة. الأسماء الخارجية لا تُضاف إلى دليل المعلمين ولا تدخل في توزيع مراقبي اللجان أو حساب ساعاتهم.</p>' +
       cards;
-    if (!context.editable) {
-      const hasWorkspace = ['new', 'edit'].includes(window.ExamDistributionWorkspace?.activeMode);
-      const notice = !hasWorkspace
-        ? 'البيانات الرسمية معروضة للمعاينة فقط. ابدأ «تعديل التوزيع المعتمد» من شريط مساحة العمل أعلى الصفحة لتمكين حفظ تغييرات مراقبي الدور.'
-        : 'المعاينة متاحة الآن؛ يتاح الحفظ بعد انتهاء أي عملية حفظ أو مراجعة مقترح التوزيع.';
+    if (context.editable) {
+      const notice = activeMode === 'edit'
+        ? 'أنت تعدل مسودة التشكيلة الرسمية. زر «حفظ اليوم في المسودة» يحفظ الإضافة أو الحذف سحابياً داخل المسودة فقط؛ لا تتغير الكشوفات الرسمية أو المعاينة حتى تضغط «اعتماد التعديلات» من شريط مساحة العمل أعلى الصفحة.'
+        : 'أنت داخل مسودة توزيع جديدة. تغييرات مراقبي الدور تحفظ في المسودة فقط، ولا تصبح رسمية قبل اعتماد التوزيع.';
       target.insertAdjacentHTML('afterbegin',
-        '<p class="fm-readonly">' + esc(notice) + '</p>');
+        '<p class="fm-draft-status" role="status">' + esc(notice) + '</p>');
+    } else if (hasSavedEditDraft && !activeMode) {
+      target.insertAdjacentHTML('afterbegin',
+        '<section class="fm-draft-status" role="status">' +
+        '<strong>لديك مسودة تعديل محفوظة ولم تعتمد بعد.</strong>' +
+        '<p>الأسماء الظاهرة أدناه هي من النسخة الرسمية المعتمدة؛ لذلك قد ترى أسماء حذفتها من المسودة بعد تحديث الصفحة. لم يُفقد حذفك المحفوظ. استأنف المسودة لعرض التغييرات، ثم اضغط «اعتماد التعديلات» لنشرها رسمياً.</p>' +
+        '<button type="button" data-fm-resume-draft>استئناف مسودة التعديل المحفوظة</button>' +
+        '</section>');
+    } else if (!context.editable) {
+      target.insertAdjacentHTML('afterbegin',
+        '<p class="fm-readonly">' +
+        'أنت تشاهد النسخة الرسمية المعتمدة للقراءة فقط. لتمكين التعديل، افتح «تعديل التشكيلة الرسمية» من شريط مساحة العمل أعلى الصفحة، ثم اعتمد التعديلات بعد الانتهاء.' +
+        '</p>');
     }
   }
   document.addEventListener('DOMContentLoaded', () => {
@@ -173,6 +202,26 @@
       if (event.key === 'Escape') close();
     });
     $('floor-monitor-manager-content')?.addEventListener('click', async event => {
+      const resumeDraftButton = event.target.closest('button[data-fm-resume-draft]');
+      if (resumeDraftButton && !resumeDraftButton.disabled) {
+        const workspace = window.ExamDistributionWorkspace;
+        if (!workspace || typeof workspace.resume !== 'function') return;
+        resumeDraftButton.disabled = true;
+        resumeDraftButton.textContent = 'جارٍ استئناف المسودة...';
+        try {
+          const resumed = await workspace.resume('edit');
+          if (resumed) render();
+          else {
+            resumeDraftButton.disabled = false;
+            resumeDraftButton.textContent = 'استئناف مسودة التعديل المحفوظة';
+          }
+        } catch (error) {
+          console.error('Unable to resume saved floor-monitor draft', error);
+          resumeDraftButton.disabled = false;
+          resumeDraftButton.textContent = 'استئناف مسودة التعديل المحفوظة';
+        }
+        return;
+      }
       const removePerson = event.target.closest('button[data-fm-remove-person]');
       if (removePerson) {
         removePerson.closest('[data-fm-person-row]')?.remove();
@@ -195,7 +244,9 @@
         } else {
           teacherId = choice.value;
           const option = choice.options[choice.selectedIndex];
-          name = String(option?.textContent || '').trim();
+          // Keep the canonical directory name separate from the visible
+          // exception hint appended to the option label.
+          name = String(option?.dataset?.name || option?.textContent || '').trim();
           if (!teacherId || !name) return;
         }
         const list = card.querySelector('[data-fm-person-list]');
@@ -277,6 +328,11 @@
     '.fm-dialog-head h2{font-size:20px;font-weight:900}.fm-dialog-head p{font-size:12px;color:#cbd5e1}',
     '.fm-close{border:1px solid #64748b;border-radius:10px;padding:8px 12px}',
     '.fm-intro{padding:10px 12px;border:1px solid #35506b;border-radius:12px;background:#10243a;color:#e2e8f0;font-size:12px;line-height:1.8}',
+    '.fm-draft-status{padding:12px 14px;border:1px solid #d6a54a;border-radius:12px;background:#26364a;color:#fff7df;font-size:12px;line-height:1.9;margin:10px 0}',
+    '.fm-draft-status strong{display:block;color:#fbbf24;font-size:13px;font-weight:950;margin-bottom:4px}',
+    '.fm-draft-status p{margin:3px 0 9px;color:#f1f5f9}',
+    '.fm-draft-status button{border:1px solid #0f766e;border-radius:9px;background:#0f766e;color:#fff;padding:8px 12px;font-size:11px;font-weight:900;cursor:pointer}',
+    '.fm-draft-status button:disabled{opacity:.55;cursor:wait}',
     '.fm-day-card{border:1px solid #49627b;background:#11243a;border-radius:17px;padding:14px;margin:13px 0}',
     '.fm-day-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 2px 12px;border-bottom:1px solid #3b536c}',
     '.fm-day-head strong{display:block;font-size:18px;font-weight:950;color:#f8fafc}.fm-day-head small{display:block;margin-top:4px;color:#cbd5e1;font-size:12px}',
