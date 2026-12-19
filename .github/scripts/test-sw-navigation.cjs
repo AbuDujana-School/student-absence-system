@@ -103,7 +103,7 @@ async function navigate(path) {
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
 
-  const assetsMatch = source.match(/const EXAM_CONTROL_ASSETS = \\[([\\s\\S]*?)\\];/);
+  const assetsMatch = source.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
   assert.ok(assetsMatch, 'Service Worker must declare the dedicated Exam Control offline asset list');
   const examControlAssets = vm.runInNewContext('[' + assetsMatch[1] + ']');
   const examAssetUrl = filename => {
