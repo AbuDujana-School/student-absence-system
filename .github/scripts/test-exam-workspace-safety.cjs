@@ -128,7 +128,7 @@ assert.match(html, /additionalByDate\.get\(date\)[\s\S]*?additionalReserved\.has
   'An additional standby teacher must not be listed for multiple periods in one day.');
 assert.match(html, /specialOverlap[\s\S]*?start<Number\(group\.endMin\)&&Number\(group\.startMin\)<end/,
   'A special-committee duty blocks standby only when its actual time overlaps the exam period.');
-assert.match(html, /requiredNationality===nationality/,
+assert.match(html, /nationality===requiredNationality/,
   'Standby candidates must meet each committee’s configured nationality requirement.');
 assert.match(printCenter, /oh-correction-day/,
   'Correction days must be printed with their dedicated green cell class.');
