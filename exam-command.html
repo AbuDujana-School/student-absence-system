@@ -3209,7 +3209,7 @@
         }
       }),
       StandbyAllocator: Object.freeze({
-        plan(committees, roster, releaseMap, teacherStats, requiredPerPeriod = 1) {
+        plan(committees, roster, releaseMap, teacherStats, requiredPerPeriod = 1, additionalAssignments = []) {
           const source = Array.isArray(committees) ? committees.filter(item =>
             ['grade9','grade10','grade11'].includes(String(item.stageId || ''))
           ) : [];
@@ -3279,10 +3279,21 @@
             [committee.inv1?.id || committee.inv1Id, committee.inv2?.id || committee.inv2Id]
               .filter(Boolean).forEach(id => addActualDuty(id, committee));
           });
-          const paidAssignments = (Array.isArray(state.assignments) ? state.assignments : [])
-            .filter(item => typeof isGrade12CommitteeRecord === 'function'
-              ? isGrade12CommitteeRecord(item)
-              : (String(item?.stageId || '') === 'grade12' || /ثاني عشر/.test(String(item?.grade || ''))));
+          const isPaidRecord = item => typeof isGrade12CommitteeRecord === 'function'
+            ? isGrade12CommitteeRecord(item)
+            : (String(item?.stageId || '') === 'grade12' || /ثاني عشر/.test(String(item?.grade || '')));
+          const paidAssignmentsByKey = new Map();
+          [...(Array.isArray(state.assignments) ? state.assignments : []),
+            ...(Array.isArray(additionalAssignments) ? additionalAssignments : [])]
+            .filter(isPaidRecord).forEach(item => {
+              const key = String(item?.uid || [
+                dutyDate(item?.date),String(item?.periodId || item?.periodNumber || ''),
+                String(item?.inv1?.id || item?.inv1Id || ''),
+                String(item?.inv2?.id || item?.inv2Id || '')
+              ].join('|'));
+              if (!paidAssignmentsByKey.has(key)) paidAssignmentsByKey.set(key,item);
+            });
+          const paidAssignments = [...paidAssignmentsByKey.values()];
           paidAssignments.forEach(committee => {
             [committee.inv1?.id || committee.inv1Id, committee.inv2?.id || committee.inv2Id]
               .filter(Boolean).forEach(id => addActualDuty(id, committee));
@@ -3771,7 +3782,8 @@
       }
       const standbyPlan = ExamDistributionEngine.StandbyAllocator.plan(
         bestResult.committees, allTeachers, releaseMap,
-        bestResult.teacherStats, state.standbyRequiredPerPeriod ?? 1
+        bestResult.teacherStats, state.standbyRequiredPerPeriod ?? 1,
+        grade12Plan.committees
       );
       const engineReport = ExamDistributionEngine.DistributionReporter.build({
         analysis,
