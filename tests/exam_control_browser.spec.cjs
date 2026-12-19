@@ -17134,6 +17134,9 @@ test("teacher-day matrix colors saved correction release green and actual floor-
   payload.teachers = {
     omani: [
       { id: "matrix-correction-teacher", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
+      { id: "matrix-chemistry-teacher", name: "معلم الكيمياء", nat: "عماني", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
+      { id: "matrix-biology-teacher", name: "معلم الأحياء", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"], excludedDates: [] },
+      { id: "matrix-environment-teacher", name: "معلم العلوم البيئية", nat: "عماني", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade9"], excludedDates: [] },
       { id: "matrix-floor-teacher", name: "مراقب الدور", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
     ],
     expat: []
@@ -17150,11 +17153,53 @@ test("teacher-day matrix colors saved correction release green and actual floor-
     }
   };
   payload.assignments = [
-    { uid: "matrix-physics-paper_c1", inv1Id: null, inv2Id: null },
-    { uid: "matrix-floor-paper_c1", inv1Id: null, inv2Id: null }
+    {
+      uid: "matrix-physics-paper_c1",
+      examId: "matrix-physics-paper",
+      stageId: "grade9",
+      grade: "تاسع",
+      committeeNum: 1,
+      committeeLabel: "لجنة 1",
+      date: "2026/12/20",
+      day: "الأحد",
+      subject: "الفيزياء",
+      subjKeys: ["الفيزياء"],
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      inv1: null,
+      inv2: null,
+      inv1Id: null,
+      inv2Id: null
+    },
+    {
+      uid: "matrix-floor-paper_c1",
+      examId: "matrix-floor-paper",
+      stageId: "grade9",
+      grade: "تاسع",
+      committeeNum: 1,
+      committeeLabel: "لجنة 1",
+      date: "2026/12/24",
+      day: "الخميس",
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"],
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      inv1: null,
+      inv2: null,
+      inv1Id: null,
+      inv2Id: null
+    }
   ];
   payload.floorMonitorAssignments = [
-    { teacherId: "matrix-floor-teacher", date: "2026/12/24", periodId: "1", subjectLabel: "الرياضيات" }
+    { teacherId: "matrix-floor-teacher", date: "2026/12/24", periodNumber: "1", subjectLabel: "الرياضيات" }
   ];
   await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -17164,14 +17209,24 @@ test("teacher-day matrix colors saved correction release green and actual floor-
   });
   const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
   await expect(matrix).toBeVisible();
-  const correctionRow = matrix.locator('tr[data-editor-matrix-teacher="matrix-correction-teacher"]');
+  const correctionTeacherIds = [
+    "matrix-correction-teacher",
+    "matrix-chemistry-teacher",
+    "matrix-biology-teacher",
+    "matrix-environment-teacher"
+  ];
+  for (const id of correctionTeacherIds) {
+    const row = matrix.locator('tr[data-editor-matrix-teacher="' + id + '"]');
+    await expect(row.locator('.matrix-task.correction')).toHaveCount(1);
+    await expect(row.locator('.matrix-task.correction')).toContainText("تصحيح (ت)");
+  }
   const floorRow = matrix.locator('tr[data-editor-matrix-teacher="matrix-floor-teacher"]');
-  const correctionCard = correctionRow.locator('.matrix-task.correction');
   const floorCard = floorRow.locator('.matrix-task.floor');
-  await expect(correctionCard).toHaveCount(1);
-  await expect(correctionCard).toContainText("تصحيح (ت)");
   await expect(floorCard).toHaveCount(1);
   await expect(floorCard).toContainText("مراقبة الدور");
+  const emptyDayCell = floorRow.locator('td[data-editor-matrix-date="2026/12/20"]');
+  await expect(emptyDayCell.locator('.matrix-empty')).toHaveCount(1);
+  await expect(emptyDayCell.locator('.matrix-task')).toHaveCount(0);
   const colors = await page.evaluate(() => ({
     correction: getComputedStyle(document.querySelector(
       '#edm-interactive-editor .matrix-task.correction'
