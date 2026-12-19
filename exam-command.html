@@ -3291,7 +3291,7 @@
                 String(item?.inv1?.id || item?.inv1Id || ''),
                 String(item?.inv2?.id || item?.inv2Id || '')
               ].join('|'));
-              if (!paidAssignmentsByKey.has(key)) paidAssignmentsByKey.set(key,item);
+              paidAssignmentsByKey.set(key,item); // later proposed rows override their older official counterpart.
             });
           const paidAssignments = [...paidAssignmentsByKey.values()];
           paidAssignments.forEach(committee => {
