@@ -1,6 +1,6 @@
 // 2026-12-19: refresh the day-eligibility editor and precache the current Exam Control assets.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v306';
+const CACHE_NAME = 'abudujana-app-v307';
 const APP_SHELL = [
   './',
   './index.html',
@@ -52,7 +52,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v174';
+const RUNTIME_CACHE = 'abudujana-static-v175';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
