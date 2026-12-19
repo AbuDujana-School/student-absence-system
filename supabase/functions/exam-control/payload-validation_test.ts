@@ -184,6 +184,19 @@ Deno.test("rejects malformed v8 workspace metadata or nested snapshots", () => {
   assert(!validExamPayload(missingOfficial), "A workspace must never be accepted without its official baseline.");
 });
 
+Deno.test("validates the persisted primary standby count without requiring a schema migration", () => {
+  const payload = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  assert(validExamPayload(payload), "Older payloads without a standby count must continue to hydrate.");
+  for (const count of [0, 1, 2, 3, 4, 5]) {
+    payload.standbyRequiredPerPeriod = count;
+    assert(validExamPayload(payload), "A whole primary standby count from zero through five must be accepted.");
+  }
+  for (const count of [-1, 6, 1.5, "2", true]) {
+    payload.standbyRequiredPerPeriod = count;
+    assert(!validExamPayload(payload), "Malformed or out-of-range standby counts must be rejected.");
+  }
+});
+
 Deno.test("accepts schema v7 and the intentionally unconfigured Grade 12 stage", () => {
   assert(validExamPayload(basePayload()), "A schema v7 zero-section Grade 12 stage must be accepted before school configuration.");
 });
