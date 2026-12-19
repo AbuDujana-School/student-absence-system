@@ -934,7 +934,7 @@
           '<div class="om-ref-school">مدرسة أبو دجانة الأنصاري للبنين <bdi dir="ltr">(9-12)</bdi></div></div>' +
           '<div class="om-ref-header-center"><h1>كشف توزيع المراقبين ومراقبي الدور — الاختبارات النهائية</h1>' +
           '<div class="om-ref-meta">الفترة: <bdi dir="ltr">' + esc(periodRange) + '</bdi> | عدد المعلمين: <strong>' +
-          displayRoster.length + '</strong> | الصفوف: <bdi dir="ltr">9 - 10 - 11 - 12</bdi></div></div>' +
+          model.roster.length + '</strong> | الصفوف: <bdi dir="ltr">9 - 10 - 11 - 12</bdi></div></div>' +
           '<div class="om-ref-header-left"><div>الفصل الدراسي: <strong>' + esc(semesterLabel) + '</strong></div>' +
           '<div>العام الدراسي: <strong><bdi dir="ltr">' + esc(academicYear) + '</bdi></strong></div></div></header>' +
           '<div class="om-reference-legend">' +
