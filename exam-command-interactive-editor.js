@@ -245,6 +245,10 @@
     if(ConstraintValidator.isGradingReleaseDay(teacher,dateKey(target.date),getReleaseMap()))return 'هذا تاريخ تصحيح للمعلم (ت)، ولا يمكن تكليفه بالمراقبة.';
     if(floorDuty(teacher,target))return 'لدى المعلم تكليف مراقب دور في هذا التاريخ.';
     if(specialDuty(teacher,target))return 'لدى المعلم تكليف في اللجنة الخاصة يتعارض مع هذا التاريخ.';
+    const basicReservePeriod=activeRenderContext?.rows===rows
+      ? activeRenderContext.standbyBasicByTeacherDate?.get(String(teacher.id)+'|'+dateKey(target.date)) : null;
+    if(basicReservePeriod && String(getExamPeriodId(target))!==String(basicReservePeriod))
+      return 'المعلم احتياط أساسي للفترة '+basicReservePeriod+' في هذا اليوم؛ لا يمكن نقله إلى فترة أخرى.';
     if(ConstraintValidator.isSubjectConflict(teacher,target))return 'تخصص المعلم يتعارض مع مادة الاختبار.';
     const sameDayRows=assignmentsOnDate(rows,teacher.id,dateKey(target.date),ignored);
     if(sameDayRows.length){
@@ -433,6 +437,32 @@
     if(!storageDay||!dates.includes(storageDay))storageDay=dates[0];
     const query=searchQuery.trim().toLocaleLowerCase('ar');
     const people=activeRenderContext?.rows===rows?activeRenderContext.roster:roster();
+    const coreRoster=getCoreDistributionTeacherRoster(people);
+    const standbyPlan=which==='proposal'&&state.pendingDistributionProposal?.standbyPlan
+      ? state.pendingDistributionProposal.standbyPlan
+      : (window.ExamDistributionEngine?.StandbyAllocator?.plan?.(
+          rows,coreRoster,getReleaseMap(),[...stats.values()],state.standbyRequiredPerPeriod??1
+        ) || {periods:[]});
+    const standbyBasicByTeacherDate=new Map(),standbyMetaByTeacherDate=new Map();
+    (standbyPlan.periods||[]).filter(period=>dateKey(period.date)===storageDay).forEach(period=>{
+      (period.basic||[]).forEach(item=>{
+        const key=String(item.id)+'|'+storageDay;
+        standbyBasicByTeacherDate.set(key,String(period.periodId||''));
+        standbyMetaByTeacherDate.set(key,{
+          type:'basic',periods:[String(period.label||period.periodId||'')]
+        });
+      });
+      (period.additional||[]).forEach(item=>{
+        const key=String(item.id)+'|'+storageDay;
+        if(standbyBasicByTeacherDate.has(key))return;
+        const meta=standbyMetaByTeacherDate.get(key)||{type:'additional',periods:[]};
+        if(!meta.periods.includes(String(period.label||period.periodId||'')))
+          meta.periods.push(String(period.label||period.periodId||''));
+        standbyMetaByTeacherDate.set(key,meta);
+      });
+    });
+    if(activeRenderContext?.rows===rows)
+      activeRenderContext.standbyBasicByTeacherDate=standbyBasicByTeacherDate;
     const availableForDay=people.filter(teacher=>
       !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length
     ).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
@@ -456,11 +486,16 @@
       const canUse=available&&(which==='proposal'||which==='edit');
       const statusLabel=item.status.label;
       const isSelected=String(selected?.teacherId||'')===String(teacher.id);
+      const reserveMeta=standbyMetaByTeacherDate.get(String(teacher.id)+'|'+storageDay);
+      const reserveBadge=reserveMeta
+        ? '<small class="edm-ie-reserve-tag '+(reserveMeta.type==='basic'?'basic':'additional')+'">'+
+          (reserveMeta.type==='basic'?'احتياط أساسي':'احتياط إضافي')+' · '+esc(reserveMeta.periods.join('، '))+'</small>'
+        : '';
       return '<article class="edm-ie-storage-person '+(available?'available':'busy')+(isSelected?' selected':'')+'"'+
         ' data-editor-teacher="'+esc(teacher.id)+'"'+
         (canUse?' draggable="true" data-editor-drag="storage" data-editor-held="'+(isHeld?'true':'false')+'"':'')+'>'+
         '<div><strong>'+esc(teacherName(teacher))+'</strong><small>'+esc(teacher.subject||'التخصص غير محدد')+' · '+
-        esc(teacherNat(teacher)||'الجنسية غير مؤكدة')+'</small><b>'+esc(statusLabel)+'</b></div>'+
+        esc(teacherNat(teacher)||'الجنسية غير مؤكدة')+'</small><b>'+esc(statusLabel)+'</b>'+reserveBadge+'</div>'+
         teacherMeta(teacher,stat,rows)+'<div class="edm-ie-pool-actions">'+
         '<button type="button" data-editor-pick-storage="'+esc(teacher.id)+'" aria-pressed="'+(isSelected?'true':'false')+'"'+(canUse?'':' disabled')+'>'+(isSelected?'تم التحديد ✓':'تحديد للنقل')+'</button>'+
         (isHeld?'<button type="button" class="store" data-editor-unhold="'+esc(teacher.id)+'">إعادة إلى بلا تكليف</button>':'')+
@@ -749,6 +784,9 @@
       id+' .edm-ie-storage-person strong{font-size:11.5px}',
       id+' .edm-ie-storage-person small{font-size:9.5px}',
       id+' .edm-ie-storage-person b{font-size:9.5px;line-height:1.55}',
+      id+' .edm-ie-reserve-tag{display:inline-block;margin-top:4px;padding:3px 6px;border-radius:6px;font-size:9px;font-weight:900}',
+      id+' .edm-ie-reserve-tag.basic{background:#dbeafe;color:#1e40af;border:1px solid #93c5fd}',
+      id+' .edm-ie-reserve-tag.additional{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}',
       id+' .edm-ie-pool-actions button{min-height:27px;padding:5px 8px;border:1px solid #a7d8c0;border-radius:7px;background:#ecfdf5;color:#166534;font-size:9.5px;font-weight:900}',
       id+' .edm-ie-pool-actions button.store{border-color:#f2d38d;background:#fffbeb;color:#92400e}',
       id+' .edm-ie-storage footer{gap:8px;padding:10px;background:#fff;font-size:9.5px}',
@@ -891,6 +929,15 @@
   function saveRows(rows,which,oldSnapshot,details) {
     if(which==='proposal'){
       syncRows(rows,which);
+      if(state.pendingDistributionProposal){
+        state.pendingDistributionProposal.standbyPlan=window.ExamDistributionEngine?.StandbyAllocator?.plan?.(
+          rows.filter(row=>['grade9','grade10','grade11'].includes(String(row.stageId||''))),
+          getCoreDistributionTeacherRoster(roster()),getReleaseMap(),
+          [...statsFor(rows).values()],state.standbyRequiredPerPeriod??1
+        ) || state.pendingDistributionProposal.standbyPlan;
+        if(state.pendingDistributionProposal.engineReport)
+          state.pendingDistributionProposal.engineReport.standbyPlan=state.pendingDistributionProposal.standbyPlan;
+      }
       if(details){const p=state.pendingDistributionProposal;p.editorManualChanges=[...(p.editorManualChanges||[]),String(details).slice(0,240)].slice(-30);}
       selected=null;render({skipValidation:true});
       window.refreshExamDistributionProposalSummary?.();
