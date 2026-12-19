@@ -385,7 +385,7 @@
     if (isCoreTeacherUnavailableOnDate(teacher, dateValue)) {
       return 'المعلم مكلف فعلياً بمراقبة الصف الثاني عشر في اليوم نفسه.';
     }
-    if (ConstraintValidator.isExcused(teacher, dateValue)) return 'المعلم لديه عذر أو استثناء في هذا اليوم.';
+    // Individual no-committee exceptions do not prohibit manager-selected floor-monitor coverage.
     if (ConstraintValidator.isGradingReleaseDay(teacher, dateValue, activeProposal()?.releaseMap || state.coreReleaseMap || state.releaseMap || {})) {
       return 'المعلم مفرغ لتصحيح مادته في هذا اليوم.';
     }
@@ -2368,9 +2368,6 @@
       if (previousFloorDays.size && teacherHours > highestHours - 5) {
         showToast('لا يمكن تكرار اختيار ' + teacher.name + ' في يوم آخر؛ نصابه لم يعد منخفضاً بما يكفي مقارنة بأعلى نصاب.', 'warning'); return false;
       }
-      if (ConstraintValidator.isExcused(teacher, keyDate)) {
-        showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه عذر أو استثناء في هذا اليوم.', 'warning'); return false;
-      }
       if (ConstraintValidator.isGradingReleaseDay(teacher, keyDate, releaseMap)) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ هو مفرغ للتصحيح في هذا اليوم.', 'warning'); return false;
       }
@@ -2628,7 +2625,6 @@
         (hasKnownHours(teacher.hours) && Number(teacher.hours) <= highestHours - 5);
       return source && repeatAllowed && !coreIds.has(teacher.id) &&
         !specialDutyIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
-        !ConstraintValidator.isExcused(source, keyDate) &&
         !ConstraintValidator.isGradingReleaseDay(source, keyDate, releaseMap) &&
         !ConstraintValidator.isSubjectConflict(source, exams[0]) &&
         !isCoreTeacherUnavailableOnDate(source, keyDate);
