@@ -870,6 +870,30 @@ test("edit workspace approval persists explicitly marked non-overlapping same-da
     }
   ]);
   await page.waitForFunction(() => document.getElementById("exam-cloud-status")?.dataset.tone === "good", null, { timeout: 15000 });
+
+  // Reload the saved edit workspace before approval. Exception markers must
+  // survive StorageManager serialization, local recovery, and cloud hydration.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
+  const restoredMarkers = await page.evaluate(() =>
+    ["duty-day-one_c1", "duty-day-two_c1"].map(uid => {
+      const row = state.assignments.find(item => item.uid === uid);
+      return {
+        uid, date: row?.date, startMin: row?.startMin, endMin: row?.endMin,
+        teacherId: row?.inv1?.id,
+        markers: row?.manualSameDayAssignmentOverrideTeacherIds || []
+      };
+    })
+  );
+  expect(restoredMarkers).toEqual([
+    { uid: "duty-day-one_c1", date: "2026/12/20", startMin: 480, endMin: 600,
+      teacherId: "duty-swap-teacher-1", markers: ["duty-swap-teacher-1"] },
+    { uid: "duty-day-two_c1", date: "2026/12/20", startMin: 600, endMin: 720,
+      teacherId: "duty-swap-teacher-1", markers: ["duty-swap-teacher-1"] }
+  ]);
   await ensureDistributionManagerOpen(page);
   await page.locator("#exam-workspace-approve-edit").click();
   await ensureDistributionManagerOpen(page);
