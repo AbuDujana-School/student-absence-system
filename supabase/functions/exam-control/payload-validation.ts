@@ -287,6 +287,10 @@ function validManualSameDayCommitteeAssignments(
 
 function validExamCorePayload(value: unknown, allowManualSameDayAssignments = false): value is Record<string, unknown> {
   if (!isPlainObject(value) || value.schemaVersion !== 7) return false;
+  if (value.standbyRequiredPerPeriod !== undefined && value.standbyRequiredPerPeriod !== null &&
+      (!Number.isSafeInteger(value.standbyRequiredPerPeriod) ||
+        (value.standbyRequiredPerPeriod as number) < 0 ||
+        (value.standbyRequiredPerPeriod as number) > 5)) return false;
   if (!Array.isArray(value.examSchedule) || value.examSchedule.length > 1000) return false;
   if (!Array.isArray(value.examStages) || value.examStages.length < 1 || value.examStages.length > 100) return false;
 
