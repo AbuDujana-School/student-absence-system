@@ -1607,7 +1607,7 @@ const ConstraintValidator = {
             if(!key)return null;
             if(!scenarioStatsById.has(key)){
               scenarioStatsById.set(key,{
-                id:key,hours:0,daysSet:new Set(),afternoonCount:0,specialCommitteeHours:0
+                id:key,hours:0,daysSet:new Set(),afternoonCount:0,slots:[],seenDutyKeys:new Set()
               });
             }
             return scenarioStatsById.get(key);
@@ -1618,22 +1618,31 @@ const ConstraintValidator = {
             const start=Number(record?.startMin),end=Number(record?.endMin);
             return Number.isFinite(start)&&Number.isFinite(end)&&end>start?(end-start)/60:0;
           };
-          const addScenarioDuty=(rawId,record,isSpecial=false)=>{
+          const addScenarioDuty=(rawId,record)=>{
             const stat=ensureScenarioStats(rawId);
-            if(!stat)return;
-            const date=normalizeDate(record?.date);
+            if(!stat||!record)return;
+            const id=String(rawId||'');
+            const identity=String(record.uid||[
+              id,normalizeDate(record.date),String(record.stageId||record.grade||''),
+              String(record.examId||''),String(record.committeeNum||''),
+              String(record.periodId||record.periodNumber||record.period||''),
+              String(record.startMin??''),String(record.endMin??''),String(record.subject||'')
+            ].join('|'));
+            if(stat.seenDutyKeys.has(identity))return;
+            stat.seenDutyKeys.add(identity);
+            stat.slots.push(record);
+            const date=normalizeDate(record.date);
             const hours=recordHours(record);
-            stat.hours+=isSpecial?0:hours;
-            if(isSpecial)stat.specialCommitteeHours+=hours;
+            stat.hours+=hours;
             if(date)stat.daysSet.add(date);
-            if(Number(record?.startMin)>=600)stat.afternoonCount++;
+            if(Number(record.startMin)>=600)stat.afternoonCount++;
           };
           // Recalculate workload from the proposed core assignments plus the
           // live paid Grade 12 and special-duty ledgers. This prevents a reserve
           // recommendation from using stale hours after a critical-day move.
           plannedAll.forEach(committee=>{
             [committee?.inv1?.id||committee?.inv1Id,committee?.inv2?.id||committee?.inv2Id]
-              .filter(Boolean).forEach(id=>addScenarioDuty(id,committee,false));
+              .filter(Boolean).forEach(id=>addScenarioDuty(id,committee));
           });
           (Array.isArray(state.assignments)?state.assignments:[])
             .filter(item=>typeof isGrade12CommitteeRecord==='function'
@@ -1645,7 +1654,7 @@ const ConstraintValidator = {
             });
           (window.ExamSpecialCommittee?.getPrintRecords?.()||[]).forEach(record=>{
             [record?.inv1?.id||record?.inv1Id,record?.inv2?.id||record?.inv2Id]
-              .filter(Boolean).forEach(id=>addScenarioDuty(id,record,true));
+              .filter(Boolean).forEach(id=>addScenarioDuty(id,record));
           });
           // Floor monitoring is a real school supervision duty too. It blocks
           // same-day eligibility above; its duration and date also belong in
@@ -1664,7 +1673,7 @@ const ConstraintValidator = {
                 startMin:Number.isFinite(Number(record?.startMin))
                   ?Number(record.startMin):Number(scheduled?.startMin)
               };
-              addScenarioDuty(record?.teacherId,duty,false);
+              addScenarioDuty(record?.teacherId,duty);
             });
           const scenarioTeacherStats=[...scenarioStatsById.values()];
           const reservePlan=standbyPlanner.plan(
