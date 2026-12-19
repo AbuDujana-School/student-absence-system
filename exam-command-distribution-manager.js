@@ -2430,6 +2430,13 @@
       const candidateResult = getIndependentFloorMonitorCandidates(keyDate, periodId, subjectKey);
       const candidateIds = new Set([...(candidateResult.subject || []), ...(candidateResult.other || [])]
         .map(item => String(item.id || '')));
+      // Existing names must remain removable even when their eligibility changed
+      // after the original appointment (for example, a new committee duty or
+      // correction release). Only newly added teachers must pass current eligibility.
+      const existingGroupTeacherIds = new Set((state.floorMonitorAssignments || []).filter(item =>
+        dayKey(item.date) === keyDate && String(item.periodId || '') === periodId &&
+        floorSubjectKey(item.subjectKey || '') === subjectKey && item.manualOnly !== true
+      ).map(item => String(item.teacherId || '')).filter(Boolean));
       for (const value of rawPeople) {
         const entry = value && typeof value === 'object' ? value : { name:value };
         const teacherId = String(entry.teacherId || '').trim();
@@ -2443,7 +2450,7 @@
         let normalizedPerson;
         if (teacherId) {
           const teacher = context.teachers.find(item => String(item.id) === teacherId);
-          if (!teacher || !candidateIds.has(teacherId)) {
+          if (!teacher || (!candidateIds.has(teacherId) && !existingGroupTeacherIds.has(teacherId))) {
             showToast('المعلم المختار لم يعد مؤهلاً أو متاحاً لمراقبة الدور في هذا اليوم؛ راجع التعارضات.', 'warning');
             return false;
           }
