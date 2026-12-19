@@ -561,9 +561,11 @@
     }));
     return tokens.size>0&&ConstraintValidator.isGradingReleaseDay(source,date,{[date]:tokens});
   }
-  function renderTeacherDayMatrix(rows,which,stats) {
+  function renderTeacherDayMatrix(rows,which,stats,onlyTeacherIds=null) {
     const context=activeRenderContext?.rows===rows?activeRenderContext:buildRenderContext(rows);
-    const people=context.roster||roster();
+    const allPeople=context.roster||roster();
+    const onlyIds=onlyTeacherIds instanceof Set?onlyTeacherIds:null;
+    const people=onlyIds?allPeople.filter(teacher=>onlyIds.has(String(teacher.id||''))):allPeople;
     const floorSchedule=Array.isArray(state?.examSchedule)?state.examSchedule:[];
     const activeFloorPeriods=new Set(floorSchedule
       .filter(exam=>['grade9','grade10','grade11'].includes(String(exam.stageId||'')))
@@ -660,11 +662,11 @@
         const matrixDrop=['edit','proposal'].includes(which)
           ?' data-editor-matrix-drop="true" data-editor-target-date="'+esc(date)+
             '" data-editor-target-teacher="'+esc(teacherId)+'"':'';
-        return '<td class="matrix-cell"'+matrixDrop+correctionDrop+'>'+
+        return '<td class="matrix-cell" data-editor-matrix-date="'+esc(date)+'"'+matrixDrop+correctionDrop+'>'+
           (tasks.length?tasks.join(''):'<div class="matrix-empty" aria-label="لا يوجد تكليف"> </div>')+'</td>';
       }).join('');
       const stat=stats?.get(teacherId);
-      return '<tr><th class="matrix-teacher"><b>'+esc(teacherName(teacher))+'</b><small>'+esc(teacher.subject||'التخصص غير محدد')+'</small>'+
+      return '<tr data-editor-matrix-teacher="'+esc(teacherId)+'"><th class="matrix-teacher"><b>'+esc(teacherName(teacher))+'</b><small>'+esc(teacher.subject||'التخصص غير محدد')+'</small>'+
         '<small>'+fmtHours(stat?.coreHours||0)+' س 9–11 · '+fmtHours(stat?.paidHours||0)+' س 12 · '+
         String(stat?.coreDays?.size||0)+' أيام أساسية</small></th>'+cells+'</tr>';
     }).join('');
@@ -1056,6 +1058,68 @@
     if(issue.startsWith('استثناء إداري:'))notify(issue+' سُجل الاستثناء على اللجنة.','warning');
     return true;
   }
+  function changedMatrixTeacherIds(previousRows,nextRows) {
+    const before=new Map((Array.isArray(previousRows)?previousRows:[]).map(row=>[String(row.uid||''),row]));
+    const after=new Map((Array.isArray(nextRows)?nextRows:[]).map(row=>[String(row.uid||''),row]));
+    const ids=new Set(),keys=new Set([...before.keys(),...after.keys()]);
+    keys.forEach(key=>{
+      const oldRow=before.get(key),newRow=after.get(key);
+      ['inv1','inv2'].forEach(slot=>{
+        const oldId=String(oldRow?.[slot]?.id||''),newId=String(newRow?.[slot]?.id||'');
+        if(oldId!==newId){if(oldId)ids.add(oldId);if(newId)ids.add(newId);}
+      });
+    });
+    return ids;
+  }
+  function patchMatrixAfterSave(rows,oldSnapshot) {
+    const panel=root||byId(ROOT_ID);
+    const matrix=panel?.querySelector('.edm-ie-matrix');
+    if(editorView!=='matrix'||!matrix||!oldSnapshot?.rows)return false;
+    const affectedIds=changedMatrixTeacherIds(oldSnapshot.rows,rows);
+    if(!affectedIds.size)return false;
+    const stats=statsFor(rows);
+    const previousContext=activeRenderContext;
+    try{
+      activeRenderContext=buildRenderContext(rows);
+      const partial=document.createElement('div');
+      partial.innerHTML=renderTeacherDayMatrix(rows,'edit',stats,affectedIds);
+      const partialRows=[...partial.querySelectorAll('tr[data-editor-matrix-teacher]')];
+      const body=matrix.querySelector('tbody');
+      if(!body)return false;
+      partialRows.forEach(nextRow=>{
+        const id=nextRow.getAttribute('data-editor-matrix-teacher');
+        const current=[...body.querySelectorAll('tr[data-editor-matrix-teacher]')]
+          .find(item=>item.getAttribute('data-editor-matrix-teacher')===id);
+        if(current)current.replaceWith(nextRow);
+        else body.appendChild(nextRow);
+      });
+      // Update only the compact metrics and storage panel; preserve the matrix
+      // table, its scroll position, and every unaffected teacher row.
+      const kpis=panel.querySelector('.edm-ie-kpis');
+      if(kpis)kpis.outerHTML=renderKpis(rows,summary(rows,stats,lastValidatedResult),true);
+      const storage=panel.querySelector('.edm-ie-storage');
+      if(storage){
+        const storageHost=document.createElement('div');
+        storageHost.innerHTML=renderStorage(rows,stats,'edit');
+        const nextStorage=storageHost.querySelector('.edm-ie-storage');
+        if(nextStorage)storage.replaceWith(nextStorage);
+      }
+      const saveButton=panel.querySelector('[data-editor-save-draft]');
+      if(saveButton)saveButton.disabled=false;
+      const undoButton=panel.querySelector('[data-editor-undo]');
+      if(undoButton)undoButton.disabled=history.length===0;
+      const approveButton=panel.querySelector('[data-editor-approve]');
+      if(approveButton)approveButton.disabled=true;
+      const notice=panel.querySelector('.notice');
+      if(notice)notice.textContent='توجد تغييرات غير محفوظة؛ حدّث النظام صفوف المعلمين المتأثرين فقط. لم يتغير التوزيع الرسمي حتى حفظ المسودة ثم اعتمادها.';
+      rowsCache=cloneRows(rows);
+      return true;
+    }catch(error){
+      return false;
+    }finally{
+      activeRenderContext=previousContext;
+    }
+  }
   function saveRows(rows,which,oldSnapshot,details) {
     if(which==='proposal'){
       syncRows(rows,which);
@@ -1081,8 +1145,13 @@
     // Their derived projections are refreshed once when the administrator saves.
     derivedStateDirty=true;
     hasUnsavedChanges=true;
-    selected=null;render({skipValidation:true});
-    notify('نُفّذت الحركة بفحص موضعي سريع؛ سيجري الفحص الشامل عند حفظ المسودة، ولم يتغير التوزيع الرسمي.','info');
+    selected=null;
+    if(editorView==='matrix'&&patchMatrixAfterSave(rows,oldSnapshot)){
+      notify('نُفّذت الحركة بتحديث صفوف المعلمين المتأثرين وصندوق التخزين فقط؛ لم يتغير التوزيع الرسمي.','info');
+      return true;
+    }
+    render({skipValidation:true});
+    notify('نُفّذت الحركة؛ سيجري الفحص الشامل عند حفظ المسودة، ولم يتغير التوزيع الرسمي.','info');
     return true;
   }
   function move(source,targetUid,targetSlot) {
