@@ -579,7 +579,7 @@ test("new distribution starts without prior core committee pins while retaining 
       uid: item.uid, inv1Id: item.inv1Id, inv1Manual: item.inv1Manual
     })),
     floorMonitors: state.floorMonitorAssignments.map(item => ({ ...item })),
-    excludedDates: state.teachers.expat.find(item => item.id === "duty-swap-teacher-3")?.excludedDates || [],
+    excludedDates: [...state.teachers.omani, ...state.teachers.expat].find(item => item.id === "duty-swap-teacher-3")?.excludedDates || [],
     releaseDecision: state.gradingReleaseDecisions['["grade9","workspace-test","اختبار تجريبي","test"]']?.status,
     floorMonitorBlocksAssignedTeacher: ConstraintValidator.createFloorMonitorConflictChecker(state.examSchedule)(
       state.teachers.expat.find(item => item.id === "duty-swap-teacher-2"), { date: "2026/12/20" }),
