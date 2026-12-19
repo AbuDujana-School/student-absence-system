@@ -1,6 +1,6 @@
-// 2026-12-19: refresh the day-eligibility editor and precache the current Exam Control assets.
+// 2026-12-19: complete the teacher-day matrix, correction movement, and colored workload print view.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v305';
+const CACHE_NAME = 'abudujana-app-v306';
 const APP_SHELL = [
   './',
   './index.html',
@@ -29,7 +29,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-rules.js?v=20261219-manual-overlap-1',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
-  './exam-command-print-center.js?v=20261219-print-action-routing-3',
+  './exam-command-print-center.js?v=20261219-hours-correction-colors-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',
@@ -47,12 +47,12 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2',
   './exam-command-cloud.js?v=20261218-permission-workspace-5',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261218-floor-save-4',
-  './exam-command-interactive-editor.js?v=20261219-teacher-day-matrix-manual-overlap-1',
+  './exam-command-distribution-manager.js?v=20261219-correction-release-drag-1',
+  './exam-command-interactive-editor.js?v=20261219-teacher-day-matrix-manual-overlap-2',
   './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v173';
+const RUNTIME_CACHE = 'abudujana-static-v174';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
