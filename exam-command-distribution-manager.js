@@ -4,6 +4,7 @@
   let activeDate = '';
   let saving = false;
   let saveSequence = 0;
+  let managerView = 'home';
   const pendingReleaseDateEdits = new Map();
   const byId = id => document.getElementById(id);
   const root = () => byId(rootId);
@@ -1880,17 +1881,96 @@
     showToast('تم حفظ إعداد الاحتياط الأساسي. أعد احتساب المقترح لتحديث الاحتياط لكل فترة.', 'success');
     return true;
   }
+  function applyManagerView(view, workspaceMode) {
+    const selected = ['home','workspace','settings'].includes(view) ? view : 'home';
+    managerView = selected;
+    const activeMode = workspaceMode || window.ExamDistributionWorkspace?.activeMode || '';
+    byId('edm-home-view')?.classList.toggle('hidden', selected !== 'home');
+    byId('edm-main-view')?.classList.toggle('hidden', selected === 'home');
+    byId('edm-workspace-view')?.classList.toggle('hidden', selected !== 'workspace');
+    byId('edm-settings-view')?.classList.toggle('hidden', selected !== 'settings');
+    const title = byId('edm-main-title');
+    if (title) {
+      title.textContent = selected === 'settings'
+        ? 'إعدادات التوزيع'
+        : (selected === 'workspace'
+          ? (activeMode === 'new' ? 'توزيع جديد — معاينة المقترح' : 'تعديل التوزيع المعتمد')
+          : 'إدارة توزيع المراقبة');
+    }
+    const workspaceTitle = byId('edm-workspace-view-title');
+    const workspaceDescription = byId('edm-workspace-view-description');
+    if (workspaceTitle) workspaceTitle.textContent =
+      activeMode === 'new' ? 'توزيع جديد' : 'تعديل التوزيع المعتمد';
+    if (workspaceDescription) workspaceDescription.textContent =
+      activeMode === 'new'
+        ? 'تُعرض هنا معاينة التوزيع الذي ولّدته الخوارزمية الحالية. لا يتغير التوزيع الرسمي قبل الاعتماد الصريح.'
+        : 'كشف رصد الساعات ومحرر اللجان يقرآن المسودة نفسها؛ لا يتغير التوزيع الرسمي حتى اعتماد التعديلات.';
+  }
+
+  async function openWorkspaceFromLanding(mode) {
+    if (!['new','edit'].includes(mode) || !requireExamManageAccess()) return false;
+    const workspace = window.ExamDistributionWorkspace;
+    if (!workspace) {
+      showToast('مساحة التوزيع غير متاحة في هذه النسخة.', 'error');
+      return false;
+    }
+    let opened = false;
+    try {
+      if (workspace.activeMode === mode) opened = true;
+      else if (workspace.activeMode) opened = await workspace.switchTo(mode);
+      else opened = await workspace.begin(mode);
+    } catch (error) {
+      showToast(error?.message || 'تعذر فتح مساحة التوزيع المطلوبة. بقي التوزيع الرسمي دون تغيير.', 'error');
+      return false;
+    }
+    if (opened !== true) return false;
+
+    openManager('workspace');
+    window.ExamInteractiveAssignmentEditor?.setView?.(mode === 'edit' ? 'matrix' : 'board');
+    window.ExamInteractiveAssignmentEditor?.render?.();
+
+    // A fresh distribution starts the existing allocation engine in proposal
+    // mode. The resulting proposal remains a draft and is not saved or approved.
+    if (mode === 'new' && !activeProposal()) byId('edm-auto-run')?.click();
+    return true;
+  }
+
+  async function openSettingsFromLanding() {
+    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
+      showToast('إعدادات التوزيع متاحة لمدير النظام العام فقط.', 'warning');
+      return false;
+    }
+    const workspace = window.ExamDistributionWorkspace;
+    if (!workspace) {
+      showToast('مساحة التوزيع غير متاحة في هذه النسخة.', 'error');
+      return false;
+    }
+    // Existing settings controls are intentionally workspace-gated. Open a
+    // separate new-workspace draft if needed so settings edits use the same
+    // persistence path and never overwrite official committee assignments.
+    if (!workspace.activeMode) {
+      const opened = await workspace.begin('new');
+      if (opened !== true) return false;
+    }
+    openManager('settings');
+    return true;
+  }
+
   function renderManager() {
     if (!root()) return;
-    renderProposalNotice();
-    renderStandbyPolicyControl();
-    renderSharedMonitoringGroups();
-    renderPolicySettings();
-    renderPreDistributionSettings();
-    window.ExamSpecialCommittee?.render();
+    if (managerView === 'workspace') {
+      renderProposalNotice();
+      renderDates();
+      if (activeDate) renderDetails(activeDate);
+    } else if (managerView === 'settings') {
+      renderGlobalFloorMonitorOrphans();
+      renderStandbyPolicyControl();
+      renderSharedMonitoringGroups();
+      renderPolicySettings();
+      renderPreDistributionSettings();
+      window.ExamSpecialCommittee?.render();
+    }
     renderGradingReleaseControls();
-    renderDates();
-    if (activeDate) renderDetails(activeDate);
     const button = byId('edm-auto-run');
     if (button) button.disabled = !canManage() || examCloudAccess?.isGeneralAdmin !== true ||
       saving || !freshDistributionWorkspaceActive() || !!activeProposal();
@@ -1898,25 +1978,22 @@
     if(releaseAnalyzeButton)releaseAnalyzeButton.disabled=!(canManage()&&examCloudAccess?.isGeneralAdmin===true)||saving;
     root().classList.toggle('edm-readonly', !canManage());
   }
-  function openManager() {
+  function openManager(view) {
     if (!root()) return;
     if (examCloudAccess?.canManage === true && !requireExamManagePermission()) return;
-    // Edit entry already reuses the hydrated official snapshot. Re-running the
-    // release/fairness planners here is redundant and can block the UI before the
-    // interactive editor appears. Keep the existing refresh for a new workspace;
-    // edit-mode derived state is prepared by workspace hydration and editor save.
+    // Edit entry reuses the hydrated official snapshot. Only a new workspace
+    // needs its derived proposal projections refreshed before the editor opens.
     const activeMode = window.ExamDistributionWorkspace?.activeMode;
     if (activeMode === 'new') recomputeDerivedState();
-    // Render every control against the current workspace mode before enabling
-    // any action, especially the manager's automatic-allocation button.
     root().classList.remove('hidden');
     document.body.classList.add('edm-manager-open');
     activeDate = '';
     byId('edm-details-panel')?.classList.add('hidden');
     byId('edm-dates-panel')?.classList.remove('hidden');
+    const nextView = view || (activeMode ? 'workspace' : 'home');
+    applyManagerView(nextView, activeMode);
     renderManager();
-    // Render the all-days interactive editor only after the manager is visible.
-    // Its renderer is intentionally cheap while this manager is closed.
+    // The interactive editor is created only after the manager is visible.
     window.ExamInteractiveAssignmentEditor?.render?.();
     setStatus(state.distributionDirty ? 'التوزيع يحتاج إلى إعادة اعتماد' : 'بيانات الكنترول الحالية',
       state.distributionDirty ? 'warn' : 'neutral');
@@ -2272,6 +2349,19 @@
       }
     });
     root()?.addEventListener('click', event => {
+      const homeAction = event.target.closest('[data-edm-home-action]');
+      if (homeAction) {
+        event.preventDefault();
+        const action = String(homeAction.dataset.edmHomeAction || '');
+        if (action === 'edit' || action === 'new') openWorkspaceFromLanding(action);
+        else if (action === 'settings') openSettingsFromLanding();
+        return;
+      }
+      if (event.target.closest('#edm-home-back')) {
+        event.preventDefault();
+        applyManagerView('home');
+        return;
+      }
       const vacancyOpen = event.target.closest('[data-edm-vacancy-open]');
       if (vacancyOpen) {
         event.preventDefault();
