@@ -62,7 +62,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-floor-monitor-any-teacher-1';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
-const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-draft-clarity-2';
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-3';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-floor-monitor-dot-wa-1';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261219-floor-monitor-dot-wa-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
