@@ -158,6 +158,26 @@ assert.match(editor, /dateKey\(sourceRow\.date\)!==dateKey\(targetDate\)/,
   'Matrix editing must not alter the official exam date.');
 assert.match(editor, /matrix-drop-blocked/,
   'Unavailable targets must be shown in red during drag.');
+assert.match(editor, /data-editor-staging-drop="true"/,
+  'The interactive editor must provide a dedicated drop target for individual committee-seat cards.');
+assert.match(editor, /function stageCommitteeSeat\([\s\S]*?row\[slot\]=null[\s\S]*?stagedSeatKeys\.add\(key\)/,
+  'Staging must preserve a committee seat task while returning its teacher to the available pool.');
+assert.match(editor, /function assignStagedSeatToTeacher\([\s\S]*?candidateIssue\(teacher,row,rows,new Set\(\),parsed\.slot\)/,
+  'A staged task must be revalidated against the real teacher, stage, subject, date and duty constraints before assignment.');
+assert.match(editor, /data-editor-unstage/,
+  'A staged committee-seat card must be returnable to its original vacant seat.');
+assert.match(editor, /stagedSeats:\[\.\.\.stagedSeatKeys\]/,
+  'Undo snapshots must include the staged committee-seat list.');
+assert.match(editor, /stagedSeatKeys:\[\.\.\.stagedSeatKeys\]/,
+  'The workspace editor state must persist staged seat IDs independently from the teacher hold pool.');
+assert.match(editor, /hasStagedSeats:\(\)=>stagedSeatKeys\.size>0/,
+  'The editor must expose staged tasks so official approval can reject incomplete distributions.');
+assert.match(html, /hasStagedSeats\?\.\(\) === true[\s\S]*?لا يمكن اعتماد التوزيع وفي صندوق تخزين بطاقات اللجان/,
+  'Official distribution approval must be blocked while any staged committee seat remains unassigned.');
+assert.match(html, /\['temporaryHoldIds','stagedSeatKeys'\]/,
+  'The workspace envelope must whitelist only the known editor-state fields.');
+assert.match(payloadValidation, /allowedFields = new Set\(\["temporaryHoldIds", "stagedSeatKeys"\]\)[\s\S]*?stagedSeatKeys\.length > 1000/,
+  'The cloud payload validator must bound and validate staged committee-seat keys.');
 assert.match(editor, /matrix-drop-ready/,
   'Available targets must have visible valid-drop feedback.');
 assert.match(editor, /function correctionMoveIssue\([\s\S]*?floorDuty\(teacher,\{date\}\)[\s\S]*?specialDuty\(teacher,\{date\}\)/,
