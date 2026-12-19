@@ -308,12 +308,18 @@ assert.ok(
   'Pre-distribution settings must apply one or two monitors to all real exam dates or only manager-selected dates for each grade'
 );
 
+const manualFloorConflictStart = distributionManager.indexOf('function floorMonitorConflict(');
+const manualFloorConflictEnd = distributionManager.indexOf('function renderFloorMonitorAssignments(', manualFloorConflictStart);
+const manualFloorConflictPolicy = distributionManager.slice(manualFloorConflictStart, manualFloorConflictEnd);
 assert.ok(
-  distributionManager.includes('const periodSubjects = new Set((list || [])') &&
-  distributionManager.includes('Number(right.subjectTeacher) - Number(left.subjectTeacher)') &&
+  distributionManager.includes('const candidates = floorRoster.filter(teacher =>') &&
+  distributionManager.includes('!floorMonitorConflict(teacher.id, date, periodId, group, list || [], groups)') &&
   distributionManager.includes('left.hours - right.hours') &&
-  distributionManager.includes('لا يعيّن النظام أحداً تلقائياً'),
-  'Manual floor-monitor options must rank available subject teachers first and then lower actual workloads without auto-assigning anyone'
+  distributionManager.includes('لا يُشترط توافق تخصص المعلم مع مادة الاختبار') &&
+  distributionManager.includes('لا يعيّن النظام أحداً تلقائياً') &&
+  manualFloorConflictStart >= 0 && manualFloorConflictEnd > manualFloorConflictStart &&
+  !manualFloorConflictPolicy.includes('ConstraintValidator.isSubjectConflict'),
+  'Manual floor-monitor options must include eligible teachers regardless of exam subject, sort by lower actual workloads, and never auto-assign anyone'
 );
 
 assert.ok(
