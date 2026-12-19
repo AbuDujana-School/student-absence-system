@@ -713,24 +713,12 @@
     } catch (_) { releasePlan = null; }
     var releaseMap = releasePlan && releasePlan.releaseMap || {};
     function hasCorrectionRelease(teacher, date, stage) {
+      // Use the same teacher-level release rule as allocation and management.
+      // Monitoring stage checkboxes must not hide an approved correction day.
       var source = teacher && (teacher.source || teacher);
-      var tokens = releaseMap[date];
-      if (!source || !tokens || !(tokens instanceof Set) ||
-          typeof teacherServesReleaseStage !== 'function' ||
-          !teacherServesReleaseStage(source, stage) ||
-          typeof getTeacherGradingReleaseGroupId !== 'function' ||
-          typeof getTeacherGradingReleaseSubjectKeys !== 'function') return false;
-      var groupId = getTeacherGradingReleaseGroupId(source);
-      if (!groupId) return false;
-      var keys = getTeacherGradingReleaseSubjectKeys(source).map(function(value) {
-        return typeof normalizeTeacherExamSubject === 'function'
-          ? normalizeTeacherExamSubject(value) : String(value || '');
-      });
-      var prefix = '__release__:' + groupId + '|' + stage + '|';
-      return Array.from(tokens).some(function(token) {
-        var value = String(token);
-        return value.indexOf(prefix) === 0 && keys.includes(value.slice(prefix.length));
-      });
+      return !!source && typeof ConstraintValidator !== 'undefined' &&
+        typeof ConstraintValidator.isGradingReleaseDay === 'function' &&
+        ConstraintValidator.isGradingReleaseDay(source, date, releaseMap);
     }
     return {roster:roster,dates:dates,duties:duties,records:records,
       releaseMap:releaseMap,hasCorrectionRelease:hasCorrectionRelease,
