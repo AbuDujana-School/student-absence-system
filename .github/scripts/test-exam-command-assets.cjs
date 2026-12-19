@@ -63,7 +63,7 @@ const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditi
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261218-floor-save-4';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-unassigned-day-eligibility-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261218-local-fonts-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-android-print-recovery-1';
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
