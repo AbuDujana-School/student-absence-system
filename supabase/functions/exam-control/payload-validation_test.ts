@@ -41,6 +41,50 @@ Deno.test("accepts schema v8 envelopes with an official snapshot and no draft", 
   assert(validExamPayload(envelope), "A v8 envelope must accept a validated v7 official snapshot.");
 });
 
+Deno.test("stores stale workspaces in a bounded, validated cloud recovery archive", () => {
+  const recoveryRecord = {
+    archivedAt: "2026-12-19T10:30:00.000Z",
+    reason: "official-distribution-advanced",
+    supersededByDistributionVersion: 5,
+    workspace: {
+      mode: "edit",
+      createdAt: "2026-12-18T04:00:00.000Z",
+      updatedAt: "2026-12-19T10:00:00.000Z",
+      baseRevision: 493,
+      baseDistributionVersion: 27,
+      payload: basePayload(),
+    },
+  };
+  const envelope = {
+    schemaVersion: 8,
+    officialSnapshot: basePayload(),
+    workspace: null,
+    recoveryWorkspaces: [recoveryRecord],
+  };
+  assert(validExamPayload(envelope),
+    "A valid stale workspace must remain available in the cloud recovery archive.");
+
+  const malformed = structuredClone(envelope);
+  malformed.recoveryWorkspaces[0].workspace.baseRevision = -1;
+  assert(!validExamPayload(malformed),
+    "Malformed archived workspace metadata must be rejected.");
+
+  const unknownField = structuredClone(envelope);
+  unknownField.recoveryWorkspaces[0].untrusted = true;
+  assert(!validExamPayload(unknownField),
+    "Archived workspace records must reject unknown fields.");
+
+  const excessive = {
+    ...envelope,
+    recoveryWorkspaces: Array.from({ length: 11 }, (_, index) => ({
+      ...recoveryRecord,
+      archivedAt: new Date(Date.UTC(2026, 11, 19, 10, index)).toISOString(),
+    })),
+  };
+  assert(!validExamPayload(excessive),
+    "The bounded recovery archive must reject more than ten saved workspaces.");
+});
+
 Deno.test("validates persisted temporary-hold editor state in workspace envelopes", () => {
   const validEnvelope = () => ({
     schemaVersion: 8,
@@ -926,4 +970,40 @@ Deno.test("delegated workspace saves preserve Grade 12 assignments, locks, sched
   rosterEdit.workspace!.payload.teachers.omani.push({ id: "forged-teacher", name: "Teacher" });
   assert(!isDelegatedExamWorkspaceSaveAllowed(official, savedWorkspace, rosterEdit, 12, 12),
     "A delegated manager must not change the school teacher roster.");
+});
+
+
+Deno.test("delegated managers cannot add or remove general-administrator recovery archives", () => {
+  const official = basePayload();
+  const recoveryRecord = {
+    archivedAt: "2026-12-19T10:30:00.000Z",
+    reason: "official-distribution-advanced",
+    supersededByDistributionVersion: 5,
+    workspace: {
+      mode: "edit",
+      createdAt: "2026-12-18T04:00:00.000Z",
+      updatedAt: "2026-12-19T10:00:00.000Z",
+      baseRevision: 493,
+      baseDistributionVersion: 27,
+      payload: basePayload(),
+    },
+  };
+  const addArchive = {
+    schemaVersion: 8,
+    officialSnapshot: structuredClone(official),
+    workspace: null,
+    recoveryWorkspaces: [recoveryRecord],
+  };
+  assert(!isDelegatedExamWorkspaceSaveAllowed(official, null, addArchive, 17, 17, null, []),
+    "A delegated manager cannot create or mutate administrator recovery history.");
+  assert(isDelegatedExamWorkspaceSaveAllowed(
+    official, null, addArchive, 17, 17, null, [recoveryRecord]
+  ), "A delegated manager may save while preserving the exact existing recovery archive.");
+  const removeArchive = {
+    ...addArchive,
+    recoveryWorkspaces: [],
+  };
+  assert(!isDelegatedExamWorkspaceSaveAllowed(
+    official, null, removeArchive, 17, 17, null, [recoveryRecord]
+  ), "A delegated manager cannot remove an archived recovery workspace.");
 });
