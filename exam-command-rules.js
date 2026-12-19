@@ -1047,9 +1047,11 @@ const ConstraintValidator = {
             : (decisionStatus === 'release' ? String(decision.date || '').trim().replace(/-/g, '/') : '');
           const workingDayOffset = policy.mode === 'manual'
             ? getSchoolWorkingDayOffset(event.examDate, selectedDate) : null;
+          const minimumReleaseDate = policy.mode === 'manual'
+            ? getSchoolWorkingDayDate(event.examDate, 3).replace(/-/g, '/') : '';
           const dateIsValid = decisionStatus !== 'release' ||
             (validExamDate(selectedDate) &&
-              (policy.mode !== 'manual' || workingDayOffset !== null));
+              (policy.mode !== 'manual' || (workingDayOffset !== null && workingDayOffset >= 3)));
           // The school has no dedicated Grade 12 sports-teacher release pool.
           // Grade 12 sports remains visible in the schedule but must show zero.
           const teacherCount = group.groupId === 'activities-sports' && event.stageId === 'grade12'
@@ -1081,11 +1083,13 @@ const ConstraintValidator = {
               ? policy.reason
               : (!validExamDate(selectedDate)
                 ? 'تاريخ التفريغ المحدد غير صالح؛ اختر تاريخاً تقويمياً صحيحاً'
-                : 'يجب أن يكون يوم التصحيح بعد الاختبار المؤهل وفي يوم عمل من الأحد إلى الخميس');
+                : (workingDayOffset === null
+                  ? 'يجب أن يكون يوم التصحيح بعد الاختبار المؤهل وفي يوم عمل من الأحد إلى الخميس'
+                  : 'يجب مرور ثلاثة أيام عمل كاملة بعد الاختبار المؤهل؛ أقرب تاريخ مسموح هو ' + minimumReleaseDate));
             unresolved.push({
               key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
               date: event.examDate, selectedDate,
-              minimumReleaseDate: '',
+              minimumReleaseDate,
               groupLabel: group.groupLabel, reason: statusLabel
             });
           }
