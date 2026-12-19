@@ -11664,7 +11664,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v183'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v184'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -13743,6 +13743,9 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
       { id:"grade11", label:"حادي عشر", sections:2, committeeNumbers:[15,16], sortOrder:11 }
     ];
     state.examSchedule = [
+      { ...base, id:"fm-prior-floor-day", stageId:"grade9", grade:"تاسع", date:"2026/12/19",
+        day:"السبت", subject:"العلوم", periodId:"1", start:"08:00", end:"10:00",
+        startMin:480, endMin:600, hours:2 },
       { ...base, id:"fm-english-g9", stageId:"grade9", grade:"تاسع", date:"2026/12/20",
         day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1", start:"08:00", end:"10:00",
         startMin:480, endMin:600, hours:2 },
@@ -13763,7 +13766,8 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     state.g11CommitteeSubjects = {};
     state.assignments = [];
     state.floorMonitorAssignments = [
-      { date:"2026/12/19", periodId:"99", teacherId:"fm-eng-low" }
+      { date:"2026/12/19", periodId:"99", teacherId:"fm-eng-low" },
+      { date:"2026/12/19", periodId:"1", subjectKey:"العلوم", teacherId:"fm-eng-high" }
     ];
     state.teachers = {
       omani:[{ id:"fm-eng-low", name:"معلم الإنجليزية الأقل نصاباً", subject:"اللغة الإنجليزية", nat:"عماني", excludedDates:[] }],
@@ -13784,8 +13788,8 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
 
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
-  await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(1);
-  await expect(page.locator("#floor-monitor-manager-content .fm-subject-card")).toHaveCount(3);
+  await expect(page.locator("#floor-monitor-manager-content .fm-day-card")).toHaveCount(2);
+  await expect(page.locator("#floor-monitor-manager-content .fm-subject-card")).toHaveCount(4);
   const englishCard = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]').first();
   await expect(englishCard.locator(".fm-subject-name")).toHaveValue("اللغة الإنجليزية");
 
@@ -13812,7 +13816,8 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   await externalName.fill("مراقب دور خارجي من خارج الدليل");
   await englishCard.locator("[data-fm-add-person]").click();
   await expect(englishCard.locator('[data-fm-person-row][data-name="مراقب دور خارجي من خارج الدليل"]')).toHaveCount(1);
-  await page.locator("#floor-monitor-manager-content .fm-day-card [data-fm-save-day]").click();
+  const day20Card = page.locator('#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]');
+  await day20Card.locator("[data-fm-save-day]").click();
   await expect.poll(() => calls.some(call => call.action === "save_state" &&
     call.payload?.floorMonitorAssignments?.some(item =>
       item.displayName === "مراقب دور خارجي من خارج الدليل" && item.manualOnly === true
