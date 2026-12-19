@@ -1331,7 +1331,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v312['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v313['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1780,8 +1780,9 @@ const dailyMatrixChecks = {
   committeeCode9_1: dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/1</bdi>'),
   committeeCode9_2: dayMatrixHtml.includes('<bdi dir="ltr" class="om-ref-committee-code">9/2</bdi>'),
   noDutySubjectOrReserve: !dayMatrixHtml.includes('om-duty-subject') && !dayMatrixHtml.includes('om-reserve-cell'),
-  genericDailyOnlyWarning: dayMatrixHtml.includes('om-reference-warning no-print') &&
-    dayMatrixHtml.includes('ولا يمكن وضع نقطة على صف معلم قبل ربطه بمعلم من الدليل'),
+  manualOnlyNamesStayOutOfMatrix: !dayMatrixHtml.includes('هشام البدوي') &&
+    !dayMatrixHtml.includes('اسم خارجي رقم 1') && !dayMatrixHtml.includes('مراقب خارجي مجهول'),
+  noManualOnlyWarning: !dayMatrixHtml.includes('om-reference-warning no-print'),
   noDuplicateTeacherRow: !dayMatrixHtml.includes('<td class="om-teacher">هشام البدوي</td>')
 };
 const failedDailyMatrixChecks = Object.entries(dailyMatrixChecks)
@@ -1846,11 +1847,8 @@ const reference64Html = printApi.matrixHtml([printDate1,matrixRangeStart,matrixR
 const referenceFloorDots = (reference64Html.match(/class="om-floor-indicator"/g) || []).length;
 const referenceUnmatchedAlert = reference64Html.match(/<aside id="unmatched-alert"[\s\S]*?<\/aside>/);
 assert.equal(referenceFloorDots,17,'The 64-teacher reference matrix must show exactly 17 matched floor-monitor dots');
-assert.ok(referenceUnmatchedAlert && (referenceUnmatchedAlert[0].match(/<li>/g)||[]).length===1 &&
-  referenceUnmatchedAlert[0].includes('ولا يمكن وضع نقطة على صف معلم قبل ربطه بمعلم من الدليل') &&
-  !referenceUnmatchedAlert[0].includes('هشام البدوي') &&
-  referenceUnmatchedAlert[0].includes('data-open-floor-manager'),
-  'The 17 matched floor-monitor names must create one generic on-screen-only alert and a link to teacher selection, without exposing an external name');
+assert.equal(referenceUnmatchedAlert, null,
+  'Manual-only names must stay out of the teacher matrix without adding warning panels or changing its layout');
 const reference64Pages = reference64Html.split('<section class="om-page om-reference-page ').slice(1)
   .map(section => section.split('</section>')[0]);
 assert.equal(reference64Pages.length,3,'Sixty-four teachers must occupy exactly three A4 landscape pages');
