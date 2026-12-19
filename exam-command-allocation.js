@@ -297,7 +297,10 @@ const AllocationEngine = {
       const byCommittee = new Map();
       for (const committee of committees) {
         const requiredNationality = getRequiredMonitorNationality(committee);
+        const hasResolvableClassification = teacher.classificationNeedsReview !== true ||
+          !!getTeacherDirectorySubjectClassification(teacher.subject);
         byCommittee.set(committee.uid,
+          hasResolvableClassification &&
           (!requiredNationality || (teacher.nat === requiredNationality && teacher.nationalityNeedsReview !== true)) &&
           teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade) &&
           !isCoreTeacherUnavailableOnDate(teacher, committee.date, committee) &&
