@@ -741,6 +741,8 @@
   function matrixHtml(dateFilter) {
     var model = matrixModel(dateFilter);
     if (!model.dates.length || !model.roster.length) return '';
+    // Preserve the official teacher-matrix layout and pagination unchanged.
+    // Floor-monitor dots are applied only to existing teacher-directory rows.
     var pages = [model.roster.slice(0, 20)];
     for (var pageOffset = 20; pageOffset < model.roster.length; pageOffset += 22) {
       pages.push(model.roster.slice(pageOffset, pageOffset + 22));
@@ -788,18 +790,15 @@
       var date = dateKey(assignment.date), periodId = String(assignment.periodId || '');
       if (!model.dates.includes(date) || !activeFloorPeriodKeys.has(date + '|' + periodId)) return;
       var teacher = null, teacherId = String(assignment.teacherId || '');
-      if (assignment.manualOnly !== true && teacherId) {
+      var isManualFloorName = assignment.manualOnly === true ||
+        teacherId.indexOf('manual-floor:') === 0;
+      if (!isManualFloorName && teacherId) {
         teacher = model.roster.find(function (person) { return String(person.id || '') === teacherId; }) || null;
       }
-      if (assignment.manualOnly === true && assignment.displayName) {
-        // A manually typed external name is never resolved against the teacher
-        // directory and is never painted into the general teacher matrix.
-        var externalWarningKey = date + '|external-manual-only';
-        if (!floorWarningKeys.has(externalWarningKey)) {
-          floorWarningKeys.add(externalWarningKey);
-          floorWarnings.push('يوجد اسم خارجي لمراقب الدور؛ سيظهر في كشف التوقيع اليومي فقط.');
-        }
-      } else if (!teacher && assignment.displayName) {
+      // Names entered through the manual "آخر" option remain external names,
+      // including legacy rows that carry a manual-floor id without manualOnly.
+      // They appear in daily reports and WhatsApp, but never create a matrix dot.
+      if (!teacher && assignment.displayName && !isManualFloorName) {
         var matched = resolveManualFloorName(assignment.displayName);
         if (matched.status === 'matched') teacher = matched.teacher;
         else {
@@ -807,13 +806,13 @@
           if (!floorWarningKeys.has(warningKey)) {
             floorWarningKeys.add(warningKey);
             floorWarnings.push(matched.status === 'ambiguous'
-              ? 'يوجد اسم خارجي لمراقب الدور يطابق أكثر من معلم؛ يلزم تحديد المراقب من دليل الكنترول.'
-              : 'يوجد اسم خارجي لمراقب الدور غير مرتبط بدليل المعلمين؛ سيظهر في كشف التوقيع اليومي فقط.');
+              ? 'يوجد اسم لمراقب الدور يطابق أكثر من معلم؛ يلزم تحديد المعلم الصحيح من الدليل.'
+              : 'اسم مراقب الدور غير مرتبط بدليل المعلمين؛ سيظهر في كشف التوقيع والواتساب، ولا يمكن وضع نقطة على صف معلم قبل ربطه بمعلم من الدليل.');
           }
         }
       }
       if (teacher) manualFloorDots.add(personKey(teacher) + '|' + date);
-      else if (teacherId && assignment.manualOnly !== true) {
+      else if (teacherId && !isManualFloorName) {
         var key = date + '|' + teacherId;
         if (!floorWarningKeys.has(key)) {
           floorWarningKeys.add(key);
@@ -2309,9 +2308,7 @@
       var floorNames = [], seenFloor = new Set();
       periods.forEach(function (period) { period.floorNames = []; });
       floorSource.filter(function (item) {
-        return item && item.manualOnly !== true &&
-          String(item.teacherId || '').indexOf('manual-floor:') !== 0 &&
-          dateKey(item.date) === date;
+        return item && dateKey(item.date) === date;
       }).forEach(function (item) {
         var periodId = val(item.periodId);
         var targetPeriod = periods.find(function (period) {
