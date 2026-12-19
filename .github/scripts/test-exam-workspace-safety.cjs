@@ -87,17 +87,42 @@ assert.doesNotMatch(
   'Floor monitors must not be offered as available committee candidates.'
 );
 
-// Correction-release cohorts are linked by the school subject structure.
-assert.match(rules, /matchSubjects:\s*\['الأحياء','العلوم البيئية'\]/,
-  'A manager-approved Biology correction day must include Environmental Science teachers.');
-assert.match(rules, /matchSubjects:\s*\['الدراسات الاجتماعية \(يشمل التاريخ والجغرافيا\)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا الاقتصادية','الحضارة الإسلامية'\]/,
-  'Social Studies correction must include This Is My Country, History, Economic Geography and Islamic Civilization.');
-assert.match(rules, /'التاريخ':\s*\['social'\][\s\S]*?'الجغرافيا الاقتصادية':\s*\['social'\][\s\S]*?'الحضارة الإسلامية':\s*\['social'\]/,
-  'Linked social subjects must share the manager-controlled correction-release cohort.');
-assert.match(rules, /if \(groupId === 'science-biology'\)\s*\{\s*return \['العلوم', 'الأحياء', 'العلوم البيئية'\];\s*\}/,
-  'Biology and Environmental Science staff must match the same correction-day token.');
-assert.match(rules, /if \(explicit\) return explicit\.groupId === 'science-environmental' \? 'science-biology' : explicit\.groupId;/,
-  'Environmental Science directory entries must resolve to the shared correction cohort.');
+// Correction-release triggers and beneficiary cohorts are deliberately separate.
+assert.match(rules, /science:\s*\{\s*label:\s*'معلمو العلوم[\s\S]*?matchSubjects:\s*\['العلوم','الفيزياء','الكيمياء','العلوم البيئية','الأحياء'\]/,
+  'A qualifying Science release must benefit Physics, Chemistry, Biology and Environmental Science teachers.');
+assert.match(rules, /'الفيزياء':\s*\['science'\][\s\S]*?'الكيمياء':\s*\['science'\][\s\S]*?'العلوم البيئية':\s*\['science'\][\s\S]*?'الأحياء':\s*\[\]/,
+  'Physics, Chemistry and Environmental Science trigger Science release; Biology alone does not.');
+assert.match(rules, /social:\s*\{\s*label:\s*'معلمو الدراسات الاجتماعية'[\s\S]*?matchSubjects:\s*\['الدراسات الاجتماعية \(يشمل التاريخ والجغرافيا\)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية'\]/,
+  'A Social Studies release must include all linked History/Geography/This Is My Country/Civilization teachers.');
+assert.match(rules, /'الدراسات الاجتماعية':\s*\['social'\][\s\S]*?'هذا وطني':\s*\['social'\][\s\S]*?'التاريخ':\s*\[\][\s\S]*?'الجغرافيا':\s*\[\][\s\S]*?'الجغرافيا الاقتصادية':\s*\[\][\s\S]*?'الحضارة الإسلامية':\s*\[\]/,
+  'Only Social Studies and This Is My Country open a Social release; linked subjects are beneficiaries only.');
+assert.match(rules, /if \(groupId === 'science'\)\s*\{\s*return EXAM_GRADING_RELEASE_GROUP_META\.science\.matchSubjects;\s*\}/,
+  'Biology and Environmental Science teachers must match Science cohort release tokens.');
+assert.match(rules, /'هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية'\s*\]\) return 'social';/,
+  'Teachers recorded under linked social subject names must resolve to the common Social cohort.');
+assert.match(rules, /workingDayOffset !== null && workingDayOffset >= 3/,
+  'A correction release must follow three complete working days and use a school working day.');
+assert.match(manager, /releaseOffset === null \|\| releaseOffset < 3/,
+  'Individual correction decisions must reject dates before three complete working days.');
+assert.match(manager, /releaseOffset === null \|\| releaseOffset < 3/,
+  'Bulk correction dates must reject dates before three complete working days.');
+// Standby planning is independent from committee allocation and is shown in both the proposal and unassigned pool.
+assert.match(html, /StandbyAllocator:\s*Object\.freeze\(/,
+  'The engine must expose the independent standby planner.');
+assert.match(html, /standbyRequiredPerPeriod:\s*state\.standbyRequiredPerPeriod/,
+  'The configured primary-reserve count must persist in the core snapshot.');
+assert.match(html, /'standbyRequiredPerPeriod', 'grade12DedicatedTeacherIds'/,
+  'The standby policy must be part of the official snapshot identity.');
+assert.match(manager, /function renderStandbyAssignments\([\s\S]*?احتياط أساسي[\s\S]*?احتياط إضافي/,
+  'Each exam date must display primary and additional standby by period.');
+assert.match(manager, /function saveStandbyRequiredPerPeriod\([\s\S]*?freshDistributionWorkspaceActive/,
+  'Only the general administrator may change the reserve policy before calculating a new proposal.');
+assert.match(editor, /edm-ie-reserve-tag basic/,
+  'The unassigned teacher pool must label primary standby teachers.');
+assert.match(editor, /edm-ie-reserve-tag additional/,
+  'The unassigned teacher pool must label additional standby teachers.');
+assert.match(editor, /activeRenderContext\.standbyBasicByTeacherDate/,
+  'A primary standby teacher must remain tied to their selected period on that date.');
 
 // The fast teacher/day matrix accepts direct committee-card reassignment only in edit mode.
 assert.match(editor, /data-editor-matrix-drop="true"/,
