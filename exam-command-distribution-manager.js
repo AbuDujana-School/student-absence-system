@@ -1336,12 +1336,15 @@
             parsed.getUTCMonth() === month - 1 &&
             parsed.getUTCDate() === day;
         })();
+      const releaseOffset = row && typeof getSchoolWorkingDayOffset === 'function'
+        ? getSchoolWorkingDayOffset(String(row.examDate || ''), date) : null;
       if (!row || row.policyLocked === true || !validDate ||
-          typeof getSchoolWorkingDayOffset !== 'function' ||
-          getSchoolWorkingDayOffset(String(row?.examDate || ''), date) === null) {
+          releaseOffset === null || releaseOffset < 3) {
+        const minimum = row && typeof getSchoolWorkingDayDate === 'function'
+          ? getSchoolWorkingDayDate(String(row.examDate || ''), 3).replace(/-/g, '/') : '';
         const message = !validDate
           ? 'أدخل تاريخاً تقويمياً صحيحاً يحدده مدير النظام.'
-          : 'يجب أن يكون تاريخ التصحيح بعد الاختبار المؤهل وفي يوم عمل من الأحد إلى الخميس.';
+          : 'يجب مرور ثلاثة أيام عمل كاملة بعد الاختبار المؤهل؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.';
         setStatus(message, 'bad');
         showToast('تعذر الاعتماد: ' + message, 'warning');
         return;
@@ -1474,9 +1477,12 @@
         showToast('حدد تاريخاً تقويمياً صحيحاً للتفريغ بنفسك.', 'warning');
         return false;
       }
-      if (typeof getSchoolWorkingDayOffset !== 'function' ||
-          getSchoolWorkingDayOffset(String(row.examDate || ''), date) === null) {
-        showToast('تاريخ التفريغ يجب أن يكون بعد الاختبار المؤهل وفي يوم عمل من الأحد إلى الخميس.', 'warning');
+      const releaseOffset = typeof getSchoolWorkingDayOffset === 'function'
+        ? getSchoolWorkingDayOffset(String(row.examDate || ''), date) : null;
+      if (releaseOffset === null || releaseOffset < 3) {
+        const minimum = typeof getSchoolWorkingDayDate === 'function'
+          ? getSchoolWorkingDayDate(String(row.examDate || ''), 3).replace(/-/g, '/') : '';
+        showToast('يجب مرور ثلاثة أيام عمل كاملة بعد الاختبار المؤهل؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.', 'warning');
         return false;
       }
       decision = { status: 'release', date };
