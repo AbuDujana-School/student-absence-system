@@ -1184,6 +1184,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           paginationCommitteeCodes.every((value, index) => value === "9/" + (index + 1)),
         floorMonitorOnFinalPage: finalPageText.includes("مراقبو الدور") &&
           finalPageText.includes("مراقب دور اختبار التقسيم"),
+        floorMonitorPeriodOnFinalPage: [...(paginationPages.at(-1)?.querySelectorAll(".floor-period") || [])]
+          .some(cell => cell.textContent.includes("الفترة") && cell.textContent.includes("اللغة العربية")),
         noReserveOnFinalPage: !finalPageText.includes("معلمو الاحتياط المختارون") &&
           !finalPageText.includes("معلم احتياط اختبار التقسيم")
       };
@@ -1336,9 +1338,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureOmitsEmptyReserveSection: !signature.includes("reserve-signature-section") && !grade12SignatureHtml.includes("reserve-signature-section"),
       signatureOmitsLegacyReserve: !signatureWithReserve.includes("معلمو الاحتياط") &&
         !signatureWithReserve.includes("معلم ثاني عشر حصري") &&
-        signatureWithReserveModel.reserveNames.length === 0,
+        !Object.hasOwn(signatureWithReserveModel, "reserveNames"),
       matrixHasNoLegacyReserve: !matrixWithReserve.includes("om-reserve-cell") &&
-        matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20")?.reserve !== true,
+        !Object.hasOwn(matrixWithReserveModel.duties.get("id:official-print-12-only|2026/12/20") || {}, "reserve"),
       matrixHasFirstPeriod: matrix.includes('<td class="om-day-cell om-assigned-cell om-ref-committee-cell">'),
       matrixGrade9FirstPeriod: matrixModel.duties.get("id:official-print-1|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x1") === true,
       matrixGrade9SecondPeriod: matrixModel.duties.get("id:official-print-5|2026/12/20")?.assignments.some(item => item.stageId === "grade9" && item.periodMark === "x2") === true,
@@ -1633,6 +1635,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     committeeCodes: Array.from({ length: 15 }, (_, index) => "9/" + (index + 1)),
     allCommitteesExactlyOnce: true,
     floorMonitorOnFinalPage: true,
+    floorMonitorPeriodOnFinalPage: true,
     noReserveOnFinalPage: true
   });
   // Print the synthetic 15-committee day through Chromium's A4 pipeline.

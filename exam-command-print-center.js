@@ -559,7 +559,7 @@
       var dutyKey = key + '|' + date;
       if (!duties.has(dutyKey)) duties.set(dutyKey, {
         assignments:[],assignmentsByStage:null,seenUids:new Set(),grade9:false,grade10:false,
-        grade11:new Set(),grade12:new Set(),floorMonitor:false,reserve:false
+        grade11:new Set(),grade12:new Set(),floorMonitor:false
       });
       return duties.get(dutyKey);
     }
