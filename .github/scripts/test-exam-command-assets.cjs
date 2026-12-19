@@ -1954,6 +1954,9 @@ const independentFloorSaveSource = distributionManager.slice(independentFloorSav
 const independentFloorCandidatesStart = distributionManager.indexOf('function getIndependentFloorMonitorCandidates(');
 const independentFloorCandidatesEnd = distributionManager.indexOf('window.ExamFloorMonitorManagerAPI', independentFloorCandidatesStart);
 const independentFloorCandidatesSource = distributionManager.slice(independentFloorCandidatesStart, independentFloorCandidatesEnd);
+const finalFloorApprovalStart = html.indexOf('function getFloorMonitorApprovalViolations(');
+const finalFloorApprovalEnd = html.indexOf('function getInteractiveAssignmentApprovalViolations(', finalFloorApprovalStart);
+const finalFloorApprovalSource = html.slice(finalFloorApprovalStart, finalFloorApprovalEnd);
 const floorApprovalStart = html.indexOf('function getFloorMonitorAssignmentIssues(');
 const floorApprovalEnd = html.indexOf('async function runDistribution(', floorApprovalStart);
 const floorApprovalSource = html.slice(floorApprovalStart, floorApprovalEnd);
@@ -1968,6 +1971,9 @@ assert.ok(floorConflictStart >= 0 && floorConflictEnd > floorConflictStart &&
   'Individual monitoring exceptions may still be selected for floor duty, while full subject correction release blocks floor duty in every manager path');
 assert.ok(floorApprovalStart >= 0 && floorApprovalEnd > floorApprovalStart &&
   !floorApprovalSource.includes('ConstraintValidator.isExcused') && floorApprovalSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  finalFloorApprovalStart >= 0 && finalFloorApprovalEnd > finalFloorApprovalStart &&
+  !finalFloorApprovalSource.includes('ConstraintValidator.isExcused') && finalFloorApprovalSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  finalFloorApprovalSource.includes('hasFloorDuty(person, committee)') &&
   rules.includes('this.isExcused(inv, c.date)') && allocation.includes('!ConstraintValidator.isExcused(teacher, committee.date)'),
-  'Floor-duty approval allows personal exceptions while committee allocation rejects them and correction release remains a full-day block');
+  'Both floor-duty validation and final approval allow individual attendance exceptions, reject correction-release conflicts and reject same-day committee/floor double booking');
 console.log('Exam Control external asset and offline stylesheet tests passed.');
