@@ -70,7 +70,7 @@ Deno.test("stores stale workspaces in a bounded, validated cloud recovery archiv
     "Malformed archived workspace metadata must be rejected.");
 
   const unknownField = structuredClone(envelope);
-  unknownField.recoveryWorkspaces[0].untrusted = true;
+  (unknownField.recoveryWorkspaces[0] as Record<string, unknown>).untrusted = true;
   assert(!validExamPayload(unknownField),
     "Archived workspace records must reject unknown fields.");
 
