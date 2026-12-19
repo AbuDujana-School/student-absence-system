@@ -253,7 +253,9 @@ function validManualSameDayCommitteeAssignments(
   for (const [key, assignedRows] of byTeacherDate) {
     if (assignedRows.length <= 1) continue;
     const teacherId = key.slice(0, key.lastIndexOf("|"));
-    if (!allowManualSameDay || assignedRows.length !== 2 ||
+    const distinctCommitteeUids = new Set(assignedRows.map(row => String(row.uid || "")));
+    if (!allowManualSameDay || assignedRows.length < 2 ||
+        distinctCommitteeUids.size !== assignedRows.length || distinctCommitteeUids.has("") ||
         !assignedRows.every(row =>
           Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds) &&
           (row.manualSameDayAssignmentOverrideTeacherIds as unknown[]).includes(teacherId)
@@ -267,7 +269,9 @@ function validManualSameDayCommitteeAssignments(
       typeof item.end === "number" && Number.isSafeInteger(item.end) &&
       item.start >= 0 && item.end <= 1440 && item.end > item.start
     )) return false;
-    if ((intervals[1].start as number) < (intervals[0].end as number)) return false;
+    if (intervals.some((item, index) =>
+      index > 0 && (item.start as number) < (intervals[index - 1].end as number)
+    )) return false;
   }
   for (const row of rows) {
     const marker = row.manualSameDayAssignmentOverrideTeacherIds;
@@ -275,7 +279,7 @@ function validManualSameDayCommitteeAssignments(
     const date = String(row.date || "");
     for (const teacherId of marker) {
       const group = byTeacherDate.get(String(teacherId) + "|" + date);
-      if (!group || group.length !== 2 || !group.includes(row)) return false;
+      if (!group || group.length < 2 || !group.includes(row)) return false;
     }
   }
   return true;
