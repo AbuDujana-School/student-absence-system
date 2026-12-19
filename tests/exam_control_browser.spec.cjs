@@ -9790,8 +9790,8 @@ test("correction release is chosen independently for each subject and stage", as
         allBiologyTeachersReleasedOnTheirStageChemistryDay: ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/02", selected.releaseMap) &&
           ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/02", selected.releaseMap) &&
           ConstraintValidator.isGradingReleaseDay(science10, "2032/05/03", selected.releaseMap),
-        noCrossStageLeak: !ConstraintValidator.isGradingReleaseDay(science10, "2032/05/02", selected.releaseMap) &&
-          !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/03", selected.releaseMap),
+        fullBiologyPoolCrossesGrade9And10ReleaseDates: ConstraintValidator.isGradingReleaseDay(science10, "2032/05/02", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/03", selected.releaseMap),
         gradeElevenBiologyNotReleased: !ConstraintValidator.isGradingReleaseDay(science11, "2032/05/06", selected.releaseMap),
         unrelatedDepartmentUnaffected: !ConstraintValidator.isGradingReleaseDay(arabic9, "2032/05/11", selected.releaseMap),
         explicitNoRelease: selected.scheduleRows.find(row => row.key === arabic9Row.key)?.status === "none",
@@ -9931,7 +9931,7 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.compatibility.socialCannotInvigilateHistory).toBe(true);
   expect(result.selected.exactDatePreserved).toBe(true);
   expect(result.selected.allBiologyTeachersReleasedOnTheirStageChemistryDay).toBe(true);
-  expect(result.selected.noCrossStageLeak).toBe(true);
+  expect(result.selected.fullBiologyPoolCrossesGrade9And10ReleaseDates).toBe(true);
   expect(result.selected.gradeElevenBiologyNotReleased).toBe(true);
   expect(result.selected.unrelatedDepartmentUnaffected).toBe(true);
   expect(result.selected.explicitNoRelease).toBe(true);
@@ -13972,12 +13972,24 @@ test("correction-release decisions remain independent by subject and stage with 
       row && row.policyLocked === false && row.status === "released" &&
       row.releaseDate === dates[index]
     );
-    const eachTeacherBlockedOnlyOnTheirApprovedDate = teachers.every((teacher, index) =>
-      ConstraintValidator.isGradingReleaseDay(teacher, dates[index], plan.releaseMap) &&
-      dates.every((date, otherIndex) => otherIndex === index ||
-        !ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap))
+    // Physics and Chemistry remain independent teams. Biology and Environmental
+    // Science are one correction team, so either approved release date releases
+    // every teacher in that linked pool, across Grades 9–11.
+    const expectedReleaseDatesByTeacher = [
+      [dates[0]],
+      [dates[1]],
+      [dates[2], dates[3]],
+      [dates[2], dates[3]]
+    ];
+    const teacherPoolsMatchApprovedDates = teachers.every((teacher, index) => {
+      const expectedDates = new Set(expectedReleaseDatesByTeacher[index]);
+      return dates.every(date =>
+        ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap) === expectedDates.has(date)
+      );
+    });
+    const teacherCountsMatchSubjectPools = rows.every((row, index) =>
+      row.teacherCount === (index < 2 ? 1 : 2)
     );
-    const teacherCountsAreSubjectSpecific = rows.every(row => row.teacherCount === 1);
 
     // A combined science paper keeps the shared science release key so each
     // named science group remains represented and blocked on its approved day.
@@ -14018,16 +14030,16 @@ test("correction-release decisions remain independent by subject and stage with 
     return {
       allRowsFound: rows.every(Boolean),
       eachDecisionIsIndependent,
-      eachTeacherBlockedOnlyOnTheirApprovedDate,
-      teacherCountsAreSubjectSpecific,
+      teacherPoolsMatchApprovedDates,
+      teacherCountsMatchSubjectPools,
       combinedPaperKeepsAllScienceGroups,
       combinedTeachersShareApprovedDate
     };
   });
   expect(result.allRowsFound).toBe(true);
   expect(result.eachDecisionIsIndependent).toBe(true);
-  expect(result.eachTeacherBlockedOnlyOnTheirApprovedDate).toBe(true);
-  expect(result.teacherCountsAreSubjectSpecific).toBe(true);
+  expect(result.teacherPoolsMatchApprovedDates).toBe(true);
+  expect(result.teacherCountsMatchSubjectPools).toBe(true);
   expect(result.combinedPaperKeepsAllScienceGroups).toBe(true);
   expect(result.combinedTeachersShareApprovedDate).toBe(true);
 });
@@ -17327,19 +17339,23 @@ test("correction release covers full subject pools independently of monitoring s
   for (const group of ["science-physics","science-chemistry","science-biology"]) {
     setRelease("grade11","release-combined-science-11","العلوم",group,"2026/12/27");
   }
-  const payload = {
-    ...EMPTY_EXAM_PAYLOAD,
-    schemaVersion: 7,
-    examSchedule: schedule,
-    teachers: { omani: teachers.filter(item => item.nat === "عماني"), expat: teachers.filter(item => item.nat !== "عماني") },
-    enableGradingRelease: true,
-    gradingReleaseDecisions: decisions,
-    assignments: null,
-    lockedCommittees: {},
-    floorMonitorAssignments: []
-  };
-  await openExam(page, { role: "admin", payload, workspaceMode: false });
+  // Boot from the fully valid fixture first. Then replace only in-memory test
+  // state; do not weaken the cloud hydration guard with an incomplete payload.
+  await openExam(page, { role: "admin", payload: buildDutySwapFixture(), workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const teacherPayload = {
+    omani: teachers.filter(item => item.nat === "عماني"),
+    expat: teachers.filter(item => item.nat !== "عماني")
+  };
+  await page.evaluate(({ scheduleRows, roster, releaseDecisions }) => {
+    state.examSchedule = scheduleRows;
+    state.teachers = roster;
+    state.gradingReleaseDecisions = releaseDecisions;
+    state.enableGradingRelease = true;
+    state.assignments = null;
+    state.lockedCommittees = {};
+    state.floorMonitorAssignments = [];
+  }, { scheduleRows: schedule, roster: teacherPayload, releaseDecisions: decisions });
 
   const result = await page.evaluate(() => {
     const roster = [...state.teachers.omani, ...state.teachers.expat];
