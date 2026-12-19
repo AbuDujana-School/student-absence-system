@@ -213,7 +213,7 @@
         <div>
           <h3 class="font-black text-slate-900 text-base">استثناء المعلم من المراقبة في أيام محددة</h3>
           <p id="modal-excuse-teacher-name" class="text-xs font-bold text-teal-700"></p>
-          <p class="text-[11px] text-slate-600">في التعديل الفردي، تستبدل الاختيارات قائمة أيام المعلم ويمكن إزالة الأيام السابقة. في الاستثناء الجماعي، تُضاف الأيام المختارة إلى استثناءات المعلمين المحددين مع الحفاظ على استثناءاتهم السابقة. بقية المعلمين يظلون مؤهلين، ولا يُسجل إلا تاريخ اختبار فعلي من الجدول.</p>
+          <p class="text-[11px] text-slate-600">في التعديل الفردي، تستبدل الاختيارات قائمة أيام المعلم ويمكن إزالة الأيام السابقة. في الاستثناء الجماعي، تُضاف الأيام المختارة إلى استثناءات المعلمين المحددين مع الحفاظ على استثناءاتهم السابقة. هذا الاستثناء يمنع مراقبة اللجان فقط ولا يمنع المدير من اختيار المعلم مراقب دور. بقية المعلمين يظلون مؤهلين، ولا يُسجل إلا تاريخ اختبار فعلي من الجدول.</p>
         </div>
         <button id="btn-close-excuse" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-xl text-xs font-bold cursor-pointer">إغلاق</button>
       </div>
@@ -1276,10 +1276,10 @@
 <script src="./exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-3"></script>
 <script src="./exam-command-dashboard.js?v=20261218-render-reuse-1"></script>
 <script src="./exam-command-results-view.js?v=20261216-committee-overrides-1"></script>
-<script src="./exam-command-management-view.js?v=20261218-workspace-guards-5"></script>
+<script src="./exam-command-management-view.js?v=20261219-release-exception-label-1"></script>
 <script src="./exam-command-dialog-views.js?v=20261217-cross-day-exchange-2"></script>
 <script src="./exam-command-cloud.js?v=20261218-permission-workspace-5"></script>
-<script src="./exam-command-distribution-manager.js?v=20261219-floor-release-draft-2"></script>
+<script src="./exam-command-distribution-manager.js?v=20261219-excuse-floor-correction-1"></script>
 <script src="./exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1"></script>
 <script src="./exam-command-special-committee.js?v=20261218-special-session-overlap-3"></script>
 <script src="./exam-command-floor-monitor-manager.js?v=20261219-active-special-duty-1"></script>
@@ -3257,9 +3257,7 @@
           } else {
             usedTeacherDates.add(teacherDateKey);
           }
-          if (ConstraintValidator.isExcused(teacher, period.date)) {
-            issues.push('المعلم ' + teacher.name + ' لديه عذر أو استثناء في يوم مراقبة الدور ' + period.date + '.');
-          }
+          // Personal no-committee exceptions still allow manager-selected floor-monitor coverage.
           if (releaseMap && ConstraintValidator.isGradingReleaseDay(teacher, period.date, releaseMap)) {
             issues.push('المعلم ' + teacher.name + ' مفرغ للتصحيح في يوم مراقبة الدور ' + period.date + '.');
           }
