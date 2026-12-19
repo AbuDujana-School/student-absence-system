@@ -3257,10 +3257,8 @@
           } else {
             usedTeacherDates.add(teacherDateKey);
           }
-          // Personal no-committee exceptions still allow manager-selected floor-monitor coverage.
-          if (releaseMap && ConstraintValidator.isGradingReleaseDay(teacher, period.date, releaseMap)) {
-            issues.push('المعلم ' + teacher.name + ' مفرغ للتصحيح في يوم مراقبة الدور ' + period.date + '.');
-          }
+          // Floor-monitor duty is an optional administrator assignment, not a committee seat.
+          // A subject correction-release date therefore does not block this manual support duty.
           if (isTeacherAssignedToGrade12OnDate(teacher.id, period.date)) {
             issues.push('المعلم ' + teacher.name + ' مكلف بمراقبة الصف الثاني عشر في يوم مراقبة الدور ' + period.date + '.');
           }
@@ -3543,11 +3541,7 @@
           assignedTeacherDays.add(identityKey);
         }
 
-        // Individual attendance exceptions block committee monitoring only; they do not block a manager-selected floor duty.
-        if (ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMap)) {
-          conflicts.push('المعلم ' + (teacher.name || teacherId) +
-            ' لديه تفريغ للتصحيح بتاريخ ' + date + ' ويتعارض مع مراقبة الدور.');
-        }
+        // Correction release blocks committee assignments only; manual floor-monitor coverage remains an administrator choice.
         if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(teacherId, date)) {
           conflicts.push('المعلم ' + (teacher.name || teacherId) +
             ' مكلف باللجنة الخاصة بتاريخ ' + date + ' ويتعارض مع مراقبة الدور.');
