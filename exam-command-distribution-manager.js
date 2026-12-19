@@ -2592,6 +2592,10 @@
     const exams = context.exams.filter(exam => exam.date === keyDate && exam.periodId === keyPeriod && exam.subjectKey === keySubject);
     if (!exams.length) return { subject:[], other:[] };
     const existing = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    const currentGroupIds = new Set(existing.filter(item =>
+      dayKey(item.date) === keyDate && String(item.periodId || '') === keyPeriod &&
+      floorSubjectKey(item.subjectKey || '') === keySubject
+    ).map(item => String(item.teacherId || '')).filter(Boolean));
     const activeFloorPeriodKeys = new Set(context.exams.map(exam => exam.date + '|' + exam.periodId));
     const coreIds = new Set((state.assignments || []).filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id]).filter(Boolean).map(String));
@@ -2617,6 +2621,10 @@
       ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
       const repeatAllowed = !previousFloorDays.size ||
         (hasKnownHours(teacher.hours) && Number(teacher.hours) <= highestHours - 5);
+      // Keep teachers already selected for this exact group visible so the
+      // administrator can remove them even when a later duty made them ineligible.
+      // Newly added candidates still pass every current day/subject constraint.
+      if (currentGroupIds.has(teacher.id)) return !!source;
       return source && repeatAllowed && !coreIds.has(teacher.id) &&
         !specialDutyIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
         !ConstraintValidator.isSubjectConflict(source, exams[0]) &&

@@ -1094,7 +1094,7 @@ test("correction-release changes from the official view are saved to the edit dr
   expect(approved.draft).toBeNull();
 });
 
-test("correction-release decision that conflicts with a saved floor-monitor duty stays draft and cannot be approved", async ({ page }) => {
+test("correction-release decision preserves a saved manager-selected floor-monitor duty", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(true);
   const calls = await openExam(page, {
     role: "admin",
@@ -1125,31 +1125,29 @@ test("correction-release decision that conflicts with a saved floor-monitor duty
   await page.locator('[data-tab="home"]').click();
   await ensureDistributionManagerOpen(page);
   await page.locator("#exam-workspace-approve-edit").click();
-  await expect(page.locator("#toast-container"))
-    .toContainText("تفريغ للتصحيح بتاريخ 2026/12/24", { timeout: 15000 });
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout: 20000 });
 
-  const blocked = await page.evaluate(key => {
+  const approved = await page.evaluate(key => {
     const envelope = StorageManager.serialize();
     return {
       mode: window.ExamDistributionWorkspace.activeMode,
       officialDecision: envelope.officialSnapshot.gradingReleaseDecisions?.[key] || null,
-      draftDecision: envelope.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[key] || null,
-      floorMonitorAssignments: state.floorMonitorAssignments.map(item => ({ ...item })),
-      distributionDirty: state.distributionDirty,
+      floorMonitorAssignments: envelope.officialSnapshot.floorMonitorAssignments.map(item => ({ ...item })),
+      draft: envelope.officialEditWorkspace,
       distributionVersion: envelope.officialSnapshot.distributionVersion
     };
   }, key);
-  expect(blocked.mode).toBe("edit");
-  expect(blocked.officialDecision).toBeNull();
-  expect(blocked.draftDecision).toEqual({ status: "release", date: "2026/12/24" });
-  expect(blocked.floorMonitorAssignments).toContainEqual({
+  expect(approved.mode).toBeNull();
+  expect(approved.officialDecision).toEqual({ status: "release", date: "2026/12/24" });
+  expect(approved.floorMonitorAssignments).toContainEqual({
     date: "2026/12/24",
     periodId: "1",
     subjectKey: "العلوم",
     teacherId: "correction-release-math-teacher"
   });
-  expect(blocked.distributionDirty).toBe(false);
-  expect(blocked.distributionVersion).toBe(12);
+  expect(approved.draft).toBeNull();
+  expect(approved.distributionVersion).toBe(12);
 });
 
 test("teacher department cards show bulk correction-release dates and hide individual exceptions", async ({ page }) => {
@@ -1162,6 +1160,7 @@ test("teacher department cards show bulk correction-release dates and hide indiv
     const row = plan.scheduleRows.find(item => item.groupId === "math" && item.stageId === "grade9");
     if (!row) throw new Error("Math bulk correction-release row was not built.");
     state.gradingReleaseDecisions[row.key] = { status: "release", date: "2026/12/21" };
+    renderTeachers();
     return { key: row.key, individualDate: "2026/12/28" };
   });
   await page.locator('[data-tab="teachers"]').click();
@@ -5454,7 +5453,7 @@ test("manual teacher entry assigns nationality and classifies teachers by job ti
 
   await expect(page.locator("#omani-badge")).toHaveText("2");
   await expect(page.locator("#expat-badge")).toHaveText("5");
-  const groups = await page.locator("#teacher-group-overview > section:not(#teacher-monitoring-assignment-overview) > div > b").allTextContents();
+  const groups = await page.locator("#teacher-group-overview > section:not(#teacher-monitoring-assignment-overview) > div.flex.items-center.justify-between > b").allTextContents();
   expect(groups).toEqual([
     "معلمو الكيمياء",
     "معلمو اللغة الإنجليزية",

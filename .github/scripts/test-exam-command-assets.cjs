@@ -1976,7 +1976,8 @@ assert.ok(floorConflictStart >= 0 && floorConflictEnd > floorConflictStart &&
   independentFloorSaveStart >= 0 && independentFloorSaveEnd > independentFloorSaveStart &&
   !independentFloorSaveSource.includes('ConstraintValidator.isExcused') && !independentFloorSaveSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   independentFloorCandidatesStart >= 0 && independentFloorCandidatesEnd > independentFloorCandidatesStart &&
-  !independentFloorCandidatesSource.includes('ConstraintValidator.isExcused') && !independentFloorCandidatesSource.includes('ConstraintValidator.isGradingReleaseDay'),
+  !independentFloorCandidatesSource.includes('ConstraintValidator.isExcused') && !independentFloorCandidatesSource.includes('ConstraintValidator.isGradingReleaseDay') &&
+  independentFloorCandidatesSource.includes('currentGroupIds.has(teacher.id)'),
   'Manual floor-monitor candidate, save and conflict paths must allow correction-release teachers while still rejecting other same-day conflicts');
 assert.ok(floorApprovalStart >= 0 && floorApprovalEnd > floorApprovalStart &&
   !floorApprovalSource.includes('ConstraintValidator.isExcused') && !floorApprovalSource.includes('ConstraintValidator.isGradingReleaseDay') &&
