@@ -14,6 +14,9 @@
   // Cache drag-target eligibility while a card is moving; clear it as soon as
   // a drag starts/ends or a new render replaces the matrix.
   const dragValidationCache = new Map();
+  // Primary standby reservations must remain available to drag checks after
+  // render() clears its temporary context, and across every exam date.
+  let standbyBasicByTeacherDateCache = new Map();
 
   const byId = id => document.getElementById(id);
   const esc = value => typeof SecurityUtils !== 'undefined' && SecurityUtils.escapeHtml
@@ -245,8 +248,7 @@
     if(ConstraintValidator.isGradingReleaseDay(teacher,dateKey(target.date),getReleaseMap()))return 'هذا تاريخ تصحيح للمعلم (ت)، ولا يمكن تكليفه بالمراقبة.';
     if(floorDuty(teacher,target))return 'لدى المعلم تكليف مراقب دور في هذا التاريخ.';
     if(specialDuty(teacher,target))return 'لدى المعلم تكليف في اللجنة الخاصة يتعارض مع هذا التاريخ.';
-    const basicReservePeriod=activeRenderContext?.rows===rows
-      ? activeRenderContext.standbyBasicByTeacherDate?.get(String(teacher.id)+'|'+dateKey(target.date)) : null;
+    const basicReservePeriod=standbyBasicByTeacherDateCache.get(String(teacher.id)+'|'+dateKey(target.date)) || null;
     if(basicReservePeriod && String(getExamPeriodId(target))!==String(basicReservePeriod))
       return 'المعلم احتياط أساسي للفترة '+basicReservePeriod+' في هذا اليوم؛ لا يمكن نقله إلى فترة أخرى.';
     if(ConstraintValidator.isSubjectConflict(teacher,target))return 'تخصص المعلم يتعارض مع مادة الاختبار.';
@@ -444,7 +446,7 @@
           rows,coreRoster,getReleaseMap(),[...stats.values()],state.standbyRequiredPerPeriod??1
         ) || {periods:[]});
     const standbyBasicByTeacherDate=new Map(),standbyMetaByTeacherDate=new Map();
-    (standbyPlan.periods||[]).filter(period=>dateKey(period.date)===storageDay).forEach(period=>{
+    (standbyPlan.periods||[]).forEach(period=>{
       (period.basic||[]).forEach(item=>{
         const key=String(item.id)+'|'+storageDay;
         standbyBasicByTeacherDate.set(key,String(period.periodId||''));
@@ -461,6 +463,7 @@
         standbyMetaByTeacherDate.set(key,meta);
       });
     });
+    standbyBasicByTeacherDateCache=standbyBasicByTeacherDate;
     if(activeRenderContext?.rows===rows)
       activeRenderContext.standbyBasicByTeacherDate=standbyBasicByTeacherDate;
     const availableForDay=people.filter(teacher=>
@@ -1417,6 +1420,6 @@
         },600);
     },true);
   }
-  window.ExamInteractiveAssignmentEditor={render,prepareForSave,getMode:currentMode,getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({temporaryHoldIds:[...temporaryHoldIds]}),restoreState:value=>{temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);render();},resetState:()=>{temporaryHoldIds.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.2.1'};
+  window.ExamInteractiveAssignmentEditor={render,prepareForSave,getMode:currentMode,getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({temporaryHoldIds:[...temporaryHoldIds]}),restoreState:value=>{temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);render();},resetState:()=>{temporaryHoldIds.clear();standbyBasicByTeacherDateCache.clear();dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.2.1'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
