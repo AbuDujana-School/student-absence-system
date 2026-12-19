@@ -13688,6 +13688,7 @@ test("floor-monitor day save removes existing names even when their eligibility 
 test("saved official-edit floor-monitor draft is clearly distinguished from the official roster after reload", async ({ page }) => {
   const mark = message => console.log("[floor-monitor-reload] " + message);
   const quick = { timeout: 5000 };
+  test.setTimeout(60000);
   const payload = buildDutySwapFixture();
   payload.distributionDirty = false;
   payload.assignments = [
@@ -13742,19 +13743,24 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
   await expect(page.locator("#floor-monitor-manager-content .fm-draft-status"))
     .toContainText("الأسماء الظاهرة أدناه هي من النسخة الرسمية");
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(1, quick);
-  mark("requesting resume from draft notice");
+  mark("official roster row confirmed; requesting resume");
   await expect(page.locator("[data-fm-resume-draft]")).toBeVisible(quick);
   await page.locator("[data-fm-resume-draft]").click(quick);
+  mark("resume button click returned");
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
-  ), { timeout:15000 }).toBe("edit");
+  ), { timeout:10000 }).toBe("edit");
+  mark("workspace edit mode restored");
   // Resuming the workspace may rebuild the main view and close the manager modal.
   // Reopen it before asserting the draft-backed rows rendered by the manager.
   const managerModal = page.locator("#modal-floor-monitor-manager");
   if (!(await managerModal.isVisible())) {
-    await page.locator("#btn-floor-monitor-manager").click();
+    mark("manager modal closed during resume; reopening");
+    await page.locator("#btn-floor-monitor-manager").click(quick);
+    await expect(managerModal).toBeVisible(quick);
   }
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
+  mark("checking that the removed floor monitor stays removed in the resumed draft");
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0, quick);
 
   const afterResume = await page.evaluate(() => ({
     officialCount:StorageManager.serialize().officialSnapshot.floorMonitorAssignments.length,
