@@ -117,11 +117,11 @@ async function navigate(path) {
   const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-3';
   const dashboardUrl = scope + './exam-command-dashboard.js?v=20261218-render-reuse-1';
   const resultsViewUrl = scope + './exam-command-results-view.js?v=20261216-committee-overrides-1';
-  const managementViewUrl = scope + './exam-command-management-view.js?v=20261218-workspace-guards-5';
+  const managementViewUrl = scope + './exam-command-management-view.js?v=20261219-release-exception-label-1';
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261218-permission-workspace-5';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261219-floor-release-draft-2';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261219-excuse-floor-correction-1';
   const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
   const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261219-active-special-duty-1';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
