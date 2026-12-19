@@ -1456,7 +1456,10 @@ const ConstraintValidator = {
     const eligible = (teacher,committee,date,map,floorChecker) => {
       const requiredNationality = String(getRequiredMonitorNationality(committee) || '').trim();
       const nationality = String(teacher?.nat || teacher?.nationality || '').trim();
-      return teacherCanMonitorExamStage(teacher,committee.stageId||committee.grade) &&
+      const hasResolvableClassification = teacher.classificationNeedsReview !== true ||
+        !!getTeacherDirectorySubjectClassification(teacher.subject);
+      return hasResolvableClassification &&
+        teacherCanMonitorExamStage(teacher,committee.stageId||committee.grade) &&
         (!requiredNationality || (nationality === requiredNationality && teacher.nationalityNeedsReview !== true)) &&
         !isCoreTeacherUnavailableOnDate(teacher,date) &&
         !isTeacherAssignedToSpecialCommitteeOnDate(teacher.id,date,committee) &&
