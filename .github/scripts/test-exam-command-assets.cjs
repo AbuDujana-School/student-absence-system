@@ -63,8 +63,8 @@ const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditi
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-correction-standby-integration-2';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-reserve-matrix-fast-3';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-hours-correction-colors-1';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261219-hours-correction-colors-1') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-hours-report-kpi-afterprint-2';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261219-hours-report-kpi-afterprint-2') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -72,6 +72,18 @@ assert.ok(officialPrintCenterScriptHref.endsWith('20261219-hours-correction-colo
   officialPrintCenter.includes("printWindow.print()") &&
   officialPrintCenter.includes("function safeRefreshDateOptions()"),
   'The print-center asset must preserve the desktop delegated click path, both mobile touch routes, the top-level print handoff, and safe startup');
+assert.match(officialPrintCenter, /hours: 'كشف رصد ساعات المراقبة الفعلية'/,
+  'The hours report must use the exact PDF document title.');
+assert.match(officialPrintCenter, /أيام المراقبة<\\/th>/,
+  'The hours report must not add unique-date wording to the day heading.');
+assert.match(officialPrintCenter, /class=\"oh-kpis\"[\\s\\S]*?actualExamDayCount[\\s\\S]*?grade12TeacherCount/,
+  'All four workload KPIs must be calculated from the current report model.');
+assert.match(officialPrintCenter, /oh-total-progress/,
+  'The hours report must include a relative total-hours progress bar.');
+assert.match(officialPrintCenter, /afterprint[\\s\\S]*?restoreFrameTitle/,
+  'Print preview titles must be restored through afterprint.');
+assert.doesNotMatch(officialPrintCenter, /setTimeout\\(function \\(\\) \\{\\s*try \\{ previewDocument\\.title = previousTitle/,
+  'Print preview title restoration must not rely on a timeout.');
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -949,9 +961,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v306['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v308['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v174['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v176['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
