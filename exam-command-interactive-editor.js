@@ -478,7 +478,12 @@
   }
   function renderTeacherDayMatrix(rows,which,stats) {
     const people=activeRenderContext?.rows===rows?activeRenderContext.roster:roster();
-    const floorRows=Array.isArray(state?.floorMonitorAssignments)?state.floorMonitorAssignments:[];
+    const floorSchedule=Array.isArray(state?.examSchedule)?state.examSchedule:[];
+    const activeFloorPeriods=new Set(floorSchedule
+      .filter(exam=>['grade9','grade10','grade11'].includes(String(exam.stageId||'')))
+      .map(exam=>dateKey(exam.date)+'|'+String(getExamPeriodId(exam))));
+    const floorRows=(Array.isArray(state?.floorMonitorAssignments)?state.floorMonitorAssignments:[])
+      .filter(item=>activeFloorPeriods.has(dateKey(item.date)+'|'+String(item.periodId||'')));
     const specialRows=window.ExamSpecialCommittee?.getPrintRecords?.()||[];
     const releaseMap=getReleaseMap();
     const dateSet=new Set(rows.map(row=>dateKey(row.date)).filter(Boolean));
