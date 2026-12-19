@@ -3174,11 +3174,24 @@ test("floor-monitor dot stays in the existing narrow daily column and WhatsApp n
         teacherId:"manual-floor:typed-unmatched",
         displayName:"سالم بن راشد",
         manualOnly:true
+      },
+      {
+        // Legacy typed-"Other" entries may not carry manualOnly. The manual
+        // floor ID must still prevent a false dot even when the text matches
+        // a real teacher-directory name.
+        date:"2026/12/20",
+        periodId:"1",
+        subjectKey:"اختبار اول",
+        teacherId:"manual-floor:legacy-typed",
+        displayName:"معلم تبديل 4",
+        manualOnly:false
       }
     ];
     const matrix = ExamOfficialPrintCenter.matrixHtml(["2026/12/20"]);
     const row = matrix.split('<tr class="om-reference-row">')
       .find(value => value.includes('<td class="om-teacher">معلم تبديل 2</td>'));
+    const legacyTypedRow = matrix.split('<tr class="om-reference-row">')
+      .find(value => value.includes('<td class="om-teacher">معلم تبديل 4</td>'));
     return {
       whatsapp:ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20"),
       matrix,
@@ -3187,19 +3200,24 @@ test("floor-monitor dot stays in the existing narrow daily column and WhatsApp n
       matrixAfterRows:(matrix.match(/class="om-reference-row"/g) || []).length,
       matrixAfterColumns:(matrix.match(/<col /g) || []).length,
       teacherRow:row ? row.slice(0, row.indexOf("</tr>")) : "",
+      legacyTypedRow:legacyTypedRow ? legacyTypedRow.slice(0, legacyTypedRow.indexOf("</tr>")) : "",
       signature:ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]),
       comprehensive:ExamOfficialPrintCenter.comprehensiveReportHtml(["2026/12/20"])
     };
   });
   expect(result.whatsapp).toContain("معلم تبديل 2");
   expect(result.whatsapp).toContain("سالم بن راشد");
-  expect(result.whatsapp).not.toContain("آخر");
+  expect(result.whatsapp).not.toContain("آخر — اسم من خارج دليل المعلمين");
+  expect(result.whatsapp).not.toContain("اسم من خارج دليل المعلمين");
   expect(result.whatsapp).not.toContain("مراقب الدور");
   expect(result.whatsapp).not.toContain("مراقب دور");
   expect(result.whatsapp).not.toContain("●");
   // No new matrix rows, columns or name-prefix markers: the dot uses only the
   // existing dedicated floor-monitor cell on the existing teacher row.
   expect(result.matrix).not.toContain('<td class="om-teacher">سالم بن راشد</td>');
+  expect(result.legacyTypedRow).toBeTruthy();
+  expect(result.legacyTypedRow).not.toContain('om-floor-active');
+  expect(result.legacyTypedRow).not.toContain('aria-label="مراقب الدور">●</span>');
   expect(result.matrixBeforeRows).toBe(result.matrixAfterRows);
   expect(result.matrixBeforeColumns).toBe(result.matrixAfterColumns);
   expect(result.teacherRow).toContain('om-floor-cell om-monitor-cell om-floor-active');
@@ -3208,9 +3226,11 @@ test("floor-monitor dot stays in the existing narrow daily column and WhatsApp n
   // and layout; the dot belongs exclusively to the matrix's narrow daily cell.
   expect(result.signature).toContain("معلم تبديل 2");
   expect(result.signature).toContain("سالم بن راشد");
+  expect(result.signature).toContain("معلم تبديل 4");
   expect(result.signature).not.toContain('aria-label="مراقب الدور">●</span>');
   expect(result.comprehensive).toContain("معلم تبديل 2");
   expect(result.comprehensive).toContain("سالم بن راشد");
+  expect(result.comprehensive).toContain("معلم تبديل 4");
   expect(result.comprehensive).not.toContain('aria-label="مراقب الدور">●</span>');
 });
 
