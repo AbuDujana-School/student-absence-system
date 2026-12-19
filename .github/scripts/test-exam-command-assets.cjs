@@ -48,7 +48,7 @@ assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
 const stylesheetHref = './exam-command.css?v=20261219-three-card-settings-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261220-critical-day-invalid-seat-7';
+const rulesScriptHref = './exam-command-rules.js?v=20261220-trigger-subject-isolation-8';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261219-classification-eligibility-1';
@@ -480,6 +480,10 @@ assert.ok(rules.includes(".replace(/\\s+/g,' ').trim()"),
   'Release tokens must normalize Arabic subject whitespace instead of matching literal backslashes.');
 assert.match(rules, /const requiredNationality = String\(getRequiredMonitorNationality\(committee\) \|\| ''\)/,
   'Critical-day analysis must enforce the existing one-seat nationality policy.');
+assert.match(rules, /const groups = this\.getGradingGroupsForExam\(\{\s*subject: subjectKey,\s*subjKeys: \[subjectKey\]\s*\}\)/,
+  'The actual exam subject alone must trigger a release; beneficiary subject keys must not become triggers.');
+assert.doesNotMatch(rules, /subject: subjectLabel,\s*subjKeys: subjectMatchKeys/,
+  'Linked beneficiary subjects must not leak into the correction-release trigger decision.');
 assert.match(rules, /const standbyPlanner=window\.ExamDistributionEngine\?\.StandbyAllocator/,
   'Critical-day analysis must evaluate the mobile-reserve planner.');
 assert.match(rules, /scenarioTeacherStats=\[\.\.\.scenarioStatsById\.values\(\)\]/,
@@ -1061,9 +1065,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v328['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v329['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v196['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v197['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1433,7 +1437,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v328['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v329['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
