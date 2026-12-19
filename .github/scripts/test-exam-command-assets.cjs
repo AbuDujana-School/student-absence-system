@@ -475,14 +475,18 @@ assert.ok(rules.includes(".replace(/\\s+/g,' ').trim()"),
 assert.match(rules, /const requiredNationality = String\(getRequiredMonitorNationality\(committee\) \|\| ''\)/,
   'Critical-day analysis must enforce the existing one-seat nationality policy.');
 assert.match(rules, /const standbyPlanner=window\.ExamDistributionEngine\?\.StandbyAllocator/,
-  'Critical-day analysis must evaluate the mobile reserve planner.');
+  'Critical-day analysis must evaluate the mobile-reserve planner.');
 assert.match(rules, /scenarioTeacherStats=\[\.\.\.scenarioStatsById\.values\(\)\]/,
+  'Reserve ranking must be recalculated from the candidate assignment scenario.');
 assert.match(rules, /state\.pendingDistributionProposal\?\.grade12Committees/,
   'Critical-day release analysis must include proposed, not-yet-approved Grade 12 duties.');
 assert.match(rules, /state\.standbyRequiredPerPeriod \?\? 1,[\s\S]*?proposedGrade12/,
   'The critical-day reserve projection must pass proposed Grade 12 committees into the shared planner.');
-  'Reserve ranking must be recalculated from the candidate assignment scenario.');
-assert.match(rules, /state\.floorMonitorAssignments[\s\S]*?addScenarioDuty\(record\?\.teacherId,duty,false\)/,
+assert.match(rules, /reserveEvaluationAvailable=false[\s\S]*?reserveEvaluationAvailable===true/,
+  'A failed or empty reserve projection must never be presented as a complete day.');
+assert.match(rules, /تعذر التحقق من الاحتياط الأساسي لهذا اليوم/,
+  'The admin must see an explicit unverified-reserve warning if reserve scoring fails.');
+assert.match(rules, /state\.floorMonitorAssignments[\s\S]*?addScenarioDuty\(record\?\.teacherId,duty\)/,
   'Floor-monitor duties must contribute to actual supervision load.');
 assert.match(html, /isPaid\s*=\s*typeof isGrade12CommitteeRecord[\s\S]*?isGrade12CommitteeRecord\(item\)/);
 assert.match(html, /assigned\.add\(String\(id\)\)/);
