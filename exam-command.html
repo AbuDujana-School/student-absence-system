@@ -2015,12 +2015,21 @@
         (workspace.editorState === undefined || (
           workspace.editorState && typeof workspace.editorState === 'object' &&
           !Array.isArray(workspace.editorState) &&
-          Object.keys(workspace.editorState).every(key => key === 'temporaryHoldIds') &&
-          Array.isArray(workspace.editorState.temporaryHoldIds) &&
-          workspace.editorState.temporaryHoldIds.length <= 500 &&
-          workspace.editorState.temporaryHoldIds.every(id =>
-            typeof id === 'string' && id.trim().length > 0 && id.length <= 256) &&
-          new Set(workspace.editorState.temporaryHoldIds).size === workspace.editorState.temporaryHoldIds.length
+          Object.keys(workspace.editorState).every(key => ['temporaryHoldIds','temporarySeatHolds'].includes(key)) &&
+          (workspace.editorState.temporaryHoldIds === undefined ||
+            (Array.isArray(workspace.editorState.temporaryHoldIds) &&
+              workspace.editorState.temporaryHoldIds.length <= 500 &&
+              workspace.editorState.temporaryHoldIds.every(id =>
+                typeof id === 'string' && id.trim().length > 0 && id.length <= 256) &&
+              new Set(workspace.editorState.temporaryHoldIds).size === workspace.editorState.temporaryHoldIds.length)) &&
+          (workspace.editorState.temporarySeatHolds === undefined ||
+            (Array.isArray(workspace.editorState.temporarySeatHolds) &&
+              workspace.editorState.temporarySeatHolds.length <= 500 &&
+              workspace.editorState.temporarySeatHolds.every(item =>
+                item && typeof item.uid === 'string' && item.uid.trim().length > 0 && item.uid.length <= 256 &&
+                ['inv1','inv2'].includes(item.slot) &&
+                typeof item.date === 'string' && /^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(item.date)) &&
+              new Set(workspace.editorState.temporarySeatHolds.map(item => item.uid + '|' + item.slot)).size === workspace.editorState.temporarySeatHolds.length))
         ))
       );
     }
@@ -3842,7 +3851,7 @@
         showToast(reason,'error');
         return {ok:false,reason};
       }
-      const validation=ConstraintValidator.validateSchedule(committees,release.releaseMap);
+      const validation=ConstraintValidator.validateSchedule(committees,release.releaseMap,{allowNonOverlappingSameDay:true});
       if(!validation.ok){
         const reason=(validation.violations || []).slice(0,6).join('؛ ') || 'فشل فحص تعارضات التشكيلة.';
         showToast(reason,'error');
@@ -6085,11 +6094,19 @@
       if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, state.releaseMap)) {
         issues.push('هذا يوم تفريغ تصحيح مادة المعلم.');
       }
-      if ((teacher.slots || []).some(slot =>
+      const sameDaySlots = (teacher.slots || []).filter(slot =>
         String(slot.uid) !== String(releasedUid || '') &&
         String(slot.uid) !== String(committee.uid) &&
         String(slot.date) === String(committee.date)
-      )) issues.push('لدى المعلم تكليف مراقبة آخر في اليوم نفسه.');
+      );
+      const manualEditAllowsSeparatedSlots = examDistributionWorkspace?.activeMode === 'edit';
+      const hasSameDayOverlap = sameDaySlots.some(slot =>
+        !manualEditAllowsSeparatedSlots || typeof examDutyTimesOverlap !== 'function' ||
+        examDutyTimesOverlap(slot, committee)
+      );
+      if (hasSameDayOverlap) issues.push(manualEditAllowsSeparatedSlots
+        ? 'لدى المعلم تكليف مراقبة آخر يتداخل مع توقيت هذه اللجنة.'
+        : 'لدى المعلم تكليف مراقبة آخر في اليوم نفسه.');
       if (isGrade12CommitteeRecord(committee) && (state.assignments || []).some(item =>
         String(item.uid) !== String(committee.uid) &&
         String(item.uid) !== String(releasedUid || '') &&
