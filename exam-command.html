@@ -1170,12 +1170,12 @@
   <section id="print-area" class="hidden print-only p-2 bg-white text-slate-900"></section>
 
   <!-- Exam distribution calendar and committee-level manager -->
-  <section id="exam-distribution-manager" class="hidden" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="edm-main-title">
+  <section id="exam-distribution-manager" class="hidden" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="edm-home-title">
     <div class="edm-shell">
       <section id="edm-home-view" class="edm-home-view" aria-label="خيارات توزيع المراقبة">
         <div class="edm-home-heading">
           <span class="edm-home-eyebrow">غرفة عمليات الاختبارات النهائية</span>
-          <h2>توزيع المراقبة</h2>
+          <h2 id="edm-home-title">توزيع المراقبة</h2>
           <p>اختر الإجراء المطلوب؛ تبقى التشكيلة الرسمية مستقلة عن أي مسودة جديدة أو تعديل غير معتمد.</p>
         </div>
         <div class="edm-home-cards">
@@ -6630,7 +6630,9 @@
     };
     const openDistributionLanding = () => {
       if (typeof window.openExamDistributionManager === 'function') {
-        window.openExamDistributionManager('home');
+        // With no active workspace the manager shows the three-card landing.
+        // Existing test/admin workspaces retain their current working view.
+        window.openExamDistributionManager();
       } else {
         showToast('تعذر فتح خيارات توزيع المراقبة في هذه النسخة. أعد تحميل الصفحة.', 'error');
       }
