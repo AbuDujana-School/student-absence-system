@@ -487,12 +487,19 @@ async function openExam(page, options = {}) {
 
 async function ensureDistributionManagerOpen(page) {
   const manager = page.locator("#exam-distribution-manager");
-  if (await manager.isVisible()) return;
+  if (await manager.isVisible()) {
+    const landingVisible = await page.locator("#edm-home-view").isVisible();
+    const activeMode = await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null);
+    if (landingVisible && activeMode) await page.evaluate(() => window.openExamDistributionManager());
+    return;
+  }
   const trigger = page.locator("#btn-run-algo");
   await expect(trigger).toBeVisible({ timeout: 15000 });
   await expect(trigger).toBeEnabled({ timeout: 15000 });
   await trigger.click();
   await expect(manager).toBeVisible({ timeout: 15000 });
+  const activeMode = await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null);
+  if (activeMode) await page.evaluate(() => window.openExamDistributionManager());
 }
 
 function buildWorkspaceApprovalFixture() {
@@ -550,7 +557,7 @@ test("new distribution starts without prior core committee pins while retaining 
     liveSnapshot: StorageManager.serializeCore()
   }));
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-new").click();
+  await page.locator("#edm-home-new").click();
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة توزيع جديدة نشطة");
 
@@ -615,7 +622,7 @@ test("edit workspace changes only the draft and official reads never replace the
     window.__editWorkspaceEntryDiagnostics = () => ({ hydrateCoreCalls, canonicalCalls });
   });
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
+  await page.locator("#edm-home-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
   expect(await page.evaluate(() => window.__editWorkspaceEntryDiagnostics())).toEqual({
     hydrateCoreCalls: 0,
@@ -683,10 +690,8 @@ test("legacy daily and Grade 12 print execution reads official assignments while
   const payload = buildWorkspaceApprovalFixture();
   await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
-  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
+  await page.locator("#edm-home-edit").click();
 
   const result = await page.evaluate(() => {
     const committeeUid = "duty-day-one_c1";
@@ -733,7 +738,7 @@ test("edit workspace approval uses optimistic cloud revision and preserves offic
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
+  await page.locator("#edm-home-edit").click();
 
   await page.evaluate(() => {
     const first = state.assignments.find(item => item.uid === "duty-day-one_c1");
@@ -771,7 +776,7 @@ test("edit workspace approval publishes the validated draft and closes the works
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
+  await page.locator("#edm-home-edit").click();
 
   await page.evaluate(() => {
     const first = state.assignments.find(item => item.uid === "duty-day-one_c1");
@@ -946,7 +951,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   // Manual floor-monitor edits are gated by the same explicit workspace as other
   // official distribution changes; the test must enter edit mode before editing.
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
+  await page.locator("#edm-home-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
   // The distribution manager is a modal. Close its surface, not the saved draft,
   // before opening the independent floor-monitor manager from the school page.
@@ -4006,7 +4011,7 @@ test("large official snapshot enters edit mode without a second full hydration",
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible({ timeout: 15000 });
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
+  await page.locator("#edm-home-edit").click();
   await page.waitForFunction(() =>
     window.ExamDistributionWorkspace?.activeMode === "edit"
   , null, { timeout: 15000 });
@@ -4022,7 +4027,7 @@ test("header opens the interactive editor after entering approved-distribution e
   await expectExamBootComplete(page, 20000);
 
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
+  await page.locator("#edm-home-edit").click();
   await page.waitForFunction(() =>
     window.ExamDistributionWorkspace?.activeMode === "edit"
   , null, { timeout: 15000 });
@@ -11165,6 +11170,7 @@ test("general administrator can open the official exam schedule read-only before
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
   await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-new").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout: 15000 });
   await page.locator("#edm-close").click();
   await expect(page.locator("#schedule-exam-rows [data-field='subject']").first()).toBeEnabled();
@@ -11221,6 +11227,7 @@ test("teacher directory stays browsable while edit controls remain locked until 
   await expect(page.locator("#tbody-manage-teachers [data-teacher-stage]").first()).toBeDisabled();
 
   await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-new").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout: 15000 });
   await page.locator("#edm-close").click();
   await expect(page.locator("#teacher-workspace-notice")).toBeHidden();
@@ -14581,6 +14588,7 @@ test("distribution workspace keeps the official snapshot unchanged through save,
   }));
   const openedNewDraft = await page.evaluate(() => window.ExamDistributionWorkspace.begin("new"));
   expect(openedNewDraft).toBe(true);
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-new")).toBeHidden();
   await expect(page.locator("#edm-auto-run")).toBeVisible();
@@ -14699,7 +14707,7 @@ test("official edit action resumes its saved edit draft without opening the new-
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
+  await page.locator("#edm-home-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit");
   
   const initial = await page.evaluate(() => {
@@ -14784,6 +14792,9 @@ test("primary distribution action opens the manager and only explicit allocation
   expect(duplicateEntryPointsHidden).toBe(true);
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await expect(page.locator("#edm-home-view .edm-home-card")).toHaveCount(3);
+  await expect(page.locator("#edm-main-view")).toBeHidden();
+  await page.locator("#edm-home-new").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout: 15000 });
   const initialEntry = await page.evaluate(() => ({
     mode: window.ExamDistributionWorkspace?.activeMode || null,
