@@ -607,21 +607,24 @@ test("new distribution starts without prior core committee pins while retaining 
       const date = "2026/12/20";
       window.ExamSpecialCommittee.hasTeacherDutyOnDate(originalId, date);
       assignment.inv1Id = "duty-swap-teacher-9";
-      const staleIndexMissesNewId =
-        !window.ExamSpecialCommittee.hasTeacherDutyOnDate("duty-swap-teacher-9", date);
-      const sourceCommittee = getActiveCommittees().find(item => item.date === date);
-      const committee = {
-        ...sourceCommittee,
-        uid: "duty-special-fresh-snapshot",
-        start: "10:30", end: "12:00", startMin: 630, endMin: 720,
-        hours: 1.5, periodId: "2"
-      };
-      const teacher = [...state.teachers.omani, ...state.teachers.expat]
-        .find(item => item.id === "duty-swap-teacher-9");
-      const result = AllocationEngine.runStrategy([committee], teacher ? [teacher] : [], {}, "date_asc");
-      assignment.inv1Id = originalId;
-      return staleIndexMissesNewId && result.ok === false &&
-        String(result.error || "").includes("تعذر توفير مراقب أول");
+      try {
+        const staleIndexMissesNewId =
+          !window.ExamSpecialCommittee.hasTeacherDutyOnDate("duty-swap-teacher-9", date);
+        const sourceCommittee = getActiveCommittees().find(item => item.date === date);
+        const committee = {
+          ...sourceCommittee,
+          uid: "duty-special-fresh-snapshot",
+          start: "10:30", end: "12:00", startMin: 630, endMin: 720,
+          hours: 1.5, periodId: "2"
+        };
+        const teacher = [...state.teachers.omani, ...state.teachers.expat]
+          .find(item => item.id === "duty-swap-teacher-9");
+        const result = AllocationEngine.runStrategy([committee], teacher ? [teacher] : [], {}, "date_asc");
+        return staleIndexMissesNewId && result.ok === false &&
+          String(result.error || "").includes("تعذر توفير مراقب أول");
+      } finally {
+        assignment.inv1Id = originalId;
+      }
     })(),
     allocation: (() => {
       const committee = {
