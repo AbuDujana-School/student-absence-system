@@ -1443,7 +1443,12 @@
         })();
       if (!validDate) {
         showToast('حدد تاريخاً تقويمياً صحيحاً للتفريغ بنفسك.', 'warning');
-        return;
+        return false;
+      }
+      if (typeof getSchoolWorkingDayOffset !== 'function' ||
+          getSchoolWorkingDayOffset(String(row.examDate || ''), date) === null) {
+        showToast('تاريخ التفريغ يجب أن يكون بعد الاختبار المؤهل وفي يوم عمل من الأحد إلى الخميس.', 'warning');
+        return false;
       }
       decision = { status: 'release', date };
     } else if (status === 'none') {
@@ -1470,6 +1475,29 @@
         [row.key]: decision
       };
       recomputeDerivedState();
+      if (status === 'release') {
+        const refreshedRows = Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [];
+        const refreshed = refreshedRows.find(item => String(item.key) === String(row.key));
+        const conflictingCohortRows = refreshedRows.filter(item =>
+          String(item.groupId || '') === String(row.groupId || '') &&
+          String(item.stageId || '') === String(row.stageId || '') &&
+          item.status === 'invalid'
+        );
+        if (!refreshed || refreshed.status !== 'released' || conflictingCohortRows.length) {
+          state.gradingReleaseDecisions = previousDecisionState.gradingReleaseDecisions;
+          state.distributionDirty = previousDecisionState.distributionDirty;
+          state.lastOptimizationDiagnostics = previousDecisionState.lastOptimizationDiagnostics;
+          state.pendingDistributionProposal = previousDecisionState.pendingDistributionProposal;
+          state.auditLog = previousDecisionState.auditLog;
+          recomputeDerivedState();
+          const message = refreshed?.statusLabel ||
+            conflictingCohortRows[0]?.statusLabel ||
+            'يتعارض التاريخ مع استحقاق آخر للمجموعة نفسها؛ لم يُحفظ قرار التفريغ.';
+          setStatus(message, 'bad');
+          showToast(message, 'warning');
+          return false;
+        }
+      }
       const preserveEditWorkspace = options?.preserveEditWorkspace === true &&
         window.ExamDistributionWorkspace?.activeMode === 'edit' &&
         state.distributionDirty !== true;
@@ -2654,8 +2682,17 @@
       state.gradingReleaseDecisions=previousDecisions;
     }
     const proposedRow=(releasePlan?.scheduleRows||[]).find(item=>String(item.key)===String(row.key));
-    if(!releasePlan?.ok||proposedRow?.status!=='released'||dayKey(proposedRow.releaseDate)!==date){
-      const reason=releasePlan?.unresolved?.[0]?.reason||
+    const cohortHasInvalidRows=(releasePlan?.scheduleRows||[]).some(item=>
+      String(item.groupId||'')===String(row.groupId||'')&&
+      String(item.stageId||'')===String(row.stageId||'')&&
+      item.status==='invalid'
+    );
+    if(!proposedRow||proposedRow.status!=='released'||dayKey(proposedRow.releaseDate)!==date||cohortHasInvalidRows){
+      const reason=proposedRow?.statusLabel||
+        releasePlan?.unresolved?.find(item=>
+          String(item.groupId||'')===String(row.groupId||'')&&
+          String(item.stageId||'')===String(row.stageId||'')
+        )?.reason||
         'تاريخ النقل يتعارض مع قرارات التفريغ الأخرى أو لا يطابق سياسة أيام العمل.';
       showToast('تعذر نقل يوم التصحيح: '+reason,'warning');
       return false;
