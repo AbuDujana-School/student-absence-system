@@ -3517,9 +3517,10 @@
       const assignedTeacherDays = new Set();
 
       // Validate the independent duty ledger as well as committee seats. A floor
-      // monitor who later receives an excuse, correction release, subject conflict,
-      // or active special-committee duty remains editable/removable in the draft,
-      // but the draft cannot be approved until the conflict is resolved.
+      // monitor who later receives correction release, a subject conflict, or an
+      // active special-committee duty remains editable/removable in the draft,
+      // but the draft cannot be approved until the conflict is resolved. Individual
+      // no-committee exceptions intentionally still allow manager-selected floor duty.
       floorRows.forEach(item => {
         if (!item || item.manualOnly === true) return;
         const teacherId = String(item.teacherId || '');
@@ -3542,10 +3543,7 @@
           assignedTeacherDays.add(identityKey);
         }
 
-        if (ConstraintValidator.isExcused(teacher, date)) {
-          conflicts.push('المعلم ' + (teacher.name || teacherId) +
-            ' لديه استثناء مثبت بتاريخ ' + date + ' ولا يجوز اعتماده مراقب دور في هذا اليوم.');
-        }
+        // Individual attendance exceptions block committee monitoring only; they do not block a manager-selected floor duty.
         if (ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMap)) {
           conflicts.push('المعلم ' + (teacher.name || teacherId) +
             ' لديه تفريغ للتصحيح بتاريخ ' + date + ' ويتعارض مع مراقبة الدور.');
