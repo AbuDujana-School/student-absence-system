@@ -1152,6 +1152,67 @@ test("correction-release decision that conflicts with a saved floor-monitor duty
   expect(blocked.distributionVersion).toBe(12);
 });
 
+test("individual attendance exceptions allow manager-selected floor duty while subject correction release blocks it", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(true);
+  const mathTeacher = payload.teachers.omani.find(teacher => teacher.id === "correction-release-math-teacher");
+  mathTeacher.excludedDates = ["2026/12/24"];
+  await openExam(page, {
+    role: "admin",
+    payload,
+    workspaceMode: false,
+    url: APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+
+  const result = await page.evaluate(() => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === "correction-release-math-teacher");
+    const date = "2026/12/24";
+    const candidates = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "العلوم");
+    const candidateIds = [...(candidates.subject || []), ...(candidates.other || [])]
+      .map(item => String(item.id));
+    const releasePlanBefore = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
+    const mathRow = releasePlanBefore.scheduleRows.find(row =>
+      row.examId === "correction-release-math-exam" && row.groupId === "math"
+    );
+    if (!mathRow) throw new Error("Math correction-release row was not built.");
+
+    state.floorMonitorAssignments = [{
+      date,
+      periodId: "1",
+      subjectKey: "العلوم",
+      teacherId: teacher.id
+    }];
+    const floorIssuesWithoutRelease = getFloorMonitorAssignmentIssues(
+      getActiveCommittees(), releasePlanBefore.releaseMap
+    );
+
+    state.gradingReleaseDecisions[mathRow.key] = { status: "release", date };
+    const releasePlanAfter = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
+    const floorIssuesWithRelease = getFloorMonitorAssignmentIssues(
+      getActiveCommittees(), releasePlanAfter.releaseMap
+    );
+    return {
+      individualExceptionIsStillRecorded: ConstraintValidator.isExcused(teacher, date),
+      personalExceptionDoesNotBlockFloorCandidates: candidateIds.includes(String(teacher.id)),
+      personalExceptionDoesNotBlockFloorApproval: floorIssuesWithoutRelease.length === 0,
+      correctionReleaseBlocksTeacher: ConstraintValidator.isGradingReleaseDay(
+        teacher, date, releasePlanAfter.releaseMap
+      ),
+      correctionReleaseBlocksFloorApproval: floorIssuesWithRelease.some(issue =>
+        issue.includes("مفرغ للتصحيح") && issue.includes(teacher.name)
+      )
+    };
+  });
+
+  expect(result).toEqual({
+    individualExceptionIsStillRecorded: true,
+    personalExceptionDoesNotBlockFloorCandidates: true,
+    personalExceptionDoesNotBlockFloorApproval: true,
+    correctionReleaseBlocksTeacher: true,
+    correctionReleaseBlocksFloorApproval: true
+  });
+});
 test("floor-monitor approval rejects an active special-committee conflict without publishing the draft", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.floorMonitorAssignments = [{
