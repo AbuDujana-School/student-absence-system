@@ -484,6 +484,8 @@ assert.match(rules, /state\.standbyRequiredPerPeriod \?\? 1,[\s\S]*?proposedGrad
   'The critical-day reserve projection must pass proposed Grade 12 committees into the shared planner.');
 assert.match(rules, /reserveEvaluationAvailable=false[\s\S]*?reserveEvaluationAvailable===true/,
   'A failed or empty reserve projection must never be presented as a complete day.');
+assert.match(rules, /reserveShortage=null;[\s\S]*?reserveEvaluationAvailable=false/,
+  'A failed partial reserve projection must clear its availability flag as well as its counts.');
 assert.match(rules, /تعذر التحقق من الاحتياط الأساسي لهذا اليوم/,
   'The admin must see an explicit unverified-reserve warning if reserve scoring fails.');
 assert.match(rules, /state\.floorMonitorAssignments[\s\S]*?addScenarioDuty\(record\?\.teacherId,duty\)/,
