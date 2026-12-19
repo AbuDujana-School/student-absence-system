@@ -728,6 +728,44 @@ test("legacy daily and Grade 12 print execution reads official assignments while
   expect(result.liveDraftTeacherId).toBe("duty-swap-teacher-5");
 });
 
+test("WhatsApp daily roster keeps approved floor monitors while an edit draft removes them", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  payload.floorMonitorAssignments = [{
+    date: "2026/12/20",
+    periodId: "1",
+    subjectKey: "اختبار اول",
+    teacherId: "duty-swap-teacher-2"
+  }];
+  await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#exam-workspace-edit").click();
+  await page.evaluate(() => {
+    state.floorMonitorAssignments = [];
+    if (!StorageManager.save()) throw new Error("Draft floor-monitor removal did not save locally.");
+  });
+  await page.waitForFunction(() => document.getElementById("exam-cloud-status")?.dataset.tone === "good", null, { timeout: 15000 });
+
+  const result = await page.evaluate(() => {
+    const official = StorageManager.serialize().officialSnapshot;
+    const draft = StorageManager.serialize().officialEditWorkspace.payload;
+    const daily = window.ExamOfficialPrintCenter.whatsappDailyModel()
+      .find(item => item.date === "2026/12/20");
+    return {
+      activeMode: window.ExamDistributionWorkspace.activeMode,
+      officialFloorIds: official.floorMonitorAssignments.map(item => item.teacherId),
+      draftFloorCount: draft.floorMonitorAssignments.length,
+      liveDraftFloorCount: state.floorMonitorAssignments.length,
+      whatsappFloorNames: daily?.floorNames || []
+    };
+  });
+  expect(result.activeMode).toBe("edit");
+  expect(result.officialFloorIds).toContain("duty-swap-teacher-2");
+  expect(result.draftFloorCount).toBe(0);
+  expect(result.liveDraftFloorCount).toBe(0);
+  expect(result.whatsappFloorNames).toContain("معلم تبديل 2");
+});
+
 test("edit workspace approval uses optimistic cloud revision and preserves official data on conflict", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
