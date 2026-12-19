@@ -134,7 +134,8 @@
             const hasException = hasIndividualExceptionOnDate(person.id, day.date);
             const label = String(person.name || person.id) +
               (hasException ? ' — استثناء هذا اليوم (متاح لمراقبة الدور)' : '');
-            return '<option value="' + esc(person.id) + '">' + esc(label) + '</option>';
+            return '<option value="' + esc(person.id) + '" data-name="' + esc(person.name || person.id) + '">' +
+              esc(label) + '</option>';
           }).join('');
           const label = context.subjectLabels?.[key] || subject.subject;
           const grades = [...subject.grades].filter(Boolean).join('، ');
@@ -243,7 +244,9 @@
         } else {
           teacherId = choice.value;
           const option = choice.options[choice.selectedIndex];
-          name = String(option?.textContent || '').trim();
+          // Keep the canonical directory name separate from the visible
+          // exception hint appended to the option label.
+          name = String(option?.dataset?.name || option?.textContent || '').trim();
           if (!teacherId || !name) return;
         }
         const list = card.querySelector('[data-fm-person-list]');
