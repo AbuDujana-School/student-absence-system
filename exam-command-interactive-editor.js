@@ -1086,13 +1086,25 @@
       const partialRows=[...partial.querySelectorAll('tr[data-editor-matrix-teacher]')];
       const body=matrix.querySelector('tbody');
       if(!body)return false;
-      partialRows.forEach(nextRow=>{
-        const id=nextRow.getAttribute('data-editor-matrix-teacher');
+      // Remove stale affected rows first: with an active search, moving a
+      // committee can make its former teacher stop matching the query.
+      affectedIds.forEach(id=>{
         const current=[...body.querySelectorAll('tr[data-editor-matrix-teacher]')]
-          .find(item=>item.getAttribute('data-editor-matrix-teacher')===id);
-        if(current)current.replaceWith(nextRow);
-        else body.appendChild(nextRow);
+          .find(item=>item.getAttribute('data-editor-matrix-teacher')===String(id));
+        if(current)current.remove();
       });
+      partialRows.forEach(nextRow=>body.appendChild(nextRow));
+      // Keep unaffected matching rows in place. Only show the empty-state row
+      // when no teacher remains visible after applying the search-filter delta.
+      if(!body.querySelector('tr[data-editor-matrix-teacher]')){
+        const emptyRow=document.createElement('tr');
+        const cell=document.createElement('td');
+        cell.colSpan=matrix.querySelectorAll('thead th').length;
+        cell.className='edm-ie-matrix-empty';
+        cell.textContent=searchQuery.trim()?'لا توجد نتائج مطابقة للبحث.':'لا توجد بيانات معلمين أو أيام لعرضها.';
+        emptyRow.appendChild(cell);
+        body.replaceChildren(emptyRow);
+      }
       // Update only the compact metrics and storage panel; preserve the matrix
       // table, its scroll position, and every unaffected teacher row.
       const kpis=panel.querySelector('.edm-ie-kpis');
