@@ -1228,8 +1228,11 @@ test("subject correction release blocks committee seats but permits manager-sele
       .find(item => item.id === "correction-release-math-teacher");
     const date = "2026/12/24";
     const candidates = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "العلوم");
-    const candidateIds = [...(candidates.subject || []), ...(candidates.other || [])]
-      .map(item => String(item.id));
+    const candidateIds = [
+      ...(candidates.exception || []),
+      ...(candidates.subject || []),
+      ...(candidates.other || [])
+    ].map(item => String(item.id));
     const releasePlanBefore = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
     const mathRow = releasePlanBefore.scheduleRows.find(row =>
       row.examId === "correction-release-math-exam" && row.groupId === "math"
@@ -1265,8 +1268,11 @@ test("subject correction release blocks committee seats but permits manager-sele
     state.gradingReleaseDecisions[mathRow.key] = { status: "release", date };
     const releasePlanAfter = ConstraintValidator.buildReleaseMap(state.examSchedule, [teacher]);
     const candidatesAfterRelease = window.ExamFloorMonitorManagerAPI.getCandidates(date, "1", "العلوم");
-    const candidateIdsAfterRelease = [...(candidatesAfterRelease.subject || []), ...(candidatesAfterRelease.other || [])]
-      .map(item => String(item.id));
+    const candidateIdsAfterRelease = [
+      ...(candidatesAfterRelease.exception || []),
+      ...(candidatesAfterRelease.subject || []),
+      ...(candidatesAfterRelease.other || [])
+    ].map(item => String(item.id));
     const floorIssuesWithRelease = getFloorMonitorAssignmentIssues(
       getActiveCommittees(), releasePlanAfter.releaseMap
     );
@@ -15809,7 +15815,9 @@ test("legacy local workspace recovery preserves the server recovery archive omit
     workspaceMode: false
   });
   await expectExamBootComplete(page);
-  await expect.poll(() => calls.currentCloudRevision()).toBe(5);
+  // Wait until the browser has received and applied the successful save response,
+  // not merely until the mocked server has incremented its revision.
+  await page.waitForFunction(() => examCloudRevision === 5, null, { timeout: 15000 });
 
   const stateAfterRecovery = await page.evaluate(() => {
     const local = JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null");
