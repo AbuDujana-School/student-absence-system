@@ -247,7 +247,7 @@ const standbyDate = '2026/12/20';
 const makeCommittee = (uid,periodId,subject,startMin,endMin) => ({
   uid,date:standbyDate,periodId,subject,stageId:'grade9',grade:'تاسع',
   startMin,endMin,requiredNationality:'عماني',
-  inv1:{id:'already-assigned'},inv2:null
+  inv1:{id:'reserve-assigned'},inv2:null
 });
 const standbyCommittees = [
   makeCommittee('p1-history','1','التاريخ',480,600),
@@ -255,6 +255,7 @@ const standbyCommittees = [
   makeCommittee('p2-english','2','اللغة الإنجليزية',630,750)
 ];
 const standbyTeachers = [
+  {id:'reserve-assigned',name:'مكلف بالفعل',nat:'عماني',subject:'رياضيات'},
   {id:'reserve-high',name:'أعلى نصاب',nat:'عماني',subject:'رياضيات'},
   {id:'reserve-mid',name:'نصاب متوسط',nat:'عماني',subject:'رياضيات'},
   {id:'reserve-low',name:'نصاب أقل',nat:'عماني',subject:'رياضيات'},
@@ -266,6 +267,7 @@ const standbyTeachers = [
   {id:'reserve-released',name:'مفرغ للتصحيح',nat:'عماني',subject:'رياضيات'}
 ];
 const standbyStats = [
+  {id:'reserve-assigned',hours:30,daysSet:['2026/12/16','2026/12/17']},
   {id:'reserve-high',hours:12,daysSet:['2026/12/17']},
   {id:'reserve-mid',hours:8,daysSet:['2026/12/16']},
   {id:'reserve-low',hours:4,daysSet:[]},
@@ -287,8 +289,8 @@ assert.equal(standbyPlan.periods[0].basic[0]?.id,'reserve-high',
   'The highest actual monitoring-hours teacher must be selected as the first basic reserve.');
 assert.equal(standbyPlan.periods[1].basic[0]?.id,'reserve-mid',
   'A primary reserve must not be assigned to two periods on the same date.');
-assert.ok(!standbyPlan.periods.some(period=>period.basic.some(item=>item.id==='already-assigned')),
-  'A teacher already monitoring a committee that date must not be selected as standby.');
+assert.ok(!standbyPlan.periods.some(period=>period.basic.concat(period.additional).some(item=>item.id==='reserve-assigned')),
+  'A teacher already monitoring a committee that date must not be selected as standby, even with the highest workload.');
 const additionalIdsByPeriod = standbyPlan.periods.map(period => new Set(period.additional.map(item=>item.id)));
 for (const id of additionalIdsByPeriod[0]) {
   assert.ok(!additionalIdsByPeriod[1].has(id),
@@ -418,4 +420,3 @@ function pauseContext({ unsaved = false, saveOk = true, cloudOk = true } = {}) {
   }
 
   console.log('Exam workspace explicit-save, safe pause, floor-duty protection and no-discard tests passed.');
-})().catch(error => { console.error(error); process.exitCode = 1; });
