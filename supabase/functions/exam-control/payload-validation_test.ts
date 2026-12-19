@@ -138,6 +138,43 @@ Deno.test("validates persisted temporary-hold editor state in workspace envelope
   assert(!validExamPayload(unknown), "Unknown editor-state properties must be rejected.");
 });
 
+Deno.test("validates persisted committee-seat staging keys in workspaces", () => {
+  const envelope = () => ({
+    schemaVersion:8,
+    officialSnapshot:basePayload(),
+    workspace:{
+      mode:"edit",
+      createdAt:"2026-12-18T04:00:00.000Z",
+      updatedAt:"2026-12-18T04:01:00.000Z",
+      baseRevision:12,
+      baseDistributionVersion:4,
+      payload:basePayload(),
+      editorState:{
+        temporaryHoldIds:["teacher-1"],
+        stagedSeatKeys:["committee-9-1|inv1","committee-9-2|inv2"],
+      },
+    },
+  });
+  assert(validExamPayload(envelope()),
+    "Unique bounded committee seat keys must be accepted with the existing temporary-hold IDs.");
+  const duplicate=envelope();
+  duplicate.workspace.editorState.stagedSeatKeys=["committee-9-1|inv1","committee-9-1|inv1"];
+  assert(!validExamPayload(duplicate),"Duplicate staged committee seats must be rejected.");
+  const malformed=envelope();
+  malformed.workspace.editorState.stagedSeatKeys=["committee-9-1|inv3"];
+  assert(!validExamPayload(malformed),"A staged seat may only reference inv1 or inv2.");
+  const invalidId=envelope();
+  invalidId.workspace.editorState.stagedSeatKeys=["|inv1"];
+  assert(!validExamPayload(invalidId),"Blank committee IDs must be rejected.");
+  const oversized=envelope();
+  oversized.workspace.editorState.stagedSeatKeys=Array.from({length:1001},(_,i)=>"committee-"+i+"|inv1");
+  assert(!validExamPayload(oversized),"More than 1000 staged committee seats must be rejected.");
+  const legacy=envelope();
+  delete legacy.workspace.editorState.stagedSeatKeys;
+  assert(validExamPayload(legacy),
+    "Previously saved workspaces without a staged-seat list must remain valid.");
+});
+
 Deno.test("accepts isolated new and edit workspaces without changing the official snapshot", () => {
   const official = basePayload();
   const draft = basePayload();
