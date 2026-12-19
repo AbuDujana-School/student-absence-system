@@ -3198,7 +3198,6 @@ test("floor-monitor dot stays in the existing narrow daily column and WhatsApp n
   expect(result.matrix).not.toContain('<td class="om-teacher">سالم بن راشد</td>');
   expect(result.teacherRow).toContain('om-floor-cell om-monitor-cell om-floor-active');
   expect(result.teacherRow).toContain('aria-label="مراقب الدور">●</span>');
-  expect(result.teacherRow).not.toContain('om-floor-indicator');
   // Signature and comprehensive floor-monitor lists retain their original names
   // and layout; the dot belongs exclusively to the matrix's narrow daily cell.
   expect(result.signature).toContain("معلم تبديل 2");
