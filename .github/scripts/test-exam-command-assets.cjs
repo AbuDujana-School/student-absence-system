@@ -74,7 +74,7 @@ assert.ok(officialPrintCenterScriptHref.endsWith('20261219-hours-report-kpi-afte
   'The print-center asset must preserve the desktop delegated click path, both mobile touch routes, the top-level print handoff, and safe startup');
 assert.match(officialPrintCenter, /hours: 'كشف رصد ساعات المراقبة الفعلية'/,
   'The hours report must use the exact PDF document title.');
-assert.match(officialPrintCenter, /أيام المراقبة<\\/th>/,
+assert.match(officialPrintCenter, /أيام المراقبة<\/th>/,
   'The hours report must not add unique-date wording to the day heading.');
 assert.match(officialPrintCenter, /class=\"oh-kpis\"[\\s\\S]*?actualExamDayCount[\\s\\S]*?grade12TeacherCount/,
   'All four workload KPIs must be calculated from the current report model.');
@@ -82,7 +82,7 @@ assert.match(officialPrintCenter, /oh-total-progress/,
   'The hours report must include a relative total-hours progress bar.');
 assert.match(officialPrintCenter, /afterprint[\\s\\S]*?restoreFrameTitle/,
   'Print preview titles must be restored through afterprint.');
-assert.doesNotMatch(officialPrintCenter, /setTimeout\\(function \\(\\) \\{\\s*try \\{ previewDocument\\.title = previousTitle/,
+assert.doesNotMatch(officialPrintCenter, /setTimeout\(function \(\) \{\s*try \{ previewDocument\.title = previousTitle/,
   'Print preview title restoration must not rely on a timeout.');
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
