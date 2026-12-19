@@ -1740,7 +1740,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursGrade12RosterCount).toBe(2);
   expect(result.hoursRosterIncludesGrade12Teacher).toBe(true);
   expect(result.hoursRosterExcludesExternalFloorMonitor).toBe(true);
-  expect(result.hoursFloorOnlyTeacherDays).toBe(1);
+  expect(result.hoursFloorOnlyTeacherDays).toBe(0);
   expect(result.hoursFloorOnlyTeacherMinutes).toBe(0);
   expect(result.hoursShowsActualDuration).toBe(true);
   expect(result.hoursShowsGrade12Combined).toBe(true);
@@ -10998,7 +10998,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v172'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v174'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
