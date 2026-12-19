@@ -1117,6 +1117,7 @@ const ConstraintValidator = {
             examDate: event.examDate,
             examDateLabel,
             recommendedReleaseDate,
+            minimumReleaseDate,
             releaseDate: status === 'released' ? selectedDate : null,
             savedReleaseDate: decisionStatus === 'release' ? selectedDate : '',
             releaseDateLabel,
@@ -1598,5 +1599,3 @@ function getMonitorSelectionReason(teacher, committee, teacherStats, releaseMap)
   facts.push(ConstraintValidator.isSubjectConflict(stats, committee)
     ? 'تعارض تخصص يحتاج مراجعة'
     : 'التخصص متوافق مع اللجنة');
-  facts.push(ConstraintValidator.isExcused(stats, committee.date)
-    ? 'يوجد اعتذار في هذا اليوم'
