@@ -1,6 +1,6 @@
-// 2026-12-19: refresh the day-eligibility editor and precache the current Exam Control assets.
+// 2026-12-19: separate individual committee exceptions from manager-selected floor duty; enforce correction release as full-day unavailability.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v311';
+const CACHE_NAME = 'abudujana-app-v312';
 const APP_SHELL = [
   './',
   './index.html',
@@ -43,11 +43,11 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-ui-helpers.js?v=20261218-algorithm-proposal-mirror-3',
   './exam-command-dashboard.js?v=20261218-render-reuse-1',
   './exam-command-results-view.js?v=20261216-committee-overrides-1',
-  './exam-command-management-view.js?v=20261218-workspace-guards-5',
+  './exam-command-management-view.js?v=20261219-release-exception-label-1',
   './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2',
   './exam-command-cloud.js?v=20261218-permission-workspace-5',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261219-floor-release-draft-2',
+  './exam-command-distribution-manager.js?v=20261219-excuse-floor-correction-1',
   './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1',
   './exam-command-floor-monitor-manager.js?v=20261219-active-special-duty-1',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
