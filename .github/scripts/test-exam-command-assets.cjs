@@ -470,6 +470,9 @@ assert.match(rules, /const standbyPlanner=window\.ExamDistributionEngine\?\.Stan
   'Critical-day analysis must expose the mobile-reserve impact, not only committee seat coverage.');
 assert.match(distributionManager, /row\.reserveShortage[\s\S]*?row\.reserveAdditionalAvailable/,
   'The admin must see primary and additional reserve coverage beside each critical-day recommendation.');
+assert.match(rules, /reserveShortage=dayPeriods\.reduce/);
+assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأساسي ناقص/);
+
 assert.match(html, /isPaid\s*=\s*typeof isGrade12CommitteeRecord[\s\S]*?assigned\.add\(String\(id\)\)/,
   'The live reserve plan must exclude teachers assigned to paid Grade 12 committees on the same date.');
 
