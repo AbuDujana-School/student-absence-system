@@ -2287,7 +2287,7 @@
         ? { ...state.floorMonitorSubjectLabels } : {},
       legacyAssignments,
       canOpen,
-      editable: canOpen && !saving && !activeProposal()
+      editable: canOpen && ['new','edit'].includes(window.ExamDistributionWorkspace?.activeMode) && !saving && !activeProposal()
     };
   }
   async function saveIndependentFloorMonitorSelection(date, periodId, subjectKey, selectedIds) {
