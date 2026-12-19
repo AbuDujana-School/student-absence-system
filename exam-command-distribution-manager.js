@@ -2667,7 +2667,7 @@
     const assignments=Array.isArray(state.assignments)?state.assignments:[];
     const specialRecords=window.ExamSpecialCommittee?.getPrintRecords?.()||
       (Array.isArray(state.specialCommittee?.assignments)?state.specialCommittee.assignments:[]);
-    const floorRecords=Array.isArray(state.floorMonitorAssignments)?state.floorMonitorAssignments:[];
+    const floorChecker=ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
     const conflicts=[];
     affected.forEach(teacher=>{
       const id=String(teacher.id||'');
@@ -2678,8 +2678,8 @@
       const special=specialRecords.find(item=>dayKey(item.date)===date&&
         [item.inv1?.id,item.inv2?.id,item.inv1Id,item.inv2Id].some(value=>String(value||'')===id));
       if(special)conflicts.push(teacher.name+' لديه تكليف لجنة خاصة أو لقاء في هذا اليوم.');
-      const floor=floorRecords.find(item=>dayKey(item.date)===date&&String(item.teacherId||'')===id);
-      if(floor)conflicts.push(teacher.name+' مكلف بمراقبة الدور في هذا اليوم.');
+      if(floorChecker(teacher,{date}))
+        conflicts.push(teacher.name+' مكلف بمراقبة الدور في هذا اليوم.');
     });
     if(conflicts.length){
       showToast('لا يمكن نقل التصحيح إلى '+date+'؛ '+[...new Set(conflicts)].slice(0,4).join(' '),'warning');
