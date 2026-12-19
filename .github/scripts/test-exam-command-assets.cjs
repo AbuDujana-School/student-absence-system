@@ -459,6 +459,12 @@ assert.match(distributionManager, /row\\.recommendationAnalyzed&&row\\.recommend
 assert.ok(html.includes('id="edm-release-analyze"') && html.includes('id="edm-release-analysis-status"'),
   'The correction-release panel must expose an explicit admin analysis action and status.');
 assert.match(distributionManager, /لم يتغير أي تاريخ أو توزيع محفوظ/);
+assert.match(rules, /const requiredNationality = String\\(getRequiredMonitorNationality\\(committee\\) \\|\\| ''\\)/);
+assert.match(rules, /reservePlanner\\.plan|StandbyAllocator/);
+assert.match(html, /paid\\s*\\?\\s*isGrade12CommitteeRecord/);
+assert.match(html, /assigned\\.add\\(String\\(id\\)\\)/);
+assert.match(distributionManager, /row\\.reserveShortage[\\s\\S]*?row\\.reserveAdditionalAvailable/);
+
 assert.match(rules, /getRequiredMonitorNationality\\(committee\\)/,
   'Critical-day recommendations must respect the same one-seat nationality policy as committee allocation.');
 assert.match(rules, /StandbyAllocator[\\s\\S]*|reserveShortage/,
