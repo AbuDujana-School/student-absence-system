@@ -16931,20 +16931,32 @@ test("critical-day release analysis respects the Grade 9 Omani one-seat policy",
       policyLocked: false
     };
     const before = JSON.stringify(state.gradingReleaseDecisions || {});
+    const roster = [...state.teachers.omani, ...state.teachers.expat];
     const plan = ConstraintValidator.analyzeGradingReleaseDates(
       state.assignments,
-      [...state.teachers.omani, ...state.teachers.expat],
+      roster,
+      [row],
+      {}
+    );
+    // A stray second-seat lock on a one-seat committee must remain a visible
+    // invalid fixed condition; it cannot be mistaken for a valid covered day.
+    state.lockedCommittees = { ["critical-grade9-one-seat"]: { inv2Id: "critical-only-expat" } };
+    const invalidExtraSeat = ConstraintValidator.analyzeGradingReleaseDates(
+      state.assignments,
+      roster,
       [row],
       {}
     );
     return {
       shortage: plan.recommendations[0]?.shortage,
       reserveShortage: plan.recommendations[0]?.reserveShortage,
+      invalidExtraSeatShortage: invalidExtraSeat.recommendations[0]?.shortage,
       unchanged: before === JSON.stringify(state.gradingReleaseDecisions || {})
     };
   });
   expect(result.shortage).toBe(1);
   expect(result.reserveShortage).toBeNull();
+  expect(result.invalidExtraSeatShortage).toBe(1);
   expect(result.unchanged).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
