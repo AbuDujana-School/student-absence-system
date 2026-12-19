@@ -822,8 +822,8 @@
         slotLabel:hold.slot==='inv1'?'المراقب الأول':'المراقب الثاني'}:{...hold};
     });
   }
-  function getHoursReportModel(dateFilter) {
-    const which=currentMode(),isDraft=which==='edit';
+  function getHoursReportModel(dateFilter,options={}) {
+    const which=currentMode(),isDraft=which==='edit'&&options.includeDraft!==false;
     const rows=cloneRows(isDraft?rowsCache:(Array.isArray(state?.assignments)?state.assignments:[]));
     const teachers=roster().map(person=>({...person}));
     const specialRecords=(window.ExamSpecialCommittee?.getPrintRecords?.()||[]).map(record=>({...record,inv1:clonePerson(record.inv1),inv2:clonePerson(record.inv2)}));
@@ -841,7 +841,8 @@
     const ministryName=String(state?.schoolSettings?.ministryName||state?.schoolSettings?.ministry||state?.ministryName||document.querySelector('[data-ministry-name]')?.textContent||'').trim();
     const sessionLabel=String(state?.schoolSettings?.semesterAndSession||state?.semesterAndSession||state?.examSessionLabel||subtitle).trim();
     return {mode:which,readOnly:!isDraft,teachers,dates,rows,specialRecords,floorAssignments,corrections,
-      seatHolds:isDraft?getHeldSeatRecords():[],ministryName,schoolName,sessionLabel,
+      seatHolds:isDraft?getHeldSeatRecords():[],schedule:(Array.isArray(state?.examSchedule)?state.examSchedule:[]).map(item=>({...item})),
+      floorMonitorSubjectLabels:{...(state?.floorMonitorSubjectLabels||{})},ministryName,schoolName,sessionLabel,
       printDate:new Date().toLocaleDateString('ar-OM'),
       quotaHours:Number(state?.schoolSettings?.supervisionQuotaHours||state?.supervisionQuotaHours||12)};
   }
@@ -1088,6 +1089,7 @@
         .map(item=>[String(item.uid)+'|'+String(item.slot),{uid:String(item.uid),slot:String(item.slot),date:dateKey(item.date)}]));render();},
     resetState:()=>{temporaryHoldIds.clear();temporarySeatHolds.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},
     getHoursReportModel,getHeldSeatRecords,moveSeatToTeacher,sendSeatToStorage,assignHeldSeatToTeacher,
-    get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
+    undo,saveDraft,startEdit,approve,
+    get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.1'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
