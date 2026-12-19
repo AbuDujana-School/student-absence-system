@@ -15280,6 +15280,163 @@ test("official edit action resumes its saved edit draft without opening the new-
   });
 });
 
+test("stale official-edit workspace is archived before a fresh edit opens from the latest official snapshot", async ({ page }) => {
+  const official = buildWorkspaceApprovalFixture();
+  official.distributionVersion = 28;
+  const stalePayload = structuredClone(official);
+  stalePayload.assignments[0].inv1Id = "duty-swap-teacher-5";
+  const envelope = {
+    schemaVersion: 8,
+    officialSnapshot: official,
+    workspace: null,
+    officialEditWorkspace: {
+      mode: "edit",
+      createdAt: "2026-12-18T04:00:00.000Z",
+      updatedAt: "2026-12-19T09:00:00.000Z",
+      baseRevision: 493,
+      baseDistributionVersion: 27,
+      payload: stalePayload
+    }
+  };
+
+  const calls = await openExam(page, {
+    role: "admin",
+    payload: envelope,
+    workspaceMode: false
+  });
+  await expectExamBootComplete(page);
+  await ensureDistributionManagerOpen(page);
+  await expect(page.locator("#exam-workspace-edit")).toBeVisible();
+  await expect(page.locator("#exam-workspace-edit")).toBeEnabled();
+  await page.locator("#exam-workspace-edit").click();
+  await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, {
+    timeout: 20000
+  });
+
+  const stateAfterOpen = await page.evaluate(() => {
+    const local = StorageManager.serialize();
+    const firstUid = "duty-day-one_c1";
+    const officialTeacher = local.officialSnapshot.assignments.find(item => item.uid === firstUid).inv1Id;
+    const activeTeacher = state.assignments.find(item => item.uid === firstUid).inv1?.id ||
+      state.assignments.find(item => item.uid === firstUid).inv1Id;
+    const newEdit = local.officialEditWorkspace;
+    return {
+      mode: window.ExamDistributionWorkspace.activeMode,
+      officialVersion: local.officialSnapshot.distributionVersion,
+      officialTeacher,
+      activeTeacher,
+      activeEditBaseVersion: newEdit?.baseDistributionVersion,
+      activeEditBaseRevision: newEdit?.baseRevision,
+      activeEditTeacher: newEdit?.payload.assignments.find(item => item.uid === firstUid).inv1Id,
+      recoveryCount: local.recoveryWorkspaces.length,
+      archivedTeacher: local.recoveryWorkspaces[0]?.workspace?.payload?.assignments
+        ?.find(item => item.uid === firstUid)?.inv1Id
+    };
+  });
+
+  expect(stateAfterOpen).toEqual({
+    mode: "edit",
+    officialVersion: 28,
+    officialTeacher: "duty-swap-teacher-1",
+    activeTeacher: "duty-swap-teacher-1",
+    activeEditBaseVersion: 28,
+    activeEditBaseRevision: 5,
+    activeEditTeacher: "duty-swap-teacher-1",
+    recoveryCount: 1,
+    archivedTeacher: "duty-swap-teacher-5"
+  });
+
+  const archiveSave = calls.find(call =>
+    call.action === "save_state" &&
+    Array.isArray(call.payload?.recoveryWorkspaces) &&
+    call.payload.recoveryWorkspaces.length === 1
+  );
+  expect(archiveSave).toBeTruthy();
+  expect(archiveSave.expected_revision).toBe(4);
+  expect(archiveSave.payload.officialSnapshot.distributionVersion).toBe(28);
+  expect(archiveSave.payload.officialEditWorkspace).toBeNull();
+  expect(archiveSave.payload.recoveryWorkspaces[0].workspace.baseDistributionVersion).toBe(27);
+  expect(archiveSave.payload.recoveryWorkspaces[0].workspace.payload.assignments[0].inv1Id)
+    .toBe("duty-swap-teacher-5");
+  expect(calls.latestCloudPayload().recoveryWorkspaces).toHaveLength(1);
+});
+
+
+test("legacy local workspace recovery preserves the server recovery archive omitted by the old cache", async ({ page }) => {
+  const official = buildWorkspaceApprovalFixture();
+  official.distributionVersion = 28;
+  const stalePayload = structuredClone(official);
+  stalePayload.assignments[0].inv1Id = "duty-swap-teacher-5";
+  const archivedWorkspace = {
+    mode: "edit",
+    createdAt: "2026-12-17T04:00:00.000Z",
+    updatedAt: "2026-12-18T08:00:00.000Z",
+    baseRevision: 3,
+    baseDistributionVersion: 26,
+    payload: structuredClone(official)
+  };
+  const recoveryRecord = {
+    archivedAt: "2026-12-19T07:00:00.000Z",
+    reason: "official-distribution-advanced",
+    supersededByDistributionVersion: 28,
+    workspace: archivedWorkspace
+  };
+  const cloudEnvelope = {
+    schemaVersion: 8,
+    officialSnapshot: official,
+    workspace: null,
+    officialEditWorkspace: null,
+    recoveryWorkspaces: [recoveryRecord]
+  };
+  const localCache = {
+    cacheVersion: 1,
+    baseRevision: 4,
+    savedAt: "2026-12-19T08:00:00.000Z",
+    // This is a schema-v8 local cache written before recoveryWorkspaces existed.
+    payload: {
+      schemaVersion: 8,
+      officialSnapshot: official,
+      workspace: null,
+      officialEditWorkspace: {
+        mode: "edit",
+        createdAt: "2026-12-18T04:00:00.000Z",
+        updatedAt: "2026-12-19T08:00:00.000Z",
+        baseRevision: 4,
+        baseDistributionVersion: 27,
+        payload: stalePayload
+      }
+    }
+  };
+
+  const calls = await openExam(page, {
+    role: "admin",
+    payload: cloudEnvelope,
+    localRecovery: localCache,
+    workspaceMode: false
+  });
+  await expectExamBootComplete(page);
+  await expect.poll(() => calls.currentCloudRevision()).toBe(5);
+
+  const stateAfterRecovery = await page.evaluate(() => {
+    const local = JSON.parse(localStorage.getItem("exam_control_local_cache_v1") || "null");
+    return {
+      localRecoveryCount: local?.payload?.recoveryWorkspaces?.length ?? -1,
+      localArchivedVersion: local?.payload?.recoveryWorkspaces?.[0]?.workspace?.baseDistributionVersion ?? null,
+      cloudRevision: examCloudRevision,
+      activeMode: window.ExamDistributionWorkspace?.activeMode ?? null
+    };
+  });
+
+  expect(stateAfterRecovery).toEqual({
+    localRecoveryCount: 1,
+    localArchivedVersion: 26,
+    cloudRevision: 5,
+    activeMode: null
+  });
+  expect(calls.latestCloudPayload().recoveryWorkspaces).toEqual([recoveryRecord]);
+  expect(calls.latestCloudPayload().officialEditWorkspace.baseDistributionVersion).toBe(27);
+});
+
 test("primary distribution action opens the manager and only explicit allocation starts the proposal editor", async ({ page }) => {
   test.setTimeout(90000);
   const payload = buildDutySwapFixture();
