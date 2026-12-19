@@ -13984,6 +13984,10 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
     window.ExamDistributionWorkspace?.activeMode || null
   ), { timeout:10000 }).toBe("edit");
   mark("workspace edit mode active");
+  // The official-edit entry button is inside the distribution dialog.
+  // Close that dialog before opening the independent floor-monitor manager.
+  await page.locator("#edm-close").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeHidden();
 
   mark("opening manager before deletion");
   await page.locator("#btn-floor-monitor-manager").click(quick);
