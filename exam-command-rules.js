@@ -1593,7 +1593,7 @@ const ConstraintValidator = {
       // Re-score the same candidate day against the live mobile-reserve planner.
       // This reuses its nationality, subject, Grade 12, absence, correction and
       // floor-duty rules, and never writes the generated plan into official state.
-      let reserveRequired=null,reserveAvailable=null,reserveShortage=null,reserveAdditionalAvailable=null;
+      let reserveRequired=null,reserveAvailable=null,reserveShortage=null,reserveAdditionalAvailable=null,reserveEvaluationAvailable=false;
       const standbyPlanner=window.ExamDistributionEngine?.StandbyAllocator;
       if(shortage===0&&typeof standbyPlanner?.plan==='function'){
         try{
@@ -1708,6 +1708,7 @@ const ConstraintValidator = {
             proposedGrade12
           );
           const dayPeriods=(reservePlan?.periods||[]).filter(period=>normalizeDate(period.date)===date);
+          if(dayPeriods.length>0)reserveEvaluationAvailable=true;
           reserveRequired=dayPeriods.reduce((sum,period)=>sum+Number(period.required||0),0);
           reserveAvailable=dayPeriods.reduce((sum,period)=>sum+(Array.isArray(period.basic)?period.basic.length:0),0);
           reserveShortage=dayPeriods.reduce((sum,period)=>sum+Number(period.shortage||0),0);
@@ -1722,7 +1723,7 @@ const ConstraintValidator = {
       }
       return {
         date,shortage,slack:available-required,available,required,
-        reserveRequired,reserveAvailable,reserveShortage,reserveAdditionalAvailable,
+        reserveRequired,reserveAvailable,reserveShortage,reserveAdditionalAvailable,reserveEvaluationAvailable,
         releasedTeachers,blocked:false
       };
     };
@@ -1737,8 +1738,8 @@ const ConstraintValidator = {
         .filter(item=>!item.blocked);
       evaluations.sort((a,b)=>
         a.shortage-b.shortage ||
-        (a.reserveShortage===null?Number.MAX_SAFE_INTEGER:a.reserveShortage)-
-          (b.reserveShortage===null?Number.MAX_SAFE_INTEGER:b.reserveShortage) ||
+        (a.reserveEvaluationAvailable?a.reserveShortage:Number.MAX_SAFE_INTEGER)-
+          (b.reserveEvaluationAvailable?b.reserveShortage:Number.MAX_SAFE_INTEGER) ||
         b.slack-a.slack ||
         Number(b.reserveAdditionalAvailable||0)-Number(a.reserveAdditionalAvailable||0) ||
         a.releasedTeachers-b.releasedTeachers ||
@@ -1759,14 +1760,16 @@ const ConstraintValidator = {
         recommendedReleaseDate:best.date,shortage:best.shortage,
         available:best.available,required:best.required,
         reserveRequired:best.reserveRequired,reserveAvailable:best.reserveAvailable,
-        reserveShortage:best.reserveShortage,
+        reserveShortage:best.reserveShortage,reserveEvaluationAvailable:best.reserveEvaluationAvailable,
         reserveAdditionalAvailable:best.reserveAdditionalAvailable,
         slack:best.slack,releasedTeachers:best.releasedTeachers,
         reason:best.shortage
           ? 'أفضل يوم متاح مبدئياً، لكن بقي عجز تقديري قدره '+best.shortage+' مقعد/مقاعد مراقبة.'
-          : (best.reserveShortage>0
-            ? 'تغطي اللجان كلها، لكن الاحتياط الأساسي ناقص '+best.reserveShortage+' مراقب/مراقبين في فترات ذلك اليوم.'
-            : 'تم اختيار اليوم الذي يغطي اللجان والاحتياط الأساسي بأفضل هامش متاح؛ القرار النهائي لمدير النظام.')
+          : (!best.reserveEvaluationAvailable
+            ? 'اكتملت مقاعد اللجان، لكن تعذر التحقق من الاحتياط الأساسي لهذا اليوم؛ لا تعتبر التوصية مكتملة حتى مراجعة خطة الاحتياط.'
+            : (best.reserveShortage>0
+              ? 'تغطي اللجان كلها، لكن الاحتياط الأساسي ناقص '+best.reserveShortage+' مراقب/مراقبين في فترات ذلك اليوم.'
+              : 'تم اختيار اليوم الذي يغطي اللجان والاحتياط الأساسي بأفضل هامش متاح؛ القرار النهائي لمدير النظام.'))
       };
       result.push(recommendation);
       if(!analysisMap[best.date])analysisMap[best.date]=new Set();
@@ -1777,7 +1780,7 @@ const ConstraintValidator = {
     return {
       ok:result.length>0&&result.every(item=>
         item.recommendedReleaseDate&&item.shortage===0&&
-        (item.reserveShortage===null||item.reserveShortage===0)
+        item.reserveEvaluationAvailable===true&&item.reserveShortage===0
       ),
       recommendations:result,
       analyzedDays:dates.length,
