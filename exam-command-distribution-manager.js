@@ -490,7 +490,7 @@
       showToast('إضافة اسم مراقب دور للطباعة متاحة لمدير النظام العام فقط.', 'warning');
       return false;
     }
-    const name = String(rawName || '').trim().replace(/\\s+/g, ' ');
+    const name = String(rawName || '').trim().replace(/\s+/g, ' ');
     if (!name || name.length > 160) {
       showToast('أدخل اسماً صحيحاً لا يتجاوز 160 حرفاً.', 'warning');
       return false;
@@ -511,7 +511,7 @@
           String(item.periodId || '') === String(periodId || '') &&
           String(item.displayName || '').trim() === name))
       : [...existing, { date:keyDate, periodId:String(periodId || ''),
-          teacherId:'manual-floor:' + normalizeArabicExamToken(name).replace(/\\s+/g, '-'),
+          teacherId:'manual-floor:' + normalizeArabicExamToken(name).replace(/\s+/g, '-'),
           displayName:name, manualOnly:true }];
     logAudit(remove ? 'إزالة اسم مراقب دور للطباعة' : 'إضافة اسم مراقب دور للطباعة',
       (remove ? 'إزالة ' : 'إضافة ') + name + ' للفترة ' + periodId + ' يوم ' + keyDate +
