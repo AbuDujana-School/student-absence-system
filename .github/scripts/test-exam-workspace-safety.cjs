@@ -30,6 +30,8 @@ assert.match(printCenter, /function whatsappDailyDates\(\)[\s\S]*?withPrintDataS
   'The displayed WhatsApp date list must be read from the approved official snapshot.');
 assert.match(printCenter, /var reportDates = whatsappDailyDatesFromSnapshot\(\)/,
   'The WhatsApp model must include every school day in the official date span, even without saved committees.');
+assert.match(printCenter, /tokens\.add\('__release__:'[\\s\\S]*?val\(subjectKey\)[\\s\\S]*?row\.releaseScope[\\s\\S]*?val\(row\.releaseScope\)/,
+  'WhatsApp correction entries must preserve the specialty scope used by the approved correction-release decision.');
 assert.doesNotMatch(printCenter, /2026\/12\/20|2026\/12\/30/,
   'Future WhatsApp rosters must not use a fixed 2026 exam date span.');
 assert.ok(manager.includes("const name = String(rawName || '').trim().replace(/\\s+/g, ' ');"),
