@@ -43,7 +43,7 @@ assert.doesNotMatch(manager, /replace\(\/\\\\s\+\/g/,
 
 assert.match(editor, /const proposalGrade9NationalityOverride = currentMode\(\)==='proposal' &&[\s\S]*?examCloudAccess\?\.canManage===true && examCloudAccess\?\.isGeneralAdmin===true[\s\S]*?ninthException && exceptions\.length===1[\s\S]*?exceptions\[0\]==='إسناد معلم وافد إلى لجنة الصف التاسع'[\s\S]*?if\(adminOverride\|\|proposalGrade9NationalityOverride\)/,
   'Only the General Admin may use the exact Grade 9 single-seat expatriate exception in a new proposal, with no other exception bundled into it.');
-assert.match(editor, /if\(adminOverride\|\|proposalGrade9NationalityOverride\)[\s\S]*?return 'استثناء إداري:'/,
+assert.match(editor, /if\(adminOverride\|\|proposalGrade9NationalityOverride\)[\s\S]*?return 'استثناء إداري:\s*'/,
   'The narrow proposal exception must still pass through the normal audited administrative-override path.');
 
 // The editor's live mutations may only reach durable storage through explicit Save Draft.
