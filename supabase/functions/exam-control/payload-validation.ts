@@ -239,6 +239,22 @@ function validManualSameDayCommitteeAssignments(
         markerIds.add(rawId);
       }
     }
+    const rawAdminOverride = row.adminManualDutyOverrideTeacherIds;
+    if (rawAdminOverride !== undefined) {
+      if (!Array.isArray(rawAdminOverride) || rawAdminOverride.length > 2 ||
+          (rawAdminOverride.length > 0 && !allowManualSameDay)) return false;
+      const adminIds = new Set<string>();
+      const assignedIds = new Set<string>(["inv1","inv2"].map(slot => {
+        const person = row[slot];
+        const rawId = isPlainObject(person) ? person.id : row[slot + "Id"];
+        return typeof rawId === "string" ? rawId : "";
+      }).filter(Boolean));
+      for (const rawId of rawAdminOverride) {
+        if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 ||
+            adminIds.has(rawId) || !assignedIds.has(rawId)) return false;
+        adminIds.add(rawId);
+      }
+    }
     if (!validCalendarDate(date)) continue;
     for (const slot of ["inv1", "inv2"] as const) {
       const person = row[slot];
