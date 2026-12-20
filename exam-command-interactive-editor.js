@@ -691,10 +691,7 @@
       return {key,uid:parsed.uid,slot:parsed.slot,row};
     }).filter(Boolean);
     const unassigned=availableForDay.filter(item=>
-      !temporaryHoldIds.has(String(item.teacher.id))&&
-      !(activeRenderContext?.rows===rows
-        ? activeRenderContext.assignedCoreAnywhere.has(String(item.teacher.id))
-        : rows.some(row=>!paid(row)&&['inv1','inv2'].some(slot=>String(row[slot]?.id||'')===String(item.teacher.id))))
+      !temporaryHoldIds.has(String(item.teacher.id))
     ).filter(matches);
     const renderPerson=(item,isHeld)=>{
       const teacher=item.teacher,stat=stats.get(String(teacher.id));
@@ -1225,7 +1222,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .matrix-task b{display:block;font-size:9px;font-weight:950}',
       id+' .matrix-task span,'+id+' .matrix-task small{display:block;font-size:9px;line-height:1.35;color:inherit}',
       id+' .matrix-task.committee{width:100%;font:inherit;text-align:right;cursor:grab;user-select:none;-webkit-user-drag:element;touch-action:none}',
-      id+' .edm-ie-person[draggable=true]{touch-action:none}',
+      id+' .edm-ie-storage-person[draggable=true]{touch-action:none}',
       id+' .matrix-task.committee:active{cursor:grabbing}',
       id+' .matrix-task.card-p1{background:#F4F7FA;border-color:#CBD5E1;border-right:3px solid #1E4976;color:#0F2A44}',
       id+' .matrix-task.card-p2{background:#EBF7F9;border-color:#BAE6FD;border-right:3px solid #0E7490;color:#0F2A44}',
