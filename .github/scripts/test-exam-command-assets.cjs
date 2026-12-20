@@ -502,8 +502,8 @@ assert.doesNotMatch(rules, /subject: subjectLabel,\s*subjKeys: subjectMatchKeys/
   'Linked beneficiary subjects must not leak into the correction-release trigger decision.');
 assert.match(rules, /const standbyPlanner=window\.ExamDistributionEngine\?\.StandbyAllocator/,
   'Critical-day analysis must evaluate the mobile-reserve planner.');
-assert.match(rules, /scenarioTeacherStats=\[\.\.\.scenarioStatsById\.values\(\)\]/,
-  'Reserve ranking must be recalculated from the candidate assignment scenario.');
+assert.match(rules, /const reservePlan=standbyPlanner\.plan\([\s\S]*?plannedAll,[\s\S]*?roster,[\s\S]*?map,\s*\[\],[\s\S]*?state\.standbyRequiredPerPeriod \?\? 1/,
+  'Reserve ranking must use the shared planner over the candidate schedule without synthesizing a duplicate workload ledger.');
 assert.match(rules, /state\.pendingDistributionProposal\?\.grade12Committees/,
   'Critical-day release analysis must include proposed, not-yet-approved Grade 12 duties.');
 assert.match(rules, /proposedPaidTeacherDates.has\(String\(teacher\.id\)\+'\\|'\+normalizeDate\(date\)\)/,
@@ -516,8 +516,8 @@ assert.match(rules, /reserveShortage=null;[\s\S]*?reserveEvaluationAvailable=fal
   'A failed partial reserve projection must clear its availability flag as well as its counts.');
 assert.match(rules, /تعذر التحقق من الاحتياط الأساسي لهذا اليوم/,
   'The admin must see an explicit unverified-reserve warning if reserve scoring fails.');
-assert.match(rules, /state\.floorMonitorAssignments[\s\S]*?addScenarioDuty\(record\?\.teacherId,duty\)/,
-  'Floor-monitor duties must contribute to actual supervision load.');
+assert.match(html, /floorDuties\.forEach\(record => \{[\s\S]*?addActualDuty\(record\?\.teacherId, duty\)/,
+  'Floor-monitor duties must contribute to actual supervision load through the shared reserve ledger.');
 assert.match(html, /const isPaidRecord = item => typeof isGrade12CommitteeRecord === 'function'[\s\S]*?isGrade12CommitteeRecord\(item\)/,
   'The live reserve planner must identify Grade 12 paid assignments through the shared stage-record helper.');
 assert.match(html, /paidAssignments\.forEach\(item => \{[\s\S]*?assigned\.add\(String\(id\)\)/,
