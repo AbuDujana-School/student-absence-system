@@ -1078,12 +1078,16 @@
       const intervalLabel = (event.segments || []).map(segment =>
         segment.start + ' – ' + segment.end
       ).join('، ');
+      const orphanNote = event.orphaned
+        ? '<p class="edm-special-warning" role="status">' +
+          esc(event.orphanReason || 'تكليف محفوظ يحتاج إلى مراجعة الجدول.') + '</p>'
+        : '';
       return '<article class="edm-special-event"><div class="edm-special-event-head"><strong>' +
         esc(event.day || '') + ' • ' + esc(event.date) + '</strong><span>' +
         esc(intervalLabel || (event.start + ' – ' + event.end)) + ' (' +
         Number(event.hours).toFixed(2).replace(/\.00$/, '') + ' ساعة فعلية)</span></div><p>' +
         esc(event.stageLabels.join(' + ')) + ' — ' + esc(event.subject) +
-        '</p><div class="edm-special-slots">' + slot('inv1', 'المراقب الأول') +
+        '</p>' + orphanNote + '<div class="edm-special-slots">' + slot('inv1', 'المراقب الأول') +
         (current.monitorCount === 2 ? slot('inv2', 'المراقب الثاني') : '') + '</div></article>';
     }).join('');
     const proposalHtml = proposal
