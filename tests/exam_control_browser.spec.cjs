@@ -1119,15 +1119,27 @@ test("same-subject teacher is allowed to remain a floor monitor through official
   await page.locator(
     '#edm-interactive-editor [data-editor-teacher="correction-release-monitor-1"] [data-editor-unhold]'
   ).click();
+  await expect(page.locator(
+    '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="correction-release-monitor-1"]'
+  )).toHaveCount(0);
   await expect(page.locator('[data-editor-save-approve]')).toBeVisible();
-  const combinedApprovalGate = await page.evaluate(() => ({
-    canApprove: window.ExamDistributionWorkspace?.canApproveOfficialEdit,
-    activeMode: window.ExamDistributionWorkspace?.activeMode,
-    cloudTone: document.getElementById("exam-cloud-status")?.dataset.tone || "",
-    cloudStatus: document.getElementById("exam-cloud-status")?.textContent || "",
-    pageButtonDisabled: document.getElementById("exam-workspace-approve-edit")?.disabled,
-    pageButtonHidden: document.getElementById("exam-workspace-approve-edit")?.classList.contains("hidden")
-  }));
+  const combinedApprovalGate = await page.evaluate(() => {
+    const persistent = window.ExamInteractiveAssignmentEditor.getPersistentState();
+    const button = document.querySelector('[data-editor-save-approve]');
+    return {
+      canApprove: window.ExamDistributionWorkspace?.canApproveOfficialEdit,
+      activeMode: window.ExamDistributionWorkspace?.activeMode,
+      cloudTone: document.getElementById("exam-cloud-status")?.dataset.tone || "",
+      cloudStatus: document.getElementById("exam-cloud-status")?.textContent || "",
+      pageButtonDisabled: document.getElementById("exam-workspace-approve-edit")?.disabled,
+      pageButtonHidden: document.getElementById("exam-workspace-approve-edit")?.classList.contains("hidden"),
+      temporaryHoldIds: persistent.temporaryHoldIds,
+      stagedSeatKeys: persistent.stagedSeatKeys,
+      editorButtonDisabled: button?.disabled,
+      editorButtonTitle: button?.title,
+      hasUnsavedChanges: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+    };
+  });
   console.log("[unified approval gate]", combinedApprovalGate);
   await expect(page.locator('[data-editor-save-approve]')).toBeEnabled();
   const beforeApproval = await page.evaluate(() => ({
