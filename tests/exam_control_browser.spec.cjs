@@ -10362,8 +10362,8 @@ test("Grade 9 Omani policy leaves a refill vacancy rather than keeping two expat
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
-  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout: 15000 });
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
 
   await page.evaluate(() => {
@@ -11181,7 +11181,7 @@ test("monitor replacement uses all live eligible teachers from the school direct
   ];
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
   // Keep the independent edit draft active while using the normal committee UI.
   await page.locator("#edm-close").click();
@@ -11246,7 +11246,7 @@ test("failed cloud replacement restores the old assignments and confirms a cloud
   ];
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
   // Keep the independent edit draft active while using the normal committee UI.
   await page.locator("#edm-close").click();
@@ -11328,7 +11328,7 @@ test("two monitors can exchange their assignments across different days atomical
   };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
   // Keep the independent edit draft active while using the normal committee UI.
   await page.locator("#edm-close").click();
@@ -13579,8 +13579,8 @@ test("manual monitor local-cache failures roll back safely and release the manag
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
-  await ensureDistributionManagerOpen(page, { view: "workspace" });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout: 15000 });
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
 
   // Reopen the manager after approval; pending previews are intentionally read-only.
@@ -14545,8 +14545,8 @@ test("manual monitor removal persists an explicit committee vacancy without over
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await runDistributionThroughManager(page);
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
-  await ensureDistributionManagerOpen(page, { view: "workspace" });
+  await page.locator("#edm-home-edit").click();
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout: 15000 });
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
 
   await page.evaluate(() => window.openExamDistributionManager());
@@ -15210,7 +15210,7 @@ test("Science trigger subjects retain independent decisions while Biology remain
     state.gradingReleaseDecisions = {};
     const triggerSubjects = ["الفيزياء", "الكيمياء", "العلوم البيئية"];
     const examDates = ["2033/06/01", "2033/06/02", "2033/06/04"];
-    const releaseDates = ["2033/06/07", "2033/06/08", "2033/06/12"];
+    const releaseDates = ["2033/06/07", "2033/06/09", "2033/06/13"];
     const records = triggerSubjects.map((subject, index) => ({
       uid: "science-trigger-" + index,
       examId: "science-trigger-" + index,
@@ -15267,18 +15267,23 @@ test("Science trigger subjects retain independent decisions while Biology remain
       row && row.policyLocked === false && row.status === "released" &&
       row.releaseDate === releaseDates[index]
     );
-    // Every configured Science trigger has its own administrator decision,
-    // but each approved date releases the shared Science cohort: Physics,
-    // Chemistry, Biology and Environmental Science teachers together.
-    const releaseDatesForScienceCohort = [...releaseDates, "2033/06/13"];
-    const teacherPoolsMatchApprovedDates = teachers.every(teacher =>
-      releaseDatesForScienceCohort.every(date =>
-        ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap)
-      ) &&
-      !ConstraintValidator.isGradingReleaseDay(teacher, "2033/06/14", plan.releaseMap)
+    // Specialty papers release only their own teachers plus Biology beneficiaries.
+    // The Biology exam itself remains non-triggering; unified Science alone
+    // releases the complete cohort.
+    const expectedByTeacher = [
+      [releaseDates[0]],
+      [releaseDates[1]],
+      releaseDates,
+      [releaseDates[2]]
+    ];
+    const teacherPoolsMatchApprovedDates = teachers.every((teacher,index) =>
+      [...releaseDates, "2033/06/14"].every(date =>
+        ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap) ===
+          expectedByTeacher[index].includes(date)
+      )
     );
     const teacherCountsMatchSubjectPools = rows.every(row =>
-      row.teacherCount === teachers.length
+      row.teacherCount === 2
     );
 
     // A combined science paper is one actual trigger and one administrator
@@ -15300,7 +15305,7 @@ test("Science trigger subjects retain independent decisions while Biology remain
     const combinedInitial = ConstraintValidator.buildReleaseMap([combinedRecord], teachers);
     const combinedRow = combinedInitial.scheduleRows[0];
     state.gradingReleaseDecisions = {
-      [combinedRow.key]: { status: "release", date: "2033/06/13" }
+      [combinedRow.key]: { status: "release", date: "2033/06/14" }
     };
     const combinedPlan = ConstraintValidator.buildReleaseMap([combinedRecord], teachers);
     const combinedDecisionIsSingleAndComplete =
@@ -15308,7 +15313,7 @@ test("Science trigger subjects retain independent decisions while Biology remain
       combinedPlan.scheduleRows[0].groupId === "science" &&
       combinedPlan.scheduleRows[0].teacherCount === teachers.length &&
       teachers.every(teacher =>
-        ConstraintValidator.isGradingReleaseDay(teacher, "2033/06/13", combinedPlan.releaseMap)
+        ConstraintValidator.isGradingReleaseDay(teacher, "2033/06/14", combinedPlan.releaseMap)
       );
 
     return {
@@ -20428,7 +20433,8 @@ test("teacher-day matrix colors saved correction release green and actual floor-
       { id: "matrix-chemistry-teacher", name: "معلم الكيمياء", nat: "عماني", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
       { id: "matrix-biology-teacher", name: "معلم الأحياء", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"], excludedDates: [] },
       { id: "matrix-environment-teacher", name: "معلم العلوم البيئية", nat: "عماني", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade9"], excludedDates: [] },
-      { id: "matrix-floor-teacher", name: "مراقب الدور", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+      { id: "matrix-floor-teacher", name: "مراقب الدور", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+      { id: "matrix-general-teacher", name: "مراقب عام", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
     ],
     expat: []
   };
@@ -20461,9 +20467,9 @@ test("teacher-day matrix colors saved correction release green and actual floor-
       startMin: 480,
       endMin: 600,
       hours: 2,
-      inv1: null,
+      inv1: { id: "matrix-general-teacher", name: "مراقب عام", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists" },
       inv2: null,
-      inv1Id: null,
+      inv1Id: "matrix-general-teacher",
       inv2Id: null
     },
     {
@@ -20495,9 +20501,9 @@ test("teacher-day matrix colors saved correction release green and actual floor-
   payload.distributionDirty = false;
   payload.distributionVersion = 1;
   payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
-  await openExam(page, { role: "admin", payload, workspaceMode: "new" });
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.evaluate(() => window.openExamDistributionManager());
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
   await expect(page.locator("#edm-interactive-editor")).toBeVisible();
   await page.evaluate(() => {
     recomputeDerivedState({ skipReleaseOptimization: true });
@@ -21166,7 +21172,7 @@ test("moving a correction release checks every linked cohort teacher before savi
     startMin: 480,
     endMin: 600,
     hours: 2,
-    inv1: { id: "cohort-chemistry-teacher", name: "معلم الكيمياء", nat: "وافد", subject: "الكيمياء", directoryGroup: "science-chemistry" },
+    inv1: { id: "cohort-biology-teacher", name: "معلم الأحياء", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology" },
     inv2: null
   }];
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
@@ -21403,6 +21409,9 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
     '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="duty-swap-teacher-1"]'
   )).toBeVisible();
   await expect(page.locator("[data-editor-save-approve]")).toBeDisabled();
+  const saveDraftButton = page.locator('#edm-interactive-editor [data-editor-save-draft]');
+  await expect(saveDraftButton).toBeEnabled();
+  await saveDraftButton.click();
 
   await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.editorState?.temporaryHoldIds || [],
     { timeout: 15000 }).toContain("duty-swap-teacher-1");
