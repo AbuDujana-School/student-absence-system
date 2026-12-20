@@ -2095,6 +2095,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursShowsGrade12Combined: hours.includes("معلم ثاني عشر حصري"),
       hoursHasSimpleDaysHeading: hours.includes('<th class="oh-days-head">أيام المراقبة</th>') &&
         !hours.includes("أيام المراقبة (تواريخ فريدة)"),
+      hoursHasExactOfficialTitle: hours.includes("كشف رصد ساعات المراقبة الفعلية") &&
+        !hours.includes("كشف رصد ساعات المراقبة الفعلية لجميع المراحل"),
       hoursCorrectionTeacherDaysUnaffected:
         hoursCombined.roster.find(teacher => teacher.id === "official-print-1")?.actualDutyCount === 1 &&
         hoursCombined.roster.find(teacher => teacher.id === "official-print-1")?.actualMinutes === 90 &&
@@ -2461,6 +2463,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursShowsActualDuration).toBe(true);
   expect(result.hoursShowsGrade12Combined).toBe(true);
   expect(result.hoursHasSimpleDaysHeading).toBe(true);
+  expect(result.hoursHasExactOfficialTitle).toBe(true);
   expect(result.hoursCorrectionTeacherDaysUnaffected).toBe(true);
   expect(result.hoursFloorDutyVisibleWithoutCommitteeLoad).toBe(true);
   expect(result.hoursHasGreenCorrectionCell).toBe(true);
@@ -17954,6 +17957,96 @@ test("matrix committee drag patches only the source and target teacher rows", as
   );
   expect(assignedTeacher).toBe("duty-swap-teacher-5");
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
+test("staged committee cards persist after saving the official-edit draft and reloading", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 5;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    workspaceMode: "edit"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible({ timeout: 15000 });
+  await editor.locator('[data-editor-view="matrix"]').click();
+
+  const sourceRow = editor.locator('.edm-ie-matrix tr[data-editor-matrix-teacher="duty-swap-teacher-1"]');
+  const staging = editor.locator("[data-editor-staging-drop]");
+  await sourceRow.locator(".matrix-task.committee").first().dragTo(staging);
+  await expect(staging.locator('.edm-ie-staged-card[data-editor-drag="staged-seat"]')).toHaveCount(1);
+  const beforeReload = await page.evaluate(() => {
+    const envelope = StorageManager.serialize();
+    const edit = envelope.officialEditWorkspace;
+    return {
+      activeMode: window.ExamDistributionWorkspace.activeMode,
+      stagedSeatKeys: edit?.editorState?.stagedSeatKeys || [],
+      draftSeat: edit?.payload?.assignments?.find(item => item.uid === "duty-day-one_c1")?.inv1Id || "",
+      officialSeat: envelope.officialSnapshot?.assignments?.find(item => item.uid === "duty-day-one_c1")?.inv1Id || ""
+    };
+  });
+  expect(beforeReload.activeMode).toBe("edit");
+  expect(beforeReload.stagedSeatKeys).toContain("duty-day-one_c1|inv1");
+  expect(beforeReload.draftSeat).toBe("");
+  expect(beforeReload.officialSeat).toBe("duty-swap-teacher-1");
+
+  const saveButton = editor.locator("[data-editor-save-draft]");
+  await expect(saveButton).toBeEnabled();
+  await saveButton.click();
+  await expect(page.locator("#toast-container")).toContainText("حُفظت المسودة.", { timeout: 20000 });
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges
+  )).toBe(false);
+  const savedState = await page.evaluate(() => {
+    const edit = StorageManager.serialize().officialEditWorkspace;
+    return edit?.editorState?.stagedSeatKeys || [];
+  });
+  expect(savedState).toContain("duty-day-one_c1|inv1");
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
+
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 20000 });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 20000 });
+  await ensureDistributionManagerOpen(page);
+  await expect(page.locator("#edm-home-view")).toBeVisible({ timeout: 10000 });
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout: 15000 }).toBe("edit");
+  const resumedEditor = page.locator("#edm-interactive-editor");
+  await expect(resumedEditor).toBeVisible({ timeout: 15000 });
+  await resumedEditor.locator('[data-editor-view="matrix"]').click();
+  const resumedStaging = resumedEditor.locator("[data-editor-staging-drop]");
+  await expect(resumedStaging.locator('.edm-ie-staged-card[data-editor-drag="staged-seat"]')).toHaveCount(1);
+  await expect(resumedStaging.locator('.edm-ie-staged-card')).toContainText("اختبار أول");
+  const afterReload = await page.evaluate(() => {
+    const live = window.ExamInteractiveAssignmentEditor.getRows();
+    const envelope = StorageManager.serialize();
+    return {
+      stagedSeatKeys: window.ExamInteractiveAssignmentEditor.getPersistentState().stagedSeatKeys,
+      draftSeat: live.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
+      officialSeat: envelope.officialSnapshot?.assignments?.find(item => item.uid === "duty-day-one_c1")?.inv1Id || "",
+      activeMode: window.ExamDistributionWorkspace.activeMode
+    };
+  });
+  expect(afterReload).toEqual({
+    stagedSeatKeys: ["duty-day-one_c1|inv1"],
+    draftSeat: "",
+    officialSeat: "duty-swap-teacher-1",
+    activeMode: "edit"
+  });
 });
 
 test("matrix supports tap-to-select and tap-to-move when native drag is unavailable", async ({ page }) => {

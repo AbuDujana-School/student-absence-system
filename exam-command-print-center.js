@@ -1766,7 +1766,7 @@
       }).join('');
     }
 
-    return pageHtml(combined,'كشف رصد ساعات المراقبة الفعلية لجميع المراحل');
+    return pageHtml(combined,'كشف رصد ساعات المراقبة الفعلية');
   }
 
   function summaryModel(dateFilter) {
