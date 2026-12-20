@@ -4179,10 +4179,9 @@
               violations.push('ممنوع تكليف ' + teacherName + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date + '.');
             }
           }
-          // General Admin manual seat moves may override the special-committee
-          // policy; the seat-level marker is persisted and audited with the row.
-          // Actual same-day committee intervals are validated separately below.
-          if (!overridden && window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
+          // A real overlapping special-session interval is a hard stop for
+          // every role. Non-overlapping sessions on the same date remain valid.
+          if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
             String(teacher.id), committee.date, committee
           )) {
             violations.push('المعلم ' + teacherName +
