@@ -31,6 +31,12 @@ assert.match(printCenter, /var reportDates = whatsappDailyDatesFromSnapshot\(\)/
   'The WhatsApp model must include every school day in the official date span, even without saved committees.');
 assert.doesNotMatch(printCenter, /2026\/12\/20|2026\/12\/30/,
   'Future WhatsApp rosters must not use a fixed 2026 exam date span.');
+assert.ok(manager.includes("const name = String(rawName || '').trim().replace(/\\s+/g, ' ');"),
+  'Manual floor-monitor names must collapse repeated spaces, tabs and newlines before saving.');
+assert.ok(manager.includes("teacherId:'manual-floor:' + normalizeArabicExamToken(name).replace(/\\s+/g, '-'),"),
+  'Manual floor-monitor IDs must use the normalized name whitespace when creating stable IDs.');
+assert.doesNotMatch(manager, /replace\(\/\\\\s\+\/g/,
+  'Manual floor-monitor normalization must not use a regex that matches literal backslashes instead of whitespace.');
 
 // The editor's live mutations may only reach durable storage through explicit Save Draft.
 assert.match(html, /examInteractiveDraftSaveAuthorized/,
