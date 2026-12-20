@@ -821,6 +821,52 @@ test("legacy daily and Grade 12 print execution reads official assignments while
   expect(result.liveDraftTeacherId).toBe("duty-swap-teacher-5");
 });
 
+test("WhatsApp daily roster derives the complete weekday span from official exam dates", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.examStages = [
+    { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9, tone:"grade9" }
+  ];
+  payload.examSchedule = [
+    { id:"wa-future-first", stageId:"grade9", grade:"تاسع", day:"الاثنين",
+      date:"2027/03/01", periodId:"1", start:"08:00", end:"10:00",
+      startMin:480, endMin:600, hours:2, subject:"اختبار أول", subjKeys:["اختبار أول"] },
+    { id:"wa-future-last", stageId:"grade9", grade:"تاسع", day:"الخميس",
+      date:"2027/03/04", periodId:"1", start:"08:00", end:"10:00",
+      startMin:480, endMin:600, hours:2, subject:"اختبار أخير", subjKeys:["اختبار أخير"] }
+  ];
+  payload.monitorCountByStageDate = {
+    "grade9|2027/03/01":1,
+    "grade9|2027/03/04":1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.assignments = [
+    { uid:"wa-future-first_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
+    { uid:"wa-future-last_c1", inv1Id:"duty-swap-teacher-3", inv2Id:null }
+  ];
+
+  await openExam(page,{ role:"admin",payload,workspaceMode:false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/,{timeout:15000});
+  const result = await page.evaluate(() => {
+    const dates = window.ExamOfficialPrintCenter.whatsappDailyDates();
+    const model = window.ExamOfficialPrintCenter.whatsappDailyModel();
+    return {
+      dates,
+      modelDates:model.map(item=>item.date),
+      periodCounts:model.map(item=>item.periods.length),
+      committeeUids:model.flatMap(item=>item.periods.flatMap(period=>
+        period.records.map(record=>String(record.uid||record.id||""))
+      ))
+    };
+  });
+
+  expect(result.dates).toEqual(["2027/03/01","2027/03/02","2027/03/03","2027/03/04"]);
+  expect(result.modelDates).toEqual(result.dates);
+  expect(result.periodCounts).toEqual([1,0,0,1]);
+  expect(result.committeeUids).toContain("wa-future-first_c1");
+  expect(result.committeeUids).toContain("wa-future-last_c1");
+});
+
 test("WhatsApp daily roster keeps approved floor monitors while an edit draft removes them", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.floorMonitorAssignments = [{
