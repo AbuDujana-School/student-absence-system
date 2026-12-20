@@ -2977,6 +2977,8 @@
       showToast('نقل يوم التصحيح متاح لمدير النظام داخل تعديل التوزيع المعتمد فقط.', 'warning');
       return false;
     }
+    const envelopeBeforeMove=StorageManager.serialize();
+    const officialSnapshotBeforeMove=JSON.stringify(envelopeBeforeMove?.officialSnapshot||null);
     const row=(state.gradingReleaseSchedule||[]).find(item=>String(item.key)===String(key));
     if (!row || row.status!=='released') {
       showToast('تعذر العثور على تكليف التصحيح الفعّال لنقله.', 'warning');
@@ -3058,9 +3060,16 @@
     const saved=await saveGradingReleaseDecision(row.key,'release',date,{preserveEditWorkspace:true});
     const decision=state.gradingReleaseDecisions?.[row.key];
     const refreshed=(state.gradingReleaseSchedule||[]).find(item=>String(item.key)===String(row.key));
+    const persistedEnvelope=StorageManager.serialize();
+    const persistedDraftDecision=persistedEnvelope?.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[row.key];
+    const officialSnapshotUnchanged=
+      JSON.stringify(persistedEnvelope?.officialSnapshot||null)===officialSnapshotBeforeMove;
     const confirmed=saved===true&&decision?.status==='release'&&dayKey(decision.date)===date&&
       refreshed?.status==='released'&&dayKey(refreshed.releaseDate)===date&&
-      state.distributionDirty!==true&&!examCloudPendingPayload&&!examCloudConflict;
+      window.ExamDistributionWorkspace?.activeMode==='edit'&&
+      persistedEnvelope?.officialEditWorkspace?.mode==='edit'&&
+      persistedDraftDecision?.status==='release'&&dayKey(persistedDraftDecision.date)===date&&
+      officialSnapshotUnchanged&&!examCloudPendingPayload&&!examCloudConflict;
     return confirmed;
   }
 
