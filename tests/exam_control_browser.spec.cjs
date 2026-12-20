@@ -18314,6 +18314,83 @@ test("core allocator counts special workload and allows only non-overlapping sam
   expect(result.overlapTeacherId).toBeNull();
 });
 
+test("General Admin duty override never bypasses a real special-committee time overlap", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const teacherId = "duty-swap-teacher-1";
+  await openExam(page, { role: "admin", payload });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+
+  const result = await page.evaluate(teacherId => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => String(item.id) === teacherId);
+    if (!teacher) throw new Error("Special-overlap test teacher was not found.");
+    state.specialCommittee = {
+      enabled: true,
+      monitorCount: 1,
+      stageIds: ["grade9"],
+      assignments: [{
+        uid: "admin-override-special-overlap",
+        date: "2026/12/20",
+        day: "الأحد",
+        start: "11:00",
+        end: "12:00",
+        startMin: 660,
+        endMin: 720,
+        actualMinutes: 60,
+        hours: 1,
+        segments: [{ start: "11:00", end: "12:00", startMin: 660, endMin: 720 }],
+        stageIds: ["grade9"],
+        inv1Id: teacherId,
+        inv2Id: "",
+        inv1Manual: true,
+        inv2Manual: false
+      }]
+    };
+    recomputeDerivedState();
+    const makeCommittee = (uid,startMin,endMin) => ({
+      uid,
+      stageId: "grade9",
+      grade: "تاسع",
+      date: "2026/12/20",
+      day: "الأحد",
+      periodId: "1",
+      start: startMin === 480 ? "08:00" : "11:30",
+      end: endMin === 600 ? "10:00" : "12:30",
+      startMin,
+      endMin,
+      hours: (endMin-startMin)/60,
+      subject: "اختبار عام",
+      subjKeys: ["اختبار عام"],
+      committeeNum: 1,
+      committeeLabel: "لجنة رقم 1",
+      adminManualDutyOverrideTeacherIds: [teacherId],
+      inv1: { id: teacherId, name: teacher.name, nat: teacher.nat },
+      inv2: null
+    });
+    const separate = getInteractiveAssignmentApprovalViolations(
+      [makeCommittee("admin-special-separate",480,600)],
+      getActiveCommittees(),
+      {}
+    );
+    const overlapping = getInteractiveAssignmentApprovalViolations(
+      [makeCommittee("admin-special-overlap",690,750)],
+      getActiveCommittees(),
+      {}
+    );
+    return {
+      specialRecordPresent: window.ExamSpecialCommittee.getPrintRecords()
+        .some(record => record.date === "2026/12/20" && record.inv1?.id === teacherId),
+      separate,
+      overlapping
+    };
+  }, teacherId);
+
+  expect(result.specialRecordPresent).toBe(true);
+  expect(result.separate).toEqual([]);
+  expect(result.overlapping.join(" ")).toContain("لديه تكليف في اللجنة الخاصة");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("teacher-by-day matrix shows committee duties and leaves no-duty cells white", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
