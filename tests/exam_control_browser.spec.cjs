@@ -10622,6 +10622,7 @@ test("correction release is chosen independently for each subject and stage", as
     const science9b = { id: "science-9b", name: "معلم أحياء تاسع 2", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"] };
     const science10 = { id: "science-10", name: "معلم أحياء عاشر", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade10"] };
     const science11 = { id: "science-11", name: "معلم أحياء حادي عشر", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade11"] };
+    const science12 = { id: "science-12", name: "معلم أحياء ثاني عشر مدفوع", subject: "الأحياء", directoryGroup: "science-biology", grade12Only: true, stageIds: ["grade12"] };
     const chemistryTeacher = { id: "science-chem", name: "معلم كيمياء", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"] };
     const physicsTeacher = { id: "science-phys", name: "معلم فيزياء", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"] };
     const arts11 = { id: "arts-11", name: "معلم فنون حادي عشر", subject: "الفنون التشكيلية", directoryGroup: "activities-arts", stageIds: ["grade11"] };
@@ -10644,7 +10645,7 @@ test("correction release is chosen independently for each subject and stage", as
       { id: "sports-2", name: "معلم رياضة 2", subject: "رياضة 11/7، 11/3", directoryGroup: "activities-sports", stageIds: ["grade11"] },
       { id: "sports-3", name: "معلم رياضة 3", subject: "الرياضة المدرسية 26", directoryGroup: "activities-sports", stageIds: ["grade11"] }
     ];
-    const roster = [science9a, science9b, science10, science11, arts11, it12, it12Second,
+    const roster = [science9a, science9b, science10, science11, science12, arts11, it12, it12Second,
       arabic9, social11, socialHistory, socialGeography, socialNational, socialCivilization,
       math11, ...mathTeachers, ...sportsTeachers];
     source.push(
@@ -10887,9 +10888,12 @@ test("correction release is chosen independently for each subject and stage", as
         allBiologyTeachersReleasedOnTheirStageChemistryDay: ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/06", selected.releaseMap) &&
           ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/06", selected.releaseMap) &&
           ConstraintValidator.isGradingReleaseDay(science10, "2032/05/09", selected.releaseMap),
-        noCrossStageLeak: !ConstraintValidator.isGradingReleaseDay(science10, "2032/05/06", selected.releaseMap) &&
-          !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/09", selected.releaseMap),
-        gradeElevenBiologyNotReleased: !ConstraintValidator.isGradingReleaseDay(science11, "2032/05/06", selected.releaseMap),
+        chemistryReleaseDatesRemainIndependent:
+          selected.scheduleRows.find(row => row.key === chemistry9.key)?.releaseDate === "2032/05/06" &&
+          selected.scheduleRows.find(row => row.key === chemistry10.key)?.releaseDate === "2032/05/09",
+        noCrossStageLeak: !ConstraintValidator.isGradingReleaseDay(science12, "2032/05/06", selected.releaseMap) &&
+          !ConstraintValidator.isGradingReleaseDay(science12, "2032/05/09", selected.releaseMap),
+        scienceCohortNotReleasedOnMathOnlyDate: !ConstraintValidator.isGradingReleaseDay(science11, "2032/05/11", selected.releaseMap),
         unrelatedDepartmentUnaffected: !ConstraintValidator.isGradingReleaseDay(arabic9, "2032/05/11", selected.releaseMap),
         explicitNoRelease: selected.scheduleRows.find(row => row.key === arabic9Row.key)?.status === "none",
         invalidDateRejected
@@ -11033,8 +11037,9 @@ test("correction release is chosen independently for each subject and stage", as
   expect(result.compatibility.socialCannotInvigilateHistory).toBe(true);
   expect(result.selected.exactDatePreserved).toBe(true);
   expect(result.selected.allBiologyTeachersReleasedOnTheirStageChemistryDay).toBe(true);
+  expect(result.selected.chemistryReleaseDatesRemainIndependent).toBe(true);
   expect(result.selected.noCrossStageLeak).toBe(true);
-  expect(result.selected.gradeElevenBiologyNotReleased).toBe(true);
+  expect(result.selected.scienceCohortNotReleasedOnMathOnlyDate).toBe(true);
   expect(result.selected.unrelatedDepartmentUnaffected).toBe(true);
   expect(result.selected.explicitNoRelease).toBe(true);
   expect(result.selected.invalidDateRejected).toBe(true);
