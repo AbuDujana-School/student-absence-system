@@ -2016,24 +2016,22 @@ function renderKpis(rows,computed,validationDeferred=false) {
   function prepareDraftSave() {
     if(currentMode()!=='edit')return false;
     if(derivedStateDirty)recomputeDerivedState({skipReleaseOptimization:true});
-    // Saving a draft is deliberately non-blocking: a vacancy or a teacher in
-    // temporary hold is an allowed intermediate state. Keep the full result
-    // for the separate final-approval gate; never promote this draft to official.
+    // Vacancies and temporary-held teachers are valid intermediate draft states:
+    // validateRows() reports them separately from hard violations. Persist those
+    // states, but reject any real schedule, eligibility, subject or interval conflict.
     const fullValidation=validateRows(getRows('edit',getActiveCommittees()),false);
     lastValidatedRows=rowsCache;
     lastValidatedResult=fullValidation;
     derivedStateDirty=false;
-    return fullValidation;
-  }
-  function prepareForSave() {
-    const fullValidation=prepareDraftSave();
-    if(fullValidation===false)return false;
     if(!fullValidation.ok){
-      notify('لا يمكن اعتماد التوزيع؛ كشف الفحص الشامل تعارضاً: '+
+      notify('لم تُحفظ المسودة؛ كشف الفحص الشامل تعارضاً: '+
         String(fullValidation.violations?.[0]||'راجع صلاحية التوزيع.'),'error');
       return false;
     }
-    return true;
+    return fullValidation;
+  }
+  function prepareForSave() {
+    return prepareDraftSave()!==false;
   }
   let saveAndApproveBusy=false;
   async function saveDraft() {
@@ -2045,8 +2043,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const ok=await api.saveDraft();
     if(ok){
       hasUnsavedChanges=false;history=[];render();
-      if(draftValidation.ok)notify('حُفظت المسودة. لم يتغير التوزيع الرسمي؛ الاعتماد منفصل.','success');
-      else notify('حُفظت المسودة غير المكتملة بأمان. عالج التعارضات قبل الاعتماد؛ التوزيع الرسمي لم يتغير.','warning');
+      notify('حُفظت المسودة. لم يتغير التوزيع الرسمي؛ الاعتماد منفصل.','success');
     } else notify('تعذر حفظ المسودة؛ بقيت التغييرات ظاهرة في المحرر ولم يتغير التوزيع الرسمي.','error');
     return ok;
   }
