@@ -568,8 +568,8 @@ const reserveAssignedSetIndex = html.indexOf('const assigned = assignedByDate.ge
 const reservePaidFilterIndex = html.indexOf('paidAssignments.forEach(item =>', reserveAssignedSetIndex);
 assert.match(html, /const rosterById = new Map\(\)[\s\S]*?const people = \[\.\.\.rosterById\.values\(\)\]/,
   'Duplicate teacher IDs must be collapsed before reserve candidates are generated.');
-assert.match(html, /endMin:Number\.isFinite\(Number\(record\?\.endMin\)\)[\s\S]*?getExamPeriodId\(scheduled\)/,
-  'Standby floor workload must preserve the resolved full scheduled interval for deduplication.');
+assert.match(html, /endMin:\s*Number\.isFinite\(Number\(record\?\.endMin\)\)[\s\S]*?periodId:\s*periodId\s*\|\|\s*String\(getExamPeriodId\(scheduled\)\)/,
+  'Standby floor workload must preserve the resolved full scheduled interval and period identity for deduplication.');
 assert.ok(html.includes('const dutyIdentity = (record, teacherId)') &&
   html.includes('const workloadById = new Map(people.map(teacher') &&
   html.includes('floorDuties.forEach(record => {'),
