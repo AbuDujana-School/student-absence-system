@@ -16967,7 +16967,17 @@ test("new-distribution proposal editor applies and permanently saves a Grade 9 e
 
   await editor.locator('[data-editor-store="duty-day-one_c1|inv1"]').click();
   await editor.locator('[data-editor-pick-storage="' + choice.replacementId + '"]').click();
-  await editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]').click();
+  const proposalTargetSeat = editor.locator('[data-editor-drop="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]');
+  await expect(proposalTargetSeat).toHaveClass(/drop-ready/);
+  await proposalTargetSeat.click();
+  // The displaced Omani monitor remains blocked in temporary hold until the
+  // administrator explicitly returns him to the unassigned pool.
+  await expect(editor.locator('[data-editor-unhold="duty-swap-teacher-1"]')).toBeVisible();
+  await expect(editor.locator("[data-editor-approve]")).toBeDisabled();
+  await editor.locator('[data-editor-unhold="duty-swap-teacher-1"]').click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  )).not.toContain("duty-swap-teacher-1");
 
   const preview = await page.evaluate(() => {
     const row = state.pendingDistributionProposal?.committees?.find(item => item.uid === "duty-day-one_c1");
@@ -17053,6 +17063,14 @@ test("interactive editor allows audited expatriate Grade 9 exception and persist
   expect(draftState.firstMonitor).toBe("duty-swap-teacher-2");
   expect(draftState.override).toEqual({ requiredMonitorCount: 1, nationalityOverride: true });
   expect(draftState.auditEntries).toBeGreaterThan(0);
+  // The former monitor is intentionally held after replacement; approval
+  // remains disabled until the General Admin returns him explicitly.
+  await expect(editor.locator('[data-editor-unhold="duty-swap-teacher-1"]')).toBeVisible();
+  await expect(editor.locator("[data-editor-save-approve]")).toBeDisabled();
+  await editor.locator('[data-editor-unhold="duty-swap-teacher-1"]').click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  )).not.toContain("duty-swap-teacher-1");
 
   // Edits must first be saved as a separate workspace draft; only then may
   // the administrator approve and replace the official snapshot.
