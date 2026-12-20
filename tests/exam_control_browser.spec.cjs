@@ -3709,7 +3709,7 @@ test("an empty exam schedule is a valid reset state and remains editable", async
   await page.locator("#schedule-new-exam-stage").selectOption("grade11");
   await page.locator("#btn-schedule-add-exam").click();
   await expect(page.locator(".schedule-exam-row")).toHaveCount(1);
-  const today = await page.evaluate(() => commandTimelineTodayKey().replace(/\\//g, "-"));
+  const today = await page.evaluate(() => commandTimelineTodayKey().replace(/\//g, "-"));
   await expect(page.locator('.schedule-exam-row [data-field="date"]')).toHaveValue(today);
   expect(calls.some(call => call.action === "get_state")).toBe(true);
 });
