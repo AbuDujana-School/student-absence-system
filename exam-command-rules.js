@@ -738,14 +738,12 @@ function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   if (groupId === 'science') {
-    // Science trigger decisions are independent by specialty. Physics staff
-    // benefit only from Physics releases, Chemistry staff only from Chemistry,
-    // and Environmental Science staff only from Environmental Science.
-    // Biology is beneficiary-only: its teachers share all three trigger dates
-    // but Biology exams never create an independent release decision.
-    if (subject === 'الأحياء') return ['الفيزياء','الكيمياء','العلوم البيئية','العلوم'];
-    if (['الفيزياء','الكيمياء','العلوم البيئية'].includes(subject)) return [subject,'العلوم'];
-    return [];
+    // Physics, Chemistry and Environmental Science each keep an independent
+    // manager decision/date, while the entire Science correction cohort
+    // benefits from whichever of those trigger dates is selected.
+    // Biology remains beneficiary-only because Biology exams are not included
+    // in getGradingGroupsForExam() as an independent trigger.
+    return EXAM_GRADING_RELEASE_GROUP_META.science.matchSubjects;
   }
 
   // Social Studies staff share release dates across History, Economic Geography,
@@ -1290,9 +1288,13 @@ const ConstraintValidator = {
             ? getSchoolWorkingDayOffset(event.examDate, selectedDate) : null;
           const minimumReleaseDate = policy.mode === 'manual'
             ? getSchoolWorkingDayDate(event.examDate, 3).replace(/-/g, '/') : '';
+          // A manually selected release date is valid when it is after the
+          // qualifying exam and falls on a school working day. The three-full-
+          // working-day minimum belongs to the advisory critical-day analysis,
+          // not a hard rejection of a date explicitly chosen by the General Admin.
           const dateIsValid = decisionStatus !== 'release' ||
             (validExamDate(selectedDate) &&
-              (policy.mode !== 'manual' || (workingDayOffset !== null && workingDayOffset >= 3)));
+              (policy.mode !== 'manual' || workingDayOffset !== null));
           // The school has no dedicated Grade 12 sports-teacher release pool.
           // Grade 12 sports remains visible in the schedule but must show zero.
           const teacherCount = group.groupId === 'activities-sports' && event.stageId === 'grade12'
@@ -1324,9 +1326,7 @@ const ConstraintValidator = {
               ? policy.reason
               : (!validExamDate(selectedDate)
                 ? 'تاريخ التفريغ المحدد غير صالح؛ اختر تاريخاً تقويمياً صحيحاً'
-                : (workingDayOffset === null
-                  ? 'يجب أن يكون يوم التصحيح بعد الاختبار المؤهل وفي يوم عمل من الأحد إلى الخميس'
-                  : 'يجب مرور ثلاثة أيام عمل كاملة بعد الاختبار المؤهل؛ أقرب تاريخ مسموح هو ' + minimumReleaseDate));
+                : 'يجب أن يكون تاريخ التفريغ بعد الاختبار المؤهل وفي يوم عمل من الأحد إلى الخميس');
             unresolved.push({
               key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
               date: event.examDate, selectedDate,
