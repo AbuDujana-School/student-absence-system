@@ -186,7 +186,7 @@
       }
       return eventsByDate.get(event.date) === 1;
     };
-    return events.map(event => {
+    const projected = events.map(event => {
       const legacyUid = 'special_' + event.date.replaceAll('/', '') + '_' +
         [...current.stageIds].sort((a, b) => STAGE_ORDER.indexOf(a) - STAGE_ORDER.indexOf(b)).join('-');
       // Prefer the exact current UID, then the former one-session-per-day UID.
@@ -217,6 +217,96 @@
         inv2Manual: current.monitorCount === 2 && item.inv2Manual === true
       };
     });
+
+    // Never silently discard an already assigned special duty just because a
+    // later timetable edit no longer generates an event for its old interval.
+    // Keep it as an explicit orphaned session until an administrator resolves
+    // or removes it. These records still participate in date/time conflict
+    // checks, actual-hours reports and teacher-facing outputs, but are never
+    // mistaken for a newly generated official exam interval.
+    const orphanedAssigned = source.filter((item, index) => {
+      if (!item || claimed.has(item)) return false;
+      const hasTeacher = !!String(item.inv1Id || '').trim() ||
+        !!String(item.inv1ExternalName || item.inv1Name || '').trim() ||
+        (current.monitorCount === 2 && (!!String(item.inv2Id || '').trim() ||
+          !!String(item.inv2ExternalName || item.inv2Name || '').trim()));
+      const date = dayKey(item.date);
+      if (!hasTeacher || !/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(date)) return false;
+      const rawStages = stageSet(item);
+      const selectedStages = rawStages.size
+        ? [...rawStages].filter(stage => current.stageIds.includes(stage))
+        : (current.stageIds.length === 1 ? current.stageIds.slice() : []);
+      if (!selectedStages.length) return false;
+      const segments = Array.isArray(item.segments) ? item.segments : [];
+      const validSegments = segments.map(segment => ({
+        startMin: Number(segment?.startMin), endMin: Number(segment?.endMin),
+        start: String(segment?.start || ''), end: String(segment?.end || '')
+      })).filter(segment => Number.isFinite(segment.startMin) &&
+        Number.isFinite(segment.endMin) && segment.endMin > segment.startMin);
+      const directStart = item.startMin !== null && item.startMin !== undefined
+        ? Number(item.startMin) : clockMinutes(item.start);
+      const directEnd = item.endMin !== null && item.endMin !== undefined
+        ? Number(item.endMin) : clockMinutes(item.end);
+      const hasDirectInterval = Number.isFinite(directStart) &&
+        Number.isFinite(directEnd) && directEnd > directStart;
+      return hasDirectInterval || validSegments.length > 0;
+    }).map((item, index) => {
+      const date = dayKey(item.date);
+      const stages = stageSet(item);
+      const stageIds = stages.size
+        ? [...stages].filter(stage => current.stageIds.includes(stage))
+        : current.stageIds.slice();
+      const validSegments = (Array.isArray(item.segments) ? item.segments : []).map(segment => ({
+        ...segment,
+        startMin: Number(segment?.startMin), endMin: Number(segment?.endMin)
+      })).filter(segment => Number.isFinite(segment.startMin) &&
+        Number.isFinite(segment.endMin) && segment.endMin > segment.startMin);
+      const directStart = item.startMin !== null && item.startMin !== undefined
+        ? Number(item.startMin) : clockMinutes(item.start);
+      const directEnd = item.endMin !== null && item.endMin !== undefined
+        ? Number(item.endMin) : clockMinutes(item.end);
+      const starts = validSegments.length ? validSegments.map(segment => segment.startMin) : [directStart];
+      const ends = validSegments.length ? validSegments.map(segment => segment.endMin) : [directEnd];
+      const startMin = Math.min(...starts), endMin = Math.max(...ends);
+      const inv1Id = String(item.inv1Id || '');
+      const inv2Id = current.monitorCount === 2 ? String(item.inv2Id || '') : '';
+      const inv1ExternalName = String(item.inv1ExternalName || item.inv1Name || '').trim();
+      const inv2ExternalName = current.monitorCount === 2
+        ? String(item.inv2ExternalName || item.inv2Name || '').trim() : '';
+      const inv1 = teacherLookup.get(inv1Id) || null;
+      const inv2 = teacherLookup.get(inv2Id) || null;
+      const actualMinutes = Number(item.actualMinutes) > 0
+        ? Number(item.actualMinutes)
+        : validSegments.length
+          ? validSegments.reduce((sum, segment) => sum + segment.endMin - segment.startMin, 0)
+          : endMin - startMin;
+      return {
+        ...item,
+        uid: String(item.uid || ('special_orphan_' + date.replaceAll('/', '') + '_' +
+          startMin + '_' + endMin + '_' + stageIds.join('-') + '_' + index)),
+        date,
+        startMin,
+        endMin,
+        start: String(item.start || minuteClock(startMin)),
+        end: String(item.end || minuteClock(endMin)),
+        actualMinutes,
+        hours: Number(item.hours) > 0 ? Number(item.hours) : actualMinutes / 60,
+        segments: validSegments.length ? validSegments : [{
+          startMin, endMin, start: minuteClock(startMin), end: minuteClock(endMin)
+        }],
+        stageIds,
+        periodId: String(item.periodId || 'orphaned-special-session'),
+        inv1Id, inv2Id, inv1, inv2,
+        inv1ExternalName, inv2ExternalName,
+        inv1Name: inv1?.name || inv1ExternalName,
+        inv2Name: inv2?.name || inv2ExternalName,
+        inv1Manual: item.inv1Manual === true,
+        inv2Manual: current.monitorCount === 2 && item.inv2Manual === true,
+        orphaned: true,
+        orphanReason: 'تكليف محفوظ لا يطابق فترة اختبار حالية؛ يلزم مراجعته دون إسقاط أثره.'
+      };
+    });
+    return projected.concat(orphanedAssigned);
   }
 
   // Reuse the same projected special-duty sessions for every allocator candidate.
