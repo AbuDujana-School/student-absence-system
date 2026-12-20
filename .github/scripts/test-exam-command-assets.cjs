@@ -47,8 +47,9 @@ const browserTests = fs.readFileSync('tests/exam_control_browser.spec.cjs', 'utf
 const examControlIntegration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const homeHtml = fs.readFileSync('index.html', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert.ok(html.includes(dashboardPaletteUrl) && sw.includes(dashboardPaletteUrl),
-  'The dashboard palette asset URL must match between HTML and the Service Worker.');
+assert.ok(homeHtml.includes(dashboardPaletteUrl) && sw.includes(dashboardPaletteUrl),
+  'The dashboard palette asset URL must match between the home page and the Service Worker.');
+
 
 // Parse every executable inline script in the exam page. This catches syntax
 // errors that otherwise prevent the entire Exam Control boot sequence.
