@@ -189,9 +189,9 @@ assert.match(editor, /dateKey\(sourceRow\.date\)!==dateKey\(targetDate\)/,
   'Matrix editing must not alter the official exam date.');
 assert.match(editor, /matrix-drop-blocked/,
   'Unavailable targets must be shown in red during drag.');
-assert.ok(editor.includes("event.target.closest('[data-editor-staging-drop]')") &&
-  editor.includes("event.target.closest('[data-editor-staging-drop]')"),
-  'Drag-over, drag-leave and drop handlers must locate the actual unvalued staging element attribute.');
+const stagingLookupCount = (editor.match(/event\.target\.closest\('\[data-editor-staging-drop\]'\)/g) || []).length;
+assert.equal(stagingLookupCount, 3,
+  'Drag-over, drag-leave and drop handlers must all locate the actual unvalued staging element attribute.');
 assert.match(editor, /function stageCommitteeSeat\([\s\S]*?row\[slot\]=null[\s\S]*?stagedSeatKeys\.add\(key\)/,
   'Staging must preserve a committee seat task while returning its teacher to the available pool.');
 const stagedDropStart = editor.indexOf('function stagedSeatDropIssue(');
