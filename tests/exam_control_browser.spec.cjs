@@ -15054,28 +15054,22 @@ test("Science trigger subjects retain independent decisions while Biology remain
       row && row.policyLocked === false && row.status === "released" &&
       row.releaseDate === releaseDates[index]
     );
-    // Physics and Chemistry remain independent teams. Biology and Environmental
-    // Science are one correction team, so either approved release date releases
-    // every teacher in that linked pool, across Grades 9–11.
-    const expectedReleaseDatesByTeacher = [
-      [dates[0]],
-      [dates[1]],
-      [dates[2], dates[3]],
-      [dates[2], dates[3]]
-    ];
-    const teacherPoolsMatchApprovedDates = teachers.every((teacher, index) => {
-      const expectedDates = new Set(expectedReleaseDatesByTeacher[index]);
-      return dates.every(date =>
-        ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap) === expectedDates.has(date)
-      );
-    });
-    const teacherCountsMatchSubjectPools = rows.every((row, index) =>
-      row.teacherCount === (index < 2 ? 1 : 2)
+    // Every configured Science trigger has its own administrator decision,
+    // but each approved date releases the shared Science cohort: Physics,
+    // Chemistry, Biology and Environmental Science teachers together.
+    const releaseDatesForScienceCohort = [...releaseDates, "2033/06/13"];
+    const teacherPoolsMatchApprovedDates = teachers.every(teacher =>
+      releaseDatesForScienceCohort.every(date =>
+        ConstraintValidator.isGradingReleaseDay(teacher, date, plan.releaseMap)
+      ) &&
+      !ConstraintValidator.isGradingReleaseDay(teacher, "2033/06/14", plan.releaseMap)
+    );
+    const teacherCountsMatchSubjectPools = rows.every(row =>
+      row.teacherCount === teachers.length
     );
 
-    // A combined science paper is one actual trigger and therefore one
-    // administrator decision for the shared Science cohort, not three
-    // separate department entries or an independently triggered Biology row.
+    // A combined science paper is one actual trigger and one administrator
+    // decision for the same shared Science cohort.
     const combinedSubject = "العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)";
     const combinedRecord = {
       uid: "combined-science-release",
@@ -15106,11 +15100,13 @@ test("Science trigger subjects retain independent decisions while Biology remain
 
     return {
       allRowsFound: rows.every(Boolean),
-      eachDecisionIsIndependent,
+      eachDecisionIsIndependent: independentDecisions,
       teacherPoolsMatchApprovedDates,
       teacherCountsMatchSubjectPools,
-      combinedPaperKeepsAllScienceGroups,
-      combinedTeachersShareApprovedDate
+      combinedPaperKeepsAllScienceGroups: combinedDecisionIsSingleAndComplete,
+      combinedTeachersShareApprovedDate: teachers.every(teacher =>
+        ConstraintValidator.isGradingReleaseDay(teacher, "2033/06/13", combinedPlan.releaseMap)
+      )
     };
   });
   expect(result.allRowsFound).toBe(true);
