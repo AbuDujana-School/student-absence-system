@@ -25,6 +25,7 @@
   // a drag starts/ends or a new render replaces the matrix.
   const dragValidationCache = new Map();
   const handledDragStartEvents = new WeakSet();
+  const boundDragDropRoots = new WeakSet();
   // Primary standby reservations must remain available to drag checks after
   // render() clears its temporary context, and across every exam date.
   let standbyBasicByTeacherDateCache = new Map();
@@ -40,14 +41,24 @@
   const dateKey = value => String(value || '').slice(0,10).replace(/-/g,'/');
   const dayNo = value => String(Number(dateKey(value).split('/')[2]) || '');
   const clonePerson = value => value ? { ...value } : null;
-  const cloneRows = rows => (Array.isArray(rows) ? rows : []).map(row => ({
-    ...row, inv1:clonePerson(row.inv1), inv2:clonePerson(row.inv2),
-    dashboardManualOverride:row.dashboardManualOverride ? {...row.dashboardManualOverride} : null,
-    adminManualDutyOverrideTeacherIds:Array.isArray(row.adminManualDutyOverrideTeacherIds)
-      ? row.adminManualDutyOverrideTeacherIds.map(String) : [],
-    manualSameDayAssignmentOverrideTeacherIds:Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
-      ? row.manualSameDayAssignmentOverrideTeacherIds.map(String) : []
-  }));
+  const cloneRows = rows => (Array.isArray(rows) ? rows : []).map(row => {
+    const inv1Provided=Object.prototype.hasOwnProperty.call(row,'inv1');
+    const inv2Provided=Object.prototype.hasOwnProperty.call(row,'inv2');
+    const inv1=inv1Provided?clonePerson(row.inv1):(row.inv1Id?{id:String(row.inv1Id)}:null);
+    const inv2=inv2Provided?clonePerson(row.inv2):(row.inv2Id?{id:String(row.inv2Id)}:null);
+    return {
+      ...row,
+      inv1,
+      inv2,
+      inv1Id:inv1Provided?(inv1?.id?String(inv1.id):null):(row.inv1Id||null),
+      inv2Id:inv2Provided?(inv2?.id?String(inv2.id):null):(row.inv2Id||null),
+      dashboardManualOverride:row.dashboardManualOverride ? {...row.dashboardManualOverride} : null,
+      adminManualDutyOverrideTeacherIds:Array.isArray(row.adminManualDutyOverrideTeacherIds)
+        ? row.adminManualDutyOverrideTeacherIds.map(String) : [],
+      manualSameDayAssignmentOverrideTeacherIds:Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
+        ? row.manualSameDayAssignmentOverrideTeacherIds.map(String) : []
+    };
+  });
   const roster = () => [...(state?.teachers?.omani || []), ...(state?.teachers?.expat || [])].filter(item => item?.id);
   const rosterMap = () => new Map(roster().map(item => [String(item.id),item]));
   const rosterTeacher = id => rosterMap().get(String(id || '')) || null;
@@ -1322,6 +1333,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         (validationDeferred?' سيعاد الفحص الشامل للمسودة عند حفظها.':'')+'</div>'+
         '<div class="main '+(editorView==='matrix'?'hours-sheet-main':'')+'"><div class="edm-ie-board-wrap">'+(editorView==='matrix'?renderTeacherDayMatrix(rowsCache,mode,stats):renderBoard(rowsCache,stats,mode))+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>'+(editorView==='matrix'?renderHoursFooter():'');
       panel.classList.toggle('readonly',!editable);
+      bindRootDragDrop(panel);
     }finally{renderBusy=false;renderFloorDutyChecker=previousFloorDutyChecker;activeRenderContext=null;}
   }
   function notify(message,type){if(typeof showToast==='function')showToast(message,type||'info');}
@@ -2343,6 +2355,26 @@ function renderKpis(rows,computed,validationDeferred=false) {
     event.preventDefault();seat.classList.remove('drop-active');
     dropMove(data,seat.dataset.editorUid,seat.dataset.editorSlot);dragPayload=null;
   }
+  function bindRootDragDrop(panel) {
+    if(!panel||boundDragDropRoots.has(panel))return;
+    boundDragDropRoots.add(panel);
+    panel.addEventListener('dragstart',dragStart,true);
+    panel.addEventListener('dragover',dragOver,true);
+    panel.addEventListener('dragleave',dragLeave,true);
+    panel.addEventListener('drop',drop,true);
+    panel.addEventListener('dragend',()=>{
+      dragPayload=null;
+      dragValidationCache.clear();
+      panel.querySelectorAll('.drop-active,.matrix-drop-ready,.matrix-drop-blocked,.correction-drop-active,.correction-drop-blocked')
+        .forEach(item=>item.classList.remove('drop-active','matrix-drop-ready','matrix-drop-blocked','correction-drop-active','correction-drop-blocked'));
+      panel.querySelectorAll('[data-editor-matrix-drop][title]').forEach(item=>item.removeAttribute('title'));
+    },true);
+  }
+  function refreshLiveEditorRoot() {
+    const live=byId(ROOT_ID);
+    if(live&&live!==root)root=live;
+    return root;
+  }
   function attach() {
     if(root)return;ensureStyles();ensureRoot();if(!root)return;
     // Capture storage drops at document level before nested scrolling containers
@@ -2360,17 +2392,20 @@ function renderKpis(rows,computed,validationDeferred=false) {
     // reached the editor (especially matrix-to-staging and large held pools).
     document.addEventListener('dragover',event=>{
       const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
-      if(!target||!root?.contains(target))return;
+      const panel=refreshLiveEditorRoot();
+      if(!target||!panel?.contains(target))return;
       dragOver(event);
     },true);
     document.addEventListener('dragleave',event=>{
       const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
-      if(!target||!root?.contains(target))return;
+      const panel=refreshLiveEditorRoot();
+      if(!target||!panel?.contains(target))return;
       dragLeave(event);
     },true);
     document.addEventListener('drop',event=>{
       const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
-      if(!target||!root?.contains(target))return;
+      const panel=refreshLiveEditorRoot();
+      if(!target||!panel?.contains(target))return;
       const kind=dragPayload?.kind;
       const correctionTarget=target.closest('[data-editor-correction-drop="true"]');
       const staging=target.closest('[data-editor-staging-drop]');
@@ -2430,13 +2465,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         matrixCell.click();
       }
     },true);
-    root.addEventListener('dragend',()=>{
-      dragPayload=null;
-      dragValidationCache.clear();
-      root.querySelectorAll('.drop-active,.matrix-drop-ready,.matrix-drop-blocked,.correction-drop-active,.correction-drop-blocked')
-        .forEach(item=>item.classList.remove('drop-active','matrix-drop-ready','matrix-drop-blocked','correction-drop-active','correction-drop-blocked'));
-      root.querySelectorAll('[data-editor-matrix-drop][title]').forEach(item=>item.removeAttribute('title'));
-    });
+    bindRootDragDrop(root);
   }
   function patchApis() {
     const api=window.ExamDistributionWorkspace;

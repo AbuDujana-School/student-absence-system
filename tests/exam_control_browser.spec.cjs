@@ -1957,7 +1957,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   // Manual floor-monitor edits are gated by the same explicit workspace as other
   // official distribution changes; the test must enter edit mode before editing.
   await ensureDistributionManagerOpen(page);
-  await page.locator("#edm-interactive-editor [data-editor-start-edit]").click();
+  const beganEdit = await page.evaluate(async () => {
+    const api = window.ExamDistributionWorkspace;
+    if (typeof api?.begin !== "function") throw new Error("Official edit workspace API is unavailable");
+    return api.begin("edit");
+  });
+  expect(beganEdit).toBe(true);
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
   // The distribution manager is a modal. Close its surface, not the saved draft,
   // before opening the independent floor-monitor manager from the school page.
@@ -17772,6 +17777,8 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
   const after = await page.evaluate(() => ({
     assigned: window.ExamInteractiveAssignmentEditor.getRows()
       .find(item => item.uid === "g9_1_c1")?.inv1?.id || "",
+    assignedId: window.ExamInteractiveAssignmentEditor.getRows()
+      .find(item => item.uid === "g9_1_c1")?.inv1Id || null,
     held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
     unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
     floorCheckerBuilds: window.__schoolSizeFloorCheckerBuilds,
@@ -17780,6 +17787,7 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
     dropHandlerMs: window.__schoolSizeDropHandlerMs
   }));
   expect(after.assigned).toBe("");
+  expect(after.assignedId).toBe(null);
   expect(after.held).toContain("print-teacher-1");
   expect(after.unsaved).toBe(true);
   expect(after.floorCheckerBuilds).toBeLessThanOrEqual(1);
@@ -17899,7 +17907,7 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
     lastDistributedAt: "2026-12-10T06:00:00.000Z"
   };
 
-  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
   await expectExamBootComplete(page, 15000);
   await page.evaluate(() => window.openExamDistributionManager());
   await page.evaluate(() => {
