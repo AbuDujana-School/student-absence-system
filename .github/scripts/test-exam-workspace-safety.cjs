@@ -248,9 +248,6 @@ assert.match(editor, /document\.addEventListener\('dragleave',event=>[\s\S]*?dra
   'The document-level delegated drag-leave handler must clear target feedback.');
 assert.match(editor, /document\.addEventListener\('drop',event=>[\s\S]*?const staging=target\.closest\('\[data-editor-staging-drop\]'\)[\s\S]*?drop\(event\)/,
   'The document-level delegated drop handler must route matrix-to-staging moves through the shared validator.');
-  'The document-level delegated drag-leave handler must clear target feedback.');
-assert.match(editor, /document\\.addEventListener\\('drop',event=>[\\s\\S]*?const staging=target\\.closest\\('\\[data-editor-staging-drop\\]'\\)[\\s\\S]*?drop\\(event\\)/,
-  'The document-level delegated drop handler must route matrix-to-staging moves through the shared validator.');
 assert.match(editor, /function stageCommitteeSeat\([\s\S]*?row\[slot\]=null[\s\S]*?stagedSeatKeys\.add\(key\)/,
   'Staging must preserve a committee seat task while returning its teacher to the available pool.');
 const stagedDropStart = editor.indexOf('function stagedSeatDropIssue(');
