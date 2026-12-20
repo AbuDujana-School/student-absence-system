@@ -292,12 +292,19 @@
     if(required&&teacherNat(teacher)!==required&&!ninthException)return 'إعداد هذه اللجنة يتطلب مراقباً من فئة '+required+'.';
     return ninthException?'استثناء إداري: إسناد معلم وافد إلى لجنة الصف التاسع.':'';
   }
-  function refreshManualSameDayOverrides(rows) {
-    rows.forEach(row => { row.manualSameDayAssignmentOverrideTeacherIds=[]; });
+  function refreshManualSameDayOverrides(rows, teacherIds) {
+    const scoped=Array.isArray(teacherIds)&&teacherIds.length>0;
+    const affectedIds=new Set((scoped?teacherIds:[]).map(value=>String(value||'')).filter(Boolean));
+    rows.forEach(row => {
+      const current=Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds)
+        ? row.manualSameDayAssignmentOverrideTeacherIds : [];
+      row.manualSameDayAssignmentOverrideTeacherIds=scoped
+        ? current.filter(id=>!affectedIds.has(String(id||''))) : [];
+    });
     if(currentMode()!=='edit')return true;
     const groups=new Map();
     rows.forEach(row=>['inv1','inv2'].forEach(slot=>{
-      const id=String(row[slot]?.id||'');if(!id)return;
+      const id=String(row[slot]?.id||'');if(!id||(scoped&&!affectedIds.has(id)))return;
       const key=id+'|'+dateKey(row.date);
       if(!groups.has(key))groups.set(key,{id,rows:[]});
       groups.get(key).rows.push(row);
@@ -318,6 +325,13 @@
     const needs=stageKey(row)==='grade9'&&count===1&&teacher&&required==='عماني'&&teacherNat(teacher)==='وافد';
     if(needs)row.dashboardManualOverride={requiredMonitorCount:count,nationalityOverride:true};
     else if(row.dashboardManualOverride?.nationalityOverride===true)row.dashboardManualOverride={requiredMonitorCount:count,nationalityOverride:false};
+  }
+  function correctionOverrideAuditSuffix(teacher,date) {
+    const allowed=currentMode()==='edit'&&examCloudAccess?.canManage===true&&
+      examCloudAccess?.isGeneralAdmin===true&&EXAM_COMMITTEES_VIEWER_MODE!==true;
+    if(!allowed||!teacher?.id||!ConstraintValidator.isGradingReleaseDay(teacher,dateKey(date),getReleaseMap()))return '';
+    return 'استثناء مدير النظام: تكليف يدوي للمعلم '+teacherName(teacher)+
+      ' في يوم تصحيح (ت) بتاريخ '+dateKey(date)+'.';
   }
   function setLock(uid,slot,teacher,which) {
     if(which!=='edit')return;
@@ -1109,7 +1123,8 @@
     history.push(before);if(history.length>40)history.shift();
     const saved=saveRows(rows,which,before,
       'إسناد بطاقة اللجنة '+(row.committeeLabel||row.committeeNum||row.uid)+' إلى '+teacherName(teacher)+
-      ' من صندوق التخزين بتاريخ '+dateKey(row.date)+'.');
+      ' من صندوق التخزين بتاريخ '+dateKey(row.date)+'. '+
+      correctionOverrideAuditSuffix(teacher,row.date));
     if(!saved){
       history.pop();restoreMutationState(before);
       return false;
@@ -1284,11 +1299,16 @@
     history.push(before);if(history.length>40)history.shift();
     const sourceLabel=sourceRow?(sourceRow.committeeLabel||sourceRow.uid):'التخزين';
     const targetLabel=target.committeeLabel||target.uid;
-    const actionText=targetPerson?.id&&sourceRow
+    const correctionAudit=[
+      correctionOverrideAuditSuffix(person,target.date),
+      targetPerson?.id&&sourceRow?correctionOverrideAuditSuffix(targetPerson,sourceRow.date):''
+    ].filter(Boolean).join(' ');
+    const actionText=(targetPerson?.id&&sourceRow
       ? 'تبديل '+teacherName(person)+' من '+sourceLabel+' مع '+teacherName(targetPerson)+' من '+targetLabel+'.'
       : targetPerson?.id
         ? 'استبدال '+teacherName(targetPerson)+' في '+targetLabel+' بالمعلم '+teacherName(person)+'؛ نُقل المستبدل إلى الحفظ المؤقت.'
-        : 'نقل '+teacherName(person)+' من '+sourceLabel+' إلى '+targetLabel+'، '+dateKey(target.date)+'.';
+        : 'نقل '+teacherName(person)+' من '+sourceLabel+' إلى '+targetLabel+'، '+dateKey(target.date)+'.')+
+      (correctionAudit?' '+correctionAudit:'');
     const ok=saveRows(rows,which,before,actionText);
     if(!ok){history.pop();restoreMutationState(before);}
     if(ok&&issue.startsWith('استثناء إداري:'))notify(issue+' سُجل الاستثناء على لجنة التاسع.','warning');
@@ -1342,7 +1362,8 @@
     }
     history.push(before);if(history.length>40)history.shift();
     const actionText='نقل '+(sourceRow.committeeLabel||sourceRow.uid)+' بتاريخ '+dateKey(sourceRow.date)+
-      ' من '+teacherName(previous)+' إلى '+teacherName(teacher)+' عبر مصفوفة المعلمين.';
+      ' من '+teacherName(previous)+' إلى '+teacherName(teacher)+' عبر مصفوفة المعلمين. '+
+      correctionOverrideAuditSuffix(teacher,sourceRow.date);
     const saved=saveRows(rows,'edit',before,actionText);
     if(!saved){
       history.pop();restoreMutationState(before);
@@ -1360,7 +1381,7 @@
     storageDay=dateKey(row.date);
     row[slot]=null;markNationalityException(row);setLock(row.uid,slot,null,which);
     temporaryHoldIds.add(String(removed.id));
-    if(which==='edit'&&!refreshManualSameDayOverrides(rows)){
+    if(which==='edit'&&!refreshManualSameDayOverrides(rows,[removed.id])){
       storageDay=previousStorageDay;restoreMutationState(before);
       notify('تعذر تخزين البطاقة؛ راجع أوقات اللجان اليدوية في هذا اليوم.','error');
       return false;
