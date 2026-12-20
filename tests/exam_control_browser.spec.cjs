@@ -18663,12 +18663,30 @@ test("General Admin duty override never bypasses a real special-committee time o
     );
     Object.assign(teacher, originalTeacher);
 
+    // Pairwise-adjacent checks miss a later interval that overlaps an earlier
+    // long interval but not the immediately preceding short one.
+    const nestedRows = [[480,720],[540,600],[660,780]].map(([startMin,endMin],index) => {
+      const row = makeCommittee("admin-nested-" + index,startMin,endMin);
+      row.start = String(Math.floor(startMin/60)).padStart(2,"0") + ":" + String(startMin%60).padStart(2,"0");
+      row.end = String(Math.floor(endMin/60)).padStart(2,"0") + ":" + String(endMin%60).padStart(2,"0");
+      row.startMin = startMin;
+      row.endMin = endMin;
+      row.manualSameDayAssignmentOverrideTeacherIds = [teacherId];
+      return row;
+    });
+    const nestedOverlapViolations = getInteractiveAssignmentApprovalViolations(
+      nestedRows,
+      [],
+      {}
+    );
+
     return {
       specialRecordPresent: window.ExamSpecialCommittee.getPrintRecords()
         .some(record => record.date === "2026/12/20" && record.inv1?.id === teacherId),
       separate,
       overlapping,
-      eligibilityViolations
+      eligibilityViolations,
+      nestedOverlapViolations
     };
   }, teacherId);
 
@@ -18677,6 +18695,7 @@ test("General Admin duty override never bypasses a real special-committee time o
   expect(result.overlapping.join(" ")).toContain("لديه تكليف في اللجنة الخاصة");
   expect(result.eligibilityViolations.join(" ")).toContain("غير مؤهل للمرحلة");
   expect(result.eligibilityViolations.join(" ")).toContain("تعارض تخصص");
+  expect(result.nestedOverlapViolations.join(" ")).toContain("أكثر من لجنة");
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
