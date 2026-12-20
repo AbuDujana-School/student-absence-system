@@ -694,6 +694,12 @@ assert.ok(core.includes('...(Array.isArray(teacher.stageIds) ? { stageIds: teach
 assert.ok(allocation.includes('hasResolvableClassification = teacher.classificationNeedsReview !== true ||') &&
   allocation.includes('getTeacherDirectorySubjectClassification(teacher.subject)'),
   'Allocation candidates must reject unresolved teacher-subject classifications.');
+assert.match(rules, /const scheduleSignature = JSON\.stringify\(schedule\.map/);
+assert.match(rules, /const floorSignature = JSON\.stringify\(\(Array\.isArray\(state\.floorMonitorAssignments\)/);
+assert.match(rules, /const rosterSignature = JSON\.stringify\(\[\.\.\.new Set/);
+assert.match(interactiveEditor, /floorSignature:JSON\.stringify\(floors\.map/);
+assert.match(interactiveEditor, /scheduleSignature:JSON\.stringify\(schedule\.map/);
+assert.match(interactiveEditor, /rosterSignature:JSON\.stringify\(\[\.\.\.new Set\(rosterIds\)/);
 assert.match(rules, /hasResolvableClassification = teacher\.classificationNeedsReview !== true \|\|/);
 assert.match(html, /hasResolvableClassification = teacher\.classificationNeedsReview !== true \|\|/);
 assert.ok(allocation.includes('baseEligibilityByTeacher') &&
