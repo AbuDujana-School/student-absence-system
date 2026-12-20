@@ -624,6 +624,16 @@ assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأسا�
 
 assert.match(html, /StandbyAllocator: Object\.freeze/);
 assert.match(html, /standbyPlanner\.plan|StandbyAllocator/);
+const dragOverSource = interactiveEditor.slice(
+  interactiveEditor.indexOf('function dragOver(event) {'),
+  interactiveEditor.indexOf('function dragLeave(event) {')
+);
+assert.match(dragOverSource, /const mode=currentMode\(\);[\s\S]*const kind=dragPayload\?\.kind;/,
+  'Drag-over handling must cache the current mode and drag kind once per event.');
+assert.doesNotMatch(dragOverSource, /const staging=event\.target\.closest[\s\S]*const pool=event\.target\.closest[\s\S]*const seat=event\.target\.closest[\s\S]*const matrixCell=event\.target\.closest/,
+  'Drag-over handling must not resolve all possible targets eagerly.');
+assert.match(browserTests, /__dragOverSelectors[\s\S]*not\.toContain\('\[data-editor-matrix-drop=/,
+  'The browser suite must prove a seat-to-hold drag skips unrelated matrix target lookups.');
 assert.match(interactiveEditor, /function standbyCacheSnapshot\([\s\S]*?function getCachedStandbyPlan\([\s\S]*?cacheKey===standbyPlanCacheKey[\s\S]*?standbyPlanCacheValue/,
   'Interactive redraws must reuse a content-keyed reserve plan and invalidate it when plan inputs change.');
 assert.match(browserTests, /Display-only redraws should reuse the reserve result[\s\S]*?state\.floorMonitorAssignments = \[/,
