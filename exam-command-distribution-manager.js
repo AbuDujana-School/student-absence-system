@@ -3090,9 +3090,26 @@
       return false;
     }
     const roster=[...(state.teachers?.omani||[]),...(state.teachers?.expat||[])];
-    const affected=roster.filter(teacher=>
-      ConstraintValidator.isGradingReleaseDay(teacher,date,releasePlan.releaseMap)
-    );
+    // Resolve the affected cohort from the validated release row as well as
+    // its map tokens. This is important for shared beneficiary groups (notably
+    // Biology on Physics/Chemistry/Environmental Science papers): every teacher
+    // who matches the row's stage and subject scope must be checked even when a
+    // legacy/in-memory map omits a linked beneficiary token.
+    const releaseScope=String(proposedRow.releaseScope||row.releaseScope||'');
+    const rowSubjectKeys=[...new Set((proposedRow.subjectMatchKeys||proposedRow.matchSubjects||row.subjectMatchKeys||[])
+      .map(value=>normalizeTeacherExamSubject(value)).filter(Boolean))];
+    const affected=roster.filter(teacher=>{
+      const groupMatches=getTeacherGradingReleaseGroupId(teacher)===String(proposedRow.groupId||row.groupId||'');
+      const stageMatches=teacherServesReleaseStage(teacher,proposedRow.stageId||row.stageId);
+      const teacherSubjectKeys=getTeacherGradingReleaseSubjectKeys(teacher,{
+        scienceSpecialty:releaseScope==='science-specialty'||releaseScope==='grade11-specialty',
+        grade11Grouped:releaseScope==='grade11-specialty'
+      }).map(value=>normalizeTeacherExamSubject(value));
+      const rowCohortMatch=groupMatches&&stageMatches&&
+        rowSubjectKeys.some(subjectKey=>teacherSubjectKeys.includes(subjectKey));
+      return rowCohortMatch||
+        ConstraintValidator.isGradingReleaseDay(teacher,date,releasePlan.releaseMap);
+    });
     const assignments=Array.isArray(state.assignments)?state.assignments:[];
     const specialRecords=window.ExamSpecialCommittee?.getPrintRecords?.()||
       (Array.isArray(state.specialCommittee?.assignments)?state.specialCommittee.assignments:[]);
