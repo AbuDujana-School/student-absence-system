@@ -29,6 +29,7 @@ const floorMonitorManager = fs.readFileSync('exam-command-floor-monitor-manager.
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
+const browserTests = fs.readFileSync('tests/exam_control_browser.spec.cjs', 'utf8');
 const examControlIntegration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const homeHtml = fs.readFileSync('index.html', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
@@ -538,7 +539,7 @@ assert.match(correctionMoveSource, /persistedDraftDecision\?\.status==='release'
   'A successful correction move must be saved in the edit draft while the official snapshot remains unchanged.');
 assert.doesNotMatch(correctionMoveSource, /state\.distributionDirty!==true/,
   'An already-dirty edit draft must not be reported as a failed correction move after it is safely persisted.');
-assert.match(tests, /moving a correction date remains a successful edit-draft save when other draft changes already exist/,
+assert.match(browserTests, /moving a correction date remains a successful edit-draft save when other draft changes already exist/,
   'A pre-existing dirty edit draft must retain a moved correction date without changing the official snapshot.');
 
 
