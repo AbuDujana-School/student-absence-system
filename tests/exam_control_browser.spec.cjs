@@ -18121,6 +18121,62 @@ test("general admin can assign monitoring on a floor-duty day with an audited ex
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
+test("explicit date exception stays unavailable ahead of General Admin floor-duty override", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const date = "2026/12/21";
+  const teacherId = "duty-swap-teacher-3";
+  const teacher = [...payload.teachers.omani, ...payload.teachers.expat]
+    .find(item => item.id === teacherId);
+  if (!teacher) throw new Error("Excluded floor-monitor fixture teacher is missing.");
+  teacher.excludedDates = [date];
+  const activePeriod = payload.examSchedule.find(item => item.date === date)?.periodId;
+  if (!activePeriod) throw new Error("No active exam period found for the exclusion fixture.");
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.floorMonitorAssignments = [{
+    teacherId,
+    date,
+    periodId: activePeriod
+  }];
+  payload.distributionDirty = false;
+  payload.distributionVersion = 9;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-2", inv2Id: null }
+  ];
+
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+  await editor.locator("[data-editor-day]").selectOption(date);
+
+  const unassigned = editor.locator('[data-editor-pool="unassigned"]');
+  await expect(unassigned.locator('[data-editor-teacher="' + teacherId + '"]')).toHaveCount(0);
+  await editor.locator('[data-editor-filter="all"]').click();
+  const excludedCard = unassigned.locator('[data-editor-teacher="' + teacherId + '"]');
+  await expect(excludedCard).toBeVisible();
+  await expect(excludedCard).toContainText("استثناء/إعفاء — غير متاح للتكليف");
+  await expect(excludedCard).not.toHaveAttribute("draggable", "true");
+  await expect(excludedCard.locator('[data-editor-pick-storage]')).toBeDisabled();
+
+  const result = await page.evaluate(teacherId => ({
+    excludedDates: [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => item.id === teacherId)?.excludedDates || [],
+    floorDutyPreserved: state.floorMonitorAssignments.some(item =>
+      item.teacherId === teacherId && item.date === "2026/12/21"
+    )
+  }), teacherId);
+  expect(result.excludedDates).toContain(date);
+  expect(result.floorDutyPreserved).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("interactive editor unassigned pool only lists teachers eligible on the selected exam day", async ({ page }) => {
   test.setTimeout(60000);
   const teachers = [
