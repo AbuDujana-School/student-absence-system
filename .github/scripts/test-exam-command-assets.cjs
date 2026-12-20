@@ -64,7 +64,7 @@ const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditi
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261220-correction-draft-save-4';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-touch-matrix-select-5';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-hours-report-title-5';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-whatsapp-dynamic-span-1';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261220-hours-report-title-5') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
@@ -1113,7 +1113,7 @@ assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML cl
 
 assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v338['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v208['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v209['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
