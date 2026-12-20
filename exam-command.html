@@ -5223,7 +5223,7 @@
       let n = state.examSchedule.length + 1, id = 'manual_' + n;
       while (used.has(id)) id = 'manual_' + (++n);
       const previousForStage = state.examSchedule.filter(ex => ex.stageId === stage.id).sort((a,b) => a.date.localeCompare(b.date)).slice(-1)[0];
-      const date = previousForStage?.date || state.examSchedule[state.examSchedule.length - 1]?.date || '2026/12/20';
+      const date = previousForStage?.date || state.examSchedule[state.examSchedule.length - 1]?.date || commandTimelineTodayKey();
       state.examSchedule.push({ id, stageId: stage.id, grade: stage.label, day: scheduleDateDay(date), date, start: '08:00', end: '10:00', startMin: 480, endMin: 600, hours: 2, subject: '', subjKeys: [] });
       if (stage.id === 'grade11') state.g11Selection[id] = ExamConfig.G11_COMMITTEES.slice();
       ExamConfig.replaceSchedule(state.examSchedule);
