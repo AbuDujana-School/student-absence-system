@@ -448,8 +448,7 @@
       ? state.pendingDistributionProposal.standbyPlan
       : (window.ExamDistributionEngine?.StandbyAllocator?.plan?.(
           rows,coreRoster,getReleaseMap(),[...stats.values()],state.standbyRequiredPerPeriod??1,
-          which==='proposal'?(state.pendingDistributionProposal?.grade12Committees||[]):[],
-          getFloorDutyChecker(rows)
+          which==='proposal'?(state.pendingDistributionProposal?.grade12Committees||[]):[]
         ) || {periods:[]});
     const standbyBasicByTeacherDate=new Map(),standbyMetaByTeacherDate=new Map();
     (standbyPlan.periods||[]).forEach(period=>{
