@@ -144,6 +144,15 @@ assert.match(rules, /if \(\/دراس\|وطني\|تاريخ\|جغراف\|حضار
   'Teachers recorded under linked social subject names must resolve through the shared Social department classifier.');
 assert.match(rules, /if \(groupId === 'social'\) return EXAM_GRADING_RELEASE_GROUP_META\.social\.matchSubjects;/,
   'All linked Social Studies teachers must receive the same correction-release cohort keys.');
+assert.match(rules, /const releaseSubjectGroups = roomGroups\.map\(group =>/,
+  'Grade 11 committee records must preserve each actual subject inside a grouped room.');
+assert.match(rules, /const hasExplicitReleaseSubjectGroups = event\.records\.some/,
+  'Grouped Grade 11 subjects must take precedence over the synthetic combined display label.');
+assert.match(rules, /const matchingRecords = event\.records\.filter\(record => \{[\s\S]*?releaseSubjectGroups[\s\S]*?normalizeKey\(group\.subject/,
+  'A Grade 11 correction row must use only the subject groups that match its actual subject.');
+assert.match(rules, /const subjectEntries = matchingRecords\.flatMap\(record => \{[\s\S]*?releaseSubjectGroups[\s\S]*?group\.subjKeys/,
+  'Beneficiary keys from a different subject group in the same room must not leak into this release row.');
+
 assert.match(rules, /workingDayOffset !== null && workingDayOffset >= 3/,
   'A correction release must follow three complete working days and use a school working day.');
 assert.match(rules, /minimumReleaseDate,\s*releaseDate: status === 'released'/,
