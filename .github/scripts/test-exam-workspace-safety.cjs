@@ -11,8 +11,10 @@ const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 const manager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 const printCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
-assert.match(printCenter, /function whatsappDailyDates\(\)[\s\S]*?uniqueDates\(Array\.isArray\(state\.examSchedule\)/,
+assert.match(printCenter, /function whatsappDailyDatesFromSnapshot\(\)[\s\S]*?uniqueDates\(Array\.isArray\(state\.examSchedule\)/,
   'WhatsApp daily dates must derive from the current official exam schedule.');
+assert.match(printCenter, /function whatsappDailyDates\(\)[\s\S]*?withPrintDataSnapshot\(function \(\) \{ return whatsappDailyDatesFromSnapshot\(\); \}\)/,
+  'The WhatsApp date list must restore the approved snapshot before reading the official schedule.');
 assert.match(printCenter, /function whatsappDailyDates\(\)[\s\S]*?withPrintDataSnapshot\(function \(\) \{ return whatsappDailyDatesFromSnapshot\(\); \}\)/,
   'The displayed WhatsApp date list must be read from the approved official snapshot.');
 assert.match(printCenter, /var reportDates = whatsappDailyDatesFromSnapshot\(\)/,
