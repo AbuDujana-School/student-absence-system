@@ -3570,10 +3570,14 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(printOnlyName.matrix).not.toContain('<td class="om-teacher">مراقب خارجي للطباعة فقط</td>');
   // A directory teacher already assigned as a floor monitor must keep the dot.
   // The manual-only name is excluded above by its absence from the teacher rows.
-  const cloudPrintOnlyRecord = calls.filter(call => call.action === "save_state")
-    .at(-1)?.payload?.workspace?.payload?.floorMonitorAssignments?.find(item =>
-      item.displayName === "مراقب خارجي للطباعة فقط" && item.manualOnly === true
-    );
+  const cloudEnvelope = calls.filter(call => call.action === "save_state")
+    .at(-1)?.payload;
+  const cloudCorePayload = Number(cloudEnvelope?.schemaVersion) === 8
+    ? (cloudEnvelope.workspace?.payload || cloudEnvelope.officialEditWorkspace?.payload || cloudEnvelope.officialSnapshot || {})
+    : cloudEnvelope;
+  const cloudPrintOnlyRecord = cloudCorePayload?.floorMonitorAssignments?.find(item =>
+    item.displayName === "مراقب خارجي للطباعة فقط" && item.manualOnly === true
+  );
   expect(cloudPrintOnlyRecord).toMatchObject({
     date: "2026/12/20",
     periodId: "1",
@@ -18414,6 +18418,48 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   // card, then Enter on the focused destination cell.
   await targetCell.focus();
   await targetCell.press("Enter");
+  const keyboardMoveDiagnostic = await page.evaluate(() => {
+    const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
+    const target = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
+      .find(item => item.id === "duty-swap-teacher-5");
+    const cell = document.querySelector(
+      '#edm-interactive-editor tr[data-editor-matrix-teacher="duty-swap-teacher-5"] ' +
+      '[data-editor-matrix-drop][data-editor-target-date="2026/12/20"]'
+    );
+    return {
+      assignment: row ? {
+        inv1Id: row.inv1?.id || row.inv1Id || "",
+        inv2Id: row.inv2?.id || row.inv2Id || "",
+        date: row.date,
+        stageId: row.stageId,
+        startMin: row.startMin,
+        endMin: row.endMin
+      } : null,
+      targetTeacher: target ? {
+        id: target.id, nat: target.nat, subject: target.subject,
+        stageIds: target.stageIds, stages: target.stages, grades: target.grades,
+        excludedDates: target.excludedDates
+      } : null,
+      targetCell: cell ? {
+        targetTeacher: cell.dataset.editorTargetTeacher,
+        targetDate: cell.dataset.editorTargetDate,
+        tabIndex: cell.tabIndex,
+        focused: document.activeElement === cell
+      } : null,
+      selectedCards: [...document.querySelectorAll('#edm-interactive-editor .matrix-task.committee.selected')]
+        .map(item => ({ uid: item.dataset.editorUid, slot: item.dataset.editorSlot, teacher: item.closest('tr')?.dataset.editorMatrixTeacher })),
+      counts: { ...(state.monitorCountByStageDate || {}) },
+      floorDuties: (state.floorMonitorAssignments || []).map(item => ({ teacherId: item.teacherId, date: item.date })),
+      toast: document.querySelector('#toast-container')?.innerText || "",
+      assignments: (state.assignments || []).map(item => ({
+        uid: item.uid, inv1: item.inv1?.id || item.inv1Id || "", inv2: item.inv2?.id || item.inv2Id || ""
+      }))
+    };
+  });
+  const targetCommitteeCount = await targetRow.locator('.matrix-task.committee').count();
+  expect(targetCommitteeCount,
+    "Keyboard matrix move did not render at target. Diagnostic: " + JSON.stringify(keyboardMoveDiagnostic)
+  ).toBeGreaterThan(0);
   await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار أول");
   await expect(sourceRow.locator('.matrix-empty')).toBeVisible();
   await expect(editor.locator('.matrix-task.committee.selected')).toHaveCount(0);
