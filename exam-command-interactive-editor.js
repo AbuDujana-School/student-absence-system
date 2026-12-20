@@ -1470,6 +1470,29 @@
     if(editorView==='matrix'&&currentMode()==='edit'){
       const matrixCell=event.target.closest('[data-editor-matrix-drop="true"]');
       const matrixCard=event.target.closest('[data-editor-matrix-select="true"]');
+      if(matrixCard&&selected){
+        const nextUid=String(matrixCard.dataset.editorUid||''),nextSlot=String(matrixCard.dataset.editorSlot||'');
+        if(String(selected.fromUid)===nextUid&&String(selected.fromSlot)===nextSlot){
+          selected=null;
+          matrixCard.classList.remove('selected');
+          matrixCard.setAttribute('aria-pressed','false');
+          notify('أُلغي تحديد بطاقة اللجنة.','info');
+          return;
+        }
+        const nextRow=rowsCache.find(item=>String(item.uid)===nextUid);
+        const nextTeacher=nextRow?.[nextSlot];
+        if(nextTeacher?.id&&String(nextTeacher.id)===String(selected.teacherId)){
+          selected={teacherId:String(nextTeacher.id),fromUid:nextUid,fromSlot:nextSlot};
+          root?.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
+            item.classList.remove('selected');item.setAttribute('aria-pressed','false');
+          });
+          matrixCard.classList.add('selected');
+          matrixCard.setAttribute('aria-pressed','true');
+          notify('تم تحديد بطاقة '+(nextRow.committeeLabel||('لجنة '+(nextRow.committeeNum||'')))+
+            ' بدلاً من البطاقة السابقة.','info');
+          return;
+        }
+      }
       if(matrixCell&&selected){
         const targetTeacherId=String(matrixCell.dataset.editorTargetTeacher||'');
         if(targetTeacherId===String(selected.teacherId||'')){
