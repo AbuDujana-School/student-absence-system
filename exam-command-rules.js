@@ -738,12 +738,11 @@ function getTeacherGradingReleaseSubjectKeys(teacherObj, options = {}) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   if (groupId === 'science') {
-    // Grade 11 may explicitly split one class into subject-specific groups.
-    // In that case, a specialist benefits only from their own paper, while
-    // Biology teachers are the shared beneficiary-only correction team.
-    // Grade 9/10 and a unified Science paper continue to release the full
-    // Science cohort together, without creating a Biology trigger.
-    if (options.grade11Grouped === true) {
+    // A subject-specific Science paper releases only its own specialist plus
+    // the shared Biology beneficiary team. A unified Science paper releases
+    // the whole cohort. Grade 11's explicitly grouped classes use the same
+    // specialty rule while retaining their distinct audit scope.
+    if (options.scienceSpecialty === true || options.grade11Grouped === true) {
       if (subject === 'الأحياء') return ['الفيزياء','الكيمياء','العلوم البيئية'];
       return ['الفيزياء','الكيمياء','العلوم البيئية'].includes(subject) ? [subject] : [];
     }
@@ -1125,6 +1124,7 @@ const ConstraintValidator = {
         ? subjectAndScope : subjectAndScope.slice(0, scopeSeparator);
       const scope = scopeSeparator < 0 ? '' : subjectAndScope.slice(scopeSeparator + 1);
       const teacherKeys = getTeacherGradingReleaseSubjectKeys(teacherObj, {
+        scienceSpecialty: scope === 'science-specialty' || scope === 'grade11-specialty',
         grade11Grouped: scope === 'grade11-specialty'
       }).map(item => normalizeTeacherExamSubject(item));
       if (teacherServesReleaseStage(teacherObj, stageId) && teacherKeys.includes(subjectKey)) return true;
@@ -1276,7 +1276,8 @@ const ConstraintValidator = {
           // All Biology / Environmental Science teachers are one correction team.
           // A combined Science exam expands into three independent correction pools.
           const isNamedScienceGroup = ['science-physics','science-chemistry','science-biology'].includes(group.groupId);
-          const isCombinedScienceEvent = subjectMatchKeys.includes('العلوم');
+          const isCombinedScienceEvent = subjectKey === 'العلوم' ||
+            subjectKey === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)';
           const groupMeta = EXAM_GRADING_RELEASE_GROUP_META[group.groupId];
           const groupSubjectMatchKeys = group.groupId === 'science-biology' ||
             (isCombinedScienceEvent && isNamedScienceGroup)
@@ -1290,6 +1291,9 @@ const ConstraintValidator = {
           // Science paper still releases the full Science cohort.
           const grade11GroupedScience = group.groupId === 'science' &&
             event.stageId === 'grade11' && hasExplicitReleaseSubjectGroups &&
+            !isCombinedScienceEvent;
+          const specialtyScopedScience = group.groupId === 'science' &&
+            ['الفيزياء','الكيمياء','العلوم البيئية'].includes(subjectKey) &&
             !isCombinedScienceEvent;
           const key = JSON.stringify([event.stageId, event.examId, subjectKey, group.groupId]);
           const decision = decisions[key] && typeof decisions[key] === 'object' ? decisions[key] : null;
@@ -1319,6 +1323,7 @@ const ConstraintValidator = {
                 getTeacherGradingReleaseGroupId(teacher) === group.groupId &&
                 teacherServesReleaseStage(teacher, event.stageId) &&
                 getTeacherGradingReleaseSubjectKeys(teacher, {
+                  scienceSpecialty: specialtyScopedScience,
                   grade11Grouped: grade11GroupedScience
                 }).some(key => groupSubjectMatchKeys.includes(normalizeKey(key)))
               ).length;
@@ -1339,7 +1344,8 @@ const ConstraintValidator = {
             releaseDateLabel = selectedDate;
             groupSubjectMatchKeys.forEach(matchKey => addToken(
               selectedDate, group.groupId, event.stageId, matchKey,
-              grade11GroupedScience ? 'grade11-specialty' : ''
+              grade11GroupedScience ? 'grade11-specialty' :
+                (specialtyScopedScience ? 'science-specialty' : '')
             ));
           } else if (decisionStatus === 'release') {
             status = 'invalid';
@@ -1370,7 +1376,8 @@ const ConstraintValidator = {
             subjectKey,
             subjectLabel,
             subjectMatchKeys: groupSubjectMatchKeys,
-            releaseScope: grade11GroupedScience ? 'grade11-specialty' : '',
+            releaseScope: grade11GroupedScience ? 'grade11-specialty' :
+              (specialtyScopedScience ? 'science-specialty' : ''),
             groupId: group.groupId,
             groupLabel: group.groupLabel,
             matchSubjects: groupSubjectMatchKeys,
