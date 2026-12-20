@@ -449,7 +449,7 @@ assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr) clamp(
   interactiveEditor.includes("position:sticky;top:12px;align-self:start") &&
   interactiveEditor.includes("height:calc(100vh - 24px);max-height:calc(100vh - 24px);overflow:hidden") &&
   interactiveEditor.includes("overflow-y:auto;overflow-x:hidden") &&
-  interactiveEditor.includes("@media(max-width:1000px)") &&
+  interactiveEditor.includes("@media(max-width:1024px)") &&
   interactiveEditor.includes("position:static;order:2;top:auto;width:100%;max-width:none;height:auto;max-height:none;overflow:visible"),
   'The storage panel must follow page scroll in the side column, scroll long pools internally, and move below the board on narrow screens.');
 assert.ok(
