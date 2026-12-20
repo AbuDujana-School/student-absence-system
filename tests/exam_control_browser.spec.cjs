@@ -1700,7 +1700,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       }
       printDocuments[kind] = html;
     });
-    // Exercise the real signature renderer with 15 committees in one period.
+    // Exercise the real signature renderer with 25 committees and long saved Arabic names.
     // The synthetic state is isolated and restored before any other print checks.
     let signaturePaginationAudit = null;
     let signaturePaginationDocument = "";
@@ -1710,7 +1710,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       standbyManual: state.standbyManualByPeriod, floorLabels: state.floorMonitorSubjectLabels,
       special: state.specialCommittee, getCommittees: getActiveCommittees, cloudRevision: examCloudRevision
     };
-    const paginationRecords = Array.from({ length: 15 }, (_, index) => ({
+    const paginationRecords = Array.from({ length: 25 }, (_, index) => ({
       uid: "signature-pagination-exam_c" + (index + 1),
       id: "signature-pagination-exam", examId: "signature-pagination-exam",
       stageId: "grade9", grade: "تاسع", date: "2026/12/20", day: "الأحد",
@@ -1719,8 +1719,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     }));
     try {
       state.examStages = [{
-        id: "grade9", label: "تاسع", sections: 15,
-        committeeNumbers: Array.from({ length: 15 }, (_, index) => index + 1),
+        id: "grade9", label: "تاسع", sections: 25,
+        committeeNumbers: Array.from({ length: 25 }, (_, index) => index + 1),
         sortOrder: 9, tone: "grade9"
       }];
       state.examSchedule = [{
@@ -1728,12 +1728,24 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         date: "2026/12/20", day: "الأحد", subject: "اللغة العربية",
         periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600
       }];
-      state.assignments = [];
+      const paginationTeachers = Array.from({ length: 50 }, (_, index) => ({
+        id: "signature-pagination-monitor-" + index,
+        name: index % 2 === 0
+          ? "عبد الرحمن محمد عبد الفضيل نصر الدين العيسائي"
+          : "محمد علي عبد الستار نور الدين الخالدي العيسائي",
+        nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: []
+      }));
+      state.assignments = paginationRecords.map((record, index) => ({
+        uid: record.uid,
+        inv1Id: paginationTeachers[index * 2].id,
+        inv2Id: paginationTeachers[index * 2 + 1].id,
+        dashboardManualOverride: { requiredMonitorCount: 2 }
+      }));
       state.floorMonitorAssignments = [{
         date: "2026/12/20", periodId: "1", displayName: "مراقب دور اختبار التقسيم",
         manualOnly: true, subjectKey: "اللغة العربية"
       }];
-      state.teachers.omani = paginationSnapshot.omani.concat([{
+      state.teachers.omani = paginationSnapshot.omani.concat(paginationTeachers, [{
         id: "signature-pagination-reserve", name: "معلم احتياط اختبار التقسيم", nat: "عماني"
       }]);
       state.standbyPlan = {
@@ -1774,7 +1786,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         rowHeightsMm: paginationRowHeightsMm,
         floorRowHeightsMm: paginationFloorRowHeightsMm,
         committeeCodes: paginationCommitteeCodes,
-        allCommitteesExactlyOnce: paginationCommitteeCodes.length === 15 &&
+        allCommitteesExactlyOnce: paginationCommitteeCodes.length === 25 &&
           paginationCommitteeCodes.every((value, index) => value === "9/" + (index + 1)),
         floorMonitorOnFinalPage: finalPageText.includes("مراقبو الدور") &&
           finalPageText.includes("مراقب دور اختبار التقسيم"),
@@ -2256,13 +2268,15 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(fs.statSync(matrix64PdfPath).size).toBeGreaterThan(1000);
   await matrix64Page.close();
 
-  expect(result.signaturePaginationAudit.pageCounts).toEqual([8, 7]);
-  expect(result.signaturePaginationAudit.rowHeightsMm).toHaveLength(2);
+  expect(result.signaturePaginationAudit.pageCounts.length).toBeGreaterThan(2);
+  expect(result.signaturePaginationAudit.pageCounts.every(count => count > 0 && count <= 11)).toBe(true);
+  expect(result.signaturePaginationAudit.pageCounts.reduce((total, count) => total + count, 0)).toBe(25);
+  expect(result.signaturePaginationAudit.rowHeightsMm).toHaveLength(result.signaturePaginationAudit.pageCounts.length);
   expect(result.signaturePaginationAudit.rowHeightsMm.every(height => height >= 20)).toBe(true);
-  expect(result.signaturePaginationAudit.floorRowHeightsMm).toHaveLength(2);
-  expect(result.signaturePaginationAudit.floorRowHeightsMm[1]).toBeGreaterThan(20);
+  expect(result.signaturePaginationAudit.floorRowHeightsMm).toHaveLength(result.signaturePaginationAudit.pageCounts.length);
+  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeGreaterThan(20);
   expect(result.signaturePaginationAudit.committeeCodes)
-    .toEqual(Array.from({ length: 15 }, (_, index) => "9/" + (index + 1)));
+    .toEqual(Array.from({ length: 25 }, (_, index) => "9/" + (index + 1)));
   expect(result.signaturePaginationAudit.allCommitteesExactlyOnce).toBe(true);
   expect(result.signaturePaginationAudit.floorMonitorOnFinalPage).toBe(true);
   expect(result.signaturePaginationAudit.floorMonitorPeriodOmitted).toBe(true);
@@ -2279,7 +2293,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   });
   const paginationPdfBytes = fs.readFileSync(paginationPdfPath);
   const paginationPdfPages = [...paginationPdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
-  expect(paginationPdfPages, "15 committees must render as two complete A4 sheets without split committee rows").toBe(2);
+  expect(paginationPdfPages, "25 committees with long saved Arabic names must render on every dynamically generated A4 page without split rows").toBe(result.signaturePaginationAudit.pageCounts.length);
   await paginationPage.screenshot({
     path: path.join(printOutput, "official-print-signature-11-pagination.png"),
     fullPage: true, animations: "disabled"
