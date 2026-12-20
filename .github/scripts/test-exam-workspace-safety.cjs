@@ -269,8 +269,9 @@ assert.ok(editor.includes('data-editor-matrix-select="true"') &&
   editor.includes("if(matrixCell&&selected)") &&
   editor.includes("if(matrixCard)"),
   'The teacher matrix must support selecting a committee card and tapping a same-day target cell when native drag is unavailable.');
-assert.ok(editor.includes("if(matrixCard&&selected)") &&
-  editor.includes("String(nextTeacher.id)===String(selected.teacherId)"),
+assert.ok(editor.includes("function activateMatrixCard(matrixCard)") &&
+  editor.includes("if(String(teacher.id)===String(selected.teacherId))") &&
+  editor.includes("function activateMatrixTargetCell(matrixCell)"),
   'A manager must be able to switch the selected source to another committee card assigned to the same teacher.');
 assert.ok(editor.includes("event.key==='Escape'") &&
   editor.includes("if(activationKey&&matrixCell)") &&
