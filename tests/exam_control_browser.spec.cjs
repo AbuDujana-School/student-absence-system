@@ -18919,8 +18919,8 @@ test("mobile standby excludes a teacher with an actual Grade 12 duty and priorit
   ];
   payload.teachers = { omani: teachers, expat: [] };
   payload.monitorCountByStageDate = {
-    "grade9|" + date: 2,
-    "grade12|" + date: 1
+    ["grade9|" + date]: 1,
+    ["grade12|" + date]: 1
   };
   payload.assignments = [{
     uid: "reserve-paid-grade12-exam_c21",
