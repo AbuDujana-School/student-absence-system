@@ -1763,8 +1763,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       if (!printRoot) throw new Error("The signature print stylesheet root was not found for the 14-row pagination test");
       printRoot.innerHTML = paginationHtml;
       signaturePaginationDocument = "<!doctype html>" + sourceDoc.documentElement.outerHTML;
+      const paginationRowHeightsMm = paginationPages.map(page =>
+        Number(page.getAttribute("data-signature-row-height-mm") || 0)
+      );
       signaturePaginationAudit = {
         pageCounts: paginationCounts,
+        rowHeightsMm: paginationRowHeightsMm,
         committeeCodes: paginationCommitteeCodes,
         allCommitteesExactlyOnce: paginationCommitteeCodes.length === 15 &&
           paginationCommitteeCodes.every((value, index) => value === "9/" + (index + 1)),
@@ -1904,8 +1908,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         doc.innerHTML = signature;
         const table = doc.querySelector(".floor-duty-table");
         const headers = [...(table?.querySelectorAll("thead th") || [])].map(cell => cell.textContent.trim());
+        const widths = [...(table?.querySelectorAll("colgroup col") || [])].map(col => col.style.width);
         const rows = [...(table?.querySelectorAll("tbody tr") || [])];
         return headers.join("|") === "م|اسم مراقب الدور|التوقيع" &&
+          widths.join("|") === "7%|68%|25%" &&
           rows.length === 2 && rows[0].cells[0].textContent.trim() === "1" &&
           rows[1].cells[0].textContent.trim() === "2" &&
           rows.every(row => row.cells.length === 3 &&
@@ -1931,8 +1937,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           item.querySelectorAll(".sig-invigilators .split-row").length === 2);
         return !!row && row.querySelectorAll(".sig-signatures .split-row").length === 2;
       })(),
-      signatureMonitorFontAtLeast14pt: printDocuments.signature.includes(".sig-invigilators .split-row{font-size:14pt!important;") &&
-        printDocuments.signature.includes(".sig-invigilators .sig-single-row{font-size:14pt!important;"),
+      signatureMonitorFontAtLeast14pt: printDocuments.signature.includes('.sig-invigilators .split-row{font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;') &&
+        printDocuments.signature.includes('.sig-invigilators .sig-single-row{font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;'),
+      signatureCommitteeNumberUsesTimes14Regular: printDocuments.signature.includes('.sig-signature-table .sig-committee{font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;}'),
+      signatureFloorNamesUseTimes14Regular: printDocuments.signature.includes('.floor-duty-table .floor-name{width:68%!important;text-align:right!important;font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;'),
+      signatureFloorTitleCenteredAndSerialNarrow: printDocuments.signature.includes('.floor-duty-title{text-align:center!important;') &&
+        printDocuments.signature.includes('.floor-duty-table .floor-index{width:7%!important;'),
       signatureDocumentTitle: printDocuments.signature.includes("<title>كشف المراقبة اليومي</title>"),
       signaturePageMargins: printDocuments.signature.includes("margin:7.5mm 10mm 8mm 10mm"),
       singlePeriodOmitsPeriodHeading: (grade12SignatureHtml.match(/<section class="os-page">/g) || []).length === 1 &&
@@ -2241,9 +2251,17 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(fs.statSync(matrix64PdfPath).size).toBeGreaterThan(1000);
   await matrix64Page.close();
 
-  expect(result.signaturePaginationAudit).toEqual({
-    pageCounts: [11, 4],
+  expect(result.signaturePaginationAudit.pageCounts).toEqual([8, 7]);
+  expect(result.signaturePaginationAudit.rowHeightsMm).toHaveLength(2);
+  expect(result.signaturePaginationAudit.rowHeightsMm.every(height => height >= 20)).toBe(true);
+  expect({
+
     committeeCodes: Array.from({ length: 15 }, (_, index) => "9/" + (index + 1)),
+    allCommitteesExactlyOnce: true,
+    floorMonitorOnFinalPage: true,
+    floorMonitorPeriodOmitted: true,
+    noReserveOnFinalPage: true
+  }).toEqual({
     allCommitteesExactlyOnce: true,
     floorMonitorOnFinalPage: true,
     floorMonitorPeriodOmitted: true,
@@ -11700,7 +11718,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v186'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v187'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
