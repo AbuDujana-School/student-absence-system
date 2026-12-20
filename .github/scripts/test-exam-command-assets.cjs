@@ -9,6 +9,18 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync('exam-command.html', 'utf8');
 const css = fs.readFileSync('exam-command.css', 'utf8');
+
+const dashboardCss = fs.readFileSync('pearl-emerald-royale.css', 'utf8');
+const dashboardPaletteUrl = './pearl-emerald-royale.css?v=20261220-dashboard-palette-1';
+assert.ok(html.includes(dashboardPaletteUrl) && sw.includes(dashboardPaletteUrl),
+  'The dashboard palette asset URL must match between HTML and the Service Worker.');
+assert.ok(dashboardCss.includes('linear-gradient(135deg, #087C5D 0%, #086B53 54%, #064B3E 100%)') &&
+  !dashboardCss.includes('linear-gradient(135deg, #51427F'),
+  'Student Affairs dashboard card must use the emerald palette rather than legacy purple.');
+assert.ok(dashboardCss.includes('linear-gradient(135deg, #B7862B 0%, #95691F 56%, #68491B 100%)') &&
+  !dashboardCss.includes('linear-gradient(135deg, #87486F'),
+  'Morning assembly dashboard card must use the gold/bronze palette rather than legacy purple-pink.');
+
 assert.ok(!css.toLowerCase().includes('#6366f1') && !css.toLowerCase().includes('#eef2ff') &&
   !css.toLowerCase().includes('rgba(99, 102, 241'),
   'Exam Control must not retain legacy indigo/purple background accents.');
