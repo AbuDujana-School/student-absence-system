@@ -395,8 +395,17 @@ assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &
   'The settings copy must explain that multiple same-day committees are a non-overlapping edit-only exception.');
 assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.length[\s\S]*?intervals\.some\(\(item,index\)=>index>0&&item\.start<intervals\[index-1\]\.end\)/,
   'Manual edit may retain multiple same-day committees only when every reliable interval is non-overlapping.');
-assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
-  'Every committee in a multi-committee same-day edit must carry the same teacher override marker.');
+assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows(?:,\s*teacherIds)?\)[\s\S]*?affectedIds\.has\(id\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
+  'Same-day override refresh must preserve markers globally and support scoped validation of only the teachers affected by a move.');
+assert.match(interactiveEditor, /function crossDayEligibleSeats\([\s\S]*?function showCrossDayTargetPicker\([\s\S]*?function moveMatrixCardAcrossDays\(/,
+  'The teacher-day matrix must support cross-date moves by selecting an eligible committee seat on the destination day.');
+assert.match(interactiveEditor, /hasTemporaryHeldTeachers:\(\)=>temporaryHoldIds\.size>0[\s\S]*?getTemporaryHeldTeacherCount:\(\)=>temporaryHoldIds\.size/,
+  'The interactive editor must expose temporary teacher holds so all approval entry points can block them.');
+assert.ok(html.includes('hasTemporaryHeldTeachers?.() === true') &&
+  distributionManager.includes('hasTemporaryHeldTeachers?.() === true'),
+  'Official-edit and new-proposal approval paths must both block when temporary teacher holds remain.');
+assert.ok(browserTests.includes('teacher-day matrix moves a committee duty across dates and stages'),
+  'A browser regression must cover moving a teacher assignment across dates and stages.');
 
 assert.ok(interactiveEditor.includes("tasks.length?tasks.join(''):'<div class=\"matrix-empty\"") &&
   interactiveEditor.includes("id+' .edm-ie-matrix .matrix-empty{min-height:42px;background:#fff"),
