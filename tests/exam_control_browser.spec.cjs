@@ -9537,6 +9537,59 @@ test("Grade 11 grouped subjects keep actual release triggers separate from linke
     // Chemistry and Environmental Science retain their independent decisions.
     { subject:"الفيزياء",group:"science",teacherCount:2,matchKeys:["الفيزياء"] }
   ]);
+
+  const combinedScience = await page.evaluate(() => {
+    const roster = [...state.teachers.omani,...state.teachers.expat];
+    const scienceIds = [
+      "g11-release-physics","g11-release-chemistry",
+      "g11-release-biology","g11-release-environment"
+    ];
+    const source = [{
+      uid:"g11-unified-science-trigger_c1",
+      examId:"g11-unified-science-trigger",
+      stageId:"grade11",
+      grade:"حادي عشر",
+      date:"2032/05/08",
+      day:"السبت",
+      start:"08:00",
+      end:"10:00",
+      startMin:480,
+      endMin:600,
+      hours:2,
+      subject:"العلوم",
+      subjKeys:["العلوم"]
+    }];
+    const previous = state.gradingReleaseDecisions;
+    try {
+      state.gradingReleaseDecisions = {};
+      const pending = ConstraintValidator.buildReleaseMap(
+        source,roster,{skipRecommendationOptimization:true}
+      );
+      const row = pending.scheduleRows.find(item => item.subjectLabel === "العلوم");
+      if (!row) return { found:false,teacherCount:0,allReleased:false };
+      state.gradingReleaseDecisions = {
+        [row.key]:{status:"release",date:"2032/05/12"}
+      };
+      const applied = ConstraintValidator.buildReleaseMap(
+        source,roster,{skipRecommendationOptimization:true}
+      );
+      return {
+        found:true,
+        teacherCount:applied.scheduleRows.find(item => item.key === row.key)?.teacherCount || 0,
+        allReleased:scienceIds.every(id => {
+          const teacher = roster.find(item => String(item.id) === id);
+          return !!teacher && ConstraintValidator.isGradingReleaseDay(
+            teacher,"2032/05/12",applied.releaseMap
+          );
+        })
+      };
+    } finally {
+      state.gradingReleaseDecisions = previous;
+    }
+  });
+  expect(combinedScience.found).toBe(true);
+  expect(combinedScience.teacherCount).toBe(4);
+  expect(combinedScience.allReleased).toBe(true);
 });
 
 test("Grade 12 varied mode stores individual subjects, durations, periods and no-exam sections", async ({ page }) => {
@@ -10513,11 +10566,11 @@ test("correction release is chosen independently for each subject and stage", as
     const compatibility = {
       biologyIsBeneficiaryOnly: ConstraintValidator.getGradingGroupsForExam({ subject: "الأحياء", subjKeys: ["الأحياء"] }).length === 0 &&
         getTeacherGradingReleaseGroupId(science9a) === "science" &&
-        ["الفيزياء","الكيمياء","العلوم البيئية"].every(key =>
+        ["الفيزياء","الكيمياء","العلوم البيئية","العلوم"].every(key =>
           getTeacherGradingReleaseSubjectKeys(science9a).includes(key)) &&
         !getTeacherGradingReleaseSubjectKeys(science9a).includes("الأحياء") &&
-        getTeacherGradingReleaseSubjectKeys(physicsTeacher).join("|") === "الفيزياء" &&
-        getTeacherGradingReleaseSubjectKeys(chemistryTeacher).join("|") === "الكيمياء",
+        getTeacherGradingReleaseSubjectKeys(physicsTeacher).join("|") === "الفيزياء|العلوم" &&
+        getTeacherGradingReleaseSubjectKeys(chemistryTeacher).join("|") === "الكيمياء|العلوم",
       historyDoesNotTriggerSocialRelease: !history &&
         ConstraintValidator.getGradingGroupsForExam({
           subject: "التاريخ", subjKeys: ["التاريخ", "الدراسات الاجتماعية"]
