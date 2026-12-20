@@ -2624,7 +2624,9 @@
           examDistributionWorkspace.officialSnapshot || StorageManager.serializeCore()
         );
         const hasOfficialAssignments = Array.isArray(official.assignments) &&
-          official.assignments.some(item => item?.inv1Id || item?.inv2Id);
+          official.assignments.some(item =>
+            [item?.inv1Id, item?.inv2Id, item?.inv1?.id, item?.inv2?.id]
+              .some(id => typeof id === 'string' && id.trim().length > 0));
         if (mode === 'edit' && !hasOfficialAssignments) {
           showToast('لا يوجد توزيع رسمي سابق لتعديله. ابدأ بوضع «توزيع جديد».', 'warning');
           return false;
