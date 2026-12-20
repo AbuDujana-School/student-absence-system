@@ -18030,6 +18030,7 @@ test("matrix staging drop accepts, reassigns and returns stored committee seats"
     hasStaged: false,
     unsaved: true
   });
+  await expect(editor.locator('[data-editor-pool="unassigned"] [data-editor-teacher="duty-swap-teacher-2"]')).toBeVisible();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
