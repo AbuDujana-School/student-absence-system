@@ -757,7 +757,7 @@
         '</tr>';
     }).join('');
     return '<div class="edm-ie-matrix-scroll"><table class="edm-ie-matrix report-table">'+header+'<tbody>'+
-      (body||'<tr><td colspan="'+(dates.length+7)+'" class="edm-ie-matrix-empty">لا توجد نتائج مطابقة للبحث.</td></tr>')+
+      (body||'<tr><td colspan="'+(dates.length+6)+'" class="edm-ie-matrix-empty">لا توجد نتائج مطابقة للبحث.</td></tr>')+
       '</tbody></table></div>';
   }
   function renderHoursHeader(rows) {
@@ -773,7 +773,7 @@
   function renderHoursKpis(rows,stats) {
     const teachers=roster(),dates=[...new Set((rows||[]).map(row=>dateKey(row.date)).filter(Boolean))];
     let totalHours=0,grade12Count=0;
-    (stats instanceof Map?stats.values():[]).forEach(stat=>{
+    Array.from(stats instanceof Map?stats.values():[]).forEach(stat=>{
       totalHours+=(Number(stat.coreHours)||0)+(Number(stat.paidHours)||0);
       if(Number(stat.paidCount||0)>0)grade12Count++;
     });
@@ -1146,7 +1146,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       const discardDisabled=!discardButton||discardButton.disabled;
       const label=mode==='proposal'?'مسودة مقترح — لم تتغير التكليفات الرسمية':
         mode==='edit'?'تعديل التوزيع المعتمد — مسودة حتى الاعتماد':'التوزيع الرسمي المعتمد — عرض فقط حتى بدء التعديل';
-      panel.innerHTML+(editorView==='matrix'?renderHoursHeader(rowsCache):'<div class="head"><div><h2>محرر التوزيع التفاعلي</h2><p class="hint">جميع اللجان حسب التاريخ والصف، مع ساعات المعلمين والتصحيح ومراقبة الدور والتكليفات المدفوعة.</p></div><span class="status">'+esc(label)+'</span></div>')+
+      panel.innerHTML=(editorView==='matrix'?renderHoursHeader(rowsCache):'<div class="head"><div><h2>محرر التوزيع التفاعلي</h2><p class="hint">جميع اللجان حسب التاريخ والصف، مع ساعات المعلمين والتصحيح ومراقبة الدور والتكليفات المدفوعة.</p></div><span class="status">'+esc(label)+'</span></div>')+
         (editorView==='matrix'?renderHoursKpis(rowsCache,stats):renderKpis(rowsCache,renderSummary,validationDeferred))+'<div class="tools"><input type="search" data-editor-search placeholder="ابحث باسم المعلم أو اللجنة أو المادة..." value="'+esc(searchQuery)+'"><div class="actions">'+
         '<button type="button" class="btn'+(editorView==='matrix'?' primary':'')+'" data-editor-view="matrix">كشف رصد ساعات المراقبة التفاعلي</button>'+
         '<button type="button" class="btn'+(editorView==='board'?' primary':'')+'" data-editor-view="board">محرر التوزيع التفاعلي (حسب اللجان)</button>'+
