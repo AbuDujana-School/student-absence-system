@@ -273,8 +273,10 @@
       exceptions.push('هذا تاريخ تصحيح للمعلم (ت)');
     if(floorDuty(teacher,target))
       exceptions.push('لدى المعلم تكليف مراقب دور في هذا التاريخ');
+    // A real special-session time overlap is never overridable. The special
+    // manager already permits distinct, non-overlapping sessions on one date.
     if(specialDuty(teacher,target))
-      exceptions.push('لدى المعلم تكليف في اللجنة الخاصة أو لقاء يتعارض مع سياسة الإسناد لهذا اليوم');
+      return 'يتعارض توقيت اللجنة مع جلسة اللجنة الخاصة؛ اختر جلسة غير متداخلة.';
     const basicReservePeriod=standbyBasicByTeacherDateCache.get(teacherId+'|'+targetDate)||null;
     if(basicReservePeriod&&String(getExamPeriodId(target))!==String(basicReservePeriod))
       exceptions.push('المعلم احتياط أساسي للفترة '+basicReservePeriod+' في هذا اليوم');
@@ -410,8 +412,9 @@
       if(!hasAdminManualDutyOverride(row,teacher.id)){
         if(!teacherCanMonitorExamStage(teacher,row.stageId||row.grade))extra.push('المعلم غير مؤهل للمرحلة: '+teacherName(teacher));
         if(floorChecker(teacher,row))extra.push('تكليف مراقب دور في التاريخ نفسه: '+teacherName(teacher));
-        if(specialDuty(teacher,row))extra.push('تكليف اللجنة الخاصة يتعارض مع '+teacherName(teacher));
       }
+      // Admin exceptions never waive a real overlapping special-session interval.
+      if(specialDuty(teacher,row))extra.push('تكليف اللجنة الخاصة يتعارض زمنياً مع '+teacherName(teacher));
     }));
     if(requireComplete)rows.forEach(row=>{
       if(!row.inv1?.id)extra.push('مقعد المراقب الأول شاغر: '+(row.committeeLabel||row.uid));
