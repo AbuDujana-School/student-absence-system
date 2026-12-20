@@ -1766,9 +1766,13 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       const paginationRowHeightsMm = paginationPages.map(page =>
         Number(page.getAttribute("data-signature-row-height-mm") || 0)
       );
+      const paginationFloorRowHeightsMm = paginationPages.map(page =>
+        Number(page.getAttribute("data-floor-row-height-mm") || 0)
+      );
       signaturePaginationAudit = {
         pageCounts: paginationCounts,
         rowHeightsMm: paginationRowHeightsMm,
+        floorRowHeightsMm: paginationFloorRowHeightsMm,
         committeeCodes: paginationCommitteeCodes,
         allCommitteesExactlyOnce: paginationCommitteeCodes.length === 15 &&
           paginationCommitteeCodes.every((value, index) => value === "9/" + (index + 1)),
@@ -2255,6 +2259,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signaturePaginationAudit.pageCounts).toEqual([8, 7]);
   expect(result.signaturePaginationAudit.rowHeightsMm).toHaveLength(2);
   expect(result.signaturePaginationAudit.rowHeightsMm.every(height => height >= 20)).toBe(true);
+  expect(result.signaturePaginationAudit.floorRowHeightsMm).toHaveLength(2);
+  expect(result.signaturePaginationAudit.floorRowHeightsMm[1]).toBeGreaterThan(20);
   expect(result.signaturePaginationAudit.committeeCodes)
     .toEqual(Array.from({ length: 15 }, (_, index) => "9/" + (index + 1)));
   expect(result.signaturePaginationAudit.allCommitteesExactlyOnce).toBe(true);
