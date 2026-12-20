@@ -10987,7 +10987,7 @@ test("correction release is chosen independently for each subject and stage", as
     .first();
   await arabicNinthRow.locator("[data-edm-release-none]").click();
   await expect(page.locator("#edm-save-status")).toContainText(
-    "تم حفظ قرار «لا تفريغ» سحابياً لهذه المادة والمرحلة.",
+    "تم حفظ قرار «لا تفريغ» في مسودة المعاينة لهذه المادة والمرحلة فقط.",
     { timeout: 15000 }
   );
   await expect(arabicNinthRow.locator(".edm-release-status")).toContainText("لا تفريغ");
