@@ -3103,12 +3103,16 @@
       proposedRow.subjectKey,
       row.subjectKey
     ].map(value=>normalizeTeacherExamSubject(value)).filter(Boolean))];
-    const isSpecialtyScienceRelease=['science-specialty','grade11-specialty'].includes(releaseScope);
     const linkedScienceSubjects=new Set(['الفيزياء','الكيمياء','العلوم البيئية']);
-    const isBiologyBeneficiary=teacher=>
-      isSpecialtyScienceRelease&&
-      normalizeTeacherExamSubject(teacher?.subject)==='الأحياء'&&
+    // Older saved release rows may not carry the newer releaseScope marker.
+    // Infer the specialty cohort from the canonical group + actual trigger subject
+    // so linked Biology beneficiaries are never missed during a date move.
+    const scienceSpecialtyCohort=String(proposedRow.groupId||row.groupId||'')==='science'&&
       rowSubjectKeys.some(subjectKey=>linkedScienceSubjects.has(subjectKey));
+    const isSpecialtyScienceRelease=['science-specialty','grade11-specialty'].includes(releaseScope)||
+      scienceSpecialtyCohort;
+    const isBiologyBeneficiary=teacher=>
+      scienceSpecialtyCohort&&normalizeTeacherExamSubject(teacher?.subject)==='الأحياء';
     const affected=roster.filter(teacher=>{
       const groupMatches=getTeacherGradingReleaseGroupId(teacher)===String(proposedRow.groupId||row.groupId||'');
       const stageMatches=teacherServesReleaseStage(teacher,proposedRow.stageId||row.stageId);
