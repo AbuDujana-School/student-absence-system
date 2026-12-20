@@ -18126,10 +18126,6 @@ test("moving a correction date remains a successful edit-draft save when other d
       "2026/12/27"
     );
     const after = StorageManager.serialize();
-    const cloudSave = [...window.__examCalls || []].reverse().find(call =>
-      call.action === "save_state" && call.payload?.schemaVersion === 8 &&
-      call.payload?.officialEditWorkspace?.mode === "edit"
-    );
     return {
       moved,
       activeMode: window.ExamDistributionWorkspace?.activeMode || null,
@@ -18138,8 +18134,7 @@ test("moving a correction date remains a successful edit-draft save when other d
       draftDate: after.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[physicsKey]?.date || "",
       officialDate: after.officialSnapshot?.gradingReleaseDecisions?.[physicsKey]?.date || "",
       officialSnapshotUnchanged: JSON.stringify(after.officialSnapshot) === JSON.stringify(before.officialSnapshot),
-      draftMode: after.officialEditWorkspace?.mode || null,
-      cloudDraftDate: cloudSave?.payload?.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[physicsKey]?.date || ""
+      draftMode: after.officialEditWorkspace?.mode || null
     };
   }, physicsKey);
   expect(result.moved).toBe(true);
@@ -18150,7 +18145,6 @@ test("moving a correction date remains a successful edit-draft save when other d
   expect(result.officialDate).toBe("2026/12/24");
   expect(result.officialSnapshotUnchanged).toBe(true);
   expect(result.draftMode).toBe("edit");
-  expect(result.cloudDraftDate).toBe("2026/12/27");
   const savedEnvelopes = calls.filter(call =>
     call.action === "save_state" &&
     call.payload?.schemaVersion === 8 &&
