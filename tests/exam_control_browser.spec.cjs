@@ -19260,6 +19260,7 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   ];
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
   await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager());
   await page.evaluate(() => {
     recomputeDerivedState({ skipReleaseOptimization: true });
     window.ExamInteractiveAssignmentEditor.setView("matrix");
@@ -19312,7 +19313,8 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   )).toBeVisible();
 
   await page.locator('[data-editor-save-draft]').click();
-  await expect(page.locator("#edm-save-status")).toContainText("تم حفظ", { timeout: 15000 });
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.editorState?.temporaryHoldIds || [],
+    { timeout: 15000 }).toEqual(expect.arrayContaining(["cross-day-source","cross-day-displaced"]));
   await expect(page.locator('[data-editor-approve]')).toBeDisabled();
   const approvalGate = await page.evaluate(() => ({
     hasHeld: window.ExamInteractiveAssignmentEditor.hasTemporaryHeldTeachers(),
