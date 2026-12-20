@@ -3554,7 +3554,7 @@
             specialByDate.get(date).push(record);
           });
           const floorChecker = typeof getFloorMonitorConflictChecker === 'function'
-            ? getFloorMonitorConflictChecker(source)
+            ? getFloorMonitorConflictChecker()
             : ConstraintValidator.createFloorMonitorConflictChecker(source);
           const required = Number.isSafeInteger(Number(requiredPerPeriod))
             ? Math.max(0, Math.min(5, Number(requiredPerPeriod))) : 1;
