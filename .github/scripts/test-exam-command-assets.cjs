@@ -605,7 +605,9 @@ assert.ok(cloud.includes('const requestTimeout = setTimeout(() => controller.abo
   'Cloud writes must have a finite timeout and report local-cache write failures');
 assert.ok(core.includes('...(Array.isArray(teacher.stageIds) ? { stageIds: teacher.stageIds.slice() } : {})'),
   'Teacher stage eligibility must survive the existing assignment snapshot serializer');
-assert.match(allocation, /hasResolvableClassification = teacher\.classificationNeedsReview !== true \|\|[\\s\\S]*?getTeacherDirectorySubjectClassification\(teacher\.subject\)/);
+assert.ok(allocation.includes('hasResolvableClassification = teacher.classificationNeedsReview !== true ||') &&
+  allocation.includes('getTeacherDirectorySubjectClassification(teacher.subject)'),
+  'Allocation candidates must reject unresolved teacher-subject classifications.');
 assert.match(rules, /hasResolvableClassification = teacher\.classificationNeedsReview !== true \|\|/);
 assert.match(html, /hasResolvableClassification = teacher\.classificationNeedsReview !== true \|\|/);
 assert.ok(allocation.includes('baseEligibilityByTeacher') &&
