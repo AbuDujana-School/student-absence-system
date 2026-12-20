@@ -13580,7 +13580,7 @@ test("manual monitor local-cache failures roll back safely and release the manag
   await runDistributionThroughManager(page);
   await ensureDistributionManagerOpen(page);
   await page.locator("#exam-workspace-edit").click();
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
 
   // Reopen the manager after approval; pending previews are intentionally read-only.
@@ -14546,7 +14546,7 @@ test("manual monitor removal persists an explicit committee vacancy without over
   await runDistributionThroughManager(page);
   await ensureDistributionManagerOpen(page);
   await page.locator("#exam-workspace-edit").click();
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
 
   await page.evaluate(() => window.openExamDistributionManager());
