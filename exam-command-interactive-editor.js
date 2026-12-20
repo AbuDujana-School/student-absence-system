@@ -226,12 +226,25 @@
   function getFloorDutyChecker() {
     if(renderFloorDutyChecker)return renderFloorDutyChecker;
     const teachers=state?.teachers||{};
+    const schedule=Array.isArray(state?.examSchedule)?state.examSchedule:[];
+    const floors=Array.isArray(state?.floorMonitorAssignments)?state.floorMonitorAssignments:[];
+    const rosterIds=[...(teachers.omani||[]),...(teachers.expat||[])]
+      .map(teacher=>String(teacher?.id||'')).filter(Boolean).sort();
     const refs={
       floor:state?.floorMonitorAssignments,
       omani:teachers.omani,
       expat:teachers.expat,
       schedule:state?.examSchedule,
-      assignments:state?.assignments
+      assignments:state?.assignments,
+      // Content signatures catch in-place edits to the mutable policy inputs.
+      floorSignature:JSON.stringify(floors.map(item=>[
+        String(item?.teacherId||''),dateKey(item?.date),
+        String(item?.periodId||item?.periodNumber||item?.period||'').trim()
+      ])),
+      scheduleSignature:JSON.stringify(schedule.map(item=>[
+        dateKey(item?.date),String(getExamPeriodId(item)||'')
+      ])),
+      rosterSignature:JSON.stringify([...new Set(rosterIds)].sort())
     };
     if(Array.isArray(state?.examSchedule))refs.assignments=null;
     if(floorDutyCheckerCache&&Object.keys(refs).every(key=>floorDutyCheckerCache.refs[key]===refs[key]))
