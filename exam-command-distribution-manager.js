@@ -1946,13 +1946,25 @@
   }
 
   async function openSettingsFromLanding() {
-    if (!requireExamManagePermission() || examCloudAccess?.isGeneralAdmin !== true) {
-      showToast('إعدادات التوزيع متاحة لمدير النظام العام فقط.', 'warning');
+    if (!requireExamManagePermission()) {
+      showToast('لا تملك صلاحية الاطلاع على إعدادات التوزيع.', 'warning');
       return false;
     }
     if (examCloudConflict) {
       showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل فتح إعدادات التوزيع.', 'warning');
       return false;
+    }
+    // Delegated exam managers may inspect the shared-group and roster settings
+    // without starting or mutating a workspace. Every setting editor, delete
+    // action, release decision and special-committee control is independently
+    // disabled unless the signed-in user is the General Admin.
+    if (examCloudAccess?.isGeneralAdmin !== true) {
+      if (examCloudAccess?.canManage !== true) {
+        showToast('إعدادات التوزيع متاحة للمدير العام أو مدير الاختبارات المفوض للعرض فقط.', 'warning');
+        return false;
+      }
+      openManager('settings');
+      return true;
     }
     const workspace = window.ExamDistributionWorkspace;
     if (!workspace) {
