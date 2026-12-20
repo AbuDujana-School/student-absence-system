@@ -10761,7 +10761,7 @@ test("correction release is chosen independently for each subject and stage", as
       : [];
 
     const invalidDateRejected = (() => {
-      const isAccepted = date => {
+      const isReleased = date => {
         state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date };
         const selectedPlan = ConstraintValidator.buildReleaseMap(source, roster);
         state.gradingReleaseSchedule = selectedPlan.scheduleRows;
@@ -10771,12 +10771,17 @@ test("correction release is chosen independently for each subject and stage", as
       const isRejected = date => {
         state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date };
         const selectedPlan = ConstraintValidator.buildReleaseMap(source, roster);
-        return selectedPlan.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid";
+        return selectedPlan.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid" &&
+          !ConstraintValidator.isGradingReleaseDay(math11, date, selectedPlan.releaseMap);
       };
-      return isAccepted("2026/12/22") && // next-day date is explicitly allowed by the manager
-        isAccepted("2032/05/10") && // fewer than three working days
-        isAccepted("2032/05/14") && // weekend date is a manager decision too
-        isRejected("2032/02/30"); // malformed calendar date remains invalid
+      // The current school rule requires three complete working days after the exam.
+      // 11 May is the earliest valid date after the 5 May exam; weekends and
+      // malformed calendar dates must never create a release entitlement.
+      return isReleased("2032/05/11") &&
+        isReleased("2032/05/12") &&
+        isRejected("2032/05/10") &&
+        isRejected("2032/05/14") &&
+        isRejected("2032/02/30");
     })();
 
     const coverageOptimization = (() => {
