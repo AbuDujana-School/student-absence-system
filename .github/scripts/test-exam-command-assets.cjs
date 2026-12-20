@@ -49,7 +49,7 @@ assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
 const stylesheetHref = './exam-command.css?v=20261219-three-card-settings-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261220-actual-subject-beneficiary-keys-12';
+const rulesScriptHref = './exam-command-rules.js?v=20261220-teacher-directory-pure-helpers-13';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
@@ -62,10 +62,10 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-d
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261220-correction-draft-save-4';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-matrix-cohort-period-alias-4';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-touch-matrix-select-5';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-floor-monitor-day-count-4';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261220-floor-monitor-day-count-4') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-hours-report-title-5';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261220-hours-report-title-5') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
