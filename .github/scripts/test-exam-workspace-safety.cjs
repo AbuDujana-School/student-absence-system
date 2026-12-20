@@ -30,8 +30,16 @@ assert.match(printCenter, /function whatsappDailyDates\(\)[\s\S]*?withPrintDataS
   'The displayed WhatsApp date list must be read from the approved official snapshot.');
 assert.match(printCenter, /var reportDates = whatsappDailyDatesFromSnapshot\(\)/,
   'The WhatsApp model must include every school day in the official date span, even without saved committees.');
-assert.match(printCenter, /tokens\.add\('__release__:'[\\s\\S]*?val\(subjectKey\)[\\s\\S]*?row\.releaseScope[\\s\\S]*?val\(row\.releaseScope\)/,
-  'WhatsApp correction entries must preserve the specialty scope used by the approved correction-release decision.');
+const whatsappReleaseTokenStart = printCenter.indexOf('var tokens = new Set();', printCenter.indexOf('function whatsappDailyModelFromSnapshot'));
+const whatsappReleaseTokenEnd = printCenter.indexOf('if (!tokens.size) return;', whatsappReleaseTokenStart);
+assert.ok(whatsappReleaseTokenStart >= 0 && whatsappReleaseTokenEnd > whatsappReleaseTokenStart,
+  'The WhatsApp correction-release token builder must be available.');
+const whatsappReleaseTokenSource = printCenter.slice(whatsappReleaseTokenStart, whatsappReleaseTokenEnd);
+assert.ok(
+  whatsappReleaseTokenSource.includes("val(subjectKey) +") &&
+  whatsappReleaseTokenSource.includes("(row.releaseScope ? '|' + val(row.releaseScope) : '')"),
+  'WhatsApp correction entries must preserve the specialty scope used by the approved correction-release decision.'
+);
 assert.doesNotMatch(printCenter, /2026\/12\/20|2026\/12\/30/,
   'Future WhatsApp rosters must not use a fixed 2026 exam date span.');
 assert.ok(manager.includes("const name = String(rawName || '').trim().replace(/\\s+/g, ' ');"),
