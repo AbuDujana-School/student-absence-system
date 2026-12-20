@@ -109,8 +109,10 @@ assert.match(editor, /item.start<intervals\[index-1\].end/,
   'Manual same-day committee assignments must reject overlapping time intervals.');
 assert.match(editor, /editorView==='matrix'\?renderTeacherDayMatrix/,
   'The editor must expose the teacher-by-day matrix view.');
-assert.match(editor, /matrix-task correction[\s\S]*matrix-task floor/,
-  'Correction and floor-monitor duties must have separate matrix cell styles.');
+assert.match(editor, /class="matrix-task correction"/,
+  'Correction duties must render as a distinct green matrix task.');
+assert.match(editor, /class="matrix-task floor"/,
+  'Floor-monitor duties must render as a distinct pink matrix task.');
 assert.match(moveSource, /candidateIssue\(person,target,rows,ignored,targetSlot\)/,
   'A floor-monitor duty must be validated as a same-day conflict before committee assignment.');
 assert.doesNotMatch(
