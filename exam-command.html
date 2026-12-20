@@ -4084,6 +4084,9 @@
         .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
         .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
         .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 120);
+      const hasAdminDutyOverride = (row,teacherId) =>
+        Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
+        row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId||''));
       const assignedTeacherDays = new Set();
 
       // Validate the independent floor-duty ledger as well as committee seats.
@@ -4130,7 +4133,7 @@
         [committee?.inv1, committee?.inv2].filter(person =>
           person?.id && person.externalManual !== true
         ).forEach(person => {
-          if (hasFloorDuty(person, committee)) {
+          if (hasFloorDuty(person, committee) && !hasAdminDutyOverride(committee,person.id)) {
             conflicts.push('المعلم ' + (person.name || person.id) +
               ' مكلف بمراقبة الدور في تاريخ ' + committee.date +
               ' ولا يجوز إسناده إلى لجنة مراقبة في اليوم نفسه.');
