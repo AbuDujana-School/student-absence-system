@@ -3393,7 +3393,7 @@
         }
       }),
       StandbyAllocator: Object.freeze({
-        plan(committees, roster, releaseMap, teacherStats, requiredPerPeriod = 1, additionalAssignments = [], floorCheckerOverride = null) {
+        plan(committees, roster, releaseMap, teacherStats, requiredPerPeriod = 1, additionalAssignments = []) {
           const source = Array.isArray(committees) ? committees.filter(item =>
             ['grade9','grade10','grade11'].includes(String(item.stageId || ''))
           ) : [];
@@ -3553,11 +3553,9 @@
             if (!specialByDate.has(date)) specialByDate.set(date, []);
             specialByDate.get(date).push(record);
           });
-          const floorChecker = typeof floorCheckerOverride === 'function'
-            ? floorCheckerOverride
-            : (typeof getFloorMonitorConflictChecker === 'function'
-                ? getFloorMonitorConflictChecker(source)
-                : ConstraintValidator.createFloorMonitorConflictChecker(source));
+          const floorChecker = typeof getFloorMonitorConflictChecker === 'function'
+            ? getFloorMonitorConflictChecker(source)
+            : ConstraintValidator.createFloorMonitorConflictChecker(source);
           const required = Number.isSafeInteger(Number(requiredPerPeriod))
             ? Math.max(0, Math.min(5, Number(requiredPerPeriod))) : 1;
           const primaryByDate = new Map();
