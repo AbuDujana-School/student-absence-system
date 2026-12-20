@@ -18317,7 +18317,7 @@ test("core allocator counts special workload and allows only non-overlapping sam
 test("General Admin duty override never bypasses a real special-committee time overlap", async ({ page }) => {
   const payload = buildDutySwapFixture();
   const teacherId = "duty-swap-teacher-1";
-  await openExam(page, { role: "admin", payload });
+  const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const result = await page.evaluate(teacherId => {
