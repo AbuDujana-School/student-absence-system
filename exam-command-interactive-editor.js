@@ -1103,7 +1103,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .edm-ie-matrix .matrix-teacher small{display:block;margin-top:2px;color:#64748b;font-size:9px;font-weight:700;line-height:1.45}',
       id+' .edm-ie-matrix .matrix-day-head{width:70px;min-width:70px;max-width:70px}',
       id+' .edm-ie-matrix .matrix-cell{min-height:58px;position:relative;background:#fff}',
-      id+' .edm-ie-matrix .matrix-empty{min-height:38px;background:#fff;border-radius:4px}',
+      id+' .edm-ie-matrix .matrix-empty{min-height:42px;background:#fff;border-radius:4px}',
       id+' .matrix-task{display:grid;gap:2px;margin:2px 0;padding:4px 5px;border:1px solid #cbd5e1;border-radius:6px;line-height:1.35;text-align:right;white-space:normal;overflow-wrap:anywhere}',
       id+' .matrix-task b{display:block;font-size:9px;font-weight:950}',
       id+' .matrix-task span,'+id+' .matrix-task small{display:block;font-size:9px;line-height:1.35;color:inherit}',
