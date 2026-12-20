@@ -476,7 +476,8 @@ function isTeacherAssignedToGrade12OnDateForTeacher(teacher, date, exceptUid = n
 function getFloorMonitorConflictChecker(scheduleRecords = null) {
   const schedule = Array.isArray(scheduleRecords) ? scheduleRecords :
     (Array.isArray(state.examSchedule) ? state.examSchedule :
-      (typeof getActiveCommittees === 'function' ? getActiveCommittees() : []));
+      (Array.isArray(state.assignments) ? state.assignments :
+        (typeof getActiveCommittees === 'function' ? getActiveCommittees() : [])));
   const teacherState = state.teachers || {};
   // The checker depends on the actual schedule, floor assignments and roster.
   // Committee seat edits do not affect these rules, so changing state.assignments
