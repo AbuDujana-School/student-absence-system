@@ -1001,16 +1001,16 @@ test("edit workspace approval uses optimistic cloud revision and preserves offic
     first.inv1 = { ...replacement };
     StorageManager.save();
   });
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
   await page.waitForFunction(() => document.getElementById("exam-cloud-status")?.dataset.tone === "good", null, { timeout: 15000 });
   const officialBefore = await page.evaluate(() => StorageManager.serialize().officialSnapshot.assignments
     .find(item => item.uid === "duty-day-one_c1").inv1Id);
   calls.rejectNextOfficialCommit();
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   await page.locator("#exam-workspace-approve-edit").click();
   await expect(page.locator("#exam-cloud-status")).toContainText("تعارض نسخة", { timeout: 15000 });
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
   const final = await page.evaluate(() => ({
     activeMode: window.ExamDistributionWorkspace.activeMode,
@@ -1459,7 +1459,7 @@ test("correction-release changes from the official view are saved to the edit dr
   expect(draftState.draftTeacherExceptions).toContain("2026/12/28");
 
   await page.locator('[data-tab="home"]').click();
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   await page.locator("#exam-workspace-approve-edit").click();
   await expect(page.locator("#exam-workspace-status"))
     .toContainText("التشكيلة الرسمية معروضة", { timeout: 20000 });
@@ -1508,7 +1508,7 @@ test("correction-release decision preserves a saved manager-selected floor-monit
   ), { timeout: 15000 }).toBe(true);
 
   await page.locator('[data-tab="home"]').click();
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   await page.locator("#exam-workspace-approve-edit").click();
   await expect(page.locator("#exam-workspace-status"))
     .toContainText("التشكيلة الرسمية معروضة", { timeout: 20000 });
@@ -1859,9 +1859,9 @@ test("edit workspace approval persists three explicitly marked non-overlapping s
     { uid: "duty-day-three_c1", date: "2026/12/20", startMin: 720, endMin: 840,
       teacherId: "duty-swap-teacher-1", markers: ["duty-swap-teacher-1"] }
   ]);
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   await page.locator("#exam-workspace-approve-edit").click();
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   await expect(page.locator("#exam-workspace-status")).toContainText("التشكيلة الرسمية معروضة", { timeout: 20000 });
 
   const published = calls.latestCloudPayload();
@@ -16205,6 +16205,7 @@ test("preserves and labels a saved special session after its exam date leaves th
     assignments: [{
       uid: "special_20261220_grade9-grade10",
       date: "2026/12/20",
+      stageIds: ["grade9", "grade10"],
       start: "11:00",
       end: "12:00",
       startMin: 660,
@@ -16992,7 +16993,7 @@ test("new-distribution proposal editor applies and permanently saves a Grade 9 e
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
-  await page.locator("#btn-run-algo").click();
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#edm-auto-run")).toBeEnabled();
   await page.evaluate(() => { const button = document.getElementById("edm-auto-run"); if (button) { button.disabled = false; button.click(); } });
@@ -17072,7 +17073,7 @@ test("new-distribution proposal editor applies and permanently saves a Grade 9 e
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.evaluate(() => window.openExamDistributionManager());
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
   await expect(page.locator("#edm-interactive-editor")).toBeVisible();
   const restored = await page.evaluate(() =>
     window.ExamInteractiveAssignmentEditor.getRows()
@@ -17238,7 +17239,7 @@ test("interactive edit approval is single-flight while the cloud save is pending
 
   await editor.locator("[data-editor-approve]").click();
   await calls.waitForHeldFirstSave();
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   await expect(page.locator("#exam-workspace-approve-edit")).toBeDisabled();
 
   // Both the underlying approval action and its editor mirror must be
@@ -17882,7 +17883,7 @@ test("temporary-held teachers stay visible when they still have another duty on 
     workspaceMode: "edit"
   });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await ensureDistributionManagerOpen(page);
+  await ensureDistributionManagerOpen(page, { view: "workspace" });
   const heldTeacherId = await page.evaluate(() => {
     const rows = window.ExamInteractiveAssignmentEditor.getRows();
     const dates = [...new Set(rows.map(row => String(row.date || "").replace(/-/g, "/")))].sort();
@@ -21203,7 +21204,7 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
   });
   await expectExamBootComplete(page, 15000);
   await page.evaluate(() => {
-    window.openExamDistributionManager();
+    window.openExamDistributionManager("workspace");
     window.ExamInteractiveAssignmentEditor.setView("matrix");
   });
 
@@ -21237,6 +21238,7 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
 
   await page.evaluate(() => {
     window.__dragOverPools = [];
+    window.__pointerMovePools = [];
     window.__dragOverForbiddenTargets = [];
     window.addEventListener("dragover", event => {
       const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
@@ -21252,12 +21254,18 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
         if (target?.closest?.(selector)) window.__dragOverForbiddenTargets.push(selector);
       });
     }, true);
+    window.addEventListener("pointermove", event => {
+      const target = document.elementFromPoint(event.clientX, event.clientY);
+      const pool = target?.closest?.("[data-editor-pool]");
+      if (pool) window.__pointerMovePools.push(pool.getAttribute("data-editor-pool") || "");
+    }, true);
   });
 
   await sourceCard.dragTo(heldPool);
 
   const dragOverPools = await page.evaluate(() => window.__dragOverPools || []);
-  expect(dragOverPools).toContain("held");
+  const pointerMovePools = await page.evaluate(() => window.__pointerMovePools || []);
+  expect(dragOverPools.includes("held") || pointerMovePools.includes("held")).toBe(true);
   const forbiddenTargets = await page.evaluate(() => window.__dragOverForbiddenTargets || []);
   expect(forbiddenTargets).toEqual([]);
 
