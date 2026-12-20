@@ -1442,9 +1442,16 @@ assert.ok(html.includes('function buildGrade12FairAllocationPlan(coreCommittees,
   html.includes('persistDutyEditAtomically(snapshot)') &&
   !html.includes('isTeacherPinnedAsStandbyOnDate'),
   'Grade 12 paid allocation must balance lower core workloads toward the upper-quartile target, use the shared roster and retain day, subject, floor-monitor and atomic-save safeguards');
-assert.ok(officialPrintCenter.includes('var dutyList = model.floorMonitors.length') &&
-  officialPrintCenter.includes("var floorRows = model.floorMonitors.map"),
-  'The daily signature sheet must add a floor-monitor table only when saved floor-monitor assignments exist');
+const dailySignatureModelSource = officialPrintCenter.slice(
+  officialPrintCenter.indexOf('function signatureModel('),
+  officialPrintCenter.indexOf('function signatureGradeHtml(')
+);
+assert.ok(dailySignaturePageSource.includes('function floorSectionHtml(items, heights)') &&
+  dailySignaturePageSource.includes('floorSectionHtml(pageFloors, pageFloorHeights)') &&
+  dailySignatureModelSource.includes('state.floorMonitorAssignments') &&
+  dailySignatureModelSource.includes('floorMonitors.push({ name:person.name') &&
+  dailySignaturePageSource.includes('var floorOnlyPages = [];'),
+  'The daily signature sheet must render saved floor-monitor assignments and add continuation pages when their list grows');
 assert.doesNotMatch(officialPrintCenter, /مرجع الاحتساب القياسي/,
   'The official hours sheet must not display internal calculation-reference wording');
 
