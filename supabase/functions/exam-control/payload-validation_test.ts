@@ -905,6 +905,18 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
   assert(isDelegatedExamWorkspaceSaveAllowed(
     current, adminOverrideBaseline, preservedAdminOverrideEnvelope, 13, 13
   ), "A delegated manager may edit other seats while preserving an existing General Admin override unchanged.");
+  const movedOverrideDate = structuredClone(preservedAdminOverrideEnvelope);
+  movedOverrideDate.workspace!.payload.assignments![0].date = "2026/12/20";
+  assert(!isDelegatedExamWorkspaceSaveAllowed(
+    current, adminOverrideBaseline, movedOverrideDate, 13, 13
+  ), "A delegated manager cannot move a General Admin override to another date.");
+
+  const changedOverridePeriod = structuredClone(preservedAdminOverrideEnvelope);
+  changedOverridePeriod.workspace!.payload.assignments![0].periodId = "2";
+  assert(!isDelegatedExamWorkspaceSaveAllowed(
+    current, adminOverrideBaseline, changedOverridePeriod, 13, 13
+  ), "A delegated manager cannot move a General Admin override to another period.");
+
   const removedAdminOverride = structuredClone(preservedAdminOverrideEnvelope);
   delete removedAdminOverride.workspace!.payload.assignments![0].adminManualDutyOverrideTeacherIds;
   assert(!isDelegatedExamWorkspaceSaveAllowed(
