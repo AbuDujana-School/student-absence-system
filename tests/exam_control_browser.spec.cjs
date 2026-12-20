@@ -1222,7 +1222,10 @@ test("General Admin correction-day committee exception appears in WhatsApp only 
   const WhatsAppBeforeApproval = await page.evaluate(releaseDate =>
     ExamOfficialPrintCenter.whatsappDailyMessage(releaseDate), releaseDate);
   expect(WhatsAppBeforeApproval).toContain("مراقب اللجنة الثاني");
-  expect(WhatsAppBeforeApproval).not.toContain("معلم الرياضيات");
+  const committeeSectionBeforeApproval = WhatsAppBeforeApproval.split("*تكليفات التصحيح (ت):*")[0];
+  expect(committeeSectionBeforeApproval).not.toContain("معلم الرياضيات");
+  expect(WhatsAppBeforeApproval).toContain("*تكليفات التصحيح (ت):*");
+  expect(WhatsAppBeforeApproval).toContain("معلم الرياضيات");
 
   await expect(page.locator("[data-editor-save-approve]")).toBeEnabled();
   await page.locator("[data-editor-save-approve]").click();
@@ -15330,6 +15333,8 @@ test("delegated exam managers can view shared monitoring groups but cannot chang
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-home-settings").click();
+  await expect(page.locator("#edm-settings-view")).toBeVisible();
   await expect(page.locator("#edm-shared-group-add")).toBeDisabled();
   await expect(page.locator("#edm-shared-monitor-groups .edm-shared-group-card")).toHaveCount(1);
   await expect(page.locator("#edm-shared-monitor-groups input[data-edm-shared-teacher-id]").first()).toBeDisabled();
@@ -15785,6 +15790,8 @@ test("newly added teacher appears immediately in the special committee saved ass
   await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-home-settings").click();
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
   await panel.locator('[data-special-stage][value="grade9"]').check();
@@ -15850,6 +15857,7 @@ test("special committee permits multiple non-overlapping sessions and reports ac
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-home-settings").click();
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
   await expect(panel.locator("[data-special-count]")).toHaveValue("1");
@@ -16155,6 +16163,7 @@ test("special committee controls allow only the general administrator to edit it
   });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.evaluate(() => window.openExamDistributionManager());
+  await page.locator("#edm-home-settings").click();
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
   await expect(panel.locator("[data-special-count]")).toBeDisabled();
@@ -16428,9 +16437,9 @@ test("stale official-edit workspace is archived before a fresh edit opens from t
   });
   await expectExamBootComplete(page);
   await ensureDistributionManagerOpen(page);
-  await expect(page.locator("#exam-workspace-edit")).toBeVisible();
-  await expect(page.locator("#exam-workspace-edit")).toBeEnabled();
-  await page.locator("#exam-workspace-edit").click();
+  await expect(page.locator("#edm-home-edit")).toBeVisible();
+  await expect(page.locator("#edm-home-edit")).toBeEnabled();
+  await page.locator("#edm-home-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, {
     timeout: 20000
   });
@@ -17533,7 +17542,7 @@ test("interactive editor supports HTML drag and drop from unassigned storage int
   await page.evaluate(() => {
     window.__examEditorDragTrace = [];
     ["dragstart", "dragenter", "dragover", "drop", "dragend"].forEach(type => {
-      document.addEventListener(type, event => {
+      window.addEventListener(type, event => {
         window.__examEditorDragTrace.push({
           type,
           target: event.target?.closest?.("[data-editor-drag], [data-editor-drop]")?.outerHTML?.slice(0, 180) || "",
@@ -20414,7 +20423,8 @@ test("critical-day analysis never marks a day complete when reserve projection f
   payload.examSchedule = [];  payload.teachers = {
     omani: [
       { id: "reserve-projection-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
-      { id: "reserve-projection-specialist", name: "أخصائي", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+      { id: "reserve-projection-specialist", name: "أخصائي أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
+      { id: "reserve-projection-specialist-2", name: "أخصائي ثانٍ", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
     ],
     expat: []
   };
