@@ -2876,12 +2876,19 @@
             return recordPeriodId === periodId || whatsappPeriodNumber(record) === Number(periodId);
           });
         });
-        if (!targetPeriod) return;
         var person = item.displayName
           ? {id:'manual-floor:' + val(item.displayName).toLocaleLowerCase('ar'),name:val(item.displayName)}
           : maps.byId.get(val(item.teacherId));
         if (!person || !val(person.name)) return;
         var key = personKey(person);
+        // Preserve floor duties on dates that have no committee period to attach to.
+        if (!targetPeriod) {
+          var unmatchedKey = key + '|unmapped|' + periodId;
+          if (!key || seenFloor.has(unmatchedKey)) return;
+          seenFloor.add(unmatchedKey);
+          floorNames.push(val(person.name));
+          return;
+        }
         var periodPersonKey = key + '|' + String(targetPeriod.id || targetPeriod.number || periodId);
         if (!key || seenFloor.has(periodPersonKey)) return;
         seenFloor.add(periodPersonKey);

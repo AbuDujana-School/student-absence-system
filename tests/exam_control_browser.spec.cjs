@@ -1949,7 +1949,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       { date: "2026/12/20", periodId: "1", subjectKey:"اللغة العربية",
         teacherId:"manual-floor:typed-external-test", displayName:"مجيد العقمي", manualOnly:true },
       { date: "2026/12/20", periodId: "1", subjectKey:"الرياضيات المتقدمة",
-        teacherId:"manual-floor:typed-external-test-math", displayName:"مجيد العقمي", manualOnly:true }
+        teacherId:"manual-floor:typed-external-test-math", displayName:"مجيد العقمي", manualOnly:true },
+      { date: "2026/12/24", periodId: "2", subjectKey:"اللغة العربية", teacherId:"official-print-5" }
     ],
     monitorCountByStageDate: {
       "grade9|2026/12/20": 1,
@@ -2319,6 +2320,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappUsesOfficialFirstTime: whatsappMessage.includes("8:00"),
       whatsappIncludesCorrectionAssignment: whatsappCorrectionMessage.includes("تكليفات التصحيح (ت)") &&
         whatsappCorrectionMessage.includes("معلم اختبار أول"),
+      whatsappIncludesFloorOnlyAssignment: whatsappCorrectionMessage.includes("مراقبو الدور") &&
+        whatsappCorrectionMessage.includes("معلم مراقبة إضافي"),
       whatsappUsesOfficialSecondTime: whatsappMessage.includes("11:00"),
       whatsappInfersFirstFromClock,
       whatsappInfersSecondFrom1030,
@@ -2570,6 +2573,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         hoursCombined.roster.find(teacher => teacher.id === "official-print-1")?.actualDutyCount === 1 &&
         hoursCombined.roster.find(teacher => teacher.id === "official-print-1")?.actualMinutes === 90 &&
         (hoursCombined.duties.get("id:official-print-1|2026/12/24")?.correctionEntries.length || 0) === 1,
+      hoursFloorOnlyDateVisibleWithoutMonitoringLoad:
+        hoursCombined.dates.includes("2026/12/24") &&
+        hoursCombined.duties.get("id:official-print-5|2026/12/24")?.floorMonitor === true &&
+        hoursCombined.roster.find(teacher => teacher.id === "official-print-5")?.actualDutyCount === 0 &&
+        hoursCombined.roster.find(teacher => teacher.id === "official-print-5")?.actualMinutes === 0,
       hoursFloorDutyVisibleWithoutCommitteeLoad:
         hoursCombined.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true &&
         hoursCombined.roster.find(teacher => teacher.id === "official-print-6")?.actualDutyCount === 0 &&
@@ -2857,6 +2865,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.whatsappFirstPeriodOrder).toBe(true);
   expect(result.whatsappUsesOfficialFirstTime).toBe(true);
   expect(result.whatsappIncludesCorrectionAssignment).toBe(true);
+  expect(result.whatsappIncludesFloorOnlyAssignment).toBe(true);
   expect(result.whatsappUsesOfficialSecondTime).toBe(true);
   expect(result.whatsappInfersFirstFromClock).toBe(true);
   expect(result.whatsappInfersSecondFrom1030).toBe(true);
@@ -2950,6 +2959,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursHasSimpleDaysHeading).toBe(true);
   expect(result.hoursHasExactOfficialTitle).toBe(true);
   expect(result.hoursCorrectionTeacherDaysUnaffected).toBe(true);
+  expect(result.hoursFloorOnlyDateVisibleWithoutMonitoringLoad).toBe(true);
   expect(result.hoursFloorDutyVisibleWithoutCommitteeLoad).toBe(true);
   expect(result.hoursHasGreenCorrectionCell).toBe(true);
   expect(result.hoursHasRoseFloorCell).toBe(true);
