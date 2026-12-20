@@ -110,6 +110,7 @@ async function navigate(path) {
   await installPromise;
 
   const cssUrl = scope + 'exam-command.css?v=20261220-exam-command-palette-final-2';
+  const dashboardCssUrl = scope + 'pearl-emerald-royale.css?v=20261220-dashboard-palette-1';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
   const rulesUrl = scope + './exam-command-rules.js?v=20261220-g11-release-subject-groups-1';
@@ -134,6 +135,7 @@ async function navigate(path) {
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
   const runtimeCache = await caches.open(runtimeCacheNameMatch[1]);
   const precachedCss = await runtimeCache.match(cssUrl);
+  const precachedDashboardCss = await runtimeCache.match(dashboardCssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
   const precachedDateUtils = await runtimeCache.match(dateUtilsUrl);
   const precachedRules = await runtimeCache.match(rulesUrl);
@@ -159,6 +161,7 @@ async function navigate(path) {
   const precachedInteractiveEditor = await runtimeCache.match(interactiveEditorUrl);
   const precachedFloorMonitorManager = await runtimeCache.match(floorMonitorManagerUrl);
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
+  assert.ok(precachedDashboardCss, 'Dashboard palette stylesheet must be precached for offline use');
   assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
   assert.ok(precachedDateUtils, 'Exam Control date/time utilities must be precached for offline use');
   const expectedRulesAsset = examControlAssets.find(asset => String(asset).startsWith('./exam-command-rules.js'));
@@ -191,6 +194,7 @@ async function navigate(path) {
   assert.ok(precachedFloorMonitorManager, 'Independent floor-monitor manager must be precached for offline use');
   assert.ok(precachedSpecialCommittee, 'Special committee manager must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
+  assert.equal(await precachedDashboardCss.text(), 'network:/student-absence-system/pearl-emerald-royale.css');
   assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
   assert.equal(await precachedDateUtils.text(), 'network:/student-absence-system/exam-command-date-utils.js');
   assert.equal(await precachedRules.text(), 'network:/student-absence-system/exam-command-rules.js');
@@ -211,6 +215,7 @@ async function navigate(path) {
   assert.equal(await precachedSpecialCommittee.text(), 'network:/student-absence-system/exam-command-special-committee.js');
 
   failingPaths.add(new URL(cssUrl).pathname);
+  failingPaths.add(new URL(dashboardCssUrl).pathname);
   failingPaths.add(new URL(coreUrl).pathname);
   failingPaths.add(new URL(dateUtilsUrl).pathname);
   failingPaths.add(new URL(rulesUrl).pathname);
@@ -237,6 +242,16 @@ async function navigate(path) {
   const offlineCss = await cssResponsePromise;
   assert.equal(offlineCss.status, 200, 'The extracted Exam Control stylesheet must load from cache offline');
   assert.equal(await offlineCss.text(), 'network:/student-absence-system/exam-command.css');
+
+  let dashboardCssResponsePromise;
+  registered.fetch({
+    request: new Request(dashboardCssUrl),
+    respondWith(promise) { dashboardCssResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineDashboardCss = await dashboardCssResponsePromise;
+  assert.equal(offlineDashboardCss.status, 200, 'The dashboard palette stylesheet must load from cache offline');
+  assert.equal(await offlineDashboardCss.text(), 'network:/student-absence-system/pearl-emerald-royale.css');
 
   let coreResponsePromise;
   registered.fetch({
