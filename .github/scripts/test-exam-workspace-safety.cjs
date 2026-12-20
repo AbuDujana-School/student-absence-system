@@ -188,8 +188,10 @@ assert.match(rules, /const subjectToGroups = \{[\s\S]*?'الدراسات الا�
   'Only Social Studies and This Is My Country open a Social release; linked subjects are beneficiaries only.');
 assert.match(rules, /if \(options\.scienceSpecialty === true \|\| options\.grade11Grouped === true\)[\s\S]*?if \(subject === 'الأحياء'\) return \['الفيزياء','الكيمياء','العلوم البيئية'\]/,
   'Subject-specific Science releases must include only their named specialist and Biology beneficiaries.');
-assert.match(rules, /const specialtyScopedScience = group\.groupId === 'science'[\s\S]*?\['الفيزياء','الكيمياء','العلوم البيئية'\]\.includes\(subjectKey\)/,
-  'Physics, Chemistry and Environmental Science must receive independent specialty-scoped release tokens.');
+assert.match(rules, /const specialtyScopedScience = group\.groupId === 'science'[\s\S]*?event\.stageId === 'grade11'[\s\S]*?\['الفيزياء','الكيمياء','العلوم البيئية'\]\.includes\(subjectKey\)/,
+  'Only Grade 11 specialty subjects may receive independent Science specialty-scoped release tokens; Grade 9/10 trigger decisions release the full Science cohort.');
+assert.match(html, /const hasOfficialAssignments = Array\.isArray\(official\.assignments\)[\s\S]*?item\?\.inv1\?\.id[\s\S]*?item\?\.inv2\?\.id/,
+  'The edit workspace must recognize hydrated legacy nested committee seats as an existing official distribution.');
 assert.match(rules, /const grade11GroupedScience = group\.groupId === 'science'[\s\S]*?event\.stageId === 'grade11'[\s\S]*?hasExplicitReleaseSubjectGroups/,
   'Explicit Grade 11 subject groups must remain specialty-scoped.');
 assert.match(rules, /releaseScope: grade11GroupedScience \? 'grade11-specialty' :[\s\S]*?specialtyScopedScience \? 'science-specialty'/,
