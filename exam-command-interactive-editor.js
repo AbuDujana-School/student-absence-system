@@ -274,7 +274,7 @@
     if(floorDuty(teacher,target))
       exceptions.push('لدى المعلم تكليف مراقب دور في هذا التاريخ');
     if(specialDuty(teacher,target))
-      return 'لدى المعلم تكليف في اللجنة الخاصة أو لقاء يتعارض زمنياً مع اللجنة.';
+      exceptions.push('لدى المعلم تكليف في اللجنة الخاصة أو لقاء يتعارض مع سياسة الإسناد لهذا اليوم');
     const basicReservePeriod=standbyBasicByTeacherDateCache.get(teacherId+'|'+targetDate)||null;
     if(basicReservePeriod&&String(getExamPeriodId(target))!==String(basicReservePeriod))
       exceptions.push('المعلم احتياط أساسي للفترة '+basicReservePeriod+' في هذا اليوم');
@@ -1094,19 +1094,19 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .edm-ie-matrix th,'+id+' .edm-ie-matrix td{min-width:0;max-width:none;padding:3px 3px;border:1px solid #cbd5e1;vertical-align:middle;text-align:center;background:#fff}',
       id+' .edm-ie-matrix thead th{position:sticky;top:0;z-index:4;background:#0F2A44;color:#fff;border-color:#334155;font-size:9px;font-weight:900;line-height:1.4}',
       id+' .edm-ie-matrix thead th strong{display:block;font-size:10px;color:#fff}',
-      id+' .edm-ie-matrix thead th small{display:block;color:#dbe5ef;font-size:8px;font-weight:600}',
+      id+' .edm-ie-matrix thead th small{display:block;color:#dbe5ef;font-size:9px;font-weight:700}',
       id+' .edm-ie-matrix .matrix-index-head,'+id+' .edm-ie-matrix .matrix-index{width:30px;min-width:30px;max-width:30px;position:sticky;right:0;z-index:7;background:#f8fafc;font-weight:900}',
       id+' .edm-ie-matrix .matrix-index-head{background:#0F2A44;color:#fff}',
       id+' .edm-ie-matrix .matrix-teacher-head,'+id+' .edm-ie-matrix .matrix-teacher{width:170px;min-width:170px;max-width:170px;position:sticky;right:30px;z-index:6;background:#f8fbf9;text-align:right;box-shadow:-3px 0 7px rgba(15,23,42,.05)}',
       id+' .edm-ie-matrix .matrix-teacher-head{z-index:8;background:#0F2A44;color:#fff}',
       id+' .edm-ie-matrix .matrix-teacher b{display:block;color:#0F2A44;font-size:10px;font-weight:950;line-height:1.45}',
-      id+' .edm-ie-matrix .matrix-teacher small{display:block;margin-top:2px;color:#64748b;font-size:8.5px;font-weight:700;line-height:1.45}',
+      id+' .edm-ie-matrix .matrix-teacher small{display:block;margin-top:2px;color:#64748b;font-size:9px;font-weight:700;line-height:1.45}',
       id+' .edm-ie-matrix .matrix-day-head{width:70px;min-width:70px;max-width:70px}',
       id+' .edm-ie-matrix .matrix-cell{min-height:58px;position:relative;background:#fff}',
       id+' .edm-ie-matrix .matrix-empty{min-height:38px;background:#fff;border-radius:4px}',
       id+' .matrix-task{display:grid;gap:2px;margin:2px 0;padding:4px 5px;border:1px solid #cbd5e1;border-radius:6px;line-height:1.35;text-align:right;white-space:normal;overflow-wrap:anywhere}',
-      id+' .matrix-task b{display:block;font-size:8.8px;font-weight:950}',
-      id+' .matrix-task span,'+id+' .matrix-task small{display:block;font-size:8px;line-height:1.35;color:inherit}',
+      id+' .matrix-task b{display:block;font-size:9px;font-weight:950}',
+      id+' .matrix-task span,'+id+' .matrix-task small{display:block;font-size:9px;line-height:1.35;color:inherit}',
       id+' .matrix-task.committee{width:100%;font:inherit;text-align:right;cursor:grab;user-select:none;-webkit-user-drag:element;touch-action:manipulation}',
       id+' .matrix-task.committee:active{cursor:grabbing}',
       id+' .matrix-task.card-p1{background:#F4F7FA;border-color:#CBD5E1;border-right:3px solid #1E4976;color:#0F2A44}',
@@ -1138,7 +1138,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .hours-sheet-legend i.supervisor{background:#FDF2F8;border-right:3px solid #DB2777}',
       id+' .hours-sheet-legend i.empty{background:#fff}',
       id+' .hours-sheet-signatures{display:flex;align-items:center;gap:22px;color:#0F2A44;font-size:9px;font-weight:900}',
-      id+' .hours-sheet-signatures b{display:block;margin-top:18px;padding-top:4px;border-top:1px solid #94a3b8;color:#64748b;text-align:center;font-size:8px}',
+      id+' .hours-sheet-signatures b{display:block;margin-top:18px;padding-top:4px;border-top:1px solid #94a3b8;color:#64748b;text-align:center;font-size:9px}',
       id+' .edm-ie-matrix .matrix-keyboard-target{inset-inline-start:4px;bottom:4px;width:22px;height:22px}',
       '@media(max-width:1000px){'+id+' .hours-interactive-header{grid-template-columns:1fr;gap:5px;text-align:center}'+id+' .hours-header-left{align-items:center;text-align:center}'+id+' .hours-sheet-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}'+id+' .hours-sheet-main{grid-template-columns:1fr}'+id+' .edm-ie-storage{position:static;width:100%;max-width:none;height:auto;max-height:none;overflow:visible}'+id+' .edm-ie-staging{position:static;max-height:none;overflow:visible}'+id+' .edm-ie-pools{max-height:none;overflow:visible}}',
       '@media(max-width:760px){'+id+' .hours-sheet-signatures{width:100%;justify-content:space-between;gap:8px}}'
@@ -2232,6 +2232,22 @@ function renderKpis(rows,computed,validationDeferred=false) {
   }
   function attach() {
     if(root)return;ensureStyles();ensureRoot();if(!root)return;
+    // Capture storage drops at document level before nested scrolling containers
+    // or the matrix handlers can consume the event. This keeps large-school
+    // seat-to-hold moves deterministic even when the pointer lands on a child.
+    document.addEventListener('drop',event=>{
+      if(event.__examStorageDropHandled===true)return;
+      const pool=event.target?.closest?.('[data-editor-pool="held"]');
+      const data=dragPayload;
+      if(!pool||data?.kind!=='seat'||!['edit','proposal'].includes(currentMode()))return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      event.__examStorageDropHandled=true;
+      pool.classList.remove('drop-active');
+      sendToStorage(data.fromUid,data.fromSlot);
+      dragPayload=null;
+      dragValidationCache.clear();
+    },true);
     root.addEventListener('click',clickHandler);root.addEventListener('change',changeHandler);
     root.addEventListener('keydown',event=>{
       const activationKey=event.key==='Enter'||event.key===' ';
