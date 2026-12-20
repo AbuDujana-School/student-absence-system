@@ -1684,7 +1684,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       }
       printDocuments[kind] = html;
     });
-    // Exercise the real signature renderer with 15 committees in one period.
+    // Exercise the real signature renderer with 15 committees and 11-row A4 sheets.
     // The synthetic state is isolated and restored before any other print checks.
     let signaturePaginationAudit = null;
     let signaturePaginationDocument = "";
@@ -1744,7 +1744,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       const finalPageText = paginationPages.at(-1)?.textContent || "";
       const sourceDoc = new DOMParser().parseFromString(printDocuments.signature, "text/html");
       const printRoot = sourceDoc.getElementById("official-exam-print-root");
-      if (!printRoot) throw new Error("The signature print stylesheet root was not found for the 14-row pagination test");
+      if (!printRoot) throw new Error("The signature print stylesheet root was not found for the 11-row pagination test");
       printRoot.innerHTML = paginationHtml;
       signaturePaginationDocument = "<!doctype html>" + sourceDoc.documentElement.outerHTML;
       signaturePaginationAudit = {
@@ -1754,8 +1754,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           paginationCommitteeCodes.every((value, index) => value === "9/" + (index + 1)),
         floorMonitorOnFinalPage: finalPageText.includes("مراقبو الدور") &&
           finalPageText.includes("مراقب دور اختبار التقسيم"),
-        floorMonitorPeriodOnFinalPage: [...(paginationPages.at(-1)?.querySelectorAll(".floor-period") || [])]
-          .some(cell => cell.textContent.includes("الفترة") && cell.textContent.includes("اللغة العربية")),
+        floorMonitorPeriodOmitted: !paginationPages.at(-1)?.querySelector(".floor-period") &&
+          [...(paginationPages.at(-1)?.querySelectorAll(".floor-duty-table th") || [])]
+            .every(cell => !/الفترة|المادة/.test(cell.textContent)),
         noReserveOnFinalPage: !finalPageText.includes("معلمو الاحتياط المختارون") &&
           !finalPageText.includes("معلم احتياط اختبار التقسيم")
       };
@@ -1888,11 +1889,34 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         const table = doc.querySelector(".floor-duty-table");
         const headers = [...(table?.querySelectorAll("thead th") || [])].map(cell => cell.textContent.trim());
         const rows = [...(table?.querySelectorAll("tbody tr") || [])];
-        return headers.join("|") === "م|اسم مراقب الدور|الفترة|التوقيع" &&
+        return headers.join("|") === "م|اسم مراقب الدور|التوقيع" &&
           rows.length === 2 && rows[0].cells[0].textContent.trim() === "1" &&
           rows[1].cells[0].textContent.trim() === "2" &&
-          rows.every(row => row.cells.length === 4 && row.cells[2].textContent.trim().length > 0);
+          rows.every(row => row.cells.length === 3 &&
+            row.cells[1].classList.contains("floor-name") &&
+            row.cells[2].classList.contains("floor-signature"));
       })(),
+      signatureSingleMonitorUsesMergedCells: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        const row = [...doc.querySelectorAll(".sig-committee-row")].find(item =>
+          item.querySelector(".sig-grade-pair")?.textContent.trim() === "9/1" &&
+          item.textContent.includes("معلم اختبار أول"));
+        return !!row &&
+          row.querySelectorAll(".sig-invigilators .split-row").length === 0 &&
+          row.querySelector(".sig-invigilators .sig-single-row")?.textContent.trim() === "معلم اختبار أول" &&
+          row.querySelectorAll(".sig-signatures .split-row").length === 0 &&
+          !!row.querySelector(".sig-signatures .sig-single-signature");
+      })(),
+      signatureTwoMonitorSlotsRemainSeparate: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = grade12SignatureHtml;
+        const row = [...doc.querySelectorAll(".sig-committee-row")].find(item =>
+          item.querySelectorAll(".sig-invigilators .split-row").length === 2);
+        return !!row && row.querySelectorAll(".sig-signatures .split-row").length === 2;
+      })(),
+      signatureMonitorFontAtLeast14pt: printDocuments.signature.includes(".sig-invigilators .split-row{font-size:14pt!important;") &&
+        printDocuments.signature.includes(".sig-invigilators .sig-single-row{font-size:14pt!important;"),
       signatureDocumentTitle: printDocuments.signature.includes("<title>كشف المراقبة اليومي</title>"),
       signaturePageMargins: printDocuments.signature.includes("margin:7.5mm 10mm 8mm 10mm"),
       singlePeriodOmitsPeriodHeading: (grade12SignatureHtml.match(/<section class="os-page">/g) || []).length === 1 &&
@@ -2202,11 +2226,11 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   await matrix64Page.close();
 
   expect(result.signaturePaginationAudit).toEqual({
-    pageCounts: [14, 1],
+    pageCounts: [11, 4],
     committeeCodes: Array.from({ length: 15 }, (_, index) => "9/" + (index + 1)),
     allCommitteesExactlyOnce: true,
     floorMonitorOnFinalPage: true,
-    floorMonitorPeriodOnFinalPage: true,
+    floorMonitorPeriodOmitted: true,
     noReserveOnFinalPage: true
   });
   // Print the synthetic 15-committee day through Chromium's A4 pipeline.
@@ -2214,16 +2238,16 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   await paginationPage.setContent(result.signaturePaginationDocument, { waitUntil: "load" });
   await paginationPage.locator("#official-exam-print-root .os-page").first().waitFor();
   await paginationPage.emulateMedia({ media: "print" });
-  const paginationPdfPath = path.join(printOutput, "official-print-signature-14-pagination.pdf");
+  const paginationPdfPath = path.join(printOutput, "official-print-signature-11-pagination.pdf");
   await paginationPage.pdf({
     path: paginationPdfPath, format: "A4", landscape: false,
     printBackground: true, preferCSSPageSize: true
   });
   const paginationPdfBytes = fs.readFileSync(paginationPdfPath);
   const paginationPdfPages = [...paginationPdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
-  expect(paginationPdfPages, "15 committees should fit in two intended A4 pages at 14 rows on page one").toBe(2);
+  expect(paginationPdfPages, "15 committees must render as two complete A4 sheets without split committee rows").toBe(2);
   await paginationPage.screenshot({
-    path: path.join(printOutput, "official-print-signature-14-pagination.png"),
+    path: path.join(printOutput, "official-print-signature-11-pagination.png"),
     fullPage: true, animations: "disabled"
   });
   await paginationPage.close();
