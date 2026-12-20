@@ -2013,29 +2013,41 @@ function renderKpis(rows,computed,validationDeferred=false) {
     } else ok=await api.begin('edit');
     if(ok){history=[];selected=null;hasUnsavedChanges=false;derivedStateDirty=false;render();notify('فُتحت التشكيلة الرسمية في محرر التعديل.','success');}
   }
-  function prepareForSave() {
-    if(currentMode()!=='edit'||!derivedStateDirty)return true;
-    recomputeDerivedState({skipReleaseOptimization:true});
+  function prepareDraftSave() {
+    if(currentMode()!=='edit')return false;
+    if(derivedStateDirty)recomputeDerivedState({skipReleaseOptimization:true});
+    // Saving a draft is deliberately non-blocking: a vacancy or a teacher in
+    // temporary hold is an allowed intermediate state. Keep the full result
+    // for the separate final-approval gate; never promote this draft to official.
     const fullValidation=validateRows(getRows('edit',getActiveCommittees()),false);
     lastValidatedRows=rowsCache;
     lastValidatedResult=fullValidation;
+    derivedStateDirty=false;
+    return fullValidation;
+  }
+  function prepareForSave() {
+    const fullValidation=prepareDraftSave();
+    if(fullValidation===false)return false;
     if(!fullValidation.ok){
-      notify('لم تُحفظ المسودة؛ كشف الفحص الشامل تعارضاً: '+
+      notify('لا يمكن اعتماد التوزيع؛ كشف الفحص الشامل تعارضاً: '+
         String(fullValidation.violations?.[0]||'راجع صلاحية التوزيع.'),'error');
       return false;
     }
-    derivedStateDirty=false;
     return true;
   }
   let saveAndApproveBusy=false;
   async function saveDraft() {
     if(currentMode()!=='edit'||!hasUnsavedChanges)return false;
-    if(!prepareForSave())return false;
+    const draftValidation=prepareDraftSave();
+    if(draftValidation===false)return false;
     const api=window.ExamDistributionWorkspace;
     if(typeof api?.saveDraft!=='function'){notify('ميزة حفظ المسودة غير متاحة في هذه النسخة.','error');return false;}
     const ok=await api.saveDraft();
-    if(ok){hasUnsavedChanges=false;history=[];render();notify('حُفظت المسودة. لم يتغير التوزيع الرسمي؛ الاعتماد منفصل.','success');}
-    else notify('تعذر حفظ المسودة؛ بقيت التغييرات ظاهرة في المحرر ولم يتغير التوزيع الرسمي.','error');
+    if(ok){
+      hasUnsavedChanges=false;history=[];render();
+      if(draftValidation.ok)notify('حُفظت المسودة. لم يتغير التوزيع الرسمي؛ الاعتماد منفصل.','success');
+      else notify('حُفظت المسودة غير المكتملة بأمان. عالج التعارضات قبل الاعتماد؛ التوزيع الرسمي لم يتغير.','warning');
+    } else notify('تعذر حفظ المسودة؛ بقيت التغييرات ظاهرة في المحرر ولم يتغير التوزيع الرسمي.','error');
     return ok;
   }
   async function saveAndApprove() {
@@ -2683,7 +2695,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         },600);
     },true);
   }
-  window.ExamInteractiveAssignmentEditor={render,prepareForSave,getMode:currentMode,
+  window.ExamInteractiveAssignmentEditor={render,prepareForSave,prepareDraftSave,getMode:currentMode,
   setView:value=>{editorView=value==='matrix'?'matrix':'board';render();return editorView;},
   getRows:()=>cloneRows(rowsCache),getPersistentState:()=>({temporaryHoldIds:[...temporaryHoldIds],stagedSeatKeys:[...stagedSeatKeys]}),restoreState:value=>{
     temporaryHoldIds=new Set(Array.isArray(value?.temporaryHoldIds)?value.temporaryHoldIds.map(String):[]);
