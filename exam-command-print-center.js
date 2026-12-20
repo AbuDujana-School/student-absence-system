@@ -2349,6 +2349,7 @@
         var key = id || (number ? '__inferred_period_' + number : '__unclassified__');
         if (!periodMap.has(key)) periodMap.set(key, {
           id:id || (number ? String(number) : ''), number:number, records:[], names:[], seenNames:new Set(),
+          committeeDetails:[], floorNames:[],
           startTimes:new Set(), missingStartCount:0, missingSeats:[], label:''
         });
         var period = periodMap.get(key);
@@ -2361,6 +2362,22 @@
           resolveSavedPerson(saved,'inv1',maps),
           resolveSavedPerson(saved,'inv2',maps)
         ];
+        var committeeMonitors = people.map(function (person,index) {
+          return person && personKey(person) ? {
+            name:val(person.name),
+            role:index===0?'المراقب الأول':'المراقب الثاني'
+          } : null;
+        }).filter(Boolean);
+        if (committeeMonitors.length) {
+          var committeeNumber=val(record.committeeNum);
+          period.committeeDetails.push({
+            uid:String(record.uid||''),
+            label:val(record.committeeLabel)||(committeeNumber?'لجنة رقم '+committeeNumber:'لجنة'),
+            stage:gradeName(record.stageId,record),
+            subject:val(record.subject),
+            monitors:committeeMonitors
+          });
+        }
         people.forEach(function (person) {
           var keyOfPerson = personKey(person);
           if (!person || !keyOfPerson || period.seenNames.has(keyOfPerson)) return;
@@ -2406,6 +2423,7 @@
           var key = id || (number ? '__inferred_period_' + number : '__unclassified__');
           if (!periodMap.has(key)) periodMap.set(key, {
             id:id || (number ? String(number) : ''), number:number, records:[], names:[], seenNames:new Set(),
+            committeeDetails:[], floorNames:[],
             startTimes:new Set(), missingStartCount:0, missingSeats:[], label:''
           });
           var period = periodMap.get(key);
@@ -2521,6 +2539,20 @@
       lines.push(period.names.length
         ? period.names.map(function (name, nameIndex) { return (nameIndex + 1) + '. ' + name; }).join('\n')
         : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
+      if (period.committeeDetails && period.committeeDetails.length) {
+        lines.push('');
+        lines.push('*تفاصيل اللجان وتكليفات المراقبين:*');
+        period.committeeDetails.forEach(function (item) {
+          var monitorText=item.monitors.map(function (monitor) {
+            return monitor.name+' ('+monitor.role+')';
+          }).join('، ');
+          lines.push('• '+item.label+' — '+item.stage+
+            (item.subject?' · '+item.subject:'')+': '+monitorText);
+        });
+      }
+      if (period.floorNames && period.floorNames.length) {
+        lines.push('مراقبو الدور: '+period.floorNames.join('، '));
+      }
 
     });
     lines.push('');
