@@ -421,6 +421,12 @@ assert.deepEqual(interactiveFontSizes, [],
   'Interactive committee names, workload details, dates and controls must remain at least 9px for readability');
 assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr)"),
   'Each committee must stack its two monitor seats vertically so names and teacher workload details remain readable');
+assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr) 210px") &&
+  interactiveEditor.includes("position:sticky;top:12px;width:210px;max-width:210px") &&
+  interactiveEditor.includes("max-height:calc(100vh - 24px);overflow-y:auto") &&
+  interactiveEditor.includes("@media(max-width:1100px)") &&
+  interactiveEditor.includes("width:100%;max-width:none"),
+  'The staging box must be 210px wide, sticky 12px from the top with viewport-bounded internal scrolling, then move below the board on narrow screens.');
 assert.ok(interactiveEditor.includes('previousStorageDay') && interactiveEditor.includes('storageDay=dateKey(row.date)'),
   'Moving a monitor to storage must focus the storage pool on the exact date that was released');
 assert.ok(interactiveEditor.includes("event.target.closest('[data-editor-storage-drop]')") &&
