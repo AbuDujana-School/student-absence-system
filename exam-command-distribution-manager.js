@@ -1345,13 +1345,12 @@
       const maximumReleaseDate = '';
       const releaseKey = String(row.key);
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
-      // Legacy saved dates can predate the full-three-workday rule. Show the
-      // earliest valid date as an editable suggestion, but never save it implicitly.
+      // Preserve the exact legacy value for review. The minimum date is
+      // displayed separately and enforced by the save handler; never replace a
+      // previously saved decision in the input without an explicit manager edit.
       const releaseDateInput = hasPendingDate
         ? String(pendingReleaseDateEdits.get(String(row.key)) || '')
-        : (row.status === 'invalid' && expectedReleaseDate
-          ? expectedReleaseDate
-          : (storedDate || ''));
+        : (storedDate || expectedReleaseDate);
       const tone = row.status === 'released' ? 'released' :
         (row.status === 'none' ? 'none' : (row.status === 'invalid' ? 'invalid' : 'pending'));
       const saveLabel = row.status === 'released' ? 'تحديث التفريغ' : 'تفريغ';
