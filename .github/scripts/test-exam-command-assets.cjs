@@ -406,6 +406,16 @@ assert.ok(html.includes('hasTemporaryHeldTeachers?.() === true') &&
   'Official-edit and new-proposal approval paths must both block when temporary teacher holds remain.');
 assert.ok(browserTests.includes('teacher-day matrix moves a committee duty across dates and stages'),
   'A browser regression must cover moving a teacher assignment across dates and stages.');
+assert.match(interactiveEditor, /async function saveAndApprove\(\)[\s\S]*?if\(hasUnsavedChanges\)[\s\S]*?await saveDraft\(\)[\s\S]*?await api\.approve\(\)/,
+  'The unified editor action must save changed drafts successfully before invoking the official approval API.');
+assert.match(interactiveEditor, /data-editor-save-approve[\s\S]*?حفظ واعتماد التوزيع بالكامل/,
+  'The interactive official-edit toolbar must expose one explicit full save-and-approve control.');
+assert.ok(interactiveEditor.includes('temporaryHoldIds.size||stagedSeatKeys.size') &&
+  interactiveEditor.includes('EXAM_COMMITTEES_VIEWER_MODE===true'),
+  'The unified approval control must retain administrator authorization and reject any non-empty temporary storage pool.');
+assert.ok(browserTests.includes('[data-editor-save-approve]') &&
+  browserTests.includes('officialSnapshot.assignments'),
+  'A browser regression must click the unified control and verify that its approved result reaches the official snapshot.');
 
 assert.ok(interactiveEditor.includes("tasks.length?tasks.join(''):'<div class=\"matrix-empty\"") &&
   interactiveEditor.includes("id+' .edm-ie-matrix .matrix-empty{min-height:42px;background:#fff"),
