@@ -1099,130 +1099,318 @@
       return a.startMin-b.startMin || String(a.id).localeCompare(String(b.id),'ar');
     });
   }
-  function signaturePages(date,scope,title,periodId,periodHeading) {
-    var model = signatureModel(date,scope,periodId), pages = [];
-    // Keep at most eleven committee rows on a sheet, but balance the final split
-    // across pages. This prevents a full first sheet followed by a mostly-empty one.
-    var maxRowsPerPage = 11;
-    var pageCount = Math.ceil(model.rows.length / maxRowsPerPage);
-    var baseRowsPerPage = pageCount ? Math.floor(model.rows.length / pageCount) : 0;
-    var extraRows = pageCount ? model.rows.length % pageCount : 0;
-    var rowOffset = 0;
-    for (var pageIndex = 0; pageIndex < pageCount; pageIndex++) {
-      var pageSize = baseRowsPerPage + (pageIndex < extraRows ? 1 : 0);
-      pages.push(model.rows.slice(rowOffset, rowOffset + pageSize));
-      rowOffset += pageSize;
-    }
-    if (!pages.length && (model.floorMonitors.length || model.specialRows.length)) pages.push([]);
-    if (!pages.length) return '';
-    var specialBody = model.specialRows.map(function(record) {
-      var firstName = val(record.inv1Name) || '—';
-      var hasSecondMonitor = Number(record.requiredMonitorCount || 2) > 1;
-      var secondName = val(record.inv2Name) || '—';
-      var names = hasSecondMonitor ? [firstName, secondName] : [firstName];
-      var nameMarkup = hasSecondMonitor
-        ? names.map(function(name,index) {
-            var monitorLabel = index === 0 ? 'المراقب الأول: ' : 'المراقب الثاني: ';
-            return '<div class="split-row" aria-label="' + monitorLabel + esc(name) + '">' + esc(name) + '</div>';
-          }).join('')
-        : '<div class="sig-single-row" aria-label="المراقب الأول: ' + esc(firstName) + '">' + esc(firstName) + '</div>';
-      var signatureMarkup = hasSecondMonitor
-        ? names.map(function(name,index) {
-            var monitorLabel = index === 0 ? 'توقيع المراقب الأول:' : 'توقيع المراقب الثاني:';
-            return '<div class="split-row" role="img" aria-label="' + monitorLabel + '"></div>';
-          }).join('')
-        : '<div class="sig-single-row sig-single-signature" role="img" aria-label="توقيع المراقب الأول:"></div>';
-      return '<tr class="special-signature-row"><td class="sig-special-label" colspan="3">اللجنة الخاصة</td>' +
-        '<td class="sig-invigilators">' + nameMarkup + '</td><td class="sig-signatures">' +
-        signatureMarkup + '</td></tr>';
-    }).join('');
-    return pages.map(function(pageRows,page) {
-      var lastPage = page === pages.length - 1;
-      var pageStartIndex = pages.slice(0, page).reduce(function(total, pageItems) {
-        return total + pageItems.length;
-      }, 0);
-      var visibleFloorCount = lastPage ? model.floorMonitors.filter(function(item) {
-        return val(item.name) && val(item.name) !== '—';
-      }).length : 0;
-      // Reserve the full physical height of the school header, period heading,
-      // and two-line table header. The earlier estimate was too small and let
-      // a tall two-monitor row spill its second half onto another PDF page.
-      var pageFixedReserveMm = 52 + (periodHeading ? 8 : 0);
-      var floorHeaderReserveMm = visibleFloorCount ? 18 : 0;
-      var floorDefaultRowHeightMm = 12;
-      var renderedRowCount = pageRows.length + (lastPage ? model.specialRows.length : 0);
-      var floorRowHeightMm = floorDefaultRowHeightMm;
-      var floorReserveMm = visibleFloorCount
-        ? floorHeaderReserveMm + visibleFloorCount * floorDefaultRowHeightMm : 0;
-      var signatureRowHeightMm = renderedRowCount
-        ? (281.5 - pageFixedReserveMm - floorReserveMm) / renderedRowCount : 20;
-      if (!renderedRowCount && visibleFloorCount) {
-        // A period containing only floor monitors still occupies a complete sheet.
-        floorRowHeightMm = (281.5 - pageFixedReserveMm - floorHeaderReserveMm) / visibleFloorCount;
+  var signatureTextMetricsCanvas = null;
+  var signatureTextMetricsContext = null;
+  var signatureTextMetricsCache = new Map();
+
+  function signatureWordWidthMm(word, fontSizePt, fontWeight) {
+    var text = String(word || '');
+    if (!text) return 0;
+    var cacheKey = String(fontWeight || 600) + '|' + String(fontSizePt || 12) + '|' + text;
+    if (signatureTextMetricsCache.has(cacheKey)) return signatureTextMetricsCache.get(cacheKey);
+    var widthMm = 0;
+    try {
+      if (!signatureTextMetricsCanvas) {
+        signatureTextMetricsCanvas = document.createElement('canvas');
+        signatureTextMetricsContext = signatureTextMetricsCanvas.getContext('2d');
       }
-      signatureRowHeightMm = Math.max(14, signatureRowHeightMm);
-      floorRowHeightMm = Math.max(12, floorRowHeightMm);
-      var body = pageRows.map(function(x,index) {
-        var firstName = val(x.inv1Name) || '—';
-        // Single-seat committees use one full-height name/signature cell. Two-seat
-        // committees retain the two stacked name rows and their matching sign lines.
-        var hasSecondMonitor = Number(x.requiredMonitorCount || 2) > 1;
-        var secondName = val(x.inv2Name) || '—';
-        var names = hasSecondMonitor ? [firstName, secondName] : [firstName];
-        var nameMarkup = hasSecondMonitor
-          ? names.map(function(name,index) {
-              var monitorLabel = index === 0 ? 'المراقب الأول: ' : 'المراقب الثاني: ';
-              return '<div class="split-row" aria-label="' + monitorLabel + esc(name) + '">' + esc(name) + '</div>';
-            }).join('')
-          : '<div class="sig-single-row" aria-label="المراقب الأول: ' + esc(firstName) + '">' + esc(firstName) + '</div>';
-        var signatureMarkup = hasSecondMonitor
-          ? names.map(function(name,index) {
-              var monitorLabel = index === 0 ? 'توقيع المراقب الأول:' : 'توقيع المراقب الثاني:';
-              return '<div class="split-row" role="img" aria-label="' + monitorLabel + '"></div>';
-            }).join('')
-          : '<div class="sig-single-row sig-single-signature" role="img" aria-label="توقيع المراقب الأول:"></div>';
-        var zebra = ((pageStartIndex + index) % 2) ? 'sig-row-even' : 'sig-row-odd';
-        return '<tr class="sig-committee-row ' + zebra + '" style="height:' + signatureRowHeightMm.toFixed(2) + 'mm">' +
-          '<td class="sig-committee">لجنة رقم ' + esc(x.committeeNum) + '</td>' +
-          '<td class="sig-grade">' + signatureGradeHtml(x) + '</td>' +
-          '<td class="sig-subject">' + esc(x.subject || '—') + '</td>' +
-          '<td class="sig-invigilators">' + nameMarkup + '</td><td class="sig-signatures">' +
-          signatureMarkup + '</td></tr>';
-      }).join('');
-      if (lastPage) body += specialBody.replace(/<tr class="special-signature-row"/g,
-        '<tr class="special-signature-row" style="height:' + signatureRowHeightMm.toFixed(2) + 'mm"');
-      var floorNumber = 0;
-      var floorRows = model.floorMonitors.map(function(item) {
-        if (!val(item.name) || val(item.name) === '—') return '';
-        floorNumber += 1;
-        return '<tr><td class="floor-index">' + floorNumber + '</td><td class="floor-name">' +
-          esc(item.name) + '</td><td class="floor-signature"></td></tr>';
-      }).join('');
-      var dutyList = model.floorMonitors.length && lastPage && floorRows
-        ? '<section class="floor-duty-section"><div class="floor-duty-title">مراقبو الدور</div>' +
-          '<table class="os-table floor-duty-table"><colgroup><col style="width:7%"><col style="width:68%"><col style="width:25%"></colgroup>' +
-          '<thead><tr><th>م</th><th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead><tbody>' + floorRows + '</tbody></table></section>'
-        : '';
-      return '<section class="os-page" data-signature-row-height-mm="' + signatureRowHeightMm.toFixed(2) +
-        '" data-floor-row-height-mm="' + floorRowHeightMm.toFixed(2) +
-        '" style="--sig-row-height:' + signatureRowHeightMm.toFixed(2) + 'mm;--sig-floor-row-height:' +
-        floorRowHeightMm.toFixed(2) + 'mm;height:281.5mm;min-height:281.5mm">' +
-        '<header class="official-header">' +
+      if (signatureTextMetricsContext) {
+        signatureTextMetricsContext.font = String(fontWeight || 600) + ' ' +
+          String(fontSizePt || 12) + 'pt "Noto Sans Arabic",sans-serif';
+        widthMm = signatureTextMetricsContext.measureText(text).width * 25.4 / 96 * 1.08;
+      }
+    } catch (_) {}
+    if (!Number.isFinite(widthMm) || widthMm <= 0) {
+      widthMm = Array.from(text).reduce(function(total, character) {
+        var code = character.codePointAt(0);
+        if (/\s/.test(character)) return total + Number(fontSizePt || 12) * 0.105;
+        if ((code >= 0x064B && code <= 0x065F) || code === 0x0670) return total;
+        if ((code >= 0x0600 && code <= 0x06FF) || (code >= 0x0750 && code <= 0x077F)) {
+          return total + Number(fontSizePt || 12) * 0.19;
+        }
+        return total + Number(fontSizePt || 12) * 0.16;
+      }, 0) * 1.08;
+    }
+    signatureTextMetricsCache.set(cacheKey, widthMm);
+    return widthMm;
+  }
+
+  function signatureTextLineCount(value, availableWidthMm, fontSizePt, fontWeight) {
+    var text = String(value == null ? '' : value).replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!text) return 1;
+    var maxWidth = Math.max(8, Number(availableWidthMm) || 40);
+    var gap = Number(fontSizePt || 12) * 0.105;
+    var lines = 1, currentWidth = 0;
+    text.split(' ').forEach(function(word) {
+      var wordWidth = signatureWordWidthMm(word, fontSizePt, fontWeight);
+      if (wordWidth > maxWidth) {
+        if (currentWidth > 0) { lines += 1; currentWidth = 0; }
+        Array.from(word).forEach(function(character) {
+          var characterWidth = signatureWordWidthMm(character, fontSizePt, fontWeight);
+          if (currentWidth > 0 && currentWidth + characterWidth > maxWidth) {
+            lines += 1;
+            currentWidth = 0;
+          }
+          currentWidth += characterWidth;
+        });
+        return;
+      }
+      var combined = currentWidth ? currentWidth + gap + wordWidth : wordWidth;
+      if (currentWidth > 0 && combined > maxWidth) {
+        lines += 1;
+        currentWidth = wordWidth;
+      } else {
+        currentWidth = combined;
+      }
+    });
+    return Math.max(1, lines);
+  }
+
+  function signatureRowMetrics(record, isSpecial) {
+    var firstName = val(record && record.inv1Name) || '—';
+    var hasSecondMonitor = Number(record && record.requiredMonitorCount || 2) > 1;
+    var secondName = val(record && record.inv2Name) || '—';
+    var firstLines = signatureTextLineCount(firstName, 59.5, 12.2, 600);
+    var secondLines = hasSecondMonitor
+      ? signatureTextLineCount(secondName, 59.5, 12.2, 600) : 0;
+    var nameLineHeight = 12.2 * 0.35278 * 1.22;
+    var nameHeight = hasSecondMonitor
+      ? (firstLines + secondLines) * nameLineHeight + 2.2
+      : firstLines * nameLineHeight + 3.0;
+    var subjectLines = signatureTextLineCount(record && record.subject || '—', 26.5, 11.8, 600);
+    var subjectHeight = subjectLines * (11.8 * 0.35278 * 1.2) + 2.0;
+    var minimum = hasSecondMonitor ? 17.8 : (isSpecial ? 10.0 : 14.3);
+    var height = Math.max(minimum, nameHeight, subjectHeight, 8.5);
+    return Math.ceil(height * 10) / 10;
+  }
+
+  function signatureFloorRowMetrics(item) {
+    var lines = signatureTextLineCount(item && item.name || '—', 117, 11.5, 600);
+    return Math.ceil(Math.max(10.2, lines * (11.5 * 0.35278 * 1.2) + 2.4) * 10) / 10;
+  }
+
+  function signaturePartitionRows(items, finalCapacityMm, floorReserveMm) {
+    var count = items.length;
+    if (!count) return [];
+    var maxRowsPerPage = 11;
+    var totalHeight = items.reduce(function(total, item) { return total + item.height; }, 0);
+    var minimumPages = Math.ceil(count / maxRowsPerPage);
+    var prefixHeights = [0];
+    items.forEach(function(item, index) {
+      prefixHeights[index + 1] = prefixHeights[index] + item.height;
+    });
+    for (var pageCount = minimumPages; pageCount <= count; pageCount++) {
+      var targetCount = count / pageCount;
+      var targetHeight = (totalHeight + floorReserveMm) / pageCount;
+      var states = Array.from({ length:pageCount + 1 }, function() { return new Array(count + 1).fill(null); });
+      states[0][0] = { cost:0, previous:0 };
+      for (var pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+        var pageCapacity = pageNumber === pageCount ? finalCapacityMm : 238;
+        for (var endIndex = 1; endIndex <= count; endIndex++) {
+          var best = null;
+          var maxCount = Math.min(maxRowsPerPage, endIndex);
+          for (var rowsOnPage = 1; rowsOnPage <= maxCount; rowsOnPage++) {
+            var startIndex = endIndex - rowsOnPage;
+            var rowsHeight = prefixHeights[endIndex] - prefixHeights[startIndex];
+            if (rowsHeight > pageCapacity + 0.01) break;
+            var previous = states[pageNumber - 1][startIndex];
+            if (!previous) continue;
+            var pageLoad = rowsHeight + (pageNumber === pageCount ? floorReserveMm : 0);
+            var countPenalty = Math.pow(rowsOnPage - targetCount, 2) * 250;
+            var heightPenalty = Math.pow(pageLoad - targetHeight, 2);
+            var cost = previous.cost + countPenalty + heightPenalty;
+            if (!best || cost < best.cost) best = { cost:cost, previous:startIndex };
+          }
+          states[pageNumber][endIndex] = best;
+        }
+      }
+      if (!states[pageCount][count]) continue;
+      var pages = [], cursor = count;
+      for (var pageIndex = pageCount; pageIndex > 0; pageIndex--) {
+        var state = states[pageIndex][cursor];
+        if (!state) { pages = []; break; }
+        pages.unshift(items.slice(state.previous, cursor));
+        cursor = state.previous;
+      }
+      if (pages.length === pageCount && cursor === 0) return pages;
+    }
+    return [];
+  }
+
+  function signaturePages(date,scope,title,periodId,periodHeading) {
+    var model = signatureModel(date,scope,periodId);
+    var rowItems = model.rows.map(function(record) {
+      return { kind:'committee', record:record, height:signatureRowMetrics(record, false) };
+    });
+    model.specialRows.forEach(function(record) {
+      rowItems.push({ kind:'special', record:record, height:signatureRowMetrics(record, true) });
+    });
+    var floorItems = model.floorMonitors.filter(function(item) {
+      return val(item.name) && val(item.name) !== '—';
+    }).map(function(item, index) {
+      return { name:val(item.name), serial:index + 1, minHeight:signatureFloorRowMetrics(item) };
+    });
+    if (!rowItems.length && !floorItems.length) return '';
+
+    var pageBodyCapacityMm = 238;
+    var floorHeaderReserveMm = floorItems.length ? 16.85 : 0;
+    var floorRowsMinimumMm = floorItems.reduce(function(total, item) { return total + item.minHeight; }, 0);
+    var smallestCommitteeRow = rowItems.length
+      ? Math.min.apply(null, rowItems.map(function(item) { return item.height; })) : 0;
+    var floorOnCommitteePage = !!(rowItems.length && floorItems.length &&
+      floorHeaderReserveMm + floorRowsMinimumMm <= pageBodyCapacityMm - smallestCommitteeRow);
+    var floorReserveMm = floorOnCommitteePage ? floorHeaderReserveMm + floorRowsMinimumMm : 0;
+    var finalCapacityMm = pageBodyCapacityMm - floorReserveMm;
+    var committeePages = rowItems.length
+      ? signaturePartitionRows(rowItems, finalCapacityMm, floorReserveMm) : [];
+    if (rowItems.length && !committeePages.length) {
+      // A very large floor roster must not force a committee row out of its own page.
+      floorOnCommitteePage = false;
+      floorReserveMm = 0;
+      finalCapacityMm = pageBodyCapacityMm;
+      committeePages = signaturePartitionRows(rowItems, finalCapacityMm, 0);
+    }
+    if (rowItems.length && !committeePages.length) {
+      // Keep an unusually long single row intact; the page is allowed to grow rather than clip its text.
+      committeePages = rowItems.map(function(item) { return [item]; });
+    }
+
+    var floorOnlyPages = [];
+    if (floorItems.length && !floorOnCommitteePage) {
+      var floorCapacityMm = pageBodyCapacityMm - floorHeaderReserveMm;
+      var currentChunk = [], currentHeight = 0;
+      floorItems.forEach(function(item) {
+        if (currentChunk.length && currentHeight + item.minHeight > floorCapacityMm) {
+          floorOnlyPages.push(currentChunk);
+          currentChunk = [];
+          currentHeight = 0;
+        }
+        currentChunk.push(item);
+        currentHeight += item.minHeight;
+      });
+      if (currentChunk.length) floorOnlyPages.push(currentChunk);
+    }
+
+    function distributeFloorHeights(items, availableHeightMm) {
+      if (!items.length) return [];
+      var minimumHeight = items.reduce(function(total, item) { return total + item.minHeight; }, 0);
+      var extraPerRow = Math.max(0, availableHeightMm - minimumHeight) / items.length;
+      return items.map(function(item) {
+        return Math.ceil(Math.min(28, item.minHeight + extraPerRow) * 10) / 10;
+      });
+    }
+
+    function headerHtml() {
+      return '<header class="official-header sig-official-header">' +
         '<div class="header-right" dir="rtl"><span class="sig-header-line">سلطنة عُمان</span>' +
         '<span class="sig-header-line">وزارة التعليم</span>' +
         '<span class="sig-school-name">مدرسة أبو دجانة الأنصاري للبنين ' +
-        '<bdi class="sig-school-range" dir="ltr" lang="en" style="direction:ltr;unicode-bidi:bidi-override">(9-12)</bdi></span></div>' +
+        '<bdi class="sig-school-range" dir="ltr" lang="en">(9-12)</bdi></span></div>' +
         '<div class="header-center"><h1>' + esc(title || 'كشف التوقيع على المراقبة') + '</h1>' +
         (periodHeading ? '<div class="sig-period-heading">' + esc(periodHeading) + '</div>' : '') +
-        '</div><div class="header-left" dir="rtl">' + esc(termLabel()) +
+        '</div><div class="header-left" dir="rtl"><div class="sig-term-line">' + esc(termLabel()) + '</div>' +
         '<div class="sig-date-line">اليوم: ' + esc(model.day) + ' <span class="sig-date-separator">|</span> التاريخ: ' +
-        '<bdi dir="ltr" class="sig-date-value">' + esc(displayDate(date)) + '</bdi></div></div></header>' +
-        '<table class="os-table sig-signature-table"><colgroup>' +
-        '<col style="width:13%"><col style="width:9%"><col style="width:20%"><col style="width:36%"><col style="width:22%">' +
-        '</colgroup><thead><tr><th>رقم اللجنة</th><th>الصف</th><th>المادة</th>' +
-        '<th>أسماء المراقبين</th><th>التوقيع</th></tr></thead><tbody>' + body +
-        '</tbody></table>' + (lastPage ? dutyList + approvalHtml() : '') + '</section>';
-    }).join('');
+        '<bdi dir="ltr" class="sig-date-value">' + esc(displayDate(date)) + '</bdi></div></div>' +
+        '<div class="sig-double-rule"><span></span><span></span></div></header>';
+    }
+
+    function floorSectionHtml(items, heights) {
+      if (!items.length) return '';
+      var rows = items.map(function(item, index) {
+        var rowHeight = heights[index] || item.minHeight;
+        return '<tr class="floor-duty-row" style="height:' + rowHeight.toFixed(1) +
+          'mm;min-height:' + rowHeight.toFixed(1) + 'mm" data-floor-row-height-mm="' +
+          rowHeight.toFixed(1) + '"><td class="floor-index"><bdi dir="ltr">' + item.serial +
+          '</bdi></td><td class="floor-name">' + esc(item.name) +
+          '</td><td class="floor-signature"></td></tr>';
+      }).join('');
+      return '<section class="floor-duty-section"><div class="floor-duty-title">مراقبو الدور</div>' +
+        '<table class="os-table floor-duty-table" dir="rtl"><colgroup>' +
+        '<col style="width:8%"><col style="width:66%"><col style="width:26%"></colgroup>' +
+        '<thead><tr><th>م</th><th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></section>';
+    }
+
+    function renderPage(pageRows, pageFloors, pageFloorHeights, pageIndex, pageCount, floorOnly) {
+      var rowHeightTotal = pageRows.reduce(function(total, item) { return total + item.height; }, 0);
+      var averageRowHeight = pageRows.length ? rowHeightTotal / pageRows.length : 0;
+      var floorHeightTotal = pageFloorHeights.reduce(function(total, height) { return total + height; }, 0);
+      var averageFloorHeight = pageFloorHeights.length ? floorHeightTotal / pageFloorHeights.length : 0;
+      var body = pageRows.map(function(item, index) {
+        var record = item.record;
+        var firstName = val(record.inv1Name) || '—';
+        var hasSecondMonitor = Number(record.requiredMonitorCount || 2) > 1;
+        var secondName = val(record.inv2Name) || '—';
+        var names = hasSecondMonitor ? [firstName, secondName] : [firstName];
+        var nameMarkup = names.map(function(name, nameIndex) {
+          var monitorLabel = nameIndex === 0 ? 'المراقب الأول: ' : 'المراقب الثاني: ';
+          var rowClass = hasSecondMonitor ? 'split-row' : 'sig-single-row';
+          return '<div class="' + rowClass + '" aria-label="' + monitorLabel + esc(name) + '">' +
+            esc(name) + '</div>';
+        }).join('');
+        var signatureMarkup = names.map(function(name, nameIndex) {
+          var monitorLabel = nameIndex === 0 ? 'توقيع المراقب الأول:' : 'توقيع المراقب الثاني:';
+          var rowClass = hasSecondMonitor ? 'split-row' : 'sig-single-row sig-single-signature';
+          return '<div class="' + rowClass + '" role="img" aria-label="' + monitorLabel + '"></div>';
+        }).join('');
+        var rowClassName = ((pageIndex + index) % 2) ? 'sig-row-even' : 'sig-row-odd';
+        var heightStyle = '--sig-row-height:' + item.height.toFixed(1) + 'mm;height:auto;min-height:' +
+          item.height.toFixed(1) + 'mm';
+        if (item.kind === 'special') {
+          return '<tr class="special-signature-row ' + rowClassName + '" data-signature-row-height-mm="' +
+            item.height.toFixed(1) + '" style="' + heightStyle + '">' +
+            '<td class="sig-special-label" colspan="3">اللجنة الخاصة</td>' +
+            '<td class="sig-invigilators">' + nameMarkup + '</td><td class="sig-signatures">' +
+            signatureMarkup + '</td></tr>';
+        }
+        return '<tr class="sig-committee-row ' + rowClassName + '" data-signature-row-height-mm="' +
+          item.height.toFixed(1) + '" style="' + heightStyle + '">' +
+          '<td class="sig-committee">لجنة رقم <bdi dir="ltr" lang="en">' +
+          esc(record.committeeNum) + '</bdi></td>' +
+          '<td class="sig-grade">' + signatureGradeHtml(record) + '</td>' +
+          '<td class="sig-subject">' + esc(record.subject || '—') + '</td>' +
+          '<td class="sig-invigilators">' + nameMarkup + '</td><td class="sig-signatures">' +
+          signatureMarkup + '</td></tr>';
+      }).join('');
+
+      var pageBody = '<section class="os-page' + (floorOnly ? ' os-floor-only-page' : '') +
+        '" data-signature-page-index="' + (pageIndex + 1) + '" data-signature-page-count="' + pageCount +
+        '" data-signature-row-height-mm="' + averageRowHeight.toFixed(1) +
+        '" data-signature-row-max-height-mm="' + (pageRows.length ? Math.max.apply(null, pageRows.map(function(item) { return item.height; })).toFixed(1) : '0') +
+        '" data-floor-row-height-mm="' + averageFloorHeight.toFixed(1) +
+        '" data-committee-count="' + pageRows.filter(function(item) { return item.kind === 'committee'; }).length +
+        '" data-floor-count="' + pageFloors.length + '" style="--sig-row-height:' + averageRowHeight.toFixed(1) +
+        'mm;--sig-floor-row-height:' + averageFloorHeight.toFixed(1) + 'mm;height:279mm;min-height:279mm;max-height:279mm">' +
+        headerHtml();
+      if (!floorOnly) {
+        pageBody += '<table class="os-table sig-signature-table" dir="rtl"><colgroup>' +
+          '<col style="width:15%"><col style="width:9%"><col style="width:16%">' +
+          '<col style="width:34%"><col style="width:26%"></colgroup><thead><tr>' +
+          '<th>رقم اللجنة</th><th>الصف</th><th>المادة</th><th>أسماء المراقبين</th><th>التوقيع</th>' +
+          '</tr></thead><tbody>' + body + '</tbody></table>';
+      }
+      pageBody += floorSectionHtml(pageFloors, pageFloorHeights) + '</section>';
+      return pageBody;
+    }
+
+    var renderedPages = [];
+    var totalPages = committeePages.length + floorOnlyPages.length;
+    committeePages.forEach(function(pageRows, pageIndex) {
+      var isLastCommitteePage = pageIndex === committeePages.length - 1;
+      var pageFloors = isLastCommitteePage && floorOnCommitteePage ? floorItems : [];
+      var pageRowsHeight = pageRows.reduce(function(total, item) { return total + item.height; }, 0);
+      var floorAvailableHeight = pageFloors.length
+        ? pageBodyCapacityMm - pageRowsHeight - floorHeaderReserveMm : 0;
+      var floorHeights = distributeFloorHeights(pageFloors, floorAvailableHeight);
+      renderedPages.push(renderPage(pageRows, pageFloors, floorHeights,
+        renderedPages.length, totalPages, false));
+    });
+    floorOnlyPages.forEach(function(pageFloors) {
+      var floorHeights = distributeFloorHeights(pageFloors, pageBodyCapacityMm - floorHeaderReserveMm);
+      renderedPages.push(renderPage([], pageFloors, floorHeights,
+        renderedPages.length, totalPages, true));
+    });
+    return renderedPages.join('');
   }
   // Kept as a no-op compatibility hook; the daily sheet no longer prints approval blocks.
   function approvalHtml() { return ''; }
@@ -2138,6 +2326,57 @@
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:25%!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table tr{height:var(--sig-floor-row-height)!important;min-height:var(--sig-floor-row-height)!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table td{height:var(--sig-floor-row-height)!important;}',
+      // The daily signature sheet is a data-driven A4 portrait document; its layout is isolated from every other print report.
+      '#'+ROOT_ID+' .os-page{width:190mm!important;height:279mm!important;min-height:279mm!important;max-height:279mm!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;position:relative!important;direction:rtl!important;background:#fff!important;color:#0F172A!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#'+ROOT_ID+' .os-page:last-child{break-after:auto!important;page-break-after:auto!important;}',
+      '#'+ROOT_ID+' .os-page .official-header{width:100%!important;height:31mm!important;min-height:31mm!important;max-height:31mm!important;flex:0 0 31mm!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;direction:rtl!important;gap:0!important;padding:0 0 1mm!important;margin:0!important;border:0!important;background:#fff!important;position:relative!important;box-sizing:border-box!important;}',
+      '#'+ROOT_ID+' .os-page .header-right{width:34%!important;flex:0 0 34%!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:center!important;text-align:right!important;direction:rtl!important;white-space:nowrap!important;padding-left:1mm!important;font:600 10.2pt/1.3 "Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;color:#1B365D!important;}',
+      '#'+ROOT_ID+' .os-page .header-right .sig-header-line{display:block!important;width:100%!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-weight:600!important;color:#1B365D!important;white-space:nowrap!important;}',
+      '#'+ROOT_ID+' .os-page .header-right .sig-school-name{display:block!important;width:100%!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:9.2pt!important;font-weight:600!important;line-height:1.25!important;color:#0F172A!important;white-space:nowrap!important;}',
+      '#'+ROOT_ID+' .os-page .header-center{width:37%!important;flex:0 0 37%!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:1.6mm!important;text-align:center!important;padding:0 1mm!important;border:0!important;background:#fff!important;}',
+      '#'+ROOT_ID+' .os-page .header-center h1{margin:0!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:15.5pt!important;line-height:1.25!important;font-weight:700!important;color:#1B365D!important;text-align:center!important;text-decoration:none!important;white-space:nowrap!important;}',
+      '#'+ROOT_ID+' .os-page .header-left{width:29%!important;flex:0 0 29%!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;text-align:right!important;direction:rtl!important;padding-right:.4mm!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:9.3pt!important;line-height:1.55!important;font-weight:600!important;color:#0F172A!important;white-space:nowrap!important;}',
+      '#'+ROOT_ID+' .os-page .sig-term-line{font-family:"Noto Sans Arabic",sans-serif!important;font-size:9.3pt!important;font-weight:600!important;color:#0F172A!important;white-space:nowrap!important;}',
+      '#'+ROOT_ID+' .os-page .sig-period-heading{display:inline-block!important;align-self:center!important;margin:0!important;padding:1mm 8mm 1.1mm!important;border:1px solid #A9863C!important;border-radius:4px!important;background:#F6F1E6!important;color:#6B5014!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11pt!important;line-height:1.25!important;font-weight:700!important;text-align:center!important;white-space:nowrap!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
+      '#'+ROOT_ID+' .os-page .sig-date-line{margin-top:1mm!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:9.3pt!important;font-weight:600!important;color:#0F172A!important;white-space:nowrap!important;}',
+      '#'+ROOT_ID+' .os-page .sig-date-separator{padding:0 .5mm!important;color:#64748B!important;}',
+      '#'+ROOT_ID+' .os-page .sig-date-value,#'+ROOT_ID+' .os-page .sig-school-range{display:inline-block!important;direction:ltr!important;unicode-bidi:isolate!important;white-space:nowrap!important;font-family:"Noto Sans Arabic",sans-serif!important;}',
+      '#'+ROOT_ID+' .os-page .sig-double-rule{position:absolute!important;bottom:0!important;left:0!important;right:0!important;height:3.2px!important;width:100%!important;display:flex!important;flex-direction:column!important;gap:.35px!important;}',
+      '#'+ROOT_ID+' .os-page .sig-double-rule span:first-child{height:2.2px!important;background:#1B365D!important;width:100%!important;}',
+      '#'+ROOT_ID+' .os-page .sig-double-rule span:last-child{height:1px!important;background:#A9863C!important;width:100%!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table{width:100%!important;table-layout:fixed!important;flex:0 0 auto!important;border-collapse:collapse!important;border:1.5px solid #1B365D!important;direction:rtl!important;margin:1mm 0 0!important;color:#0F172A!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table thead{display:table-header-group!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table th{height:8mm!important;padding:1mm .7mm!important;border:1px solid #CBD5E1!important;background:#1B365D!important;color:#FFFFFF!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:700!important;line-height:1.2!important;text-align:center!important;white-space:nowrap!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table td{padding:.35mm .8mm!important;border:1px solid #CBD5E1!important;color:#0F172A!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:11.8pt!important;text-align:center!important;vertical-align:middle!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;box-sizing:border-box!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table tbody tr{height:auto!important;min-height:0!important;max-height:none!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee{width:15%!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:700!important;color:#1B365D!important;white-space:nowrap!important;padding:0 1mm!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-grade{width:9%!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:12pt!important;font-weight:700!important;color:#1B365D!important;white-space:nowrap!important;direction:rtl!important;padding:0 .5mm!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-subject{width:16%!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:11.8pt!important;font-weight:600!important;line-height:1.2!important;padding:1mm!important;text-align:center!important;white-space:pre-line!important;overflow-wrap:anywhere!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-invigilators{width:34%!important;padding:0!important;text-align:right!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-signatures{width:26%!important;padding:0!important;background-clip:padding-box!important;}',
+      '#'+ROOT_ID+' .os-page .sig-row-even td{background:#F4F6FA!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
+      '#'+ROOT_ID+' .os-page .sig-row-odd td{background:#FFFFFF!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee-row>td,#'+ROOT_ID+' .os-page .sig-signature-table .special-signature-row>td{height:auto!important;min-height:0!important;max-height:none!important;}',
+      '#'+ROOT_ID+' .os-page .sig-invigilators .split-row,#'+ROOT_ID+' .os-page .sig-signatures .split-row{display:flex!important;align-items:center!important;justify-content:flex-start!important;min-height:calc(var(--sig-row-height,17.8mm)/2)!important;height:auto!important;max-height:none!important;padding:.5mm 1mm!important;line-height:1.15!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;word-break:normal!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;font-weight:600!important;color:#0F172A!important;box-sizing:border-box!important;}',
+      '#'+ROOT_ID+' .os-page .sig-invigilators .split-row:first-child,#'+ROOT_ID+' .os-page .sig-signatures .split-row:first-child{border-bottom:1.3px solid #94A3B8!important;}',
+      '#'+ROOT_ID+' .os-page .sig-invigilators .split-row:last-child,#'+ROOT_ID+' .os-page .sig-signatures .split-row:last-child{border-top:0!important;}',
+      '#'+ROOT_ID+' .os-page .sig-invigilators .sig-single-row,#'+ROOT_ID+' .os-page .sig-signatures .sig-single-row{display:flex!important;align-items:center!important;justify-content:flex-start!important;min-height:var(--sig-row-height,14.3mm)!important;height:auto!important;max-height:none!important;padding:.7mm 2mm!important;line-height:1.15!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:12.2pt!important;font-weight:600!important;color:#0F172A!important;box-sizing:border-box!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signatures .sig-single-signature{border:0!important;background:transparent!important;}',
+      '#'+ROOT_ID+' .os-page .sig-grade-pair{display:inline-block!important;direction:ltr!important;unicode-bidi:bidi-override!important;white-space:nowrap!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:12pt!important;font-weight:700!important;color:#1B365D!important;}',
+      '#'+ROOT_ID+' .os-page .sig-grade-pair span{direction:ltr!important;unicode-bidi:bidi-override!important;}',
+      '#'+ROOT_ID+' .os-page .sig-special-label{font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:10.4pt!important;font-weight:700!important;color:#6B5014!important;background:#F6F1E6!important;text-align:center!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-section{width:100%!important;flex:0 0 auto!important;display:flex!important;flex-direction:column!important;min-height:0!important;margin:2.65mm 0 0!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-title{height:7mm!important;min-height:7mm!important;max-height:7mm!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;margin:0!important;padding:1mm 3.7mm!important;border:0!important;background:#2B4C7E!important;color:#FFFFFF!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11pt!important;font-weight:700!important;line-height:1.15!important;text-align:right!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table{display:table!important;width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;border:1.5px solid #1B365D!important;margin:0!important;direction:rtl!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table thead{display:table-header-group!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table th{height:7.2mm!important;padding:1px 3px!important;border:1px solid #CBD5E1!important;background:#E8EEF5!important;color:#1B365D!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:10.6pt!important;font-weight:700!important;text-align:center!important;line-height:1.15!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table td{height:auto!important;padding:0!important;border:1px solid #CBD5E1!important;vertical-align:middle!important;overflow:visible!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table tr{height:auto!important;min-height:0!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:8%!important;text-align:center!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:600!important;color:#1B365D!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:66%!important;padding:1mm 3mm!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:11.5pt!important;font-weight:600!important;line-height:1.18!important;color:#0F172A!important;white-space:normal!important;overflow-wrap:anywhere!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:26%!important;}',
+      '#'+ROOT_ID+' .os-page .os-approvals{display:none!important;}#'+ROOT_ID+' .os-page .sig-daily-stats{display:none!important;}',
+      '@media print{#'+ROOT_ID+' .os-page{width:190mm!important;height:279mm!important;min-height:279mm!important;max-height:279mm!important;margin:0!important;padding:0!important;box-shadow:none!important;overflow:hidden!important;break-after:page!important;page-break-after:always!important;}#'+ROOT_ID+' .os-page:last-child{break-after:auto!important;page-break-after:auto!important;}}',
     ].join('');
   }
   function renderRoot(html,kind) {
@@ -2531,7 +2770,7 @@
     return kind === 'matrix' || kind === 'hours';
   }
   function pageMarginFor(kind) {
-    if (kind === 'signature') return '7.5mm 10mm 8mm 10mm';
+    if (kind === 'signature') return '9mm 10mm';
     if (kind === 'matrix') return '4.5mm';
     return kind === 'hours' ? '8mm' : '10mm';
   }
