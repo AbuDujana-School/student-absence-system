@@ -1101,12 +1101,17 @@
   }
   function signaturePages(date,scope,title,periodId,periodHeading) {
     var model = signatureModel(date,scope,periodId), pages = [];
-    // Eleven complete committee rows per A4 page leave enough space for readable
-    // 14pt Arabic names and the floor-monitor signature section on the final page.
-    // Each page is generated as a complete sheet, so committee rows remain intact.
-    var rowsPerPage = 11;
-    for (var i=0;i<model.rows.length;i+=rowsPerPage) {
-      pages.push(model.rows.slice(i,i+rowsPerPage));
+    // Keep at most eleven committee rows on a sheet, but balance the final split
+    // across pages. This prevents a full first sheet followed by a mostly-empty one.
+    var maxRowsPerPage = 11;
+    var pageCount = Math.ceil(model.rows.length / maxRowsPerPage);
+    var baseRowsPerPage = pageCount ? Math.floor(model.rows.length / pageCount) : 0;
+    var extraRows = pageCount ? model.rows.length % pageCount : 0;
+    var rowOffset = 0;
+    for (var pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+      var pageSize = baseRowsPerPage + (pageIndex < extraRows ? 1 : 0);
+      pages.push(model.rows.slice(rowOffset, rowOffset + pageSize));
+      rowOffset += pageSize;
     }
     if (!pages.length && (model.floorMonitors.length || model.specialRows.length)) pages.push([]);
     if (!pages.length) return '';
@@ -1132,6 +1137,19 @@
         signatureMarkup + '</td></tr>';
     }).join('');
     return pages.map(function(pageRows,page) {
+      var visibleFloorCount = lastPage ? model.floorMonitors.filter(function(item) {
+        return val(item.name) && val(item.name) !== '—';
+      }).length : 0;
+      // A4 portrait printable height with the current approved margins:
+      // 297mm - 7.5mm top - 8mm bottom = 281.5mm.
+      // Reserve room for the header/table headings and the final floor-monitor block,
+      // then distribute the remaining height evenly among all committee rows.
+      var pageFixedReserveMm = 30 + (periodHeading ? 6 : 0);
+      var floorReserveMm = visibleFloorCount ? 19 + visibleFloorCount * 12 : 0;
+      var renderedRowCount = pageRows.length + (lastPage ? model.specialRows.length : 0);
+      var signatureRowHeightMm = renderedRowCount
+        ? (281.5 - pageFixedReserveMm - floorReserveMm) / renderedRowCount : 20;
+      signatureRowHeightMm = Math.max(14, signatureRowHeightMm);
       var body = pageRows.map(function(x,index) {
         var firstName = val(x.inv1Name) || '—';
         // Single-seat committees use one full-height name/signature cell. Two-seat
@@ -1152,7 +1170,7 @@
             }).join('')
           : '<div class="sig-single-row sig-single-signature" role="img" aria-label="توقيع المراقب الأول:"></div>';
         var zebra = ((page * rowsPerPage + index) % 2) ? 'sig-row-even' : 'sig-row-odd';
-        return '<tr class="sig-committee-row ' + zebra + '">' +
+        return '<tr class="sig-committee-row ' + zebra + '" style="height:' + signatureRowHeightMm.toFixed(2) + 'mm">' +
           '<td class="sig-committee">لجنة رقم ' + esc(x.committeeNum) + '</td>' +
           '<td class="sig-grade">' + signatureGradeHtml(x) + '</td>' +
           '<td class="sig-subject">' + esc(x.subject || '—') + '</td>' +
@@ -1160,7 +1178,8 @@
           signatureMarkup + '</td></tr>';
       }).join('');
       var lastPage = page === pages.length - 1;
-      if (lastPage) body += specialBody;
+      if (lastPage) body += specialBody.replace(/<tr class="special-signature-row"/g,
+        '<tr class="special-signature-row" style="height:' + signatureRowHeightMm.toFixed(2) + 'mm"');
       var floorNumber = 0;
       var floorRows = model.floorMonitors.map(function(item) {
         if (!val(item.name) || val(item.name) === '—') return '';
@@ -1170,10 +1189,12 @@
       }).join('');
       var dutyList = model.floorMonitors.length && lastPage && floorRows
         ? '<section class="floor-duty-section"><div class="floor-duty-title">مراقبو الدور</div>' +
-          '<table class="os-table floor-duty-table"><thead><tr><th>م</th>' +
-          '<th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead><tbody>' + floorRows + '</tbody></table></section>'
+          '<table class="os-table floor-duty-table"><colgroup><col style="width:7%"><col style="width:68%"><col style="width:25%"></colgroup>' +
+          '<thead><tr><th>م</th><th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead><tbody>' + floorRows + '</tbody></table></section>'
         : '';
-      return '<section class="os-page"><header class="official-header">' +
+      return '<section class="os-page" data-signature-row-height-mm="' + signatureRowHeightMm.toFixed(2) +
+        '" style="--sig-row-height:' + signatureRowHeightMm.toFixed(2) + 'mm;height:281.5mm;min-height:281.5mm">' +
+        '<header class="official-header">' +
         '<div class="header-right" dir="rtl"><span class="sig-header-line">سلطنة عُمان</span>' +
         '<span class="sig-header-line">وزارة التعليم</span>' +
         '<span class="sig-school-name">مدرسة أبو دجانة الأنصاري للبنين ' +
@@ -2083,6 +2104,28 @@
       '#'+ROOT_ID+' .om-reference-table tbody tr td.om-floor-cell.om-empty-grade,#'+ROOT_ID+' .om-reference-table tbody tr td.om-floor-cell.om-monitor-cell{background:#CFFAFE!important;color:#155E75!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-reference-table tbody tr td.om-floor-cell.om-monitor-cell .om-floor-indicator{color:#155E75!important;}',
       '@media print{#'+ROOT_ID+' .no-print{display:none!important;}#'+ROOT_ID+' .om-page.om-reference-page{height:auto!important;min-height:0!important;max-height:none!important;width:287.95mm!important;margin:0!important;padding:0!important;overflow:hidden!important;}}',
+      // Daily signature sheet: consistent Times New Roman typography and full-height,
+      // evenly distributed rows. Later rules intentionally override legacy print sizing.
+      '#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .os-page *{font-family:"Times New Roman",serif!important;}',
+      '#'+ROOT_ID+' .os-page{height:281.5mm!important;min-height:281.5mm!important;max-height:281.5mm!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;overflow:visible!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table{width:100%!important;table-layout:fixed!important;flex:0 0 auto!important;margin-bottom:1mm!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee-row,#'+ROOT_ID+' .os-page .sig-signature-table .special-signature-row{height:var(--sig-row-height)!important;min-height:var(--sig-row-height)!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee-row>td,#'+ROOT_ID+' .os-page .sig-signature-table .special-signature-row>td{height:var(--sig-row-height)!important;padding-top:0!important;padding-bottom:0!important;}',
+      '#'+ROOT_ID+' .os-page .sig-invigilators .split-row{font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;line-height:1.12!important;height:calc(var(--sig-row-height) / 2)!important;min-height:calc(var(--sig-row-height) / 2)!important;max-height:calc(var(--sig-row-height) / 2)!important;padding:.5mm 1mm!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;display:flex!important;align-items:center!important;}',
+      '#'+ROOT_ID+' .os-page .sig-invigilators .split-row{justify-content:flex-start!important;text-align:right!important;}',
+      '#'+ROOT_ID+' .os-page .sig-invigilators .sig-single-row{font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;line-height:1.12!important;height:var(--sig-row-height)!important;min-height:var(--sig-row-height)!important;max-height:var(--sig-row-height)!important;padding:.5mm 1mm!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;justify-content:flex-start!important;text-align:right!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signatures .split-row{height:calc(var(--sig-row-height) / 2)!important;min-height:calc(var(--sig-row-height) / 2)!important;max-height:calc(var(--sig-row-height) / 2)!important;padding:.5mm 1mm!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signatures .sig-single-signature{height:var(--sig-row-height)!important;min-height:var(--sig-row-height)!important;max-height:var(--sig-row-height)!important;}',
+      '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee{font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;}',
+      '#'+ROOT_ID+' .os-page .sig-invigilators .split-row,#'+ROOT_ID+' .os-page .sig-invigilators .sig-single-row{font-size:14pt!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-section{width:100%!important;margin-top:2mm!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-title{text-align:center!important;font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table{width:100%!important;table-layout:fixed!important;margin-top:1mm!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:7%!important;text-align:center!important;font-family:"Times New Roman",serif!important;font-size:11pt!important;font-weight:400!important;padding-left:.4mm!important;padding-right:.4mm!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:68%!important;text-align:right!important;font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;line-height:1.08!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;padding:1mm 2mm!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:25%!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table tr{height:12mm!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table th{font-family:"Times New Roman",serif!important;font-size:11pt!important;font-weight:400!important;}',
     ].join('');
   }
   function renderRoot(html,kind) {
