@@ -240,19 +240,25 @@ const AllocationEngine = {
       const intervals = segments.map(reliableInterval);
       return intervals.length && intervals.every(Boolean) ? intervals : null;
     };
-    // Automatic distribution reserves a special-committee monitor for the
-    // whole date, regardless of whether ordinary committee times overlap.
-    // The interactive editor deliberately uses the interval-aware validator
-    // so the General Admin can still make a deliberate, non-overlapping move.
-    // Keep those two policies separate: auto-allocation must not consume a
-    // teacher already committed to a special session elsewhere that day.
+    // A special committee blocks an ordinary committee only when its real
+    // interval overlaps. Missing or malformed times remain a conservative
+    // conflict: the allocator must never assume an unverified interval is free.
     const hasSpecialDutyConflict = (teacherId, committee) => {
       const id = String(teacherId || '').trim();
       const day = String(committee?.date || '').slice(0, 10).replace(/-/g, '/');
       if (!id || !day) return false;
-      return (specialDutyRecordsByTeacher.get(id) || []).some(record =>
-        String(record?.date || '').slice(0, 10).replace(/-/g, '/') === day
-      );
+      const records = (specialDutyRecordsByTeacher.get(id) || [])
+        .filter(record => String(record?.date || '').slice(0, 10).replace(/-/g, '/') === day);
+      if (!records.length) return false;
+      const candidate = reliableInterval(committee);
+      if (!candidate) return true;
+      return records.some(record => {
+        const intervals = specialIntervals(record);
+        if (!intervals) return true;
+        return intervals.some(interval =>
+          candidate.start < interval.end && interval.start < candidate.end
+        );
+      });
     };
     const specialCoreRecords = activeSpecialRecords
       .filter(record => Array.isArray(record.stageIds) &&
