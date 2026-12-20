@@ -1445,6 +1445,31 @@
     return ok;
   }
   function approve(){if(mode==='proposal')byId('edm-proposal-approve')?.click();else if(mode==='edit')byId('exam-workspace-approve-edit')?.click();}
+  function activateMatrixTargetCell(matrixCell) {
+    if(!matrixCell||!selected||currentMode()!=='edit')return false;
+    const targetTeacherId=String(matrixCell.dataset.editorTargetTeacher||'');
+    if(targetTeacherId===String(selected.teacherId||'')){
+      selected=null;
+      root?.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
+        item.classList.remove('selected');item.setAttribute('aria-pressed','false');
+      });
+      notify('أُلغي تحديد بطاقة اللجنة.','info');
+      return true;
+    }
+    const source={...selected};
+    selected=null;
+    const moved=moveMatrixCardToTeacher(source,targetTeacherId,
+      String(matrixCell.dataset.editorTargetDate||''));
+    if(!moved){
+      selected=source;
+      const selectedCard=[...(root?.querySelectorAll('.matrix-task.committee[data-editor-uid][data-editor-slot]')||[])]
+        .find(item=>item.dataset.editorUid===String(source.fromUid||'')&&
+          item.dataset.editorSlot===String(source.fromSlot||''));
+      selectedCard?.classList.add('selected');
+      selectedCard?.setAttribute('aria-pressed','true');
+    }
+    return true;
+  }
   function clickHandler(event) {
     const button=event.target.closest('button');
     if(button){
@@ -1486,31 +1511,15 @@
             ' بدلاً من البطاقة السابقة.','info');
           return;
         }
-      }
-      if(matrixCell&&selected){
-        const targetTeacherId=String(matrixCell.dataset.editorTargetTeacher||'');
-        if(targetTeacherId===String(selected.teacherId||'')){
-          selected=null;
-          root?.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
-            item.classList.remove('selected');item.setAttribute('aria-pressed','false');
-          });
-          notify('أُلغي تحديد بطاقة اللجنة.','info');
+        // A teacher picked from temporary storage is not a source committee.
+        // Dropping that selection on an occupied matrix seat must use the seat
+        // replacement path so the displaced teacher goes to the held pool.
+        if(!selected.fromUid){
+          move({...selected},nextUid,nextSlot);
           return;
         }
-        const source={...selected};
-        selected=null;
-        const moved=moveMatrixCardToTeacher(source,targetTeacherId,
-          String(matrixCell.dataset.editorTargetDate||''));
-        if(!moved){
-          selected=source;
-          const selectedCard=[...(root?.querySelectorAll('.matrix-task.committee[data-editor-uid][data-editor-slot]')||[])]
-            .find(item=>item.dataset.editorUid===String(source.fromUid||'')&&
-              item.dataset.editorSlot===String(source.fromSlot||''));
-          selectedCard?.classList.add('selected');
-          selectedCard?.setAttribute('aria-pressed','true');
-        }
-        return;
       }
+      if(matrixCell&&selected){activateMatrixTargetCell(matrixCell);return;}
       if(matrixCard){
         const uid=String(matrixCard.dataset.editorUid||''),slot=String(matrixCard.dataset.editorSlot||'');
         const row=rowsCache.find(item=>String(item.uid)===uid),teacher=row?.[slot];
@@ -1772,8 +1781,19 @@
         notify('أُلغي تحديد بطاقة اللجنة.','info');
         return;
       }
-      if((event.key==='Enter'||event.key===' ')&&event.target.matches?.('[data-editor-matrix-drop="true"]')){
-        event.preventDefault();event.target.click();
+      const matrixCell=event.target.closest?.('[data-editor-matrix-drop="true"]');
+      if(activationKey&&matrixCell){
+        event.preventDefault();
+        const card=matrixCell.querySelector?.('[data-editor-matrix-select="true"]');
+        if(selected&&card&&!selected.fromUid){
+          move({...selected},card.dataset.editorUid,card.dataset.editorSlot);
+          return;
+        }
+        if(selected&&editorView==='matrix'&&currentMode()==='edit'){
+          activateMatrixTargetCell(matrixCell);
+          return;
+        }
+        matrixCell.click();
       }
     });
     root.addEventListener('dragstart',dragStart);root.addEventListener('dragover',dragOver);
