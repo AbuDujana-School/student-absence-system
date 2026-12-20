@@ -18137,6 +18137,124 @@ test("general admin can assign monitoring on a floor-duty day with an audited ex
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
+
+
+test("General Admin floor-duty override never marks a teacher available for their own subject exam", async ({ page }) => {
+  const date = "2026/12/21";
+  const physicsTeacher = {
+    id: "subject-floor-physics",
+    name: "معلم الفيزياء",
+    nat: "عماني",
+    subject: "الفيزياء",
+    directoryGroup: "science-physics",
+    stageIds: ["grade9"],
+    excludedDates: []
+  };
+  const monitorOne = {
+    id: "subject-floor-monitor-1",
+    name: "مراقب الرياضيات",
+    nat: "عماني",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    stageIds: ["grade9"],
+    excludedDates: []
+  };
+  const monitorTwo = {
+    id: "subject-floor-monitor-2",
+    name: "مراقب الفيزياء",
+    nat: "وافد",
+    subject: "أخصائي",
+    directoryGroup: "specialists",
+    stageIds: ["grade9"],
+    excludedDates: []
+  };
+  const payload = {
+    ...structuredClone(EMPTY_EXAM_PAYLOAD),
+    examStages: [
+      { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    ],
+    examSchedule: [
+      {
+        id: "subject-floor-math",
+        stageId: "grade9",
+        grade: "تاسع",
+        day: "الاثنين",
+        date,
+        periodId: "1",
+        start: "08:00",
+        end: "10:00",
+        startMin: 480,
+        endMin: 600,
+        hours: 2,
+        subject: "الرياضيات",
+        subjKeys: ["الرياضيات"]
+      },
+      {
+        id: "subject-floor-physics",
+        stageId: "grade9",
+        grade: "تاسع",
+        day: "الاثنين",
+        date,
+        periodId: "2",
+        start: "10:00",
+        end: "12:00",
+        startMin: 600,
+        endMin: 720,
+        hours: 2,
+        subject: "الفيزياء",
+        subjKeys: ["الفيزياء"]
+      }
+    ],
+    teachers: { omani: [physicsTeacher, monitorOne], expat: [monitorTwo] },
+    monitorCountByStageDate: { ["grade9|" + date]: 1 },
+    monitorNationalityByStageDate: {},
+    floorMonitorAssignments: [{
+      teacherId: physicsTeacher.id,
+      date,
+      periodId: "1",
+      subjectKey: "الرياضيات"
+    }],
+    assignments: [
+      { uid: "subject-floor-math_c1", inv1Id: monitorOne.id, inv2Id: null },
+      { uid: "subject-floor-physics_c1", inv1Id: monitorTwo.id, inv2Id: null }
+    ],
+    distributionDirty: false,
+    distributionVersion: 3,
+    lastDistributedAt: "2026-12-18T06:00:00.000Z"
+  };
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+  await editor.locator("[data-editor-day]").selectOption(date);
+  await editor.locator('[data-editor-filter="all"]').click();
+
+  const card = editor.locator(
+    '[data-editor-pool="unassigned"] [data-editor-teacher="' + physicsTeacher.id + '"]'
+  );
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("اختبار مادته اليوم");
+  await expect(card).not.toHaveAttribute("draggable", "true");
+  await expect(card.locator("[data-editor-pick-storage]")).toBeDisabled();
+
+  const audit = await page.evaluate(() => ({
+    floorDutyStillPresent: state.floorMonitorAssignments.some(item =>
+      item.teacherId === "subject-floor-physics" && item.date === "2026/12/21"
+    ),
+    assignmentStillOnSubjectCommittee: state.assignments.some(row =>
+      row.uid === "subject-floor-physics_c1" && row.inv1?.id === "subject-floor-monitor-2"
+    ),
+    workspaceMode: window.ExamDistributionWorkspace.activeMode
+  }));
+  expect(audit).toEqual({
+    floorDutyStillPresent: true,
+    assignmentStillOnSubjectCommittee: true,
+    workspaceMode: "edit"
+  });
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("explicit date exception stays unavailable ahead of General Admin floor-duty override", async ({ page }) => {
   const payload = buildDutySwapFixture();
   const date = "2026/12/21";
