@@ -1973,24 +1973,22 @@ function renderKpis(rows,computed,validationDeferred=false) {
     let result;
     if(assignmentsOnDate(rows,id,day,new Set()).length)result={type:'busy',label:'مكلف بلجنة'};
     else if(!isGeneralAdminManualEdit()&&dayRows.some(committee=>ConstraintValidator.isSubjectConflict(teacher,committee)))result={type:'busy',label:'اختبار مادته اليوم'};
-    else {
+    else if(ConstraintValidator.isExcused(teacher,day)){
       // Explicit date exceptions are hard restrictions for every role. They
-      // must be resolved before the General Admin's narrow operational
-      // overrides (correction release / floor duty), matching candidateIssue().
-      if(ConstraintValidator.isExcused(teacher,day))
-        result={type:'busy',label:'استثناء/إعفاء — غير متاح للتكليف'};
-      else {
-        const correctionDay=ConstraintValidator.isGradingReleaseDay(teacher,day,
-          context?.rows===rows?context.releaseMap:getReleaseMap());
-        const correctionOverrideAllowed=currentMode()==='edit'&&examCloudAccess?.canManage===true&&
-          examCloudAccess?.isGeneralAdmin===true&&EXAM_COMMITTEES_VIEWER_MODE!==true;
-        const sample=context?.rows===rows?context.rowsByDate.get(day)?.[0]:rows.find(row=>dateKey(row.date)===day);
-        if(correctionDay&&!correctionOverrideAllowed)result={type:'busy',label:'ت — تصحيح'};
-        else if(sample&&floorDuty(teacher,sample))result=correctionOverrideAllowed
-          ?{type:'available-floor-override',label:'مراقبة الدور — استثناء مدير النظام'}
-          :{type:'busy',label:'مراقب دور'};
-        else if(hasSpecialDutyOverlapOnDate(teacher,day,rows))result={type:'available-special',label:'لجنة خاصة — راعِ الفترة'};
-      }
+      // precede the General Admin's narrow operational overrides and match
+      // candidateIssue(), which never permits an excused teacher to be assigned.
+      result={type:'busy',label:'استثناء/إعفاء — غير متاح للتكليف'};
+    }else{
+      const correctionDay=ConstraintValidator.isGradingReleaseDay(teacher,day,
+        context?.rows===rows?context.releaseMap:getReleaseMap());
+      const correctionOverrideAllowed=currentMode()==='edit'&&examCloudAccess?.canManage===true&&
+        examCloudAccess?.isGeneralAdmin===true&&EXAM_COMMITTEES_VIEWER_MODE!==true;
+      const sample=context?.rows===rows?context.rowsByDate.get(day)?.[0]:rows.find(row=>dateKey(row.date)===day);
+      if(correctionDay&&!correctionOverrideAllowed)result={type:'busy',label:'ت — تصحيح'};
+      else if(sample&&floorDuty(teacher,sample))result=correctionOverrideAllowed
+        ?{type:'available-floor-override',label:'مراقبة الدور — استثناء مدير النظام'}
+        :{type:'busy',label:'مراقب دور'};
+      else if(hasSpecialDutyOverlapOnDate(teacher,day,rows))result={type:'available-special',label:'لجنة خاصة — راعِ الفترة'};
       else if(correctionDay)result={type:'available-correction',label:'تصحيح (ت) — استثناء مدير النظام'};
       else if(paidElsewhere(rows,id,new Set()))result={type:'available-paid',label:'متاح 9–11 · لديه م مدفوع'};
       else result={type:'available',label:'متاح'};
