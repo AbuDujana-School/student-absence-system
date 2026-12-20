@@ -280,7 +280,7 @@ assert.ok(editor.includes("event.key==='Escape'") &&
   editor.includes("const matrixKeyboardTarget=editableMatrix") &&
   editor.includes('class="matrix-keyboard-target"') &&
   editor.includes('data-editor-matrix-drop="true"') &&
-  editor.includes("matrixCell=event.target.closest?.('[data-editor-matrix-drop=\\\"true\\\"]')"),
+  editor.includes("matrixCell=event.target.closest?.('[data-editor-matrix-drop=\"true\"]')"),
   'Matrix cards and native keyboard target buttons inside same-day destination cells must support Enter/Space, with Escape cancellation.');
 assert.ok(editor.includes("const cardTag=editable?'button':'div'") &&
   editor.includes('type="button"') &&
