@@ -223,8 +223,9 @@
       omani:teachers.omani,
       expat:teachers.expat,
       schedule:state?.examSchedule,
-      assignments:Array.isArray(state?.examSchedule)?null:state?.assignments
+      assignments:state?.assignments
     };
+    if(Array.isArray(state?.examSchedule))refs.assignments=null;
     if(floorDutyCheckerCache&&Object.keys(refs).every(key=>floorDutyCheckerCache.refs[key]===refs[key]))
       return floorDutyCheckerCache.checker;
     const checker=typeof getFloorMonitorConflictChecker==='function'
