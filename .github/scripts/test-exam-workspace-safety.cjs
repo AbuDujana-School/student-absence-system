@@ -211,9 +211,11 @@ assert.ok(editor.includes('function assignStagedSeatToTeacher(data,targetTeacher
   'A staged task must be revalidated against the target teacher and date before assignment.');
 assert.match(editor, /async function drop\(event\)[\s\S]*?dragValidationCache\.clear\(\);[\s\S]*?const correctionTarget/,
   'The final drop must clear hover-only cached eligibility and revalidate against current policy/data.');
-assert.match(editor, /setData\('application\\/json',serialized\)[\s\S]*?setData\('text\\/plain',serialized\)/,
+assert.ok(editor.includes("setData('application/json',serialized)") &&
+  editor.includes("setData('text/plain',serialized)"),
   'Drag payloads must be available through both JSON and plain-text transfer types for browser compatibility.');
-assert.match(editor, /getData\('application\\/json'\)[\s\S]*?getData\('text\\/plain'\)/,
+assert.ok(editor.includes("getData('application/json')") &&
+  editor.includes("getData('text/plain')"),
   'Drop handlers must fall back to the plain-text payload when custom MIME data is unavailable.');
 assert.ok(editor.includes('matrix-task[draggable=true]{cursor:grab;user-select:none;-webkit-user-drag:element}') &&
   editor.includes('edm-ie-staged-card[draggable=true]{cursor:grab;user-select:none;-webkit-user-drag:element}'),
