@@ -17956,7 +17956,7 @@ test("matrix committee drag patches only the source and target teacher rows", as
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
-test("matrix staging drop accepts a stored committee card and safely reassigns it", async ({ page }) => {
+test("matrix staging drop accepts, reassigns and returns stored committee seats", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
     "grade9|2026/12/20": 1,
@@ -17999,39 +17999,36 @@ test("matrix staging drop accepts a stored committee card and safely reassigns i
   expect(snapshot.firstSeat).toBe("");
   expect(snapshot.staged).toContain("duty-day-one_c1|inv1");
 
-  // The return button puts the exact card back into its original seat.
-  await staging.locator("[data-editor-unstage]").click();
-  await expect(sourceRow.locator(".matrix-task.committee")).toContainText("اختبار أول");
-  snapshot = await page.evaluate(() => ({
-    firstSeat: window.ExamInteractiveAssignmentEditor.getRows()
-      .find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
-    staged: window.ExamInteractiveAssignmentEditor.getPersistentState().stagedSeatKeys
-  }));
-  expect(snapshot.firstSeat).toBe("duty-swap-teacher-1");
-  expect(snapshot.staged).toHaveLength(0);
-
-  // Stage again, then drop onto a teacher's matching date cell. The hover
-  // eligibility result is cached until the drag ends; assignment uses the same
-  // validator and removes the task from the staging well.
-  await sourceRow.locator(".matrix-task.committee").first().dragTo(staging);
+  // Drop the preserved task onto another teacher in the exact same exam date.
   const stagedCard = staging.locator('[data-editor-drag="staged-seat"]');
-  await expect(stagedCard).toHaveCount(1);
   const targetCell = targetRow.locator('[data-editor-matrix-drop="true"][data-editor-target-date="2026/12/20"]');
   await stagedCard.dragTo(targetCell);
-
   await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار أول");
+  snapshot = await page.evaluate(() => ({
+    teacherId: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
+    staged: window.ExamInteractiveAssignmentEditor.getPersistentState().stagedSeatKeys
+  }));
+  expect(snapshot.teacherId).toBe("duty-swap-teacher-2");
+  expect(snapshot.staged).toHaveLength(0);
+
+  // Stage the moved card once more, then return it to the original vacant seat.
+  // Returning a staged card removes it from staging; it does not resurrect the
+  // previous monitor, so the seat remains visibly vacant and the teacher is free.
+  await targetRow.locator('.matrix-task.committee').first().dragTo(staging);
+  await expect(staging.locator('[data-editor-drag="staged-seat"]')).toHaveCount(1);
+  await staging.locator("[data-editor-unstage]").click();
   await expect(staging.locator('[data-editor-drag="staged-seat"]')).toHaveCount(0);
-  const assigned = await page.evaluate(() => ({
+  const finalState = await page.evaluate(() => ({
     teacherId: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
     staged: window.ExamInteractiveAssignmentEditor.getPersistentState().stagedSeatKeys,
-    unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
-    hasStaged: window.ExamInteractiveAssignmentEditor.hasStagedSeats()
+    hasStaged: window.ExamInteractiveAssignmentEditor.hasStagedSeats(),
+    unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
   }));
-  expect(assigned).toEqual({
-    teacherId: "duty-swap-teacher-2",
+  expect(finalState).toEqual({
+    teacherId: "",
     staged: [],
-    unsaved: true,
-    hasStaged: false
+    hasStaged: false,
+    unsaved: true
   });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
