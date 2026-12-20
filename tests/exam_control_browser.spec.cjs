@@ -17930,8 +17930,10 @@ test("matrix committee drag patches only the source and target teacher rows", as
       '#edm-interactive-editor .edm-ie-matrix tr[data-editor-matrix-teacher="duty-swap-teacher-3"]'
     );
   });
+  const orderedTeacherIdsBefore = await matrix.locator('tbody tr[data-editor-matrix-teacher]')
+    .evaluateAll(rows => rows.map(row => row.getAttribute('data-editor-matrix-teacher')));
   const sourceRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-1"]');
-  const targetRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-2"]');
+  const targetRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-5"]');
   const sourceCard = sourceRow.locator('.matrix-task.committee').first();
   const targetCell = targetRow.locator('.matrix-cell').first();
   await sourceCard.dragTo(targetCell);
@@ -17946,13 +17948,11 @@ test("matrix committee drag patches only the source and target teacher rows", as
   expect(preservedUnchangedRow).toBe(true);
   const orderedTeacherIds = await matrix.locator('tbody tr[data-editor-matrix-teacher]')
     .evaluateAll(rows => rows.map(row => row.getAttribute('data-editor-matrix-teacher')));
-  expect(orderedTeacherIds).toEqual([
-    "duty-swap-teacher-1", "duty-swap-teacher-2", "duty-swap-teacher-3"
-  ]);
+  expect(orderedTeacherIds).toEqual(orderedTeacherIdsBefore);
   const assignedTeacher = await page.evaluate(() =>
     state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || ""
   );
-  expect(assignedTeacher).toBe("duty-swap-teacher-2");
+  expect(assignedTeacher).toBe("duty-swap-teacher-5");
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
@@ -17983,7 +17983,7 @@ test("matrix staging drop accepts, reassigns and returns stored committee seats"
 
   const matrix = editor.locator(".edm-ie-matrix");
   const sourceRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-1"]');
-  const targetRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-2"]');
+  const targetRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-5"]');
   const staging = editor.locator("[data-editor-staging-drop]");
   await expect(staging).toBeVisible();
 
@@ -18008,7 +18008,7 @@ test("matrix staging drop accepts, reassigns and returns stored committee seats"
     teacherId: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
     staged: window.ExamInteractiveAssignmentEditor.getPersistentState().stagedSeatKeys
   }));
-  expect(snapshot.teacherId).toBe("duty-swap-teacher-2");
+  expect(snapshot.teacherId).toBe("duty-swap-teacher-5");
   expect(snapshot.staged).toHaveLength(0);
 
   // Stage the moved card once more, then return it to the original vacant seat.
@@ -18018,14 +18018,14 @@ test("matrix staging drop accepts, reassigns and returns stored committee seats"
   await expect(staging.locator('[data-editor-drag="staged-seat"]')).toHaveCount(1);
   await page.evaluate(() => {
     window.__matrixRowBeforeUnstage = document.querySelector(
-      '#edm-interactive-editor .edm-ie-matrix tr[data-editor-matrix-teacher="duty-swap-teacher-2"]'
+      '#edm-interactive-editor .edm-ie-matrix tr[data-editor-matrix-teacher="duty-swap-teacher-5"]'
     );
   });
   await staging.locator("[data-editor-unstage]").click();
   await expect(staging.locator('[data-editor-drag="staged-seat"]')).toHaveCount(0);
   const sameMatrixRowAfterUnstage = await page.evaluate(() =>
     window.__matrixRowBeforeUnstage === document.querySelector(
-      '#edm-interactive-editor .edm-ie-matrix tr[data-editor-matrix-teacher="duty-swap-teacher-2"]'
+      '#edm-interactive-editor .edm-ie-matrix tr[data-editor-matrix-teacher="duty-swap-teacher-5"]'
     )
   );
   expect(sameMatrixRowAfterUnstage).toBe(true);
@@ -18041,7 +18041,7 @@ test("matrix staging drop accepts, reassigns and returns stored committee seats"
     hasStaged: false,
     unsaved: true
   });
-  await expect(editor.locator('[data-editor-pool="unassigned"] [data-editor-teacher="duty-swap-teacher-2"]')).toBeVisible();
+  await expect(editor.locator('[data-editor-pool="unassigned"] [data-editor-teacher="duty-swap-teacher-5"]')).toBeVisible();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
