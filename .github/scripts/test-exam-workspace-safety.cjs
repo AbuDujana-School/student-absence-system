@@ -220,6 +220,13 @@ assert.ok(editor.includes("getData('application/json')") &&
 assert.ok(editor.includes('matrix-task[draggable=true]{cursor:grab;user-select:none;-webkit-user-drag:element}') &&
   editor.includes('edm-ie-staged-card[draggable=true]{cursor:grab;user-select:none;-webkit-user-drag:element}'),
   'Draggable committee cards must suppress accidental text selection and expose grab/grabbing affordances.');
+assert.ok(editor.includes('data-editor-matrix-select="true"') &&
+  editor.includes("if(matrixCell&&selected)") &&
+  editor.includes("if(matrixCard)"),
+  'The teacher matrix must support selecting a committee card and tapping a same-day target cell when native drag is unavailable.');
+assert.ok(editor.includes("aria-pressed=\"'+(isSelected?'true':'false')+'\"") &&
+  editor.includes(".matrix-task.committee.selected{"),
+  'A selected touch-move card must expose its selection state visually and accessibly.');
 
 assert.match(editor, /data-editor-unstage/,
   'A staged committee-seat card must be returnable to its original vacant seat.');
