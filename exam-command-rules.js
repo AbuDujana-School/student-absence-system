@@ -1459,8 +1459,13 @@ const ConstraintValidator = {
     const isPaidCommittee=item=>typeof isGrade12CommitteeRecord==='function'
       ? isGrade12CommitteeRecord(item)
       : (String(item?.stageId||'')==='grade12'||/ثاني عشر/.test(String(item?.grade||'')));
-    const proposedGrade12=Array.isArray(state.pendingDistributionProposal?.grade12Committees)
-      ?state.pendingDistributionProposal.grade12Committees.filter(isPaidCommittee):[];
+    // Use the pending candidate's paid Grade 12 rows when a new distribution is open;
+    // otherwise use the saved official Grade 12 duties. The same-date exclusion
+    // must apply to core-seat matching as well as to reserve selection.
+    const paidGrade12Source=Array.isArray(state.pendingDistributionProposal?.grade12Committees)
+      ?state.pendingDistributionProposal.grade12Committees
+      :(Array.isArray(state.assignments)?state.assignments:[]);
+    const proposedGrade12=paidGrade12Source.filter(isPaidCommittee);
     const proposedPaidTeacherDates=new Set();
     proposedGrade12.forEach(committee=>{
       const date=normalizeDate(committee?.date);
