@@ -9,7 +9,8 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync('exam-command.html', 'utf8');
 const css = fs.readFileSync('exam-command.css', 'utf8');
-assert.doesNotMatch(css, /#(?:6366f1|eef2ff)|rgba?\\(\\s*99,\\s*102,\\s*241/i,
+assert.ok(!css.toLowerCase().includes('#6366f1') && !css.toLowerCase().includes('#eef2ff') &&
+  !css.toLowerCase().includes('rgba(99, 102, 241'),
   'Exam Control must not retain legacy indigo/purple background accents.');
 
 const core = fs.readFileSync('exam-command-core.js', 'utf8');
