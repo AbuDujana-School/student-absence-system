@@ -1942,7 +1942,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       signatureCommitteeNumberUsesTimes14Regular: printDocuments.signature.includes('.sig-signature-table .sig-committee{font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;}'),
       signatureFloorNamesUseTimes14Regular: printDocuments.signature.includes('.floor-duty-table .floor-name{width:68%!important;text-align:right!important;font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;'),
       signatureFloorTitleCenteredAndSerialNarrow: printDocuments.signature.includes('.floor-duty-title{text-align:center!important;') &&
-        printDocuments.signature.includes('.floor-duty-table .floor-index{width:7%!important;'),
+        printDocuments.signature.includes('.floor-duty-table .floor-index{width:7%!important;') &&
+        !printDocuments.signature.includes('.os-page,.os-page *{font-family:"Times New Roman"'),
       signatureDocumentTitle: printDocuments.signature.includes("<title>كشف المراقبة اليومي</title>"),
       signaturePageMargins: printDocuments.signature.includes("margin:7.5mm 10mm 8mm 10mm"),
       singlePeriodOmitsPeriodHeading: (grade12SignatureHtml.match(/<section class="os-page">/g) || []).length === 1 &&
