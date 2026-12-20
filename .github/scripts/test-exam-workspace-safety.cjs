@@ -113,6 +113,12 @@ assert.match(editor, /class="matrix-task correction"/,
   'Correction duties must render as a distinct green matrix task.');
 assert.match(editor, /class="matrix-task floor"/,
   'Floor-monitor duties must render as a distinct pink matrix task.');
+assert.match(editor, /function getFloorDutyChecker\(\)[\s\S]*?assignments:state\?\.assignments/,
+  'The cached floor-duty checker must invalidate when fallback assignment rows change.');
+assert.match(editor, /renderFloorDutyChecker=getFloorDutyChecker\(\)/,
+  'Editor redraws must reuse the reference-keyed floor-duty checker instead of rebuilding it.');
+assert.doesNotMatch(editor, /renderFloorDutyChecker=ConstraintValidator\.createFloorMonitorConflictChecker/,
+  'A routine editor redraw must not force a fresh floor-duty checker build.');
 assert.match(moveSource, /candidateIssue\(person,target,rows,ignored,targetSlot\)/,
   'A floor-monitor duty must be validated as a same-day conflict before committee assignment.');
 assert.doesNotMatch(
@@ -128,7 +134,7 @@ assert.match(rules, /'الفيزياء':\s*\['science'\][\s\S]*?'الكيميا�
   'Physics, Chemistry and Environmental Science trigger Science release; Biology alone does not.');
 assert.match(rules, /social:\s*\{\s*label:\s*'معلمو الدراسات الاجتماعية'[\s\S]*?matchSubjects:\s*\['الدراسات الاجتماعية \(يشمل التاريخ والجغرافيا\)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية'\]/,
   'A Social Studies release must include all linked History/Geography/This Is My Country/Civilization teachers.');
-assert.match(rules, /'الدراسات الاجتماعية':\s*\['social'\][\s\S]*?'هذا وطني':\s*\['social'\][\s\S]*?'التاريخ':\s*\[\][\s\S]*?'الجغرافيا':\s*\[\][\s\S]*?'الجغرافيا الاقتصادية':\s*\[\][\s\S]*?'الحضارة الإسلامية':\s*\[\]/,
+assert.match(rules, /const subjectToGroups = \{[\s\S]*?'الدراسات الاجتماعية': \['social'\][\s\S]*?'هذا وطني': \['social'\][\s\S]*?'التاريخ': \[\][\s\S]*?'الجغرافيا': \[\][\s\S]*?'الجغرافيا الاقتصادية': \[\][\s\S]*?'الحضارة الإسلامية': \[\]/,
   'Only Social Studies and This Is My Country open a Social release; linked subjects are beneficiaries only.');
 assert.match(rules, /if \(groupId === 'science'\)\s*\{\s*return EXAM_GRADING_RELEASE_GROUP_META\.science\.matchSubjects;\s*\}/,
   'Biology and Environmental Science teachers must match Science cohort release tokens.');
