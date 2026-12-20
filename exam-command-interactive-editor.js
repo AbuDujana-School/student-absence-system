@@ -1787,7 +1787,7 @@
         return;
       }
       const matrixCell=event.target.closest?.('[data-editor-matrix-drop="true"]');
-      if(activationKey&&matrixCell){
+      if(activationKey&&matrixCell&&!matrixCard){
         event.preventDefault();
         const card=matrixCell.querySelector?.('[data-editor-matrix-select="true"]');
         if(selected&&card&&!selected.fromUid){
