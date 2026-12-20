@@ -2066,3 +2066,13 @@
   }
 }
 
+
+
+/* Dark dashboard card text: keep support copy and icons high-contrast on emerald surfaces. */
+html.dark body:not(.login-mode) #studentAffairsDashboardCard .text-emerald-100,
+html.dark body:not(.login-mode) #studentAffairsDashboardCard p,
+html.dark body:not(.login-mode) #studentAffairsDashboardCard .fa-user-graduate,
+html.dark body:not(.login-mode) #studentAffairsDashboardCard .fa-arrow-left {
+  color:#E8FFF4!important;
+  -webkit-text-fill-color:#E8FFF4!important;
+}
