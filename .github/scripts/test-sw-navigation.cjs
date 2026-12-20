@@ -5,10 +5,12 @@ const vm = require('node:vm');
 const origin = 'https://abudujana-school.github.io';
 const scope = origin + '/student-absence-system/';
 const source = fs.readFileSync('sw.js', 'utf8');
-const examControlAssetsMatch = source.match(/const EXAM_CONTROL_ASSETS = \\[([\\s\\S]*?)\\];/);
-assert.ok(examControlAssetsMatch, 'Service Worker must declare its Exam Control asset list');
-const examControlAssets = [...examControlAssetsMatch[1].matchAll(/['"]([^'"]+)['"]/g)]
-  .map(match => match[1]);
+const examControlAssetsStart = source.indexOf('const EXAM_CONTROL_ASSETS = [');
+const examControlAssetsEnd = source.indexOf('];', examControlAssetsStart);
+assert.ok(examControlAssetsStart >= 0 && examControlAssetsEnd > examControlAssetsStart,
+  'Service Worker must declare its Exam Control asset list');
+const examControlAssets = [...source.slice(examControlAssetsStart, examControlAssetsEnd)
+  .matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1]);
 const cacheNameMatch = source.match(/const CACHE_NAME = ['"]([^'"]+)['"]/);
 assert.ok(cacheNameMatch, 'Service Worker must declare its app-shell cache name');
 const cacheName = cacheNameMatch[1];
