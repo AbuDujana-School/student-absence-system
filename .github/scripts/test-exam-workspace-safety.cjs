@@ -263,7 +263,7 @@ assert.ok(editor.includes("if(matrixCard&&selected)") &&
   editor.includes("String(nextTeacher.id)===String(selected.teacherId)"),
   'A manager must be able to switch the selected source to another committee card assigned to the same teacher.');
 assert.ok(editor.includes("event.key==='Escape'") &&
-  editor.includes("event.target.matches?.('[data-editor-matrix-drop=\"true\"]')") &&
+  editor.includes("if(activationKey&&matrixCell)") &&
   editor.includes('tabindex="0" aria-label="خلية نقل إلى'),
   'Matrix card moves must also support keyboard selection, Escape cancellation and focused same-day destination cells.');
 assert.ok(editor.includes("activationKey&&matrixCard") && editor.includes("matrixCard.click()"),
