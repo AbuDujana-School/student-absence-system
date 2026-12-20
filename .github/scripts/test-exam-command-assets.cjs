@@ -11,13 +11,16 @@ const html = fs.readFileSync('exam-command.html', 'utf8');
 const css = fs.readFileSync('exam-command.css', 'utf8');
 
 const dashboardCss = fs.readFileSync('pearl-emerald-royale.css', 'utf8');
-const dashboardPaletteUrl = './pearl-emerald-royale.css?v=20261220-dashboard-palette-1';
+const dashboardPaletteUrl = './pearl-emerald-royale.css?v=20261220-dashboard-palette-2';
 assert.ok(dashboardCss.includes('linear-gradient(135deg, #087C5D 0%, #086B53 54%, #064B3E 100%)') &&
   !dashboardCss.includes('linear-gradient(135deg, #51427F'),
   'Student Affairs dashboard card must use the emerald palette rather than legacy purple.');
 assert.ok(dashboardCss.includes('linear-gradient(135deg, #B7862B 0%, #95691F 56%, #68491B 100%)') &&
   !dashboardCss.includes('linear-gradient(135deg, #87486F'),
   'Morning assembly dashboard card must use the gold/bronze palette rather than legacy purple-pink.');
+assert.ok(dashboardCss.includes('html.dark body:not(.login-mode) #studentAffairsDashboardCard .text-emerald-100') &&
+  dashboardCss.includes('color:#E8FFF4!important'),
+  'Student Affairs card support text and icons must retain readable contrast in dark mode.');
 
 assert.ok(!css.toLowerCase().includes('#6366f1') && !css.toLowerCase().includes('#eef2ff') &&
   !css.toLowerCase().includes('rgba(99, 102, 241'),
@@ -417,7 +420,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v343';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v344';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -1236,9 +1239,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v343['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v344['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v212['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v213['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1640,7 +1643,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v343['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v344['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
