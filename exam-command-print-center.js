@@ -1588,9 +1588,10 @@
       var actualCount = 0;
       dates.forEach(function (date) {
         var duty = duties.get(personKey(teacher) + '|' + date);
-        if (!duty || (!duty.entries.length && !duty.floorMonitor)) return;
-        // Floor monitoring is a real assigned supervision day. Count that day
-        // in the workload roster, but keep its committee-hour contribution at zero.
+        if (!duty || !duty.entries.length) return;
+        // This report's "أيام المراقبة" counts committee assignments only.
+        // Correction and floor-monitor cards remain visible in their day cells,
+        // but neither creates a committee-supervision day.
         actualCount++;
         totalMinutes += duty.totalMinutes;
         coreMinutes += duty.coreMinutes || 0;
