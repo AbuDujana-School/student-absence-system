@@ -595,8 +595,8 @@ test("new distribution starts without prior core committee pins while retaining 
     specialCommitteeBlocksOverlappingTeacher: window.ExamSpecialCommittee.hasTeacherDutyOnDate(
       "duty-swap-teacher-7", "2026/12/20",
       { date: "2026/12/20", startMin: 480, endMin: 600 }),
-    // The interactive editor may preserve a different, non-overlapping session;
-    // the fresh auto-distribution must still reserve the whole date.
+    // The fresh allocator must rebuild the current nested assignment snapshot
+    // and block this teacher because the proposed committee really overlaps it.
     specialCommitteeAllowsManualNonOverlappingSession: !window.ExamSpecialCommittee.hasTeacherDutyOnDate(
       "duty-swap-teacher-7", "2026/12/20",
       { date: "2026/12/20", startMin: 630, endMin: 720 }),
