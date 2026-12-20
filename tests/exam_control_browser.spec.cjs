@@ -1940,7 +1940,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       ]
     },
     gradingReleaseDecisions: {
-      [JSON.stringify(["grade9", "official-g9-paper", "اللغة العربية", "arabic"])]: { status:"release", date:"2026/12/23" },
+      [JSON.stringify(["grade9", "official-g9-paper", "اللغة العربية", "arabic"])]: { status:"release", date:"2026/12/24" },
       [JSON.stringify(["grade11", "official-g11-math", "الرياضيات المتقدمة", "math"])]: { status:"none" },
       [JSON.stringify(["grade11", "official-g11-math", "الرياضيات الأساسية", "math"])]: { status:"none" }
     },
@@ -2056,7 +2056,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hours = ExamOfficialPrintCenter.hoursHtml();
     const whatsappDays = ExamOfficialPrintCenter.whatsappDailyModel();
     const whatsappMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
-    const whatsappCorrectionMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/23");
+    const whatsappCorrectionMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/24");
     const originalSpecialCommittee = JSON.parse(JSON.stringify(state.specialCommittee || {}));
     state.specialCommittee = { enabled:true, monitorCount:1, stageIds:["grade9"], assignments:[] };
     const specialSeed = ExamSpecialCommittee.getPrintRecords()[0];
@@ -17789,13 +17789,16 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
       window.__schoolSizeFullDashboardRenders += 1;
       return dashboardRender?.(...args);
     };
-    document.addEventListener("drop", event => {
-      if (!event.target.closest('[data-editor-pool="held"]')) return;
+    const measureHeldDrop = event => {
+      const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
+      if (!target?.closest('[data-editor-pool="held"]')) return;
       const startedAt = performance.now();
       setTimeout(() => {
         window.__schoolSizeDropHandlerMs = performance.now() - startedAt;
       }, 0);
-    }, true);
+    };
+    document.addEventListener("drop", measureHeldDrop, true);
+    document.addEventListener("pointerup", measureHeldDrop, true);
   });
 
   const source = editor.locator('[data-editor-drag="seat"][data-editor-uid="g9_1_c1"][data-editor-slot="inv1"]');
@@ -17830,6 +17833,7 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
   expect(after.floorCheckerBuilds).toBeLessThanOrEqual(1);
   expect(after.fullManagerRefreshes).toBe(0);
   expect(after.fullDashboardRenders).toBe(0);
+  expect(Number.isFinite(after.dropHandlerMs)).toBe(true);
   console.log("[school-size drag] synchronous drop-to-next-task latency:", Number(after.dropHandlerMs.toFixed(1)), "ms");
   expect(after.dropHandlerMs).toBeLessThan(500);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
