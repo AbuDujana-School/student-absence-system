@@ -20594,7 +20594,30 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
   );
   expect(officialBefore).toBe("duty-swap-teacher-1");
 
+  await page.evaluate(() => {
+    const originalClosest = Element.prototype.closest;
+    let activeDragOver = null;
+    window.__dragOverSelectors = [];
+    Element.prototype.closest = function(selector) {
+      if (activeDragOver) window.__dragOverSelectors.push(String(selector));
+      return originalClosest.call(this, selector);
+    };
+    document.addEventListener("dragover", event => {
+      activeDragOver = event;
+      Promise.resolve().then(() => {
+        if (activeDragOver === event) activeDragOver = null;
+      });
+    }, true);
+  });
+
   await sourceCard.dragTo(heldPool);
+
+  const dragOverSelectors = await page.evaluate(() => window.__dragOverSelectors || []);
+  expect(dragOverSelectors).toContain('[data-editor-pool]');
+  expect(dragOverSelectors).not.toContain('[data-editor-staging-drop]');
+  expect(dragOverSelectors).not.toContain('[data-editor-matrix-drop="true"]');
+  expect(dragOverSelectors).not.toContain('[data-editor-correction-drop="true"]');
+  expect(dragOverSelectors).not.toContain('[data-editor-drop="true"]');
 
   await expect.poll(() => page.evaluate(() => ({
     draftSeat: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
