@@ -395,7 +395,7 @@ assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &
   'The settings copy must explain that multiple same-day committees are a non-overlapping edit-only exception.');
 assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.length[\s\S]*?intervals\.some\(\(item,index\)=>index>0&&item\.start<intervals\[index-1\]\.end\)/,
   'Manual edit may retain multiple same-day committees only when every reliable interval is non-overlapping.');
-assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows(?:,\s*teacherIds)?\)[\s\S]*?affectedIds\.has\(id\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
+assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows,\s*teacherIds(?:,[^)]*)?\)[\s\S]*?affectedIds\.has\(id\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
   'Same-day override refresh must preserve markers globally and support scoped validation of only the teachers affected by a move.');
 assert.match(interactiveEditor, /function crossDayEligibleSeats\([\s\S]*?function showCrossDayTargetPicker\([\s\S]*?function moveMatrixCardAcrossDays\(/,
   'The teacher-day matrix must support cross-date moves by selecting an eligible committee seat on the destination day.');
