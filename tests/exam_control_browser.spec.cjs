@@ -1438,14 +1438,14 @@ test("edit workspace approval publishes the validated draft and closes the works
 });
 
 
-test("edit workspace approval persists explicitly marked non-overlapping same-day committee assignments", async ({ page }) => {
+test("edit workspace approval persists three explicitly marked non-overlapping same-day committee assignments", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
   payload.examSchedule = payload.examSchedule.map((exam, index) => index === 1
     ? {
         ...exam,
         date: "2026/12/20",
         day: "الأحد",
-        periodId: "2",
+        periodId: "1",
         start: "10:00",
         end: "12:00",
         startMin: 600,
@@ -1453,28 +1453,52 @@ test("edit workspace approval persists explicitly marked non-overlapping same-da
         hours: 2
       }
     : exam);
+  payload.examSchedule.push({
+    ...payload.examSchedule[0],
+    id: "duty-day-three",
+    date: "2026/12/20",
+    day: "الأحد",
+    periodId: "2",
+    start: "12:00",
+    end: "14:00",
+    startMin: 720,
+    endMin: 840,
+    hours: 2,
+    subject: "اختبار ثالث",
+    subjKeys: ["اختبار ثالث"]
+  });
+  payload.assignments = [
+    ...(payload.assignments || []),
+    { uid: "duty-day-three_c1", inv1Id: "duty-swap-teacher-4", inv2Id: null }
+  ];
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await ensureDistributionManagerOpen(page);
   await page.locator("#edm-home-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
+  const savesBeforeDraft = calls.filter(call => call.action === "save_state").length;
 
   const draft = await page.evaluate(() => {
     const teacher = [...state.teachers.omani, ...state.teachers.expat]
       .find(item => item.id === "duty-swap-teacher-1");
     const first = state.assignments.find(item => item.uid === "duty-day-one_c1");
     const second = state.assignments.find(item => item.uid === "duty-day-two_c1");
-    if (!teacher || !first || !second) throw new Error("Same-day edit fixture missing its teacher or committee.");
+    const third = state.assignments.find(item => item.uid === "duty-day-three_c1");
+    if (!teacher || !first || !second || !third) {
+      throw new Error("Same-day edit fixture is missing the teacher or one of its three committees.");
+    }
     second.inv1 = { ...teacher };
-    first.manualSameDayAssignmentOverrideTeacherIds = [teacher.id];
-    second.manualSameDayAssignmentOverrideTeacherIds = [teacher.id];
+    third.inv1 = { ...teacher };
+    [first, second, third].forEach(row => {
+      row.manualSameDayAssignmentOverrideTeacherIds = [teacher.id];
+    });
     const validation = ConstraintValidator.validateSchedule(state.assignments, state.releaseMap);
     const locallySaved = StorageManager.save();
     return {
       locallySaved,
       validationOk: validation.ok,
       violations: validation.violations,
-      rows: [first, second].map(row => ({
+      rows: [first, second, third].map(row => ({
         uid: row.uid,
         date: row.date,
         startMin: row.startMin,
@@ -1502,6 +1526,14 @@ test("edit workspace approval persists explicitly marked non-overlapping same-da
       endMin: 720,
       teacherId: "duty-swap-teacher-1",
       marker: ["duty-swap-teacher-1"]
+    },
+    {
+      uid: "duty-day-three_c1",
+      date: "2026/12/20",
+      startMin: 720,
+      endMin: 840,
+      teacherId: "duty-swap-teacher-1",
+      marker: ["duty-swap-teacher-1"]
     }
   ]);
   await page.waitForFunction(() => document.getElementById("exam-cloud-status")?.dataset.tone === "good", null, { timeout: 15000 });
@@ -1514,7 +1546,7 @@ test("edit workspace approval persists explicitly marked non-overlapping same-da
   await page.locator("#edm-home-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
   const restoredMarkers = await page.evaluate(() =>
-    ["duty-day-one_c1", "duty-day-two_c1"].map(uid => {
+    ["duty-day-one_c1", "duty-day-two_c1", "duty-day-three_c1"].map(uid => {
       const row = state.assignments.find(item => item.uid === uid);
       return {
         uid, date: row?.date, startMin: row?.startMin, endMin: row?.endMin,
@@ -1527,6 +1559,8 @@ test("edit workspace approval persists explicitly marked non-overlapping same-da
     { uid: "duty-day-one_c1", date: "2026/12/20", startMin: 480, endMin: 600,
       teacherId: "duty-swap-teacher-1", markers: ["duty-swap-teacher-1"] },
     { uid: "duty-day-two_c1", date: "2026/12/20", startMin: 600, endMin: 720,
+      teacherId: "duty-swap-teacher-1", markers: ["duty-swap-teacher-1"] },
+    { uid: "duty-day-three_c1", date: "2026/12/20", startMin: 720, endMin: 840,
       teacherId: "duty-swap-teacher-1", markers: ["duty-swap-teacher-1"] }
   ]);
   await ensureDistributionManagerOpen(page);
@@ -1536,17 +1570,17 @@ test("edit workspace approval persists explicitly marked non-overlapping same-da
 
   const published = calls.latestCloudPayload();
   const officialRows = published?.officialSnapshot?.assignments?.filter(item =>
-    ["duty-day-one_c1", "duty-day-two_c1"].includes(item.uid)
+    ["duty-day-one_c1", "duty-day-two_c1", "duty-day-three_c1"].includes(item.uid)
   ) || [];
   expect(published?.schemaVersion).toBe(8);
   expect(published?.workspace).toBeNull();
-  expect(officialRows).toHaveLength(2);
+  expect(officialRows).toHaveLength(3);
   for (const row of officialRows) {
     expect(row.date).toBe("2026/12/20");
     expect(row.inv1Id).toBe("duty-swap-teacher-1");
     expect(row.manualSameDayAssignmentOverrideTeacherIds).toEqual(["duty-swap-teacher-1"]);
   }
-  expect(officialRows.map(row => [row.startMin, row.endMin])).toEqual([[480, 600], [600, 720]]);
+  expect(officialRows.map(row => [row.startMin, row.endMin])).toEqual([[480, 600], [600, 720], [720, 840]]);
   expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(savesBeforeDraft);
 });
 
