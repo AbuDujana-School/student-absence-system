@@ -588,6 +588,18 @@ function delegatedProtectedSettingsSignature(value: unknown): string {
   })));
 }
 
+function adminManualDutyOverrideSignature(value: unknown): string {
+  const payload = isPlainObject(value) ? value : {};
+  const assignments = Array.isArray(payload.assignments) ? payload.assignments : [];
+  const signature = assignments.filter(isPlainObject).map((row) => ({
+    uid: String(row.uid || ""),
+    teacherIds: Array.isArray(row.adminManualDutyOverrideTeacherIds)
+      ? row.adminManualDutyOverrideTeacherIds.map(String).sort()
+      : [],
+  })).sort((a, b) => a.uid.localeCompare(b.uid));
+  return stableJson(signature);
+}
+
 function delegatedAuditHistoryPreserved(previous: unknown, requested: unknown): boolean {
   const previousPayload = isPlainObject(previous) ? previous : {};
   const requestedPayload = isPlainObject(requested) ? requested : {};
@@ -697,6 +709,8 @@ export function isDelegatedExamWorkspaceSaveAllowed(
     : currentOfficial;
   if (delegatedProtectedSettingsSignature(requestedWorkspace.payload) !==
       delegatedProtectedSettingsSignature(protectedBaseline) ||
+      adminManualDutyOverrideSignature(requestedWorkspace.payload) !==
+      adminManualDutyOverrideSignature(protectedBaseline) ||
       !delegatedAuditHistoryPreserved(protectedBaseline, requestedWorkspace.payload) ||
       grade12AssignmentSignature(requestedWorkspace.payload) !==
       grade12AssignmentSignature(protectedBaseline)) return false;
