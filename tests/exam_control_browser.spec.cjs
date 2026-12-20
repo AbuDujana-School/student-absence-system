@@ -18376,17 +18376,34 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   await sourceCard.focus();
   await sourceCard.press("Enter");
   await expect(sourceCard).toHaveClass(/selected/);
-  // Enter selects the source card; a tap/click on the target cell performs the move.
-  // This is the non-native-drag path used on touch devices.
-  await targetCell.click();
-
+  // Complete one move entirely with the keyboard: Enter on the focused source
+  // card, then Enter on the focused destination cell.
+  await targetCell.focus();
+  await targetCell.press("Enter");
   await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار أول");
   await expect(sourceRow.locator('.matrix-empty')).toBeVisible();
   await expect(editor.locator('.matrix-task.committee.selected')).toHaveCount(0);
-  const assignedTeacher = await page.evaluate(() =>
-    state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || ""
-  );
-  expect(assignedTeacher).toBe("duty-swap-teacher-5");
+
+  // Complete the second move through pointer/touch selection and a target tap.
+  const secondSourceRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-3"]');
+  const secondSourceCard = secondSourceRow.locator('.matrix-task.committee').first();
+  const secondTargetCell = targetRow.locator('[data-editor-matrix-drop="true"][data-editor-target-date="2026/12/21"]');
+  await secondSourceCard.click();
+  await expect(secondSourceCard).toHaveClass(/selected/);
+  await secondTargetCell.click();
+  await expect(targetRow.locator('.matrix-task.committee')).toHaveCount(2);
+  await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار ثانٍ");
+  await expect(secondSourceRow.locator('.matrix-empty')).toBeVisible();
+  await expect(editor.locator('.matrix-task.committee.selected')).toHaveCount(0);
+
+  const assignedTeachers = await page.evaluate(() => ({
+    dayOne: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
+    dayTwo: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || ""
+  }));
+  expect(assignedTeachers).toEqual({
+    dayOne: "duty-swap-teacher-5",
+    dayTwo: "duty-swap-teacher-5"
+  });
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
