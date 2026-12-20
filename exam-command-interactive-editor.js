@@ -272,7 +272,7 @@
     if(ConstraintValidator.isGradingReleaseDay(teacher,targetDate,getReleaseMap()))
       exceptions.push('هذا تاريخ تصحيح للمعلم (ت)');
     if(floorDuty(teacher,target))
-      return 'لدى المعلم تكليف مراقب دور في هذا التاريخ؛ لا يمكن تجاوز تعارض الوقت الفعلي.';
+      exceptions.push('لدى المعلم تكليف مراقب دور في هذا التاريخ');
     if(specialDuty(teacher,target))
       return 'لدى المعلم تكليف في اللجنة الخاصة أو لقاء يتعارض زمنياً مع اللجنة.';
     const basicReservePeriod=standbyBasicByTeacherDateCache.get(teacherId+'|'+targetDate)||null;
@@ -570,7 +570,7 @@
       !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length
     ).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
     const matches=item=>{
-      if(storageFilter==='available'&&!['available','available-paid','available-special','available-correction'].includes(item.status.type))return false;
+      if(storageFilter==='available'&&!['available','available-paid','available-special','available-correction','available-floor-override'].includes(item.status.type))return false;
       if(storageFilter==='busy'&&item.status.type!=='busy')return false;
       if(query&&!(''+teacherName(item.teacher)+' '+String(item.teacher.subject||'')).toLocaleLowerCase('ar').includes(query))return false;
       return true;
@@ -1088,20 +1088,20 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .hours-sheet-kpis>div:nth-child(5){border-right-color:#0284C7;background:#f0f9ff}',
       id+' .hours-sheet-kpis small{font-size:10px;color:#64748b;font-weight:800}',
       id+' .hours-sheet-kpis strong{font-size:20px;color:#0F2A44;font-weight:950;font-variant-numeric:tabular-nums}',
-      id+' .hours-sheet-main{grid-template-columns:minmax(0,1fr) clamp(210px,17vw,245px)}',
+      id+' .hours-sheet-main{grid-template-columns:minmax(0,1fr) clamp(205px,15vw,225px)}',
       id+' .edm-ie-matrix-scroll{border:1px solid #cbd5e1;border-radius:11px;overflow-x:auto;overflow-y:visible;max-height:none;background:#fff}',
-      id+' .edm-ie-matrix{width:100%;min-width:1280px;table-layout:fixed;border-collapse:collapse;border-spacing:0;direction:rtl;font-size:10px;color:#0F2A44}',
+      id+' .edm-ie-matrix{width:100%;min-width:1120px;table-layout:fixed;border-collapse:collapse;border-spacing:0;direction:rtl;font-size:10px;color:#0F2A44}',
       id+' .edm-ie-matrix th,'+id+' .edm-ie-matrix td{min-width:0;max-width:none;padding:3px 3px;border:1px solid #cbd5e1;vertical-align:middle;text-align:center;background:#fff}',
       id+' .edm-ie-matrix thead th{position:sticky;top:0;z-index:4;background:#0F2A44;color:#fff;border-color:#334155;font-size:9px;font-weight:900;line-height:1.4}',
       id+' .edm-ie-matrix thead th strong{display:block;font-size:10px;color:#fff}',
       id+' .edm-ie-matrix thead th small{display:block;color:#dbe5ef;font-size:8px;font-weight:600}',
       id+' .edm-ie-matrix .matrix-index-head,'+id+' .edm-ie-matrix .matrix-index{width:30px;min-width:30px;max-width:30px;position:sticky;right:0;z-index:7;background:#f8fafc;font-weight:900}',
       id+' .edm-ie-matrix .matrix-index-head{background:#0F2A44;color:#fff}',
-      id+' .edm-ie-matrix .matrix-teacher-head,'+id+' .edm-ie-matrix .matrix-teacher{width:185px;min-width:185px;max-width:185px;position:sticky;right:30px;z-index:6;background:#f8fbf9;text-align:right;box-shadow:-3px 0 7px rgba(15,23,42,.05)}',
+      id+' .edm-ie-matrix .matrix-teacher-head,'+id+' .edm-ie-matrix .matrix-teacher{width:170px;min-width:170px;max-width:170px;position:sticky;right:30px;z-index:6;background:#f8fbf9;text-align:right;box-shadow:-3px 0 7px rgba(15,23,42,.05)}',
       id+' .edm-ie-matrix .matrix-teacher-head{z-index:8;background:#0F2A44;color:#fff}',
       id+' .edm-ie-matrix .matrix-teacher b{display:block;color:#0F2A44;font-size:10px;font-weight:950;line-height:1.45}',
       id+' .edm-ie-matrix .matrix-teacher small{display:block;margin-top:2px;color:#64748b;font-size:8.5px;font-weight:700;line-height:1.45}',
-      id+' .edm-ie-matrix .matrix-day-head{width:78px;min-width:78px;max-width:78px}',
+      id+' .edm-ie-matrix .matrix-day-head{width:70px;min-width:70px;max-width:70px}',
       id+' .edm-ie-matrix .matrix-cell{min-height:58px;position:relative;background:#fff}',
       id+' .edm-ie-matrix .matrix-empty{min-height:38px;background:#fff;border-radius:4px}',
       id+' .matrix-task{display:grid;gap:2px;margin:2px 0;padding:4px 5px;border:1px solid #cbd5e1;border-radius:6px;line-height:1.35;text-align:right;white-space:normal;overflow-wrap:anywhere}',
@@ -1117,10 +1117,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .matrix-task.release-warning{background:#fffbeb;border-color:#fcd34d;border-right:3px solid #d97706;color:#92400e}',
       id+' .matrix-task.special{background:#f1f5f9;border-color:#cbd5e1;border-right:3px solid #64748b;color:#334155}',
       id+' .matrix-task.committee.selected{outline:2px solid #0E7490;outline-offset:1px;box-shadow:0 0 0 3px rgba(14,116,144,.12)}',
-      id+' .edm-ie-matrix .matrix-days-head,'+id+' .edm-ie-matrix .matrix-days{width:60px;min-width:60px;max-width:60px;font-weight:900}',
-      id+' .edm-ie-matrix .matrix-core-head,'+id+' .edm-ie-matrix .matrix-core-total{width:82px;min-width:82px;max-width:82px;background:#edf2f7;font-weight:900}',
-      id+' .edm-ie-matrix .matrix-g12-head,'+id+' .edm-ie-matrix .matrix-grade12-total{width:66px;min-width:66px;max-width:66px;background:#f7f0df;font-weight:900}',
-      id+' .edm-ie-matrix .matrix-total-head,'+id+' .edm-ie-matrix .matrix-total{width:104px;min-width:104px;max-width:104px;background:#e2e8f0;font-weight:950}',
+      id+' .edm-ie-matrix .matrix-days-head,'+id+' .edm-ie-matrix .matrix-days{width:48px;min-width:48px;max-width:48px;font-weight:900}',
+      id+' .edm-ie-matrix .matrix-core-head,'+id+' .edm-ie-matrix .matrix-core-total{width:60px;min-width:60px;max-width:60px;background:#edf2f7;font-weight:900}',
+      id+' .edm-ie-matrix .matrix-g12-head,'+id+' .edm-ie-matrix .matrix-grade12-total{width:56px;min-width:56px;max-width:56px;background:#f7f0df;font-weight:900}',
+      id+' .edm-ie-matrix .matrix-total-head,'+id+' .edm-ie-matrix .matrix-total{width:78px;min-width:78px;max-width:78px;background:#e2e8f0;font-weight:950}',
       id+' .matrix-grade12-mark{display:inline-flex;align-items:center;justify-content:center;min-width:23px;min-height:23px;border:1px solid currentColor;border-radius:50%;font-size:14px;font-weight:950;line-height:1}',
       id+' .matrix-grade12-mark.is-yes{background:#059669;border-color:#059669;color:#fff}',
       id+' .matrix-grade12-mark.is-no{background:#e2e8f0;border-color:#cbd5e1;color:#94a3b8}',
@@ -1222,7 +1222,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
         (mode==='proposal'?'كل حركة تعدّل المقترح فقط؛ لا تتغير السجلات الرسمية قبل الاعتماد.':
          mode==='edit'?(hasUnsavedChanges?'توجد تغييرات غير محفوظة؛ تبقى في المحرر ولا يتغير التوزيع الرسمي حتى الحفظ ثم الاعتماد.':'المسودة محفوظة؛ لا يتغير التوزيع الرسمي إلا بعد الاعتماد الصريح.'):
          'هذه هي التشكيلة الرسمية التي تقرؤها بقية القوائم والتقارير والطباعة. ابدأ التعديل لفتح مسودة مستقلة.')+
-        (mode==='edit'?' قاعدة التعديل اليدوي: يمكن إسناد لجنتين أو أكثر في اليوم نفسه إذا كانت أوقات جميع اللجان موثوقة وغير متداخلة؛ ويمكن نقل التكليف إلى مقعد لجنة في يوم آخر دون تغيير جدول الاختبار.':' قاعدة السلامة: لا يسمح التوزيع الجديد بتكليفين للمعلم في اليوم نفسه.')+' لا نقل عند تعارض التخصص أو مراقبة الدور أو الوقت. '+
+        (mode==='edit'?' صلاحية مدير النظام العام تسمح بتجاوز قيد التخصص أو يوم التصحيح أو التفريغ أو مراقبة الدور أو الجنسية مع توثيق الاستثناء في سجل اللجنة؛ ويمكن النقل بين جميع الأيام واللجان دون تغيير الجدول الرسمي. ويمكن تعدد لجان المعلم في اليوم نفسه بشرط موثوقية الأوقات وعدم تداخلها.':' قاعدة السلامة: لا يسمح التوزيع الجديد بتكليفين للمعلم في اليوم نفسه.')+' تبقى تعارضات أوقات اللجان الفعلية ممنوعة. '+
         (approvalBlockedByStorage?' لا يمكن الاعتماد الآن: يوجد '+temporaryHoldIds.size+' معلم في الحفظ المؤقت و'+stagedSeatKeys.size+' مقعد لجنة مخزّن؛ أعد إسنادهم أو أعد المقاعد أولاً.':'')+
         (validationDeferred?' سيعاد الفحص الشامل للمسودة عند حفظها.':'')+'</div>'+
         '<div class="main '+(editorView==='matrix'?'hours-sheet-main':'')+'"><div class="edm-ie-board-wrap">'+(editorView==='matrix'?renderTeacherDayMatrix(rowsCache,mode,stats):renderBoard(rowsCache,stats,mode))+'</div>'+renderStorage(rowsCache,stats,mode)+'</div>'+(editorView==='matrix'?renderHoursFooter():'');
@@ -1797,7 +1797,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       : rows.filter(row=>dateKey(row.date)===day);
     let result;
     if(assignmentsOnDate(rows,id,day,new Set()).length)result={type:'busy',label:'مكلف بلجنة'};
-    else if(dayRows.some(committee=>ConstraintValidator.isSubjectConflict(teacher,committee)))result={type:'busy',label:'اختبار مادته اليوم'};
+    else if(!isGeneralAdminManualEdit()&&dayRows.some(committee=>ConstraintValidator.isSubjectConflict(teacher,committee)))result={type:'busy',label:'اختبار مادته اليوم'};
     else {
       const correctionDay=ConstraintValidator.isGradingReleaseDay(teacher,day,
         context?.rows===rows?context.releaseMap:getReleaseMap());
@@ -1805,8 +1805,12 @@ function renderKpis(rows,computed,validationDeferred=false) {
         examCloudAccess?.isGeneralAdmin===true&&EXAM_COMMITTEES_VIEWER_MODE!==true;
       const sample=context?.rows===rows?context.rowsByDate.get(day)?.[0]:rows.find(row=>dateKey(row.date)===day);
       if(correctionDay&&!correctionOverrideAllowed)result={type:'busy',label:'ت — تصحيح'};
-      else if(sample&&floorDuty(teacher,sample))result={type:'busy',label:'مراقب دور'};
-      else if(ConstraintValidator.isExcused(teacher,day))result={type:'busy',label:'استثناء/إعفاء'};
+      else if(sample&&floorDuty(teacher,sample))result=correctionOverrideAllowed
+        ?{type:'available-floor-override',label:'مراقبة الدور — استثناء مدير النظام'}
+        :{type:'busy',label:'مراقب دور'};
+      else if(ConstraintValidator.isExcused(teacher,day))result=correctionOverrideAllowed
+        ?{type:'available-floor-override',label:'استثناء/إعفاء — صلاحية مدير النظام'}
+        :{type:'busy',label:'استثناء/إعفاء'};
       else if(hasSpecialDutyOverlapOnDate(teacher,day,rows))result={type:'available-special',label:'لجنة خاصة — راعِ الفترة'};
       else if(correctionDay)result={type:'available-correction',label:'تصحيح (ت) — استثناء مدير النظام'};
       else if(paidElsewhere(rows,id,new Set()))result={type:'available-paid',label:'متاح 9–11 · لديه م مدفوع'};
