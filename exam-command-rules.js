@@ -2100,9 +2100,14 @@ const ConstraintValidator = {
       const hasReliableIntervals = intervals.every(item =>
         Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start
       );
-      const overlaps = !hasReliableIntervals || intervals.some((item,index) =>
-        index > 0 && item.start < intervals[index-1].end
-      );
+      let furthestEnd = -Infinity;
+      let overlaps = !hasReliableIntervals;
+      intervals.forEach(item => {
+        // Compare with the furthest prior end, not only the previous row:
+        // nested intervals (08–12, 09–10, 11–13) must still be rejected.
+        if (item.start < furthestEnd) overlaps = true;
+        furthestEnd = Math.max(furthestEnd, item.end);
+      });
       const distinctCommitteeCount = new Set(list.map(item => String(item.uid || ''))).size;
       if (!explicitlyMarked || distinctCommitteeCount !== list.length || overlaps) {
         violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه أو في فترتين متداخلتين: ${list[0].date}`);
