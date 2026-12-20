@@ -2268,7 +2268,7 @@
       ? 'سيُطبّق هذا النطاق على المستندات الرسمية: ' + printDateRangeLabel(dates)
       : 'اختر تاريخاً صحيحاً أو نطاقاً يحتوي أيام اختبارات مسجلة.';
   }
-  function whatsappDailyDates() {
+  function whatsappDailyDatesFromSnapshot() {
     // Derive the daily-message window from the active official schedule. Keep
     // every school workday between the first and last exam, including dates
     // without a persisted committee assignment. Older data without a schedule
@@ -2278,6 +2278,9 @@
       scheduledDates = uniqueDates(activeRecords().concat(specialCommitteeRecords()));
     }
     return calendarDateSpan(scheduledDates);
+  }
+  function whatsappDailyDates() {
+    return withPrintDataSnapshot(function () { return whatsappDailyDatesFromSnapshot(); });
   }
 
   function whatsappClockMinutes(record) {
@@ -2301,7 +2304,7 @@
   }
 
   function whatsappDailyModelFromSnapshot() {
-    var reportDates = whatsappDailyDates();
+    var reportDates = whatsappDailyDatesFromSnapshot();
     var officialDateSet = new Set(reportDates);
     var records = activeRecords().filter(function (record) {
       return officialDateSet.has(dateKey(record.date));
