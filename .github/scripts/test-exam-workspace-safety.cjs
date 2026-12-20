@@ -41,6 +41,11 @@ assert.ok(allocation.includes("const match = /^([01]\\d|2[0-3]):([0-5]\\d)$/"),
 assert.doesNotMatch(manager, /replace\(\/\\\\s\+\/g/,
   'Manual floor-monitor normalization must not use a regex that matches literal backslashes instead of whitespace.');
 
+assert.match(editor, /const proposalGrade9NationalityOverride = currentMode\(\)==='proposal' &&[\s\S]*?examCloudAccess\?\.canManage===true && examCloudAccess\?\.isGeneralAdmin===true[\s\S]*?ninthException && exceptions\.length===1[\s\S]*?exceptions\[0\]==='إسناد معلم وافد إلى لجنة الصف التاسع'[\s\S]*?if\(adminOverride\|\|proposalGrade9NationalityOverride\)/,
+  'Only the General Admin may use the exact Grade 9 single-seat expatriate exception in a new proposal, with no other exception bundled into it.');
+assert.match(editor, /if\(adminOverride\|\|proposalGrade9NationalityOverride\)[\s\S]*?return 'استثناء إداري:'/,
+  'The narrow proposal exception must still pass through the normal audited administrative-override path.');
+
 // The editor's live mutations may only reach durable storage through explicit Save Draft.
 assert.match(html, /examInteractiveDraftSaveAuthorized/,
   'Interactive edits need an explicit persistence authorization gate.');
