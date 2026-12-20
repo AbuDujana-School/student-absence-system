@@ -406,6 +406,8 @@ assert.ok(html.includes('hasTemporaryHeldTeachers?.() === true') &&
   'Official-edit and new-proposal approval paths must both block when temporary teacher holds remain.');
 assert.ok(browserTests.includes('teacher-day matrix moves a committee duty across dates and stages'),
   'A browser regression must cover moving a teacher assignment across dates and stages.');
+assert.ok(browserTests.includes('teacher-day matrix drag and drop moves an occupied committee seat into temporary hold'),
+  'A browser regression must cover native drag-and-drop from a committee seat into temporary hold.');
 assert.match(interactiveEditor, /async function saveAndApprove\(\)[\s\S]*?if\(hasUnsavedChanges\)[\s\S]*?await saveDraft\(\)[\s\S]*?await api\.approve\(\)/,
   'The unified editor action must save changed drafts successfully before invoking the official approval API.');
 assert.match(interactiveEditor, /data-editor-save-approve[\s\S]*?حفظ واعتماد التوزيع بالكامل/,
