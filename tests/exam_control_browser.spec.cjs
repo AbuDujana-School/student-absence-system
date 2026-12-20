@@ -21171,7 +21171,9 @@ test("moving a correction release checks every linked cohort teacher before savi
     endMin: 600,
     hours: 2,
     inv1: { id: "cohort-biology-teacher", name: "معلم الأحياء", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology" },
-    inv2: null
+    inv2: null,
+    inv1Id: "cohort-biology-teacher",
+    inv2Id: null
   }];
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
