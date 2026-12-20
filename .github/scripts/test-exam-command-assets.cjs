@@ -62,7 +62,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-d
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261220-correction-draft-save-4';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-touch-matrix-select-7';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-navy-gold-storage-8';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-whatsapp-dynamic-span-3';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261220-whatsapp-dynamic-span-3') &&
@@ -445,13 +445,22 @@ assert.deepEqual(interactiveFontSizes, [],
   'Interactive committee names, workload details, dates and controls must remain at least 9px for readability');
 assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr)"),
   'Each committee must stack its two monitor seats vertically so names and teacher workload details remain readable');
-assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr) clamp(210px,17vw,245px)") &&
+assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr) clamp(224px,17vw,240px)") &&
   interactiveEditor.includes("position:sticky;top:12px;align-self:start") &&
   interactiveEditor.includes("height:calc(100vh - 24px);max-height:calc(100vh - 24px);overflow:hidden") &&
   interactiveEditor.includes("overflow-y:auto;overflow-x:hidden") &&
   interactiveEditor.includes("@media(max-width:1000px)") &&
   interactiveEditor.includes("position:static;order:2;top:auto;width:100%;max-width:none;height:auto;max-height:none;overflow:visible"),
   'The storage panel must follow page scroll in the side column, scroll long pools internally, and move below the board on narrow screens.');
+assert.ok(
+  interactiveEditor.includes("#0F2A44") &&
+  interactiveEditor.includes("#C59B27") &&
+  interactiveEditor.includes("background:linear-gradient(112deg,#0B1F33 0%,#0F2A44 52%,#1E4976 100%)") &&
+  interactiveEditor.includes("background:linear-gradient(130deg,#0B1F33,#1E4976)") &&
+  interactiveEditor.includes("clamp(224px,17vw,240px)") &&
+  interactiveEditor.includes("<strong>صندوق التخزين</strong>"),
+  'The interactive editor must follow the supplied navy/gold reference with a floating side storage box and coherent desktop width.'
+);
 assert.ok(interactiveEditor.includes('previousStorageDay') && interactiveEditor.includes('storageDay=dateKey(row.date)'),
   'Moving a monitor to storage must focus the storage pool on the exact date that was released');
 assert.ok(interactiveEditor.includes("event.target.closest('[data-editor-storage-drop]')") &&
