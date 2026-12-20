@@ -132,8 +132,10 @@ assert.match(rules, /'الدراسات الاجتماعية':\s*\['social'\][\s\
   'Only Social Studies and This Is My Country open a Social release; linked subjects are beneficiaries only.');
 assert.match(rules, /if \(groupId === 'science'\)\s*\{\s*return EXAM_GRADING_RELEASE_GROUP_META\.science\.matchSubjects;\s*\}/,
   'Biology and Environmental Science teachers must match Science cohort release tokens.');
-assert.match(rules, /'الدراسات الاجتماعية \(يشمل التاريخ والجغرافيا\)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية'\s*\]\.includes\(normalized\)\) return 'social';/,
-  'Teachers recorded under linked social subject names must resolve to the common Social cohort.');
+assert.match(rules, /if \(\/دراس\|وطني\|تاريخ\|جغراف\|حضار\/\.test\(v\)\) return \{ groupId: 'social'/,
+  'Teachers recorded under linked social subject names must resolve through the shared Social department classifier.');
+assert.match(rules, /if \(groupId === 'social'\) return EXAM_GRADING_RELEASE_GROUP_META\.social\.matchSubjects;/,
+  'All linked Social Studies teachers must receive the same correction-release cohort keys.');
 assert.match(rules, /workingDayOffset !== null && workingDayOffset >= 3/,
   'A correction release must follow three complete working days and use a school working day.');
 assert.match(rules, /minimumReleaseDate,\s*releaseDate: status === 'released'/,
