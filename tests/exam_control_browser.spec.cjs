@@ -18016,8 +18016,19 @@ test("matrix staging drop accepts, reassigns and returns stored committee seats"
   // previous monitor, so the seat remains visibly vacant and the teacher is free.
   await targetRow.locator('.matrix-task.committee').first().dragTo(staging);
   await expect(staging.locator('[data-editor-drag="staged-seat"]')).toHaveCount(1);
+  await page.evaluate(() => {
+    window.__matrixRowBeforeUnstage = document.querySelector(
+      '#edm-interactive-editor .edm-ie-matrix tr[data-editor-matrix-teacher="duty-swap-teacher-2"]'
+    );
+  });
   await staging.locator("[data-editor-unstage]").click();
   await expect(staging.locator('[data-editor-drag="staged-seat"]')).toHaveCount(0);
+  const sameMatrixRowAfterUnstage = await page.evaluate(() =>
+    window.__matrixRowBeforeUnstage === document.querySelector(
+      '#edm-interactive-editor .edm-ie-matrix tr[data-editor-matrix-teacher="duty-swap-teacher-2"]'
+    )
+  );
+  expect(sameMatrixRowAfterUnstage).toBe(true);
   const finalState = await page.evaluate(() => ({
     teacherId: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
     staged: window.ExamInteractiveAssignmentEditor.getPersistentState().stagedSeatKeys,
