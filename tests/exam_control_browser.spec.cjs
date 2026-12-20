@@ -18514,7 +18514,7 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
     "Keyboard matrix move did not render at target. Diagnostic: " + JSON.stringify(keyboardMoveDiagnostic)
   ).toBeGreaterThan(0);
   await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار أول");
-  await expect(sourceRow.locator('.matrix-empty')).toBeVisible();
+  await expect(sourceRow.locator('[data-editor-matrix-date="2026/12/20"] .matrix-empty')).toBeVisible();
   await expect(editor.locator('.matrix-task.committee.selected')).toHaveCount(0);
 
   // Complete the second move through pointer/touch selection and a target tap.
@@ -18526,7 +18526,7 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   await secondTargetCell.click();
   await expect(targetRow.locator('.matrix-task.committee')).toHaveCount(2);
   await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار ثانٍ");
-  await expect(secondSourceRow.locator('.matrix-empty')).toBeVisible();
+  await expect(secondSourceRow.locator('[data-editor-matrix-date="2026/12/21"] .matrix-empty')).toBeVisible();
   await expect(editor.locator('.matrix-task.committee.selected')).toHaveCount(0);
 
   const assignedTeachers = await page.evaluate(() => ({
