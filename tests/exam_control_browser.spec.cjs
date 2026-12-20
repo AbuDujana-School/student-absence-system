@@ -9515,6 +9515,33 @@ test("Grade 11 grouped subjects keep actual release triggers separate from linke
     const release = ConstraintValidator.buildReleaseMap(
       committees,roster,{skipRecommendationOptimization:true}
     );
+    const physicsRow = release.scheduleRows.find(row => row.subjectLabel === "الفيزياء");
+    const previousDecisions = state.gradingReleaseDecisions;
+    let physicsSpecialtyCheck = { found:!!physicsRow };
+    try {
+      state.gradingReleaseDecisions = physicsRow
+        ? { [physicsRow.key]:{status:"release",date:"2032/05/12"} }
+        : {};
+      const physicsApplied = ConstraintValidator.buildReleaseMap(
+        committees,roster,{skipRecommendationOptimization:true}
+      );
+      const teacherReleased = id => {
+        const teacher = roster.find(item => String(item.id) === id);
+        return !!teacher && ConstraintValidator.isGradingReleaseDay(
+          teacher,"2032/05/12",physicsApplied.releaseMap
+        );
+      };
+      physicsSpecialtyCheck = {
+        found:!!physicsRow,
+        teacherCount:physicsApplied.scheduleRows.find(row => row.key === physicsRow?.key)?.teacherCount || 0,
+        physicsReleased:teacherReleased("g11-release-physics"),
+        biologyBeneficiaryReleased:teacherReleased("g11-release-biology"),
+        chemistryUnaffected:!teacherReleased("g11-release-chemistry"),
+        environmentUnaffected:!teacherReleased("g11-release-environment")
+      };
+    } finally {
+      state.gradingReleaseDecisions = previousDecisions;
+    }
     return {
       committeeCount:committees.length,
       combinedDisplay:committee?.subject || "",
@@ -9524,7 +9551,8 @@ test("Grade 11 grouped subjects keep actual release triggers separate from linke
         group:row.groupId,
         teacherCount:row.teacherCount,
         matchKeys:row.subjectMatchKeys
-      })).sort((a,b)=>a.subject.localeCompare(b.subject,"ar"))
+      })).sort((a,b)=>a.subject.localeCompare(b.subject,"ar")),
+      physicsSpecialtyCheck
     };
   });
 
@@ -9537,6 +9565,14 @@ test("Grade 11 grouped subjects keep actual release triggers separate from linke
     // Chemistry and Environmental Science retain their independent decisions.
     { subject:"الفيزياء",group:"science",teacherCount:2,matchKeys:["الفيزياء"] }
   ]);
+  expect(result.physicsSpecialtyCheck).toEqual({
+    found:true,
+    teacherCount:2,
+    physicsReleased:true,
+    biologyBeneficiaryReleased:true,
+    chemistryUnaffected:true,
+    environmentUnaffected:true
+  });
 
   const combinedScience = await page.evaluate(() => {
     const roster = [...state.teachers.omani,...state.teachers.expat];
