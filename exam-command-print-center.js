@@ -2109,7 +2109,6 @@
       '@media print{#'+ROOT_ID+' .no-print{display:none!important;}#'+ROOT_ID+' .om-page.om-reference-page{height:auto!important;min-height:0!important;max-height:none!important;width:287.95mm!important;margin:0!important;padding:0!important;overflow:hidden!important;}}',
       // Daily signature sheet: consistent Times New Roman typography and full-height,
       // evenly distributed rows. Later rules intentionally override legacy print sizing.
-      '#'+ROOT_ID+' .os-page,#'+ROOT_ID+' .os-page *{font-family:"Times New Roman",serif!important;}',
       '#'+ROOT_ID+' .os-page{height:281.5mm!important;min-height:281.5mm!important;max-height:281.5mm!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;overflow:visible!important;}',
       '#'+ROOT_ID+' .os-page .sig-signature-table{width:100%!important;table-layout:fixed!important;flex:0 0 auto!important;margin-bottom:1mm!important;}',
       '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee-row,#'+ROOT_ID+' .os-page .sig-signature-table .special-signature-row{height:var(--sig-row-height)!important;min-height:var(--sig-row-height)!important;}',
@@ -2122,13 +2121,12 @@
       '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee{font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;}',
       '#'+ROOT_ID+' .os-page .sig-invigilators .split-row,#'+ROOT_ID+' .os-page .sig-invigilators .sig-single-row{font-size:14pt!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-section{width:100%!important;margin-top:2mm!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-title{text-align:center!important;font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-title{text-align:center!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table{width:100%!important;table-layout:fixed!important;margin-top:1mm!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:7%!important;text-align:center!important;font-family:"Times New Roman",serif!important;font-size:11pt!important;font-weight:400!important;padding-left:.4mm!important;padding-right:.4mm!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:7%!important;padding-left:.4mm!important;padding-right:.4mm!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:68%!important;text-align:right!important;font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;line-height:1.08!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;padding:1mm 2mm!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:25%!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table tr{height:12mm!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table th{font-family:"Times New Roman",serif!important;font-size:11pt!important;font-weight:400!important;}',
     ].join('');
   }
   function renderRoot(html,kind) {
