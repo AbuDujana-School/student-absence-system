@@ -5,6 +5,12 @@ const vm = require('node:vm');
 const origin = 'https://abudujana-school.github.io';
 const scope = origin + '/student-absence-system/';
 const source = fs.readFileSync('sw.js', 'utf8');
+const examControlAssetsStart = source.indexOf('const EXAM_CONTROL_ASSETS = [');
+const examControlAssetsEnd = source.indexOf('];', examControlAssetsStart);
+assert.ok(examControlAssetsStart >= 0 && examControlAssetsEnd > examControlAssetsStart,
+  'Service Worker must declare its Exam Control asset list');
+const examControlAssets = [...source.slice(examControlAssetsStart, examControlAssetsEnd)
+  .matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1]);
 const cacheNameMatch = source.match(/const CACHE_NAME = ['"]([^'"]+)['"]/);
 assert.ok(cacheNameMatch, 'Service Worker must declare its app-shell cache name');
 const cacheName = cacheNameMatch[1];
@@ -103,13 +109,14 @@ async function navigate(path) {
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
 
-  const cssUrl = scope + 'exam-command.css?v=20261218-distribution-actions-2';
+  const cssUrl = scope + 'exam-command.css?v=20261220-exam-command-palette-final-2';
+  const dashboardCssUrl = scope + 'pearl-emerald-royale.css?v=20261220-dashboard-palette-2';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + './exam-command-rules.js?v=20261219-full-subject-correction-pool-1';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261220-g11-release-subject-groups-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261218-grade12-paid-print-1';
-  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261220-signature-noto-dynamic-pagination-1';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261220-exam-print-merged-1';
   const localNotoFontUrls = ["./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-800-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1"].map(url => scope + url);
   const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
   const allocationUrl = scope + './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
@@ -121,13 +128,14 @@ async function navigate(path) {
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261218-permission-workspace-5';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261219-floor-exception-group-1';
-  const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261220-biology-legacy-cohort-guard-7';
+  const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10';
   const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
   const runtimeCache = await caches.open(runtimeCacheNameMatch[1]);
   const precachedCss = await runtimeCache.match(cssUrl);
+  const precachedDashboardCss = await runtimeCache.match(dashboardCssUrl);
   const precachedCore = await runtimeCache.match(coreUrl);
   const precachedDateUtils = await runtimeCache.match(dateUtilsUrl);
   const precachedRules = await runtimeCache.match(rulesUrl);
@@ -153,9 +161,22 @@ async function navigate(path) {
   const precachedInteractiveEditor = await runtimeCache.match(interactiveEditorUrl);
   const precachedFloorMonitorManager = await runtimeCache.match(floorMonitorManagerUrl);
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
+  assert.ok(precachedDashboardCss, 'Dashboard palette stylesheet must be precached for offline use');
   assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
   assert.ok(precachedDateUtils, 'Exam Control date/time utilities must be precached for offline use');
-  assert.ok(precachedRules, 'Exam Control teacher parsing and constraint rules must be precached for offline use');
+  const expectedRulesAsset = examControlAssets.find(asset => String(asset).startsWith('./exam-command-rules.js'));
+  const expectedRulesCacheKey = storageKey(runtimeCacheNameMatch[1], rulesUrl);
+  assert.ok(precachedRules,
+    'Exam Control teacher parsing and constraint rules must be precached for offline use. ' +
+    JSON.stringify({
+      runtimeCache:runtimeCacheNameMatch[1],
+      rulesAsset:expectedRulesAsset,
+      rulesUrl:toUrl(rulesUrl),
+      expectedRulesCacheKey,
+      storedRulesKey:entries.has(expectedRulesCacheKey),
+      runtimeCacheKeys:[...entries.keys()].filter(key=>key.startsWith(runtimeCacheNameMatch[1]+'|')).slice(0,40),
+      allRuleAssets:examControlAssets.filter(asset=>String(asset).includes('exam-command-rules.js'))
+    }));
   assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
   assert.ok(precachedReports, 'Exam Control print/report engine must be precached for offline use');
   assert.ok(precachedOfficialPrintCenter, 'Official exam print center must be precached for offline use');
@@ -173,6 +194,7 @@ async function navigate(path) {
   assert.ok(precachedFloorMonitorManager, 'Independent floor-monitor manager must be precached for offline use');
   assert.ok(precachedSpecialCommittee, 'Special committee manager must be precached for offline use');
   assert.equal(await precachedCss.text(), 'network:/student-absence-system/exam-command.css');
+  assert.equal(await precachedDashboardCss.text(), 'network:/student-absence-system/pearl-emerald-royale.css');
   assert.equal(await precachedCore.text(), 'network:/student-absence-system/exam-command-core.js');
   assert.equal(await precachedDateUtils.text(), 'network:/student-absence-system/exam-command-date-utils.js');
   assert.equal(await precachedRules.text(), 'network:/student-absence-system/exam-command-rules.js');
@@ -193,6 +215,7 @@ async function navigate(path) {
   assert.equal(await precachedSpecialCommittee.text(), 'network:/student-absence-system/exam-command-special-committee.js');
 
   failingPaths.add(new URL(cssUrl).pathname);
+  failingPaths.add(new URL(dashboardCssUrl).pathname);
   failingPaths.add(new URL(coreUrl).pathname);
   failingPaths.add(new URL(dateUtilsUrl).pathname);
   failingPaths.add(new URL(rulesUrl).pathname);
@@ -219,6 +242,16 @@ async function navigate(path) {
   const offlineCss = await cssResponsePromise;
   assert.equal(offlineCss.status, 200, 'The extracted Exam Control stylesheet must load from cache offline');
   assert.equal(await offlineCss.text(), 'network:/student-absence-system/exam-command.css');
+
+  let dashboardCssResponsePromise;
+  registered.fetch({
+    request: new Request(dashboardCssUrl),
+    respondWith(promise) { dashboardCssResponsePromise = promise; },
+    waitUntil() {}
+  });
+  const offlineDashboardCss = await dashboardCssResponsePromise;
+  assert.equal(offlineDashboardCss.status, 200, 'The dashboard palette stylesheet must load from cache offline');
+  assert.equal(await offlineDashboardCss.text(), 'network:/student-absence-system/pearl-emerald-royale.css');
 
   let coreResponsePromise;
   registered.fetch({

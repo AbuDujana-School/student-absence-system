@@ -204,22 +204,61 @@ const AllocationEngine = {
     const activeSpecialRecords = typeof specialCommitteeManager?.getActiveRecords === 'function'
       ? specialCommitteeManager.getActiveRecords(currentSpecialAssignments)
       : (specialCommitteeManager?.getPrintRecords?.() || []);
-    // Every active special duty reserves its teacher for the whole date in the
-    // automatic allocator, including a Grade 12 special session. Grade 12
-    // workload remains separate from the 9–11 fairness ledger below.
-    const specialDutyDateKeys = new Set();
+    // Special duties are reconciled by their real time intervals: an actual
+    // overlap blocks a committee assignment, while a separate verified period
+    // remains eligible. Missing/invalid times are treated as a conflict.
+    // Grade 12 special workload remains separate from the 9–11 fairness ledger.
+    const specialDutyRecordsByTeacher = new Map();
     activeSpecialRecords.forEach(record => {
       const date = String(record?.date || '').slice(0, 10).replace(/-/g, '/');
       if (!date) return;
-      [record?.inv1Id, record?.inv2Id, record?.inv1?.id, record?.inv2?.id]
-        .map(value => String(value || '').trim())
-        .filter(Boolean)
-        .forEach(id => specialDutyDateKeys.add(id + '|' + date));
+      [...new Set([record?.inv1Id, record?.inv2Id, record?.inv1?.id, record?.inv2?.id]
+        .map(value => String(value || '').trim()).filter(Boolean))].forEach(id => {
+          const records = specialDutyRecordsByTeacher.get(id) || [];
+          records.push(record);
+          specialDutyRecordsByTeacher.set(id, records);
+        });
     });
-    const hasSpecialDutyOnDate = (teacherId, date) => {
+    const specialMinute = (numericValue, clockValue) => {
+      if (numericValue !== null && numericValue !== undefined && String(numericValue).trim() !== '') {
+        const value = Number(numericValue);
+        return Number.isFinite(value) ? value : NaN;
+      }
+      const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(clockValue || '').trim());
+      return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+    };
+    const reliableInterval = record => {
+      const start = specialMinute(record?.startMin, record?.start);
+      const end = specialMinute(record?.endMin, record?.end);
+      return Number.isFinite(start) && Number.isFinite(end) &&
+        start >= 0 && start < 1440 && end > 0 && end <= 1440 && end > start
+        ? { start, end } : null;
+    };
+    const specialIntervals = record => {
+      const segments = Array.isArray(record?.segments) && record.segments.length
+        ? record.segments : [record];
+      const intervals = segments.map(reliableInterval);
+      return intervals.length && intervals.every(Boolean) ? intervals : null;
+    };
+    // A special committee blocks an ordinary committee only when its real
+    // interval overlaps. Missing or malformed times remain a conservative
+    // conflict: the allocator must never assume an unverified interval is free.
+    const hasSpecialDutyConflict = (teacherId, committee) => {
       const id = String(teacherId || '').trim();
-      const day = String(date || '').slice(0, 10).replace(/-/g, '/');
-      return !!id && !!day && specialDutyDateKeys.has(id + '|' + day);
+      const day = String(committee?.date || '').slice(0, 10).replace(/-/g, '/');
+      if (!id || !day) return false;
+      const records = (specialDutyRecordsByTeacher.get(id) || [])
+        .filter(record => String(record?.date || '').slice(0, 10).replace(/-/g, '/') === day);
+      if (!records.length) return false;
+      const candidate = reliableInterval(committee);
+      if (!candidate) return true;
+      return records.some(record => {
+        const intervals = specialIntervals(record);
+        if (!intervals) return true;
+        return intervals.some(interval =>
+          candidate.start < interval.end && interval.start < candidate.end
+        );
+      });
     };
     const specialCoreRecords = activeSpecialRecords
       .filter(record => Array.isArray(record.stageIds) &&
@@ -320,11 +359,14 @@ const AllocationEngine = {
       const byCommittee = new Map();
       for (const committee of committees) {
         const requiredNationality = getRequiredMonitorNationality(committee);
+        const hasResolvableClassification = teacher.classificationNeedsReview !== true ||
+          !!getTeacherDirectorySubjectClassification(teacher.subject);
         byCommittee.set(committee.uid,
+          hasResolvableClassification &&
           (!requiredNationality || (teacher.nat === requiredNationality && teacher.nationalityNeedsReview !== true)) &&
           teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade) &&
           !isCoreTeacherUnavailableOnDate(teacher, committee.date, committee) &&
-          !hasSpecialDutyOnDate(teacher.id, committee.date) &&
+          !hasSpecialDutyConflict(teacher.id, committee) &&
           !ConstraintValidator.isExcused(teacher, committee.date) &&
           !ConstraintValidator.isSubjectConflict(teacher, committee) &&
           !ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap));
@@ -761,7 +803,7 @@ const AllocationEngine = {
         const isInv1Max = cMax.inv1.id === maxT.id;
         const maxRole = isInv1Max ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cMax, maxRole)) continue;
-        if (!teacherCanMonitorExamStage(minT, cMax.stageId || cMax.grade) || isCoreTeacherUnavailableOnDate(minT, cMax.date, cMax) || hasSpecialDutyOnDate(minT.id, cMax.date) || ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap)) continue;
+        if (!teacherCanMonitorExamStage(minT, cMax.stageId || cMax.grade) || isCoreTeacherUnavailableOnDate(minT, cMax.date, cMax) || hasSpecialDutyConflict(minT.id, cMax) || ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap)) continue;
         if (cMax.inv1.id === minT.id || cMax.inv2?.id === minT.id) continue;
         const otherPartner = isInv1Max ? cMax.inv2 : cMax.inv1;
 
@@ -790,7 +832,7 @@ const AllocationEngine = {
           const minRole = isInv1Min ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cMin, minRole)) continue;
           if (cMax.hours <= cMin.hours) continue;
-          if (!teacherCanMonitorExamStage(maxT, cMin.stageId || cMin.grade) || isCoreTeacherUnavailableOnDate(maxT, cMin.date, cMin) || hasSpecialDutyOnDate(maxT.id, cMin.date) || ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap)) continue;
+          if (!teacherCanMonitorExamStage(maxT, cMin.stageId || cMin.grade) || isCoreTeacherUnavailableOnDate(maxT, cMin.date, cMin) || hasSpecialDutyConflict(maxT.id, cMin) || ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap)) continue;
           if (cMin.inv1.id === maxT.id || cMin.inv2?.id === maxT.id) continue;
           const otherForMax = isInv1Max ? cMax.inv2 : cMax.inv1;
           const otherForMin = isInv1Min ? cMin.inv2 : cMin.inv1;

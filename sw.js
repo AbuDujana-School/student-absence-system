@@ -1,10 +1,10 @@
-// 2026-12-19: keep full subject correction pools separate from shared monitoring fairness.
-// 2026-12-19: make personal day-exception status clear in floor-monitor candidates while preserving committee restrictions.
+// 2026-12-20: merge latest main safeguards with full-cohort correction, matrix and draft-safe editor.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v324';
+const CACHE_NAME = 'abudujana-app-v346';
 const APP_SHELL = [
   './',
   './index.html',
+
   './manifest.webmanifest',
   './logo.png',
   './sw.js',
@@ -19,18 +19,19 @@ const APP_SHELL = [
   './icons/icon-512-maskable.png'
 ];
 const STARTUP_ASSETS = [
+  './pearl-emerald-royale.css?v=20261220-dashboard-palette-2',
   './assets/1796025364571.jpeg',
   './logo.png'
 ];
 // Standalone Exam Control assets must be available offline, including rules, views, cloud session management and synchronization.
 const EXAM_CONTROL_ASSETS = [
-  './exam-command.css?v=20261218-distribution-actions-2',
+  './exam-command.css?v=20261220-exam-command-palette-final-2',
   './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261219-full-subject-correction-pool-1',
+  './exam-command-rules.js?v=20261220-g11-release-subject-groups-1',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
-  './exam-command-print-center.js?v=20261220-signature-noto-dynamic-pagination-1',
+  './exam-command-print-center.js?v=20261220-exam-print-merged-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',
@@ -48,12 +49,12 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2',
   './exam-command-cloud.js?v=20261218-permission-workspace-5',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
-  './exam-command-distribution-manager.js?v=20261219-floor-exception-group-1',
-  './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1',
+  './exam-command-distribution-manager.js?v=20261220-biology-legacy-cohort-guard-7',
+  './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10',
   './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v188';
+const RUNTIME_CACHE = 'abudujana-static-v215';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);

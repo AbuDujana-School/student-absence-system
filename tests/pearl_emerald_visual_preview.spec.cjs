@@ -282,6 +282,14 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
+  const studentAffairsDarkContrast = await page.evaluate(() => ({
+    description: getComputedStyle(document.querySelector("#studentAffairsDashboardCard p")).color,
+    icon: getComputedStyle(document.querySelector("#studentAffairsDashboardCard .fa-user-graduate")).color,
+    action: getComputedStyle(document.querySelector("#studentAffairsDashboardCard .fa-arrow-left")).color
+  }));
+  expect(studentAffairsDarkContrast.description).toBe("rgb(232, 255, 244)");
+  expect(studentAffairsDarkContrast.icon).toBe("rgb(232, 255, 244)");
+  expect(studentAffairsDarkContrast.action).toBe("rgb(232, 255, 244)");
   await page.screenshot({ path: save("03-dashboard-desktop-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "dashboard dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
@@ -1053,6 +1061,12 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     , undefined, { timeout: 30000 });
 
     await page.evaluate(() => {
+      // Fix only the clock used for period-status rendering. CI may run after
+      // 22:00 in Muscat; deriving periods from that wall clock can wrap periods
+      // 7–8 past midnight and turn future lessons into false missed lessons.
+      // Keep the real Oman date and weekday, but use a stable 10:00 school time.
+      const actualNowParts = omanNowParts();
+      window.omanNowParts = () => ({ ...actualNowParts, minutes: 10 * 60 });
       const today = getOmanLocalDate();
       const now = omanNowParts().minutes;
       const time = value => {

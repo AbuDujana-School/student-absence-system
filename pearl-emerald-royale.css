@@ -223,9 +223,9 @@
 
   body:not(.login-mode) #studentAffairsDashboardCard {
     background:
-      radial-gradient(circle at 88% 4%, rgba(223, 205, 240, .18), transparent 34%),
-      linear-gradient(135deg, #51427F 0%, #3D3F78 54%, #26345B 100%) !important;
-    border-color: rgba(224, 211, 239, .44) !important;
+      radial-gradient(circle at 88% 4%, rgba(167, 243, 208, .20), transparent 34%),
+      linear-gradient(135deg, #087C5D 0%, #086B53 54%, #064B3E 100%) !important;
+    border-color: rgba(168, 232, 205, .50) !important;
   }
 
   body:not(.login-mode) #dutyDashboardCard {
@@ -237,9 +237,9 @@
 
   body:not(.login-mode) #morningAssemblyLatenessDashboardCard {
     background:
-      radial-gradient(circle at 88% 5%, rgba(255, 211, 210, .18), transparent 35%),
-      linear-gradient(135deg, #87486F 0%, #70406F 56%, #493458 100%) !important;
-    border-color: rgba(243, 202, 197, .42) !important;
+      radial-gradient(circle at 88% 5%, rgba(253, 230, 138, .22), transparent 35%),
+      linear-gradient(135deg, #B7862B 0%, #95691F 56%, #68491B 100%) !important;
+    border-color: rgba(249, 220, 165, .56) !important;
   }
 
   body:not(.login-mode) #substitutionDashboardCard {
@@ -2066,3 +2066,13 @@
   }
 }
 
+
+
+/* Dark dashboard card text: keep support copy and icons high-contrast on emerald surfaces. */
+html.dark body:not(.login-mode) #studentAffairsDashboardCard .text-emerald-100,
+html.dark body:not(.login-mode) #studentAffairsDashboardCard p,
+html.dark body:not(.login-mode) #studentAffairsDashboardCard .fa-user-graduate,
+html.dark body:not(.login-mode) #studentAffairsDashboardCard .fa-arrow-left {
+  color:#E8FFF4!important;
+  -webkit-text-fill-color:#E8FFF4!important;
+}
