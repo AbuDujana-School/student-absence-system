@@ -525,6 +525,11 @@ assert.match(html, /paidAssignments\.forEach\(item => \{[\s\S]*?assigned\.add\(S
 assert.match(html, /assigned\.add\(String\(id\)\)/);
 assert.match(distributionManager, /row\.reserveShortage[\s\S]*?row\.reserveAdditionalAvailable/,
   'The admin must see primary and additional reserve coverage beside each critical-day recommendation.');
+assert.match(distributionManager, /const affected=roster\.filter\(teacher=>[\s\S]*?ConstraintValidator\.isGradingReleaseDay\(teacher,date,releasePlan\.releaseMap\)/,
+  'Moving a correction date must check every teacher affected by the subject cohort, not only the dragged teacher.');
+assert.match(distributionManager, /const committee=assignments\.find\(item=>dayKey\(item\.date\)===date[\s\S]*?const special=specialRecords\.find\(item=>dayKey\(item\.date\)===date[\s\S]*?floorChecker\(teacher,\{date\}\)/,
+  'The complete correction cohort must be free of committee, special-committee and floor-monitor duties on the target date.');
+
 assert.match(rules, /if\(required<2&&lock\.inv2Id\)invalidFixed\+\+/,
   'A fixed second-seat pin must invalidate a one-seat committee in critical-day coverage analysis.');
 assert.match(rules, /const shortage=invalidFixed\+Math\.max\(0,required-matched\)/,
