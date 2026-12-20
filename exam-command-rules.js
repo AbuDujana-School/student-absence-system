@@ -430,12 +430,15 @@ function teacherCanMonitorExamStage(teacherObj, stageId) {
 
 function getCoreDistributionTeacherRoster(teachers) {
   // A school-directory ID is one person, not one row. Normalize duplicate IDs
-  // once at the shared roster boundary so every consumer (allocator, reserve,
-  // reports and eligibility checks) sees the same conservative identity.
-  // Never let conflicting duplicate rows silently manufacture a valid subject
-  // or nationality by taking whichever row happened to be visited last.
+  // once at the shared roster boundary so allocator, reserves, reports and
+  // eligibility checks use the same identity and conservative conflict policy.
   if (!Array.isArray(teachers)) return [];
   const byId = new Map();
+  const canonicalGroup = teacher => {
+    const subject = normalizeTeacherExamSubject(teacher?.subject || '');
+    const explicit = getTeacherDirectorySubjectClassification(subject);
+    return String(explicit?.groupId || teacher?.directoryGroup || '').trim();
+  };
   teachers.forEach(raw => {
     const id = String(raw?.id || '').trim();
     if (!id) return;
@@ -450,33 +453,29 @@ function getCoreDistributionTeacherRoster(teachers) {
       ...(Array.isArray(current.excludedDates) ? current.excludedDates : []),
       ...(Array.isArray(teacher.excludedDates) ? teacher.excludedDates : [])
     ])];
-    if (current.nat && teacher.nat && current.nat !== teacher.nat) {
+    const nationalities = [...new Set([
+      String(current.nat || current.nationality || '').trim(),
+      String(teacher.nat || teacher.nationality || '').trim()
+    ].filter(Boolean))];
+    if (nationalities.length > 1) {
       current.nat = 'غير محدد';
       current.nationalityNeedsReview = true;
     }
-    const currentSubject = normalizeTeacherExamSubject(current.subject);
-    const nextSubject = normalizeTeacherExamSubject(teacher.subject);
-    if (currentSubject !== nextSubject ||
-        String(current.directoryGroup || '') !== String(teacher.directoryGroup || '')) {
+    const currentSubject = normalizeTeacherExamSubject(current.subject || '');
+    const nextSubject = normalizeTeacherExamSubject(teacher.subject || '');
+    if (currentSubject !== nextSubject || canonicalGroup(current) !== canonicalGroup(teacher)) {
       current.subject = 'غير محدد (يلزم تحديد التخصص)';
       current.directoryGroup = 'unclassified';
       current.classificationNeedsReview = true;
     }
-    // A duplicate may narrow a teacher's documented stage scope but must
-    // never broaden it. Intersect explicit scopes and retain legacy all-stage
-    // behavior only when neither row carries a scope.
-    const scopeFields = ['stageIds','stages','teachingStages','allowedStages','gradeIds','grades'];
-    const currentScopeField = scopeFields.find(field => Object.prototype.hasOwnProperty.call(current, field));
-    const nextScopeField = scopeFields.find(field => Object.prototype.hasOwnProperty.call(teacher, field));
-    if (currentScopeField || nextScopeField) {
-      const asSet = value => new Set(Array.isArray(value) ? value.map(String) :
-        typeof value === 'string' ? value.split(/[،,|]/).map(item => item.trim()).filter(Boolean) : []);
-      const a = currentScopeField ? asSet(current[currentScopeField]) : null;
-      const b = nextScopeField ? asSet(teacher[nextScopeField]) : null;
-      const scope = !a ? [...b] : !b ? [...a] : [...a].filter(value => b.has(value));
-      current.stageIds = scope;
-      scopeFields.forEach(field => { if (field !== 'stageIds') delete current[field]; });
-    }
+    // Duplicate directory rows can only narrow, never broaden, the documented
+    // teaching scope. Legacy rows without a scope are treated as all grades.
+    const currentStages = new Set(getTeacherStageIds(current));
+    const nextStages = new Set(getTeacherStageIds(teacher));
+    current.stageIds = [...currentStages].filter(stage => nextStages.has(stage));
+    ['stages','teachingStages','allowedStages','gradeIds','grades'].forEach(field => {
+      delete current[field];
+    });
   });
   return [...byId.values()];
 }
