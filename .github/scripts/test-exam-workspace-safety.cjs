@@ -186,8 +186,8 @@ assert.match(rules, /const matchingRecords = event\.records\.filter\(record => \
 assert.match(rules, /const subjectEntries = matchingRecords\.flatMap\(record => \{[\s\S]*?releaseSubjectGroups[\s\S]*?group\.subjKeys/,
   'Beneficiary keys from a different subject group in the same room must not leak into this release row.');
 
-assert.match(rules, /policy\.mode !== 'manual' \|\| workingDayOffset !== null/,
-  'Previously saved manager-selected release dates remain valid when they follow the exam and use a school working day.');
+assert.match(rules, /policy\.mode !== 'manual' \|\| \(workingDayOffset !== null && workingDayOffset >= 3\)/,
+  'Every manually selected correction release date must keep the minimum three complete school working days.');
 assert.match(rules, /const candidates=dates\.filter\(date=>\{\s*const offset=getSchoolWorkingDayOffset\(examDate,date\);\s*return offset!==null&&offset>=3;/,
   'Critical-day recommendations must retain the minimum three complete working-day lead time.');
 assert.match(rules, /minimumReleaseDate,\s*releaseDate: status === 'released'/,
