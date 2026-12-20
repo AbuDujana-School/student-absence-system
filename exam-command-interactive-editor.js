@@ -24,6 +24,7 @@
   // Cache drag-target eligibility while a card is moving; clear it as soon as
   // a drag starts/ends or a new render replaces the matrix.
   const dragValidationCache = new Map();
+  const handledDragStartEvents = new WeakSet();
   // Primary standby reservations must remain available to drag checks after
   // render() clears its temporary context, and across every exam date.
   let standbyBasicByTeacherDateCache = new Map();
@@ -2023,8 +2024,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
   }
   function dragStart(event) {
-    if(event.__examEditorDragStarted===true)return;
-    event.__examEditorDragStarted=true;
+    if(handledDragStartEvents.has(event))return;
+    handledDragStartEvents.add(event);
     dragValidationCache.clear();
     const correction=event.target.closest('[data-editor-drag="correction"]');
     const staged=event.target.closest('[data-editor-drag="staged-seat"]');
@@ -2241,7 +2242,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     // or the matrix handlers can consume the event. This keeps large-school
     // seat-to-hold moves deterministic even when the pointer lands on a child.
     document.addEventListener('dragstart',event=>{
-      if(event.__examEditorDragStarted===true)return;
+      if(handledDragStartEvents.has(event))return;
       if(!event.target?.closest?.('[data-editor-drag]'))return;
       dragStart(event);
     },true);
@@ -2252,13 +2253,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
       if(event.dataTransfer)event.dataTransfer.dropEffect='move';
     },true);
     document.addEventListener('drop',event=>{
-      if(event.__examStorageDropHandled===true)return;
       const pool=event.target?.closest?.('[data-editor-pool="held"]');
       const data=dragPayload;
       if(!pool||data?.kind!=='seat'||!['edit','proposal'].includes(currentMode()))return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      event.__examStorageDropHandled=true;
       pool.classList.remove('drop-active');
       sendToStorage(data.fromUid,data.fromSlot);
       dragPayload=null;
