@@ -1700,7 +1700,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       }
       printDocuments[kind] = html;
     });
-    // Exercise the real signature renderer with 15 committees in one period.
+    // Exercise the real signature renderer with 25 committees and long saved Arabic names.
     // The synthetic state is isolated and restored before any other print checks.
     let signaturePaginationAudit = null;
     let signaturePaginationDocument = "";
@@ -1710,7 +1710,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       standbyManual: state.standbyManualByPeriod, floorLabels: state.floorMonitorSubjectLabels,
       special: state.specialCommittee, getCommittees: getActiveCommittees, cloudRevision: examCloudRevision
     };
-    const paginationRecords = Array.from({ length: 15 }, (_, index) => ({
+    const paginationRecords = Array.from({ length: 25 }, (_, index) => ({
       uid: "signature-pagination-exam_c" + (index + 1),
       id: "signature-pagination-exam", examId: "signature-pagination-exam",
       stageId: "grade9", grade: "تاسع", date: "2026/12/20", day: "الأحد",
@@ -1719,8 +1719,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     }));
     try {
       state.examStages = [{
-        id: "grade9", label: "تاسع", sections: 15,
-        committeeNumbers: Array.from({ length: 15 }, (_, index) => index + 1),
+        id: "grade9", label: "تاسع", sections: 25,
+        committeeNumbers: Array.from({ length: 25 }, (_, index) => index + 1),
         sortOrder: 9, tone: "grade9"
       }];
       state.examSchedule = [{
@@ -1728,12 +1728,24 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         date: "2026/12/20", day: "الأحد", subject: "اللغة العربية",
         periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600
       }];
-      state.assignments = [];
+      const paginationTeachers = Array.from({ length: 50 }, (_, index) => ({
+        id: "signature-pagination-monitor-" + index,
+        name: index % 2 === 0
+          ? "عبد الرحمن محمد عبد الفضيل نصر الدين العيسائي"
+          : "محمد علي عبد الستار نور الدين الخالدي العيسائي",
+        nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", excludedDates: []
+      }));
+      state.assignments = paginationRecords.map((record, index) => ({
+        uid: record.uid,
+        inv1Id: paginationTeachers[index * 2].id,
+        inv2Id: paginationTeachers[index * 2 + 1].id,
+        dashboardManualOverride: { requiredMonitorCount: 2 }
+      }));
       state.floorMonitorAssignments = [{
         date: "2026/12/20", periodId: "1", displayName: "مراقب دور اختبار التقسيم",
         manualOnly: true, subjectKey: "اللغة العربية"
       }];
-      state.teachers.omani = paginationSnapshot.omani.concat([{
+      state.teachers.omani = paginationSnapshot.omani.concat(paginationTeachers, [{
         id: "signature-pagination-reserve", name: "معلم احتياط اختبار التقسيم", nat: "عماني"
       }]);
       state.standbyPlan = {
@@ -1760,13 +1772,21 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       const finalPageText = paginationPages.at(-1)?.textContent || "";
       const sourceDoc = new DOMParser().parseFromString(printDocuments.signature, "text/html");
       const printRoot = sourceDoc.getElementById("official-exam-print-root");
-      if (!printRoot) throw new Error("The signature print stylesheet root was not found for the 14-row pagination test");
+      if (!printRoot) throw new Error("The signature print stylesheet root was not found for the balanced A4 pagination test");
       printRoot.innerHTML = paginationHtml;
       signaturePaginationDocument = "<!doctype html>" + sourceDoc.documentElement.outerHTML;
+      const paginationRowHeightsMm = paginationPages.map(page =>
+        Number(page.getAttribute("data-signature-row-height-mm") || 0)
+      );
+      const paginationFloorRowHeightsMm = paginationPages.map(page =>
+        Number(page.getAttribute("data-floor-row-height-mm") || 0)
+      );
       signaturePaginationAudit = {
         pageCounts: paginationCounts,
+        rowHeightsMm: paginationRowHeightsMm,
+        floorRowHeightsMm: paginationFloorRowHeightsMm,
         committeeCodes: paginationCommitteeCodes,
-        allCommitteesExactlyOnce: paginationCommitteeCodes.length === 15 &&
+        allCommitteesExactlyOnce: paginationCommitteeCodes.length === 25 &&
           paginationCommitteeCodes.every((value, index) => value === "9/" + (index + 1)),
         floorMonitorOnFinalPage: finalPageText.includes("مراقبو الدور") &&
           finalPageText.includes("مراقب دور اختبار التقسيم"),
@@ -1873,7 +1893,53 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       })(),
       specialCommitteeMergedColumns: specialSignatureHtml.includes('<td class="sig-special-label" colspan="3">اللجنة الخاصة</td>') &&
         specialSignatureHtml.includes("مراقب اللجنة الخاصة الأول") && specialSignatureHtml.includes("مراقب اللجنة الخاصة الثاني"),
-      signatureHasGrade12Separate: grade12SignatureHtml.includes("لجنة رقم 31") && grade12SignatureHtml.includes("معلم ثاني عشر حصري") && !grade12SignatureHtml.includes("معلم اختبار أول"),
+      signatureGrade12Audit: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = grade12SignatureHtml;
+        const rows = [...doc.querySelectorAll(".sig-committee-row")];
+        const row = rows.find(item => item.querySelector(".sig-grade-pair")?.textContent.trim() === "12/1");
+        const names = row
+          ? [...row.querySelectorAll(".sig-invigilators .split-row,.sig-invigilators .sig-single-row")]
+              .map(item => item.textContent.trim())
+          : [];
+        const normalize = value => String(value || "").normalize("NFKC")
+          .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+          .replace(/[\s\u200E\u200F\u061C]/g, "");
+        const allText = normalize(doc.textContent);
+        return {
+          pageCount:doc.querySelectorAll(".os-page").length,
+          committeeCodes:[...doc.querySelectorAll(".sig-grade-pair")].map(item => item.textContent.trim()),
+          committeeLabels:rows.map(item => item.querySelector(".sig-committee")?.textContent.trim() || ""),
+          names:names,
+          containsExclusive:names.some(name => normalize(name).includes(normalize("معلم ثاني عشر حصري"))),
+          containsCoreMonitor:allText.includes(normalize("معلم اختبار أول"))
+        };
+      })(),
+      signatureHasGrade12Separate: (() => {
+        const audit = (() => {
+          const doc = document.createElement("div");
+          doc.innerHTML = grade12SignatureHtml;
+          const row = [...doc.querySelectorAll(".sig-committee-row")]
+            .find(item => item.querySelector(".sig-grade-pair")?.textContent.trim() === "12/1");
+          const names = row
+            ? [...row.querySelectorAll(".sig-invigilators .split-row,.sig-invigilators .sig-single-row")]
+                .map(item => item.textContent.trim())
+            : [];
+          const normalize = value => String(value || "").normalize("NFKC")
+            .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+            .replace(/[\s\u200E\u200F\u061C]/g, "");
+          return {
+            pageCount:doc.querySelectorAll(".os-page").length,
+            committeeCodes:[...doc.querySelectorAll(".sig-grade-pair")].map(item => item.textContent.trim()),
+            names:names.map(normalize),
+            containsExclusive:names.some(name => normalize(name).includes(normalize("معلم ثاني عشر حصري"))),
+            containsCoreMonitor:normalize(doc.textContent).includes(normalize("معلم اختبار أول"))
+          };
+        })();
+        return audit.pageCount === 1 &&
+          audit.committeeCodes.includes("12/1") &&
+          audit.containsExclusive && !audit.containsCoreMonitor;
+      })(),
       grade12HasNoSheetWithoutExam: grade12NoExamSignatureHtml === "",
       signatureHasSchool: (() => {
         const doc = document.createElement("div");
@@ -1889,13 +1955,21 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           !!school && !!range && range.tagName === "BDI" &&
           range.textContent.trim() === "(9-12)" && range.getAttribute("dir") === "ltr" &&
           /unicode-bidi:bidi-override/.test(range.getAttribute("style") || "") &&
-          printDocuments.signature.includes(".os-page .header-right{width:38%;flex:0 0 38%;display:flex!important;flex-direction:column!important;") &&
+          printDocuments.signature.includes(".os-page .header-right{width:34%!important;flex:0 0 34%!important;display:flex!important;flex-direction:column!important;") &&
+          printDocuments.signature.includes(".os-page .header-center{width:37%!important;flex:0 0 37%!important;") &&
+          printDocuments.signature.includes(".os-page .header-left{width:29%!important;flex:0 0 29%!important;") &&
           printDocuments.signature.includes(".os-page .header-right>.sig-header-line{display:block!important;width:100%;") &&
           printDocuments.signature.includes(".sig-school-name{display:block!important;width:100%;");
       })(),
-      signatureIsSingleDailySheet: (signature.match(/<section class="os-page">/g) || []).length >= 2 &&
-        signature.includes("الفترة الأولى") && signature.includes("الفترة الثانية") &&
-        signature.includes("لجنة رقم 1") && signature.includes("لجنة رقم 15"),
+      signatureIsSingleDailySheet: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        const pages = [...doc.querySelectorAll(".os-page")];
+        const allText = pages.map(page => page.textContent).join(" ");
+        return pages.length >= 2 &&
+          allText.includes("الفترة الأولى") && allText.includes("الفترة الثانية") &&
+          allText.includes("لجنة رقم 1") && allText.includes("لجنة رقم 15");
+      })(),
       signatureFloorDutySeparated: signature.includes("مراقبو الدور") &&
         signature.includes("معلم مراقب دور فعلي") && signature.includes("مجيد العقمي") &&
         !signature.includes("فترة التكليف"),
@@ -1904,8 +1978,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         doc.innerHTML = signature;
         const table = doc.querySelector(".floor-duty-table");
         const headers = [...(table?.querySelectorAll("thead th") || [])].map(cell => cell.textContent.trim());
+        const widths = [...(table?.querySelectorAll("colgroup col") || [])].map(col => col.style.width);
         const rows = [...(table?.querySelectorAll("tbody tr") || [])];
         return headers.join("|") === "م|اسم مراقب الدور|التوقيع" &&
+          widths.join("|") === "8%|66%|26%" &&
           rows.length === 2 && rows[0].cells[0].textContent.trim() === "1" &&
           rows[1].cells[0].textContent.trim() === "2" &&
           rows.every(row => row.cells.length === 3 &&
@@ -1931,12 +2007,22 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           item.querySelectorAll(".sig-invigilators .split-row").length === 2);
         return !!row && row.querySelectorAll(".sig-signatures .split-row").length === 2;
       })(),
-      signatureMonitorFontAtLeast14pt: printDocuments.signature.includes(".sig-invigilators .split-row{font-size:14pt!important;") &&
-        printDocuments.signature.includes(".sig-invigilators .sig-single-row{font-size:14pt!important;"),
+      signatureMonitorFontNoto12: printDocuments.signature.includes('font-size:12.2pt!important;font-weight:600!important;') &&
+        printDocuments.signature.includes('font-family:"Noto Sans Arabic",sans-serif!important;'),
+      signatureCommitteeNumberNoto: printDocuments.signature.includes('.sig-signature-table .sig-committee{width:15%!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:700!important;'),
+      signatureFloorNamesNoto: printDocuments.signature.includes('.floor-duty-table .floor-name{width:66%!important;padding:1mm 3mm!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:11.5pt!important;font-weight:600!important;'),
+      signatureFloorTitleCenteredAndSerialNarrow: printDocuments.signature.includes('.floor-duty-title{height:7mm!important;min-height:7mm!important;max-height:7mm!important;display:flex!important;align-items:center!important;justify-content:center!important;') &&
+        printDocuments.signature.includes('.floor-duty-table .floor-index{width:8%!important;') &&
+        !printDocuments.signature.includes('.os-page,.os-page *{font-family:"Times New Roman"'),
       signatureDocumentTitle: printDocuments.signature.includes("<title>كشف المراقبة اليومي</title>"),
-      signaturePageMargins: printDocuments.signature.includes("margin:7.5mm 10mm 8mm 10mm"),
-      singlePeriodOmitsPeriodHeading: (grade12SignatureHtml.match(/<section class="os-page">/g) || []).length === 1 &&
-        grade12SignatureHtml.includes("sig-period-heading") && grade12SignatureHtml.includes("الفترة الأولى"),
+      signaturePageMargins: printDocuments.signature.includes("margin:9mm 10mm"),
+      singlePeriodOmitsPeriodHeading: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = grade12SignatureHtml;
+        return doc.querySelectorAll(".os-page").length === 1 &&
+          !!doc.querySelector(".os-page .sig-period-heading") &&
+          doc.querySelector(".os-page").textContent.includes("الفترة الأولى");
+      })(),
       signatureHasApproval: (() => {
         const signatureDocument = document.createElement("div");
         signatureDocument.innerHTML = signature;
@@ -2241,27 +2327,32 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(fs.statSync(matrix64PdfPath).size).toBeGreaterThan(1000);
   await matrix64Page.close();
 
-  expect(result.signaturePaginationAudit).toEqual({
-    pageCounts: [11, 4],
-    committeeCodes: Array.from({ length: 15 }, (_, index) => "9/" + (index + 1)),
-    allCommitteesExactlyOnce: true,
-    floorMonitorOnFinalPage: true,
-    floorMonitorPeriodOmitted: true,
-    noReserveOnFinalPage: true
-  });
-  // Print the synthetic 15-committee day through Chromium's A4 pipeline.
+  expect(result.signaturePaginationAudit.pageCounts.length).toBeGreaterThan(2);
+  expect(result.signaturePaginationAudit.pageCounts.every(count => count > 0 && count <= 11)).toBe(true);
+  expect(result.signaturePaginationAudit.pageCounts.reduce((total, count) => total + count, 0)).toBe(25);
+  expect(result.signaturePaginationAudit.rowHeightsMm).toHaveLength(result.signaturePaginationAudit.pageCounts.length);
+  expect(result.signaturePaginationAudit.rowHeightsMm.every(height => height >= 20)).toBe(true);
+  expect(result.signaturePaginationAudit.floorRowHeightsMm).toHaveLength(result.signaturePaginationAudit.pageCounts.length);
+  expect(result.signaturePaginationAudit.floorRowHeightsMm.at(-1)).toBeGreaterThan(20);
+  expect(result.signaturePaginationAudit.committeeCodes)
+    .toEqual(Array.from({ length: 25 }, (_, index) => "9/" + (index + 1)));
+  expect(result.signaturePaginationAudit.allCommitteesExactlyOnce).toBe(true);
+  expect(result.signaturePaginationAudit.floorMonitorOnFinalPage).toBe(true);
+  expect(result.signaturePaginationAudit.floorMonitorPeriodOmitted).toBe(true);
+  expect(result.signaturePaginationAudit.noReserveOnFinalPage).toBe(true);
+  // Print the synthetic 25-committee day through Chromium's A4 pipeline.
   const paginationPage = await page.context().newPage();
   await paginationPage.setContent(result.signaturePaginationDocument, { waitUntil: "load" });
   await paginationPage.locator("#official-exam-print-root .os-page").first().waitFor();
   await paginationPage.emulateMedia({ media: "print" });
-  const paginationPdfPath = path.join(printOutput, "official-print-signature-11-pagination.pdf");
+  const paginationPdfPath = path.join(printOutput, "official-print-signature-balanced-pagination.pdf");
   await paginationPage.pdf({
     path: paginationPdfPath, format: "A4", landscape: false,
     printBackground: true, preferCSSPageSize: true
   });
   const paginationPdfBytes = fs.readFileSync(paginationPdfPath);
   const paginationPdfPages = [...paginationPdfBytes.toString("latin1").matchAll(/\/Type\s*\/Page(?!s)\b/g)].length;
-  expect(paginationPdfPages, "15 committees must render as two complete A4 sheets without split committee rows").toBe(2);
+  expect(paginationPdfPages, "25 committees with long saved Arabic names must render on every dynamically generated A4 page without split rows").toBe(result.signaturePaginationAudit.pageCounts.length);
   await paginationPage.screenshot({
     path: path.join(printOutput, "official-print-signature-11-pagination.png"),
     fullPage: true, animations: "disabled"
@@ -2302,7 +2393,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureColumnsOrdered).toBe(true);
   expect(result.signatureGradeVisualOrder).toBe(true);
   expect(result.specialCommitteeMergedColumns).toBe(true);
-  expect(result.signatureHasGrade12Separate).toBe(true);
+  expect(result.signatureHasGrade12Separate, JSON.stringify(result.signatureGrade12Audit)).toBe(true);
   expect(result.grade12HasNoSheetWithoutExam).toBe(true);
   expect(result.signatureHasSchool).toBe(true);
   expect(result.signatureIsSingleDailySheet).toBe(true);
@@ -2310,7 +2401,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureFloorTableHasThreeColumnsAndSequence).toBe(true);
   expect(result.signatureSingleMonitorUsesMergedCells).toBe(true);
   expect(result.signatureTwoMonitorSlotsRemainSeparate).toBe(true);
-  expect(result.signatureMonitorFontAtLeast14pt).toBe(true);
+  expect(result.signatureMonitorFontNoto12).toBe(true);
+  expect(result.signatureCommitteeNumberNoto).toBe(true);
+  expect(result.signatureFloorNamesNoto).toBe(true);
+  expect(result.signatureFloorTitleCenteredAndSerialNarrow).toBe(true);
   expect(result.signatureDocumentTitle).toBe(true);
   expect(result.signaturePageMargins).toBe(true);
   expect(result.singlePeriodOmitsPeriodHeading).toBe(true);
@@ -11700,7 +11794,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v186'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v188'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
