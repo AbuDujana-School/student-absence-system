@@ -1776,8 +1776,15 @@
     root.addEventListener('keydown',event=>{
       const activationKey=event.key==='Enter'||event.key===' ';
       const matrixCard=event.target.closest?.('[data-editor-matrix-select="true"]');
-      // Editable committee cards are native buttons. Let the browser emit
-      // their single click for Enter/Space; clickHandler owns selection.
+      // Draggable buttons do not consistently receive native Enter/Space
+      // activation across browsers. Route keyboard activation through the same
+      // delegated click path used by pointer and touch, exactly once.
+      if(activationKey&&matrixCard){
+        event.preventDefault();
+        event.stopPropagation();
+        matrixCard.click();
+        return;
+      }
       if(event.key==='Escape'&&selected&&editorView==='matrix'){
         event.preventDefault();selected=null;
         root.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
@@ -1787,20 +1794,16 @@
         return;
       }
       const matrixCell=event.target.closest?.('[data-editor-matrix-drop="true"]');
-      if(activationKey&&matrixCell&&!matrixCard){
+      if(activationKey&&matrixCell){
         event.preventDefault();
-        const card=matrixCell.querySelector?.('[data-editor-matrix-select="true"]');
-        if(selected&&card&&!selected.fromUid){
-          move({...selected},card.dataset.editorUid,card.dataset.editorSlot);
-          return;
-        }
+        event.stopPropagation();
         if(selected&&editorView==='matrix'&&currentMode()==='edit'){
           activateMatrixTargetCell(matrixCell);
           return;
         }
         matrixCell.click();
       }
-    });
+    },true);
     root.addEventListener('dragstart',dragStart);root.addEventListener('dragover',dragOver);
     root.addEventListener('dragleave',dragLeave);root.addEventListener('drop',drop);
     root.addEventListener('dragend',()=>{
