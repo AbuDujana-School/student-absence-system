@@ -18366,6 +18366,11 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   await sourceCard.press("Escape");
   await expect(sourceCard).not.toHaveClass(/selected/);
   await sourceCard.focus();
+  await sourceCard.press("Space");
+  await expect(sourceCard).toHaveClass(/selected/);
+  await sourceCard.press("Escape");
+  await expect(sourceCard).not.toHaveClass(/selected/);
+  await sourceCard.focus();
   await sourceCard.press("Enter");
   await expect(sourceCard).toHaveClass(/selected/);
   // Enter selects the source card; a tap/click on the target cell performs the move.
