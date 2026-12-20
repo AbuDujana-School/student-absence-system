@@ -224,7 +224,7 @@ const AllocationEngine = {
         const value = Number(numericValue);
         return Number.isFinite(value) ? value : NaN;
       }
-      const match = /^([01]\\d|2[0-3]):([0-5]\\d)$/.exec(String(clockValue || '').trim());
+      const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(clockValue || '').trim());
       return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
     };
     const reliableInterval = record => {
