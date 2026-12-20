@@ -2350,25 +2350,48 @@ function renderKpis(rows,computed,validationDeferred=false) {
     // seat-to-hold moves deterministic even when the pointer lands on a child.
     document.addEventListener('dragstart',event=>{
       if(handledDragStartEvents.has(event))return;
-      if(!event.target?.closest?.('[data-editor-drag]'))return;
+      const draggable=event.target?.closest?.('[data-editor-drag]');
+      if(!draggable||!root?.contains(draggable))return;
       dragStart(event);
     },true);
+    // Route drag targets from one delegated document listener. The editor contains
+    // nested scroll panes, table cells and a staging well; relying on a bubbling
+    // listener on the shell allowed some native drops to be consumed before they
+    // reached the editor (especially matrix-to-staging and large held pools).
     document.addEventListener('dragover',event=>{
-      if(!event.target?.closest?.('[data-editor-pool="held"]'))return;
-      if(dragPayload?.kind!=='seat')return;
-      event.preventDefault();
-      if(event.dataTransfer)event.dataTransfer.dropEffect='move';
+      const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
+      if(!target||!root?.contains(target))return;
+      dragOver(event);
+    },true);
+    document.addEventListener('dragleave',event=>{
+      const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
+      if(!target||!root?.contains(target))return;
+      dragLeave(event);
     },true);
     document.addEventListener('drop',event=>{
-      const pool=event.target?.closest?.('[data-editor-pool="held"]');
-      const data=dragPayload;
-      if(!pool||data?.kind!=='seat'||!['edit','proposal'].includes(currentMode()))return;
+      const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
+      if(!target||!root?.contains(target))return;
+      const kind=dragPayload?.kind;
+      const correctionTarget=target.closest('[data-editor-correction-drop="true"]');
+      const staging=target.closest('[data-editor-staging-drop]');
+      const matrixCell=target.closest('[data-editor-matrix-drop="true"]');
+      const pool=target.closest('[data-editor-pool]');
+      const seat=target.closest('[data-editor-drop="true"]');
+      const editable=['edit','proposal'].includes(currentMode());
+      const handled=
+        (kind==='correction'&&correctionTarget&&currentMode()==='edit'&&
+          String(correctionTarget.dataset.editorTargetTeacher||'')===String(dragPayload?.teacherId||''))||
+        (kind==='seat'&&staging&&editable)||
+        (kind==='staged-seat'&&matrixCell&&editable)||
+        (kind==='seat'&&matrixCell&&currentMode()==='edit')||
+        (kind==='seat'&&pool?.dataset.editorPool==='held'&&editable)||
+        (kind==='storage'&&dragPayload?.fromHeld&&pool?.dataset.editorPool==='unassigned'&&editable)||
+        ((kind==='seat'||kind==='storage')&&seat&&editable);
+      if(!handled)return;
       event.preventDefault();
+      event.stopPropagation();
       event.stopImmediatePropagation();
-      pool.classList.remove('drop-active');
-      sendToStorage(data.fromUid,data.fromSlot);
-      dragPayload=null;
-      dragValidationCache.clear();
+      drop(event);
     },true);
     root.addEventListener('click',clickHandler);root.addEventListener('change',changeHandler);
     root.addEventListener('keydown',event=>{
@@ -2407,8 +2430,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
         matrixCell.click();
       }
     },true);
-    root.addEventListener('dragstart',dragStart);root.addEventListener('dragover',dragOver);
-    root.addEventListener('dragleave',dragLeave);root.addEventListener('drop',drop);
     root.addEventListener('dragend',()=>{
       dragPayload=null;
       dragValidationCache.clear();

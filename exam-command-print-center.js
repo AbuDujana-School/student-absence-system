@@ -2623,6 +2623,12 @@
     if (!scheduledDates.length) {
       scheduledDates = uniqueDates(activeRecords().concat(specialCommitteeRecords()));
     }
+    var correctionDates = (Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [])
+      .filter(function (row) { return row && row.status === 'released'; })
+      .map(function (row) { return dateKey(row.releaseDate || row.savedReleaseDate || row.date); });
+    var floorDates = (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
+      .map(function (row) { return dateKey(row && row.date); });
+    scheduledDates = Array.from(new Set(scheduledDates.concat(correctionDates,floorDates).filter(Boolean))).sort();
     return calendarDateSpan(scheduledDates);
   }
   function whatsappDailyDates() {
@@ -2839,12 +2845,53 @@
         }
         targetPeriod.floorNames.push(val(person.name));
       });
-      // Keep the complete floor-monitor list available to the UI, while each
-      // name is rendered under its actual period in the daily WhatsApp message.
+      // Correction release is a real teacher assignment for WhatsApp visibility,
+      // but it is not an invigilation hour or a committee-monitoring day.
+      var correctionEntries = [], correctionSeen = new Set();
+      (Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [])
+        .filter(function (row) {
+          return row && row.status === 'released' &&
+            dateKey(row.releaseDate || row.savedReleaseDate || row.date) === date;
+        })
+        .forEach(function (row) {
+          var groupId = val(row.groupId);
+          var keys = Array.isArray(row.subjectMatchKeys) ? row.subjectMatchKeys :
+            (Array.isArray(row.matchSubjects) ? row.matchSubjects : (row.subjectKey ? [row.subjectKey] : []));
+          var stages = Array.isArray(row.stageIds) && row.stageIds.length ? row.stageIds :
+            (row.stageId ? [row.stageId] : []);
+          if (!groupId || !keys.length || !stages.length) return;
+          var tokens = new Set();
+          stages.forEach(function (stageId) {
+            keys.forEach(function (subjectKey) {
+              if (val(subjectKey)) tokens.add('__release__:' + groupId + '|' + stageId + '|' + val(subjectKey));
+            });
+          });
+          if (!tokens.size) return;
+          var releaseMapForDate = {};
+          releaseMapForDate[date] = tokens;
+          maps.byId.forEach(function (person) {
+            var teacher = person.source || person;
+            if (!ConstraintValidator.isGradingReleaseDay(teacher,date,releaseMapForDate)) return;
+            var personId = personKey(person);
+            var dedupeKey = personId + '|' + val(row.key || groupId);
+            if (!personId || !val(person.name) || correctionSeen.has(dedupeKey)) return;
+            correctionSeen.add(dedupeKey);
+            correctionEntries.push({
+              name:val(person.name),
+              subject:val(row.subjectLabel || row.groupLabel || row.subject || 'تفريغ للتصحيح'),
+              stage:val(row.stageLabel || (Array.isArray(row.stageLabels) ? row.stageLabels.join(' + ') : '') || '')
+            });
+          });
+        });
+      correctionEntries.sort(function (a,b) {
+        return a.name.localeCompare(b.name,'ar') || a.subject.localeCompare(b.subject,'ar');
+      });
+      // Preserve all manual floor-monitor names even when a legacy/custom period
+      // token cannot be matched to an active period record.
       return {
         date:date, day:dayName(date,(dayRecords[0] && dayRecords[0].day) ||
           (specialDayRows[0] && specialDayRows[0].day)),
-        periods:periods, floorNames:floorNames,
+        periods:periods, floorNames:floorNames, correctionEntries:correctionEntries,
         hasFirstPeriod:periods.some(function (period) { return period.number === 1; }),
         missingSeats:periods.reduce(function (all,period) { return all.concat(period.missingSeats); },[])
       };
@@ -2857,7 +2904,15 @@
     var visiblePeriods = model.periods.filter(function (period) {
       return period.number === 1 || period.number === 2;
     });
-    if (!visiblePeriods.length) return '';
+    var correctionEntries = Array.isArray(model.correctionEntries) ? model.correctionEntries : [];
+    var visibleFloorNames = new Set();
+    visiblePeriods.forEach(function (period) {
+      (period.floorNames || []).forEach(function (name) { visibleFloorNames.add(name); });
+    });
+    var unmatchedFloorNames = (model.floorNames || []).filter(function (name) {
+      return !visibleFloorNames.has(name);
+    });
+    if (!visiblePeriods.length && !correctionEntries.length && !unmatchedFloorNames.length) return '';
     var dateParts = model.date.split('/');
     var formattedDate = dateParts.length === 3
       ? dateParts[2] + ' / ' + dateParts[1] + ' / ' + dateParts[0]
@@ -2895,6 +2950,19 @@
       }
 
     });
+    if (correctionEntries.length) {
+      lines.push('');
+      lines.push('*تكليفات التصحيح (ت):*');
+      correctionEntries.forEach(function (item,index) {
+        lines.push((index+1)+'. '+item.name+
+          (item.stage?' — '+item.stage:'')+
+          (item.subject?' · '+item.subject:''));
+      });
+    }
+    if (unmatchedFloorNames.length) {
+      lines.push('');
+      lines.push('*مراقبو الدور:* '+unmatchedFloorNames.join('، '));
+    }
     lines.push('');
     lines.push('*والله ولي التوفيق*');
     lines.push('━━━━━━━━━━━━━');
