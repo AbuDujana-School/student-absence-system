@@ -1950,7 +1950,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         teacherId:"manual-floor:typed-external-test", displayName:"مجيد العقمي", manualOnly:true },
       { date: "2026/12/20", periodId: "1", subjectKey:"الرياضيات المتقدمة",
         teacherId:"manual-floor:typed-external-test-math", displayName:"مجيد العقمي", manualOnly:true },
-      { date: "2026/12/24", periodId: "2", subjectKey:"اللغة العربية", teacherId:"official-print-5" }
+      { date: "2026/12/24", periodId: "2", subjectKey:"اللغة العربية", teacherId:"official-print-6" }
     ],
     monitorCountByStageDate: {
       "grade9|2026/12/20": 1,
@@ -2321,7 +2321,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappIncludesCorrectionAssignment: whatsappCorrectionMessage.includes("تكليفات التصحيح (ت)") &&
         whatsappCorrectionMessage.includes("معلم اختبار أول"),
       whatsappIncludesFloorOnlyAssignment: whatsappCorrectionMessage.includes("مراقبو الدور") &&
-        whatsappCorrectionMessage.includes("معلم مراقبة إضافي"),
+        whatsappCorrectionMessage.includes("معلم مراقب دور فعلي"),
       whatsappUsesOfficialSecondTime: whatsappMessage.includes("11:00"),
       whatsappInfersFirstFromClock,
       whatsappInfersSecondFrom1030,
@@ -2575,9 +2575,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         (hoursCombined.duties.get("id:official-print-1|2026/12/24")?.correctionEntries.length || 0) === 1,
       hoursFloorOnlyDateVisibleWithoutMonitoringLoad:
         hoursCombined.dates.includes("2026/12/24") &&
-        hoursCombined.duties.get("id:official-print-5|2026/12/24")?.floorMonitor === true &&
-        hoursCombined.roster.find(teacher => teacher.id === "official-print-5")?.actualDutyCount === 0 &&
-        hoursCombined.roster.find(teacher => teacher.id === "official-print-5")?.actualMinutes === 0,
+        hoursCombined.duties.get("id:official-print-6|2026/12/24")?.floorMonitor === true &&
+        hoursCombined.roster.find(teacher => teacher.id === "official-print-6")?.actualDutyCount === 0 &&
+        hoursCombined.roster.find(teacher => teacher.id === "official-print-6")?.actualMinutes === 0,
       hoursFloorDutyVisibleWithoutCommitteeLoad:
         hoursCombined.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true &&
         hoursCombined.roster.find(teacher => teacher.id === "official-print-6")?.actualDutyCount === 0 &&
