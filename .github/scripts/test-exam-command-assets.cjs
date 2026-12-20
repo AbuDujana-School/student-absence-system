@@ -1548,7 +1548,7 @@ assert.ok(officialPrintCenter.includes('ساعات المراقبة (9–11)') &
   officialPrintCenter.includes('إجمالي الساعات') &&
   officialPrintCenter.includes('<th class="oh-days-head">أيام المراقبة</th>') &&
   !officialPrintCenter.includes('أيام المراقبة (تواريخ فريدة)') &&
-  officialPrintCenter.includes("var grade12Mark = hasGrade12Duty ? '✓' : 'X';") &&
+  officialPrintCenter.includes("var grade12Mark = hasGrade12Duty ? '✓' : '–';") &&
   officialPrintCenter.includes('class="oh-grade12-mark ') &&
   officialPrintCenter.includes('classCode:printClassLabel(record)') &&
   officialPrintCenter.includes('reportDuration(entry.duration)') &&
@@ -1649,7 +1649,7 @@ assert.ok(officialPrintCenter.includes('function durationMinutes(record)') &&
   officialPrintCenter.includes('reportDuration(coreMinutes)') &&
   officialPrintCenter.includes('reportDuration(coreMinutes + grade12Minutes)') &&
   officialPrintCenter.includes('coreMinutes + grade12Minutes') &&
-  officialPrintCenter.includes("var grade12Mark = hasGrade12Duty ? '✓' : 'X';"),
+  officialPrintCenter.includes("var grade12Mark = hasGrade12Duty ? '✓' : '–';"),
   'Core hours and Grade 12 assignments must be summed in exact minutes, shown in readable Arabic durations and represented by a clear yes/no Grade 12 mark');
 assert.ok(officialPrintCenter.includes("var schedulePeriodLabel = typeof getExamPeriodLabel === 'function'") &&
   officialPrintCenter.includes("'الفترة غير محددة في الجدول'"),
