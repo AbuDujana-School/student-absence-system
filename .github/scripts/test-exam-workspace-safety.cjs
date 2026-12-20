@@ -188,10 +188,12 @@ assert.match(printCenter, /oh-empty-day/,
   'Days without any duty must retain the empty white cell class.');
 assert.match(printCenter, /if \(!duty \|\| !duty\.entries\.length\) return;[\s\S]*?actualCount\+\+/,
   'Correction and floor-monitor-only days must not increment actual committee supervision days.');
-assert.match(printCenter, /if \(!duty\.entries\.length && corrections\.length\)[\s\S]*?oh-correction-day/,
+assert.match(printCenter, /if \(!duty\.entries\.length\) \{[\s\S]*?if \(corrections\.length\) return '<td class="oh-correction-day/,
   'Correction-only days must be printed as correction, not as supervision.');
-assert.match(printCenter, /if \(!duty\.entries\.length && duty\.floorMonitor\)[\s\S]*?oh-floor-day/,
+assert.match(printCenter, /if \(!duty\.entries\.length\) \{[\s\S]*?if \(duty\.floorMonitor\) return '<td class="oh-floor-day/,
   'Floor-monitor-only days must be printed separately from committee supervision.');
+assert.match(printCenter, /if \(corrections\.length && duty\.floorMonitor\)[\s\S]*?oh-mixed-duty-day/,
+  'A date containing both correction and floor-monitor work must display both distinct task types.');
 
 // The fast teacher/day matrix accepts direct committee-card reassignment only in edit mode.
 assert.match(editor, /data-editor-matrix-drop="true"/,
