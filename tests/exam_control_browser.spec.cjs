@@ -18054,3 +18054,111 @@ test("moving a correction release checks every linked cohort teacher before savi
   expect(result.workspaceMode).toBe("edit");
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+
+test("moving a correction date remains a successful edit-draft save when other draft changes already exist", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.enableGradingRelease = true;
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.examSchedule = [
+    {
+      id: "dirty-draft-physics",
+      stageId: "grade9",
+      grade: "تاسع",
+      day: "الأحد",
+      date: "2026/12/20",
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "الفيزياء",
+      subjKeys: ["الفيزياء"]
+    },
+    {
+      id: "dirty-draft-math",
+      stageId: "grade9",
+      grade: "تاسع",
+      day: "الأحد",
+      date: "2026/12/27",
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"]
+    }
+  ];
+  const physicsKey = JSON.stringify(["grade9", "dirty-draft-physics", "الفيزياء", "science"]);
+  const teachers = [
+    { id: "dirty-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
+    { id: "dirty-chemistry", name: "معلم الكيمياء", nat: "وافد", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
+    { id: "dirty-biology", name: "معلم الأحياء", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"], excludedDates: [] },
+    { id: "dirty-environment", name: "معلم العلوم البيئية", nat: "وافد", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade9"], excludedDates: [] },
+    { id: "dirty-math-specialist", name: "أخصائي الرياضيات", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+  ];
+  payload.teachers = {
+    omani: teachers.filter(teacher => teacher.nat === "عماني"),
+    expat: teachers.filter(teacher => teacher.nat === "وافد")
+  };
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/27": 1
+  };
+  payload.gradingReleaseDecisions = {
+    [physicsKey]: { status: "release", date: "2026/12/24" }
+  };
+  payload.assignments = null;
+
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(async physicsKey => {
+    state.distributionDirty = true;
+    state.dirtyReason = "تغيير سابق في مسودة التعديل";
+    const before = StorageManager.serialize();
+    const moved = await window.ExamDistributionManagerAPI.moveCorrectionReleaseDate(
+      physicsKey,
+      "2026/12/27"
+    );
+    const after = StorageManager.serialize();
+    const cloudSave = [...window.__examCalls || []].reverse().find(call =>
+      call.action === "save_state" && call.payload?.schemaVersion === 8 &&
+      call.payload?.officialEditWorkspace?.mode === "edit"
+    );
+    return {
+      moved,
+      activeMode: window.ExamDistributionWorkspace?.activeMode || null,
+      dirty: state.distributionDirty,
+      decisionDate: state.gradingReleaseDecisions?.[physicsKey]?.date || "",
+      draftDate: after.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[physicsKey]?.date || "",
+      officialDate: after.officialSnapshot?.gradingReleaseDecisions?.[physicsKey]?.date || "",
+      officialSnapshotUnchanged: JSON.stringify(after.officialSnapshot) === JSON.stringify(before.officialSnapshot),
+      draftMode: after.officialEditWorkspace?.mode || null,
+      cloudDraftDate: cloudSave?.payload?.officialEditWorkspace?.payload?.gradingReleaseDecisions?.[physicsKey]?.date || ""
+    };
+  }, physicsKey);
+  expect(result.moved).toBe(true);
+  expect(result.activeMode).toBe("edit");
+  expect(result.dirty).toBe(true);
+  expect(result.decisionDate).toBe("2026/12/27");
+  expect(result.draftDate).toBe("2026/12/27");
+  expect(result.officialDate).toBe("2026/12/24");
+  expect(result.officialSnapshotUnchanged).toBe(true);
+  expect(result.draftMode).toBe("edit");
+  expect(result.cloudDraftDate).toBe("2026/12/27");
+  const savedEnvelopes = calls.filter(call =>
+    call.action === "save_state" &&
+    call.payload?.schemaVersion === 8 &&
+    call.payload?.officialEditWorkspace?.mode === "edit"
+  );
+  expect(savedEnvelopes.length).toBeGreaterThan(0);
+  expect(savedEnvelopes.at(-1).payload.officialSnapshot.gradingReleaseDecisions[physicsKey].date)
+    .toBe("2026/12/24");
+  expect(savedEnvelopes.at(-1).payload.officialEditWorkspace.payload.gradingReleaseDecisions[physicsKey].date)
+    .toBe("2026/12/27");
+});
