@@ -19269,6 +19269,17 @@ test("mobile standby excludes a teacher with an actual Grade 12 duty and priorit
   await page.evaluate(() => {
     window.openExamDistributionManager();
     window.ExamInteractiveAssignmentEditor.setView("matrix");
+    const original = window.getFloorMonitorConflictChecker;
+    if (typeof original !== "function") throw new Error("Floor-monitor conflict checker is unavailable");
+    window.__standbyPlanGetterCalls = 0;
+    window.getFloorMonitorConflictChecker = function(...args) {
+      window.__standbyPlanGetterCalls += 1;
+      return original.apply(this, args);
+    };
+    // Prove the probe is attached to the same global function used by the
+    // reserve planner, then start a clean counter for display-only redraws.
+    window.getFloorMonitorConflictChecker();
+    window.__standbyPlanGetterCalls = 0;
   });
   const heavyReserve = page.locator(
     '#edm-interactive-editor [data-editor-teacher="reserve-heavy"] .edm-ie-reserve-tag.basic'
@@ -19277,8 +19288,11 @@ test("mobile standby excludes a teacher with an actual Grade 12 duty and priorit
     '#edm-interactive-editor [data-editor-teacher="reserve-middle"] .edm-ie-reserve-tag.basic'
   );
   await expect(heavyReserve).toBeVisible();
+  const callsBeforeFilter = await page.evaluate(() => window.__standbyPlanGetterCalls);
   await page.locator('#edm-interactive-editor [data-editor-filter="all"]').click();
   await expect(heavyReserve).toBeVisible();
+  const callsAfterDisplayRedraw = await page.evaluate(() => window.__standbyPlanGetterCalls);
+  expect(callsAfterDisplayRedraw).toBe(callsBeforeFilter);
 
   await page.evaluate(() => {
     state.floorMonitorAssignments = [{
@@ -19291,6 +19305,8 @@ test("mobile standby excludes a teacher with an actual Grade 12 duty and priorit
   });
   await expect(heavyReserve).toHaveCount(0);
   await expect(middleReserve).toBeVisible();
+  const callsAfterFloorChange = await page.evaluate(() => window.__standbyPlanGetterCalls);
+  expect(callsAfterFloorChange).toBeGreaterThan(callsAfterDisplayRedraw);
 });
 
 test("critical-day release analysis respects the Grade 9 Omani one-seat policy", async ({ page }) => {
