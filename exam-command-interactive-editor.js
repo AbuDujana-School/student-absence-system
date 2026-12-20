@@ -638,8 +638,11 @@
             if(String(row[slot]?.id||'')!==teacherId)return;
             const editable=which==='edit'||which==='proposal';
             const label='لجنة '+String(row.committeeNum??row.committeeLabel??row.uid);
-            tasks.push('<div class="matrix-task committee stage-'+stageKey(row)+'"'+
-              (editable?' draggable="true" data-editor-drag="seat" data-editor-drop="true" data-editor-uid="'+esc(row.uid)+'" data-editor-slot="'+slot+'"':'')+'>'+
+            const isSelected=String(selected?.fromUid||'')===String(row.uid)&&
+              String(selected?.fromSlot||'')===slot&&String(selected?.teacherId||'')===teacherId;
+            tasks.push('<div class="matrix-task committee stage-'+stageKey(row)+(isSelected?' selected':'')+'"'+
+              (editable?' draggable="true" tabindex="0" role="button" aria-pressed="'+(isSelected?'true':'false')+
+                '" data-editor-matrix-select="true" data-editor-drag="seat" data-editor-drop="true" data-editor-uid="'+esc(row.uid)+'" data-editor-slot="'+slot+'"':'')+'>'+
               '<b>'+esc(label)+'</b><span>'+esc(stageName(stageKey(row)))+' · '+esc(row.subject||'المادة غير محددة')+'</span>'+
               '<small>'+esc(row.start||'')+' – '+esc(row.end||'')+'</small></div>');
           });
@@ -867,6 +870,9 @@
       id+' .matrix-task b{font-size:9.5px}',
       id+' .matrix-task span,'+id+' .matrix-task small{font-size:9px;color:inherit}',
       id+' .matrix-task[draggable=true]{cursor:grab;user-select:none;-webkit-user-drag:element}'+id+' .matrix-task[draggable=true]:active{cursor:grabbing}',
+      id+' .matrix-task.committee[data-editor-matrix-select]{cursor:pointer;touch-action:manipulation}',
+      id+' .matrix-task.committee.selected{outline:2px solid #0d9488;outline-offset:1px;box-shadow:0 0 0 3px rgba(13,148,136,.13);background:#ccfbf1;color:#134e4a}',
+      id+' .matrix-task.committee[data-editor-matrix-select]:focus-visible{outline:3px solid #0d9488;outline-offset:2px}',
       id+' .matrix-task.stage-grade10{background:#ecfdf5;border-color:#a7e7d2;color:#065f46}',
       id+' .matrix-task.stage-grade11{background:#fffbeb;border-color:#e7d2a3;color:#854d0e}',
       id+' .matrix-task.stage-grade12{background:#f1f5f9;border-color:#c5b579;color:#0b192c}',
@@ -1459,6 +1465,54 @@
       if(button.matches('[data-editor-approve]')){approve();return;}
       if(button.matches('[data-editor-start-edit]')){startEdit();return;}
       if(button.matches('[data-editor-filter]')){storageFilter=button.dataset.editorFilter;render();return;}
+    }
+    if(editorView==='matrix'&&currentMode()==='edit'){
+      const matrixCell=event.target.closest('[data-editor-matrix-drop="true"]');
+      const matrixCard=event.target.closest('[data-editor-matrix-select="true"]');
+      if(matrixCell&&selected){
+        const targetTeacherId=String(matrixCell.dataset.editorTargetTeacher||'');
+        if(targetTeacherId===String(selected.teacherId||'')){
+          selected=null;
+          root?.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
+            item.classList.remove('selected');item.setAttribute('aria-pressed','false');
+          });
+          notify('أُلغي تحديد بطاقة اللجنة.','info');
+          return;
+        }
+        const source={...selected};
+        selected=null;
+        const moved=moveMatrixCardToTeacher(source,targetTeacherId,
+          String(matrixCell.dataset.editorTargetDate||''));
+        if(!moved){
+          selected=source;
+          const selectedCard=root?.querySelector('.matrix-task.committee[data-editor-uid="'+
+            CSS.escape(String(source.fromUid||''))+'"][data-editor-slot="'+CSS.escape(String(source.fromSlot||''))+'"]');
+          selectedCard?.classList.add('selected');
+          selectedCard?.setAttribute('aria-pressed','true');
+        }
+        return;
+      }
+      if(matrixCard){
+        const uid=String(matrixCard.dataset.editorUid||''),slot=String(matrixCard.dataset.editorSlot||'');
+        const row=rowsCache.find(item=>String(item.uid)===uid),teacher=row?.[slot];
+        if(!teacher?.id)return;
+        if(selected&&String(selected.fromUid)===uid&&String(selected.fromSlot)===slot){
+          selected=null;
+          matrixCard.classList.remove('selected');
+          matrixCard.setAttribute('aria-pressed','false');
+          notify('أُلغي تحديد بطاقة اللجنة.','info');
+          return;
+        }
+        selected={teacherId:String(teacher.id),fromUid:uid,fromSlot:slot};
+        root?.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
+          item.classList.remove('selected');item.setAttribute('aria-pressed','false');
+        });
+        matrixCard.classList.add('selected');
+        matrixCard.setAttribute('aria-pressed','true');
+        notify('تم تحديد '+teacherName(teacher)+' من '+(row.committeeLabel||('لجنة '+(row.committeeNum||'')))+
+          '. المس خلية المعلم الهدف في اليوم نفسه لإتمام النقل.','info');
+        return;
+      }
     }
     const seat=event.target.closest('[data-editor-drop="true"]');
     if(seat&&selected&&['proposal','edit'].includes(currentMode()))move(selected,seat.dataset.editorUid,seat.dataset.editorSlot);
