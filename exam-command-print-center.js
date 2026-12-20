@@ -1647,13 +1647,31 @@
       return combinedScope ? (hasCore || hasGrade12) :
         grade12Scope ? (hasGrade12 && !hasCore) : hasCore;
     });
+    var selectedDates = Array.isArray(dateFilter)
+      ? new Set(dateFilter.map(dateKey).filter(Boolean))
+      : (dateFilter ? new Set([dateKey(dateFilter)].filter(Boolean)) : null);
+    var correctionRows = (Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [])
+      .filter(function (row) {
+        if (!row || row.status !== 'released') return false;
+        var date = dateKey(row.releaseDate || row.savedReleaseDate || row.date);
+        if (!date || (selectedDates && !selectedDates.has(date))) return false;
+        var stages = Array.isArray(row.stageIds) && row.stageIds.length ? row.stageIds :
+          (row.stageId ? [row.stageId] : []);
+        var hasCore = stages.some(function (stageId) {
+          return ['grade9','grade10','grade11'].includes(stageId);
+        });
+        var hasGrade12 = stages.includes('grade12');
+        return combinedScope ? (hasCore || hasGrade12) :
+          grade12Scope ? (hasGrade12 && !hasCore) : hasCore;
+      });
     // Resolve every assignment against the complete directory so teacher IDs remain stable,
     // while the main 9–11 sheet lists every teacher in the system, including zero-duty rows.
     var maps = mapsForRoster(false);
     var assignments = assignmentMap();
     var dates = Array.from(new Set(uniqueDates(records).concat(
-      specialRows.map(function (record) { return dateKey(record.date); })
-    ))).sort();
+      specialRows.map(function (record) { return dateKey(record.date); }),
+      correctionRows.map(function (row) { return dateKey(row.releaseDate || row.savedReleaseDate || row.date); })
+    ).filter(Boolean))).sort();
     var duties = new Map();
     var rosterByKey = new Map();
 
@@ -1677,7 +1695,8 @@
       var dutyKey = key + '|' + date;
       if (!duties.has(dutyKey)) duties.set(dutyKey,{
         entries:[],seenUids:new Set(),totalMinutes:0,coreMinutes:0,grade12Minutes:0,
-        hasUnknownDuration:false,hasUnknownCoreDuration:false,hasUnknownGrade12Duration:false,floorMonitor:false
+        hasUnknownDuration:false,hasUnknownCoreDuration:false,hasUnknownGrade12Duration:false,
+        floorMonitor:false,correctionEntries:[]
       });
       return duties.get(dutyKey);
     }
@@ -1774,6 +1793,39 @@
       if (duty) duty.floorMonitor = true;
     });
 
+    // Correction release days are shown as green workload markers. They are
+    // never counted as committee-monitoring hours or unique actual supervision days.
+    correctionRows.forEach(function (row) {
+      var date = dateKey(row.releaseDate || row.savedReleaseDate || row.date);
+      var groupId = val(row.groupId);
+      var keys = Array.isArray(row.subjectMatchKeys) ? row.subjectMatchKeys :
+        (Array.isArray(row.matchSubjects) ? row.matchSubjects : []);
+      var stages = Array.isArray(row.stageIds) && row.stageIds.length ? row.stageIds :
+        (row.stageId ? [row.stageId] : []);
+      if (!date || !groupId || !keys.length || !stages.length) return;
+      var tokens = new Set();
+      stages.forEach(function (stageId) {
+        keys.forEach(function (subjectKey) {
+          if (val(subjectKey)) tokens.add('__release__:' + groupId + '|' + stageId + '|' + val(subjectKey));
+        });
+      });
+      if (!tokens.size) return;
+      var releaseMapForRow = {};
+      releaseMapForRow[date] = tokens;
+      maps.byId.forEach(function (person) {
+        var teacher = person.source || person;
+        if (!ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMapForRow)) return;
+        var duty = ensureDuty(person, date);
+        if (!duty) return;
+        var entryKey = val(row.key) || [groupId, stages.join('+'), keys.join('+')].join('|');
+        if (duty.correctionEntries.some(function (entry) { return entry.key === entryKey; })) return;
+        duty.correctionEntries.push({
+          key:entryKey,subject:val(row.subjectLabel || row.groupLabel || 'المادة'),
+          stage:val(row.stageLabel || row.stageLabels && row.stageLabels.join(' + ') || '')
+        });
+      });
+    });
+
     // Rank teachers by actual assigned supervision time, highest first.
     // Independently saved floor-monitor duty remains visible but does not inflate committee hours.
     var roster = Array.from(rosterByKey.values()).map(function (teacher) {
@@ -1782,9 +1834,10 @@
       var actualCount = 0;
       dates.forEach(function (date) {
         var duty = duties.get(personKey(teacher) + '|' + date);
-        if (!duty || (!duty.entries.length && !duty.floorMonitor)) return;
-        // Count a floor-only assignment as a unique supervision day, but keep
-        // its committee-hour contribution at zero.
+        if (!duty || !duty.entries.length) return;
+        // This report's "أيام المراقبة" counts committee assignments only.
+        // Correction and floor-monitor cards remain visible in their day cells,
+        // but neither creates a committee-supervision day.
         actualCount++;
         totalMinutes += duty.totalMinutes;
         coreMinutes += duty.coreMinutes || 0;
@@ -1822,8 +1875,35 @@
       if (!mins) return hourText;
       return hourText + (mins === 30 ? ' ونصف' : ' و' + mins + ' دقيقة');
     }
-    var teacherCount = teacherRoster(false).length;
     if (!combined.dates.length) return '';
+    var actualExamDayCount = uniqueDates(combined.records).length;
+    var totalCommitteeMinutes = combined.roster.reduce(function (sum,teacher) {
+      return sum + (Number(teacher.actualMinutes) || 0);
+    },0);
+    var hasIncompleteHours = combined.roster.some(function (teacher) {
+      return teacher.hasUnknownActualDuration === true;
+    });
+    var grade12TeacherCount = combined.roster.filter(function (teacher) {
+      return combined.dates.some(function (date) {
+        var duty = combined.duties.get(personKey(teacher) + '|' + date);
+        return !!(duty && duty.entries.some(function (entry) {
+          return entry.stageId === 'grade12' ||
+            (Array.isArray(entry.stageIds) && entry.stageIds.includes('grade12'));
+        }));
+      });
+    }).length;
+    var totalHoursLabel = hasIncompleteHours
+      ? 'غير مكتمل'
+      : (Math.round(totalCommitteeMinutes / 6) / 10).toFixed(1) + ' ساعة';
+    var maxTeacherMinutes = combined.roster.reduce(function (max,teacher) {
+      return Math.max(max,Number(teacher.actualMinutes) || 0);
+    },0);
+    var kpiStripHtml = '<div class="oh-kpis" aria-label="المؤشرات الإجمالية للكشف">' +
+      '<div class="oh-kpi"><small>إجمالي المعلمين</small><strong>' + combined.roster.length + '</strong></div>' +
+      '<div class="oh-kpi teal"><small>أيام الاختبارات</small><strong>' + actualExamDayCount + '</strong></div>' +
+      '<div class="oh-kpi"><small>إجمالي ساعات المراقبة الفعلية</small><strong>' + esc(totalHoursLabel) + '</strong></div>' +
+      '<div class="oh-kpi gold"><small>المكلفون بالثاني عشر (★)</small><strong>' + grade12TeacherCount + '</strong></div>' +
+      '</div>';
 
     function pageHtml(model,title) {
       if (!model.dates.length || !model.roster.length) return '';
@@ -1844,8 +1924,25 @@
         var rows = pageRows.map(function (teacher) {
           var cells = model.dates.map(function (date) {
             var duty = model.duties.get(personKey(teacher) + '|' + date);
-            if (!duty) return '<td>-</td>';
-            if (!duty.entries.length) return '<td>' + (duty.floorMonitor ? '<strong class="oh-floor-monitor">مراقب الدور</strong>' : '') + '</td>';
+            if (!duty) return '<td class="oh-empty-day" aria-label="لا يوجد تكليف"></td>';
+            var corrections = Array.isArray(duty.correctionEntries) ? duty.correctionEntries : [];
+            if (!duty.entries.length) {
+              var correctionMarkup = corrections.length
+                ? '<strong>تصحيح (ت)</strong>' + corrections.map(function (entry) {
+                    return '<small class="oh-correction-entry">' + esc(entry.subject) +
+                      (entry.stage ? ' — ' + esc(entry.stage) : '') + '</small>';
+                  }).join('')
+                : '';
+              var floorMarkup = duty.floorMonitor
+                ? '<strong class="oh-floor-monitor">مراقبة الدور</strong>'
+                : '';
+              if (corrections.length && duty.floorMonitor) {
+                return '<td class="oh-mixed-duty-day">' + correctionMarkup + floorMarkup + '</td>';
+              }
+              if (corrections.length) return '<td class="oh-correction-day">' + correctionMarkup + '</td>';
+              if (duty.floorMonitor) return '<td class="oh-floor-day">' + floorMarkup + '</td>';
+              return '<td class="oh-empty-day" aria-label="لا يوجد تكليف"></td>';
+            }
             var labels = duty.entries.map(function (entry) {
               var label = entry.specialCommittee ? 'لجنة خ' :
                 (entry.committeeNum ? 'لجنة ' + esc(entry.committeeNum) : '') +
@@ -1854,17 +1951,27 @@
                 ? 'المدة غير مكتملة' : reportDuration(entry.duration);
               var secondPeriodMark = entry.periodNumber === 2
                 ? ' <bdi class="oh-period-mark" dir="rtl">ف <span dir="ltr">2</span></bdi>' : '';
-              return '<span class="oh-duty-entry"><strong>' + label + secondPeriodMark + '</strong><small>' +
+              var isGrade12Entry = entry.stageId === 'grade12' ||
+                (Array.isArray(entry.stageIds) && entry.stageIds.includes('grade12'));
+              var entryClass = isGrade12Entry ? 'oh-duty-entry oh-grade12-entry' :
+                (entry.periodNumber === 2 ? 'oh-duty-entry oh-period2-entry' : 'oh-duty-entry oh-period1-entry');
+              return '<span class="' + entryClass + '"><strong>' + label + secondPeriodMark + '</strong><small>' +
                 esc(entryDuration) + '</small></span>';
-            }).filter(Boolean).join(' + ');
-            return '<td><div class="oh-duty">' + labels +
-              (duty.floorMonitor ? '<small class="oh-floor-monitor">مراقب الدور (تكليف مستقل)</small>' : '') + '</div></td>';
+            }).filter(Boolean).join('');
+            return '<td class="oh-duty-day' + (corrections.length ? ' has-correction' : '') +
+              (duty.floorMonitor ? ' has-floor-monitor' : '') + '"><div class="oh-duty">' + labels +
+              corrections.map(function (entry) {
+                return '<small class="oh-correction-entry">تصحيح (ت) — ' + esc(entry.subject) +
+                  (entry.stage ? ' — ' + esc(entry.stage) : '') + '</small>';
+              }).join('') +
+              (duty.floorMonitor ? '<small class="oh-floor-monitor">مراقبة الدور (تكليف مستقل)</small>' : '') +
+              '</div></td>';
           }).join('');
 
           var duties = model.dates.map(function (date) {
             return model.duties.get(personKey(teacher) + '|' + date);
           }).filter(Boolean);
-          var actual = duties.filter(function (duty) { return duty.entries.length > 0 || duty.floorMonitor; });
+          var actual = duties.filter(function (duty) { return duty.entries.length > 0; });
           var unknownCore = actual.some(function (duty) { return duty.hasUnknownCoreDuration; });
           var unknownGrade12 = actual.some(function (duty) { return duty.hasUnknownGrade12Duration; });
           var unknown = unknownCore || unknownGrade12;
@@ -1877,8 +1984,14 @@
                 (Array.isArray(entry.stageIds) && entry.stageIds.includes('grade12'));
             });
           });
-          var grade12Mark = hasGrade12Duty ? '✓' : 'X';
+          var grade12Mark = hasGrade12Duty ? '✓' : '–';
           var equivalentTotal = unknown ? 'غير مكتمل' : reportDuration(coreMinutes + grade12Minutes);
+          var progressWidth = !unknown && maxTeacherMinutes > 0
+            ? Math.max(0,Math.min(100,Math.round(((coreMinutes + grade12Minutes) / maxTeacherMinutes) * 100)))
+            : 0;
+          var progressMarkup = unknown
+            ? '<small class="oh-total-progress-note">المدة غير مكتملة</small>'
+            : '<span class="oh-total-progress" aria-hidden="true"><i style="width:' + progressWidth + '%"></i></span>';
           return '<tr><td class="oh-index">' + (model.roster.indexOf(teacher)+1) +
             '</td><td class="oh-teacher"><strong class="oh-teacher-name">' + esc(teacher.name) +
             '</strong><small class="oh-specialty">' + esc(teacher.specialty || teacherSpecialty(teacher)) +
@@ -1887,7 +2000,7 @@
             '<td class="oh-core-total">' + esc(coreTotal) + '</td>' +
             '<td class="oh-grade12-total"><span class="oh-grade12-mark ' + (hasGrade12Duty ? 'is-yes' : 'is-no') +
             '" aria-label="' + (hasGrade12Duty ? 'يراقب الثاني عشر' : 'لا يراقب الثاني عشر') + '">' + grade12Mark + '</span></td>' +
-            '<td class="oh-total">' + esc(equivalentTotal) + '</td></tr>';
+            '<td class="oh-total"><strong>' + esc(equivalentTotal) + '</strong>' + progressMarkup + '</td></tr>';
         }).join('');
 
         var range = model.dates.length
@@ -1895,25 +2008,36 @@
         return '<section class="oh-page">' + officialHeaderHtml(
           title,termLabel(),
           'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())
-        ) + '<table class="oh-table"><thead><tr><th class="oh-index-head">م</th><th class="oh-teacher-head">اسم المعلم</th>' +
-          headers + '<th class="oh-days-head">أيام المراقبة (تواريخ فريدة)</th>' +
+        ) + kpiStripHtml + '<table class="oh-table"><thead><tr><th class="oh-index-head">م</th><th class="oh-teacher-head">اسم المعلم</th>' +
+          headers + '<th class="oh-days-head">أيام المراقبة</th>' +
           '<th class="oh-core-head">ساعات المراقبة (9–11)</th>' +
           '<th class="oh-grade12-head">مراقبة الثاني عشر</th>' +
           '<th class="oh-total-head">إجمالي الساعات</th></tr></thead><tbody>' +
-          rows + '</tbody></table></section>';
+          rows + '</tbody></table>' +
+          '<footer class="oh-footer" aria-label="مفتاح ألوان الكشف والتوقيعات">' +
+            '<div class="oh-footer-legend">' +
+              '<span class="correction">الأخضر: تصحيح</span>' +
+              '<span class="period-one">الأزرق: مراقبة الفترة الأولى</span>' +
+              '<span class="period-two">التركوازي: مراقبة الفترة الثانية</span>' +
+              '<span class="grade12">الذهبي ★: تكليف مدفوع للثاني عشر</span>' +
+              '<span class="floor">الوردي: مراقبة الدور</span>' +
+            '</div>' +
+            '<div class="oh-footer-signatures">' +
+              '<span>توقيع منسق الكنترول: ................................</span>' +
+              '<span>اعتماد مدير المدرسة: ................................</span>' +
+            '</div>' +
+          '</footer></section>';
       }).join('');
     }
 
-    return pageHtml(combined,'كشف رصد ساعات المراقبة الفعلية لجميع المراحل');
+    return pageHtml(combined,'كشف رصد ساعات المراقبة الفعلية');
   }
 
   function summaryModel(dateFilter) {
-    // The grade-12 exams are intentionally shown only on their two official
-    // exam dates in this school-wide summary; other grades retain all dates.
+    // Include every official stage date from the live timetable. Never bake a
+    // particular academic year's Grade 12 exam dates into the print model.
     var records = activeRecords(dateFilter).filter(function (item) {
-      if (['grade9','grade10','grade11'].includes(item.stageId)) return true;
-      return item.stageId === 'grade12' &&
-        (item.date === '2026/12/27' || item.date === '2026/12/29');
+      return ['grade9','grade10','grade11','grade12'].includes(item.stageId);
     });
     var groups = new Map();
     records.forEach(function (record) {
@@ -2166,13 +2290,28 @@
       '#'+ROOT_ID+' .oh-table .oh-days-head,#'+ROOT_ID+' .oh-table .oh-days{width:13mm;font-weight:700;}',
       '#'+ROOT_ID+' .oh-table .oh-core-head,#'+ROOT_ID+' .oh-table .oh-core-total{width:19mm;font-weight:700;background:#edf2f7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-table .oh-grade12-head,#'+ROOT_ID+' .oh-table .oh-grade12-total{width:15mm;font-weight:700;background:#f7f0df!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .oh-grade12-mark{display:inline-flex;align-items:center;justify-content:center;min-width:8mm;min-height:8mm;font-size:19pt;font-weight:900;line-height:1;border:1.2pt solid currentColor;border-radius:1.5mm;}#'+ROOT_ID+' .oh-grade12-mark.is-yes{color:#087443;}#'+ROOT_ID+' .oh-grade12-mark.is-no{color:#b42318;}',
-      '#'+ROOT_ID+' .oh-duty-entry{display:block;line-height:1.02;margin:.15mm 0;}#'+ROOT_ID+' .oh-duty-entry strong{display:block;font-size:7.5pt;border-bottom:.35pt dashed #555;padding-bottom:.15mm;}#'+ROOT_ID+' .oh-duty-entry small{display:block;font-size:7pt;padding-top:.15mm;}#'+ROOT_ID+' .oh-period-mark{display:inline-block;margin-right:1mm;font-size:7pt;font-weight:900;white-space:nowrap;}',
+      '#'+ROOT_ID+' .oh-grade12-mark{display:inline-flex;align-items:center;justify-content:center;min-width:8mm;min-height:8mm;font-size:19pt;font-weight:900;line-height:1;border:1.2pt solid currentColor;border-radius:1.5mm;}#'+ROOT_ID+' .oh-grade12-mark.is-yes{color:#087443;}#'+ROOT_ID+' .oh-grade12-mark.is-no{color:#94A3B8;border-color:#CBD5E1;}',
+      '#'+ROOT_ID+' .oh-duty-entry{display:block;line-height:1.02;margin:.35mm 0;padding:.4mm .6mm;border:.4pt solid #cbd5e1;border-right:1mm solid #1e4976;border-radius:.8mm;background:#f4f7fa!important;color:#0f2a44!important;break-inside:avoid;page-break-inside:avoid;}#'+ROOT_ID+' .oh-duty-entry.oh-period2-entry{background:#ebf7f9!important;border-color:#bae6fd;border-right-color:#0e7490;}#'+ROOT_ID+' .oh-duty-entry.oh-grade12-entry{background:#fef9ec!important;border-color:#f3d999;border-right-color:#d97706;color:#92400e!important;}#'+ROOT_ID+' .oh-duty-entry strong{display:block;font-size:7.5pt;border-bottom:.35pt dashed #64748b;padding-bottom:.15mm;}#'+ROOT_ID+' .oh-duty-entry small{display:block;font-size:7pt;padding-top:.15mm;}#'+ROOT_ID+' .oh-period-mark{display:inline-block;margin-right:1mm;font-size:7pt;font-weight:900;white-space:nowrap;}',
       '#'+ROOT_ID+' .oh-table .oh-total-head,#'+ROOT_ID+' .oh-table .oh-total{width:19mm;font-weight:800;background:#e2e8f0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2mm;margin:2mm 0 3mm;padding:2mm 3mm;background:#f8fafc;border-bottom:1px solid #e2e8f0;break-inside:avoid;page-break-inside:avoid;}',
+      '#'+ROOT_ID+' .oh-kpi{display:flex;align-items:center;justify-content:space-between;gap:2mm;padding:1.5mm 2mm;background:#fff;border:1px solid #e2e8f0;border-right:1mm solid #0f2a44;border-radius:1mm;min-width:0;}',
+      '#'+ROOT_ID+' .oh-kpi.teal{border-right-color:#0e7490;}#'+ROOT_ID+' .oh-kpi.gold{border-right-color:#d97706;}',
+      '#'+ROOT_ID+' .oh-kpi small{font-size:7.2pt;color:#475569;font-weight:700;}#'+ROOT_ID+' .oh-kpi strong{font-size:9.5pt;color:#0f2a44;font-weight:800;white-space:nowrap;}',
+      '#'+ROOT_ID+' .oh-total strong{display:block;font-size:8pt;}#'+ROOT_ID+' .oh-total-progress{display:block;height:1.1mm;margin-top:.8mm;border-radius:2mm;background:#e2e8f0;overflow:hidden;}#'+ROOT_ID+' .oh-total-progress i{display:block;height:100%;background:#0f2a44;border-radius:2mm;}',
+      '#'+ROOT_ID+' .oh-total-progress-note{display:block;font-size:6pt;color:#92400e;}',
+      '#'+ROOT_ID+' .oh-table td.oh-empty-day{background:#fff!important;color:#111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-table td.oh-correction-day{background:#dcfce7!important;color:#166534!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-correction-entry{display:block;margin-top:.35mm;font-size:6.6pt;font-weight:700;color:#166534!important;}',
+      '#'+ROOT_ID+' .oh-table td.oh-floor-day{background:#fce7f3!important;color:#9d174d!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-floor-monitor{display:block;padding:.4mm;border-radius:1mm;background:#fce7f3!important;color:#9d174d!important;font-size:6.8pt;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-mixed-duty-day{background:#fff!important;color:#0f2a44!important;}#'+ROOT_ID+' .oh-mixed-duty-day .oh-correction-entry{padding:.4mm;background:#dcfce7!important;border-right:1mm solid #059669;color:#166534!important;}#'+ROOT_ID+' .oh-mixed-duty-day .oh-floor-monitor{margin-top:.4mm;border-right:1mm solid #db2777;}',
+      '#'+ROOT_ID+' .oh-table td.oh-duty-day.has-correction.has-floor-monitor{background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-table td.oh-duty-day.has-correction{background:#dcfce7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-table td.oh-duty-day.has-floor-monitor{background:#fce7f3!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-table .oh-day-head span,#'+ROOT_ID+' .oh-table .oh-day-head bdi{display:block;font-size:7.7pt;}',
-      '#'+ROOT_ID+' .oh-table tbody tr{height:auto;break-inside:avoid;page-break-inside:avoid;}','#'+ROOT_ID+' .oh-table tbody td{line-height:1.05;}','#'+ROOT_ID+' .oh-table thead th{background:#dce6ef!important;}','#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+      '#'+ROOT_ID+' .oh-table tbody tr{height:auto;break-inside:avoid;page-break-inside:avoid;}','#'+ROOT_ID+' .oh-table tbody td{line-height:1.05;}','#'+ROOT_ID+' .oh-table thead th{background:#dce6ef!important;}','#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td.oh-index,#'+ROOT_ID+' .oh-table tbody tr:nth-child(even) td.oh-teacher{background:#f0f3f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-duty{display:block;line-height:1.12;margin:.3mm 0;}#'+ROOT_ID+' .oh-duty strong{display:block;font-size:9pt;border-bottom:.5pt dashed #555;padding-bottom:.4mm;}#'+ROOT_ID+' .oh-duty small{display:block;font-size:8.5pt;padding-top:.5mm;}',
-      '#'+ROOT_ID+' .oh-floor-monitor{display:inline-block;font-size:6.2pt;line-height:1.1;font-weight:700;color:#334155;}#'+ROOT_ID+' .oh-footer{display:flex;justify-content:space-between;border-top:.5pt solid #555;margin-top:1.5mm;padding-top:1mm;font-size:7.2pt;}',
+      '#'+ROOT_ID+' .oh-floor-monitor{display:inline-block;font-size:6.2pt;line-height:1.1;font-weight:700;color:#334155;}#'+ROOT_ID+' .oh-footer{display:flex;flex-direction:column;gap:1mm;border-top:.5pt solid #555;margin-top:1.5mm;padding-top:1mm;font-size:7.2pt;}#'+ROOT_ID+' .oh-footer-legend,#'+ROOT_ID+' .oh-footer-signatures{display:flex;justify-content:space-between;align-items:center;gap:1.5mm;flex-wrap:wrap;}#'+ROOT_ID+' .oh-footer-legend span{display:inline-block;padding:.45mm 1mm;border:.4pt solid #CBD5E1;border-radius:1mm;font-size:6.7pt;font-weight:800;white-space:nowrap;}#'+ROOT_ID+' .oh-footer-legend .correction{background:#DCFCE7!important;color:#14532D!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}#'+ROOT_ID+' .oh-footer-legend .period-one{background:#EFF6FF!important;color:#1E3A8A!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}#'+ROOT_ID+' .oh-footer-legend .period-two{background:#ECFEFF!important;color:#155E75!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}#'+ROOT_ID+' .oh-footer-legend .grade12{background:#FEF3C7!important;color:#92400E!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}#'+ROOT_ID+' .oh-footer-legend .floor{background:#FCE7F3!important;color:#9D174D!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}#'+ROOT_ID+' .oh-footer-signatures span{flex:1 1 45%;font-size:7pt;font-weight:800;text-align:center;}',
       '#'+ROOT_ID+' .cr-page{direction:rtl;width:100%;break-after:page;page-break-after:always;}',
       '#'+ROOT_ID+' .cr-page,#'+ROOT_ID+' .cr-page *{font-family:"Traditional Arabic","Noto Naskh Arabic","Times New Roman",serif!important;}',
       '#'+ROOT_ID+' .cr-page:last-child{break-after:auto;page-break-after:auto;}',
@@ -2301,9 +2440,9 @@
       '#'+ROOT_ID+' .om-reference-table tbody tr td.om-ref-committee-cell,#'+ROOT_ID+' .om-reference-table tbody tr td.om-assigned-cell{background:#FEF3C7!important;color:#78350F!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-reference-table tbody td.om-ref-correction-cell,#'+ROOT_ID+' .om-reference-table tbody td.om-correction-cell{background:#DCFCE7!important;color:#14532D!important;font-size:7.2pt!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-reference-table tbody td.om-ref-special-cell,#'+ROOT_ID+' .om-reference-table tbody td.om-special-cell{background:#E0E7FF!important;color:#3730A3!important;font-size:7.2pt!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
-      '#'+ROOT_ID+' .om-reference-table tbody td.om-ref-mixed-cell{background:#FFFFFF!important;color:#0F172A!important;}',
+      '#'+ROOT_ID+' .om-reference-table tbody td.om-ref-mixed-cell{background:#DCFCE7!important;color:#14532D!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .om-reference-table .om-ref-cell-item{display:block!important;font-weight:800;line-height:1.02;white-space:nowrap;}',
-      '#'+ROOT_ID+' .om-reference-table .om-ref-item-committee{color:#78350F!important;}#'+ROOT_ID+' .om-reference-table .om-ref-item-correction{color:#14532D!important;}#'+ROOT_ID+' .om-reference-table .om-ref-item-special{color:#3730A3!important;}',
+      '#'+ROOT_ID+' .om-reference-table .om-ref-item-committee{color:#14532D!important;}#'+ROOT_ID+' .om-reference-table .om-ref-item-correction{color:#14532D!important;}#'+ROOT_ID+' .om-reference-table .om-ref-item-special{color:#3730A3!important;}',
       '#'+ROOT_ID+' .om-reference-table .om-ref-committee-code{direction:ltr!important;unicode-bidi:isolate!important;white-space:nowrap;letter-spacing:-.15pt;}',
       '#'+ROOT_ID+' .om-reference-table tbody td.om-floor-cell{font-size:7.4pt!important;line-height:1!important;}',
       '#'+ROOT_ID+' .om-reference-table tbody td.om-monitor-cell,#'+ROOT_ID+' .om-reference-table tbody td.om-floor-active{background:#FFF1F2!important;color:#DC2626!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
@@ -2475,9 +2614,19 @@
       ? 'سيُطبّق هذا النطاق على المستندات الرسمية: ' + printDateRangeLabel(dates)
       : 'اختر تاريخاً صحيحاً أو نطاقاً يحتوي أيام اختبارات مسجلة.';
   }
+  function whatsappDailyDatesFromSnapshot() {
+    // Derive the daily-message window from the active official schedule. Keep
+    // every school workday between the first and last exam, including dates
+    // without a persisted committee assignment. Older data without a schedule
+    // falls back to the available official roster records.
+    var scheduledDates = uniqueDates(Array.isArray(state.examSchedule) ? state.examSchedule : []);
+    if (!scheduledDates.length) {
+      scheduledDates = uniqueDates(activeRecords().concat(specialCommitteeRecords()));
+    }
+    return calendarDateSpan(scheduledDates);
+  }
   function whatsappDailyDates() {
-    // Show the complete official exam span, including days without saved committees.
-    return calendarDateSpan(['2026/12/20','2026/12/30']);
+    return withPrintDataSnapshot(function () { return whatsappDailyDatesFromSnapshot(); });
   }
 
   function whatsappClockMinutes(record) {
@@ -2501,17 +2650,16 @@
   }
 
   function whatsappDailyModelFromSnapshot() {
+    var reportDates = whatsappDailyDatesFromSnapshot();
+    var officialDateSet = new Set(reportDates);
     var records = activeRecords().filter(function (record) {
-      return record.date >= '2026/12/20' && record.date <= '2026/12/30';
+      return officialDateSet.has(dateKey(record.date));
     });
     var specialSource = specialCommitteeRecords().filter(function (record) {
-      return record.date >= '2026/12/20' && record.date <= '2026/12/30';
+      return officialDateSet.has(dateKey(record.date));
     });
     var assignments = assignmentMap(), maps = mapsForRoster(false);
     var floorSource = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
-    var reportDates = Array.from(new Set(uniqueDates(records).concat(
-      specialSource.map(function (record) { return dateKey(record.date); })
-    ))).sort();
     return reportDates.map(function (date) {
       var dayRecords = records.filter(function (record) { return record.date === date; });
       var specialDayRows = specialSource.filter(function (record) { return dateKey(record.date) === date; });
@@ -2530,6 +2678,7 @@
         var key = id || (number ? '__inferred_period_' + number : '__unclassified__');
         if (!periodMap.has(key)) periodMap.set(key, {
           id:id || (number ? String(number) : ''), number:number, records:[], names:[], seenNames:new Set(),
+          committeeDetails:[], floorNames:[],
           startTimes:new Set(), missingStartCount:0, missingSeats:[], label:''
         });
         var period = periodMap.get(key);
@@ -2542,6 +2691,33 @@
           resolveSavedPerson(saved,'inv1',maps),
           resolveSavedPerson(saved,'inv2',maps)
         ];
+        var committeeMonitors = people.map(function (person,index) {
+          return person && personKey(person) ? {
+            name:val(person.name),
+            role:index===0?'المراقب الأول':'المراقب الثاني'
+          } : null;
+        }).filter(Boolean);
+        if (committeeMonitors.length) {
+          var committeeNumber=val(record.committeeNum);
+          var committeeLabel=val(record.committeeLabel);
+          // Put the committee number in an explicit, consistent form for the
+          // teacher-facing WhatsApp message while preserving its class/section label.
+          if (committeeNumber) {
+            var numberedCommitteePrefix=/^لجنة *(?:رقم *)?[0-9٠-٩۰-۹]+/;
+            if (numberedCommitteePrefix.test(committeeLabel)) {
+              committeeLabel=committeeLabel.replace(numberedCommitteePrefix,'لجنة رقم '+committeeNumber);
+            } else {
+              committeeLabel='لجنة رقم '+committeeNumber+(committeeLabel?' — '+committeeLabel:'');
+            }
+          }
+          period.committeeDetails.push({
+            uid:String(record.uid||''),
+            label:committeeLabel||'لجنة',
+            stage:gradeName(record.stageId,record),
+            subject:val(record.subject),
+            monitors:committeeMonitors
+          });
+        }
         people.forEach(function (person) {
           var keyOfPerson = personKey(person);
           if (!person || !keyOfPerson || period.seenNames.has(keyOfPerson)) return;
@@ -2587,6 +2763,7 @@
           var key = id || (number ? '__inferred_period_' + number : '__unclassified__');
           if (!periodMap.has(key)) periodMap.set(key, {
             id:id || (number ? String(number) : ''), number:number, records:[], names:[], seenNames:new Set(),
+            committeeDetails:[], floorNames:[],
             startTimes:new Set(), missingStartCount:0, missingSeats:[], label:''
           });
           var period = periodMap.get(key);
@@ -2702,6 +2879,20 @@
       lines.push(period.names.length
         ? period.names.map(function (name, nameIndex) { return (nameIndex + 1) + '. ' + name; }).join('\n')
         : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
+      if (period.committeeDetails && period.committeeDetails.length) {
+        lines.push('');
+        lines.push('*تفاصيل اللجان وتكليفات المراقبين:*');
+        period.committeeDetails.forEach(function (item) {
+          var monitorText=item.monitors.map(function (monitor) {
+            return monitor.name+' ('+monitor.role+')';
+          }).join('، ');
+          lines.push('• '+item.label+' — '+item.stage+
+            (item.subject?' · '+item.subject:'')+': '+monitorText);
+        });
+      }
+      if (period.floorNames && period.floorNames.length) {
+        lines.push('مراقبو الدور: '+period.floorNames.join('، '));
+      }
 
     });
     lines.push('');
@@ -2798,7 +2989,7 @@
       timetable: 'جداول الاختبارات لجميع اللجان',
       matrix: 'كشف توزيع المراقبين ومراقب الدور',
       signature: 'كشف المراقبة اليومي',
-      hours: 'كشف رصد ساعات المراقبة الفعلية للمعلمين',
+      hours: 'كشف رصد ساعات المراقبة الفعلية',
       comprehensive: 'الكشف الشامل للجان والمراقبين (9–12)',
       summary: 'ملخص جدول الاختبارات واللجان',
       release: 'كشف تفريغ المواد للتصحيح'
@@ -2997,11 +3188,12 @@
               try {
                 var previousTitle = printWindow.document.title;
                 printWindow.document.title = documentTitle;
+                var restorePopupTitle = function () {
+                  try { printWindow.document.title = previousTitle; } catch (_) {}
+                };
+                printWindow.addEventListener('afterprint',restorePopupTitle,{once:true});
                 printWindow.focus();
                 printWindow.print();
-                root.setTimeout(function () {
-                  try { printWindow.document.title = previousTitle; } catch (_) {}
-                },500);
               } catch (_) { notify('تعذر فتح خدمة الطباعة في المتصفح.','error'); }
             });
             if (closePrintButton) closePrintButton.addEventListener('click',function(){ printWindow.close(); });
@@ -3011,11 +3203,12 @@
           var previewDocument = frame.contentDocument;
           var previousTitle = previewDocument.title;
           previewDocument.title = documentTitle;
+          var restoreFrameTitle = function () {
+            try { previewDocument.title = previousTitle; } catch (_) {}
+          };
+          frame.contentWindow.addEventListener('afterprint',restoreFrameTitle,{once:true});
           frame.contentWindow.focus();
           frame.contentWindow.print();
-          root.setTimeout(function () {
-            try { previewDocument.title = previousTitle; } catch (_) {}
-          },500);
         } catch (_) { notify('تعذر فتح نافذة الطباعة من المعاينة.','error'); }
       }
       printButton.__examPrintDirectAction = printPreviewFromGesture;
@@ -3100,9 +3293,16 @@
     var printFontsPending = false;
     var printFontsFinished = false;
     var cleanupTimer = null;
+    var reportPrintDocument = null;
+    var reportPreviousTitle = null;
     var cleanup = function () {
       if (cleaned) return;
       cleaned = true;
+      if (kind === 'hours' && reportPrintDocument && reportPreviousTitle !== null) {
+        try { reportPrintDocument.title = reportPreviousTitle; } catch (_) {}
+        reportPrintDocument = null;
+        reportPreviousTitle = null;
+      }
       if (cleanupTimer !== null) {
         root.clearTimeout(cleanupTimer);
         cleanupTimer = null;
@@ -3142,13 +3342,21 @@
         }
         printStarted = true;
         var previousTitle = printDocument.title;
+        if (kind === 'hours') {
+          // The hours report alone uses its exact prescribed filename and restores
+          // the prior title from the afterprint cleanup, never from a fixed delay.
+          reportPrintDocument = printDocument;
+          reportPreviousTitle = previousTitle;
+        }
         printDocument.title = documentTitle;
         frame.contentWindow.addEventListener('afterprint',cleanup,{once:true});
         frame.contentWindow.focus();
         frame.contentWindow.print();
-        root.setTimeout(function () {
-          try { printDocument.title = previousTitle; } catch (_) {}
-        },500);
+        if (kind !== 'hours') {
+          root.setTimeout(function () {
+            try { printDocument.title = previousTitle; } catch (_) {}
+          },500);
+        }
       } catch (error) {
         cleanup();
         notify('تعذرت تهيئة الطباعة: '+val(error&&error.message),'error');
@@ -3664,7 +3872,7 @@
   }
   root.ExamOfficialPrintCenter = {
     timetableModel:timetableModel, timetableHtml:timetableHtml, releaseModel:releaseModel, releaseHtml:releaseHtml,
-    whatsappDailyModel:whatsappDailyModel, whatsappDailyMessage:whatsappDailyMessage,
+    whatsappDailyDates:whatsappDailyDates, whatsappDailyModel:whatsappDailyModel, whatsappDailyMessage:whatsappDailyMessage,
     whatsappPeriodNumber:whatsappPeriodNumber, matrixModel:matrixModel,
     matrixHtml:matrixHtml, signatureModel:signatureModel, signatureHtml:signatureHtml, comprehensiveReportHtml:comprehensiveReportHtml,
     hoursModel:hoursModel, hoursHtml:hoursHtml, summaryModel:summaryModel, summaryHtml:summaryHtml,

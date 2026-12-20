@@ -220,8 +220,93 @@ function validFloorMonitorAssignments(
   });
 }
 
-function validExamCorePayload(value: unknown): value is Record<string, unknown> {
+function validManualSameDayCommitteeAssignments(
+  value: unknown,
+  allowManualSameDay: boolean,
+): boolean {
+  if (value === undefined || value === null) return true;
+  if (!Array.isArray(value) || value.length > 5000) return false;
+  const byTeacherDate = new Map<string, Array<Record<string, unknown>>>();
+  const rows = value.filter(isPlainObject);
+  for (const row of rows) {
+    const date = typeof row.date === "string" ? row.date : "";
+    const rawMarker = row.manualSameDayAssignmentOverrideTeacherIds;
+    if (rawMarker !== undefined) {
+      if (!Array.isArray(rawMarker) || rawMarker.length > 2 || (rawMarker.length > 0 && !allowManualSameDay)) return false;
+      const markerIds = new Set<string>();
+      for (const rawId of rawMarker) {
+        if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 || markerIds.has(rawId)) return false;
+        markerIds.add(rawId);
+      }
+    }
+    const rawAdminOverride = row.adminManualDutyOverrideTeacherIds;
+    if (rawAdminOverride !== undefined) {
+      if (!Array.isArray(rawAdminOverride) || rawAdminOverride.length > 2 ||
+          (rawAdminOverride.length > 0 && !allowManualSameDay)) return false;
+      const adminIds = new Set<string>();
+      const assignedIds = new Set<string>(["inv1","inv2"].map(slot => {
+        const person = row[slot];
+        const rawId = isPlainObject(person) ? person.id : row[slot + "Id"];
+        return typeof rawId === "string" ? rawId : "";
+      }).filter(Boolean));
+      for (const rawId of rawAdminOverride) {
+        if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 ||
+            adminIds.has(rawId) || !assignedIds.has(rawId)) return false;
+        adminIds.add(rawId);
+      }
+    }
+    if (!validCalendarDate(date)) continue;
+    for (const slot of ["inv1", "inv2"] as const) {
+      const person = row[slot];
+      const rawId = isPlainObject(person) ? person.id : row[slot + "Id"];
+      const external = isPlainObject(person) && person.externalManual === true;
+      if (external || typeof rawId !== "string" || !rawId.trim()) continue;
+      const key = rawId + "|" + date;
+      if (!byTeacherDate.has(key)) byTeacherDate.set(key, []);
+      byTeacherDate.get(key)!.push(row);
+    }
+  }
+  for (const [key, assignedRows] of byTeacherDate) {
+    if (assignedRows.length <= 1) continue;
+    const teacherId = key.slice(0, key.lastIndexOf("|"));
+    const distinctCommitteeUids = new Set(assignedRows.map(row => String(row.uid || "")));
+    if (!allowManualSameDay || assignedRows.length < 2 ||
+        distinctCommitteeUids.size !== assignedRows.length || distinctCommitteeUids.has("") ||
+        !assignedRows.every(row =>
+          Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds) &&
+          (row.manualSameDayAssignmentOverrideTeacherIds as unknown[]).includes(teacherId)
+        )) return false;
+    const intervals = assignedRows.map(row => ({
+      start: row.startMin,
+      end: row.endMin,
+    })).sort((a, b) => Number(a.start) - Number(b.start));
+    if (!intervals.every(item =>
+      typeof item.start === "number" && Number.isSafeInteger(item.start) &&
+      typeof item.end === "number" && Number.isSafeInteger(item.end) &&
+      item.start >= 0 && item.end <= 1440 && item.end > item.start
+    )) return false;
+    if (intervals.some((item, index) =>
+      index > 0 && (item.start as number) < (intervals[index - 1].end as number)
+    )) return false;
+  }
+  for (const row of rows) {
+    const marker = row.manualSameDayAssignmentOverrideTeacherIds;
+    if (!Array.isArray(marker) || marker.length === 0) continue;
+    const date = String(row.date || "");
+    for (const teacherId of marker) {
+      const group = byTeacherDate.get(String(teacherId) + "|" + date);
+      if (!group || group.length < 2 || !group.includes(row)) return false;
+    }
+  }
+  return true;
+}
+
+function validExamCorePayload(value: unknown, allowManualSameDayAssignments = false): value is Record<string, unknown> {
   if (!isPlainObject(value) || value.schemaVersion !== 7) return false;
+  if (value.standbyRequiredPerPeriod !== undefined && value.standbyRequiredPerPeriod !== null &&
+      (!Number.isSafeInteger(value.standbyRequiredPerPeriod) ||
+        (value.standbyRequiredPerPeriod as number) < 0 ||
+        (value.standbyRequiredPerPeriod as number) > 5)) return false;
   if (!Array.isArray(value.examSchedule) || value.examSchedule.length > 1000) return false;
   if (!Array.isArray(value.examStages) || value.examStages.length < 1 || value.examStages.length > 100) return false;
 
@@ -273,6 +358,17 @@ function validExamCorePayload(value: unknown): value is Record<string, unknown> 
   if (teachers.omani.length + teachers.expat.length > 3000) return false;
   if (value.assignments !== null && value.assignments !== undefined && !Array.isArray(value.assignments)) return false;
   if (Array.isArray(value.assignments) && value.assignments.length > 5000) return false;
+  if (!validManualSameDayCommitteeAssignments(value.assignments, allowManualSameDayAssignments)) return false;
+  if (value.pendingDistributionProposal !== undefined && value.pendingDistributionProposal !== null) {
+    if (!isPlainObject(value.pendingDistributionProposal)) return false;
+    const proposal = value.pendingDistributionProposal;
+    const proposalRows = [
+      ...(Array.isArray(proposal.committees) ? proposal.committees : []),
+      ...(Array.isArray(proposal.grade12Committees) ? proposal.grade12Committees : []),
+    ];
+    if (!Array.isArray(proposal.committees) || !Array.isArray(proposal.grade12Committees) ||
+        !validManualSameDayCommitteeAssignments(proposalRows, false)) return false;
+  }
   if (!validGradingReleaseDecisions(value.gradingReleaseDecisions)) return false;
   if (!validMonitorCountByStageDate(value.monitorCountByStageDate)) return false;
   if (!validMonitorNationalityByStageDate(value.monitorNationalityByStageDate)) return false;
@@ -285,13 +381,22 @@ function validExamCorePayload(value: unknown): value is Record<string, unknown> 
 function validWorkspaceEditorState(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isPlainObject(value)) return false;
-  const allowedFields = new Set(["temporaryHoldIds"]);
+  const allowedFields = new Set(["temporaryHoldIds", "stagedSeatKeys"]);
   if (Object.keys(value).some(key => !allowedFields.has(key)) ||
       !Array.isArray(value.temporaryHoldIds) || value.temporaryHoldIds.length > 500) return false;
   const seen = new Set<string>();
   for (const rawId of value.temporaryHoldIds) {
     if (typeof rawId !== "string" || !rawId.trim() || rawId.length > 256 || seen.has(rawId)) return false;
     seen.add(rawId);
+  }
+  if (value.stagedSeatKeys !== undefined) {
+    if (!Array.isArray(value.stagedSeatKeys) || value.stagedSeatKeys.length > 1000) return false;
+    const stagedSeen = new Set<string>();
+    for (const rawKey of value.stagedSeatKeys) {
+      if (typeof rawKey !== "string" || rawKey.length > 264 ||
+          !/^[^|\r\n]{1,256}\|(inv1|inv2)$/.test(rawKey) || stagedSeen.has(rawKey)) return false;
+      stagedSeen.add(rawKey);
+    }
   }
   return true;
 }
@@ -314,7 +419,7 @@ function validExamWorkspaceRecord(value: unknown): value is Record<string, unkno
     typeof workspace.baseDistributionVersion === "number" &&
     Number.isSafeInteger(workspace.baseDistributionVersion) &&
     workspace.baseDistributionVersion >= 0 &&
-    validExamCorePayload(workspace.payload) &&
+    validExamCorePayload(workspace.payload, workspace.mode === "edit") &&
     validWorkspaceEditorState(workspace.editorState);
 }
 
@@ -362,7 +467,7 @@ export function validExamPayload(value: unknown): value is Record<string, unknow
     "schemaVersion", "officialSnapshot", "workspace", "officialEditWorkspace", "recoveryWorkspaces",
   ]);
   if (Object.keys(value).some(key => !envelopeFields.has(key)) ||
-      !validExamCorePayload(value.officialSnapshot)) return false;
+      !validExamCorePayload(value.officialSnapshot, true)) return false;
 
   const workspace = value.workspace ?? null;
   const officialEditWorkspace = value.officialEditWorkspace ?? null;
