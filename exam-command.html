@@ -4179,9 +4179,10 @@
               violations.push('ممنوع تكليف ' + teacherName + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date + '.');
             }
           }
-          // Actual special-committee interval conflicts remain a hard stop, even
-          // for a General Admin override: no teacher can be in two places at once.
-          if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
+          // General Admin manual seat moves may override the special-committee
+          // policy; the seat-level marker is persisted and audited with the row.
+          // Actual same-day committee intervals are validated separately below.
+          if (!overridden && window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
             String(teacher.id), committee.date, committee
           )) {
             violations.push('المعلم ' + teacherName +
