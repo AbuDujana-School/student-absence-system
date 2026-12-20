@@ -1003,7 +1003,7 @@
         (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal'+(discardDisabled?' disabled':'')+'>إلغاء المعاينة</button>':'')+
         (editable?(mode==='edit'
           ?'<button type="button" class="btn" data-editor-save-draft'+(!hasUnsavedChanges?' disabled':'')+'>حفظ المسودة فقط</button>'+
-           '<button type="button" class="btn primary" data-editor-save-approve'+
+           '<button type="button" class="btn primary" data-editor-save-approve data-editor-approve'+
              (approvalBlockedByStorage||editOfficialDisabled||saveAndApproveBusy?' disabled':'')+
              ' title="يحفظ المسودة أولاً، ثم يعتمد التوزيع رسمياً بعد فحص جميع اللجان والقيود">حفظ واعتماد التوزيع بالكامل</button>'
           :'<button type="button" class="btn primary" data-editor-approve'+(approvalDisabled?' disabled':'')+'>اعتماد المقترح وحفظه</button>') :
