@@ -1118,6 +1118,11 @@ test("same-subject teacher is allowed to remain a floor monitor through official
   expect(beforeApproval.draftMonitor).toBe("correction-release-monitor-2");
   expect(beforeApproval.officialMonitor).toBe("correction-release-monitor-1");
   expect(beforeApproval.hasUnsaved).toBe(true);
+  const messageBeforeApproval = await page.evaluate(() =>
+    ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20")
+  );
+  expect(messageBeforeApproval).toContain("مراقب اللجنة الأول");
+  expect(messageBeforeApproval).not.toContain("مراقب اللجنة الثاني");
   await page.locator('[data-editor-save-approve]').click();
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-status"))
@@ -1126,6 +1131,12 @@ test("same-subject teacher is allowed to remain a floor monitor through official
   expect(persisted.officialSnapshot.assignments
     .find(item => item.uid === "correction-release-math-exam_c1").inv1Id)
     .toBe("correction-release-monitor-2");
+  const officialWhatsApp = await page.evaluate(() =>
+    ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20")
+  );
+  expect(officialWhatsApp).toContain("مراقب اللجنة الثاني");
+  expect(officialWhatsApp).toContain("لجنة رقم 1");
+  expect(officialWhatsApp).toContain("المراقب الأول");
   expect(persisted.officialSnapshot.floorMonitorAssignments).toContainEqual(floorDuty);
   expect(persisted.officialSnapshot.teachers.omani
     .find(teacher => teacher.id === "correction-release-math-teacher").excludedDates)
