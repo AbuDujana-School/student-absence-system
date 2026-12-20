@@ -342,6 +342,10 @@ const standbyObjectEnd = findMatchingBrace(html, standbyObjectStart);
 const standbyObjectSource = html.slice(standbyObjectStart, standbyObjectEnd + 1);
 const specialRecords = [];
 const standbySandbox = {
+  state: { assignments:[], examSchedule:[], floorMonitorAssignments:[], specialCommittee:{assignments:[]} },
+  getExamPeriodId(committee) {
+    return String(committee?.periodId || committee?.periodNumber || committee?.period || '1');
+  },
   getExamPeriodGroups(committees) {
     const groups = new Map();
     committees.forEach(committee => {
@@ -393,6 +397,7 @@ const standbyCommittees = [
   makeCommittee('p1-math','1','الرياضيات',480,600),
   makeCommittee('p2-english','2','اللغة الإنجليزية',630,750)
 ];
+standbySandbox.state.examSchedule = standbyCommittees;
 const standbyTeachers = [
   {id:'reserve-assigned',name:'مكلف بالفعل',nat:'عماني',subject:'رياضيات'},
   {id:'reserve-high',name:'أعلى نصاب',nat:'عماني',subject:'رياضيات'},
