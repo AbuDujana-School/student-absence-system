@@ -1797,7 +1797,12 @@
         return;
       }
       if(event.key==='Escape'&&selected&&editorView==='matrix'){
-        event.preventDefault();selected=null;
+        // Escape cancels the pending matrix move only. Do not let the same key
+        // bubble to the manager/document handlers, which would close the editor
+        // instead of simply clearing the selected source card.
+        event.preventDefault();
+        event.stopPropagation();
+        selected=null;
         root.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
           item.classList.remove('selected');item.setAttribute('aria-pressed','false');
         });
