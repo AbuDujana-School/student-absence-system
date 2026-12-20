@@ -224,6 +224,10 @@ assert.ok(editor.includes('data-editor-matrix-select="true"') &&
   editor.includes("if(matrixCell&&selected)") &&
   editor.includes("if(matrixCard)"),
   'The teacher matrix must support selecting a committee card and tapping a same-day target cell when native drag is unavailable.');
+assert.ok(editor.includes("event.key==='Escape'") &&
+  editor.includes("event.target.matches?.('[data-editor-matrix-drop=\"true\"]')") &&
+  editor.includes('tabindex="0" aria-label="خلية نقل إلى'),
+  'Matrix card moves must also support keyboard selection, Escape cancellation and focused same-day destination cells.');
 assert.ok(editor.includes("aria-pressed=\"'+(isSelected?'true':'false')+'\"") &&
   editor.includes(".matrix-task.committee.selected{"),
   'A selected touch-move card must expose its selection state visually and accessibly.');
