@@ -28,6 +28,10 @@
   // Primary standby reservations must remain available to drag checks after
   // render() clears its temporary context, and across every exam date.
   let standbyBasicByTeacherDateCache = new Map();
+  // Reuse the reserve plan across search/filter-only redraws. The key is a
+  // content snapshot of every mutable input consumed by StandbyAllocator.
+  let standbyPlanCacheKey = '';
+  let standbyPlanCacheValue = null;
 
   const byId = id => document.getElementById(id);
   const esc = value => typeof SecurityUtils !== 'undefined' && SecurityUtils.escapeHtml
@@ -533,6 +537,75 @@
         }).join('')+'</div></section>';
     }).join('')+'</div>';
   }
+  function standbyCacheSnapshot(value,ancestors=new Set()) {
+    if(value===null)return null;
+    const type=typeof value;
+    if(type==='undefined')return {__undefined:true};
+    if(type==='function')return {__function:true};
+    if(type==='bigint')return {__bigint:String(value)};
+    if(type==='number'&&!Number.isFinite(value))return {__number:String(value)};
+    if(type!=='object')return value;
+    if(value instanceof Date)return {__date:value.toISOString()};
+    if(ancestors.has(value))throw new Error('Cyclic standby cache input');
+    ancestors.add(value);
+    let snapshot;
+    if(value instanceof Set){
+      const values=[...value].map(item=>standbyCacheSnapshot(item,ancestors));
+      values.sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+      snapshot={__set:values};
+    }else if(value instanceof Map){
+      const entries=[...value.entries()].map(([key,item])=>[
+        standbyCacheSnapshot(key,ancestors),standbyCacheSnapshot(item,ancestors)
+      ]);
+      entries.sort((a,b)=>JSON.stringify(a[0]).localeCompare(JSON.stringify(b[0])));
+      snapshot={__map:entries};
+    }else if(Array.isArray(value)){
+      snapshot=value.map(item=>standbyCacheSnapshot(item,ancestors));
+    }else{
+      snapshot={};
+      Object.keys(value).sort().forEach(key=>{
+        snapshot[key]=standbyCacheSnapshot(value[key],ancestors);
+      });
+    }
+    ancestors.delete(value);
+    return snapshot;
+  }
+  function getCachedStandbyPlan(rows,coreRoster,releaseMap,teacherStats,requiredPerPeriod,additionalAssignments) {
+    const allocator=window.ExamDistributionEngine?.StandbyAllocator;
+    if(typeof allocator?.plan!=='function')return {periods:[]};
+    // These globals are read inside StandbyAllocator.plan (not passed as
+    // parameters): Grade 12 assignments, active timetable, floor duties,
+    // school roster, stage seat policy, and special-committee records.
+    const stateInputs={
+      assignments:state.assignments,
+      examSchedule:state.examSchedule,
+      examStages:state.examStages,
+      floorMonitorAssignments:state.floorMonitorAssignments,
+      teachers:state.teachers,
+      monitorCountByStageDate:state.monitorCountByStageDate,
+      monitorNationalityByStageDate:state.monitorNationalityByStageDate
+    };
+    const specialRecords=window.ExamSpecialCommittee?.getPrintRecords?.()||[];
+    let cacheKey='';
+    try{
+      cacheKey=JSON.stringify(standbyCacheSnapshot({
+        rows,coreRoster,releaseMap,teacherStats,requiredPerPeriod,
+        additionalAssignments,stateInputs,specialRecords
+      }));
+    }catch(_){
+      // If a plugin or legacy input contains a cycle, fall back to a fresh plan.
+      // Correctness is more important than caching an unkeyable state.
+      standbyPlanCacheKey='';
+      standbyPlanCacheValue=null;
+      return allocator.plan(rows,coreRoster,releaseMap,teacherStats,requiredPerPeriod,additionalAssignments)||{periods:[]};
+    }
+    if(cacheKey&&cacheKey===standbyPlanCacheKey&&standbyPlanCacheValue)
+      return standbyPlanCacheValue;
+    const nextPlan=allocator.plan(rows,coreRoster,releaseMap,teacherStats,requiredPerPeriod,additionalAssignments)||{periods:[]};
+    standbyPlanCacheKey=cacheKey;
+    standbyPlanCacheValue=nextPlan;
+    return nextPlan;
+  }
   function renderStorage(rows,stats,which) {
     const dates=[...new Set(rows.map(row=>dateKey(row.date)).filter(Boolean))].sort();
     if(!dates.length)return '<aside class="edm-ie-storage"><strong>المعلمون بلا تكليف والحفظ المؤقت</strong><p>لا توجد أيام اختبار.</p></aside>';
@@ -542,10 +615,10 @@
     const coreRoster=getCoreDistributionTeacherRoster(people);
     const standbyPlan=which==='proposal'&&state.pendingDistributionProposal?.standbyPlan
       ? state.pendingDistributionProposal.standbyPlan
-      : (window.ExamDistributionEngine?.StandbyAllocator?.plan?.(
+      : getCachedStandbyPlan(
           rows,coreRoster,getReleaseMap(),[...stats.values()],state.standbyRequiredPerPeriod??1,
           which==='proposal'?(state.pendingDistributionProposal?.grade12Committees||[]):[]
-        ) || {periods:[]});
+        );
     const standbyBasicByTeacherDate=new Map(),standbyMetaByTeacherDate=new Map();
     (standbyPlan.periods||[]).forEach(period=>{
       const periodDate=dateKey(period.date);
@@ -2372,6 +2445,6 @@ function renderKpis(rows,computed,validationDeferred=false) {
     render();
   },hasStagedSeats:()=>stagedSeatKeys.size>0,getStagedSeatCount:()=>stagedSeatKeys.size,
   hasTemporaryHeldTeachers:()=>temporaryHoldIds.size>0,getTemporaryHeldTeacherCount:()=>temporaryHoldIds.size,
-  resetState:()=>{temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;standbyBasicByTeacherDateCache.clear();dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
+  resetState:()=>{temporaryHoldIds.clear();stagedSeatKeys.clear();pendingCrossDayMove=null;standbyBasicByTeacherDateCache.clear();standbyPlanCacheKey='';standbyPlanCacheValue=null;dragValidationCache.clear();hasUnsavedChanges=false;derivedStateDirty=false;history=[];selected=null;render();},get hasUnsavedChanges(){return hasUnsavedChanges;},version:'1.3.0'};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
