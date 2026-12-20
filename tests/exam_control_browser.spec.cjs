@@ -2851,7 +2851,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   await paginationPage.close();
   expect(Object.keys(result.printDocuments).sort()).toEqual(["comprehensive", "hours", "matrix", "release", "signature", "summary", "timetable"]);
 
-  expect(result.whatsappDates).toEqual(["2026/12/20", "2026/12/27", "2026/12/29"]);
+  expect(result.whatsappDates).toEqual(["2026/12/20", "2026/12/21", "2026/12/22", "2026/12/23", "2026/12/24", "2026/12/27", "2026/12/28", "2026/12/29"]);
   expect(result.whatsappOmitsLegacyReserve).toBe(true);
   expect(result.whatsappReserveSuggestionExcluded).toBe(true);
   expect(result.whatsappFirstPeriodOrder).toBe(true);
