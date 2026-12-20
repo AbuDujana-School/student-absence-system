@@ -274,14 +274,17 @@ assert.ok(editor.includes("function activateMatrixCard(matrixCard)") &&
   editor.includes("function activateMatrixTargetCell(matrixCell)"),
   'A manager must be able to switch the selected source to another committee card assigned to the same teacher.');
 assert.ok(editor.includes("event.key==='Escape'") &&
-  editor.includes("if(activationKey&&matrixCell&&!matrixCard)") &&
+  editor.includes("if(activationKey&&matrixCard)") &&
+  editor.includes("matrixCard.click()") &&
+  editor.includes("if(activationKey&&matrixCell)") &&
   editor.includes('tabindex="0" aria-label="خلية نقل إلى'),
-  'Matrix card moves must also support keyboard selection, Escape cancellation and focused same-day destination cells.');
+  'Matrix cards and focused same-day destination cells must both support Enter/Space, with Escape cancellation.');
 assert.ok(editor.includes("const cardTag=editable?'button':'div'") &&
   editor.includes('type="button"') &&
-  editor.includes('if(matrixCard){activateMatrixCard(matrixCard);return;}') &&
-  !editor.includes("if(activationKey&&matrixCard)"),
-  'Editable committee buttons must use native Enter/Space activation and a single delegated click selection path.');
+  editor.includes("event.preventDefault();") &&
+  editor.includes("event.stopPropagation();") &&
+  editor.includes("matrixCard.click();"),
+  'Editable committee buttons must route keyboard activation through one delegated click and prevent duplicate native activation.');
 assert.ok(editor.includes("aria-pressed=\"'+(isSelected?'true':'false')+'\"") &&
   editor.includes(".matrix-task.committee.selected{"),
   'A selected touch-move card must expose its selection state visually and accessibly.');
