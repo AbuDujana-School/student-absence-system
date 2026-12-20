@@ -60,7 +60,7 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261218-w
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-critical-day-reserve-2';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261220-correction-draft-save-3';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-matrix-cohort-period-alias-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-floor-monitor-day-count-3';
@@ -529,6 +529,18 @@ assert.match(distributionManager, /const affected=roster\.filter\(teacher=>[\s\S
   'Moving a correction date must check every teacher affected by the subject cohort, not only the dragged teacher.');
 assert.match(distributionManager, /const committee=assignments\.find\(item=>dayKey\(item\.date\)===date[\s\S]*?const special=specialRecords\.find\(item=>dayKey\(item\.date\)===date[\s\S]*?floorChecker\(teacher,\{date\}\)/,
   'The complete correction cohort must be free of committee, special-committee and floor-monitor duties on the target date.');
+const correctionMoveStart = distributionManager.indexOf('async function moveCorrectionReleaseDate');
+const correctionMoveEnd = distributionManager.indexOf('window.ExamDistributionManagerAPI', correctionMoveStart);
+const correctionMoveSource = distributionManager.slice(correctionMoveStart, correctionMoveEnd);
+assert.match(correctionMoveSource, /const officialSnapshotBeforeMove=JSON\.stringify\(envelopeBeforeMove\?\.officialSnapshot\|\|null\)/,
+  'Correction moves must capture the official snapshot before saving.');
+assert.match(correctionMoveSource, /persistedDraftDecision\?\.status==='release'[\s\S]*?officialSnapshotUnchanged/,
+  'A successful correction move must be saved in the edit draft while the official snapshot remains unchanged.');
+assert.doesNotMatch(correctionMoveSource, /state\.distributionDirty!==true/,
+  'An already-dirty edit draft must not be reported as a failed correction move after it is safely persisted.');
+assert.match(tests, /moving a correction date remains a successful edit-draft save when other draft changes already exist/,
+  'A pre-existing dirty edit draft must retain a moved correction date without changing the official snapshot.');
+
 
 assert.match(rules, /if\(required<2&&lock\.inv2Id\)invalidFixed\+\+/,
   'A fixed second-seat pin must invalidate a one-seat committee in critical-day coverage analysis.');
@@ -1088,9 +1100,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v335['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v336['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v203['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v204['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1462,7 +1474,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v335['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v336['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
