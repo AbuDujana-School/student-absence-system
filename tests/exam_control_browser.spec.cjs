@@ -16098,19 +16098,27 @@ test("preserves and labels a saved special session after its exam date leaves th
     { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [1], sortOrder: 10, tone: "grade10" },
     { id: "grade12", label: "ثاني عشر", sections: 0, committeeNumbers: [], sortOrder: 12, tone: "grade12" }
   ];
-  payload.examSchedule = [{
-    id: "special-rescheduled-grade9", stageId: "grade9", grade: "تاسع",
-    day: "الاثنين", date: "2026/12/21", periodId: "1",
-    start: "08:00", end: "09:00", startMin: 480, endMin: 540, hours: 1,
-    subject: "العلوم", subjKeys: ["العلوم"]
-  }];
+  payload.examSchedule = [
+    {
+      id: "special-rescheduled-grade9", stageId: "grade9", grade: "تاسع",
+      day: "الاثنين", date: "2026/12/21", periodId: "1",
+      start: "08:00", end: "09:00", startMin: 480, endMin: 540, hours: 1,
+      subject: "العلوم", subjKeys: ["العلوم"]
+    },
+    {
+      id: "special-rescheduled-grade10", stageId: "grade10", grade: "عاشر",
+      day: "الاثنين", date: "2026/12/21", periodId: "1",
+      start: "08:00", end: "09:00", startMin: 480, endMin: 540, hours: 1,
+      subject: "العلوم", subjKeys: ["العلوم"]
+    }
+  ];
   payload.assignments = [];
   payload.specialCommittee = {
     enabled: true,
     monitorCount: 1,
-    stageIds: ["grade9"],
+    stageIds: ["grade9", "grade10"],
     assignments: [{
-      uid: "special_20261220_grade9_660_720",
+      uid: "special_20261220_grade9-grade10",
       date: "2026/12/20",
       start: "11:00",
       end: "12:00",
@@ -16120,7 +16128,6 @@ test("preserves and labels a saved special session after its exam date leaves th
       hours: 1,
       segments: [{ start: "11:00", end: "12:00", startMin: 660, endMin: 720 }],
       periodId: "special-session",
-      stageIds: ["grade9"],
       inv1Id: "duty-swap-teacher-1",
       inv2Id: "",
       inv1Manual: true,
@@ -16139,7 +16146,7 @@ test("preserves and labels a saved special session after its exam date leaves th
 
   const orphan = panel.locator(".edm-special-event").filter({ hasText: "2026/12/20" });
   await expect(orphan).toHaveCount(1);
-  await expect(orphan).toContainText("تاسع");
+  await expect(orphan).toContainText("تاسع + عاشر");
   await expect(orphan).toContainText("تكليف محفوظ لا يطابق فترة اختبار حالية");
   await expect(orphan.locator('[data-special-slot="inv1"]')).toHaveValue("duty-swap-teacher-1");
 
@@ -16162,7 +16169,7 @@ test("preserves and labels a saved special session after its exam date leaves th
   });
   expect(report).toEqual({
     orphaned: true,
-    stageLabels: ["تاسع"],
+    stageLabels: ["تاسع", "عاشر"],
     teacherId: "duty-swap-teacher-1",
     hours: 1,
     overlapBlocked: true,
