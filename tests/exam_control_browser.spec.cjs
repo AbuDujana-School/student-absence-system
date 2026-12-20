@@ -17629,7 +17629,7 @@ test("interactive editor supports HTML drag and drop from unassigned storage int
           prevented: event.defaultPrevented,
           dataTypes: Array.from(event.dataTransfer?.types || [])
         });
-      });
+      }, true);
     });
   });
 
@@ -18776,7 +18776,7 @@ test("teacher-by-day matrix shows committee duties and leaves no-duty cells whit
 
   const matrix = editor.locator(".edm-ie-matrix");
   await expect(matrix).toBeVisible();
-  await expect(matrix.locator("thead th")).toHaveCount(3);
+  await expect(matrix.locator("thead th")).toHaveCount(8);
   const firstTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 1" });
   const thirdTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 3" });
   await expect(firstTeacher.locator(".matrix-cell").nth(0).locator(".matrix-task")).toContainText("لجنة");
@@ -20890,7 +20890,7 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
       if (activeDragOver) window.__dragOverSelectors.push(String(selector));
       return originalClosest.call(this, selector);
     };
-    document.addEventListener("dragover", event => {
+    window.addEventListener("dragover", event => {
       activeDragOver = event;
       Promise.resolve().then(() => {
         if (activeDragOver === event) activeDragOver = null;
