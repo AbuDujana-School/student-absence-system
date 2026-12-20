@@ -16091,6 +16091,85 @@ test("special committee permits multiple non-overlapping sessions and reports ac
   expect(report.helperBlocksOtherPeriodSameDay).toBe(false);
 });
 
+test("preserves and labels a saved special session after its exam date leaves the timetable", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+    { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [1], sortOrder: 10, tone: "grade10" },
+    { id: "grade12", label: "ثاني عشر", sections: 0, committeeNumbers: [], sortOrder: 12, tone: "grade12" }
+  ];
+  payload.examSchedule = [{
+    id: "special-rescheduled-grade9", stageId: "grade9", grade: "تاسع",
+    day: "الاثنين", date: "2026/12/21", periodId: "1",
+    start: "08:00", end: "09:00", startMin: 480, endMin: 540, hours: 1,
+    subject: "العلوم", subjKeys: ["العلوم"]
+  }];
+  payload.assignments = [];
+  payload.specialCommittee = {
+    enabled: true,
+    monitorCount: 1,
+    stageIds: ["grade9"],
+    assignments: [{
+      uid: "special_20261220_grade9_660_720",
+      date: "2026/12/20",
+      start: "11:00",
+      end: "12:00",
+      startMin: 660,
+      endMin: 720,
+      actualMinutes: 60,
+      hours: 1,
+      segments: [{ start: "11:00", end: "12:00", startMin: 660, endMin: 720 }],
+      periodId: "special-session",
+      stageIds: ["grade9"],
+      inv1Id: "duty-swap-teacher-1",
+      inv2Id: "",
+      inv1Manual: true,
+      inv2Manual: false
+    }]
+  };
+  payload.distributionDirty = false;
+
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.locator("#btn-run-algo").click();
+  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-home-settings").click();
+  const panel = page.locator("#edm-special-committee-panel");
+  await expect(panel).toBeVisible();
+
+  const orphan = panel.locator(".edm-special-event").filter({ hasText: "2026/12/20" });
+  await expect(orphan).toHaveCount(1);
+  await expect(orphan).toContainText("تاسع");
+  await expect(orphan).toContainText("تكليف محفوظ لا يطابق فترة اختبار حالية");
+  await expect(orphan.locator('[data-special-slot="inv1"]')).toHaveValue("duty-swap-teacher-1");
+
+  const report = await page.evaluate(() => {
+    const record = window.ExamSpecialCommittee.getPrintRecords({ date: "2026/12/20" })[0];
+    return {
+      orphaned: record?.orphaned === true,
+      stageLabels: record?.stageLabels || [],
+      teacherId: record?.inv1Id || "",
+      hours: Number(record?.hours || 0),
+      overlapBlocked: window.ExamSpecialCommittee.hasTeacherDutyOnDate(
+        "duty-swap-teacher-1", "2026/12/20",
+        { date: "2026/12/20", startMin: 690, endMin: 720 }
+      ),
+      nonOverlappingTimeAllowed: !window.ExamSpecialCommittee.hasTeacherDutyOnDate(
+        "duty-swap-teacher-1", "2026/12/20",
+        { date: "2026/12/20", startMin: 750, endMin: 810 }
+      )
+    };
+  });
+  expect(report).toEqual({
+    orphaned: true,
+    stageLabels: ["تاسع"],
+    teacherId: "duty-swap-teacher-1",
+    hours: 1,
+    overlapBlocked: true,
+    nonOverlappingTimeAllowed: true
+  });
+});
+
 test("special committee keeps manager pins, balances all saved hours and fills only valid vacancies", async ({ page }) => {
   test.setTimeout(60000);
   const teachers = [
