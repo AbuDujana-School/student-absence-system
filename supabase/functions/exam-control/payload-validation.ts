@@ -593,6 +593,13 @@ function adminManualDutyOverrideSignature(value: unknown): string {
   const assignments = Array.isArray(payload.assignments) ? payload.assignments : [];
   const signature = assignments.filter(isPlainObject).map((row) => ({
     uid: String(row.uid || ""),
+    date: String(row.date || ""),
+    stageId: String(row.stageId || ""),
+    grade: String(row.grade || ""),
+    subject: String(row.subject || ""),
+    periodId: String(row.periodId || ""),
+    startMin: Number.isSafeInteger(row.startMin) ? row.startMin : null,
+    endMin: Number.isSafeInteger(row.endMin) ? row.endMin : null,
     teacherIds: Array.isArray(row.adminManualDutyOverrideTeacherIds)
       ? row.adminManualDutyOverrideTeacherIds.map(String).sort()
       : [],
