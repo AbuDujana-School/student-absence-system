@@ -4407,6 +4407,12 @@
         showToast(reason, 'error');
         return {ok:false,reason,stagedSeats:count};
       }
+      if (window.ExamInteractiveAssignmentEditor?.hasTemporaryHeldTeachers?.() === true) {
+        const count = window.ExamInteractiveAssignmentEditor?.getTemporaryHeldTeacherCount?.() || 0;
+        const reason = 'لا يمكن اعتماد التوزيع وفي صندوق الحفظ المؤقت '+count+' معلماً لم يُعد إسنادهم. أعد كل معلم إلى تكليف مناسب أو أخرج اسمه من قائمة الحفظ قبل الاعتماد.';
+        showToast(reason, 'error');
+        return {ok:false,reason,temporaryHeldTeachers:count};
+      }
       if (state.distributionDirty === true) {
         const reason = 'تغير الجدول أو دليل المعلمين أو القيود الأساسية. لا يمكن اعتماد تعديل موضعي على توزيع لم يعد مطابقاً لمدخلاته؛ ابدأ توزيعاً جديداً.';
         showToast(reason, 'error');
