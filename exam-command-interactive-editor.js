@@ -302,9 +302,11 @@
     const adminOverride=isGeneralAdminManualEdit();
     const exceptions=[];
     if(!teacherCanMonitorExamStage(teacher,target.stageId||target.grade))
-      exceptions.push('المعلم غير مؤهل لهذه المرحلة وفق دليل المعلمين');
+      return 'المعلم غير مؤهل لهذه المرحلة وفق دليل المعلمين؛ لا يتجاوز مدير النظام نطاق المرحلة.';
+    // A general-admin correction-day exception is not an absence waiver.
+    // Explicit teacher exclusions remain hard constraints for every role.
     if(ConstraintValidator.isExcused(teacher,targetDate))
-      exceptions.push('لدى المعلم استثناء أو إعفاء في هذا التاريخ');
+      return 'لدى المعلم استثناء أو إعفاء في هذا التاريخ؛ لا يمكن تجاوزه بتكليف يدوي.';
     if(ConstraintValidator.isGradingReleaseDay(teacher,targetDate,getReleaseMap()))
       exceptions.push('هذا تاريخ تصحيح للمعلم (ت)');
     if(floorDuty(teacher,target))
@@ -317,7 +319,7 @@
     if(basicReservePeriod&&String(getExamPeriodId(target))!==String(basicReservePeriod))
       exceptions.push('المعلم احتياط أساسي للفترة '+basicReservePeriod+' في هذا اليوم');
     if(ConstraintValidator.isSubjectConflict(teacher,target))
-      exceptions.push('تخصص المعلم يتعارض مع مادة الاختبار');
+      return 'تخصص المعلم يتعارض مع مادة الاختبار؛ الاستثناء الإداري لا يتجاوز تعارض المادة.';
     const sameDayRows=assignmentsOnDate(rows,teacherId,targetDate,ignored);
     if(sameDayRows.length){
       if(currentMode()!=='edit')return 'التوزيع الجديد لا يسمح بأكثر من لجنة للمعلم في اليوم نفسه.';
@@ -1961,9 +1963,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       else if(sample&&floorDuty(teacher,sample))result=correctionOverrideAllowed
         ?{type:'available-floor-override',label:'مراقبة الدور — استثناء مدير النظام'}
         :{type:'busy',label:'مراقب دور'};
-      else if(ConstraintValidator.isExcused(teacher,day))result=correctionOverrideAllowed
-        ?{type:'available-floor-override',label:'استثناء/إعفاء — صلاحية مدير النظام'}
-        :{type:'busy',label:'استثناء/إعفاء'};
+      else if(ConstraintValidator.isExcused(teacher,day))
+        result={type:'busy',label:'استثناء/إعفاء — غير متاح للتكليف'};
       else if(hasSpecialDutyOverlapOnDate(teacher,day,rows))result={type:'available-special',label:'لجنة خاصة — راعِ الفترة'};
       else if(correctionDay)result={type:'available-correction',label:'تصحيح (ت) — استثناء مدير النظام'};
       else if(paidElsewhere(rows,id,new Set()))result={type:'available-paid',label:'متاح 9–11 · لديه م مدفوع'};
