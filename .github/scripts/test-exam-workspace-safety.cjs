@@ -162,8 +162,8 @@ assert.match(rules, /social:\s*\{\s*label:\s*'معلمو الدراسات الا
   'A Social Studies release must include all linked History/Geography/This Is My Country/Civilization teachers.');
 assert.match(rules, /const subjectToGroups = \{[\s\S]*?'الدراسات الاجتماعية': \['social'\][\s\S]*?'هذا وطني': \['social'\][\s\S]*?'التاريخ': \[\][\s\S]*?'الجغرافيا': \[\][\s\S]*?'الجغرافيا الاقتصادية': \[\][\s\S]*?'الحضارة الإسلامية': \[\]/,
   'Only Social Studies and This Is My Country open a Social release; linked subjects are beneficiaries only.');
-assert.match(rules, /if \(groupId === 'science'\)\s*\{\s*return EXAM_GRADING_RELEASE_GROUP_META\.science\.matchSubjects;\s*\}/,
-  'Biology and Environmental Science teachers must match Science cohort release tokens.');
+assert.match(rules, /if \(groupId === 'science'\) \{[\s\S]*?if \(subject === 'الأحياء'\) return \['الفيزياء','الكيمياء','العلوم البيئية'\];[\s\S]*?if \(\['الفيزياء','الكيمياء','العلوم البيئية'\]\.includes\(subject\)\) return \[subject\];/,
+  'Physics, Chemistry and Environmental Science teachers must match only their own release, while Biology teachers benefit from all three trigger dates.');
 assert.match(rules, /if \(\/دراس\|وطني\|تاريخ\|جغراف\|حضار\/\.test\(v\)\) return \{ groupId: 'social'/,
   'Teachers recorded under linked social subject names must resolve through the shared Social department classifier.');
 assert.match(rules, /if \(groupId === 'social'\) return EXAM_GRADING_RELEASE_GROUP_META\.social\.matchSubjects;/,
