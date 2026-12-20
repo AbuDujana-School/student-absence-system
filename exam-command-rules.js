@@ -1293,6 +1293,7 @@ const ConstraintValidator = {
             event.stageId === 'grade11' && hasExplicitReleaseSubjectGroups &&
             !isCombinedScienceEvent;
           const specialtyScopedScience = group.groupId === 'science' &&
+            event.stageId === 'grade11' &&
             ['الفيزياء','الكيمياء','العلوم البيئية'].includes(subjectKey) &&
             !isCombinedScienceEvent;
           const key = JSON.stringify([event.stageId, event.examId, subjectKey, group.groupId]);
