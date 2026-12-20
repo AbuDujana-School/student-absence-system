@@ -262,20 +262,25 @@
   }
   function candidateIssue(teacher,target,rows,ignored,slot) {
     if(!teacher?.id)return 'المعلم غير موجود في دليل المدرسة.';
-    if(!teacherCanMonitorExamStage(teacher,target.stageId||target.grade))return 'المعلم غير مؤهل لهذه المرحلة وفق دليل المعلمين.';
-    if(ConstraintValidator.isExcused(teacher,dateKey(target.date)))return 'لدى المعلم استثناء أو إعفاء في هذا التاريخ.';
-    const correctionDay=ConstraintValidator.isGradingReleaseDay(teacher,dateKey(target.date),getReleaseMap());
-    const correctionOverrideAllowed=currentMode()==='edit'&&examCloudAccess?.canManage===true&&
-      examCloudAccess?.isGeneralAdmin===true&&EXAM_COMMITTEES_VIEWER_MODE!==true;
-    if(correctionDay&&!correctionOverrideAllowed)
-      return 'هذا تاريخ تصحيح للمعلم (ت)، ولا يسمح بالتكليف اليدوي إلا لمدير النظام في تعديل التوزيع المعتمد.';
-    if(floorDuty(teacher,target))return 'لدى المعلم تكليف مراقب دور في هذا التاريخ.';
-    if(specialDuty(teacher,target))return 'لدى المعلم تكليف في اللجنة الخاصة يتعارض مع هذا التاريخ.';
-    const basicReservePeriod=standbyBasicByTeacherDateCache.get(String(teacher.id)+'|'+dateKey(target.date)) || null;
-    if(basicReservePeriod && String(getExamPeriodId(target))!==String(basicReservePeriod))
-      return 'المعلم احتياط أساسي للفترة '+basicReservePeriod+' في هذا اليوم؛ لا يمكن نقله إلى فترة أخرى.';
-    if(ConstraintValidator.isSubjectConflict(teacher,target))return 'تخصص المعلم يتعارض مع مادة الاختبار.';
-    const sameDayRows=assignmentsOnDate(rows,teacher.id,dateKey(target.date),ignored);
+    const teacherId=String(teacher.id),targetDate=dateKey(target.date);
+    const adminOverride=isGeneralAdminManualEdit();
+    const exceptions=[];
+    if(!teacherCanMonitorExamStage(teacher,target.stageId||target.grade))
+      exceptions.push('المعلم غير مؤهل لهذه المرحلة وفق دليل المعلمين');
+    if(ConstraintValidator.isExcused(teacher,targetDate))
+      exceptions.push('لدى المعلم استثناء أو إعفاء في هذا التاريخ');
+    if(ConstraintValidator.isGradingReleaseDay(teacher,targetDate,getReleaseMap()))
+      exceptions.push('هذا تاريخ تصحيح للمعلم (ت)');
+    if(floorDuty(teacher,target))
+      return 'لدى المعلم تكليف مراقب دور في هذا التاريخ؛ لا يمكن تجاوز تعارض الوقت الفعلي.';
+    if(specialDuty(teacher,target))
+      return 'لدى المعلم تكليف في اللجنة الخاصة أو لقاء يتعارض زمنياً مع اللجنة.';
+    const basicReservePeriod=standbyBasicByTeacherDateCache.get(teacherId+'|'+targetDate)||null;
+    if(basicReservePeriod&&String(getExamPeriodId(target))!==String(basicReservePeriod))
+      exceptions.push('المعلم احتياط أساسي للفترة '+basicReservePeriod+' في هذا اليوم');
+    if(ConstraintValidator.isSubjectConflict(teacher,target))
+      exceptions.push('تخصص المعلم يتعارض مع مادة الاختبار');
+    const sameDayRows=assignmentsOnDate(rows,teacherId,targetDate,ignored);
     if(sameDayRows.length){
       if(currentMode()!=='edit')return 'التوزيع الجديد لا يسمح بأكثر من لجنة للمعلم في اليوم نفسه.';
       const intervals=[...sameDayRows,target].map(row=>({start:Number(row.startMin),end:Number(row.endMin)}))
@@ -285,17 +290,34 @@
       if(intervals.some((item,index)=>index>0&&item.start<intervals[index-1].end))
         return 'يتعارض توقيت اللجنة مع تكليف آخر للمعلم في اليوم نفسه؛ لا يمكن إسناد لجنتين متداخلتين.';
     }
-    if(paid(target)&&paidElsewhere(rows,teacher.id,ignored))return 'تكليف الصف الثاني عشر مدفوع لمرة واحدة فقط طوال فترة الاختبارات.';
-    if(!paid(target)&&rows.some(row=>paid(row)&&!ignored.has(String(row.uid))&&dateKey(row.date)===dateKey(target.date)&&
-      [row.inv1?.id,row.inv2?.id].some(value=>String(value||'')===String(teacher.id))))return 'لدى المعلم تكليف مدفوع في اليوم نفسه.';
+    if(paid(target)&&paidElsewhere(rows,teacherId,ignored))
+      return 'تكليف الصف الثاني عشر مدفوع لمرة واحدة فقط طوال فترة الاختبارات.';
+    if(!paid(target)){
+      const paidRows=rows.filter(row=>paid(row)&&!ignored.has(String(row.uid))&&dateKey(row.date)===targetDate&&
+        [row.inv1?.id,row.inv2?.id].some(value=>String(value||'')===teacherId));
+      if(paidRows.length){
+        const overlap=paidRows.some(row=>{
+          const a=Number(row.startMin),b=Number(row.endMin),c=Number(target.startMin),d=Number(target.endMin);
+          return ![a,b,c,d].every(Number.isFinite)||a<d&&c<b;
+        });
+        if(overlap)return 'يتعارض توقيت اللجنة مع تكليف الصف الثاني عشر المدفوع في اليوم نفسه.';
+        exceptions.push('لدى المعلم تكليف مدفوع آخر في اليوم نفسه');
+      }
+    }
     const other=slot==='inv1'?'inv2':'inv1';
-    if(String(target[other]?.id||'')===String(teacher.id))return 'لا يجوز إسناد المعلم نفسه إلى مقعدي اللجنة.';
+    if(String(target[other]?.id||'')===teacherId)return 'لا يجوز إسناد المعلم نفسه إلى مقعدي اللجنة.';
     const required=getRequiredMonitorNationality(target);
     const ninthException=stageKey(target)==='grade9'&&requiredSeats(target)===1&&required==='عماني'&&teacherNat(teacher)==='وافد';
-    if(required&&teacherNat(teacher)!==required&&!ninthException)return 'إعداد هذه اللجنة يتطلب مراقباً من فئة '+required+'.';
-    return ninthException?'استثناء إداري: إسناد معلم وافد إلى لجنة الصف التاسع.':'';
+    if(required&&teacherNat(teacher)!==required&&!ninthException)
+      exceptions.push('إعداد هذه اللجنة يتطلب مراقباً من فئة '+required);
+    if(ninthException)exceptions.push('إسناد معلم وافد إلى لجنة الصف التاسع');
+    if(exceptions.length){
+      if(adminOverride)return 'استثناء إداري: '+[...new Set(exceptions)].join('؛ ')+'.';
+      return exceptions[0]+'.';
+    }
+    return '';
   }
-  function refreshManualSameDayOverrides(rows, teacherIds) {
+  function refreshManualSameDayOverrides(rows, teacherIds, allowInvalidExisting=false) {
     const scoped=Array.isArray(teacherIds)&&teacherIds.length>0;
     const affectedIds=new Set((scoped?teacherIds:[]).map(value=>String(value||'')).filter(Boolean));
     rows.forEach(row => {
@@ -317,8 +339,11 @@
       if(new Set(group.rows.map(row=>String(row.uid||''))).size!==group.rows.length)return false;
       const intervals=group.rows.map(row=>({row,start:Number(row.startMin),end:Number(row.endMin)}))
         .sort((a,b)=>a.start-b.start||a.end-b.end);
-      if(intervals.some(item=>!Number.isFinite(item.start)||!Number.isFinite(item.end)||item.end<=item.start))return false;
-      if(intervals.some((item,index)=>index>0&&item.start<intervals[index-1].end))return false;
+      if(intervals.some(item=>!Number.isFinite(item.start)||!Number.isFinite(item.end)||item.end<=item.start)||
+         intervals.some((item,index)=>index>0&&item.start<intervals[index-1].end)){
+        if(allowInvalidExisting)continue;
+        return false;
+      }
       intervals.forEach(item=>item.row.manualSameDayAssignmentOverrideTeacherIds.push(group.id));
     }
     return true;
@@ -328,6 +353,36 @@
     const needs=stageKey(row)==='grade9'&&count===1&&teacher&&required==='عماني'&&teacherNat(teacher)==='وافد';
     if(needs)row.dashboardManualOverride={requiredMonitorCount:count,nationalityOverride:true};
     else if(row.dashboardManualOverride?.nationalityOverride===true)row.dashboardManualOverride={requiredMonitorCount:count,nationalityOverride:false};
+  }
+  function isGeneralAdminManualEdit() {
+    return currentMode()==='edit'&&examCloudAccess?.canManage===true&&
+      examCloudAccess?.isGeneralAdmin===true&&EXAM_COMMITTEES_VIEWER_MODE!==true;
+  }
+  function hasAdminManualDutyOverride(row,teacherId) {
+    return Array.isArray(row?.adminManualDutyOverrideTeacherIds)&&
+      row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId||''));
+  }
+  function markAdminManualDutyOverride(row,teacherId,issue) {
+    if(!isGeneralAdminManualEdit()||!row||!teacherId||
+       !String(issue||'').startsWith('استثناء إداري:'))return false;
+    const ids=Array.isArray(row.adminManualDutyOverrideTeacherIds)
+      ?row.adminManualDutyOverrideTeacherIds.map(String):[];
+    if(!ids.includes(String(teacherId)))ids.push(String(teacherId));
+    row.adminManualDutyOverrideTeacherIds=ids.slice(0,2);
+    return true;
+  }
+  function adminManualDutyOverrideAuditSuffix(teacher,row,issue) {
+    if(!String(issue||'').startsWith('استثناء إداري:'))return '';
+    return 'استثناء مدير النظام: تكليف يدوي موثق للمعلم '+teacherName(teacher)+
+      ' في '+String(row?.committeeLabel||('لجنة '+(row?.committeeNum??row?.uid??'')))+
+      ' بتاريخ '+dateKey(row?.date)+'؛ سبب الاستثناء: '+String(issue).replace(/^استثناء إداري:\s*/,'')+'.';
+  }
+  function syncAdminManualDutyOverrides(rows) {
+    (Array.isArray(rows)?rows:[]).forEach(row=>{
+      const assigned=new Set([row.inv1?.id,row.inv2?.id].map(value=>String(value||'')).filter(Boolean));
+      row.adminManualDutyOverrideTeacherIds=(Array.isArray(row.adminManualDutyOverrideTeacherIds)
+        ?row.adminManualDutyOverrideTeacherIds.map(String):[]).filter(id=>assigned.has(id)).slice(0,2);
+    });
   }
   function correctionOverrideAuditSuffix(teacher,date) {
     const allowed=currentMode()==='edit'&&examCloudAccess?.canManage===true&&
@@ -345,15 +400,18 @@
     if(!next.inv1Id&&!next.inv2Id)delete state.lockedCommittees[key];else state.lockedCommittees[key]=next;
   }
   function validateRows(rows,requireComplete) {
+    syncAdminManualDutyOverrides(rows);
     const base=ConstraintValidator.validateSchedule(rows,getReleaseMap());
     const extra=[],people=rosterMap(),floorChecker=getFloorDutyChecker();
     rows.forEach(row=>['inv1','inv2'].forEach(slot=>{
       const assigned=row[slot];if(!assigned?.id||assigned.externalManual===true)return;
       const teacher=people.get(String(assigned.id));
       if(!teacher){extra.push('المعلم غير موجود في الدليل: '+teacherName(assigned));return;}
-      if(!teacherCanMonitorExamStage(teacher,row.stageId||row.grade))extra.push('المعلم غير مؤهل للمرحلة: '+teacherName(teacher));
-      if(floorChecker(teacher,row))extra.push('تكليف مراقب دور في التاريخ نفسه: '+teacherName(teacher));
-      if(specialDuty(teacher,row))extra.push('تكليف اللجنة الخاصة يتعارض مع '+teacherName(teacher));
+      if(!hasAdminManualDutyOverride(row,teacher.id)){
+        if(!teacherCanMonitorExamStage(teacher,row.stageId||row.grade))extra.push('المعلم غير مؤهل للمرحلة: '+teacherName(teacher));
+        if(floorChecker(teacher,row))extra.push('تكليف مراقب دور في التاريخ نفسه: '+teacherName(teacher));
+        if(specialDuty(teacher,row))extra.push('تكليف اللجنة الخاصة يتعارض مع '+teacherName(teacher));
+      }
     }));
     if(requireComplete)rows.forEach(row=>{
       if(!row.inv1?.id)extra.push('مقعد المراقب الأول شاغر: '+(row.committeeLabel||row.uid));
@@ -1277,6 +1335,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     row[parsed.slot]=clonePerson(teacher);
     markNationalityException(row);
     setLock(row.uid,parsed.slot,teacher,which);
+    markAdminManualDutyOverride(row,teacher.id,issue);
     stagedSeatKeys.delete(seatKey(parsed.uid,parsed.slot));
     if(!refreshManualSameDayOverrides(rows)){
       restoreMutationState(before);
@@ -1286,7 +1345,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const saved=saveRows(rows,which,before,
       'إسناد بطاقة اللجنة '+(row.committeeLabel||row.committeeNum||row.uid)+' إلى '+teacherName(teacher)+
       ' من صندوق التخزين بتاريخ '+dateKey(row.date)+'. '+
-      correctionOverrideAuditSuffix(teacher,row.date));
+      correctionOverrideAuditSuffix(teacher,row.date)+' '+
+      adminManualDutyOverrideAuditSuffix(teacher,row,issue));
     if(!saved){
       history.pop();restoreMutationState(before);
       return false;
@@ -1446,9 +1506,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(issue&&!issue.startsWith('استثناء إداري:')){
       notify(issue,'error');return false;
     }
+    let other='';
     if(targetPerson?.id&&sourceRow){
       const swapped=rosterTeacher(targetPerson.id);
-      const other=candidateIssue(swapped,sourceRow,rows,ignored,sourceSlot);
+      other=candidateIssue(swapped,sourceRow,rows,ignored,sourceSlot);
       if(other&&!other.startsWith('استثناء إداري:')){
         notify('تعذر التبديل: '+other,'error');return false;
       }
@@ -1458,6 +1519,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
     else if(sourceRow&&sourceSlot){sourceRow[sourceSlot]=null;markNationalityException(sourceRow);setLock(sourceRow.uid,sourceSlot,null,which);}
     if(!sourceRow)temporaryHoldIds.delete(String(person.id));
     target[targetSlot]=clonePerson(person);markNationalityException(target);setLock(target.uid,targetSlot,person,which);
+    markAdminManualDutyOverride(target,person.id,issue);
+    if(targetPerson?.id&&sourceRow)markAdminManualDutyOverride(sourceRow,targetPerson.id,other);
     if(which==='edit'&&!refreshManualSameDayOverrides(rows)){
       restoreMutationState(before);
       notify('تعذر حفظ الحركة؛ لا يمكن اعتماد لجنتين متداخلتين أو دون أوقات مؤكدة.','error');return false;
@@ -1474,7 +1537,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
       : targetPerson?.id
         ? 'استبدال '+teacherName(targetPerson)+' في '+targetLabel+' بالمعلم '+teacherName(person)+'؛ نُقل المستبدل إلى الحفظ المؤقت.'
         : 'نقل '+teacherName(person)+' من '+sourceLabel+' إلى '+targetLabel+'، '+dateKey(target.date)+'.')+
-      (correctionAudit?' '+correctionAudit:'');
+      (correctionAudit?' '+correctionAudit:'')+' '+
+      adminManualDutyOverrideAuditSuffix(person,target,issue)+' '+
+      (targetPerson?.id&&sourceRow?adminManualDutyOverrideAuditSuffix(targetPerson,sourceRow,other):'');
     const ok=saveRows(rows,which,before,actionText);
     if(!ok){history.pop();restoreMutationState(before);}
     if(ok&&issue.startsWith('استثناء إداري:'))notify(issue+' سُجل الاستثناء على لجنة التاسع.','warning');
@@ -1590,6 +1655,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     const previous=clonePerson(sourceRow[sourceSlot]);
     const displaced=clonePerson(targetRow[slot]);
+    const targetIssue=candidateIssue(teacher,targetRow,rowsCache,new Set([String(targetRow.uid)]),slot);
+    if(targetIssue&&!targetIssue.startsWith('استثناء إداري:')){notify(targetIssue,'error');return false;}
     const before=makeSnapshot(rowsCache);
     sourceRow[sourceSlot]=null;
     markNationalityException(sourceRow);
@@ -1597,6 +1664,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     targetRow[slot]=clonePerson(teacher);
     markNationalityException(targetRow);
     setLock(targetRow.uid,slot,teacher,'edit');
+    markAdminManualDutyOverride(targetRow,teacher.id,targetIssue);
     if(previous?.id&&String(previous.id)!==String(teacher.id))temporaryHoldIds.add(String(previous.id));
     if(displaced?.id&&String(displaced.id)!==String(teacher.id))temporaryHoldIds.add(String(displaced.id));
     temporaryHoldIds.delete(String(teacher.id));
@@ -1613,7 +1681,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       ' بتاريخ '+dateKey(targetRow.date)+'.'+
       (displaced?.id?' نُقل المراقب السابق '+teacherName(displaced)+' إلى الحفظ المؤقت.':'')+
       ' يجب إعادة إسناد كل من في الحفظ المؤقت قبل الاعتماد. '+
-      correctionOverrideAuditSuffix(teacher,targetRow.date);
+      correctionOverrideAuditSuffix(teacher,targetRow.date)+' '+
+      adminManualDutyOverrideAuditSuffix(teacher,targetRow,targetIssue);
     const saved=saveRows(rows,'edit',before,actionText);
     if(!saved){history.pop();restoreMutationState(before);return false;}
     notify('تم النقل بين '+dateKey(sourceRow.date)+' و'+dateKey(targetRow.date)+
@@ -1636,11 +1705,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const previous=clonePerson(sourceRow[slot]);
     if(String(previous?.id||'')===String(teacher.id))return false;
     const before=makeSnapshot(rowsCache);
+    const manualIssue=candidateIssue(teacher,sourceRow,rowsCache,new Set([String(sourceRow.uid)]),slot);
+    if(manualIssue&&!manualIssue.startsWith('استثناء إداري:')){notify(manualIssue,'error');return false;}
     const rows=cloneRows(rowsCache);
     const targetSource=rows.find(row=>String(row.uid)===String(sourceRow.uid));
     targetSource[slot]=clonePerson(teacher);
     markNationalityException(targetSource);
     setLock(targetSource.uid,slot,teacher,'edit');
+    markAdminManualDutyOverride(targetSource,teacher.id,manualIssue);
     if(previous?.id)temporaryHoldIds.add(String(previous.id));
     if(!refreshManualSameDayOverrides(rows,[previous?.id,teacher.id].filter(Boolean))){
       restoreMutationState(before);
@@ -1650,7 +1722,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
     history.push(before);if(history.length>40)history.shift();
     const actionText='نقل '+(targetSource.committeeLabel||targetSource.uid)+' بتاريخ '+dateKey(targetSource.date)+
       ' من '+teacherName(previous)+' إلى '+teacherName(teacher)+' عبر مصفوفة المعلمين. '+
-      correctionOverrideAuditSuffix(teacher,targetSource.date);
+      correctionOverrideAuditSuffix(teacher,targetSource.date)+' '+
+      adminManualDutyOverrideAuditSuffix(teacher,targetSource,manualIssue);
     const saved=saveRows(rows,'edit',before,actionText);
     if(!saved){history.pop();restoreMutationState(before);return false;}
     notify('تم نقل '+(targetSource.committeeLabel||'اللجنة')+' إلى '+teacherName(teacher)+
@@ -1665,7 +1738,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     storageDay=dateKey(row.date);
     row[slot]=null;markNationalityException(row);setLock(row.uid,slot,null,which);
     temporaryHoldIds.add(String(removed.id));
-    if(which==='edit'&&!refreshManualSameDayOverrides(rows,[removed.id])){
+    if(which==='edit'&&!refreshManualSameDayOverrides(rows,[removed.id],true)){
       storageDay=previousStorageDay;restoreMutationState(before);
       notify('تعذر تخزين البطاقة؛ راجع أوقات اللجان اليدوية في هذا اليوم.','error');
       return false;
