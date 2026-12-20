@@ -431,7 +431,7 @@ assert.ok(storageSelectionPolicy.includes('available-special') &&
   interactiveEditor.includes('function hasSpecialDutyOverlapOnDate') &&
   interactiveEditor.includes('some(row=>specialDuty(teacher,row))'),
   'A special-committee duty must remain selectable only for non-overlapping target periods');
-assert.match(interactiveEditor, /\\.matrix-empty\\{min-height:42px;background:#fff\\}/,
+assert.match(interactiveEditor, /\.matrix-empty\{min-height:42px;background:#fff\}/,
   'A teacher-day matrix cell with no correction, floor, special or committee task must remain entirely white.');
 assert.ok(interactiveEditor.includes('data-editor-cancel-proposal') && interactiveEditor.includes("byId('edm-proposal-discard')"),
   'The interactive proposal editor must preserve the existing cancel-preview action');
