@@ -1275,7 +1275,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .matrix-task.card-p2{background:#EBF7F9;border-color:#BAE6FD;border-right:3px solid #0E7490;color:#0F2A44}',
       id+' .matrix-task.card-g12{background:#FEF9EC;border-color:#F3D999;border-right:3px solid #D97706;color:#78350f}',
       id+' .matrix-task.card-correction{background:#DCFCE7;border-color:#86EFAC;border-right:3px solid #059669;color:#166534}',
-      id+' .matrix-task.card-supervisor{background:#FDF2F8;border-color:#FBCFE8;border-right:3px solid #DB2777;color:#9d174d}',
+      id+' .matrix-task.card-supervisor{background:#FCE7F3;border-color:#F9A8D4;border-right:3px solid #DB2777;color:#9d174d}',
       id+' .matrix-task.release-warning{background:#fffbeb;border-color:#fcd34d;border-right:3px solid #d97706;color:#92400e}',
       id+' .matrix-task.special{background:#f1f5f9;border-color:#cbd5e1;border-right:3px solid #64748b;color:#334155}',
       id+' .matrix-task.committee.selected{outline:2px solid #0E7490;outline-offset:1px;box-shadow:0 0 0 3px rgba(14,116,144,.12)}',
