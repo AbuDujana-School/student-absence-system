@@ -1001,7 +1001,12 @@
         '<button type="button" class="btn'+(editorView==='board'?' primary':'')+'" data-editor-view="board">محرر التوزيع التفاعلي (حسب اللجان)</button>'+
         '<button type="button" class="btn" data-editor-undo'+(!history.length?' disabled':'')+'>تراجع عن آخر حركة</button>'+
         (mode==='proposal'?'<button type="button" class="btn" data-editor-cancel-proposal'+(discardDisabled?' disabled':'')+'>إلغاء المعاينة</button>':'')+
-        (editable?(mode==='edit'?'<button type="button" class="btn" data-editor-save-draft'+(!hasUnsavedChanges?' disabled':'')+'>حفظ المسودة</button>':'')+'<button type="button" class="btn primary" data-editor-approve'+(approvalDisabled?' disabled':'')+'>'+(mode==='proposal'?'اعتماد المقترح وحفظه':'اعتماد التعديلات وحفظها')+'</button>':
+        (editable?(mode==='edit'
+          ?'<button type="button" class="btn" data-editor-save-draft'+(!hasUnsavedChanges?' disabled':'')+'>حفظ المسودة فقط</button>'+
+           '<button type="button" class="btn primary" data-editor-save-approve'+
+             (approvalBlockedByStorage||editOfficialDisabled||saveAndApproveBusy?' disabled':'')+
+             ' title="يحفظ المسودة أولاً، ثم يعتمد التوزيع رسمياً بعد فحص جميع اللجان والقيود">حفظ واعتماد التوزيع بالكامل</button>'
+          :'<button type="button" class="btn primary" data-editor-approve'+(approvalDisabled?' disabled':'')+'>اعتماد المقترح وحفظه</button>') :
           '<button type="button" class="btn primary" data-editor-start-edit'+(editOfficialDisabled?' disabled':'')+'>تعديل التوزيع المعتمد</button>')+
         '</div></div><div class="notice">'+
         (mode==='proposal'?'كل حركة تعدّل المقترح فقط؛ لا تتغير السجلات الرسمية قبل الاعتماد.':
@@ -1610,6 +1615,7 @@
     derivedStateDirty=false;
     return true;
   }
+  let saveAndApproveBusy=false;
   async function saveDraft() {
     if(currentMode()!=='edit'||!hasUnsavedChanges)return false;
     if(!prepareForSave())return false;
@@ -1619,6 +1625,48 @@
     if(ok){hasUnsavedChanges=false;history=[];render();notify('حُفظت المسودة. لم يتغير التوزيع الرسمي؛ الاعتماد منفصل.','success');}
     else notify('تعذر حفظ المسودة؛ بقيت التغييرات ظاهرة في المحرر ولم يتغير التوزيع الرسمي.','error');
     return ok;
+  }
+  async function saveAndApprove() {
+    if(saveAndApproveBusy)return false;
+    const api=window.ExamDistributionWorkspace;
+    if(currentMode()!=='edit'||api?.activeMode!=='edit'){
+      notify('الحفظ والاعتماد الموحد متاحان داخل تعديل التوزيع المعتمد فقط.','warning');
+      return false;
+    }
+    if(examCloudAccess?.canManage!==true||examCloudAccess?.isGeneralAdmin!==true||
+       EXAM_COMMITTEES_VIEWER_MODE===true){
+      notify('اعتماد التوزيع بالكامل متاح لمدير النظام العام فقط.','warning');
+      return false;
+    }
+    if(temporaryHoldIds.size||stagedSeatKeys.size){
+      notify('لا يمكن الاعتماد مع وجود معلمين أو مقاعد لجان في الحفظ المؤقت. أعد إسنادهم أولاً.','error');
+      return false;
+    }
+    if(!prepareForSave())return false;
+    saveAndApproveBusy=true;
+    try{
+      if(hasUnsavedChanges){
+        const saved=await saveDraft();
+        if(!saved)return false;
+      }
+      if(api.activeMode!=='edit'||temporaryHoldIds.size||stagedSeatKeys.size){
+        notify('تغيرت حالة المسودة أو صندوق الحفظ أثناء العملية؛ أُوقف الاعتماد لحماية التوزيع.','error');
+        return false;
+      }
+      const result=await api.approve();
+      if(result?.ok===true){
+        notify('تم حفظ التعديلات واعتماد التوزيع بالكامل بعد التحقق الرسمي.','success');
+        return true;
+      }
+      notify(result?.reason||'لم يكتمل الاعتماد؛ بقي التوزيع الرسمي دون تغيير.','error');
+      return false;
+    }catch(error){
+      notify(error?.message||'تعذر إكمال الحفظ والاعتماد؛ لم نعتبر التوزيع معتمداً.','error');
+      return false;
+    }finally{
+      saveAndApproveBusy=false;
+      render();
+    }
   }
   function approve(){if(mode==='proposal')byId('edm-proposal-approve')?.click();else if(mode==='edit')byId('exam-workspace-approve-edit')?.click();}
   function activateMatrixTargetCell(matrixCell) {
@@ -1708,6 +1756,7 @@
       if(button.matches('[data-editor-pick-storage]')){chooseStorage(button.dataset.editorPickStorage);return;}
       if(button.matches('[data-editor-undo]')){undo();return;}
       if(button.matches('[data-editor-save-draft]')){saveDraft();return;}
+      if(button.matches('[data-editor-save-approve]')){saveAndApprove();return;}
       if(button.matches('[data-editor-unhold]')){returnToUnassigned(button.dataset.editorUnhold);return;}
       if(button.matches('[data-editor-unstage]')){unstageCommitteeSeat(button.dataset.editorUnstage);return;}
       if(button.matches('[data-editor-cancel-proposal]')){const discard=byId('edm-proposal-discard');if(discard&&!discard.disabled)discard.click();else notify('لا يمكن إلغاء المعاينة أثناء الحفظ.','warning');return;}
