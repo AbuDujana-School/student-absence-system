@@ -1137,6 +1137,10 @@
         signatureMarkup + '</td></tr>';
     }).join('');
     return pages.map(function(pageRows,page) {
+      var lastPage = page === pages.length - 1;
+      var pageStartIndex = pages.slice(0, page).reduce(function(total, pageItems) {
+        return total + pageItems.length;
+      }, 0);
       var visibleFloorCount = lastPage ? model.floorMonitors.filter(function(item) {
         return val(item.name) && val(item.name) !== '—';
       }).length : 0;
@@ -1169,7 +1173,7 @@
               return '<div class="split-row" role="img" aria-label="' + monitorLabel + '"></div>';
             }).join('')
           : '<div class="sig-single-row sig-single-signature" role="img" aria-label="توقيع المراقب الأول:"></div>';
-        var zebra = ((page * rowsPerPage + index) % 2) ? 'sig-row-even' : 'sig-row-odd';
+        var zebra = ((pageStartIndex + index) % 2) ? 'sig-row-even' : 'sig-row-odd';
         return '<tr class="sig-committee-row ' + zebra + '" style="height:' + signatureRowHeightMm.toFixed(2) + 'mm">' +
           '<td class="sig-committee">لجنة رقم ' + esc(x.committeeNum) + '</td>' +
           '<td class="sig-grade">' + signatureGradeHtml(x) + '</td>' +
@@ -1177,7 +1181,6 @@
           '<td class="sig-invigilators">' + nameMarkup + '</td><td class="sig-signatures">' +
           signatureMarkup + '</td></tr>';
       }).join('');
-      var lastPage = page === pages.length - 1;
       if (lastPage) body += specialBody.replace(/<tr class="special-signature-row"/g,
         '<tr class="special-signature-row" style="height:' + signatureRowHeightMm.toFixed(2) + 'mm"');
       var floorNumber = 0;
