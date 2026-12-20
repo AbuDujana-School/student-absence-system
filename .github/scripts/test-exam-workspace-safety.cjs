@@ -171,17 +171,18 @@ assert.match(rules, /social:\s*\{\s*label:\s*'معلمو الدراسات الا
   'A Social Studies release must include all linked History/Geography/This Is My Country/Civilization teachers.');
 assert.match(rules, /const subjectToGroups = \{[\s\S]*?'الدراسات الاجتماعية': \['social'\][\s\S]*?'هذا وطني': \['social'\][\s\S]*?'التاريخ': \[\][\s\S]*?'الجغرافيا': \[\][\s\S]*?'الجغرافيا الاقتصادية': \[\][\s\S]*?'الحضارة الإسلامية': \[\]/,
   'Only Social Studies and This Is My Country open a Social release; linked subjects are beneficiaries only.');
-assert.match(rules, /if \(groupId === 'science'\) \{[\s\S]*?return EXAM_GRADING_RELEASE_GROUP_META\.science\.matchSubjects;/,
-  'Each independent Science trigger releases the shared Physics/Chemistry/Biology/Environmental Science cohort.');
-
+assert.match(rules, /if \(options\.scienceSpecialty === true \|\| options\.grade11Grouped === true\)[\s\S]*?if \(subject === 'الأحياء'\) return \['الفيزياء','الكيمياء','العلوم البيئية'\]/,
+  'Subject-specific Science releases must include only their named specialist and Biology beneficiaries.');
+assert.match(rules, /const specialtyScopedScience = group\.groupId === 'science'[\s\S]*?\['الفيزياء','الكيمياء','العلوم البيئية'\]\.includes\(subjectKey\)/,
+  'Physics, Chemistry and Environmental Science must receive independent specialty-scoped release tokens.');
 assert.match(rules, /const grade11GroupedScience = group\.groupId === 'science'[\s\S]*?event\.stageId === 'grade11'[\s\S]*?hasExplicitReleaseSubjectGroups/,
-  'Explicit Grade 11 subject groups must be recognized as specialty-scoped release cohorts.');
-assert.match(rules, /releaseScope: grade11GroupedScience \? 'grade11-specialty' : ''/,
-  'Grade 11 specialty scope must be carried by each actual-subject release row.');
-assert.match(rules, /grade11Grouped: scope === 'grade11-specialty'/,
-  'A scoped release token must only block its actual specialty and Biology beneficiary.');
+  'Explicit Grade 11 subject groups must remain specialty-scoped.');
+assert.match(rules, /releaseScope: grade11GroupedScience \? 'grade11-specialty' :[\s\S]*?specialtyScopedScience \? 'science-specialty'/,
+  'Both Grade 11 grouped and standalone Science specialty scopes must be retained by each release row.');
+assert.match(rules, /scienceSpecialty: scope === 'science-specialty' \|\| scope === 'grade11-specialty'/,
+  'A scoped release token must block only its actual specialty plus Biology beneficiaries.');
 assert.match(rules, /date, row\.groupId, row\.stageId, normalizeKey\(subjectKey\),\s*row\.releaseScope \|\| ''/,
-  'The validated release-map rebuild must preserve Grade 11 specialty scope.');
+  'The validated release-map rebuild must preserve Science specialty scope.');
 assert.match(rules, /if \(\/دراس\|وطني\|تاريخ\|جغراف\|حضار\/\.test\(v\)\) return \{ groupId: 'social'/,
   'Teachers recorded under linked social subject names must resolve through the shared Social department classifier.');
 assert.match(rules, /if \(groupId === 'social'\) return EXAM_GRADING_RELEASE_GROUP_META\.social\.matchSubjects;/,
