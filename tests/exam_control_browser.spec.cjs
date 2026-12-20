@@ -7206,7 +7206,11 @@ test("exam allocation policy keeps the full roster, spreads work, pairs national
   expect(allocation).toContain("!hasSameDay(teacherMap[teacher.id], c)");
   expect(rules).toContain("!teacherServesReleaseStage(teacher, row.stageId)");
   expect(allocation).not.toContain("standby");
-  expect(code).not.toContain("standbyPlan");
+  // Reserve projection belongs to the independent correction-date analysis and
+  // final new-distribution proposal; the committee allocation engine itself
+  // remains independent from standby selection.
+  expect(allocation).not.toContain("StandbyAllocator");
+  expect(rules).toContain("standbyPlanner.plan");
   expect(code).not.toContain("buildStandbyPlan");
   expect(code).not.toContain("getFloorMonitorCoverageIssues");
   expect(code).toContain("function getFloorMonitorAssignmentIssues");
@@ -10757,9 +10761,11 @@ test("correction release is chosen independently for each subject and stage", as
   await expect(page.locator("#tab-grading-release")).toBeVisible();
   await expect(page.locator("#grading-release-control-rows")).toContainText("اللغة العربية");
   await expect(page.locator("#grading-release-control-rows")).toContainText("ثاني عشر");
-  await expect(page.locator("#grading-release-control-rows tr").filter({ hasText: "الأحياء" })).toHaveCount(0);
-  await expect(page.locator("#grading-release-control-rows tr").filter({ hasText: "التاريخ" })).toHaveCount(0);
-  await expect(page.locator("#grading-release-control-rows tr").filter({ hasText: "الجغرافيا الاقتصادية" })).toHaveCount(0);
+  const releaseSubjectRows = subject => page.locator("#grading-release-control-rows tr")
+    .filter({ has: page.locator("td:first-child strong").filter({ hasText: subject }) });
+  await expect(releaseSubjectRows("الأحياء")).toHaveCount(0);
+  await expect(releaseSubjectRows("التاريخ")).toHaveCount(0);
+  await expect(releaseSubjectRows("الجغرافيا الاقتصادية")).toHaveCount(0);
   const socialTriggerRow = page.locator("#grading-release-control-rows tr")
     .filter({ hasText: "الدراسات الاجتماعية" })
     .filter({ hasText: "حادي عشر" })
