@@ -1485,8 +1485,9 @@
           String(matrixCell.dataset.editorTargetDate||''));
         if(!moved){
           selected=source;
-          const selectedCard=root?.querySelector('.matrix-task.committee[data-editor-uid="'+
-            CSS.escape(String(source.fromUid||''))+'"][data-editor-slot="'+CSS.escape(String(source.fromSlot||''))+'"]');
+          const selectedCard=[...(root?.querySelectorAll('.matrix-task.committee[data-editor-uid][data-editor-slot]')||[])]
+            .find(item=>item.dataset.editorUid===String(source.fromUid||'')&&
+              item.dataset.editorSlot===String(source.fromSlot||''));
           selectedCard?.classList.add('selected');
           selectedCard?.setAttribute('aria-pressed','true');
         }
