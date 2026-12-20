@@ -2023,6 +2023,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
   }
   function dragStart(event) {
+    if(event.__examEditorDragStarted===true)return;
+    event.__examEditorDragStarted=true;
     dragValidationCache.clear();
     const correction=event.target.closest('[data-editor-drag="correction"]');
     const staged=event.target.closest('[data-editor-drag="staged-seat"]');
@@ -2238,6 +2240,17 @@ function renderKpis(rows,computed,validationDeferred=false) {
     // Capture storage drops at document level before nested scrolling containers
     // or the matrix handlers can consume the event. This keeps large-school
     // seat-to-hold moves deterministic even when the pointer lands on a child.
+    document.addEventListener('dragstart',event=>{
+      if(event.__examEditorDragStarted===true)return;
+      if(!event.target?.closest?.('[data-editor-drag]'))return;
+      dragStart(event);
+    },true);
+    document.addEventListener('dragover',event=>{
+      if(!event.target?.closest?.('[data-editor-pool="held"]'))return;
+      if(dragPayload?.kind!=='seat')return;
+      event.preventDefault();
+      if(event.dataTransfer)event.dataTransfer.dropEffect='move';
+    },true);
     document.addEventListener('drop',event=>{
       if(event.__examStorageDropHandled===true)return;
       const pool=event.target?.closest?.('[data-editor-pool="held"]');
