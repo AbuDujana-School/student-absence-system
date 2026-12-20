@@ -162,8 +162,8 @@ assert.match(rules, /social:\s*\{\s*label:\s*'معلمو الدراسات الا
   'A Social Studies release must include all linked History/Geography/This Is My Country/Civilization teachers.');
 assert.match(rules, /const subjectToGroups = \{[\s\S]*?'الدراسات الاجتماعية': \['social'\][\s\S]*?'هذا وطني': \['social'\][\s\S]*?'التاريخ': \[\][\s\S]*?'الجغرافيا': \[\][\s\S]*?'الجغرافيا الاقتصادية': \[\][\s\S]*?'الحضارة الإسلامية': \[\]/,
   'Only Social Studies and This Is My Country open a Social release; linked subjects are beneficiaries only.');
-assert.match(rules, /if \(groupId === 'science'\) \{[\s\S]*?if \(subject === 'الأحياء'\) return \['الفيزياء','الكيمياء','العلوم البيئية','العلوم'\];[\s\S]*?if \(\['الفيزياء','الكيمياء','العلوم البيئية'\]\.includes\(subject\)\) return \[subject,'العلوم'\];/,
-  'Specialty Science releases remain independent, Biology benefits from all three, and a unified Science exam releases the whole Science cohort.');
+assert.match(rules, /if \(groupId === 'science'\) \{[\s\S]*?return EXAM_GRADING_RELEASE_GROUP_META\.science\.matchSubjects;/,
+  'Each independent Science trigger releases the shared Physics/Chemistry/Biology/Environmental Science cohort.');
 assert.match(rules, /if \(\/دراس\|وطني\|تاريخ\|جغراف\|حضار\/\.test\(v\)\) return \{ groupId: 'social'/,
   'Teachers recorded under linked social subject names must resolve through the shared Social department classifier.');
 assert.match(rules, /if \(groupId === 'social'\) return EXAM_GRADING_RELEASE_GROUP_META\.social\.matchSubjects;/,
@@ -177,8 +177,10 @@ assert.match(rules, /const matchingRecords = event\.records\.filter\(record => \
 assert.match(rules, /const subjectEntries = matchingRecords\.flatMap\(record => \{[\s\S]*?releaseSubjectGroups[\s\S]*?group\.subjKeys/,
   'Beneficiary keys from a different subject group in the same room must not leak into this release row.');
 
-assert.match(rules, /workingDayOffset !== null && workingDayOffset >= 3/,
-  'A correction release must follow three complete working days and use a school working day.');
+assert.match(rules, /policy\.mode !== 'manual' \|\| workingDayOffset !== null/,
+  'Previously saved manager-selected release dates remain valid when they follow the exam and use a school working day.');
+assert.match(rules, /const candidates=dates\.filter\(date=>\{\s*const offset=getSchoolWorkingDayOffset\(examDate,date\);\s*return offset!==null&&offset>=3;/,
+  'Critical-day recommendations must retain the minimum three complete working-day lead time.');
 assert.match(rules, /minimumReleaseDate,\s*releaseDate: status === 'released'/,
   'Every release row, including a pending one, must expose its earliest eligible date.');
 assert.match(manager, /const minimumReleaseDate = !policyLocked && row\.minimumReleaseDate/,
