@@ -22,7 +22,7 @@
     return {
       countryName:val(stored.countryName),
       ministryName:val(stored.ministryName),
-      schoolName:val(stored.schoolName || (subtitle.match(/(مدرسة\\s+[^•|]+)/) || [])[1])
+      schoolName:val(stored.schoolName || (subtitle.match(/(مدرسة\s+[^•|]+)/) || [])[1])
     };
   }
   function termLabel() {
