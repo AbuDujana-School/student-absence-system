@@ -340,12 +340,23 @@ function getActiveCommittees() {
           });
           roomEntries.forEach(([room, roomGroups], roomIndex) => {
             const subject = roomGroups.map(group => group.name.trim() + ': ' + group.subject.trim()).join('؛ ');
-            const subjKeys = [...new Set(roomGroups.flatMap(group => getG11SubjectKeys(group.subject, ex)))];
+            // Preserve each actual classroom-group subject separately. The combined
+            // display label is useful to supervisors, but must not become a
+            // synthetic correction trigger or merge beneficiary keys from other
+            // groups in the same room.
+            const releaseSubjectGroups = roomGroups.map(group => {
+              const actualSubject = String(group.subject || '').trim();
+              return {
+                subject: actualSubject,
+                subjKeys: getG11SubjectKeys(actualSubject, ex)
+              };
+            }).filter(group => group.subject);
+            const subjKeys = [...new Set(releaseSubjectGroups.flatMap(group => group.subjKeys))];
             const uid = roomEntries.length === 1 || roomIndex === 0
               ? `${ex.id}_c${num}`
               : `${ex.id}_c${num}_room_${roomIndex + 1}_${room.replace(/[^\\u0600-\\u06FF\\w-]/g, '').slice(0,18) || roomIndex + 1}`;
             const roomLabel = roomEntries.length > 1 ? ' — ' + room : '';
-            list.push({ ...common, subject, subjKeys, uid,
+            list.push({ ...common, subject, subjKeys, releaseSubjectGroups, uid,
               groupNames: roomGroups.map(group => group.name), room,
               committeeLabel: `لجنة ${num} (${cls})${roomLabel}` });
           });
@@ -1109,13 +1120,25 @@ const ConstraintValidator = {
 
     [...examRows.values()].forEach(event => {
       const baseExam = event.exam || event.records[0] || {};
-      const rawSubjects = [...new Set(event.records.map(item => String(item.subject || '').trim()).filter(Boolean))];
+      const hasExplicitReleaseSubjectGroups = event.records.some(record =>
+        Array.isArray(record.releaseSubjectGroups) && record.releaseSubjectGroups.length
+      );
+      const rawSubjects = [...new Set(event.records.flatMap(record => {
+        const groups = Array.isArray(record.releaseSubjectGroups) ? record.releaseSubjectGroups : [];
+        return groups.length
+          ? groups.map(group => String(group?.subject || '').trim()).filter(Boolean)
+          : [String(record.subject || '').trim()].filter(Boolean);
+      }))];
       const trackOptions = Array.isArray(baseExam.trackOptions)
         ? [...new Set(baseExam.trackOptions.map(value => String(value || '').trim()).filter(Boolean))]
         : [];
       let subjects = rawSubjects;
       const baseLabel = String(baseExam.subject || '').trim();
-      if (trackOptions.length && (!subjects.length || subjects.every(value => value === baseLabel || value.includes(' / ')))) {
+      // A varied Grade 11 class can contain several actual group subjects in
+      // one room. Keep that explicit list; legacy track options are only a
+      // fallback when no per-group subjects were supplied.
+      if (!hasExplicitReleaseSubjectGroups && trackOptions.length &&
+          (!subjects.length || subjects.every(value => value === baseLabel || value.includes(' / ')))) {
         subjects = trackOptions;
       }
       if (!subjects.length) subjects = baseLabel ? [baseLabel] : [];
@@ -1128,15 +1151,27 @@ const ConstraintValidator = {
       subjects.forEach(subjectLabel => {
         const subjectKey = normalizeKey(subjectLabel);
         if (!subjectKey) return;
-        const matchingRecords = event.records.filter(record =>
-          normalizeKey(record.subject || '') === subjectKey
-        );
-        const isTrackSubject = trackOptions.some(option => normalizeKey(option) === subjectKey);
+        const matchingRecords = event.records.filter(record => {
+          const groups = Array.isArray(record.releaseSubjectGroups) ? record.releaseSubjectGroups : [];
+          return groups.length
+            ? groups.some(group => normalizeKey(group.subject || '') === subjectKey)
+            : normalizeKey(record.subject || '') === subjectKey;
+        });
+        const isTrackSubject = !hasExplicitReleaseSubjectGroups &&
+          trackOptions.some(option => normalizeKey(option) === subjectKey);
+        const subjectEntries = matchingRecords.flatMap(record => {
+          const groups = Array.isArray(record.releaseSubjectGroups) ? record.releaseSubjectGroups : [];
+          return groups.length
+            ? groups.filter(group => normalizeKey(group.subject || '') === subjectKey)
+                .map(group => ({ subject:group.subject, subjKeys:group.subjKeys }))
+            : [{ subject:record.subject, subjKeys:record.subjKeys }];
+        });
         const rawSubjectKeys = isTrackSubject
           ? [subjectLabel]
           : [
-              ...matchingRecords.flatMap(record =>
-                Array.isArray(record.subjKeys) && record.subjKeys.length ? record.subjKeys : [record.subject || subjectLabel]
+              ...subjectEntries.flatMap(entry =>
+                Array.isArray(entry.subjKeys) && entry.subjKeys.length
+                  ? entry.subjKeys : [entry.subject || subjectLabel]
               ),
               subjectLabel
             ];
