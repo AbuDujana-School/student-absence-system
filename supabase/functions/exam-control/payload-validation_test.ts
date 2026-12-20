@@ -1098,7 +1098,18 @@ Deno.test("accepts three or more non-overlapping same-day committees only in app
     uid:"c"+index,date:"2026/12/20",startMin,endMin:startMin+60,
     inv1:{id:"teacher-1"},manualSameDayAssignmentOverrideTeacherIds:["teacher-1"],
   }));
-  const officialEnvelope = { schemaVersion:8, officialSnapshot:payload, workspace:null };
+  const officialEnvelope: {
+    schemaVersion:number;
+    officialSnapshot:ExamPayloadFixture;
+    workspace:{
+      mode:"edit"|"new";
+      createdAt:string;
+      updatedAt:string;
+      baseRevision:number;
+      baseDistributionVersion:number;
+      payload:ExamPayloadFixture;
+    } | null;
+  } = { schemaVersion:8, officialSnapshot:payload, workspace:null };
   assert(validExamPayload(officialEnvelope),
     "The official snapshot may retain any number of explicitly marked non-overlapping committees approved in edit mode.");
 
@@ -1109,7 +1120,7 @@ Deno.test("accepts three or more non-overlapping same-day committees only in app
   assert(validExamPayload(officialEnvelope),
     "An isolated edit workspace may persist three or more non-overlapping same-day committee assignments.");
 
-  officialEnvelope.workspace.mode = "new";
+  officialEnvelope.workspace!.mode = "new";
   assert(!validExamPayload(officialEnvelope),
     "The new-distribution workspace must retain the one-committee-per-day invariant.");
 
@@ -1152,7 +1163,7 @@ Deno.test("validates persisted committee-seat staging keys in workspaces", () =>
   oversized.workspace.editorState.stagedSeatKeys=Array.from({length:1001},(_,i)=>"committee-"+i+"|inv1");
   assert(!validExamPayload(oversized),"More than 1000 staged committee seats must be rejected.");
   const legacy=envelope();
-  delete legacy.workspace.editorState.stagedSeatKeys;
+  delete (legacy.workspace.editorState as Record<string,unknown>).stagedSeatKeys;
   assert(validExamPayload(legacy),
     "Previously saved workspaces without a staged-seat list must remain valid.");
 });
