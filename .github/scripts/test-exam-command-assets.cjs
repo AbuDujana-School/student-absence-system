@@ -1727,7 +1727,11 @@ assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = ne
   !whatsappModelSource.includes('standby'),
   'Official matrix, signature and WhatsApp reports must keep floor-monitor duties separate and contain no reserve/standby assignments');
 
-assert.ok(officialPrintCenter.includes("return calendarDateSpan(['2026/12/20','2026/12/30'])") &&
+assert.ok(officialPrintCenter.includes('function whatsappDailyDates()') &&
+  officialPrintCenter.includes('uniqueDates(Array.isArray(state.examSchedule) ? state.examSchedule : [])') &&
+  officialPrintCenter.includes('var reportDates = whatsappDailyDates()') &&
+  !officialPrintCenter.includes('2026/12/20') &&
+  !officialPrintCenter.includes('2026/12/30') &&
   officialPrintCenter.includes("'*📋 كشف مراقبي الاختبارات ليوم غد*'") &&
   officialPrintCenter.includes("'> 📅 *اليوم:* `' + model.day + '`'") &&
   officialPrintCenter.includes("'> 🗓 *التاريخ:* `' + formattedDate + '`'") &&
