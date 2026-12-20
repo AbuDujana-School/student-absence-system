@@ -10,6 +10,7 @@ const editor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
 const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 const manager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 const printCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
+const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
 
 // The editor's live mutations may only reach durable storage through explicit Save Draft.
 assert.match(html, /examInteractiveDraftSaveAuthorized/,
