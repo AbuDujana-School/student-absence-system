@@ -472,7 +472,7 @@
       if(!teacher){extra.push('المعلم غير موجود في الدليل: '+teacherName(assigned));return;}
       if(!hasAdminManualDutyOverride(row,teacher.id)){
         if(!teacherCanMonitorExamStage(teacher,row.stageId||row.grade))extra.push('المعلم غير مؤهل للمرحلة: '+teacherName(teacher));
-        if(floorChecker(teacher,row))extra.push('تكليف مراقب دور في التاريخ نفسه: '+teacherName(teacher));
+        if(floorChecker(teacher,row))extra.push('تعارض مراقبة الدور في التاريخ نفسه: '+teacherName(teacher));
       }
       // Admin exceptions never waive a real overlapping special-session interval.
       if(specialDuty(teacher,row))extra.push('تكليف اللجنة الخاصة يتعارض زمنياً مع '+teacherName(teacher));
@@ -1274,7 +1274,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .matrix-task.card-p1{background:#F4F7FA;border-color:#CBD5E1;border-right:3px solid #1E4976;color:#0F2A44}',
       id+' .matrix-task.card-p2{background:#EBF7F9;border-color:#BAE6FD;border-right:3px solid #0E7490;color:#0F2A44}',
       id+' .matrix-task.card-g12{background:#FEF9EC;border-color:#F3D999;border-right:3px solid #D97706;color:#78350f}',
-      id+' .matrix-task.card-correction{background:#ECFDF5;border-color:#A7F3D0;border-right:3px solid #059669;color:#065f46}',
+      id+' .matrix-task.card-correction{background:#DCFCE7;border-color:#86EFAC;border-right:3px solid #059669;color:#166534}',
       id+' .matrix-task.card-supervisor{background:#FDF2F8;border-color:#FBCFE8;border-right:3px solid #DB2777;color:#9d174d}',
       id+' .matrix-task.release-warning{background:#fffbeb;border-color:#fcd34d;border-right:3px solid #d97706;color:#92400e}',
       id+' .matrix-task.special{background:#f1f5f9;border-color:#cbd5e1;border-right:3px solid #64748b;color:#334155}',
