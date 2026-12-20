@@ -225,6 +225,26 @@ assert.match(editor, /data-editor-unstage/,
   'A staged committee-seat card must be returnable to its original vacant seat.');
 assert.match(editor, /stagedSeats:\[\.\.\.stagedSeatKeys\]/,
   'Undo snapshots must include the staged committee-seat list.');
+assert.match(editor, /function restoreMutationState\(snapshot\)[\s\S]*?state\.lockedCommittees=JSON\.parse\(JSON\.stringify\(snapshot\.locks\|\|\{\}\)\)[\s\S]*?stagedSeatKeys=new Set\(snapshot\.stagedSeats\|\|\[\]\)/,
+  'Rejected manual moves must restore every saved lock and temporary editor state from their pre-move snapshot.');
+const rollbackSections = [
+  ['function stageCommitteeSeat(', 'function unstageCommitteeSeat('],
+  ['function assignStagedSeatToTeacher(', 'function changedMatrixTeacherIds('],
+  ['function move(source,targetUid,targetSlot)', 'function matrixCardDropIssue('],
+  ['function moveMatrixCardToTeacher(', 'function sendToStorage('],
+  ['function sendToStorage(', 'function returnToUnassigned('],
+  ['function undo()', 'function chooseSeat(']
+];
+for (const [start,end] of rollbackSections) {
+  const from=editor.indexOf(start),to=editor.indexOf(end,from);
+  assert.ok(from>=0&&to>from,'Manual edit operation must remain available: '+start);
+  const source=editor.slice(from,to);
+  assert.ok(source.includes('restoreMutationState('),
+    'Manual edit operation must restore locks and temporary state on rejection/failure: '+start);
+}
+assert.match(editor, /function sendToStorage\([\s\S]*?refreshManualSameDayOverrides\(rows\)[\s\S]*?restoreMutationState\(before\)/,
+  'Sending one seat to storage must recalculate same-day manual-exception markers and roll them back atomically if validation fails.');
+
 assert.match(editor, /stagedSeatKeys:\[\.\.\.stagedSeatKeys\]/,
   'The workspace editor state must persist staged seat IDs independently from the teacher hold pool.');
 assert.match(editor, /hasStagedSeats:\(\)=>stagedSeatKeys\.size>0/,
