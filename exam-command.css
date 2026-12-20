@@ -5277,3 +5277,45 @@ body:not(.theme-light) #exam-distribution-manager .edm-floor-settings-copy h3{co
   #exam-distribution-manager .edm-home-heading h2{font-size:21px}
   #exam-distribution-manager .edm-main-view{max-height:calc(100dvh - 12px)}
 }
+
+
+/* Last-pass visual cleanup: remove legacy violet/pink accents from visible exam surfaces. */
+body.theme-light .cmd-priority-state[data-priority-state="review"]{color:#B45309!important}
+header.no-print{border-image:linear-gradient(90deg,#0F766E,#2563EB,#D97706) 1!important}
+header.no-print::before{background:linear-gradient(90deg,#0F766E,#2563EB,#D97706)!important}
+#exam-viewer-root > .exam-viewer-header{
+  background:linear-gradient(110deg,#0F766E 0%,#1D4ED8 56%,#D97706 100%)!important;
+}
+.exam-viewer-progress i,
+#dx-progress{background:linear-gradient(90deg,#0F766E,#2563EB,#D97706)!important}
+html.exam-committees-viewer #exam-viewer-root #exam-viewer-period-controls{
+  border-color:rgba(15,118,110,.32)!important;
+  background:linear-gradient(110deg,#EAF6F3 0%,#EFF6FF 100%)!important;
+  box-shadow:0 7px 18px rgba(15,118,110,.08)!important;
+}
+html.exam-committees-viewer #exam-viewer-root #exam-viewer-period-controls h3{color:#0F2A44!important}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root #exam-viewer-period-controls{
+  border-color:rgba(45,212,191,.34)!important;
+  background:linear-gradient(110deg,#163B3A 0%,#142B42 58%,#3F321B 100%)!important;
+  box-shadow:0 7px 18px rgba(0,0,0,.20)!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root #exam-viewer-period-controls h3{color:#F8FAFC!important}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root #exam-viewer-period-controls .exam-viewer-filter{
+  background:#102338!important;color:#F8FAFC!important;border-color:#55718D!important;
+}
+html.exam-committees-viewer #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade11"]{
+  background:linear-gradient(150deg,#FFFBEB 0%,#FEF3C7 100%)!important;
+  border-color:#D97706!important;
+  box-shadow:0 9px 22px rgba(217,119,6,.12)!important;
+}
+html.exam-committees-viewer body.theme-light #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade11"] .exam-viewer-grade-icon{
+  color:#92400E!important;background:#FEF3C7!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade11"] .exam-viewer-grade-icon{
+  color:#FDE68A!important;background:rgba(251,191,36,.16)!important;
+  box-shadow:inset 0 0 0 1px rgba(251,191,36,.28)!important;
+}
+html.exam-committees-viewer body:not(.theme-light) #exam-viewer-root .exam-viewer-grade-section[data-grade-tone="grade11"]{
+  background:linear-gradient(150deg,#3F2A17 0%,#211B13 100%)!important;
+  border-color:#D97706!important;
+}
