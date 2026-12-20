@@ -18525,7 +18525,8 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   await expect(secondSourceCard).toHaveClass(/selected/);
   await secondTargetCell.click();
   await expect(targetRow.locator('.matrix-task.committee')).toHaveCount(2);
-  await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار ثانٍ");
+  await expect(targetRow.locator('[data-editor-matrix-date="2026/12/21"] .matrix-task.committee'))
+    .toContainText("اختبار ثانٍ");
   await expect(secondSourceRow.locator('[data-editor-matrix-date="2026/12/21"] .matrix-empty')).toBeVisible();
   await expect(editor.locator('.matrix-task.committee.selected')).toHaveCount(0);
 
