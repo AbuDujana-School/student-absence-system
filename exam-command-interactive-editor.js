@@ -411,9 +411,11 @@
   }
   function adminManualDutyOverrideAuditSuffix(teacher,row,issue) {
     if(!String(issue||'').startsWith('استثناء إداري:'))return '';
+    const rawReason=String(issue).replace(/^استثناء إداري:\s*/,'');
+    const auditReason=/مراقب دور/.test(rawReason)?'مراقبة الدور':rawReason;
     return 'استثناء مدير النظام: تكليف يدوي موثق للمعلم '+teacherName(teacher)+
       ' في '+String(row?.committeeLabel||('لجنة '+(row?.committeeNum??row?.uid??'')))+
-      ' بتاريخ '+dateKey(row?.date)+'؛ سبب الاستثناء: '+String(issue).replace(/^استثناء إداري:\s*/,'')+'.';
+      ' بتاريخ '+dateKey(row?.date)+'؛ سبب الاستثناء: '+auditReason+'.';
   }
   function syncAdminManualDutyOverrides(rows) {
     (Array.isArray(rows)?rows:[]).forEach(row=>{
