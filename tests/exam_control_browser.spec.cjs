@@ -1085,11 +1085,45 @@ test("same-subject teacher is allowed to remain a floor monitor through official
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
   ), { timeout:15000 }).toBe("edit");
-  await page.locator("#exam-workspace-approve-edit").click();
+  await page.evaluate(() => {
+    recomputeDerivedState({ skipReleaseOptimization: true });
+    window.ExamInteractiveAssignmentEditor.setView("matrix");
+  });
+  const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
+  await expect(matrix).toBeVisible();
+  const sourceCard = matrix.locator(
+    'tr[data-editor-matrix-teacher="correction-release-monitor-1"] .matrix-task.committee'
+  ).first();
+  const targetCell = matrix.locator(
+    'td[data-editor-matrix-drop="true"][data-editor-target-teacher="correction-release-monitor-2"][data-editor-target-date="2026/12/20"]'
+  );
+  await sourceCard.click();
+  await targetCell.click();
+  await expect(page.locator(
+    '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="correction-release-monitor-1"] [data-editor-unhold]'
+  )).toBeVisible();
+  await page.locator(
+    '#edm-interactive-editor [data-editor-teacher="correction-release-monitor-1"] [data-editor-unhold]'
+  ).click();
+  await expect(page.locator('[data-editor-save-approve]')).toBeVisible();
+  await expect(page.locator('[data-editor-save-approve]')).toBeEnabled();
+  const beforeApproval = await page.evaluate(() => ({
+    draftMonitor: state.assignments.find(item => item.uid === "correction-release-math-exam_c1")?.inv1?.id || "",
+    officialMonitor: StorageManager.serialize().officialSnapshot.assignments
+      .find(item => item.uid === "correction-release-math-exam_c1")?.inv1Id || "",
+    hasUnsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
+  }));
+  expect(beforeApproval.draftMonitor).toBe("correction-release-monitor-2");
+  expect(beforeApproval.officialMonitor).toBe("correction-release-monitor-1");
+  expect(beforeApproval.hasUnsaved).toBe(true);
+  await page.locator('[data-editor-save-approve]').click();
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-status"))
     .toContainText("التشكيلة الرسمية معروضة", { timeout:20000 });
   const persisted = calls.latestCloudPayload();
+  expect(persisted.officialSnapshot.assignments
+    .find(item => item.uid === "correction-release-math-exam_c1").inv1Id)
+    .toBe("correction-release-monitor-2");
   expect(persisted.officialSnapshot.floorMonitorAssignments).toContainEqual(floorDuty);
   expect(persisted.officialSnapshot.teachers.omani
     .find(teacher => teacher.id === "correction-release-math-teacher").excludedDates)
