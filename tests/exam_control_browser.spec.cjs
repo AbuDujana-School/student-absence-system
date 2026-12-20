@@ -2137,6 +2137,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         teacher.name === "مجيد العقمي" || String(teacher.id || "").startsWith("manual-floor:")
       ),
       hoursShowsActualDuration: hours.includes("ساعة ونصف") && hours.includes("ساعتان"),
+      hoursHasPeriodOneCommitteeCards: hours.includes('class="oh-duty-entry oh-period1-entry"'),
+      hoursHasPeriodTwoCommitteeCards: hours.includes('class="oh-duty-entry oh-period2-entry"'),
+      hoursHasGrade12CommitteeCards: hours.includes('class="oh-duty-entry oh-grade12-entry"'),
+      hoursHasDistinctCommitteeCardStyles: printDocuments.hours.includes(".oh-duty-entry.oh-period2-entry") &&
+        printDocuments.hours.includes("#1e4976") && printDocuments.hours.includes("#0e7490") &&
+        printDocuments.hours.includes("#d97706") && printDocuments.hours.includes("#fef9ec"),
       hoursShowsSecondPeriodMarker: hours.includes("oh-period-mark") && hours.includes("ف <span dir=\"ltr\">2</span>"),
       hoursShowsNumericGrade11Section: hours.includes("11/1"),
       hoursOmitsSignatureLines: !hours.includes("مسؤول الكنترول") &&
@@ -2510,6 +2516,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.hoursFloorOnlyTeacherDays).toBe(0);
   expect(result.hoursFloorOnlyTeacherMinutes).toBe(0);
   expect(result.hoursShowsActualDuration).toBe(true);
+  expect(result.hoursHasPeriodOneCommitteeCards).toBe(true);
+  expect(result.hoursHasPeriodTwoCommitteeCards).toBe(true);
+  expect(result.hoursHasGrade12CommitteeCards).toBe(true);
+  expect(result.hoursHasDistinctCommitteeCardStyles).toBe(true);
   expect(result.hoursShowsGrade12Combined).toBe(true);
   expect(result.hoursHasSimpleDaysHeading).toBe(true);
   expect(result.hoursHasExactOfficialTitle).toBe(true);
