@@ -62,6 +62,37 @@ assert.doesNotMatch(workspaceExport, /discard|cancelDraft/i,
 assert.doesNotMatch(html, /async function discardExamDistributionWorkspace|id=["']exam-workspace-discard["']/,
   'The draft discard implementation and UI control must be absent.');
 
+// Stale edit workspaces are archived durably before a fresh edit is opened.
+assert.match(serializeSource, /recoveryWorkspaces:\s*cloneExamSnapshot/,
+  'The workspace envelope must serialize its bounded recovery archive.');
+assert.match(html, /validExamRecoveryWorkspaceRecord/,
+  'Archived recovery records must be validated during hydration.');
+const archiveStart = html.indexOf('async function archiveStaleExamWorkspace(');
+const archiveEnd = html.indexOf('function renderExamDistributionWorkspace()', archiveStart);
+assert.ok(archiveStart >= 0 && archiveEnd > archiveStart,
+  'The stale-workspace archive operation must be present.');
+const archiveSource = html.slice(archiveStart, archiveEnd);
+assert.match(archiveSource, /expected_revision:\s*examCloudRevision/,
+  'Archiving a stale workspace must use optimistic cloud revision control.');
+assert.match(archiveSource, /canonicalExamJson\(readBack\.payload\) === canonicalExamJson\(candidate\)/,
+  'An uncertain archive save must be confirmed by reading back the exact saved envelope.');
+assert.match(archiveSource, /setExamWorkspaceForMode\(mode, staleWorkspace\)/,
+  'The active stale draft must be restored when its archive cannot be confirmed.');
+const beginStart = html.indexOf('async function beginExamDistributionWorkspace(');
+const beginEnd = html.indexOf('async function resumeExamDistributionWorkspace(', beginStart);
+assert.match(html.slice(beginStart, beginEnd), /await archiveStaleExamWorkspace\(mode\)/,
+  'Starting an edit from a stale draft must archive it before making a fresh copy.');
+const resumeStart = html.indexOf('async function resumeExamDistributionWorkspace(');
+const resumeEnd = html.indexOf('async function pauseExamDistributionWorkspace(', resumeStart);
+assert.match(html.slice(resumeStart, resumeEnd), /await archiveStaleExamWorkspace\(targetMode\)/,
+  'Direct resume must also recover from stale workspace metadata.');
+const commitStart = html.indexOf('async function commitExamDistributionWorkspace()');
+const commitEnd = html.indexOf('async function switchExamDistributionWorkspace(', commitStart);
+assert.match(html.slice(commitStart, commitEnd), /nextRecoveryWorkspaces/,
+  'Approval must archive other drafts whose official baseline was superseded.');
+assert.match(workspaceExport, /archivedRecoveryCount/,
+  'The administrator workspace API must expose the number of archived recovery drafts.');
+
 // Moving a committee monitor must preserve and respect same-day floor-monitor duty.
 const moveStart = editor.indexOf('function move(source,targetUid,targetSlot)');
 const moveEnd = editor.indexOf('function undo()', moveStart);
