@@ -1,6 +1,6 @@
 // 2026-12-19: complete the teacher-day matrix, correction movement, and colored workload print view.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v334';
+const CACHE_NAME = 'abudujana-app-v335';
 const APP_SHELL = [
   './',
   './index.html',
@@ -26,7 +26,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command.css?v=20261219-three-card-settings-1',
   './exam-command-core.js?v=20261214-science-directory-1',
   './exam-command-date-utils.js?v=20261212-date-utils-2',
-  './exam-command-rules.js?v=20261220-actual-subject-beneficiary-keys-10',
+  './exam-command-rules.js?v=20261220-actual-subject-beneficiary-keys-11',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
   './exam-command-print-center.js?v=20261220-floor-monitor-day-count-3',
@@ -52,7 +52,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-floor-monitor-manager.js?v=20261218-external-floor-3',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v202';
+const RUNTIME_CACHE = 'abudujana-static-v203';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
