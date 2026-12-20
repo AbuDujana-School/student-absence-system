@@ -17956,6 +17956,52 @@ test("matrix committee drag patches only the source and target teacher rows", as
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("matrix supports tap-to-select and tap-to-move when native drag is unavailable", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 5;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    workspaceMode: "edit"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible({ timeout: 15000 });
+  await editor.locator('[data-editor-view="matrix"]').click();
+
+  const matrix = editor.locator(".edm-ie-matrix");
+  const sourceRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-1"]');
+  const targetRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-5"]');
+  const sourceCard = sourceRow.locator('.matrix-task.committee').first();
+  const targetCell = targetRow.locator('[data-editor-matrix-drop="true"][data-editor-target-date="2026/12/20"]');
+
+  await sourceCard.click();
+  await expect(sourceCard).toHaveClass(/selected/);
+  await expect(sourceCard).toHaveAttribute("aria-pressed", "true");
+  await targetCell.click();
+
+  await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار أول");
+  await expect(sourceRow.locator('.matrix-empty')).toBeVisible();
+  await expect(editor.locator('.matrix-task.committee.selected')).toHaveCount(0);
+  const assignedTeacher = await page.evaluate(() =>
+    state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || ""
+  );
+  expect(assignedTeacher).toBe("duty-swap-teacher-5");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("matrix staging drop accepts, reassigns and returns stored committee seats", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
