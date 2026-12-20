@@ -485,6 +485,37 @@ async function openExam(page, options = {}) {
 }
 
 
+
+async function installEditorDragTrace(page) {
+  await page.evaluate(() => {
+    window.__editorNativeDragTrace = [];
+    const record = event => {
+      const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
+      const card = target?.closest?.('[data-editor-drag]');
+      const matrix = target?.closest?.('[data-editor-matrix-drop="true"]');
+      const staging = target?.closest?.('[data-editor-staging-drop]');
+      const pool = target?.closest?.('[data-editor-pool]');
+      window.__editorNativeDragTrace.push({
+        type:event.type,
+        targetTag:target?.tagName || "",
+        targetClass:typeof target?.className === "string" ? target.className : "",
+        cardKind:card?.getAttribute("data-editor-drag") || "",
+        matrixTarget:matrix?.getAttribute("data-editor-target-teacher") || "",
+        staging:!!staging,
+        pool:pool?.getAttribute("data-editor-pool") || "",
+        dataTypes:Array.from(event.dataTransfer?.types || []),
+        payload:event.type === "drop" ? (event.dataTransfer?.getData("text/plain") || "") : ""
+      });
+    };
+    ["dragstart","dragenter","dragover","drop","dragend"].forEach(type =>
+      window.addEventListener(type,record,true)
+    );
+  });
+}
+async function readEditorDragTrace(page) {
+  return page.evaluate(() => window.__editorNativeDragTrace || []);
+}
+
 async function ensureDistributionManagerOpen(page) {
   const manager = page.locator("#exam-distribution-manager");
   if (await manager.isVisible()) {
@@ -1959,8 +1990,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   await ensureDistributionManagerOpen(page);
   const beganEdit = await page.evaluate(async () => {
     const api = window.ExamDistributionWorkspace;
-    if (typeof api?.begin !== "function") throw new Error("Official edit workspace API is unavailable");
-    return api.begin("edit");
+    if (typeof api?.switchTo !== "function") throw new Error("Official edit workspace API is unavailable");
+    if (api.activeMode === "edit") return true;
+    return api.switchTo("edit");
   });
   expect(beganEdit).toBe(true);
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
@@ -17935,7 +17967,7 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
   await correction.locator('[data-editor-pick-storage]').click();
-  await editor.locator('[data-editor-pick-seat="pool-own-subject-exam_c1|inv1"]').click();
+  await editor.locator('[data-editor-drop="true"][data-editor-uid="pool-own-subject-exam_c1"][data-editor-slot="inv1"]').click();
   const correctionOverride = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "pool-own-subject-exam_c1");
     return {
@@ -18774,7 +18806,9 @@ test("matrix committee drag patches only the source and target teacher rows", as
   const targetRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-5"]');
   const sourceCard = sourceRow.locator('.matrix-task.committee').first();
   const targetCell = targetRow.locator('.matrix-cell').first();
+  await installEditorDragTrace(page);
   await sourceCard.dragTo(targetCell);
+  console.log("[matrix native drag trace]", JSON.stringify(await readEditorDragTrace(page)));
 
   await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار أول");
   await expect(sourceRow.locator('.matrix-empty').first()).toBeVisible();
@@ -18821,7 +18855,9 @@ test("staged committee cards persist after saving the official-edit draft and re
 
   const sourceRow = editor.locator('.edm-ie-matrix tr[data-editor-matrix-teacher="duty-swap-teacher-1"]');
   const staging = editor.locator("[data-editor-staging-drop]");
+  await installEditorDragTrace(page);
   await sourceRow.locator(".matrix-task.committee").first().dragTo(staging);
+  console.log("[matrix staging drag trace]", JSON.stringify(await readEditorDragTrace(page)));
   await expect(staging.locator('.edm-ie-staged-card[data-editor-drag="staged-seat"]')).toHaveCount(1);
   const beforeReload = await page.evaluate(() => {
     const envelope = StorageManager.serialize();
@@ -19355,6 +19391,20 @@ test("mobile standby excludes a teacher with an actual Grade 12 duty and priorit
     ["grade9|" + date]: 1,
     ["grade12|" + date]: 1
   };
+  const priorCoreDuties = [
+    ["reserve-heavy-1","2026/12/20","reserve-heavy"],
+    ["reserve-heavy-2","2026/12/21","reserve-heavy"],
+    ["reserve-heavy-3","2026/12/22","reserve-heavy"],
+    ["reserve-middle-1","2026/12/20","reserve-middle"],
+    ["reserve-middle-2","2026/12/21","reserve-middle"],
+    ["reserve-light-1","2026/12/20","reserve-light"]
+  ];
+  payload.examSchedule.push(...priorCoreDuties.map(([id,examDate]) => ({
+    id, stageId:"grade9", grade:"تاسع", day:"يوم اختبار",
+    date:examDate, periodId:"1", start:"08:00", end:"10:00",
+    startMin:480, endMin:600, hours:2, subject:"اختبار عام",
+    subjKeys:["اختبار عام"], committeeNumbers:[1]
+  })));
   payload.assignments = [{
     uid: "reserve-paid-grade12-exam_c21",
     examId: "reserve-paid-grade12-exam",
@@ -19371,7 +19421,16 @@ test("mobile standby excludes a teacher with an actual Grade 12 duty and priorit
     hours: 2,
     inv1Id: "reserve-paid-duty",
     inv2Id: null
-  }];
+  }, ...priorCoreDuties.map(([id,examDate,teacherId]) => ({
+    uid:id+"_c1", examId:id, stageId:"grade9", grade:"تاسع",
+    committeeNum:1, committeeLabel:"لجنة رقم 1", date:examDate,
+    periodId:"1", start:"08:00", end:"10:00", startMin:480,
+    endMin:600, hours:2, inv1Id:teacherId, inv2Id:null
+  }))];
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20":1,"grade9|2026/12/21":1,"grade9|2026/12/22":1,
+    "grade12|2026/12/24":1
+  };
   const calls = await openExam(page, { role: "admin", payload });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
