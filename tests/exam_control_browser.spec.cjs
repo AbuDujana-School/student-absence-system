@@ -2401,7 +2401,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureFloorTableHasThreeColumnsAndSequence).toBe(true);
   expect(result.signatureSingleMonitorUsesMergedCells).toBe(true);
   expect(result.signatureTwoMonitorSlotsRemainSeparate).toBe(true);
-  expect(result.signatureMonitorFontAtLeast14pt).toBe(true);
+  expect(result.signatureMonitorFontNoto12).toBe(true);
+  expect(result.signatureCommitteeNumberNoto).toBe(true);
+  expect(result.signatureFloorNamesNoto).toBe(true);
+  expect(result.signatureFloorTitleCenteredAndSerialNarrow).toBe(true);
   expect(result.signatureDocumentTitle).toBe(true);
   expect(result.signaturePageMargins).toBe(true);
   expect(result.singlePeriodOmitsPeriodHeading).toBe(true);
