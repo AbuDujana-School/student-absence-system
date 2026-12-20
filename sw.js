@@ -1,7 +1,7 @@
 // 2026-12-19: keep full subject correction pools separate from shared monitoring fairness.
 // 2026-12-19: make personal day-exception status clear in floor-monitor candidates while preserving committee restrictions.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v323';
+const CACHE_NAME = 'abudujana-app-v324';
 const APP_SHELL = [
   './',
   './index.html',
@@ -30,7 +30,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-rules.js?v=20261219-full-subject-correction-pool-1',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
-  './exam-command-print-center.js?v=20261220-signature-layout-balanced-typography-2',
+  './exam-command-print-center.js?v=20261220-signature-noto-dynamic-pagination-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',
@@ -53,7 +53,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v187';
+const RUNTIME_CACHE = 'abudujana-static-v188';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
