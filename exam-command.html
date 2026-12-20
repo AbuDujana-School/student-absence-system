@@ -1869,6 +1869,57 @@
         ExamConfig.replaceSchedule(state.examSchedule);
 
         state.teachers = importedTeachers;
+
+        // The same teacher ID must never become two apparently valid roster
+        // entries when it appears in both nationality lists or was imported
+        // twice with conflicting specialties. Preserve every source row for
+        // administrative review, but mark every copy conservatively so the
+        // allocator, reserve planner, and teacher-directory UI all agree.
+        const duplicateTeacherRows = new Map();
+        [...(state.teachers.omani || []), ...(state.teachers.expat || [])].forEach(teacher => {
+          const id = String(teacher?.id || '').trim();
+          if (!id) return;
+          const copies = duplicateTeacherRows.get(id) || [];
+          copies.push(teacher);
+          duplicateTeacherRows.set(id, copies);
+        });
+        duplicateTeacherRows.forEach(copies => {
+          if (copies.length < 2) return;
+          const normalizedSubjects = [...new Set(copies.map(teacher =>
+            normalizeTeacherExamSubject(teacher?.subject || '')
+          ))];
+          const effectiveGroups = [...new Set(copies.map(teacher => {
+            const subject = normalizeTeacherExamSubject(teacher?.subject || '');
+            const explicit = getTeacherDirectorySubjectClassification(subject);
+            return String(explicit?.groupId || teacher?.directoryGroup || 'unclassified');
+          }))];
+          const knownNationalities = [...new Set(copies.map(teacher =>
+            String(teacher?.nat || teacher?.nationality || '').trim()
+          ).filter(Boolean))];
+          const subjectConflict = normalizedSubjects.length > 1 || effectiveGroups.length > 1;
+          const nationalityConflict = knownNationalities.length > 1;
+          copies.forEach(teacher => {
+            teacher.duplicateDirectoryId = true;
+            if (subjectConflict) {
+              if (!Object.prototype.hasOwnProperty.call(teacher, 'duplicateConflictOriginalSubject')) {
+                teacher.duplicateConflictOriginalSubject = String(teacher.subject || '');
+                teacher.duplicateConflictOriginalDirectoryGroup = String(teacher.directoryGroup || '');
+              }
+              teacher.subject = 'غير محدد (يلزم تحديد التخصص)';
+              teacher.directoryGroup = 'unclassified';
+              teacher.directoryGroupLabel = 'معرف معلم مكرر بتخصصات متعارضة — يلزم التدقيق';
+              teacher.classificationNeedsReview = true;
+            }
+            if (nationalityConflict) {
+              if (!Object.prototype.hasOwnProperty.call(teacher, 'duplicateConflictOriginalNationality')) {
+                teacher.duplicateConflictOriginalNationality = String(teacher.nat || teacher.nationality || '');
+              }
+              teacher.nat = 'غير محدد';
+              teacher.nationalityNeedsReview = true;
+            }
+          });
+        });
+
         const teacherSubjectOverrides = parsed.teacherDirectorySubjectOverrides &&
           typeof parsed.teacherDirectorySubjectOverrides === 'object' && !Array.isArray(parsed.teacherDirectorySubjectOverrides)
           ? { ...parsed.teacherDirectorySubjectOverrides }
