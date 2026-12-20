@@ -1080,8 +1080,11 @@ test("same-subject teacher is allowed to remain a floor monitor through official
   });
   await expectExamBootComplete(page);
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
-  await ensureDistributionManagerOpen(page);
+  // The landing card now creates the official-edit workspace directly.
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
   await page.locator("#exam-workspace-approve-edit").click();
   await ensureDistributionManagerOpen(page);
   await expect(page.locator("#exam-workspace-status"))
@@ -3281,6 +3284,10 @@ test("floor monitor assignments persist separately, preserve core seats, and app
 
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
   await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
   await expect(page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")).toBeVisible();
 
@@ -4842,9 +4849,16 @@ test("official interactive board defers all-days rendering until the distributio
   await page.evaluate(() => window.openExamDistributionManager());
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeHidden();
+  await expect(page.locator("#edm-home-view")).toBeVisible();
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout:15000 }).toBe("edit");
   await expect(editor).toBeVisible();
-  await expect(editor.locator(".edm-ie-committee").first()).toBeVisible();
-  expect(await editor.locator(".edm-ie-committee").count()).toBeGreaterThan(0);
+  await expect(editor.locator(".edm-ie-matrix").first()).toBeVisible();
+  await expect(editor.locator(".matrix-task.committee").first()).toBeVisible();
+  expect(await editor.locator(".matrix-task.committee").count()).toBeGreaterThan(0);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
@@ -4908,7 +4922,8 @@ test("header opens the interactive editor after entering approved-distribution e
   await expect(page.locator("#exam-distribution-manager")).toBeVisible({ timeout: 15000 });
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible({ timeout: 15000 });
-  await expect(editor.locator(".edm-ie-committee").first()).toBeVisible({ timeout: 15000 });
+  await expect(editor.locator(".edm-ie-matrix").first()).toBeVisible({ timeout: 15000 });
+  await expect(editor.locator(".matrix-task.committee").first()).toBeVisible({ timeout: 15000 });
 
   const result = await page.evaluate(() => ({
     activeMode: window.ExamDistributionWorkspace?.activeMode,
@@ -15633,8 +15648,9 @@ test("special committee keeps manager pins, balances all saved hours and fills o
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   // Enter edit mode directly so ordinary allocation cannot claim the teacher
   // before this focused special-committee vacancy test runs.
-  await page.evaluate(() => window.openExamDistributionManager());
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await expect(page.locator("#edm-settings-view")).toBeVisible();
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
   await panel.locator('[data-special-stage][value="grade9"]').check();
@@ -16580,7 +16596,7 @@ test("interactive editor defers full validation to save and leaves the official 
   await page.waitForTimeout(350);
   await expect(targetSeat).toHaveClass(/drop-ready/);
   await targetSeat.click();
-  await expect(page.locator("#toast-container")).toContainText("نُفّذت الحركة بفحص موضعي سريع", { timeout: 5000 });
+  await expect(page.locator("#toast-container")).toContainText("نُفّذت الحركة؛ سيجري الفحص الشامل عند حفظ المسودة", { timeout: 5000 });
   const savesBeforeFullValidation = calls.filter(call => call.action === "save_state").length;
   await editor.locator("[data-editor-save-draft]").click();
   await expect(page.locator("#toast-container")).toContainText("اختبار تعارض متأخر", { timeout: 5000 });
@@ -17672,9 +17688,12 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   await expect(replacementButton).toHaveAttribute("aria-pressed", "true");
   await page.waitForTimeout(350);
   await expect(replacementButton).toHaveAttribute("aria-pressed", "true");
-  const replacementTarget = resumedEditor.locator('[data-editor-pick-seat="interactive-paid-exam_c22|inv1"]');
-  await expect(resumedEditor.locator('[data-editor-drop="true"][data-editor-uid="interactive-paid-exam_c22"][data-editor-slot="inv1"]'))
-    .toHaveClass(/drop-ready/);
+  // Resuming an approved edit opens the teacher/day matrix. Assign the selected
+  // reserve directly to the occupied teacher row; the displaced teacher is held.
+  const replacementTarget = resumedEditor.locator(
+    '.edm-ie-matrix tbody tr[data-editor-matrix-teacher="interactive-paid-teacher-2"] .matrix-task.committee'
+  ).first();
+  await expect(replacementTarget).toBeVisible();
   await replacementTarget.click();
   const replaced = await page.evaluate(() => ({
     seat: window.ExamInteractiveAssignmentEditor.getRows()
