@@ -14324,7 +14324,10 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
   }))).toEqual({ activeMode:null, hasDraft:true });
 
   mark("opening manager after reload");
-  await page.evaluate(() => window.openExamDistributionManager("settings"));
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-home-view")).toBeVisible(quick);
+  await page.locator("#edm-home-settings").click(quick);
+  await expect(page.locator("#edm-settings-view")).toBeVisible(quick);
   await expect(page.locator("#btn-floor-monitor-manager")).toBeVisible(quick);
   await page.locator("#btn-floor-monitor-manager").click(quick);
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible(quick);
