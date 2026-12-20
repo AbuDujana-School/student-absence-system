@@ -18407,15 +18407,20 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   await sourceCard.click();
   await expect(sourceCard).toHaveClass(/selected/);
   await expect(sourceCard).toHaveAttribute("aria-pressed", "true");
-  await sourceCard.press("Escape");
+  await sourceCard.focus();
+  await expect.poll(() => sourceCard.evaluate(card => document.activeElement === card)).toBe(true);
+  await page.keyboard.press("Escape");
   await expect(sourceCard).not.toHaveClass(/selected/);
   await sourceCard.focus();
-  await sourceCard.press("Space");
+  await expect.poll(() => sourceCard.evaluate(card => document.activeElement === card)).toBe(true);
+  await page.keyboard.press("Space");
   await expect(sourceCard).toHaveClass(/selected/);
-  await sourceCard.press("Escape");
+  await sourceCard.focus();
+  await page.keyboard.press("Escape");
   await expect(sourceCard).not.toHaveClass(/selected/);
   await sourceCard.focus();
-  await sourceCard.press("Enter");
+  await expect.poll(() => sourceCard.evaluate(card => document.activeElement === card)).toBe(true);
+  await page.keyboard.press("Enter");
   await expect(sourceCard).toHaveClass(/selected/);
   // Complete one move entirely with the keyboard: Enter on the focused source
   // card, then Enter on the focused destination cell.
