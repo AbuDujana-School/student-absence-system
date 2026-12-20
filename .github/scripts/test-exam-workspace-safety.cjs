@@ -10,6 +10,16 @@ const editor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
 const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 const manager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 const printCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
+const settingsStart = manager.indexOf('async function openSettingsFromLanding()');
+const settingsEnd = manager.indexOf('\n  function renderManager()', settingsStart);
+assert.ok(settingsStart >= 0 && settingsEnd > settingsStart,
+  'Distribution settings landing handler must be available.');
+const settingsSource = manager.slice(settingsStart, settingsEnd);
+assert.match(settingsSource,
+  /const hasUnresumedOfficialEditDraft = workspace\.hasOfficialEditDraft === true;[\s\S]*if \(!workspace\.activeMode && !hasUnresumedOfficialEditDraft\)/,
+  'Opening settings must not silently resume an unapproved official-edit draft; the administrator must choose Resume Draft explicitly.');
+assert.doesNotMatch(settingsSource, /const hasUnresumedOfficialEditDraft = workspace\.hasDraft/,
+  'A saved new-distribution draft must not be confused with an unresumed official-edit draft.');
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
 assert.match(printCenter, /function whatsappDailyDatesFromSnapshot\(\)[\s\S]*?uniqueDates\(Array\.isArray\(state\.examSchedule\)/,
   'WhatsApp daily dates must derive from the current official exam schedule.');
