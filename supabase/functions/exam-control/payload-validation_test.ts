@@ -884,6 +884,29 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
       "A delegated manager cannot modify general-admin-only field: " + key);
   }
 
+  const forgedAdminOverride = structuredClone(secondSave);
+  forgedAdminOverride.workspace!.payload.assignments![0].adminManualDutyOverrideTeacherIds = ["teacher-2"];
+  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, forgedAdminOverride, 13, 13),
+    "A delegated manager cannot inject a General Admin duty-override marker into an editable draft.");
+
+  const adminOverrideBaseline = structuredClone(savedWorkspace);
+  adminOverrideBaseline.payload.assignments![0].adminManualDutyOverrideTeacherIds = ["teacher-1"];
+  const preservedAdminOverride = structuredClone(adminOverrideBaseline);
+  preservedAdminOverride.updatedAt = "2026-12-18T04:02:30.000Z";
+  preservedAdminOverride.payload.assignments![0].inv2Id = "teacher-3";
+  const preservedAdminOverrideEnvelope: EnvelopeFixture = {
+    schemaVersion: 8, officialSnapshot: structuredClone(current),
+    workspace: preservedAdminOverride,
+  };
+  assert(isDelegatedExamWorkspaceSaveAllowed(
+    current, adminOverrideBaseline, preservedAdminOverrideEnvelope, 13, 13
+  ), "A delegated manager may edit other seats while preserving an existing General Admin override unchanged.");
+  const removedAdminOverride = structuredClone(preservedAdminOverrideEnvelope);
+  delete removedAdminOverride.workspace!.payload.assignments![0].adminManualDutyOverrideTeacherIds;
+  assert(!isDelegatedExamWorkspaceSaveAllowed(
+    current, adminOverrideBaseline, removedAdminOverride, 13, 13
+  ), "A delegated manager cannot silently remove a General Admin duty-override marker.");
+
   const alteredAuditHistory = structuredClone(secondSave);
   alteredAuditHistory.workspace!.payload.auditLog[1].details = "تم تغيير حدث سابق";
   assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, alteredAuditHistory, 13, 13),
