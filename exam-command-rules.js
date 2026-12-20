@@ -734,15 +734,19 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
 // «العلوم» exam releases the whole Science cohort. Biology never creates an
 // independent release row. Social Studies releases benefit all linked social subjects.
 // This grouping does not alter which teachers may invigilate a subject.
-function getTeacherGradingReleaseSubjectKeys(teacherObj) {
+function getTeacherGradingReleaseSubjectKeys(teacherObj, options = {}) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   if (groupId === 'science') {
-    // Physics, Chemistry and Environmental Science each keep an independent
-    // manager decision/date, while the entire Science correction cohort
-    // benefits from whichever of those trigger dates is selected.
-    // Biology remains beneficiary-only because Biology exams are not included
-    // in getGradingGroupsForExam() as an independent trigger.
+    // Grade 11 may explicitly split one class into subject-specific groups.
+    // In that case, a specialist benefits only from their own paper, while
+    // Biology teachers are the shared beneficiary-only correction team.
+    // Grade 9/10 and a unified Science paper continue to release the full
+    // Science cohort together, without creating a Biology trigger.
+    if (options.grade11Grouped === true) {
+      if (subject === 'الأحياء') return ['الفيزياء','الكيمياء','العلوم البيئية'];
+      return ['الفيزياء','الكيمياء','العلوم البيئية'].includes(subject) ? [subject] : [];
+    }
     return EXAM_GRADING_RELEASE_GROUP_META.science.matchSubjects;
   }
 
@@ -1103,8 +1107,6 @@ const ConstraintValidator = {
     const groupId = getTeacherGradingReleaseGroupId(teacherObj);
     const dayTokens = releaseMap && releaseMap[date];
     if (!groupId || !dayTokens || !(dayTokens instanceof Set)) return false;
-    const teacherKeys = getTeacherGradingReleaseSubjectKeys(teacherObj)
-      .map(value => normalizeTeacherExamSubject(value));
     const prefix = '__release__:' + groupId + '|';
     for (const token of dayTokens) {
       const value = String(token);
@@ -1117,7 +1119,14 @@ const ConstraintValidator = {
         continue;
       }
       const stageId = remainder.slice(0, separator);
-      const subjectKey = remainder.slice(separator + 1);
+      const subjectAndScope = remainder.slice(separator + 1);
+      const scopeSeparator = subjectAndScope.lastIndexOf('|');
+      const subjectKey = scopeSeparator < 0
+        ? subjectAndScope : subjectAndScope.slice(0, scopeSeparator);
+      const scope = scopeSeparator < 0 ? '' : subjectAndScope.slice(scopeSeparator + 1);
+      const teacherKeys = getTeacherGradingReleaseSubjectKeys(teacherObj, {
+        grade11Grouped: scope === 'grade11-specialty'
+      }).map(item => normalizeTeacherExamSubject(item));
       if (teacherServesReleaseStage(teacherObj, stageId) && teacherKeys.includes(subjectKey)) return true;
     }
     return false;
@@ -1190,9 +1199,10 @@ const ConstraintValidator = {
       return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 &&
         parsed.getUTCDate() === day;
     };
-    const addToken = (date, groupId, stageId, subjectKey) => {
+    const addToken = (date, groupId, stageId, subjectKey, scope = '') => {
       if (!releaseMap[date]) releaseMap[date] = new Set();
-      releaseMap[date].add('__release__:' + groupId + '|' + stageId + '|' + subjectKey);
+      releaseMap[date].add('__release__:' + groupId + '|' + stageId + '|' + subjectKey +
+        (scope ? '|' + scope : ''));
     };
 
     [...examRows.values()].forEach(event => {
@@ -1274,6 +1284,13 @@ const ConstraintValidator = {
             : (isNamedScienceGroup
                 ? (groupMeta?.matchSubjects || []).filter(key => subjectMatchKeys.includes(normalizeKey(key))).map(normalizeKey)
                 : subjectMatchKeys);
+          // Grade 11 classes can contain several real subject groups in one
+          // room. Keep each specialty's correction pool tied to its actual
+          // subject; only Biology is shared as a beneficiary. A single unified
+          // Science paper still releases the full Science cohort.
+          const grade11GroupedScience = group.groupId === 'science' &&
+            event.stageId === 'grade11' && hasExplicitReleaseSubjectGroups &&
+            !isCombinedScienceEvent;
           const key = JSON.stringify([event.stageId, event.examId, subjectKey, group.groupId]);
           const decision = decisions[key] && typeof decisions[key] === 'object' ? decisions[key] : null;
           const policySchedule = [...examRows.values()].map(row => row.exam || row.records[0]).filter(Boolean);
@@ -1302,7 +1319,9 @@ const ConstraintValidator = {
             : roster.filter(teacher =>
                 getTeacherGradingReleaseGroupId(teacher) === group.groupId &&
                 teacherServesReleaseStage(teacher, event.stageId) &&
-                getTeacherGradingReleaseSubjectKeys(teacher).some(key => groupSubjectMatchKeys.includes(normalizeKey(key)))
+                getTeacherGradingReleaseSubjectKeys(teacher, {
+                  grade11Grouped: grade11GroupedScience
+                }).some(key => groupSubjectMatchKeys.includes(normalizeKey(key)))
               ).length;
 
           let status = decisionStatus;
@@ -1319,7 +1338,10 @@ const ConstraintValidator = {
               ? policy.reason
               : 'تفريغ معتمد في التاريخ الذي حدده المدير';
             releaseDateLabel = selectedDate;
-            groupSubjectMatchKeys.forEach(matchKey => addToken(selectedDate, group.groupId, event.stageId, matchKey));
+            groupSubjectMatchKeys.forEach(matchKey => addToken(
+              selectedDate, group.groupId, event.stageId, matchKey,
+              grade11GroupedScience ? 'grade11-specialty' : ''
+            ));
           } else if (decisionStatus === 'release') {
             status = 'invalid';
             statusLabel = policy.mode === 'fixed-release'
@@ -1347,6 +1369,7 @@ const ConstraintValidator = {
             subjectKey,
             subjectLabel,
             subjectMatchKeys: groupSubjectMatchKeys,
+            releaseScope: grade11GroupedScience ? 'grade11-specialty' : '',
             groupId: group.groupId,
             groupLabel: group.groupLabel,
             matchSubjects: groupSubjectMatchKeys,
@@ -1441,7 +1464,8 @@ const ConstraintValidator = {
           if (!map[date]) map[date] = new Set();
           (row.subjectMatchKeys || []).forEach(subjectKey => {
             const normalized = normalizeKey(subjectKey);
-            if (normalized) map[date].add('__release__:' + row.groupId + '|' + row.stageId + '|' + normalized);
+            if (normalized) map[date].add('__release__:' + row.groupId + '|' + row.stageId + '|' + normalized +
+              (row.releaseScope ? '|' + row.releaseScope : ''));
           });
         };
         fixedRows.forEach(row => add(row.releaseDate, row));
@@ -1458,7 +1482,9 @@ const ConstraintValidator = {
           roster.forEach(teacher => {
             if (getTeacherGradingReleaseGroupId(teacher) !== row.groupId ||
                 !teacherServesReleaseStage(teacher, row.stageId)) return;
-            const teacherKeys = getTeacherGradingReleaseSubjectKeys(teacher).map(normalizeKey);
+            const teacherKeys = getTeacherGradingReleaseSubjectKeys(teacher, {
+              grade11Grouped: row.releaseScope === 'grade11-specialty'
+            }).map(normalizeKey);
             if ((row.subjectMatchKeys || []).some(subjectKey => teacherKeys.includes(normalizeKey(subjectKey)))) {
               releasedIds.add(String(teacher.id));
             }
@@ -1705,7 +1731,8 @@ const ConstraintValidator = {
       if (!map[date]) map[date]=new Set();
       (row.subjectMatchKeys || []).forEach(subjectKey => {
         const normalized=normalizeTeacherExamSubject(subjectKey).replace(/\s+/g,' ').trim();
-        if(normalized)map[date].add('__release__:'+row.groupId+'|'+row.stageId+'|'+normalized);
+        if(normalized)map[date].add('__release__:'+row.groupId+'|'+row.stageId+'|'+normalized+
+          (row.releaseScope?'|'+row.releaseScope:''));
       });
     };
     const eligible = (teacher,committee,date,map,floorChecker) => {
