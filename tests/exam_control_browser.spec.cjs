@@ -10674,8 +10674,8 @@ test("correction release is chosen independently for each subject and stage", as
 
     state.gradingReleaseDecisions[mathBasic.key] = { status: "release", date: "2032/05/11" };
     state.gradingReleaseDecisions[socialRow.key] = { status: "release", date: "2032/05/12" };
-    state.gradingReleaseDecisions[chemistry9.key] = { status: "release", date: "2032/05/05" };
-    state.gradingReleaseDecisions[chemistry10.key] = { status: "release", date: "2032/05/06" };
+    state.gradingReleaseDecisions[chemistry9.key] = { status: "release", date: "2032/05/06" };
+    state.gradingReleaseDecisions[chemistry10.key] = { status: "release", date: "2032/05/09" };
     state.gradingReleaseDecisions[arabic9Row.key] = { status: "none" };
     // Chemistry is a real trigger for the Science cohort; Biology is a
     // beneficiary only, while History/Economic Geography benefit from the
@@ -10884,11 +10884,11 @@ test("correction release is chosen independently for each subject and stage", as
       compatibility,
       selected: {
         exactDatePreserved: selected.scheduleRows.find(row => row.key === mathBasic.key)?.releaseDate === "2032/05/11",
-        allBiologyTeachersReleasedOnTheirStageChemistryDay: ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/05", selected.releaseMap) &&
-          ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/05", selected.releaseMap) &&
-          ConstraintValidator.isGradingReleaseDay(science10, "2032/05/06", selected.releaseMap),
-        noCrossStageLeak: !ConstraintValidator.isGradingReleaseDay(science10, "2032/05/05", selected.releaseMap) &&
-          !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/06", selected.releaseMap),
+        allBiologyTeachersReleasedOnTheirStageChemistryDay: ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/06", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science9b, "2032/05/06", selected.releaseMap) &&
+          ConstraintValidator.isGradingReleaseDay(science10, "2032/05/09", selected.releaseMap),
+        noCrossStageLeak: !ConstraintValidator.isGradingReleaseDay(science10, "2032/05/06", selected.releaseMap) &&
+          !ConstraintValidator.isGradingReleaseDay(science9a, "2032/05/09", selected.releaseMap),
         gradeElevenBiologyNotReleased: !ConstraintValidator.isGradingReleaseDay(science11, "2032/05/06", selected.releaseMap),
         unrelatedDepartmentUnaffected: !ConstraintValidator.isGradingReleaseDay(arabic9, "2032/05/11", selected.releaseMap),
         explicitNoRelease: selected.scheduleRows.find(row => row.key === arabic9Row.key)?.status === "none",
