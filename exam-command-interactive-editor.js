@@ -414,7 +414,8 @@
     const rawReason=String(issue).replace(/^استثناء إداري:\s*/,'');
     const auditReason=/مراقب دور/.test(rawReason)?'مراقبة الدور':rawReason;
     return 'استثناء مدير النظام: تكليف يدوي موثق للمعلم '+teacherName(teacher)+
-      ' في '+String(row?.committeeLabel||('لجنة '+(row?.committeeNum??row?.uid??'')))+
+      ' (المعرف: '+String(teacher?.id||'غير متاح')+') في '+
+      String(row?.committeeLabel||('لجنة '+(row?.committeeNum??row?.uid??'')))+
       ' بتاريخ '+dateKey(row?.date)+'؛ سبب الاستثناء: '+auditReason+'.';
   }
   function syncAdminManualDutyOverrides(rows) {
@@ -429,7 +430,7 @@
       examCloudAccess?.isGeneralAdmin===true&&EXAM_COMMITTEES_VIEWER_MODE!==true;
     if(!allowed||!teacher?.id||!ConstraintValidator.isGradingReleaseDay(teacher,dateKey(date),getReleaseMap()))return '';
     return 'استثناء مدير النظام: تكليف يدوي للمعلم '+teacherName(teacher)+
-      ' في يوم تصحيح (ت) بتاريخ '+dateKey(date)+'.';
+      ' (المعرف: '+String(teacher.id)+') في يوم تصحيح (ت) بتاريخ '+dateKey(date)+'.';
   }
   function setLock(uid,slot,teacher,which) {
     if(which!=='edit')return;
