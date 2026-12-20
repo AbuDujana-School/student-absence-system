@@ -612,11 +612,21 @@ test("new distribution starts without prior core committee pins while retaining 
       if (!assignment) return false;
       const originalId = assignment.inv1Id;
       const date = "2026/12/20";
+      // Give the persisted row the current generated session UID before warming
+      // the date index; subsequent in-place teacher mutation must be visible to
+      // the allocator's fresh source-array projection.
+      const activeSession = window.ExamSpecialCommittee.getPrintRecords()
+        .find(record => record.date === date && record.inv1Id === originalId);
+      if (!activeSession?.uid) return false;
+      assignment.uid = activeSession.uid;
       window.ExamSpecialCommittee.hasTeacherDutyOnDate(originalId, date);
       assignment.inv1Id = "duty-swap-teacher-9";
       try {
         const staleIndexMissesNewId =
           !window.ExamSpecialCommittee.hasTeacherDutyOnDate("duty-swap-teacher-9", date);
+        const freshProjectionIncludesNewId = window.ExamSpecialCommittee
+          .getActiveRecords(state.specialCommittee.assignments)
+          .some(record => record.date === date && record.inv1Id === "duty-swap-teacher-9");
         const sourceCommittee = getActiveCommittees().find(item => item.date === date);
         const committee = {
           ...sourceCommittee,
@@ -629,7 +639,7 @@ test("new distribution starts without prior core committee pins while retaining 
         const teacher = [...state.teachers.omani, ...state.teachers.expat]
           .find(item => item.id === "duty-swap-teacher-9");
         const result = AllocationEngine.runStrategy([committee], teacher ? [teacher] : [], {}, "date_asc");
-        return staleIndexMissesNewId && result.ok === false &&
+        return staleIndexMissesNewId && freshProjectionIncludesNewId && result.ok === false &&
           String(result.error || "").includes("تعذر توفير مراقب أول");
       } finally {
         assignment.inv1Id = originalId;
@@ -1108,6 +1118,15 @@ test("same-subject teacher is allowed to remain a floor monitor through official
     '#edm-interactive-editor [data-editor-teacher="correction-release-monitor-1"] [data-editor-unhold]'
   ).click();
   await expect(page.locator('[data-editor-save-approve]')).toBeVisible();
+  const combinedApprovalGate = await page.evaluate(() => ({
+    canApprove: window.ExamDistributionWorkspace?.canApproveOfficialEdit,
+    activeMode: window.ExamDistributionWorkspace?.activeMode,
+    cloudTone: document.getElementById("exam-cloud-status")?.dataset.tone || "",
+    cloudStatus: document.getElementById("exam-cloud-status")?.textContent || "",
+    pageButtonDisabled: document.getElementById("exam-workspace-approve-edit")?.disabled,
+    pageButtonHidden: document.getElementById("exam-workspace-approve-edit")?.classList.contains("hidden")
+  }));
+  console.log("[unified approval gate]", combinedApprovalGate);
   await expect(page.locator('[data-editor-save-approve]')).toBeEnabled();
   const beforeApproval = await page.evaluate(() => ({
     draftMonitor: state.assignments.find(item => item.uid === "correction-release-math-exam_c1")?.inv1?.id || "",
@@ -19238,7 +19257,7 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
       inv2Id: null
     },
     {
-      uid: "cross-day-thursday-paper_c1",
+      uid: "cross-day-thursday-paper_c2",
       examId: "cross-day-thursday-paper",
       stageId: "grade10",
       grade: "عاشر",
@@ -19282,12 +19301,12 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   await expect(picker).toContainText("لجنة رقم 2");
   await expect(picker).toContainText("المراقب المزاح");
   await picker.locator(
-    '[data-editor-crossday-seat][data-editor-crossday-uid="cross-day-thursday-paper_c1"][data-editor-crossday-slot="inv1"]'
+    '[data-editor-crossday-seat][data-editor-crossday-uid="cross-day-thursday-paper_c2"][data-editor-crossday-slot="inv1"]'
   ).click();
 
   const afterMove = await page.evaluate(() => ({
     sourceSeat: state.assignments.find(row => row.uid === "cross-day-sunday-paper_c1")?.inv1?.id || "",
-    targetSeat: state.assignments.find(row => row.uid === "cross-day-thursday-paper_c1")?.inv1?.id || "",
+    targetSeat: state.assignments.find(row => row.uid === "cross-day-thursday-paper_c2")?.inv1?.id || "",
     heldCount: window.ExamInteractiveAssignmentEditor.getTemporaryHeldTeacherCount(),
     hasHeld: window.ExamInteractiveAssignmentEditor.hasTemporaryHeldTeachers(),
     heldIds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
