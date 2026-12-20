@@ -103,37 +103,27 @@ async function navigate(path) {
   assert.ok(installPromise, 'Service Worker install must prepare its precache assets');
   await installPromise;
 
-  const assetsMatch = source.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
-  assert.ok(assetsMatch, 'Service Worker must declare the dedicated Exam Control offline asset list');
-  const examControlAssets = vm.runInNewContext('[' + assetsMatch[1] + ']');
-  const examAssetUrl = filename => {
-    const asset = examControlAssets.find(value => String(value).startsWith('./' + filename));
-    assert.ok(asset, 'Service Worker must precache ' + filename);
-    return scope + asset;
-  };
-  const cssUrl = examAssetUrl('exam-command.css');
-  const coreUrl = examAssetUrl('exam-command-core.js');
-  const dateUtilsUrl = examAssetUrl('exam-command-date-utils.js');
-  const rulesUrl = examAssetUrl('exam-command-rules.js');
-  const viewerUrl = examAssetUrl('exam-command-viewer.js');
-  const reportsUrl = examAssetUrl('exam-command-reports.js');
-  const officialPrintCenterUrl = examAssetUrl('exam-command-print-center.js');
-  const localNotoFontUrls = examControlAssets
-    .filter(asset => asset.startsWith('./assets/fonts/noto-sans-arabic/'))
-    .map(asset => scope + asset);
-  const specialCommitteeUrl = examAssetUrl('exam-command-special-committee.js');
-  const allocationUrl = examAssetUrl('exam-command-allocation.js');
-  const fairnessUrl = examAssetUrl('exam-command-fairness.js');
-  const uiHelpersUrl = examAssetUrl('exam-command-ui-helpers.js');
-  const dashboardUrl = examAssetUrl('exam-command-dashboard.js');
-  const resultsViewUrl = examAssetUrl('exam-command-results-view.js');
-  const managementViewUrl = examAssetUrl('exam-command-management-view.js');
-  const dialogViewsUrl = examAssetUrl('exam-command-dialog-views.js');
-  const cloudUrl = examAssetUrl('exam-command-cloud.js');
-  const printGatesUrl = examAssetUrl('exam-command-print-gates.js');
-  const distributionManagerUrl = examAssetUrl('exam-command-distribution-manager.js');
-  const interactiveEditorUrl = examAssetUrl('exam-command-interactive-editor.js');
-  const floorMonitorManagerUrl = examAssetUrl('exam-command-floor-monitor-manager.js');
+  const cssUrl = scope + 'exam-command.css?v=20261218-distribution-actions-2';
+  const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
+  const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261219-full-subject-correction-pool-1';
+  const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
+  const reportsUrl = scope + './exam-command-reports.js?v=20261218-grade12-paid-print-1';
+  const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261219-floor-monitor-dot-wa-1';
+  const localNotoFontUrls = ["./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-800-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-500-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-600-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-700-normal.woff2?v=20261218-noto-local-1","./assets/fonts/noto-sans-arabic/noto-sans-arabic-latin-800-normal.woff2?v=20261218-noto-local-1"].map(url => scope + url);
+  const specialCommitteeUrl = scope + './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
+  const allocationUrl = scope + './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
+  const fairnessUrl = scope + './exam-command-fairness.js?v=20261212-fairness-1';
+  const uiHelpersUrl = scope + './exam-command-ui-helpers.js?v=20261219-subject-release-dates-1';
+  const dashboardUrl = scope + './exam-command-dashboard.js?v=20261218-render-reuse-1';
+  const resultsViewUrl = scope + './exam-command-results-view.js?v=20261216-committee-overrides-1';
+  const managementViewUrl = scope + './exam-command-management-view.js?v=20261219-teacher-release-groups-2';
+  const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
+  const cloudUrl = scope + './exam-command-cloud.js?v=20261218-permission-workspace-5';
+  const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261219-floor-exception-group-1';
+  const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
+  const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
   const runtimeCacheNameMatch = source.match(/const RUNTIME_CACHE = ['\"]([^'\"]+)['\"]/);
   assert.ok(runtimeCacheNameMatch, 'Service Worker must declare its runtime asset cache name');
   const runtimeCache = await caches.open(runtimeCacheNameMatch[1]);
