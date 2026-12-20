@@ -1129,6 +1129,15 @@ Deno.test("accepts three or more non-overlapping same-day committees only in app
   payload.assignments[2].endMin = 630;
   assert(!validExamPayload(officialEnvelope),
     "A third committee with an overlapping time interval must be rejected.");
+
+  // A pairwise-adjacent check is insufficient: the third interval overlaps
+  // the first long interval even though it does not overlap the short second one.
+  payload.assignments = [[480,720],[540,600],[660,780]].map(([startMin,endMin],index)=>({
+    uid:"nested-"+index,date:"2026/12/20",startMin,endMin,
+    inv1:{id:"teacher-1"},manualSameDayAssignmentOverrideTeacherIds:["teacher-1"],
+  }));
+  assert(!validExamPayload(officialEnvelope),
+    "Nested same-day committee overlaps must be rejected by independent server validation.");
 });
 
 Deno.test("validates persisted committee-seat staging keys in workspaces", () => {
