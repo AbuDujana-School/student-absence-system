@@ -79,6 +79,16 @@ assert.match(officialPrintCenter, /أيام المراقبة<\/th>/,
   'The hours report must not add unique-date wording to the day heading.');
 assert.match(officialPrintCenter, /class="oh-kpis"[\s\S]*?actualExamDayCount[\s\S]*?grade12TeacherCount/,
   'All four workload KPIs must be calculated from the current report model.');
+assert.match(interactiveEditor, /const values=\[[\s\S]*?مكلفون بالثاني عشر[\s\S]*?\];/,
+  'The interactive hours report must expose exactly four KPI cards.');
+assert.match(interactiveEditor, /monitoringQuotaHours\(\)[\s\S]*?defaultQuotaHours/,
+  'Interactive hours progress must use the common configured monitoring quota.');
+assert.match(interactiveEditor, /getExamSchoolDisplayContext\?\.\(\)/,
+  'Interactive school and ministry headings must come from shared school metadata.');
+assert.match(officialPrintCenter, /schoolDisplayContext\(\)[\s\S]*?officialLines/,
+  'Print Center official headers must use the same school identity source.');
+assert.match(officialPrintCenter, /reportCommitteeMinutes\(record\)[\s\S]*?fallbackMinutes/,
+  'Missing committee duration must use the one configured report fallback.');
 assert.match(officialPrintCenter, /oh-total-progress/,
   'The hours report must include a relative total-hours progress bar.');
 assert.match(officialPrintCenter, /afterprint[\s\S]*?restoreFrameTitle/,
@@ -388,7 +398,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v340';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v341';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -1203,7 +1213,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v340['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v341['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v210['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1607,7 +1617,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v340['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v341['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 

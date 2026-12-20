@@ -1414,6 +1414,40 @@
       chartInstance: null
     };
 
+    function getExamSchoolDisplayContext() {
+      const readObject = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+      let stored = {};
+      try {
+        stored = readObject(JSON.parse(localStorage.getItem('abudujana_school_context_v1') || '{}'));
+      } catch (_) {}
+      let openerContext = {};
+      try { openerContext = readObject(window.opener?.AbuDujanaSchoolContext); } catch (_) {}
+      const localContext = readObject(window.AbuDujanaSchoolContext);
+      const stateContext = readObject(state.schoolMetadata || state.schoolContext || state.school);
+      const subtitle = String(document.getElementById('exam-command-subtitle')?.textContent || '');
+      const schoolFromSubtitle = (subtitle.match(/(مدرسة\\s+[^•|]+)/) || [])[1] || '';
+      const choose = (...values) => values.map(value => String(value || '').trim()).find(Boolean) || '';
+      const context = {
+        countryName: choose(stateContext.countryName, localContext.countryName, openerContext.countryName, stored.countryName),
+        ministryName: choose(stateContext.ministryName, localContext.ministryName, openerContext.ministryName, stored.ministryName),
+        schoolName: choose(stateContext.schoolName, stateContext.name, localContext.schoolName, openerContext.schoolName, stored.schoolName, schoolFromSubtitle)
+      };
+      const semester = subtitle.match(/الفصل الدراسي\\s*(الأول|الثاني)/);
+      const round = subtitle.match(/الدور\\s*(الأول|الثاني)/);
+      context.termLabel = [
+        semester ? 'الفصل الدراسي ' + semester[1] : '',
+        round ? 'الدور ' + round[1] : ''
+      ].filter(Boolean).join(' • ');
+      const heading = document.getElementById('exam-command-subtitle');
+      if (heading && context.schoolName && schoolFromSubtitle !== context.schoolName) {
+        const suffix = subtitle.split(/•/).slice(1).map(value => value.trim()).filter(Boolean);
+        heading.textContent = [context.schoolName].concat(suffix).join(' • ');
+      }
+      return context;
+    }
+    window.getExamSchoolDisplayContext = getExamSchoolDisplayContext;
+    getExamSchoolDisplayContext();
+
     // Last snapshot with a confirmed local recovery write. Every failed local
     // persistence attempt restores this state before any cloud request is queued.
     let lastDurableExamSnapshot = null;

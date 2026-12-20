@@ -6111,6 +6111,16 @@ const SESSION_TTL_MS = 8*60*60*1000;
 const ADMIN_AUTH_TTL_MS = 30*60*1000;
 const PBKDF2_ITERATIONS = 150000;
 const SCHOOL_NAME = 'مدرسة أبو دجانة الأنصاري';
+const ABUDUJANA_SCHOOL_CONTEXT_KEY = 'abudujana_school_context_v1';
+const ABUDUJANA_SCHOOL_CONTEXT = Object.freeze({
+  schoolName: SCHOOL_NAME,
+  countryName: 'سلطنة عُمان',
+  ministryName: 'وزارة التعليم'
+});
+window.AbuDujanaSchoolContext = ABUDUJANA_SCHOOL_CONTEXT;
+try {
+  localStorage.setItem(ABUDUJANA_SCHOOL_CONTEXT_KEY, JSON.stringify(ABUDUJANA_SCHOOL_CONTEXT));
+} catch (_) {}
 let serverTimeOffset = 0, lastServerSyncSuccess = 0;
 const APP_AUTH_SESSION_KEY = 'abuDujana_appSession';
 let appAuthSession = null;

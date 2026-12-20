@@ -754,6 +754,16 @@
     }));
     return tokens.size>0&&ConstraintValidator.isGradingReleaseDay(source,date,{[date]:tokens});
   }
+  function hoursReportSettings() {
+    return typeof ExamConfig!=='undefined'&&ExamConfig.HOURS_REPORT_SETTINGS
+      ? ExamConfig.HOURS_REPORT_SETTINGS : null;
+  }
+  function monitoringQuotaHours() {
+    const configured=Number(state?.monitoringQuotaHours);
+    if(Number.isFinite(configured)&&configured>0)return configured;
+    const fallback=Number(hoursReportSettings()?.defaultQuotaHours);
+    return Number.isFinite(fallback)&&fallback>0?fallback:0;
+  }
   function renderTeacherDayMatrix(rows,which,stats,onlyTeacherIds=null) {
     const context=activeRenderContext?.rows===rows?activeRenderContext:buildRenderContext(rows);
     const allPeople=context.roster||roster();
@@ -847,10 +857,7 @@
       '<th class="matrix-g12-head">مراقبة<br>الثاني عشر ★</th>'+
       '<th class="matrix-total-head">إجمالي<br>الساعات</th></tr></thead>';
 
-    const maximumHours=Math.max(0,...sortedPeople.map(teacher=>{
-      const stat=stats?.get(String(teacher.id||''));
-      return (Number(stat?.coreHours)||0)+(Number(stat?.paidHours)||0);
-    }));
+    const quotaHours=monitoringQuotaHours();
     const body=filtered.map(teacher=>{
       const teacherId=String(teacher.id||'');
       const canMoveCorrection=which==='edit'&&
@@ -906,7 +913,9 @@
       const allDutyDays=new Set([...(stat.coreDays||[]),...(stat.paidDays||[])]);
       const monitorsGrade12=Number(stat.paidCount||0)>0||allDutyDays.size>0&&(stat.paidDays?.size||0)>0;
       const order=Number(sortedTeacherOrder.get(teacherId)??0);
-      const progress=maximumHours>0?Math.max(0,Math.min(100,Math.round(totalHours/maximumHours*100))):0;
+      const progress=quotaHours>0?Math.max(0,Math.min(100,Math.round(totalHours/quotaHours*100))):0;
+      const progressTone=quotaHours>0&&totalHours>=quotaHours?'is-complete':
+        (quotaHours>0&&totalHours>=quotaHours*.85?'is-near':'');
       const g12=monitorsGrade12
         ?'<span class="matrix-grade12-mark is-yes" aria-label="يراقب الثاني عشر">✓</span>'
         :'<span class="matrix-grade12-mark is-no" aria-label="لا يراقب الثاني عشر">–</span>';
@@ -917,7 +926,7 @@
         '<td class="matrix-days">'+String(allDutyDays.size)+'</td>'+
         '<td class="matrix-core-total">'+fmtHours(coreHours)+' س</td>'+
         '<td class="matrix-grade12-total">'+g12+'</td>'+
-        '<td class="matrix-total"><strong>'+fmtHours(totalHours)+' س</strong><span class="matrix-total-progress" aria-hidden="true"><i style="width:'+progress+'%"></i></span></td>'+
+        '<td class="matrix-total"><strong>'+fmtHours(totalHours)+' س</strong><span class="matrix-total-progress '+progressTone+'" aria-hidden="true"><i style="width:'+progress+'%"></i></span></td>'+
         '</tr>';
     }).join('');
     return '<div class="edm-ie-matrix-scroll"><table class="edm-ie-matrix report-table">'+header+'<tbody>'+
@@ -928,9 +937,12 @@
     const dates=[...new Set((rows||[]).map(row=>dateKey(row.date)).filter(Boolean))].sort();
     const dateRange=dates.length?dates[0]+' — '+dates[dates.length-1]:'فترة الاختبارات';
     const today=new Date().toLocaleDateString('ar-OM',{timeZone:'Asia/Muscat'});
+    const context=window.getExamSchoolDisplayContext?.()||{};
+    const official=[context.countryName,context.ministryName].filter(Boolean).join(' • ');
+    const subtitle=[String(context.termLabel||'').trim(),dateRange].filter(Boolean).join(' • ');
     return '<header class="hours-interactive-header">'+
-      '<div class="hours-header-right"><strong>سلطنة عُمان • وزارة التعليم</strong><span>مدرسة أبو دجانة الأنصاري (9–12)</span></div>'+
-      '<div class="hours-header-center"><h2>كشف رصد ساعات المراقبة الفعلية</h2><span>الفصل الدراسي • الدور الأول ('+esc(dateRange)+')</span></div>'+
+      '<div class="hours-header-right"><strong>'+esc(official)+'</strong><span>'+esc(context.schoolName||'')+'</span></div>'+
+      '<div class="hours-header-center"><h2>كشف رصد ساعات المراقبة الفعلية</h2><span>'+esc(subtitle)+'</span></div>'+
       '<div class="hours-header-left"><strong>إدارة الكنترول والاختبارات</strong><span>تاريخ العرض: '+esc(today)+'</span></div>'+
       '</header>';
   }
@@ -945,8 +957,7 @@
       ['إجمالي المعلمين',String(teachers.length),'people'],
       ['أيام الاختبارات',String(dates.length),'calendar'],
       ['إجمالي الساعات',fmtHours(totalHours)+' س','hours'],
-      ['مكلفون بالثاني عشر ★',String(grade12Count),'grade12'],
-      ['صندوق التخزين',String(temporaryHoldIds.size+stagedSeatKeys.size),'storage']
+      ['مكلفون بالثاني عشر ★',String(grade12Count),'grade12']
     ];
     return '<div class="edm-ie-kpis hours-sheet-kpis" aria-label="مؤشرات كشف رصد ساعات المراقبة">'+
       values.map(item=>'<div><small>'+item[0]+'</small><strong>'+item[1]+'</strong></div>').join('')+
@@ -1186,12 +1197,11 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .hours-header-left{align-items:flex-end;text-align:left}',
       id+' .hours-header-center h2{margin:0;color:#fff;font-size:19px;font-weight:950;letter-spacing:-.2px}',
       id+' .hours-header-center span{display:inline-block;margin-top:7px;padding:3px 12px;border:1px solid #C59B27;border-radius:99px;background:rgba(197,155,39,.16);color:#fde68a;font-size:10px;font-weight:900}',
-      id+' .hours-sheet-kpis{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0 11px}',
+      id+' .hours-sheet-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 11px}',
       id+' .hours-sheet-kpis>div{min-height:64px;border-right:4px solid #0F2A44;border-radius:9px;padding:8px 10px;background:#fff}',
       id+' .hours-sheet-kpis>div:nth-child(2){border-right-color:#0E7490}',
       id+' .hours-sheet-kpis>div:nth-child(3){border-right-color:#1E4976}',
       id+' .hours-sheet-kpis>div:nth-child(4){border-right-color:#D97706;background:#fffbeb}',
-      id+' .hours-sheet-kpis>div:nth-child(5){border-right-color:#0284C7;background:#f0f9ff}',
       id+' .hours-sheet-kpis small{font-size:10px;color:#64748b;font-weight:800}',
       id+' .hours-sheet-kpis strong{font-size:20px;color:#0F2A44;font-weight:950;font-variant-numeric:tabular-nums}',
       id+' .hours-sheet-main{grid-template-columns:minmax(0,1fr) clamp(224px,17vw,240px)}',
@@ -1233,6 +1243,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .matrix-total strong{display:block;font-size:9px;color:#0F2A44}',
       id+' .matrix-total-progress{display:block;height:5px;margin-top:4px;border-radius:9px;background:#cbd5e1;overflow:hidden}',
       id+' .matrix-total-progress i{display:block;height:100%;border-radius:9px;background:#0F2A44}',
+      id+' .matrix-total-progress.is-near i{background:#D97706}',
+      id+' .matrix-total-progress.is-complete i{background:#059669}',
       id+' .hours-sheet-footer{margin-top:12px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:11px;background:#f8fafc;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}',
       id+' .hours-sheet-legend{display:flex;align-items:center;gap:7px 12px;flex-wrap:wrap;font-size:9px;font-weight:900;color:#334155}',
       id+' .hours-sheet-legend span{display:inline-flex;align-items:center;gap:5px}',

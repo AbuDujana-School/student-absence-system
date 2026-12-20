@@ -21,6 +21,11 @@ const SecurityUtils = {
 // MODULE 2: Exam Configuration (Immutable Master Schedule & 24h Times)
 // =========================================================================
 const ExamConfig = (() => {
+  const HOURS_REPORT_SETTINGS = Object.freeze({
+    defaultCommitteeHours: 2,
+    defaultQuotaHours: 12,
+    correctionAndFloorCountAsMonitoringDays: false
+  });
   const SUBJECT_OPTIONS = [
     'غير محدد (يراقب الكل)',
     'الرياضيات',
@@ -165,7 +170,7 @@ const ExamConfig = (() => {
   }
 
   return {
-    SUBJECT_OPTIONS, EXAM_DATES_ORDER, EXAM_DATES_LABELS,
+    SUBJECT_OPTIONS, EXAM_DATES_ORDER, EXAM_DATES_LABELS, HOURS_REPORT_SETTINGS,
     G9_COMMITTEES, G10_COMMITTEES, G11_COMMITTEES, G12_COMMITTEES,
     EXAMS_G9, EXAMS_G10, EXAMS_G11, EXAMS_G12, getClassLabel,
     getDefaultSchedule, getDefaultStages, replaceStages, replaceSchedule

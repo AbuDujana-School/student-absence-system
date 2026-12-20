@@ -8,7 +8,23 @@
     if (root.console && typeof root.console.warn === 'function') root.console.warn('[Exam Print Center] ' + String(message || ''));
   }
 
-  var SCHOOL = 'مدرسة أبو دجانة الأنصاري للبنين (9-12)';
+  function schoolDisplayContext() {
+    try {
+      if (typeof root.getExamSchoolDisplayContext === 'function') {
+        var context = root.getExamSchoolDisplayContext();
+        if (context && typeof context === 'object') return context;
+      }
+    } catch (_) {}
+    var subtitle = val(document.getElementById('exam-command-subtitle') &&
+      document.getElementById('exam-command-subtitle').textContent);
+    var stored = {};
+    try { stored = JSON.parse(root.localStorage.getItem('abudujana_school_context_v1') || '{}') || {}; } catch (_) {}
+    return {
+      countryName:val(stored.countryName),
+      ministryName:val(stored.ministryName),
+      schoolName:val(stored.schoolName || (subtitle.match(/(مدرسة\\s+[^•|]+)/) || [])[1])
+    };
+  }
   function termLabel() {
     var subtitle = val(document.getElementById('exam-command-subtitle') &&
       document.getElementById('exam-command-subtitle').textContent);
@@ -25,8 +41,11 @@
     return new Date().toLocaleDateString('ar-OM',{timeZone:'Asia/Muscat'});
   }
   function officialHeaderHtml(title,subtitle,leftHtml) {
-    return '<header class="official-header"><div class="header-right">سلطنة عُمان<br>وزارة التعليم<br>' +
-      esc(SCHOOL) + '</div><div class="header-center"><h1>' + esc(title) +
+    var context = schoolDisplayContext();
+    var officialLines = [context.countryName,context.ministryName,context.schoolName]
+      .filter(Boolean).map(esc).join('<br>');
+    return '<header class="official-header"><div class="header-right">' + officialLines +
+      '</div><div class="header-center"><h1>' + esc(title) +
       '</h1><p>' + esc(subtitle || termLabel()) + '</p></div><div class="header-left">' +
       (leftHtml || 'إدارة الكنترول والاختبارات<br>تاريخ الطباعة: ' + esc(printDateToday())) +
       '</div></header>';
@@ -1623,6 +1642,15 @@
   // totals are core minutes, paid minutes and their additive equivalent total.
   // This reporting view does not feed paid Grade 12 minutes back into core allocation fairness.
   function hoursModel(scope, dateFilter) {
+    var reportSettings = typeof ExamConfig !== 'undefined' && ExamConfig.HOURS_REPORT_SETTINGS
+      ? ExamConfig.HOURS_REPORT_SETTINGS : null;
+    var fallbackCommitteeHours = Number(reportSettings && reportSettings.defaultCommitteeHours);
+    var fallbackMinutes = Number.isFinite(fallbackCommitteeHours) && fallbackCommitteeHours > 0
+      ? Math.round(fallbackCommitteeHours * 60) : null;
+    function reportCommitteeMinutes(record) {
+      var duration = durationMinutes(record);
+      return duration === null && fallbackMinutes !== null ? fallbackMinutes : duration;
+    }
     var grade12Scope = scope === 'grade12';
     var combinedScope = scope === 'combined';
     var allRecords = activeRecords(dateFilter);
@@ -1713,7 +1741,7 @@
         var duty = ensureDuty(person,record.date);
         if (!duty || duty.seenUids.has(record.uid)) return;
         duty.seenUids.add(record.uid);
-        var duration = durationMinutes(record);
+        var duration = reportCommitteeMinutes(record);
         var isPaidGrade12 = record.stageId === 'grade12';
         if (duration === null) {
           duty.hasUnknownDuration = true;
@@ -1741,7 +1769,7 @@
       });
       var isPaidGrade12 = stageIds.includes('grade12') && !hasCoreStage;
       var duration = Number.isSafeInteger(Number(record.actualMinutes))
-        ? Number(record.actualMinutes) : durationMinutes(record);
+        ? Number(record.actualMinutes) : reportCommitteeMinutes(record);
       var peopleSeen = new Set();
       [record.inv1, record.requiredMonitorCount === 2 ? record.inv2 : null].forEach(function (person) {
         var key = personKey(person);
@@ -1895,9 +1923,12 @@
     var totalHoursLabel = hasIncompleteHours
       ? 'غير مكتمل'
       : (Math.round(totalCommitteeMinutes / 6) / 10).toFixed(1) + ' ساعة';
-    var maxTeacherMinutes = combined.roster.reduce(function (max,teacher) {
-      return Math.max(max,Number(teacher.actualMinutes) || 0);
-    },0);
+    var reportSettings = typeof ExamConfig !== 'undefined' && ExamConfig.HOURS_REPORT_SETTINGS
+      ? ExamConfig.HOURS_REPORT_SETTINGS : null;
+    var configuredQuota = Number(state && state.monitoringQuotaHours);
+    var quotaHours = Number.isFinite(configuredQuota) && configuredQuota > 0
+      ? configuredQuota : Number(reportSettings && reportSettings.defaultQuotaHours);
+    var quotaMinutes = Number.isFinite(quotaHours) && quotaHours > 0 ? quotaHours * 60 : 0;
     var kpiStripHtml = '<div class="oh-kpis" aria-label="المؤشرات الإجمالية للكشف">' +
       '<div class="oh-kpi"><small>إجمالي المعلمين</small><strong>' + combined.roster.length + '</strong></div>' +
       '<div class="oh-kpi teal"><small>أيام الاختبارات</small><strong>' + actualExamDayCount + '</strong></div>' +
@@ -1986,12 +2017,14 @@
           });
           var grade12Mark = hasGrade12Duty ? '✓' : '–';
           var equivalentTotal = unknown ? 'غير مكتمل' : reportDuration(coreMinutes + grade12Minutes);
-          var progressWidth = !unknown && maxTeacherMinutes > 0
-            ? Math.max(0,Math.min(100,Math.round(((coreMinutes + grade12Minutes) / maxTeacherMinutes) * 100)))
+          var progressWidth = !unknown && quotaMinutes > 0
+            ? Math.max(0,Math.min(100,Math.round(((coreMinutes + grade12Minutes) / quotaMinutes) * 100)))
             : 0;
+          var progressTone = quotaMinutes > 0 && coreMinutes + grade12Minutes >= quotaMinutes
+            ? ' is-complete' : (quotaMinutes > 0 && coreMinutes + grade12Minutes >= quotaMinutes * .85 ? ' is-near' : '');
           var progressMarkup = unknown
             ? '<small class="oh-total-progress-note">المدة غير مكتملة</small>'
-            : '<span class="oh-total-progress" aria-hidden="true"><i style="width:' + progressWidth + '%"></i></span>';
+            : '<span class="oh-total-progress' + progressTone + '" aria-hidden="true"><i style="width:' + progressWidth + '%"></i></span>';
           return '<tr><td class="oh-index">' + (model.roster.indexOf(teacher)+1) +
             '</td><td class="oh-teacher"><strong class="oh-teacher-name">' + esc(teacher.name) +
             '</strong><small class="oh-specialty">' + esc(teacher.specialty || teacherSpecialty(teacher)) +
@@ -2297,7 +2330,7 @@
       '#'+ROOT_ID+' .oh-kpi{display:flex;align-items:center;justify-content:space-between;gap:2mm;padding:1.5mm 2mm;background:#fff;border:1px solid #e2e8f0;border-right:1mm solid #0f2a44;border-radius:1mm;min-width:0;}',
       '#'+ROOT_ID+' .oh-kpi.teal{border-right-color:#0e7490;}#'+ROOT_ID+' .oh-kpi.gold{border-right-color:#d97706;}',
       '#'+ROOT_ID+' .oh-kpi small{font-size:7.2pt;color:#475569;font-weight:700;}#'+ROOT_ID+' .oh-kpi strong{font-size:9.5pt;color:#0f2a44;font-weight:800;white-space:nowrap;}',
-      '#'+ROOT_ID+' .oh-total strong{display:block;font-size:8pt;}#'+ROOT_ID+' .oh-total-progress{display:block;height:1.1mm;margin-top:.8mm;border-radius:2mm;background:#e2e8f0;overflow:hidden;}#'+ROOT_ID+' .oh-total-progress i{display:block;height:100%;background:#0f2a44;border-radius:2mm;}',
+      '#'+ROOT_ID+' .oh-total strong{display:block;font-size:8pt;}#'+ROOT_ID+' .oh-total-progress{display:block;height:1.1mm;margin-top:.8mm;border-radius:2mm;background:#e2e8f0;overflow:hidden;}#'+ROOT_ID+' .oh-total-progress i{display:block;height:100%;background:#0f2a44;border-radius:2mm;}#'+ROOT_ID+' .oh-total-progress.is-near i{background:#d97706;}#'+ROOT_ID+' .oh-total-progress.is-complete i{background:#059669;}',
       '#'+ROOT_ID+' .oh-total-progress-note{display:block;font-size:6pt;color:#92400e;}',
       '#'+ROOT_ID+' .oh-table td.oh-empty-day{background:#fff!important;color:#111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
       '#'+ROOT_ID+' .oh-table td.oh-correction-day{background:#dcfce7!important;color:#166534!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
