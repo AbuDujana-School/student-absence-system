@@ -219,7 +219,6 @@ assert.ok(editor.includes('matrix-task[draggable=true]{cursor:grab;user-select:n
   editor.includes('edm-ie-staged-card[draggable=true]{cursor:grab;user-select:none;-webkit-user-drag:element}'),
   'Draggable committee cards must suppress accidental text selection and expose grab/grabbing affordances.');
 
-  'Repeated drag-over events on a staged card must reuse the cached eligibility result.');
 assert.match(editor, /data-editor-unstage/,
   'A staged committee-seat card must be returnable to its original vacant seat.');
 assert.match(editor, /stagedSeats:\[\.\.\.stagedSeatKeys\]/,
