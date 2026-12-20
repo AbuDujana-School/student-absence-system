@@ -1957,7 +1957,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   // Manual floor-monitor edits are gated by the same explicit workspace as other
   // official distribution changes; the test must enter edit mode before editing.
   await ensureDistributionManagerOpen(page);
-  await page.locator("#edm-home-edit").click();
+  await page.locator("#edm-interactive-editor [data-editor-start-edit]").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
   // The distribution manager is a modal. Close its surface, not the saved draft,
   // before opening the independent floor-monitor manager from the school page.
@@ -2014,6 +2014,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     const hours = ExamOfficialPrintCenter.hoursHtml();
     const whatsappDays = ExamOfficialPrintCenter.whatsappDailyModel();
     const whatsappMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/20");
+    const whatsappCorrectionMessage = ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/23");
     const originalSpecialCommittee = JSON.parse(JSON.stringify(state.specialCommittee || {}));
     state.specialCommittee = { enabled:true, monitorCount:1, stageIds:["grade9"], assignments:[] };
     const specialSeed = ExamSpecialCommittee.getPrintRecords()[0];
@@ -2264,6 +2265,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       matrixDateCount: matrixModel.dates.length,
       whatsappDates: whatsappDays.map(item => item.date),
       whatsappMessage,
+      whatsappCorrectionMessage,
       whatsappSpecialCommitteeMessage,
       whatsappSpecialCommitteeNameIncluded:whatsappSpecialCommitteeMessage.includes("مراقب اللجنة الخاصة"),
       whatsappSpecialCommitteeHasNoRoleLabel:!whatsappSpecialCommitteeMessage.includes("اللجنة الخاصة:"),
@@ -2273,6 +2275,8 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       whatsappReserveSuggestionExcluded: !whatsappWithReserve.includes("مرشح احتياط غير معتمد"),
       whatsappFirstPeriodOrder: whatsappMessage.indexOf("الفترة الأولى") < whatsappMessage.indexOf("الفترة الثانية"),
       whatsappUsesOfficialFirstTime: whatsappMessage.includes("8:00"),
+      whatsappIncludesCorrectionAssignment: whatsappCorrectionMessage.includes("تكليفات التصحيح (ت)") &&
+        whatsappCorrectionMessage.includes("معلم اختبار أول"),
       whatsappUsesOfficialSecondTime: whatsappMessage.includes("11:00"),
       whatsappInfersFirstFromClock,
       whatsappInfersSecondFrom1030,
@@ -2810,6 +2814,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.whatsappReserveSuggestionExcluded).toBe(true);
   expect(result.whatsappFirstPeriodOrder).toBe(true);
   expect(result.whatsappUsesOfficialFirstTime).toBe(true);
+  expect(result.whatsappIncludesCorrectionAssignment).toBe(true);
   expect(result.whatsappUsesOfficialSecondTime).toBe(true);
   expect(result.whatsappInfersFirstFromClock).toBe(true);
   expect(result.whatsappInfersSecondFrom1030).toBe(true);
@@ -12397,7 +12402,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toMatch(/const RUNTIME_CACHE = 'abudujana-static-v\\d+'/);
+  expect(serviceWorker).toMatch(/const RUNTIME_CACHE = 'abudujana-static-v\d+'/);
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
@@ -17785,7 +17790,7 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
-test("interactive edit preserves same-day floor-monitor duty and blocks committee assignment", async ({ page }) => {
+test("general admin can assign monitoring on a floor-duty day with an audited exception", async ({ page }) => {
   test.setTimeout(60000);
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
@@ -17806,30 +17811,46 @@ test("interactive edit preserves same-day floor-monitor duty and blocks committe
     { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-2", inv2Id: null }
   ];
 
-  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
   await expectExamBootComplete(page, 15000);
   await page.evaluate(() => window.openExamDistributionManager());
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
   await editor.locator("[data-editor-day]").selectOption("2026/12/21");
-  await editor.locator('[data-editor-filter="busy"]').click();
 
-  const floorTeacher = editor.locator('[data-editor-teacher="duty-swap-teacher-3"]');
-  await expect(floorTeacher).toContainText("مراقب دور");
-  await expect(floorTeacher).not.toHaveAttribute("draggable", "true");
-  await expect(editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]')).toBeDisabled();
+  const floorTeacher = editor.locator(
+    '[data-editor-pool="unassigned"] [data-editor-teacher="duty-swap-teacher-3"]'
+  );
+  await expect(floorTeacher).toContainText("مراقبة الدور — استثناء مدير النظام");
+  await expect(floorTeacher).toHaveAttribute("draggable", "true");
+  const pickTeacher = editor.locator('[data-editor-pick-storage="duty-swap-teacher-3"]');
+  await expect(pickTeacher).toBeEnabled();
 
-  const afterAttempt = await page.evaluate(() => ({
-    assigned: state.assignments.find(item => item.uid === "duty-day-two_c1")?.inv1?.id || "",
-    floor: (state.floorMonitorAssignments || []).some(item =>
-      item.teacherId === "duty-swap-teacher-3" && item.date === "2026/12/21"),
-    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
-  }));
-  expect(afterAttempt).toEqual({
-    assigned: "duty-swap-teacher-2",
-    floor: true,
-    held: []
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await pickTeacher.click();
+  await editor.locator('[data-editor-pick-seat="duty-day-two_c1|inv1"]').click();
+
+  const result = await page.evaluate(() => {
+    const row = state.assignments.find(item => item.uid === "duty-day-two_c1");
+    return {
+      assigned: row?.inv1?.id || row?.inv1Id || "",
+      manualOverrideIds: row?.adminManualDutyOverrideTeacherIds || [],
+      floorDutyStillPresent: (state.floorMonitorAssignments || []).some(item =>
+        item.teacherId === "duty-swap-teacher-3" && item.date === "2026/12/21"
+      ),
+      heldIds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+      unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
+      audit: JSON.stringify(state.auditLog || [])
+    };
   });
+  expect(result.assigned).toBe("duty-swap-teacher-3");
+  expect(result.manualOverrideIds).toContain("duty-swap-teacher-3");
+  expect(result.floorDutyStillPresent).toBe(true);
+  expect(result.heldIds).toContain("duty-swap-teacher-2");
+  expect(result.unsaved).toBe(true);
+  expect(result.audit).toContain("استثناء مدير النظام");
+  expect(result.audit).toContain("مراقبة الدور");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
 test("interactive editor unassigned pool only lists teachers eligible on the selected exam day", async ({ page }) => {
@@ -17896,23 +17917,31 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
   // A general System Admin may manually assign a correction-day teacher only in
   // the approved-distribution editor. The exception is visible in the actionable pool.
   await expect(pool.locator('[data-editor-teacher="pool-available"]')).toBeVisible();
-  await expect(pool.locator('[data-editor-teacher="pool-own-subject"]')).toHaveCount(0);
+  const ownSubject = pool.locator('[data-editor-teacher="pool-own-subject"]');
+  await expect(ownSubject).toBeVisible();
+  await expect(ownSubject.locator('[data-editor-pick-storage]')).toBeEnabled();
   const correction = pool.locator('[data-editor-teacher="pool-correction"]');
   await expect(correction).toBeVisible();
   await expect(correction).toContainText("تصحيح (ت) — استثناء مدير النظام");
   await expect(correction.locator('[data-editor-pick-storage]')).toBeEnabled();
 
-  // Other date conflicts remain blocked and inspectable in the busy filter.
-  await editor.locator('[data-editor-filter="busy"]').click();
-  const ownSubject = pool.locator('[data-editor-teacher="pool-own-subject"]');
-  await expect(ownSubject).toContainText("اختبار مادته اليوم");
-  await expect(ownSubject.locator('[data-editor-pick-storage]')).toBeDisabled();
-  await expect(pool.locator('[data-editor-teacher="pool-correction"]')).toHaveCount(0);
-
-  await editor.locator('[data-editor-filter="available"]').click();
-  await expect(pool.locator('[data-editor-teacher="pool-available"]')).toBeVisible();
-  await expect(pool.locator('[data-editor-teacher="pool-own-subject"]')).toHaveCount(0);
-  await expect(pool.locator('[data-editor-teacher="pool-correction"]')).toBeVisible();
+  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  await correction.locator('[data-editor-pick-storage]').click();
+  await editor.locator('[data-editor-pick-seat="pool-own-subject-exam_c1|inv1"]').click();
+  const correctionOverride = await page.evaluate(() => {
+    const row = state.assignments.find(item => item.uid === "pool-own-subject-exam_c1");
+    return {
+      teacherId: row?.inv1?.id || row?.inv1Id || "",
+      overrideIds: row?.adminManualDutyOverrideTeacherIds || [],
+      unsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
+      audit: JSON.stringify(state.auditLog || [])
+    };
+  });
+  expect(correctionOverride.teacherId).toBe("pool-correction");
+  expect(correctionOverride.overrideIds).toContain("pool-correction");
+  expect(correctionOverride.unsaved).toBe(true);
+  expect(correctionOverride.audit).toContain("يوم تصحيح");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(savesBefore);
 });
 
 test("interactive editor includes Grade 12 paid-only teachers on free 9-11 dates", async ({ page }) => {
@@ -19789,7 +19818,7 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   expect(afterMove.heldIds).toContain("cross-day-source");
   expect(afterMove.heldIds).toContain("cross-day-displaced");
   expect(afterMove.scheduleDates).toEqual(["2026/12/20", "2026/12/24"]);
-  expect(afterMove.targetTeacherCell).toContain("لجنة 2");
+  expect(afterMove.targetTeacherCell).toContain("لجنة رقم 2");
 
   await expect(page.locator(
     '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="cross-day-source"]'
