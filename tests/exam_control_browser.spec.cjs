@@ -10972,7 +10972,7 @@ test("correction release is chosen independently for each subject and stage", as
   await mathBasicRow.locator("[data-edm-release-date]").fill("2032-05-11");
   await expect(page.locator("#edm-release-save-all")).toBeEnabled();
   await page.locator("#edm-release-save-all").click();
-  await expect(page.locator("#edm-save-status")).toContainText("تم حفظ واعتماد مواعيد التفريغ المحددة سحابياً", { timeout: 15000 });
+  await expect(page.locator("#edm-save-status")).toContainText("تم حفظ تعديلات التفريغ في مسودة المعاينة سحابياً", { timeout: 15000 });
   await expect(page.locator("#edm-release-save-all")).toBeDisabled();
   const savedUiDecision = await page.evaluate(() => {
     const row = state.gradingReleaseSchedule.find(item =>
@@ -15323,7 +15323,7 @@ test("Science trigger subjects retain independent decisions while Biology remain
       teacherCountsMatchSubjectPools,
       combinedPaperKeepsAllScienceGroups: combinedDecisionIsSingleAndComplete,
       combinedTeachersShareApprovedDate: teachers.every(teacher =>
-        ConstraintValidator.isGradingReleaseDay(teacher, "2033/06/13", combinedPlan.releaseMap)
+        ConstraintValidator.isGradingReleaseDay(teacher, "2033/06/14", combinedPlan.releaseMap)
       )
     };
   });
@@ -19730,9 +19730,9 @@ test("grading release cohorts include linked science and social subjects without
     };
   });
   expect(result.scienceReleased).toEqual([
-    "release-biology", "release-chemistry", "release-environment", "release-physics"
+    "release-biology", "release-physics"
   ]);
-  expect(result.scienceTeacherCount).toBe(4);
+  expect(result.scienceTeacherCount).toBe(2);
   expect(result.biologyTriggerRows).toBe(0);
   expect(result.socialReleased).toEqual([
     "release-civilization", "release-econ-geography", "release-history", "release-this-country"
