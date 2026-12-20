@@ -327,7 +327,12 @@
         .sort((a,b)=>a.start-b.start||a.end-b.end);
       if(intervals.some(item=>!Number.isFinite(item.start)||!Number.isFinite(item.end)||item.end<=item.start))
         return 'لا يمكن السماح بتعدد اللجان في اليوم نفسه دون أوقات بداية ونهاية موثوقة لكل لجنة.';
-      if(intervals.some((item,index)=>index>0&&item.start<intervals[index-1].end))
+      let furthestEnd=-Infinity,hasOverlap=false;
+      intervals.forEach(item=>{
+        if(item.start<furthestEnd)hasOverlap=true;
+        furthestEnd=Math.max(furthestEnd,item.end);
+      });
+      if(hasOverlap)
         return 'يتعارض توقيت اللجنة مع تكليف آخر للمعلم في اليوم نفسه؛ لا يمكن إسناد لجنتين متداخلتين.';
     }
     if(paid(target)&&paidElsewhere(rows,teacherId,ignored))
@@ -379,8 +384,15 @@
       if(new Set(group.rows.map(row=>String(row.uid||''))).size!==group.rows.length)return false;
       const intervals=group.rows.map(row=>({row,start:Number(row.startMin),end:Number(row.endMin)}))
         .sort((a,b)=>a.start-b.start||a.end-b.end);
-      if(intervals.some(item=>!Number.isFinite(item.start)||!Number.isFinite(item.end)||item.end<=item.start)||
-         intervals.some((item,index)=>index>0&&item.start<intervals[index-1].end)){
+      const invalidInterval=intervals.some(item=>
+        !Number.isFinite(item.start)||!Number.isFinite(item.end)||item.end<=item.start
+      );
+      let furthestEnd=-Infinity,hasOverlap=false;
+      intervals.forEach(item=>{
+        if(item.start<furthestEnd)hasOverlap=true;
+        furthestEnd=Math.max(furthestEnd,item.end);
+      });
+      if(invalidInterval||hasOverlap){
         if(allowInvalidExisting)continue;
         return false;
       }
