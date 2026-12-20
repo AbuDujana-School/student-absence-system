@@ -681,9 +681,12 @@ export function isDelegatedExamWorkspaceSaveAllowed(
   currentOfficialEditWorkspace: unknown = null,
   currentRecoveryWorkspaces: unknown = [],
 ): boolean {
-  if (!validExamCorePayload(currentOfficial) || !isPlainObject(requestedEnvelope) ||
+  // The official snapshot may already contain General-Admin-approved override
+  // markers. They are valid persisted data, but delegated editors may only
+  // preserve them; the signature comparison below prevents changing them.
+  if (!validExamCorePayload(currentOfficial, true) || !isPlainObject(requestedEnvelope) ||
       requestedEnvelope.schemaVersion !== 8 ||
-      !validExamCorePayload(requestedEnvelope.officialSnapshot) ||
+      !validExamCorePayload(requestedEnvelope.officialSnapshot, true) ||
       stableJson(requestedEnvelope.officialSnapshot) !== stableJson(currentOfficial) ||
       typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) ||
       expectedRevision !== currentRevision) {
@@ -703,7 +706,8 @@ export function isDelegatedExamWorkspaceSaveAllowed(
   const savedWorkspace = isPlainObject(currentWorkspace) ? currentWorkspace : null;
   const requestedWorkspace = requestedEnvelope.workspace ?? null;
   if (requestedWorkspace === null) return true;
-  if (!isPlainObject(requestedWorkspace) || !validExamCorePayload(requestedWorkspace.payload)) return false;
+  if (!isPlainObject(requestedWorkspace) ||
+      !validExamCorePayload(requestedWorkspace.payload, requestedWorkspace.mode === "edit")) return false;
 
   const protectedBaseline = savedWorkspace && isPlainObject(savedWorkspace.payload)
     ? savedWorkspace.payload
