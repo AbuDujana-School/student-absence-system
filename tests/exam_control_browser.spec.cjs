@@ -14283,10 +14283,9 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
   }];
   await openExam(page, { role:"admin", payload, workspaceMode:false });
   await expectExamBootComplete(page, 15000);
-  // The edit controls live inside the distribution manager; open that surface
-  // before entering the official-edit workspace.
+  // Enter the official-edit workspace through the current three-card landing.
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
+  await page.locator("#edm-home-edit").click();
   mark("waiting for workspace edit mode");
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
@@ -17693,9 +17692,12 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   await expect(replacementButton).toHaveAttribute("aria-pressed", "true");
   // Resuming an approved edit opens the teacher/day matrix. Assign the selected
   // reserve directly to the occupied teacher row; the displaced teacher is held.
+  // Grade 12 remains a separately scheduled/paid roster. Use the seat editor
+  // for the paid committee rather than the 9–11 teacher/day fairness matrix.
+  await resumedEditor.locator('[data-editor-view="board"]').click();
   const replacementTarget = resumedEditor.locator(
-    '.edm-ie-matrix tbody tr[data-editor-matrix-teacher="interactive-paid-teacher-2"] .matrix-task.committee'
-  ).first();
+    '[data-editor-pick-seat="interactive-paid-exam_c22|inv1"]'
+  );
   await expect(replacementTarget).toBeVisible();
   await replacementTarget.click();
   const replaced = await page.evaluate(() => ({
@@ -17723,8 +17725,9 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   const secondReplacementButton = resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-4"]');
   await secondReplacementButton.click();
   await expect(secondReplacementButton).toHaveAttribute("aria-pressed", "true");
+  await resumedEditor.locator('[data-editor-view="board"]').click();
   await resumedEditor.locator(
-    '.edm-ie-matrix tbody tr[data-editor-matrix-teacher="interactive-paid-teacher-3"] .matrix-task.committee'
+    '[data-editor-pick-seat="interactive-paid-exam_c22|inv1"]'
   ).click();
   await expect(resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-3"]')).toBeVisible();
   await resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-3"]').click();
@@ -17732,9 +17735,7 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
     window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
   )).not.toContain("interactive-paid-teacher-3");
   await resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]').click();
-  await resumedEditor.locator(
-    '.edm-ie-matrix tbody tr[data-editor-matrix-teacher="interactive-paid-teacher-4"] .matrix-task.committee'
-  ).click();
+  await resumedEditor.locator('[data-editor-pick-seat="interactive-paid-exam_c22|inv1"]').click();
   const restoredAfterUnhold = await page.evaluate(() => ({
     seat: window.ExamInteractiveAssignmentEditor.getRows()
       .find(item => item.uid === "interactive-paid-exam_c22")?.inv1?.id || "",
