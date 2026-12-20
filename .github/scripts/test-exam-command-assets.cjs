@@ -507,6 +507,8 @@ assert.match(rules, /const reservePlan=standbyPlanner\.plan\([\s\S]*?plannedAll,
   'Reserve ranking must use the shared planner over the candidate schedule without synthesizing a duplicate workload ledger.');
 assert.match(rules, /state\.pendingDistributionProposal\?\.grade12Committees/,
   'Critical-day release analysis must include proposed, not-yet-approved Grade 12 duties.');
+assert.match(rules, /const paidGrade12Source=Array\.isArray\(state\.pendingDistributionProposal\?\.grade12Committees\)[\s\S]*?:\(Array\.isArray\(state\.assignments\)\?state\.assignments:\[\]\)[\s\S]*?proposedGrade12=paidGrade12Source\.filter\(isPaidCommittee\)/,
+  'Critical-day analysis must use proposed Grade 12 duties when a new proposal is active, otherwise the saved official Grade 12 duties.');
 assert.match(rules, /proposedPaidTeacherDates.has\(String\(teacher\.id\)\+'\\|'\+normalizeDate\(date\)\)/,
   'Proposed paid Grade 12 recipients must be excluded while matching core committee seats, not only from reserve.');
 assert.match(rules, /state\.standbyRequiredPerPeriod \?\? 1,[\s\S]*?proposedGrade12/,
