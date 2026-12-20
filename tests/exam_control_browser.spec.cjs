@@ -9533,7 +9533,9 @@ test("Grade 11 grouped subjects keep actual release triggers separate from linke
   expect(result.actualGroupSubjects).toEqual(["الأحياء","التاريخ","الدراسات الاجتماعية","الفيزياء"]);
   expect(result.releaseRows).toEqual([
     { subject:"الدراسات الاجتماعية",group:"social",teacherCount:4,matchKeys:["الدراسات الاجتماعية"] },
-    { subject:"الفيزياء",group:"science",teacherCount:4,matchKeys:["الفيزياء"] }
+    // The Physics release benefits the Physics teacher and Biology beneficiary;
+    // Chemistry and Environmental Science retain their independent decisions.
+    { subject:"الفيزياء",group:"science",teacherCount:2,matchKeys:["الفيزياء"] }
   ]);
 });
 
