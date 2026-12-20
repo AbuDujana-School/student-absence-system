@@ -11,6 +11,12 @@ const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 const manager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
 const printCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
+assert.match(printCenter, /function whatsappDailyDates\(\)[\s\S]*?uniqueDates\(Array\.isArray\(state\.examSchedule\)/,
+  'WhatsApp daily dates must derive from the current official exam schedule.');
+assert.match(printCenter, /var reportDates = whatsappDailyDates\(\)/,
+  'The WhatsApp model must include every school day in the official date span, even without saved committees.');
+assert.doesNotMatch(printCenter, /2026\/12\/20|2026\/12\/30/,
+  'Future WhatsApp rosters must not use a fixed 2026 exam date span.');
 
 // The editor's live mutations may only reach durable storage through explicit Save Draft.
 assert.match(html, /examInteractiveDraftSaveAuthorized/,
