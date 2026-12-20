@@ -62,7 +62,7 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-d
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261220-correction-draft-save-4';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-matrix-cohort-period-alias-3';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-floor-monitor-day-count-4';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261220-floor-monitor-day-count-4') &&
