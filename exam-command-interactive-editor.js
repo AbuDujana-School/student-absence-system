@@ -985,6 +985,8 @@
       }
       const editable=mode==='proposal'||mode==='edit';
       const approvalButton=byId(mode==='proposal'?'edm-proposal-approve':'exam-workspace-approve-edit');
+      const workspaceApi=window.ExamDistributionWorkspace;
+      const apiApprovalDisabled=mode==='edit'&&workspaceApi?.canApproveOfficialEdit!==true;
       const storageItemsPending=temporaryHoldIds.size+stagedSeatKeys.size;
       const approvalBlockedByStorage=storageItemsPending>0;
       const approvalDisabled=!approvalButton||approvalButton.disabled||approvalButton.classList.contains('hidden')||
@@ -1005,7 +1007,7 @@
           ?'<button type="button" class="btn" data-editor-save-draft'+(!hasUnsavedChanges?' disabled':'')+'>حفظ المسودة فقط</button>'+
            '<button type="button" class="btn primary" data-editor-save-approve data-editor-approve'+
              (approvalBlockedByStorage||editOfficialDisabled||saveAndApproveBusy||
-             !approvalButton||approvalButton.disabled?' disabled':'')+
+             apiApprovalDisabled?' disabled':'')+
              ' title="يحفظ المسودة أولاً، ثم يعتمد التوزيع رسمياً بعد فحص جميع اللجان والقيود">حفظ واعتماد التوزيع بالكامل</button>'
           :'<button type="button" class="btn primary" data-editor-approve'+(approvalDisabled?' disabled':'')+'>اعتماد المقترح وحفظه</button>') :
           '<button type="button" class="btn primary" data-editor-start-edit'+(editOfficialDisabled?' disabled':'')+'>تعديل التوزيع المعتمد</button>')+
@@ -1641,9 +1643,8 @@
       notify('اعتماد التوزيع بالكامل متاح لمدير النظام العام فقط.','warning');
       return false;
     }
-    const officialApproveButton=byId('exam-workspace-approve-edit');
-    if(!officialApproveButton||officialApproveButton.disabled){
-      notify('الاعتماد الرسمي متوقف حالياً بسبب تعارض المزامنة أو حالة الكنترول. عالج الحالة أولاً.','warning');
+    if(api?.canApproveOfficialEdit!==true){
+      notify('الاعتماد الرسمي غير متاح حالياً؛ تحقق من مزامنة الكنترول وصلاحية مدير النظام العام.','warning');
       return false;
     }
     if(temporaryHoldIds.size||stagedSeatKeys.size){
