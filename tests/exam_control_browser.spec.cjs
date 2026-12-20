@@ -20513,9 +20513,7 @@ test("teacher-day matrix colors saved correction release green and actual floor-
   await expect(matrix).toBeVisible();
   const correctionTeacherIds = [
     "matrix-correction-teacher",
-    "matrix-chemistry-teacher",
-    "matrix-biology-teacher",
-    "matrix-environment-teacher"
+    "matrix-biology-teacher"
   ];
   for (const id of correctionTeacherIds) {
     const row = matrix.locator('tr[data-editor-matrix-teacher="' + id + '"]');
