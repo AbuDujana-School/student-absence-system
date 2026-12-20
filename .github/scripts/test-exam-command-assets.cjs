@@ -624,6 +624,10 @@ assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأسا�
 
 assert.match(html, /StandbyAllocator: Object\.freeze/);
 assert.match(html, /standbyPlanner\.plan|StandbyAllocator/);
+assert.match(interactiveEditor, /function standbyCacheSnapshot\([\s\S]*?function getCachedStandbyPlan\([\s\S]*?cacheKey===standbyPlanCacheKey[\s\S]*?standbyPlanCacheValue/,
+  'Interactive redraws must reuse a content-keyed reserve plan and invalidate it when plan inputs change.');
+assert.match(browserTests, /Display-only redraws should reuse the reserve result[\s\S]*?state\.floorMonitorAssignments = \[/,
+  'The browser suite must cover reserve-cache reuse and invalidation after a floor-duty change.');
 assert.match(html, /plan\(committees, roster, releaseMap, teacherStats, requiredPerPeriod = 1, additionalAssignments = \[\]\)/,
   'The reserve planner must accept proposed Grade 12 duties without saving them as official assignments.');
 assert.match(html, /grade12Plan\.committees/,
