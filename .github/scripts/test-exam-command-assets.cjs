@@ -62,10 +62,10 @@ const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-d
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261220-correction-draft-save-4';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-touch-matrix-select-5';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-touch-matrix-select-6';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-whatsapp-dynamic-span-2';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261220-whatsapp-dynamic-span-2') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-whatsapp-dynamic-span-3';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261220-whatsapp-dynamic-span-3') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -385,6 +385,11 @@ assert.equal(html.split(distributionManagerScriptHref).length - 1, 1,
   'Exam Control must load exactly one dedicated distribution manager');
 assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
   'Exam Control must load the versioned interactive distribution editor');
+assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
+  sw.includes("'" + officialPrintCenterScriptHref + "'"),
+  'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v339';/,
+  'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
   'The settings copy must explain that multiple same-day committees are a non-overlapping edit-only exception.');
