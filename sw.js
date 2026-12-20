@@ -1,9 +1,10 @@
 // 2026-12-20: merge latest main safeguards with full-cohort correction, matrix and draft-safe editor.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v341';
+const CACHE_NAME = 'abudujana-app-v342';
 const APP_SHELL = [
   './',
   './index.html',
+  './pearl-emerald-royale.css?v=20261220-dashboard-palette-1',
   './manifest.webmanifest',
   './logo.png',
   './sw.js',
