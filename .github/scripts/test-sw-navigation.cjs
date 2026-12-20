@@ -155,7 +155,19 @@ async function navigate(path) {
   assert.ok(precachedCss, 'Extracted Exam Control CSS must be precached for offline use');
   assert.ok(precachedCore, 'Exam Control core utilities/config must be precached for offline use');
   assert.ok(precachedDateUtils, 'Exam Control date/time utilities must be precached for offline use');
-  assert.ok(precachedRules, 'Exam Control teacher parsing and constraint rules must be precached for offline use');
+  const expectedRulesAsset = examControlAssets.find(asset => String(asset).startsWith('./exam-command-rules.js'));
+  const expectedRulesCacheKey = storageKey(runtimeCacheNameMatch[1], rulesUrl);
+  assert.ok(precachedRules,
+    'Exam Control teacher parsing and constraint rules must be precached for offline use. ' +
+    JSON.stringify({
+      runtimeCache:runtimeCacheNameMatch[1],
+      rulesAsset:expectedRulesAsset,
+      rulesUrl:toUrl(rulesUrl),
+      expectedRulesCacheKey,
+      storedRulesKey:entries.has(expectedRulesCacheKey),
+      runtimeCacheKeys:[...entries.keys()].filter(key=>key.startsWith(runtimeCacheNameMatch[1]+'|')).slice(0,40),
+      allRuleAssets:examControlAssets.filter(asset=>String(asset).includes('exam-command-rules.js'))
+    }));
   assert.ok(precachedViewer, 'Exam Control read-only committee viewer must be precached for offline use');
   assert.ok(precachedReports, 'Exam Control print/report engine must be precached for offline use');
   assert.ok(precachedOfficialPrintCenter, 'Official exam print center must be precached for offline use');

@@ -4697,6 +4697,10 @@ body:not(.theme-light) #exam-distribution-manager .edm-grade12-policy .edm-polic
 .edm-release-status.none{color:#64748b}
 .edm-release-status.pending{color:#a16207}
 .edm-release-status.invalid{color:#b91c1c}
+.edm-release-recommendation{
+  display:block;margin-top:5px;padding:6px 8px;border-right:3px solid #d97706;
+  border-radius:7px;background:#fffbeb;color:#92400e;font-size:9px;font-weight:850;line-height:1.65;
+}
 .edm-release-actions{display:flex;gap:5px;flex-wrap:wrap}
 .edm-release-actions button{
   min-height:32px;padding:6px 9px;border-radius:8px;border:1px solid #0f766e;
@@ -4729,6 +4733,9 @@ body:not(.theme-light) .edm-release-status.released{color:#6ee7b7}
 body:not(.theme-light) .edm-release-status.none{color:#cbd5e1}
 body:not(.theme-light) .edm-release-status.pending{color:#fcd34d}
 body:not(.theme-light) .edm-release-status.invalid{color:#fca5a5}
+body:not(.theme-light) .edm-release-recommendation{
+  background:#3c2b12;color:#fde68a;border-right-color:#f59e0b;
+}
 body:not(.theme-light) .edm-release-count{color:#7dd3fc!important}
 body:not(.theme-light) .edm-release-actions button[data-edm-release-none]{
   background:#243e58;border-color:#69819a;color:#f8fafc;
@@ -5037,3 +5044,236 @@ body:not(.theme-light) #exam-distribution-manager .edm-special-heading h3,body:n
 body:not(.theme-light) #exam-distribution-manager .edm-special-note,body:not(.theme-light) #exam-distribution-manager .edm-special-event p,body:not(.theme-light) #exam-distribution-manager .edm-special-heading p{color:#CBD5E1}
 @media(max-width:760px){#exam-distribution-manager .edm-special-config{grid-template-columns:1fr}#exam-distribution-manager .edm-special-stage-list{grid-template-columns:repeat(2,minmax(0,1fr))}#exam-distribution-manager [data-special-save-config]{width:100%}}
 @media(max-width:520px){#exam-distribution-manager .edm-special-slots{grid-template-columns:1fr}#exam-distribution-manager .edm-special-events-heading{align-items:stretch;flex-direction:column}#exam-distribution-manager .edm-special-events-heading button{width:100%}#exam-distribution-manager .edm-special-proposal{grid-template-columns:1fr}#exam-distribution-manager .edm-special-proposal [data-special-proposal-save],#exam-distribution-manager .edm-special-proposal [data-special-proposal-cancel]{grid-column:1;width:100%}}
+
+
+/* Primary and additional standby plan — isolated from the committee allocation grid. */
+#exam-distribution-manager .edm-standby-policy-control{
+  display:grid;grid-template-columns:minmax(220px,320px) minmax(0,1fr);align-items:center;gap:12px;
+  margin-top:12px;padding:13px;border:1px solid rgba(6,95,70,.22);border-radius:13px;
+  background:linear-gradient(110deg,rgba(236,253,245,.92),rgba(248,250,252,.94));
+}
+#exam-distribution-manager .edm-standby-policy-control label{
+  display:grid;gap:6px;color:#0b192c;font-size:.84rem;font-weight:900;
+}
+#exam-distribution-manager .edm-standby-policy-control select{
+  width:100%;min-height:40px;padding:7px 10px;border:1px solid #9bcdb8;border-radius:9px;
+  background:#fff;color:#064e3b;font:inherit;font-weight:800;
+}
+#exam-distribution-manager .edm-standby-policy-control .edm-policy-hint{
+  margin:0;color:#475569;font-size:.78rem;line-height:1.8;
+}
+#exam-distribution-manager .edm-standby-plan{display:grid;gap:10px}
+#exam-distribution-manager .edm-standby-period{
+  display:grid;gap:10px;padding:12px;border:1px solid rgba(6,95,70,.2);border-radius:12px;
+  background:linear-gradient(145deg,#fff,#f8fbf9);
+}
+#exam-distribution-manager .edm-standby-period>header{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding-bottom:7px;border-bottom:1px solid #dce9e2;color:#0b192c;font-size:.86rem;
+}
+#exam-distribution-manager .edm-standby-period>header span{
+  padding:3px 8px;border-radius:20px;background:#e7f5ed;color:#065f46;font-size:.74rem;font-weight:900;
+}
+#exam-distribution-manager .edm-standby-columns{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+}
+#exam-distribution-manager .edm-standby-columns section{
+  min-width:0;padding:10px;border:1px solid #d9e7df;border-radius:10px;background:#fff;
+}
+#exam-distribution-manager .edm-standby-columns section:first-child{
+  border-color:#93c5fd;background:linear-gradient(145deg,#eff6ff,#fff);
+}
+#exam-distribution-manager .edm-standby-columns section:last-child{
+  border-color:#fcd34d;background:linear-gradient(145deg,#fffbeb,#fff);
+}
+#exam-distribution-manager .edm-standby-columns h4{
+  margin:0 0 7px;color:#0b192c;font-size:.82rem;font-weight:950;
+}
+#exam-distribution-manager .edm-standby-columns ol,
+#exam-distribution-manager .edm-standby-columns ul{
+  display:grid;gap:7px;margin:0;padding-inline-start:23px;
+}
+#exam-distribution-manager .edm-standby-columns li{
+  padding:6px 7px;border-radius:8px;background:rgba(255,255,255,.82);color:#0b192c;
+  font-size:.78rem;line-height:1.65;
+}
+#exam-distribution-manager .edm-standby-columns li strong{display:block;font-weight:950}
+#exam-distribution-manager .edm-standby-columns li small{
+  display:block;color:#52647a;font-size:.72rem;line-height:1.65;
+}
+#exam-distribution-manager .edm-standby-shortage{
+  margin:0;padding:8px 10px;border:1px solid #fca5a5;border-radius:8px;
+  background:#fef2f2;color:#991b1b;font-size:.78rem;font-weight:900;line-height:1.7;
+}
+#exam-distribution-manager .edm-proposal-notice details>ul{
+  max-height:290px;overflow:auto;overscroll-behavior:contain;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-policy-control{
+  border-color:rgba(45,212,191,.28);background:linear-gradient(110deg,rgba(6,78,59,.35),rgba(11,25,44,.82));
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-policy-control label,
+body:not(.theme-light) #exam-distribution-manager .edm-standby-period>header{
+  color:#F8FAFC;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-policy-control select{
+  border-color:rgba(45,212,191,.4);background:#102338;color:#F8FAFC;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-policy-control .edm-policy-hint,
+body:not(.theme-light) #exam-distribution-manager .edm-standby-columns li small{
+  color:#CBD5E1;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-period{
+  border-color:rgba(45,212,191,.24);background:linear-gradient(145deg,rgba(15,23,42,.86),rgba(11,25,44,.96));
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-columns section,
+body:not(.theme-light) #exam-distribution-manager .edm-standby-columns li{
+  border-color:rgba(148,163,184,.26);background:rgba(15,23,42,.55);color:#F8FAFC;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-columns section:first-child{
+  border-color:rgba(96,165,250,.4);background:rgba(30,64,175,.13);
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-columns section:last-child{
+  border-color:rgba(251,191,36,.38);background:rgba(146,64,14,.12);
+}
+body:not(.theme-light) #exam-distribution-manager .edm-standby-columns h4{color:#F8FAFC}
+@media(max-width:760px){
+  #exam-distribution-manager .edm-standby-policy-control{grid-template-columns:1fr}
+  #exam-distribution-manager .edm-standby-columns{grid-template-columns:1fr}
+}
+
+
+/* Clean three-card entry for Exam Control distribution management. */
+#exam-distribution-manager .edm-home-view{
+  min-height:min(680px,calc(100dvh - 36px));
+  display:flex;flex-direction:column;justify-content:center;
+  padding:34px 22px 42px;background:linear-gradient(180deg,#f8fafc 0%,#fff 100%);
+  border-radius:18px;color:#0f2a44;
+}
+#exam-distribution-manager .edm-home-heading{
+  width:min(980px,100%);margin:0 auto 22px;text-align:center;
+}
+#exam-distribution-manager .edm-home-eyebrow{
+  display:inline-block;margin-bottom:8px;color:#a9821f;font-size:11px;font-weight:900;letter-spacing:.08em;
+}
+#exam-distribution-manager .edm-home-heading h2{
+  margin:0;color:#0f2a44;font-size:24px;font-weight:950;line-height:1.4;
+}
+#exam-distribution-manager .edm-home-heading p{
+  margin:5px auto 0;max-width:640px;color:#64748b;font-size:13px;line-height:1.8;
+}
+#exam-distribution-manager .edm-home-cards{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:16px;width:min(980px,100%);margin:0 auto;
+}
+#exam-distribution-manager .edm-home-card{
+  position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:10px;
+  min-width:0;min-height:246px;padding:28px 20px 22px;
+  border:1px solid #dbe2ea;border-top:5px solid #c59b27;border-radius:10px;
+  background:#fff;color:#0f2a44;text-align:right;cursor:pointer;
+  box-shadow:0 5px 18px rgba(15,42,68,.07);
+  transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+}
+#exam-distribution-manager .edm-home-card:hover{
+  transform:translateY(-3px);border-color:#c59b27;box-shadow:0 12px 26px rgba(15,42,68,.12);
+}
+#exam-distribution-manager .edm-home-card:focus-visible,
+#exam-distribution-manager .edm-home-back:focus-visible,
+#exam-distribution-manager .edm-floor-settings-button:focus-visible{
+  outline:3px solid #0e7490;outline-offset:3px;
+}
+#exam-distribution-manager .edm-home-card-icon{
+  display:flex;align-items:center;justify-content:center;width:48px;height:48px;
+  border:1px solid #ead9a7;border-radius:12px;background:#fffbeb;color:#8a6717;
+  font-size:22px;font-weight:900;
+}
+#exam-distribution-manager .edm-home-card strong{
+  display:block;margin-top:4px;color:#0f2a44;font-size:19px;font-weight:900;line-height:1.5;
+}
+#exam-distribution-manager .edm-home-card>span:not(.edm-home-card-icon){
+  color:#52647a;font-size:13px;font-weight:500;line-height:1.8;
+}
+#exam-distribution-manager .edm-home-card small{
+  display:block;margin-top:auto;padding-top:12px;border-top:1px solid #eef2f7;
+  color:#9a741d;font-size:11px;font-weight:800;line-height:1.7;
+}
+#exam-distribution-manager .edm-main-view{
+  max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;
+}
+#exam-distribution-manager .edm-home-back{
+  min-height:36px;padding:7px 12px;border:1px solid #b9c7d5;border-radius:9px;
+  background:#fff;color:#15344f;font-size:11px;font-weight:900;cursor:pointer;
+}
+#exam-distribution-manager .edm-workspace-view-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin:12px 0;padding:10px 13px;border:1px solid #cbd5e1;border-right:4px solid #c59b27;
+  border-radius:10px;background:#f8fafc;
+}
+#exam-distribution-manager .edm-workspace-view-heading h2{
+  margin:0;color:#0f2a44;font-size:17px;font-weight:950;
+}
+#exam-distribution-manager .edm-workspace-view-heading p{
+  margin:3px 0 0;color:#64748b;font-size:11px;line-height:1.7;
+}
+#exam-distribution-manager #edm-settings-view{
+  display:grid;gap:14px;padding:4px 0 18px;
+}
+#exam-distribution-manager #edm-settings-view>.edm-policy-box{
+  margin:0;
+}
+#exam-distribution-manager #edm-floor-monitor-settings{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  border-color:#e8d8aa;background:#fffdf7;
+}
+#exam-distribution-manager .edm-floor-settings-copy{min-width:0;flex:1}
+#exam-distribution-manager .edm-floor-settings-copy h3{
+  margin:0;color:#0f2a44;font-size:16px;font-weight:950;
+}
+#exam-distribution-manager .edm-floor-settings-button{
+  display:flex;align-items:center;gap:9px;min-height:48px;padding:9px 14px;
+  border:1px solid #c59b27;border-radius:10px;background:#0f2a44;color:#fff;
+  text-align:right;cursor:pointer;
+}
+#exam-distribution-manager .edm-floor-settings-button>span{font-size:19px;color:#f4d77c}
+#exam-distribution-manager .edm-floor-settings-button strong{font-size:12px;font-weight:900}
+#exam-distribution-manager .edm-floor-settings-button small{display:block;color:#d8e2ee;font-size:10px}
+#exam-distribution-manager .edm-workspace-actions{margin-bottom:10px}
+#exam-distribution-manager .edm-workspace-view-heading,
+#exam-distribution-manager #edm-workspace-toolbar,
+#exam-distribution-manager #edm-proposal-notice,
+#exam-distribution-manager #edm-dates-panel,
+#exam-distribution-manager #edm-details-panel{scroll-margin-top:10px}
+body:not(.theme-light) #exam-distribution-manager .edm-home-view{
+  background:linear-gradient(180deg,#10243a 0%,#0b192c 100%);color:#f8fafc;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-home-heading h2{color:#f8fafc}
+body:not(.theme-light) #exam-distribution-manager .edm-home-heading p{color:#cbd5e1}
+body:not(.theme-light) #exam-distribution-manager .edm-home-card{
+  border-color:#38516b;border-top-color:#c59b27;background:#142b42;color:#f8fafc;
+  box-shadow:0 6px 20px rgba(0,0,0,.22);
+}
+body:not(.theme-light) #exam-distribution-manager .edm-home-card:hover{border-color:#c59b27}
+body:not(.theme-light) #exam-distribution-manager .edm-home-card strong{color:#f8fafc}
+body:not(.theme-light) #exam-distribution-manager .edm-home-card>span:not(.edm-home-card-icon){color:#cbd5e1}
+body:not(.theme-light) #exam-distribution-manager .edm-home-card small{border-color:#38516b;color:#f2d47d}
+body:not(.theme-light) #exam-distribution-manager .edm-home-card-icon{
+  border-color:#69582c;background:#3b321d;color:#f4d77c;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-home-back{
+  border-color:#526b84;background:#1b344d;color:#f8fafc;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-workspace-view-heading{
+  border-color:#38516b;border-right-color:#c59b27;background:#142b42;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-workspace-view-heading h2{color:#f8fafc}
+body:not(.theme-light) #exam-distribution-manager .edm-workspace-view-heading p{color:#cbd5e1}
+body:not(.theme-light) #exam-distribution-manager #edm-floor-monitor-settings{
+  border-color:#6b5a30;background:#1b2e42;
+}
+body:not(.theme-light) #exam-distribution-manager .edm-floor-settings-copy h3{color:#f8fafc}
+@media(max-width:760px){
+  #exam-distribution-manager .edm-home-cards{grid-template-columns:minmax(0,1fr);gap:12px}
+  #exam-distribution-manager .edm-home-view{min-height:0;padding:24px 14px}
+  #exam-distribution-manager .edm-home-card{min-height:190px;padding:21px 17px}
+  #exam-distribution-manager .edm-home-heading h2{font-size:21px}
+  #exam-distribution-manager .edm-main-view{max-height:calc(100dvh - 12px)}
+}

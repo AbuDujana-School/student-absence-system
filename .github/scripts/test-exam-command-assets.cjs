@@ -29,6 +29,7 @@ const floorMonitorManager = fs.readFileSync('exam-command-floor-monitor-manager.
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
+const browserTests = fs.readFileSync('tests/exam_control_browser.spec.cjs', 'utf8');
 const examControlIntegration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const homeHtml = fs.readFileSync('index.html', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
@@ -45,10 +46,10 @@ inlineExamScripts.forEach((match, index) => {
 assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
   'Exam Control must define the Grade 12 print route only once');
 
-const stylesheetHref = './exam-command.css?v=20261218-distribution-actions-2';
+const stylesheetHref = './exam-command.css?v=20261219-three-card-settings-1';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
-const rulesScriptHref = './exam-command-rules.js?v=20261219-full-subject-correction-pool-1';
+const rulesScriptHref = './exam-command-rules.js?v=20261220-actual-subject-beneficiary-keys-12';
 const viewerScriptHref = './exam-command-viewer.js?v=20261216-committee-overrides-1';
 const reportsScriptHref = './exam-command-reports.js?v=20261218-grade12-paid-print-1';
 const allocationScriptHref = './exam-command-allocation.js?v=20261219-release-independent-fairness-1';
@@ -60,11 +61,11 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261219-t
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-floor-exception-group-1';
-const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261220-correction-draft-save-4';
+const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-matrix-cohort-period-alias-3';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-floor-monitor-dot-wa-1';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261219-floor-monitor-dot-wa-1') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-floor-monitor-day-count-4';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261220-floor-monitor-day-count-4') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -72,6 +73,18 @@ assert.ok(officialPrintCenterScriptHref.endsWith('20261219-floor-monitor-dot-wa-
   officialPrintCenter.includes("printWindow.print()") &&
   officialPrintCenter.includes("function safeRefreshDateOptions()"),
   'The print-center asset must preserve the desktop delegated click path, both mobile touch routes, the top-level print handoff, and safe startup');
+assert.match(officialPrintCenter, /hours: 'كشف رصد ساعات المراقبة الفعلية'/,
+  'The hours report must use the exact PDF document title.');
+assert.match(officialPrintCenter, /أيام المراقبة<\/th>/,
+  'The hours report must not add unique-date wording to the day heading.');
+assert.match(officialPrintCenter, /class=\"oh-kpis\"[\\s\\S]*?actualExamDayCount[\\s\\S]*?grade12TeacherCount/,
+  'All four workload KPIs must be calculated from the current report model.');
+assert.match(officialPrintCenter, /oh-total-progress/,
+  'The hours report must include a relative total-hours progress bar.');
+assert.match(officialPrintCenter, /afterprint[\\s\\S]*?restoreFrameTitle/,
+  'Print preview titles must be restored through afterprint.');
+assert.doesNotMatch(officialPrintCenter, /setTimeout\(function \(\) \{\s*try \{ previewDocument\.title = previousTitle/,
+  'Print preview title restoration must not rely on a timeout.');
 const specialCommitteeScriptHref = './exam-command-special-committee.js?v=20261218-special-session-overlap-3';
 assert.equal((html.match(/<link[^>]+exam-command\.css[^>]*>/g) || []).length, 1,
   'Exam Control must load exactly one external stylesheet');
@@ -372,6 +385,27 @@ assert.equal(html.split(distributionManagerScriptHref).length - 1, 1,
   'Exam Control must load exactly one dedicated distribution manager');
 assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
   'Exam Control must load the versioned interactive distribution editor');
+assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
+  html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
+  'The settings copy must explain that multiple same-day committees are a non-overlapping edit-only exception.');
+assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.length[\s\S]*?intervals\.some\(\(item,index\)=>index>0&&item\.start<intervals\[index-1\]\.end\)/,
+  'Manual edit may retain multiple same-day committees only when every reliable interval is non-overlapping.');
+assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
+  'Every committee in a multi-committee same-day edit must carry the same teacher override marker.');
+
+assert.ok(interactiveEditor.includes("tasks.length?tasks.join(''):'<div class=\"matrix-empty\"") &&
+  interactiveEditor.includes("id+' .edm-ie-matrix .matrix-empty{min-height:42px;background:#fff"),
+  'A teacher/day cell with no committee, correction, floor or special duty must remain completely white.');
+assert.match(interactiveEditor, /getExamPeriodId\(item\)/,
+  'The matrix must normalize floor-monitor period aliases when matching official exam periods.');
+assert.match(html, /date: String\(c\.date \|\| ''\),[\s\S]*?startMin: Number\.isSafeInteger\(c\.startMin\) \? c\.startMin : null,[\s\S]*?endMin: Number\.isSafeInteger\(c\.endMin\) \? c\.endMin : null/,
+  'Same-day edit approvals must persist the official committee date and safe integer time intervals.');
+assert.match(html, /manualSameDayAssignmentOverrideTeacherIds:\s*Array\.isArray\(c\.manualSameDayAssignmentOverrideTeacherIds\)/,
+  'StorageManager must serialize same-day manual edit exception markers on committee rows.');
+assert.match(html, /manualSameDayAssignmentOverrideTeacherIds:\s*Array\.isArray\(s\?\.manualSameDayAssignmentOverrideTeacherIds\)/,
+  'StorageManager must restore same-day manual edit exception markers from local or cloud workspace snapshots.');
+assert.match(html, /item\.manualSameDayAssignmentOverrideTeacherIds == null[\s\S]*?new Set\(item\.manualSameDayAssignmentOverrideTeacherIds\)/,
+  'The local recovery parser must validate same-day exception marker arrays before hydration.');
 assert.ok(interactiveEditor.includes('function candidateIssue') &&
   interactiveEditor.includes('dashboardManualOverride') &&
   interactiveEditor.includes('data-editor-store') &&
@@ -397,17 +431,43 @@ assert.ok(storageSelectionPolicy.includes('available-special') &&
   interactiveEditor.includes('function hasSpecialDutyOverlapOnDate') &&
   interactiveEditor.includes('some(row=>specialDuty(teacher,row))'),
   'A special-committee duty must remain selectable only for non-overlapping target periods');
+assert.match(interactiveEditor, /\\.matrix-empty\\{min-height:42px;background:#fff\\}/,
+  'A teacher-day matrix cell with no correction, floor, special or committee task must remain entirely white.');
 assert.ok(interactiveEditor.includes('data-editor-cancel-proposal') && interactiveEditor.includes("byId('edm-proposal-discard')"),
   'The interactive proposal editor must preserve the existing cancel-preview action');
 assert.ok(interactiveEditor.includes('approvalDisabled=!approvalButton||approvalButton.disabled||approvalButton.classList.contains(\'hidden\')') &&
   interactiveEditor.includes("data-editor-approve'+(approvalDisabled?' disabled':'')"),
   'The editor approval control must mirror the general-administrator authorization state');
+assert.match(interactiveEditor, /function patchMatrixAfterSave\([\s\S]*?renderTeacherDayMatrix\(rows,'edit',stats,affectedIds\)/,
+  'Interactive matrix moves must rerender only the affected teacher rows.');
+assert.match(interactiveEditor, /data-editor-matrix-teacher=/,
+  'Teacher rows must expose stable identities for surgical DOM updates.');
+assert.match(interactiveEditor, /data-editor-matrix-order=/,
+  'Teacher matrix rows must retain their original directory order across incremental updates.');
+assert.match(interactiveEditor, /partialRows\.forEach\(nextRow=>\{[\s\S]*?body\.insertBefore\(nextRow,before\|\|null\)/,
+  'Incremental teacher row updates must reinsert only changed rows at their stable sort positions.');
+assert.match(interactiveEditor, /current\.replaceWith\(nextRow\)/,
+  'The matrix must preserve unaffected DOM rows instead of rebuilding the entire table.');
+assert.match(interactiveEditor, /affectedIds\.forEach\(id=>\{[\s\S]*?current\.remove\(\)/,
+  'The matrix must remove stale affected rows when a drag changes a teacher search match.');
 assert.ok(html.includes('src="' + distributionManagerScriptHref + '"'),
   'Exam Control must load the versioned distribution manager');
 assert.ok(html.includes('id="exam-distribution-manager"') &&
   html.includes('id="edm-date-list"') && html.includes('id="edm-committee-body"') &&
   html.includes('id="edm-auto-run"'),
   'The distribution manager must expose the date summary, committee table and explicit whole-period allocation action');
+assert.ok(html.includes('id="edm-home-view"') &&
+  html.includes('data-edm-home-action="edit"') &&
+  html.includes('data-edm-home-action="new"') &&
+  html.includes('data-edm-home-action="settings"') &&
+  html.includes('id="edm-workspace-view"') &&
+  html.includes('id="edm-settings-view"'),
+  'Distribution management must begin with the three-card landing and separate workspace/settings views');
+assert.ok(distributionManager.includes("async function openWorkspaceFromLanding(mode)") &&
+  distributionManager.includes("async function openSettingsFromLanding()") &&
+  distributionManager.includes("applyManagerView('home')") &&
+  distributionManager.includes("workspace.begin(mode)"),
+  'The three distribution cards must navigate to the existing isolated edit/new workspace APIs');
 assert.ok(html.indexOf(cloudScriptHref) < html.indexOf(distributionManagerScriptHref) &&
   html.indexOf(distributionManagerScriptHref) < html.indexOf(printGatesScriptHref) &&
   html.indexOf(printGatesScriptHref) < html.lastIndexOf('<script>'),
@@ -421,6 +481,95 @@ assert.ok(distributionManager.includes('StorageManager.save()') &&
   distributionManager.includes('flushExamCloudSave()') &&
   distributionManager.includes('runDistribution(true)'),
   'Manual and automatic allocation changes must use the existing cloud-save and authorized distribution paths');
+assert.match(rules, /analyzeGradingReleaseDates\(committees, teacherRoster, scheduleRows, baseReleaseMap/);
+assert.match(distributionManager, /async function analyzeGradingReleaseDates\(\)[\s\S]*?ConstraintValidator\.analyzeGradingReleaseDates/);
+assert.match(distributionManager, /row\.recommendationAnalyzed&&row\.recommendedReleaseDate/);
+assert.ok(html.includes('id="edm-release-analyze"') && html.includes('id="edm-release-analysis-status"'),
+  'The correction-release panel must expose an explicit admin analysis action and status.');
+assert.match(distributionManager, /لم يتغير أي تاريخ أو توزيع محفوظ/);
+assert.ok(rules.includes(".replace(/\\s+/g,' ').trim()"),
+  'Release tokens must normalize Arabic subject whitespace instead of matching literal backslashes.');
+assert.match(rules, /const requiredNationality = String\(getRequiredMonitorNationality\(committee\) \|\| ''\)/,
+  'Critical-day analysis must enforce the existing one-seat nationality policy.');
+assert.match(rules, /function getGradingGroupsForExam\(exam\)[\s\S]*?const actualSubject = String\(exam\?\.subject \|\| ''\)\.trim\(\);[\s\S]*?const keys = actualSubject[\s\S]*?normalizeTeacherExamSubject\(actualSubject\)/,
+  'Release triggers must be derived from the actual subject field, never linked beneficiary subject keys.');
+assert.doesNotMatch(rules, /exam\?\.subjKeys/,
+  'The trigger-group resolver must not read beneficiary-link subject keys.');
+assert.match(rules, /const rawSubjectKeys = isTrackSubject[\s\S]*?\),\s*subjectLabel\s*\]/,
+  'The actual exam subject must always remain among beneficiary match keys even when legacy subjKeys omit it.');
+assert.match(rules, /const groups = this\.getGradingGroupsForExam\(\{\s*subject: subjectKey\s*\}\)/,
+  'The actual exam subject alone must trigger a release; beneficiary subject keys must not become triggers.');
+assert.doesNotMatch(rules, /subject: subjectLabel,\s*subjKeys: subjectMatchKeys/,
+  'Linked beneficiary subjects must not leak into the correction-release trigger decision.');
+assert.match(rules, /const standbyPlanner=window\.ExamDistributionEngine\?\.StandbyAllocator/,
+  'Critical-day analysis must evaluate the mobile-reserve planner.');
+assert.match(rules, /const reservePlan=standbyPlanner\.plan\([\s\S]*?plannedAll,[\s\S]*?roster,[\s\S]*?map,\s*\[\],[\s\S]*?state\.standbyRequiredPerPeriod \?\? 1/,
+  'Reserve ranking must use the shared planner over the candidate schedule without synthesizing a duplicate workload ledger.');
+assert.match(rules, /state\.pendingDistributionProposal\?\.grade12Committees/,
+  'Critical-day release analysis must include proposed, not-yet-approved Grade 12 duties.');
+assert.match(rules, /proposedPaidTeacherDates.has\(String\(teacher\.id\)\+'\\|'\+normalizeDate\(date\)\)/,
+  'Proposed paid Grade 12 recipients must be excluded while matching core committee seats, not only from reserve.');
+assert.match(rules, /state\.standbyRequiredPerPeriod \?\? 1,[\s\S]*?proposedGrade12/,
+  'The critical-day reserve projection must pass proposed Grade 12 committees into the shared planner.');
+assert.match(rules, /reserveEvaluationAvailable=false[\s\S]*?reserveEvaluationAvailable===true/,
+  'A failed or empty reserve projection must never be presented as a complete day.');
+assert.match(rules, /reserveShortage=null;[\s\S]*?reserveEvaluationAvailable=false/,
+  'A failed partial reserve projection must clear its availability flag as well as its counts.');
+assert.match(rules, /تعذر التحقق من الاحتياط الأساسي لهذا اليوم/,
+  'The admin must see an explicit unverified-reserve warning if reserve scoring fails.');
+assert.match(html, /floorDuties\.forEach\(record => \{[\s\S]*?addActualDuty\(record\?\.teacherId, duty\)/,
+  'Floor-monitor duties must contribute to actual supervision load through the shared reserve ledger.');
+assert.match(html, /const isPaidRecord = item => typeof isGrade12CommitteeRecord === 'function'[\s\S]*?isGrade12CommitteeRecord\(item\)/,
+  'The live reserve planner must identify Grade 12 paid assignments through the shared stage-record helper.');
+assert.match(html, /paidAssignments\.forEach\(item => \{[\s\S]*?assigned\.add\(String\(id\)\)/,
+  'The live reserve plan must exclude paid Grade 12 teachers from the same-date core reserve pool.');
+assert.match(html, /assigned\.add\(String\(id\)\)/);
+assert.match(distributionManager, /row\.reserveShortage[\s\S]*?row\.reserveAdditionalAvailable/,
+  'The admin must see primary and additional reserve coverage beside each critical-day recommendation.');
+assert.match(distributionManager, /const affected=roster\.filter\(teacher=>[\s\S]*?ConstraintValidator\.isGradingReleaseDay\(teacher,date,releasePlan\.releaseMap\)/,
+  'Moving a correction date must check every teacher affected by the subject cohort, not only the dragged teacher.');
+assert.match(distributionManager, /const committee=assignments\.find\(item=>dayKey\(item\.date\)===date[\s\S]*?const special=specialRecords\.find\(item=>dayKey\(item\.date\)===date[\s\S]*?floorChecker\(teacher,\{date\}\)/,
+  'The complete correction cohort must be free of committee, special-committee and floor-monitor duties on the target date.');
+const correctionMoveStart = distributionManager.indexOf('async function moveCorrectionReleaseDate');
+const correctionMoveEnd = distributionManager.indexOf('window.ExamDistributionManagerAPI', correctionMoveStart);
+const correctionMoveSource = distributionManager.slice(correctionMoveStart, correctionMoveEnd);
+assert.match(correctionMoveSource, /const officialSnapshotBeforeMove=JSON\.stringify\(envelopeBeforeMove\?\.officialSnapshot\|\|null\)/,
+  'Correction moves must capture the official snapshot before saving.');
+assert.match(correctionMoveSource, /persistedDraftDecision\?\.status==='release'[\s\S]*?officialSnapshotUnchanged/,
+  'A successful correction move must be saved in the edit draft while the official snapshot remains unchanged.');
+assert.doesNotMatch(correctionMoveSource, /state\.distributionDirty!==true/,
+  'An already-dirty edit draft must not be reported as a failed correction move after it is safely persisted.');
+assert.match(browserTests, /moving a correction date remains a successful edit-draft save when other draft changes already exist/,
+  'A pre-existing dirty edit draft must retain a moved correction date without changing the official snapshot.');
+
+
+assert.match(rules, /if\(required<2&&lock\.inv2Id\)invalidFixed\+\+/,
+  'A fixed second-seat pin must invalidate a one-seat committee in critical-day coverage analysis.');
+assert.match(rules, /const shortage=invalidFixed\+Math\.max\(0,required-matched\)/,
+  'Critical-day coverage must include invalid extra manual seat locks in its shortage score.');
+assert.match(rules, /reserveShortage=dayPeriods\.reduce/);
+assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأساسي ناقص/);
+
+assert.match(html, /StandbyAllocator: Object\.freeze/);
+assert.match(html, /standbyPlanner\.plan|StandbyAllocator/);
+assert.match(html, /plan\(committees, roster, releaseMap, teacherStats, requiredPerPeriod = 1, additionalAssignments = \[\]\)/,
+  'The reserve planner must accept proposed Grade 12 duties without saving them as official assignments.');
+assert.match(html, /grade12Plan\.committees/,
+  'The new-distribution flow must pass its proposed paid Grade 12 assignments into reserve conflict checks.');
+const reserveAssignedSetIndex = html.indexOf('const assigned = assignedByDate.get(date) || new Set();');
+const reservePaidFilterIndex = html.indexOf('paidAssignments.forEach(item =>', reserveAssignedSetIndex);
+assert.match(html, /const rosterById = new Map\(\)[\s\S]*?const people = \[\.\.\.rosterById\.values\(\)\]/,
+  'Duplicate teacher IDs must be collapsed before reserve candidates are generated.');
+assert.match(rules, /endMin:Number\.isFinite\(Number\(record\?\.endMin\)\)[\s\S]*?getExamPeriodId\(scheduled\)/,
+  'Critical-day floor workload must preserve the resolved full scheduled interval for deduplication.');
+assert.ok(html.includes('const dutyIdentity = (record, teacherId)') &&
+  html.includes('const workloadById = new Map(people.map(teacher') &&
+  html.includes('floorDuties.forEach(record => {'),
+  'Reserve workload must include the current core, Grade 12, special and floor-monitor duty ledgers.');
+assert.ok(reserveAssignedSetIndex >= 0 && reservePaidFilterIndex > reserveAssignedSetIndex,
+  'Paid Grade 12 same-day exclusions must run after the per-date assigned-teacher set is initialized.');
+assert.ok(html.includes('const hours = Number(stat.hours || 0);'),
+  'The reserve planner must not add specialCommitteeHours twice after it is already included in hours.');
 assert.ok(/ConstraintValidator\.validateSchedule\(\s*list/.test(distributionManager) &&
   distributionManager.includes('violations.length === 0'),
   'A day must not show complete when its assignments contain same-day or eligibility violations');
@@ -448,6 +597,9 @@ assert.ok(cloud.includes('const requestTimeout = setTimeout(() => controller.abo
   'Cloud writes must have a finite timeout and report local-cache write failures');
 assert.ok(core.includes('...(Array.isArray(teacher.stageIds) ? { stageIds: teacher.stageIds.slice() } : {})'),
   'Teacher stage eligibility must survive the existing assignment snapshot serializer');
+assert.match(allocation, /hasResolvableClassification = teacher\.classificationNeedsReview !== true \|\|[\\s\\S]*?getTeacherDirectorySubjectClassification\(teacher\.subject\)/);
+assert.match(rules, /hasResolvableClassification = teacher\.classificationNeedsReview !== true \|\|/);
+assert.match(html, /hasResolvableClassification = teacher\.classificationNeedsReview !== true \|\|/);
 assert.ok(allocation.includes('baseEligibilityByTeacher') &&
   allocation.includes('teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)') &&
   allocation.includes('!isCoreTeacherUnavailableOnDate(teacher, committee.date, committee)'),
@@ -949,9 +1101,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v321['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v337['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v185['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v205['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1021,13 +1173,20 @@ assert.ok(assetsMatch[1].includes(distributionManagerScriptHref),
   'Service Worker must precache the exact versioned distribution manager URL');
 assert.ok(assetsMatch[1].includes(interactiveEditorScriptHref),
   'Service Worker must precache the interactive editor for offline operation');
-assert.ok(html.includes('id="btn-floor-monitor-manager"') &&
+const floorMonitorEntryIndex = html.indexOf('id="btn-floor-monitor-manager"');
+const settingsViewIndex = html.indexOf('id="edm-settings-view"');
+const headerStartIndex = html.indexOf('class="exam-command-header-main');
+const navigationStartIndex = html.indexOf('class="exam-command-navigation');
+assert.ok(floorMonitorEntryIndex > settingsViewIndex &&
+  html.includes('id="edm-floor-monitor-settings"') &&
   html.includes('title="مراقبو الدور"') &&
-  html.includes('aria-label="مراقبو الدور"') &&
-  html.includes('w-9 h-9') &&
+  html.includes('aria-label="إدارة مراقبي الدور"') &&
+  html.includes('class="edm-floor-settings-button"') &&
   html.includes('id="modal-floor-monitor-manager"') &&
-  html.includes('src="' + floorMonitorManagerScriptHref + '"'),
-  'The independent floor-monitor manager must be a compact accessible icon beside committee distribution');
+  html.includes('src="' + floorMonitorManagerScriptHref + '"') &&
+  headerStartIndex >= 0 && navigationStartIndex > headerStartIndex &&
+  !html.slice(headerStartIndex,navigationStartIndex).includes('id="btn-floor-monitor-manager"'),
+  'The floor-monitor entry must live in unified distribution settings, outside the page header, while preserving its original modal and script');
 assert.match(html, /id="btn-print-menu" type="button" aria-haspopup="dialog"/,
   'The print center button must retain valid dialog semantics');
 assert.ok(assetsMatch[1].includes(floorMonitorManagerScriptHref),
@@ -1150,8 +1309,10 @@ const refinementSource = allocation.slice(refinementStart, refinementEnd);
 assert.ok(refinementStart >= 0 && refinementEnd > refinementStart &&
   !/standbyEligibleByPeriod|minimumStandbyToPreserve|standbyCountByPeriod/.test(refinementSource),
   'Final fairness refinement must optimize core committee seats without making optional reserve coverage a required seat');
-assert.doesNotMatch(rules, /buildStandbyPlan|StandbyAllocator|requiredStandby|standbyShortages/,
-  'The exam rules must not generate reserve plans, quotas or shortage metrics');
+assert.doesNotMatch(rules, /buildStandbyPlan|requiredStandby|standbyShortages/,
+  'The exam rules must not define a duplicate reserve allocator or independent reserve quota.');
+assert.match(rules, /window\.ExamDistributionEngine\?\.StandbyAllocator/,
+  'Critical-day reserve coverage must reuse the shared public standby planner instead of a second allocator.');
 assert.match(html, /const minimumDailyMonitorStaff = Math\.max\(0,[\s\S]*?Number\(item\.minimumTeachers \?\? item\.requiredSeats \?\? 0\)/);
 assert.doesNotMatch(html, /const minimumDailyStaff = dailyRequirement\.peak/,
   'The automatic distribution precheck must not include the optional reserve target in monitor-seat capacity');
@@ -1336,7 +1497,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v321['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v337['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1370,7 +1531,8 @@ assert.ok(officialPrintCenter.includes('ساعات المراقبة (9–11)') &
   !officialPrintCenter.includes('ساعات الثاني عشر المدفوعة') &&
   !officialPrintCenter.includes('الدبلوم العام') &&
   officialPrintCenter.includes('إجمالي الساعات') &&
-  officialPrintCenter.includes('أيام المراقبة (تواريخ فريدة)') &&
+  officialPrintCenter.includes('<th class="oh-days-head">أيام المراقبة</th>') &&
+  !officialPrintCenter.includes('أيام المراقبة (تواريخ فريدة)') &&
   officialPrintCenter.includes("var grade12Mark = hasGrade12Duty ? '✓' : 'X';") &&
   officialPrintCenter.includes('class="oh-grade12-mark ') &&
   officialPrintCenter.includes('classCode:printClassLabel(record)') &&
@@ -1886,7 +2048,8 @@ assert.ok(oneDayHours.roster[0].id === 'print-t2' &&
 const combinedDayHours = printApi.hoursModel('combined',[printDate1]);
 assert.equal(combinedDayHours.roster.find(teacher => teacher.id === 'print-t1')?.actualDutyCount,1,
   'Combined workload must count a teacher/date once even when the teacher has more than one period assignment');
-assert.ok(printApi.hoursHtml([printDate1]).includes('أيام المراقبة (تواريخ فريدة)'),
+assert.ok(printApi.hoursHtml([printDate1]).includes('<th class="oh-days-head">أيام المراقبة</th>') &&
+  !printApi.hoursHtml([printDate1]).includes('أيام المراقبة (تواريخ فريدة)'),
   'The combined actual-hours report must expose the unique-date count beside the hours total');
 const comprehensiveDay = printApi.comprehensiveReportHtml([printDate1]);
 const comprehensiveCoreModel = printApi.signatureModel(printDate1, 'core');

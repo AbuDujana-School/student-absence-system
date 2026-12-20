@@ -7,6 +7,9 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync('exam-command.html', 'utf8');
 const editor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
+const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
+const manager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+const printCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
 
 // The editor's live mutations may only reach durable storage through explicit Save Draft.
 assert.match(html, /examInteractiveDraftSaveAuthorized/,
@@ -98,6 +101,16 @@ assert.ok(moveStart >= 0 && moveEnd > moveStart,
 const moveSource = editor.slice(moveStart, moveEnd);
 assert.doesNotMatch(moveSource, /clearFloorDutyForDate/,
   'Moving a committee monitor must never erase a same-day floor-monitor duty.');
+assert.match(editor, /currentMode\(\)!=='edit'\)return 'التوزيع الجديد لا يسمح بأكثر من لجنة للمعلم في اليوم نفسه.'/,
+  'Only manual editing of the approved distribution may allow a second same-day committee.');
+assert.match(editor, /manualSameDayAssignmentOverrideTeacherIds/,
+  'Manual same-day assignments must be explicitly marked on every involved committee record.');
+assert.match(editor, /item.start<intervals\[index-1\].end/,
+  'Manual same-day committee assignments must reject overlapping time intervals.');
+assert.match(editor, /editorView==='matrix'\?renderTeacherDayMatrix/,
+  'The editor must expose the teacher-by-day matrix view.');
+assert.match(editor, /matrix-task correction[\s\S]*matrix-task floor/,
+  'Correction and floor-monitor duties must have separate matrix cell styles.');
 assert.match(moveSource, /candidateIssue\(person,target,rows,ignored,targetSlot\)/,
   'A floor-monitor duty must be validated as a same-day conflict before committee assignment.');
 assert.doesNotMatch(
@@ -105,6 +118,273 @@ assert.doesNotMatch(
   /floorReleasable|متاح بعد إلغاء مراقبة الدور/,
   'Floor monitors must not be offered as available committee candidates.'
 );
+
+// Correction-release triggers and beneficiary cohorts are deliberately separate.
+assert.match(rules, /science:\s*\{\s*label:\s*'معلمو العلوم[\s\S]*?matchSubjects:\s*\['العلوم','الفيزياء','الكيمياء','العلوم البيئية','الأحياء'\]/,
+  'A qualifying Science release must benefit Physics, Chemistry, Biology and Environmental Science teachers.');
+assert.match(rules, /'الفيزياء':\s*\['science'\][\s\S]*?'الكيمياء':\s*\['science'\][\s\S]*?'العلوم البيئية':\s*\['science'\][\s\S]*?'الأحياء':\s*\[\]/,
+  'Physics, Chemistry and Environmental Science trigger Science release; Biology alone does not.');
+assert.match(rules, /social:\s*\{\s*label:\s*'معلمو الدراسات الاجتماعية'[\s\S]*?matchSubjects:\s*\['الدراسات الاجتماعية \(يشمل التاريخ والجغرافيا\)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية'\]/,
+  'A Social Studies release must include all linked History/Geography/This Is My Country/Civilization teachers.');
+assert.match(rules, /'الدراسات الاجتماعية':\s*\['social'\][\s\S]*?'هذا وطني':\s*\['social'\][\s\S]*?'التاريخ':\s*\[\][\s\S]*?'الجغرافيا':\s*\[\][\s\S]*?'الجغرافيا الاقتصادية':\s*\[\][\s\S]*?'الحضارة الإسلامية':\s*\[\]/,
+  'Only Social Studies and This Is My Country open a Social release; linked subjects are beneficiaries only.');
+assert.match(rules, /if \(groupId === 'science'\)\s*\{\s*return EXAM_GRADING_RELEASE_GROUP_META\.science\.matchSubjects;\s*\}/,
+  'Biology and Environmental Science teachers must match Science cohort release tokens.');
+assert.match(rules, /'الدراسات الاجتماعية \(يشمل التاريخ والجغرافيا\)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية'\s*\]\.includes\(normalized\)\) return 'social';/,
+  'Teachers recorded under linked social subject names must resolve to the common Social cohort.');
+assert.match(rules, /workingDayOffset !== null && workingDayOffset >= 3/,
+  'A correction release must follow three complete working days and use a school working day.');
+assert.match(rules, /minimumReleaseDate,\s*releaseDate: status === 'released'/,
+  'Every release row, including a pending one, must expose its earliest eligible date.');
+assert.match(manager, /const minimumReleaseDate = !policyLocked && row\.minimumReleaseDate/,
+  'The correction date picker must enforce the earliest eligible date before any save attempt.');
+assert.match(manager, /أقرب تاريخ مسموح: '\+ minimumReleaseDate/,
+  'The pending release row must tell the administrator the earliest eligible date without saving it.');
+assert.match(manager, /releaseOffset === null \|\| releaseOffset < 3/,
+  'Individual correction decisions must reject dates before three complete working days.');
+assert.match(manager, /releaseOffset === null \|\| releaseOffset < 3/,
+  'Bulk correction dates must reject dates before three complete working days.');
+// Standby planning is independent from committee allocation and is shown in both the proposal and unassigned pool.
+assert.match(html, /StandbyAllocator:\s*Object\.freeze\(/,
+  'The engine must expose the independent standby planner.');
+assert.match(html, /standbyRequiredPerPeriod:\s*state\.standbyRequiredPerPeriod/,
+  'The configured primary-reserve count must persist in the core snapshot.');
+assert.match(html, /'standbyRequiredPerPeriod', 'grade12DedicatedTeacherIds'/,
+  'The standby policy must be part of the official snapshot identity.');
+assert.match(manager, /function renderStandbyAssignments\([\s\S]*?احتياط أساسي[\s\S]*?احتياط إضافي/,
+  'Each exam date must display primary and additional standby by period.');
+assert.match(manager, /function saveStandbyRequiredPerPeriod\([\s\S]*?freshDistributionWorkspaceActive/,
+  'Only the general administrator may change the reserve policy before calculating a new proposal.');
+assert.match(editor, /edm-ie-reserve-tag basic/,
+  'The unassigned teacher pool must label primary standby teachers.');
+assert.match(editor, /edm-ie-reserve-tag additional/,
+  'The unassigned teacher pool must label additional standby teachers.');
+assert.match(editor, /standbyBasicByTeacherDateCache\.get\(String\(teacher\.id\)\+'\|'\+dateKey\(target\.date\)\)/,
+  'A primary standby teacher must remain tied to their selected period even after the temporary render context is cleared.');
+assert.match(html, /additionalByDate\.get\(date\)[\s\S]*?additionalReserved\.has\(item\.id\)/,
+  'An additional standby teacher must not be listed for multiple periods in one day.');
+assert.match(html, /specialOverlap[\s\S]*?start<Number\(group\.endMin\)&&Number\(group\.startMin\)<end/,
+  'A special-committee duty blocks standby only when its actual time overlaps the exam period.');
+assert.match(html, /nationality===requiredNationality/,
+  'Standby candidates must meet each committee’s configured nationality requirement.');
+assert.match(printCenter, /oh-correction-day/,
+  'Correction days must be printed with their dedicated green cell class.');
+assert.match(printCenter, /oh-floor-day/,
+  'Floor-monitor days must be printed with their dedicated pink cell class.');
+assert.match(printCenter, /oh-empty-day/,
+  'Days without any duty must retain the empty white cell class.');
+assert.match(printCenter, /if \(!duty \|\| !duty\.entries\.length\) return;[\s\S]*?actualCount\+\+/,
+  'Correction and floor-monitor-only days must not increment actual committee supervision days.');
+assert.match(printCenter, /if \(!duty\.entries\.length && corrections\.length\)[\s\S]*?oh-correction-day/,
+  'Correction-only days must be printed as correction, not as supervision.');
+assert.match(printCenter, /if \(!duty\.entries\.length && duty\.floorMonitor\)[\s\S]*?oh-floor-day/,
+  'Floor-monitor-only days must be printed separately from committee supervision.');
+
+// The fast teacher/day matrix accepts direct committee-card reassignment only in edit mode.
+assert.match(editor, /data-editor-matrix-drop="true"/,
+  'Teacher/day cells must expose the direct committee-card drop target.');
+assert.match(editor, /function matrixCardDropIssue\([\s\S]*?candidateIssue\(teacher,sourceRow,rowsCache,new Set\(\),slot\)/,
+  'Matrix drops must validate the target teacher using the existing eligibility policy.');
+assert.match(editor, /dateKey\(sourceRow\.date\)!==dateKey\(targetDate\)/,
+  'Matrix editing must not alter the official exam date.');
+assert.match(editor, /matrix-drop-blocked/,
+  'Unavailable targets must be shown in red during drag.');
+assert.match(editor, /data-editor-staging-drop="true"/,
+  'The interactive editor must provide a dedicated drop target for individual committee-seat cards.');
+assert.match(editor, /function stageCommitteeSeat\([\s\S]*?row\[slot\]=null[\s\S]*?stagedSeatKeys\.add\(key\)/,
+  'Staging must preserve a committee seat task while returning its teacher to the available pool.');
+assert.match(editor, /function assignStagedSeatToTeacher\([\s\S]*?candidateIssue\(teacher,row,rows,new Set\(\),parsed\.slot\)/,
+  'A staged task must be revalidated against the real teacher, stage, subject, date and duty constraints before assignment.');
+assert.match(editor, /data-editor-unstage/,
+  'A staged committee-seat card must be returnable to its original vacant seat.');
+assert.match(editor, /stagedSeats:\[\.\.\.stagedSeatKeys\]/,
+  'Undo snapshots must include the staged committee-seat list.');
+assert.match(editor, /stagedSeatKeys:\[\.\.\.stagedSeatKeys\]/,
+  'The workspace editor state must persist staged seat IDs independently from the teacher hold pool.');
+assert.match(editor, /hasStagedSeats:\(\)=>stagedSeatKeys\.size>0/,
+  'The editor must expose staged tasks so official approval can reject incomplete distributions.');
+assert.match(html, /hasStagedSeats\?\.\(\) === true[\s\S]*?لا يمكن اعتماد التوزيع وفي صندوق تخزين بطاقات اللجان/,
+  'Official distribution approval must be blocked while any staged committee seat remains unassigned.');
+assert.match(html, /\['temporaryHoldIds','stagedSeatKeys'\]/,
+  'The workspace envelope must whitelist only the known editor-state fields.');
+assert.match(payloadValidation, /allowedFields = new Set\(\["temporaryHoldIds", "stagedSeatKeys"\]\)[\s\S]*?stagedSeatKeys\.length > 1000/,
+  'The cloud payload validator must bound and validate staged committee-seat keys.');
+assert.match(editor, /matrix-drop-ready/,
+  'Available targets must have visible valid-drop feedback.');
+assert.match(editor, /function correctionMoveIssue\([\s\S]*?floorDuty\(teacher,\{date\}\)[\s\S]*?specialDuty\(teacher,\{date\}\)/,
+  'Correction-day moves must turn red and be blocked when a teacher has committee/floor/special duty conflicts.');
+assert.match(editor, /correction-drop-blocked/,
+  'Unavailable correction destinations must be highlighted red.');
+assert.match(editor, /dragValidationCache/,
+  'Drag eligibility must be cached during pointer movement to avoid repeated full checks.');
+assert.match(manager, /preserveEditWorkspace[\s\S]*?StorageManager\.save\(\)/,
+  'A correction move in edit mode must persist inside the edit workspace without invalidating the allocation.');
+assert.match(manager, /const affected=roster\.filter\([\s\S]*?isGradingReleaseDay[\s\S]*?floorChecker\(teacher,\{date\}\)/,
+  'A moved correction day must validate every linked teacher against committees, special duties and active floor-monitor duties.');
+assert.match(manager, /saveGradingReleaseDecision\(row\.key,'release',date,\{preserveEditWorkspace:true\}\)/,
+  'Correction moves must use the safe edit-workspace save path.');
+assert.doesNotMatch(editor, /sameDayRows\.length>=2|group\.rows\.length>2/,
+  'Approved editing must allow any number of non-overlapping committees in one day.');
+assert.match(editor, /currentMode\(\)!=='edit'\)return 'التوزيع الجديد لا يسمح بأكثر من لجنة للمعلم في اليوم نفسه\.'/,
+  'The new-distribution rules must continue to reject multiple committees per teacher/day.');
+
+// Execute the actual standby planner with deterministic exam/teacher fixtures.
+function findMatchingBrace(source, startIndex) {
+  let depth = 0, quote = null, escaped = false, lineComment = false, blockComment = false;
+  for (let i = startIndex; i < source.length; i++) {
+    const ch = source[i], next = source[i + 1];
+    if (lineComment) { if (ch === '\n') lineComment = false; continue; }
+    if (blockComment) {
+      if (ch === '*' && next === '/') { blockComment = false; i++; }
+      continue;
+    }
+    if (quote) {
+      if (escaped) { escaped = false; continue; }
+      if (ch === '\\') { escaped = true; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '/' && next === '/') { lineComment = true; i++; continue; }
+    if (ch === '/' && next === '*') { blockComment = true; i++; continue; }
+    if (ch === "'" || ch === '"' || ch === '`') { quote = ch; continue; }
+    if (ch === '{') depth++;
+    else if (ch === '}' && --depth === 0) return i;
+  }
+  throw new Error('Unable to extract the StandbyAllocator object literal.');
+}
+const standbyAnchor = 'StandbyAllocator: Object.freeze(';
+const standbyAnchorIndex = html.indexOf(standbyAnchor);
+assert.ok(standbyAnchorIndex >= 0, 'StandbyAllocator must exist in the Exam Distribution Engine.');
+const standbyObjectStart = html.indexOf('{', standbyAnchorIndex + standbyAnchor.length);
+const standbyObjectEnd = findMatchingBrace(html, standbyObjectStart);
+const standbyObjectSource = html.slice(standbyObjectStart, standbyObjectEnd + 1);
+const specialRecords = [];
+const standbySandbox = {
+  getExamPeriodGroups(committees) {
+    const groups = new Map();
+    committees.forEach(committee => {
+      const date = String(committee.date || '');
+      const periodId = String(committee.periodId || '');
+      const key = date + '|' + periodId;
+      if (!groups.has(key)) groups.set(key, {
+        key, date, periodId, label:periodId === '1' ? 'الفترة الأولى' : 'الفترة الثانية',
+        startMin:Number(committee.startMin), endMin:Number(committee.endMin), committees:[]
+      });
+      groups.get(key).committees.push(committee);
+    });
+    return [...groups.values()].sort((a,b) =>
+      a.date.localeCompare(b.date) || a.startMin-b.startMin
+    );
+  },
+  getExamPeriodLabel(group) { return group.label; },
+  getRequiredMonitorNationality(committee) { return String(committee.requiredNationality || ''); },
+  teacherCanMonitorExamStage(teacher, stageId) {
+    return !Array.isArray(teacher.ineligibleStages) || !teacher.ineligibleStages.includes(stageId);
+  },
+  isCoreTeacherUnavailableOnDate(teacher, date) {
+    return (teacher.grade12Dates || []).includes(date);
+  },
+  window:{ ExamSpecialCommittee:{ getPrintRecords:() => specialRecords } },
+  ConstraintValidator:{
+    createFloorMonitorConflictChecker() {
+      return (teacher, duty) => (teacher.floorDates || []).includes(String(duty.date || ''));
+    },
+    isExcused(teacher,date) { return (teacher.excusedDates || []).includes(date); },
+    isGradingReleaseDay(teacher,date,map) {
+      return !!map?.[date]?.has(String(teacher.id));
+    },
+    isSubjectConflict(teacher,committee) {
+      return (teacher.blockedSubjects || []).includes(String(committee.subject || ''));
+    }
+  }
+};
+vm.createContext(standbySandbox);
+vm.runInContext('this.StandbyAllocator = Object.freeze(' + standbyObjectSource + ');', standbySandbox);
+const standbyDate = '2026/12/20';
+const makeCommittee = (uid,periodId,subject,startMin,endMin) => ({
+  uid,date:standbyDate,periodId,subject,stageId:'grade9',grade:'تاسع',
+  startMin,endMin,requiredNationality:'عماني',
+  inv1:{id:'reserve-assigned'},inv2:null
+});
+const standbyCommittees = [
+  makeCommittee('p1-history','1','التاريخ',480,600),
+  makeCommittee('p1-math','1','الرياضيات',480,600),
+  makeCommittee('p2-english','2','اللغة الإنجليزية',630,750)
+];
+const standbyTeachers = [
+  {id:'reserve-assigned',name:'مكلف بالفعل',nat:'عماني',subject:'رياضيات'},
+  {id:'reserve-high',name:'أعلى نصاب',nat:'عماني',subject:'رياضيات'},
+  {id:'reserve-mid',name:'نصاب متوسط',nat:'عماني',subject:'رياضيات'},
+  {id:'reserve-low',name:'نصاب أقل',nat:'عماني',subject:'رياضيات'},
+  {id:'reserve-subject',name:'متعارض جزئياً',nat:'عماني',subject:'تاريخ',blockedSubjects:['الرياضيات']},
+  {id:'reserve-expat',name:'جنسية غير مطلوبة',nat:'وافد',subject:'رياضيات'},
+  {id:'reserve-absent',name:'غائب',nat:'عماني',subject:'رياضيات',excusedDates:[standbyDate]},
+  {id:'reserve-floor',name:'مراقب دور',nat:'عماني',subject:'رياضيات',floorDates:[standbyDate]},
+  {id:'reserve-grade12',name:'مكلف بالثاني عشر',nat:'عماني',subject:'رياضيات',grade12Dates:[standbyDate]},
+  {id:'reserve-released',name:'مفرغ للتصحيح',nat:'عماني',subject:'رياضيات'}
+];
+const standbyStats = [
+  {id:'reserve-assigned',hours:30,daysSet:['2026/12/16','2026/12/17']},
+  {id:'reserve-high',hours:12,daysSet:['2026/12/17']},
+  {id:'reserve-mid',hours:8,daysSet:['2026/12/16']},
+  {id:'reserve-low',hours:4,daysSet:[]},
+  {id:'reserve-subject',hours:6,daysSet:[]},
+  {id:'reserve-expat',hours:15,daysSet:[]},
+  {id:'reserve-absent',hours:20,daysSet:[]},
+  {id:'reserve-floor',hours:18,daysSet:[]},
+  {id:'reserve-grade12',hours:17,daysSet:[]},
+  {id:'reserve-released',hours:16,daysSet:[]}
+];
+const releaseMapForStandby = {
+  [standbyDate]:new Set(['reserve-released'])
+};
+const standbyPlan = standbySandbox.StandbyAllocator.plan(
+  standbyCommittees,standbyTeachers,releaseMapForStandby,standbyStats,1
+);
+assert.equal(standbyPlan.periods.length,2,'Each real exam period must receive its own standby result.');
+assert.equal(standbyPlan.periods[0].basic[0]?.id,'reserve-high',
+  'The highest actual monitoring-hours teacher must be selected as the first basic reserve.');
+assert.equal(standbyPlan.periods[1].basic[0]?.id,'reserve-mid',
+  'A primary reserve must not be assigned to two periods on the same date.');
+assert.ok(!standbyPlan.periods.some(period=>period.basic.concat(period.additional).some(item=>item.id==='reserve-assigned')),
+  'A teacher already monitoring a committee that date must not be selected as standby, even with the highest workload.');
+const additionalIdsByPeriod = standbyPlan.periods.map(period => new Set(period.additional.map(item=>item.id)));
+for (const id of additionalIdsByPeriod[0]) {
+  assert.ok(!additionalIdsByPeriod[1].has(id),
+    'The same additional reserve teacher must not be advertised for two periods on one day: ' + id);
+  assert.ok(!standbyPlan.periods.some(period=>period.basic.some(item=>item.id===id)),
+    'A primary reserve for any period must not also appear as additional standby.');
+}
+const allowedSubject = standbyPlan.periods.flatMap(period=>period.basic.concat(period.additional))
+  .find(item=>item.id==='reserve-subject');
+assert.ok(allowedSubject && allowedSubject.eligibleCommitteeUids.includes('p1-history') &&
+  !allowedSubject.eligibleCommitteeUids.includes('p1-math'),
+  'A subject-conflicted reserve may only be listed for committees whose subjects they may monitor.');
+for (const blockedId of ['reserve-expat','reserve-absent','reserve-floor','reserve-grade12','reserve-released']) {
+  assert.ok(!standbyPlan.periods.some(period=>period.basic.concat(period.additional).some(item=>item.id===blockedId)),
+    'Unavailable/incorrectly qualified teachers must not enter a standby list: ' + blockedId);
+}
+const specialTeacher={id:'special-overlap',name:'تكليف خاص',nat:'عماني',subject:'رياضيات'};
+const ordinaryTeacher={id:'ordinary',name:'متاح',nat:'عماني',subject:'رياضيات'};
+specialRecords.push({
+  date:standbyDate,startMin:630,endMin:750,segments:[{startMin:630,endMin:750}],
+  inv1:{id:'special-overlap'}
+});
+const p1Only=standbySandbox.StandbyAllocator.plan(
+  [standbyCommittees[0]],[specialTeacher,ordinaryTeacher],{},[],0
+);
+const p2Only=standbySandbox.StandbyAllocator.plan(
+  [standbyCommittees[2]],[specialTeacher,ordinaryTeacher],{},[],0
+);
+assert.ok(p1Only.periods[0].additional.some(item=>item.id==='special-overlap'),
+  'A non-overlapping special-committee session must not block standby in an earlier period.');
+assert.ok(!p2Only.periods[0].additional.some(item=>item.id==='special-overlap'),
+  'An overlapping special-committee session must block standby in that period.');
+const shortPlan=standbySandbox.StandbyAllocator.plan(
+  [standbyCommittees[0]],[ordinaryTeacher],{},[],2
+);
+assert.equal(shortPlan.shortages[0]?.shortage,1,
+  'A shortage of primary reserve must be reported rather than filled with an ineligible teacher.');
 
 function clone(value) {
   return value == null ? value : JSON.parse(JSON.stringify(value));

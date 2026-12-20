@@ -503,24 +503,27 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   const directoryGroup = String(teacherObj?.directoryGroup || '').trim();
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   const explicit = getTeacherDirectorySubjectClassification(subject);
-  if (explicit) return explicit.groupId === 'science-environmental' ? 'science-biology' : explicit.groupId;
+  if (explicit) {
+    return ['science-physics','science-chemistry','science-biology','science-environmental'].includes(explicit.groupId)
+      ? 'science' : explicit.groupId;
+  }
   const subjectGroups = {
-    'الفيزياء': 'science-physics',
-    'الكيمياء': 'science-chemistry',
-    'الأحياء': 'science-biology',
-    'العلوم البيئية': 'science-biology'
+    'الفيزياء': 'science',
+    'الكيمياء': 'science',
+    'الأحياء': 'science',
+    'العلوم البيئية': 'science'
   };
-  // Resolve each science subject separately before considering a legacy
-  // combined science directory marker.
+  // Biology and Environmental Science belong to the same correction cohort
+  // as Physics/Chemistry, but only the configured trigger subjects below can
+  // create a release entitlement on their own.
   if (subjectGroups[subject]) return subjectGroups[subject];
-  if (directoryGroup === 'science-environmental') return 'science-biology'; // legacy alias
+  if (['science-physics','science-chemistry','science-biology','science-environmental'].includes(directoryGroup)) return 'science';
   if (['science','science-unclassified'].includes(directoryGroup)) return null;
   const knownGroups = new Set([
-    'science-physics','science-chemistry','science-biology','science-environmental',
-    'social','math','english','arabic','islamic',
+    'science','social','math','english','arabic','islamic',
     'activities-life-skills','activities-individual-skills','activities-it','activities-sports','activities-arts','activities-music'
   ]);
-  if (knownGroups.has(directoryGroup)) return directoryGroup === 'science-environmental' ? 'science-biology' : directoryGroup;
+  if (knownGroups.has(directoryGroup)) return directoryGroup;
   if (!subject || [
     'العلوم','العلوم البيئية','العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)',
     'أخصائي','فني','إداري / أخرى',
@@ -528,8 +531,10 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   ].includes(subject)) return null;
 
   const normalized = subject.replace(/\s+/g, ' ').trim();
-  if (normalized === 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' ||
-      normalized === 'الدراسات الاجتماعية') return 'social';
+  if ([
+    'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)','الدراسات الاجتماعية',
+    'هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية'
+  ].includes(normalized)) return 'social';
   if (normalized === 'الرياضيات' || normalized === 'الرياضيات الأساسية' ||
       normalized === 'الرياضيات المتقدمة') return 'math';
   if (normalized === 'اللغة الإنجليزية') return 'english';
@@ -543,35 +548,28 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
   return 'subject:' + normalized;
 }
 
-// Correction-release matching has its own subject-family keys and must not
-// inherit invigilation eligibility rules. Environmental science shares the
-// biology release family while retaining its own subject-specific release date.
-// This grouping does not restrict science teachers from invigilating science exams.
+// Correction-release matching has its own cohort keys and must not inherit
+// invigilation eligibility rules. A qualifying science release benefits the
+// entire science department, including Biology and Environmental Science;
+// a qualifying Social Studies release benefits every linked social subject.
+// This grouping does not alter which teachers may invigilate a subject.
 function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
-  // Correction release is a full-department pool. Physics and Chemistry remain
-  // independent; Biology and Environmental Science share one correction pool.
-  // Named science teachers do not inherit a broad "العلوم" alias.
-  if (groupId === 'science-biology') {
-    return EXAM_GRADING_RELEASE_GROUP_META['science-biology'].matchSubjects.slice();
-  }
-  if (groupId === 'science-physics' || groupId === 'science-chemistry') {
-    const matchSubjects = EXAM_GRADING_RELEASE_GROUP_META[groupId]?.matchSubjects || [];
-    return matchSubjects.length ? matchSubjects.slice() : (subject ? [subject] : []);
+  if (groupId === 'science') {
+    return EXAM_GRADING_RELEASE_GROUP_META.science.matchSubjects;
   }
 
-  // Correction release follows the teacher's school department rather than
-  // the exact exam-paper label. Social Studies staff share dates across history,
-  // economic geography, This Is My Country and Islamic Civilization; Mathematics
-  // staff share basic and advanced Mathematics. Sports and Arts aliases are
-  // likewise grouped under their single school department.
+  // Social Studies staff share release dates across History, Economic Geography,
+  // This Is My Country and Islamic Civilization. Mathematics staff share Basic
+  // and Advanced Mathematics. Sports and Arts aliases share their departments.
   if (groupId === 'social') return EXAM_GRADING_RELEASE_GROUP_META.social.matchSubjects;
   if (groupId === 'math') return EXAM_GRADING_RELEASE_GROUP_META.math.matchSubjects;
   if (groupId === 'activities-sports') return EXAM_GRADING_RELEASE_GROUP_META['activities-sports'].matchSubjects;
   if (groupId === 'activities-arts') return EXAM_GRADING_RELEASE_GROUP_META['activities-arts'].matchSubjects;
   return subject ? [subject] : [];
 }
+
 function getTeacherStageIds(teacherObj) {
   const candidates = ['stageIds','stages','teachingStages','allowedStages','gradeIds','grades'];
   for (const field of candidates) {
@@ -687,21 +685,13 @@ function getCorrectionReleasePolicy(stageId, groupId, subjectMatchKeys, schedule
 }
 
 const EXAM_GRADING_RELEASE_GROUP_META = {
-  'science-physics': {
-    label: 'معلمو الفيزياء',
-    matchSubjects: ['الفيزياء']
-  },
-  'science-chemistry': {
-    label: 'معلمو الكيمياء',
-    matchSubjects: ['الكيمياء']
-  },
-  'science-biology': {
-    label: 'معلمو الأحياء',
-    matchSubjects: ['الأحياء','العلوم البيئية']
+  science: {
+    label: 'معلمو العلوم (الفيزياء والكيمياء والأحياء والعلوم البيئية)',
+    matchSubjects: ['العلوم','الفيزياء','الكيمياء','العلوم البيئية','الأحياء']
   },
   social: {
     label: 'معلمو الدراسات الاجتماعية',
-    matchSubjects: ['الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا الاقتصادية','الحضارة الإسلامية']
+    matchSubjects: ['الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)','الدراسات الاجتماعية','هذا وطني','التاريخ','الجغرافيا','الجغرافيا الاقتصادية','الحضارة الإسلامية']
   },
   math: { label: 'معلمو الرياضيات', matchSubjects: ['الرياضيات','الرياضيات الأساسية','الرياضيات المتقدمة'] },
   english: { label: 'معلمو اللغة الإنجليزية', matchSubjects: ['اللغة الإنجليزية'] },
@@ -715,22 +705,34 @@ const EXAM_GRADING_RELEASE_GROUP_META = {
 };
 
 function getGradingGroupsForExam(exam) {
-  const rawKeys = Array.isArray(exam?.subjKeys) && exam.subjKeys.length
-    ? exam.subjKeys
-    : [exam?.subject || ''];
-  const keys = [...new Set(rawKeys.map(normalizeTeacherExamSubject).filter(Boolean))];
+  // Only the actual configured exam subject can trigger a release decision.
+  // subjKeys are beneficiary-link metadata used after a group is triggered;
+  // treating them as trigger subjects incorrectly releases History/Geography
+  // or Biology when they share a cohort with another subject.
+  const actualSubject = String(exam?.subject || '').trim();
+  const keys = actualSubject
+    ? [...new Set([normalizeTeacherExamSubject(actualSubject)].filter(Boolean))]
+    : [];
   const subjectToGroups = {
-    'العلوم': ['science-physics','science-chemistry','science-biology'],
-    'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)': ['science-physics','science-chemistry','science-biology'],
-    'الفيزياء': ['science-physics'],
-    'الكيمياء': ['science-chemistry'],
-    'الأحياء': ['science-biology'],
-    'العلوم البيئية': ['science-biology'],
+    // Only Physics, Chemistry and Environmental Science grant the Science
+    // department a release entitlement. Biology is part of the beneficiary
+    // cohort, but an exam in Biology alone must not trigger that entitlement.
+    'العلوم': ['science'],
+    'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)': ['science'],
+    'الفيزياء': ['science'],
+    'الكيمياء': ['science'],
+    'العلوم البيئية': ['science'],
+    'الأحياء': [],
+    // Only Social Studies and "This Is My Country" grant the Social department
+    // a release entitlement. History, Economic Geography and Islamic Civilization
+    // are linked beneficiaries, not independent triggers.
+    'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)': ['social'],
     'الدراسات الاجتماعية': ['social'],
     'هذا وطني': ['social'],
-    'التاريخ': ['social'],
-    'الجغرافيا الاقتصادية': ['social'],
-    'الحضارة الإسلامية': ['social'],
+    'التاريخ': [],
+    'الجغرافيا': [],
+    'الجغرافيا الاقتصادية': [],
+    'الحضارة الإسلامية': [],
     'الرياضيات': ['math'],
     'الرياضيات الأساسية': ['math'],
     'الرياضيات المتقدمة': ['math'],
@@ -1034,17 +1036,20 @@ const ConstraintValidator = {
         const isTrackSubject = trackOptions.some(option => normalizeKey(option) === subjectKey);
         const rawSubjectKeys = isTrackSubject
           ? [subjectLabel]
-          : matchingRecords.flatMap(record =>
-              Array.isArray(record.subjKeys) && record.subjKeys.length ? record.subjKeys : [record.subject || subjectLabel]
-            );
+          : [
+              ...matchingRecords.flatMap(record =>
+                Array.isArray(record.subjKeys) && record.subjKeys.length ? record.subjKeys : [record.subject || subjectLabel]
+              ),
+              subjectLabel
+            ];
         const subjectMatchKeys = [...new Set((rawSubjectKeys.length ? rawSubjectKeys : [subjectLabel])
           .map(normalizeKey)
           .filter(Boolean)
           .flatMap(key => key === 'العلوم (شامل: فيزياء/كيمياء/أحياء/بيئية)' ? ['العلوم'] : [key]))];
-        const groups = this.getGradingGroupsForExam({
-          subject: subjectLabel,
-          subjKeys: subjectMatchKeys
-        });
+        // Trigger eligibility follows the actual configured exam subject only.
+        // subjectMatchKeys remain beneficiary-matching keys and must never turn
+        // linked History/Economic Geography/Biology aliases into trigger subjects.
+        const groups = this.getGradingGroupsForExam({ subject: subjectKey });
         if (!groups.length) return;
 
         groups.forEach(group => {
@@ -1071,7 +1076,11 @@ const ConstraintValidator = {
             : (decisionStatus === 'release' ? String(decision.date || '').trim().replace(/-/g, '/') : '');
           const workingDayOffset = policy.mode === 'manual'
             ? getSchoolWorkingDayOffset(event.examDate, selectedDate) : null;
-          const dateIsValid = decisionStatus !== 'release' || validExamDate(selectedDate);
+          const minimumReleaseDate = policy.mode === 'manual'
+            ? getSchoolWorkingDayDate(event.examDate, 3).replace(/-/g, '/') : '';
+          const dateIsValid = decisionStatus !== 'release' ||
+            (validExamDate(selectedDate) &&
+              (policy.mode !== 'manual' || (workingDayOffset !== null && workingDayOffset >= 3)));
           // The school has no dedicated Grade 12 sports-teacher release pool.
           // Grade 12 sports remains visible in the schedule but must show zero.
           const teacherCount = group.groupId === 'activities-sports' && event.stageId === 'grade12'
@@ -1101,11 +1110,15 @@ const ConstraintValidator = {
             status = 'invalid';
             statusLabel = policy.mode === 'fixed-release'
               ? policy.reason
-              : 'تاريخ التفريغ المحدد غير صالح؛ اختر تاريخاً تقويمياً صحيحاً';
+              : (!validExamDate(selectedDate)
+                ? 'تاريخ التفريغ المحدد غير صالح؛ اختر تاريخاً تقويمياً صحيحاً'
+                : (workingDayOffset === null
+                  ? 'يجب أن يكون يوم التصحيح بعد الاختبار المؤهل وفي يوم عمل من الأحد إلى الخميس'
+                  : 'يجب مرور ثلاثة أيام عمل كاملة بعد الاختبار المؤهل؛ أقرب تاريخ مسموح هو ' + minimumReleaseDate));
             unresolved.push({
               key, groupId: group.groupId, stageId: event.stageId, examId: event.examId,
               date: event.examDate, selectedDate,
-              minimumReleaseDate: '',
+              minimumReleaseDate,
               groupLabel: group.groupLabel, reason: statusLabel
             });
           }
@@ -1130,6 +1143,7 @@ const ConstraintValidator = {
             examDate: event.examDate,
             examDateLabel,
             recommendedReleaseDate,
+            minimumReleaseDate,
             releaseDate: status === 'released' ? selectedDate : null,
             savedReleaseDate: decisionStatus === 'release' ? selectedDate : '',
             releaseDateLabel,
@@ -1143,6 +1157,50 @@ const ConstraintValidator = {
       });
     });
 
+
+    // A department/stage cannot be released on two consecutive working days.
+    // Friday and Saturday are excluded by getSchoolWorkingDayOffset(), so a
+    // Thursday-to-Sunday transition is also treated as consecutive school days.
+    const releasedRowsByGroupStage = new Map();
+    scheduleRows.filter(row => row.status === 'released').forEach(row => {
+      const key = String(row.groupId || '') + '|' + String(row.stageId || '');
+      if (!releasedRowsByGroupStage.has(key)) releasedRowsByGroupStage.set(key, []);
+      releasedRowsByGroupStage.get(key).push(row);
+    });
+    releasedRowsByGroupStage.forEach(rows => {
+      const dates = [...new Set(rows.map(row => String(row.releaseDate || '').replace(/-/g, '/')).filter(Boolean))].sort();
+      let previousDate = '';
+      dates.forEach(date => {
+        const gap = previousDate ? getSchoolWorkingDayOffset(previousDate, date) : null;
+        if (gap === 0) {
+          rows.filter(row => String(row.releaseDate || '').replace(/-/g, '/') === date).forEach(row => {
+            row.status = 'invalid';
+            row.statusLabel = 'لا يسمح بتفريغ المجموعة نفسها في يومي عمل متتاليين؛ اختر يوماً آخر.';
+            row.releaseDate = null;
+            row.releaseDateLabel = '—';
+            unresolved.push({
+              key: row.key, groupId: row.groupId, stageId: row.stageId,
+              examId: row.examId, date: row.examDate, selectedDate: date,
+              minimumReleaseDate: '', groupLabel: row.groupLabel,
+              reason: row.statusLabel
+            });
+          });
+        } else {
+          previousDate = date;
+        }
+      });
+    });
+
+    // Rebuild the map after consecutive-day validation so invalid decisions
+    // never reserve staff or silently remove their correction entitlement.
+    Object.keys(releaseMap).forEach(date => delete releaseMap[date]);
+    scheduleRows.filter(row => row.status === 'released').forEach(row => {
+      const date = String(row.releaseDate || row.savedReleaseDate || '').replace(/-/g, '/');
+      if (!date) return;
+      (row.subjectMatchKeys || []).forEach(subjectKey => {
+        addToken(date, row.groupId, row.stageId, normalizeKey(subjectKey));
+      });
+    });
 
     // Recommend correction-release dates against the real 9–11 committee demand only.
     const hasManualCommitteeLocks = Object.keys(state.lockedCommittees || {}).length > 0;
@@ -1220,8 +1278,7 @@ const ConstraintValidator = {
           const eligibleByCommittee = dayCommittees.map(committee =>
             roster.filter(teacher =>
               teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade) &&
-              !isCoreTeacherUnavailableOnDate(teacher, date) &&
-              !isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, date, committee) &&
+              !isCoreTeacherUnavailableOnDate(teacher, date) &&              !isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, date, committee) &&
               !ConstraintValidator.isExcused(teacher, date) &&
               !ConstraintValidator.isSubjectConflict(teacher, committee) &&
               !ConstraintValidator.isGradingReleaseDay(teacher, date, map)
@@ -1381,6 +1438,310 @@ const ConstraintValidator = {
       searchLimitReached: false
     };
   },
+  analyzeGradingReleaseDates(committees, teacherRoster, scheduleRows, baseReleaseMap = {}) {
+    const coreStages = new Set(['grade9','grade10','grade11']);
+    const source = (Array.isArray(committees) ? committees : []).filter(item =>
+      item && coreStages.has(String(item.stageId || ''))
+    );
+    const roster = (Array.isArray(teacherRoster) ? teacherRoster : [])
+      .filter(teacher => teacher && teacher.id);
+    const rows = Array.isArray(scheduleRows) ? scheduleRows : [];
+    const result = [];
+    if (!source.length || !roster.length || !rows.length) {
+      return {
+        ok:false,
+        recommendations:[],
+        reason:'لا تتوفر لجان نشطة ومعلمون وقرارات تفريغ كافية لتحليل ضغط الأيام.'
+      };
+    }
+
+    const normalizeDate = value => String(value || '').slice(0,10).replace(/-/g,'/');
+    const isPaidCommittee=item=>typeof isGrade12CommitteeRecord==='function'
+      ? isGrade12CommitteeRecord(item)
+      : (String(item?.stageId||'')==='grade12'||/ثاني عشر/.test(String(item?.grade||'')));
+    const proposedGrade12=Array.isArray(state.pendingDistributionProposal?.grade12Committees)
+      ?state.pendingDistributionProposal.grade12Committees.filter(isPaidCommittee):[];
+    const proposedPaidTeacherDates=new Set();
+    proposedGrade12.forEach(committee=>{
+      const date=normalizeDate(committee?.date);
+      if(!date)return;
+      [committee?.inv1?.id||committee?.inv1Id,committee?.inv2?.id||committee?.inv2Id]
+        .filter(Boolean).forEach(id=>proposedPaidTeacherDates.add(String(id)+'|'+date));
+    });
+    const dates = [...new Set(source.map(item => normalizeDate(item.date)).filter(Boolean))].sort();
+    const committeesByDate = new Map();
+    source.forEach(committee => {
+      const date = normalizeDate(committee.date);
+      if (!committeesByDate.has(date)) committeesByDate.set(date,[]);
+      committeesByDate.get(date).push(committee);
+    });
+    const releaseMapClone = sourceMap => {
+      const copy = {};
+      Object.entries(sourceMap || {}).forEach(([date,tokens]) => {
+        copy[normalizeDate(date)] = new Set(tokens instanceof Set ? [...tokens] : Array.isArray(tokens) ? tokens : []);
+      });
+      return copy;
+    };
+    const analysisMap = releaseMapClone(baseReleaseMap);
+    const addReleaseTokens = (map,row,date) => {
+      if (!date) return;
+      if (!map[date]) map[date]=new Set();
+      (row.subjectMatchKeys || []).forEach(subjectKey => {
+        const normalized=normalizeTeacherExamSubject(subjectKey).replace(/\s+/g,' ').trim();
+        if(normalized)map[date].add('__release__:'+row.groupId+'|'+row.stageId+'|'+normalized);
+      });
+    };
+    const eligible = (teacher,committee,date,map,floorChecker) => {
+      const requiredNationality = String(getRequiredMonitorNationality(committee) || '').trim();
+      const nationality = String(teacher?.nat || teacher?.nationality || '').trim();
+      const hasResolvableClassification = teacher.classificationNeedsReview !== true ||
+        !!getTeacherDirectorySubjectClassification(teacher.subject);
+      return hasResolvableClassification &&
+        teacherCanMonitorExamStage(teacher,committee.stageId||committee.grade) &&
+        (!requiredNationality || (nationality === requiredNationality && teacher.nationalityNeedsReview !== true)) &&
+        !isCoreTeacherUnavailableOnDate(teacher,date) &&
+        !proposedPaidTeacherDates.has(String(teacher.id)+'|'+normalizeDate(date)) &&
+        !isTeacherAssignedToSpecialCommitteeOnDate(teacher.id,date,committee) &&
+        !this.isExcused(teacher,date) &&
+        !this.isSubjectConflict(teacher,committee) &&
+        !this.isGradingReleaseDay(teacher,date,map) &&
+        !floorChecker(teacher,committee);
+    };
+
+    const floorChecker=this.createFloorMonitorConflictChecker(source);
+    const fixedReleasedRows=rows.filter(row=>row.status==='released'&&row.releaseDate);
+    const plannedRows=[];
+    const priorityRows=rows.filter(row =>
+      !row.policyLocked && ['pending','invalid'].includes(String(row.status||'')) &&
+      Number(row.teacherCount||0)>0 && normalizeDate(row.examDate)
+    ).sort((a,b)=>
+      Number(b.teacherCount||0)-Number(a.teacherCount||0) ||
+      normalizeDate(a.examDate).localeCompare(normalizeDate(b.examDate)) ||
+      String(a.key).localeCompare(String(b.key))
+    );
+
+    const hasAdjacentRelease=(row,date) => {
+      const relatives=[...fixedReleasedRows,...plannedRows].filter(item =>
+        String(item.groupId||'')===String(row.groupId||'') &&
+        String(item.stageId||'')===String(row.stageId||'') &&
+        normalizeDate(item.releaseDate||item.recommendedReleaseDate)
+      );
+      return relatives.some(item=>{
+        const other=normalizeDate(item.releaseDate||item.recommendedReleaseDate);
+        if(other===date)return false;
+        const earlier=other<date?other:date, later=other<date?date:other;
+        return getSchoolWorkingDayOffset(earlier,later)===0;
+      });
+    };
+
+    const evaluateCandidate=(row,date) => {
+      if(hasAdjacentRelease(row,date))return {
+        date,shortage:9999,reserveShortage:9999,slack:-9999,
+        available:0,required:0,reserveRequired:0,reserveAvailable:0,
+        reserveAdditionalAvailable:0,releasedTeachers:0,blocked:true
+      };
+      const map=releaseMapClone(analysisMap);
+      addReleaseTokens(map,row,date);
+      const dayCommittees=committeesByDate.get(date)||[];
+      const plannedByUid=new Map(dayCommittees.map(committee=>[
+        String(committee.uid),
+        {...committee,inv1:null,inv2:null}
+      ]));
+      const seats=[];
+      const fixedIds=new Set();
+      const fixedUsesByTeacher=new Map();
+      let invalidFixed=0;
+
+
+      dayCommittees.forEach(committee=>{
+        const required=getRequiredMonitorCount(committee);
+        const lock=(state.lockedCommittees||{})[String(committee.uid)]||{};
+        if(required<2&&lock.inv2Id)invalidFixed++;
+        [['inv1',lock.inv1Id],['inv2',lock.inv2Id]].forEach(([slot,rawId],index)=>{
+          if(index>=required||!rawId)return;
+          const id=String(rawId);
+          const uses=fixedUsesByTeacher.get(id)||[];
+          uses.push({committee,slot,id});
+          fixedUsesByTeacher.set(id,uses);
+        });
+        for(let index=0;index<required;index++){
+          const slot=index===0?'inv1':'inv2';
+          if(lock[slot+'Id'])continue;
+          seats.push({committee,slot});
+        }
+      });
+
+      fixedUsesByTeacher.forEach((uses,id)=>{
+        if(uses.length>1){
+          // A duplicate manual pin invalidates every occurrence. Keep each
+          // affected seat open so a different eligible teacher may cover it.
+          uses.forEach(use=>seats.push({committee:use.committee,slot:use.slot}));
+          return;
+        }
+        const use=uses[0];
+        const teacher=roster.find(item=>String(item.id)===id);
+        if(!teacher||!eligible(teacher,use.committee,date,map,floorChecker)){
+          // A stale, absent, excused or otherwise ineligible lock is not treated
+          // as an unfillable seat; the matching pass must try a safe replacement.
+          seats.push({committee:use.committee,slot:use.slot});
+          return;
+        }
+        fixedIds.add(id);
+        const planned=plannedByUid.get(String(use.committee.uid));
+        if(planned)planned[use.slot]={...teacher};
+      });
+
+      const remainingTeachers=roster.filter(teacher=>!fixedIds.has(String(teacher.id)));
+      const matrix=remainingTeachers.map(teacher=>seats.map(seat=>
+        eligible(teacher,seat.committee,date,map,floorChecker)
+      ));
+      const eligibleCounts=matrix.map(values=>values.filter(Boolean).length);
+      const order=remainingTeachers.map((teacher,index)=>index).sort((a,b)=>
+        eligibleCounts[a]-eligibleCounts[b] ||
+        String(remainingTeachers[a].id).localeCompare(String(remainingTeachers[b].id))
+      );
+      const seatOwner=Array(seats.length).fill(-1);
+      const teacherSeat=Array(remainingTeachers.length).fill(-1);
+      const augment=(teacherIndex,seenSeats)=>{
+        for(let seat=0;seat<seats.length;seat++){
+          if(!matrix[teacherIndex][seat]||seenSeats.has(seat))continue;
+          seenSeats.add(seat);
+          const owner=seatOwner[seat];
+          if(owner<0||augment(owner,seenSeats)){
+            seatOwner[seat]=teacherIndex;
+            teacherSeat[teacherIndex]=seat;
+            return true;
+          }
+        }
+        return false;
+      };
+      let matched=0;
+      order.forEach(index=>{
+        if(teacherSeat[index]>=0)return;
+        if(augment(index,new Set()))matched++;
+      });
+      seatOwner.forEach((teacherIndex,seatIndex)=>{
+        if(teacherIndex<0)return;
+        const seat=seats[seatIndex];
+        const planned=plannedByUid.get(String(seat.committee.uid));
+        if(planned)planned[seat.slot]={...remainingTeachers[teacherIndex]};
+      });
+      const required=seats.length;
+      const shortage=invalidFixed+Math.max(0,required-matched);
+      const available=eligibleCounts.filter(count=>count>0).length;
+      const releasedTeachers=roster.filter(teacher=>this.isGradingReleaseDay(teacher,date,map)).length;
+
+      // Re-score the same candidate day against the live mobile-reserve planner.
+      // This reuses its nationality, subject, Grade 12, absence, correction and
+      // floor-duty rules, and never writes the generated plan into official state.
+      let reserveRequired=null,reserveAvailable=null,reserveShortage=null,reserveAdditionalAvailable=null,reserveEvaluationAvailable=false;
+      const standbyPlanner=window.ExamDistributionEngine?.StandbyAllocator;
+      if(shortage===0&&typeof standbyPlanner?.plan==='function'){
+        try{
+          const plannedDay=[...plannedByUid.values()];
+          const plannedByKey=new Map(plannedDay.map(item=>[String(item.uid),item]));
+          const plannedAll=source.map(committee=>
+            normalizeDate(committee.date)===date
+              ? (plannedByKey.get(String(committee.uid))||committee)
+              : committee
+          );
+          // StandbyAllocator builds a deduplicated ledger directly from the
+          // candidate 9–11 committees, actual Grade 12 assignments, special
+          // sessions and floor duties. Supplying a second synthesized workload
+          // snapshot here would count those same duties twice and distort the
+          // reserve ranking. An empty optional stats list deliberately lets the
+          // planner derive the full scenario from its authoritative ledgers.
+          const reservePlan=standbyPlanner.plan(
+            plannedAll,
+            roster,
+            map,
+            [],
+            state.standbyRequiredPerPeriod ?? 1,
+            Array.isArray(state.pendingDistributionProposal?.grade12Committees)
+              ? state.pendingDistributionProposal.grade12Committees : []
+          );
+          const dayPeriods=(reservePlan?.periods||[]).filter(period=>normalizeDate(period.date)===date);
+          reserveRequired=dayPeriods.reduce((sum,period)=>sum+Number(period.required||0),0);
+          reserveAvailable=dayPeriods.reduce((sum,period)=>sum+(Array.isArray(period.basic)?period.basic.length:0),0);
+          reserveShortage=dayPeriods.reduce((sum,period)=>sum+Number(period.shortage||0),0);
+          reserveAdditionalAvailable=dayPeriods.reduce((sum,period)=>sum+(Array.isArray(period.additional)?period.additional.length:0),0);
+          reserveEvaluationAvailable=dayPeriods.length>0;
+        }catch(_){
+          // Any failed or partial projection remains explicitly unverified.
+          reserveRequired=null;
+          reserveAvailable=null;
+          reserveShortage=null;
+          reserveAdditionalAvailable=null;
+          reserveEvaluationAvailable=false;
+        }
+      }
+      return {
+        date,shortage,slack:available-required,available,required,
+        reserveRequired,reserveAvailable,reserveShortage,reserveAdditionalAvailable,reserveEvaluationAvailable,
+        releasedTeachers,blocked:false
+      };
+    };
+
+    for(const row of priorityRows){
+      const examDate=normalizeDate(row.examDate);
+      const candidates=dates.filter(date=>{
+        const offset=getSchoolWorkingDayOffset(examDate,date);
+        return offset!==null&&offset>=3;
+      });
+      const evaluations=candidates.map(date=>evaluateCandidate(row,date))
+        .filter(item=>!item.blocked);
+      evaluations.sort((a,b)=>
+        a.shortage-b.shortage ||
+        (a.reserveEvaluationAvailable?a.reserveShortage:Number.MAX_SAFE_INTEGER)-
+          (b.reserveEvaluationAvailable?b.reserveShortage:Number.MAX_SAFE_INTEGER) ||
+        b.slack-a.slack ||
+        Number(b.reserveAdditionalAvailable||0)-Number(a.reserveAdditionalAvailable||0) ||
+        a.releasedTeachers-b.releasedTeachers ||
+        a.date.localeCompare(b.date)
+      );
+      const best=evaluations[0]||null;
+      if(!best){
+        result.push({
+          key:String(row.key),groupId:row.groupId,stageId:row.stageId,
+          recommendedReleaseDate:'',shortage:null,reserveShortage:null,
+          available:0,required:0,reserveRequired:null,reserveAvailable:null,
+          reason:'لا يوجد يوم اختبار لاحق مستوفٍ لشرط ثلاثة أيام عمل كاملة، أو أن جميع الأيام المتاحة تتعارض مع تثبيت يدوي غير صالح.'
+        });
+        continue;
+      }
+      const recommendation={
+        key:String(row.key),groupId:row.groupId,stageId:row.stageId,
+        recommendedReleaseDate:best.date,shortage:best.shortage,
+        available:best.available,required:best.required,
+        reserveRequired:best.reserveRequired,reserveAvailable:best.reserveAvailable,
+        reserveShortage:best.reserveShortage,reserveEvaluationAvailable:best.reserveEvaluationAvailable,
+        reserveAdditionalAvailable:best.reserveAdditionalAvailable,
+        slack:best.slack,releasedTeachers:best.releasedTeachers,
+        reason:best.shortage
+          ? 'أفضل يوم متاح مبدئياً، لكن بقي عجز تقديري قدره '+best.shortage+' مقعد/مقاعد مراقبة.'
+          : (!best.reserveEvaluationAvailable
+            ? 'اكتملت مقاعد اللجان، لكن تعذر التحقق من الاحتياط الأساسي لهذا اليوم؛ لا تعتبر التوصية مكتملة حتى مراجعة خطة الاحتياط.'
+            : (best.reserveShortage>0
+              ? 'تغطي اللجان كلها، لكن الاحتياط الأساسي ناقص '+best.reserveShortage+' مراقب/مراقبين في فترات ذلك اليوم.'
+              : 'تم اختيار اليوم الذي يغطي اللجان والاحتياط الأساسي بأفضل هامش متاح؛ القرار النهائي لمدير النظام.'))
+      };
+      result.push(recommendation);
+      if(!analysisMap[best.date])analysisMap[best.date]=new Set();
+      addReleaseTokens(analysisMap,row,best.date);
+      plannedRows.push({...row,recommendedReleaseDate:best.date});
+    }
+
+    return {
+      ok:result.length>0&&result.every(item=>
+        item.recommendedReleaseDate&&item.shortage===0&&
+        item.reserveEvaluationAvailable===true&&item.reserveShortage===0
+      ),
+      recommendations:result,
+      analyzedDays:dates.length,
+      analyzedRows:result.length,
+      note:'هذه توصيات حسابية غير معتمدة. لم يتغير أي قرار تفريغ أو توزيع محفوظ.'
+    };
+  },
   validateSchedule(committees, releaseMap, options = {}) {
     const violations = [];
     const warnings = [];
@@ -1510,9 +1871,24 @@ const ConstraintValidator = {
       });
     });
 
-    Object.values(byTeacherDate).forEach(list => {
-      if (list.length > 1) {
-        violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه: ${list[0].date}`);
+    Object.entries(byTeacherDate).forEach(([key, list]) => {
+      if (list.length <= 1) return;
+      const teacherId = key.split('|')[0];
+      const explicitlyMarked = list.every(item =>
+        Array.isArray(item.manualSameDayAssignmentOverrideTeacherIds) &&
+        item.manualSameDayAssignmentOverrideTeacherIds.map(String).includes(String(teacherId))
+      );
+      const intervals = list.map(item => ({ start:Number(item.startMin), end:Number(item.endMin) }))
+        .sort((a,b) => a.start-b.start || a.end-b.end);
+      const hasReliableIntervals = intervals.every(item =>
+        Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start
+      );
+      const overlaps = !hasReliableIntervals || intervals.some((item,index) =>
+        index > 0 && item.start < intervals[index-1].end
+      );
+      const distinctCommitteeCount = new Set(list.map(item => String(item.uid || ''))).size;
+      if (!explicitlyMarked || distinctCommitteeCount !== list.length || overlaps) {
+        violations.push(`ممنوع تكليف المعلم بأكثر من لجنة في اليوم نفسه أو في فترتين متداخلتين: ${list[0].date}`);
       }
     });
 
@@ -1570,99 +1946,3 @@ function getMonitorSelectionReason(teacher, committee, teacherStats, releaseMap)
   facts.push(`الفترات المتأخرة: ${Number(stats.afternoonCount || 0)} مقابل متوسط ${avgAfternoon.toFixed(1)}`);
   return facts.join(' • ');
 }
-
-// Pure teacher-directory normalization, department classification and grouping helpers.
-function normalizeTeacherDirectoryName(value){return String(value||'').normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLocaleLowerCase('ar');}
-function classifySchoolDepartment(raw) {
-  const v = normalizeArabicExamToken(raw);
-  if (/(^|\s)(test|تست)(\s|$)|اختبار تجريبي/.test(v) || /ادار|admin/.test(v)) return { excluded: true };
-  // Specific non-teaching job titles must be checked before subject keywords.
-  if (/فني.*مختبر.*علوم|مختبر.*علوم.*فني/.test(v)) return { groupId: 'science-lab-tech', groupLabel: 'فنيو مختبر العلوم', subject: 'فني' };
-  if (/توجيه مهني/.test(v)) return { groupId: 'career', groupLabel: 'أخصائيو التوجيه المهني', subject: 'أخصائي' };
-  if (/انظمة مدرسية/.test(v)) return { groupId: 'school-systems', groupLabel: 'أخصائيو الأنظمة المدرسية', subject: 'أخصائي' };
-  if (/انشطة مدرسية/.test(v)) return { groupId: 'school-activities-specialist', groupLabel: 'أخصائيو الأنشطة المدرسية', subject: 'أخصائي' };
-  if (/مصادر التعلم/.test(v)) return { groupId: 'learning-resources', groupLabel: 'أخصائيو مصادر التعلم', subject: 'أخصائي' };
-  if (/نفسي/.test(v)) return { groupId: 'psychological', groupLabel: 'الأخصائيون النفسيون', subject: 'أخصائي' };
-  if (/فني/.test(v)) return { groupId: 'technical', groupLabel: 'الفنيون', subject: 'فني' };
-  if (/اخصائي|اختصاصي/.test(v)) return { groupId: 'specialists', groupLabel: 'أخصائيون آخرون', subject: 'أخصائي' };
-  if (v.includes('شامل') && v.includes('علوم')) return { groupId: 'science-unclassified', groupLabel: 'معلمو العلوم — بحاجة لتحديد التخصص', subject: 'غير محدد (يلزم تحديد التخصص)' };
-  if (/علوم بيئي|بيئ/.test(v)) return { groupId: 'science-environmental', groupLabel: 'معلمو العلوم البيئية', subject: 'العلوم البيئية' };
-  if (/فيزيا/.test(v)) return { groupId: 'science-physics', groupLabel: 'معلمو الفيزياء', subject: 'الفيزياء' };
-  if (/كيميا/.test(v)) return { groupId: 'science-chemistry', groupLabel: 'معلمو الكيمياء', subject: 'الكيمياء' };
-  if (/احياء/.test(v)) return { groupId: 'science-biology', groupLabel: 'معلمو الأحياء', subject: 'الأحياء' };
-  // IT may be recorded alongside a broad legacy "science" category. A specific
-  // IT keyword must win over that generic category, but not over a named science specialty.
-  if (/تقن|حاسوب/.test(v)) return { groupId: 'activities-it', groupLabel: 'معلمو تقنية المعلومات', subject: 'تقنية المعلومات' };
-  if (/علوم/.test(v)) return { groupId: 'science-unclassified', groupLabel: 'معلمو العلوم — بحاجة لتحديد التخصص', subject: 'غير محدد (يلزم تحديد التخصص)' };
-  if (/دراس|وطني|تاريخ|جغراف|حضار/.test(v)) return { groupId: 'social', groupLabel: 'معلمو الدراسات الاجتماعية', subject: 'الدراسات الاجتماعية (يشمل التاريخ والجغرافيا)' };
-  if (/رياضيات/.test(v)) return { groupId: 'math', groupLabel: 'معلمو الرياضيات', subject: 'الرياضيات' };
-  if (v.includes('مهارات') && v.includes('فردي')) return { groupId: 'activities-individual-skills', groupLabel: 'قسم المهارات الفردية', subject: 'المهارات الفردية' };
-  if (v.includes('مهارات') && v.includes('حياتي')) return { groupId: 'activities-life-skills', groupLabel: 'معلمو المهارات الحياتية', subject: 'المهارات الحياتية' };
-  if (/رياضة/.test(v)) return { groupId: 'activities-sports', groupLabel: 'معلمو الرياضة المدرسية', subject: 'الرياضة المدرسية' };
-  if (/فنون/.test(v)) return { groupId: 'activities-arts', groupLabel: 'معلمو الفنون التشكيلية', subject: 'الفنون التشكيلية' };
-  if (/موسيق/.test(v)) return { groupId: 'activities-music', groupLabel: 'معلمو المهارات الموسيقية', subject: 'المهارات الموسيقية' };
-  if (/انجليز/.test(v)) return { groupId: 'english', groupLabel: 'معلمو اللغة الإنجليزية', subject: 'اللغة الإنجليزية' };
-  if (/عربي/.test(v)) return { groupId: 'arabic', groupLabel: 'معلمو اللغة العربية', subject: 'اللغة العربية' };
-  if (/اسلام/.test(v)) return { groupId: 'islamic', groupLabel: 'معلمو التربية الإسلامية', subject: 'التربية الإسلامية' };
-  return { groupId: 'unclassified', groupLabel: 'موظفون يحتاجون مراجعة التخصص', subject: 'غير محدد (يلزم تحديد التخصص)' };
-}
-function getTeacherDirectorySubjectClassification(value) {
-  const subject = normalizeTeacherExamSubject(value);
-  if (!subject) return null;
-  const classification = classifySchoolDepartment(subject);
-  const explicitGroups = new Set([
-    'science-physics','science-chemistry','science-biology','science-environmental',
-    'social','math','english','arabic','islamic',
-    'activities-life-skills','activities-individual-skills','activities-it','activities-sports',
-    'activities-arts','activities-music'
-  ]);
-  return explicitGroups.has(classification.groupId) ? classification : null;
-}
-
-function getTeacherDirectoryGroups(list) {
-  const groups = new Map();
-  const scienceGroupLabels = {
-    'science-physics': 'معلمو الفيزياء',
-    'science-chemistry': 'معلمو الكيمياء',
-    'science-biology': 'معلمو الأحياء',
-    'science-environmental': 'معلمو العلوم البيئية'
-  };
-  (list || []).forEach(teacher => {
-    const subject = normalizeTeacherExamSubject(teacher.subject);
-    const explicit = getTeacherDirectorySubjectClassification(subject);
-    const isLifeSkills = subject === 'المهارات الحياتية';
-    let id = teacher.directoryGroup || 'general';
-    let label = teacher.directoryGroupLabel || 'موظفون آخرون';
-    // A specific saved subject is more reliable than a stale broad directory group.
-    // This repairs existing records without requiring deletion or re-entry.
-    if (explicit) {
-      id = explicit.groupId;
-      label = explicit.groupLabel;
-    } else if (isLifeSkills) {
-      id = 'activities-life-skills';
-      label = 'معلمو المهارات الحياتية';
-    } else if (id === 'science') {
-      const inferred = classifySchoolDepartment(teacher.subject);
-      if (scienceGroupLabels[inferred.groupId]) {
-        id = inferred.groupId;
-        label = scienceGroupLabels[id];
-      } else {
-        id = 'science-unclassified';
-        label = 'معلمو العلوم — بحاجة لتحديد التخصص';
-      }
-    }
-    if (!groups.has(id)) groups.set(id, { id, label, teachers: [] });
-    groups.get(id).teachers.push(teacher);
-  });
-  const order = [
-    'science-physics','science-chemistry','science-biology','science-environmental','science-unclassified',
-    'english','math','arabic','islamic','social','activities-life-skills','activities-individual-skills','activities-it',
-    'activities-sports','activities-arts','activities-music','activities','career',
-    'school-systems','school-activities-specialist','learning-resources','psychological',
-    'specialists','science-lab-tech','technical','unclassified'
-  ];
-  return [...groups.values()].sort((a,b) =>
-    (order.indexOf(a.id) < 0 ? 99 : order.indexOf(a.id)) -
-    (order.indexOf(b.id) < 0 ? 99 : order.indexOf(b.id)));
-}
-function stableSchoolTeacherId(name){let hash=2166136261;for(const char of normalizeTeacherDirectoryName(name)){hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);}return'school_'+(hash>>>0).toString(36);}
