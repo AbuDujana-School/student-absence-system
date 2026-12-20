@@ -1519,7 +1519,6 @@
     }
     if(['edit','proposal'].includes(currentMode())&&dragPayload?.kind==='staged-seat'&&matrixCell){
       event.preventDefault();
-      const source=rowsCache.find(row=>String(row.uid)===String(dragPayload.fromUid||''));
       const teacherId=String(matrixCell.dataset.editorTargetTeacher||'');
       const targetDate=String(matrixCell.dataset.editorTargetDate||'');
       const issue=stagedSeatDropIssue(dragPayload,teacherId,targetDate);
