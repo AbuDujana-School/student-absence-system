@@ -10779,7 +10779,7 @@ test("state-changing exam entry points enforce the same manage-access guard", ()
   expect(cloudModule).toMatch(/function requireExamManageAccess\(\)[\s\S]*?activeMode !== 'new'[\s\S]*?activeMode !== 'edit'/);
   expect(source).toMatch(/function requireExamScheduleWorkspace\(\)\s*\{\s*if\s*\(!requireExamManagePermission\(\)\)\s*return false;\s*if\s*\(!isExamScheduleWorkspaceEditable\(\)\)/);
   expect(source).toMatch(/function openScheduleManager\(\)\s*\{[\s\S]*?if\s*\(!requireExamManagePermission\(\)\)\s*return/);
-  expect(source).toMatch(/function openManager\(\)\s*\{[\s\S]*?requireExamManagePermission\(\)/);
+  expect(distributionManagerModule).toMatch(/function openManager\(view\)\s*\{[\s\S]*?requireExamManagePermission\(\)/);
   expect(source).toMatch(/async function handleDistributionTrigger\(\)\s*\{[\s\S]*?requireExamManagePermission\(\)[\s\S]*?workspace\.begin\('new'\)/);
   expect(examPage).toMatch(/function updateTeacherDirectoryWorkspaceAccess\(\)[\s\S]*?isExamScheduleWorkspaceEditable\(\)/);
   const workspaceGuarded = new Set([
@@ -11824,7 +11824,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v206'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v207'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
