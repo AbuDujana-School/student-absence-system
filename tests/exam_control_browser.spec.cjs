@@ -8900,6 +8900,78 @@ test("grade eleven no-exam sections, different subjects in one room, and separat
   await expect(page.locator("#daily-summary-list > div").first()).not.toContainText("احتياط");
 });
 
+test("Grade 11 grouped subjects keep actual release triggers separate from linked beneficiaries", async ({ page }) => {
+  const payload = buildG11ClassSettingsPayload();
+  payload.examStages = [
+    { id:"grade11", label:"حادي عشر", sections:1, committeeNumbers:[15], sortOrder:11, tone:"grade11" }
+  ];
+  payload.g11Selection = { "g11-section-settings":[15] };
+  payload.g11ClassSettings = {
+    "g11-section-settings": {
+      _mode:"varied",
+      "15": {
+        status:"groups",
+        subject:"",
+        groups:[
+          { id:"physics", name:"المجموعة أ", subject:"الفيزياء", room:"القاعة نفسها" },
+          { id:"biology", name:"المجموعة ب", subject:"الأحياء", room:"القاعة نفسها" },
+          { id:"social", name:"المجموعة ج", subject:"الدراسات الاجتماعية", room:"القاعة نفسها" },
+          { id:"history", name:"المجموعة د", subject:"التاريخ", room:"القاعة نفسها" }
+        ]
+      }
+    }
+  };
+  const scienceTeachers = [
+    ["g11-release-physics","معلم الفيزياء","الفيزياء","science-physics"],
+    ["g11-release-chemistry","معلم الكيمياء","الكيمياء","science-chemistry"],
+    ["g11-release-biology","معلم الأحياء","الأحياء","science-biology"],
+    ["g11-release-environment","معلم العلوم البيئية","العلوم البيئية","science-environmental"]
+  ].map(([id,name,subject,directoryGroup]) => ({
+    id,name,subject,directoryGroup,nat:"عماني",excludedDates:[]
+  }));
+  const socialTeachers = [
+    ["g11-release-social","معلم الدراسات الاجتماعية","الدراسات الاجتماعية"],
+    ["g11-release-this-country","معلم هذا وطني","هذا وطني"],
+    ["g11-release-history","معلم التاريخ","التاريخ"],
+    ["g11-release-econ-geo","معلم الجغرافيا الاقتصادية","الجغرافيا الاقتصادية"]
+  ].map(([id,name,subject]) => ({
+    id,name,subject,directoryGroup:"social",nat:"عماني",excludedDates:[]
+  }));
+  payload.teachers = { omani:[...scienceTeachers,...socialTeachers], expat:[] };
+  payload.assignments = [];
+
+  await openExam(page, { role:"admin",payload,workspaceMode:false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout:15000 });
+
+  const result = await page.evaluate(() => {
+    const committees = getActiveCommittees();
+    const roster = [...state.teachers.omani,...state.teachers.expat];
+    const committee = committees[0];
+    const release = ConstraintValidator.buildReleaseMap(
+      committees,roster,{skipRecommendationOptimization:true}
+    );
+    return {
+      committeeCount:committees.length,
+      combinedDisplay:committee?.subject || "",
+      actualGroupSubjects:(committee?.releaseSubjectGroups || []).map(item=>item.subject).sort(),
+      releaseRows:(release.scheduleRows || []).map(row=>({
+        subject:row.subjectLabel,
+        group:row.groupId,
+        teacherCount:row.teacherCount,
+        matchKeys:row.subjectMatchKeys
+      })).sort((a,b)=>a.subject.localeCompare(b.subject,"ar"))
+    };
+  });
+
+  expect(result.committeeCount).toBe(1);
+  expect(result.combinedDisplay).toContain("المجموعة أ: الفيزياء");
+  expect(result.actualGroupSubjects).toEqual(["الأحياء","التاريخ","الدراسات الاجتماعية","الفيزياء"]);
+  expect(result.releaseRows).toEqual([
+    { subject:"الدراسات الاجتماعية",group:"social",teacherCount:4,matchKeys:["الدراسات الاجتماعية"] },
+    { subject:"الفيزياء",group:"science",teacherCount:4,matchKeys:["الفيزياء"] }
+  ]);
+});
+
 test("Grade 12 varied mode stores individual subjects, durations, periods and no-exam sections", async ({ page }) => {
   const calls = await openExam(page, { role: "admin", payload: EMPTY_EXAM_PAYLOAD });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
