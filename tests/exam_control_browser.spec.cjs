@@ -17990,7 +17990,13 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   await sourceCard.click();
   await expect(sourceCard).toHaveClass(/selected/);
   await expect(sourceCard).toHaveAttribute("aria-pressed", "true");
-  await targetCell.click();
+  await sourceCard.press("Escape");
+  await expect(sourceCard).not.toHaveClass(/selected/);
+  await sourceCard.focus();
+  await sourceCard.press("Enter");
+  await expect(sourceCard).toHaveClass(/selected/);
+  await targetCell.focus();
+  await targetCell.press("Enter");
 
   await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار أول");
   await expect(sourceRow.locator('.matrix-empty')).toBeVisible();
