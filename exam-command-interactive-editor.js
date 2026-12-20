@@ -967,6 +967,16 @@
   }
   function notify(message,type){if(typeof showToast==='function')showToast(message,type||'info');}
   function makeSnapshot(rows){return {rows:cloneRows(rows),locks:JSON.parse(JSON.stringify(state.lockedCommittees||{})),audit:Array.isArray(state.auditLog)?state.auditLog.slice():[],floorMonitorAssignments:JSON.parse(JSON.stringify(state.floorMonitorAssignments||[])),proposalChanges:(state.pendingDistributionProposal?.editorManualChanges||[]).slice(),holds:[...temporaryHoldIds],stagedSeats:[...stagedSeatKeys]};}
+  function restoreMutationState(snapshot) {
+    if(!snapshot)return;
+    state.lockedCommittees=JSON.parse(JSON.stringify(snapshot.locks||{}));
+    state.floorMonitorAssignments=JSON.parse(JSON.stringify(snapshot.floorMonitorAssignments||[]));
+    temporaryHoldIds=new Set(snapshot.holds||[]);
+    stagedSeatKeys=new Set(snapshot.stagedSeats||[]);
+    if(Array.isArray(snapshot.audit))state.auditLog=snapshot.audit.slice();
+    if(currentMode()==='proposal'&&state.pendingDistributionProposal)
+      state.pendingDistributionProposal.editorManualChanges=(snapshot.proposalChanges||[]).slice();
+  }
   function clearFloorDutyForDate(teacher,date) {
     const id=String(teacher?.id||''),day=dateKey(date);
     if(!id||!day)return 0;
@@ -997,7 +1007,7 @@
     setLock(uid,slot,null,which);
     stagedSeatKeys.add(key);
     if(which==='edit'&&!refreshManualSameDayOverrides(rows)){
-      stagedSeatKeys.delete(key);
+      restoreMutationState(before);
       notify('تعذر تخزين البطاقة؛ يوجد تعارض في التكليفات اليدوية لهذا اليوم.','error');
       return false;
     }
@@ -1006,8 +1016,7 @@
       'تخزين بطاقة لجنة '+(row.committeeLabel||row.committeeNum||row.uid)+' بتاريخ '+dateKey(row.date)+
       ' بعد إخلاء مقعد '+(slot==='inv1'?'المراقب الأول':'المراقب الثاني')+'.');
     if(!saved){
-      history.pop();stagedSeatKeys=new Set(before.stagedSeats||[]);
-      temporaryHoldIds=new Set(before.holds||[]);
+      history.pop();restoreMutationState(before);
       return false;
     }
     notify('نُقلت بطاقة اللجنة إلى صندوق التخزين؛ أصبح '+teacherName(removed)+' متاحاً للترشيح ولم يتغير التوزيع الرسمي.','success');
@@ -1064,7 +1073,7 @@
     setLock(row.uid,parsed.slot,teacher,which);
     stagedSeatKeys.delete(seatKey(parsed.uid,parsed.slot));
     if(!refreshManualSameDayOverrides(rows)){
-      stagedSeatKeys.add(seatKey(parsed.uid,parsed.slot));
+      restoreMutationState(before);
       notify('تعذر إسناد البطاقة؛ أوقات اللجان متداخلة أو غير مكتملة.','error');return false;
     }
     history.push(before);if(history.length>40)history.shift();
@@ -1072,8 +1081,7 @@
       'إسناد بطاقة اللجنة '+(row.committeeLabel||row.committeeNum||row.uid)+' إلى '+teacherName(teacher)+
       ' من صندوق التخزين بتاريخ '+dateKey(row.date)+'.');
     if(!saved){
-      history.pop();stagedSeatKeys=new Set(before.stagedSeats||[]);
-      temporaryHoldIds=new Set(before.holds||[]);
+      history.pop();restoreMutationState(before);
       return false;
     }
     if(issue.startsWith('استثناء إداري:'))notify(issue+' سُجل الاستثناء على اللجنة.','warning');
@@ -1240,6 +1248,7 @@
     if(!sourceRow)temporaryHoldIds.delete(String(person.id));
     target[targetSlot]=clonePerson(person);markNationalityException(target);setLock(target.uid,targetSlot,person,which);
     if(which==='edit'&&!refreshManualSameDayOverrides(rows)){
+      restoreMutationState(before);
       notify('تعذر حفظ الحركة؛ لا يمكن اعتماد لجنتين متداخلتين أو دون أوقات مؤكدة.','error');return false;
     }
     history.push(before);if(history.length>40)history.shift();
@@ -1251,7 +1260,7 @@
         ? 'استبدال '+teacherName(targetPerson)+' في '+targetLabel+' بالمعلم '+teacherName(person)+'؛ نُقل المستبدل إلى الحفظ المؤقت.'
         : 'نقل '+teacherName(person)+' من '+sourceLabel+' إلى '+targetLabel+'، '+dateKey(target.date)+'.';
     const ok=saveRows(rows,which,before,actionText);
-    if(!ok){history.pop();state.floorMonitorAssignments=JSON.parse(JSON.stringify(before.floorMonitorAssignments||[]));temporaryHoldIds=new Set(before.holds||[]);}
+    if(!ok){history.pop();restoreMutationState(before);}
     if(ok&&issue.startsWith('استثناء إداري:'))notify(issue+' سُجل الاستثناء على لجنة التاسع.','warning');
     return ok;
   }
@@ -1297,7 +1306,7 @@
     setLock(sourceRow.uid,slot,teacher,'edit');
     if(previous?.id)temporaryHoldIds.add(String(previous.id));
     if(!refreshManualSameDayOverrides(rows)){
-      temporaryHoldIds=new Set(before.holds||[]);
+      restoreMutationState(before);
       notify('رُفض النقل؛ تعدد اللجان لا يسمح بتداخل الأوقات أو بأوقات غير مؤكدة.','error');
       return false;
     }
@@ -1306,8 +1315,7 @@
       ' من '+teacherName(previous)+' إلى '+teacherName(teacher)+' عبر مصفوفة المعلمين.';
     const saved=saveRows(rows,'edit',before,actionText);
     if(!saved){
-      history.pop();
-      temporaryHoldIds=new Set(before.holds||[]);
+      history.pop();restoreMutationState(before);
       return false;
     }
     notify('تم نقل '+(sourceRow.committeeLabel||'اللجنة')+' إلى '+teacherName(teacher)+
@@ -1322,9 +1330,14 @@
     storageDay=dateKey(row.date);
     row[slot]=null;markNationalityException(row);setLock(row.uid,slot,null,which);
     temporaryHoldIds.add(String(removed.id));
+    if(which==='edit'&&!refreshManualSameDayOverrides(rows)){
+      storageDay=previousStorageDay;restoreMutationState(before);
+      notify('تعذر تخزين البطاقة؛ راجع أوقات اللجان اليدوية في هذا اليوم.','error');
+      return false;
+    }
     history.push(before);if(history.length>40)history.shift();
     const ok=saveRows(rows,which,before,'نقل '+teacherName(removed)+' من '+(row.committeeLabel||row.uid)+' إلى التخزين بتاريخ '+dateKey(row.date)+'.');
-    if(!ok){history.pop();storageDay=previousStorageDay;temporaryHoldIds=new Set(before.holds||[]);}
+    if(!ok){history.pop();storageDay=previousStorageDay;restoreMutationState(before);}
     if(ok)notify('نُقل '+teacherName(removed)+' إلى تخزين يوم '+dayNo(row.date)+'، وأُفرغ المقعد وأُعيد احتساب نصابه.','success');
     return ok;
   }
@@ -1349,7 +1362,7 @@
     if(previous.audit)state.auditLog=previous.audit.slice();
     if(which==='proposal'&&state.pendingDistributionProposal)state.pendingDistributionProposal.editorManualChanges=(previous.proposalChanges||[]).slice();
     const ok=saveRows(previous.rows,which,current,'تراجع عن آخر حركة يدوية في المحرر.');
-    if(!ok){history.push(previous);state.floorMonitorAssignments=JSON.parse(JSON.stringify(current.floorMonitorAssignments||[]));temporaryHoldIds=new Set(current.holds||[]);stagedSeatKeys=new Set(current.stagedSeats||[]);notify('تعذر تنفيذ التراجع؛ بقيت الحركة السابقة كما هي.','error');return false;}
+    if(!ok){history.push(previous);restoreMutationState(current);notify('تعذر تنفيذ التراجع؛ بقيت الحركة السابقة كما هي.','error');return false;}
     notify('تم التراجع عن آخر حركة.','success');
     return true;
   }
