@@ -1212,7 +1212,7 @@ test("General Admin correction-day committee exception appears in WhatsApp only 
   const officialWhatsApp = await page.evaluate(releaseDate =>
     ExamOfficialPrintCenter.whatsappDailyMessage(releaseDate), releaseDate);
   expect(officialWhatsApp).toContain("معلم الرياضيات");
-  expect(officialWhatsApp).toContain("لجنة رقم 1");
+  expect(officialWhatsApp).toContain("لجنة رقم 1 (تاسع 1)");
   expect(officialWhatsApp).toContain("المراقب الأول");
   expect(officialWhatsApp).not.toContain("مراقب اللجنة الثاني");
 });
