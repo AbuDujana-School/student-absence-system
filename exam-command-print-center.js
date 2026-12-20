@@ -2894,9 +2894,16 @@
     var printFontsPending = false;
     var printFontsFinished = false;
     var cleanupTimer = null;
+    var reportPrintDocument = null;
+    var reportPreviousTitle = null;
     var cleanup = function () {
       if (cleaned) return;
       cleaned = true;
+      if (kind === 'hours' && reportPrintDocument && reportPreviousTitle !== null) {
+        try { reportPrintDocument.title = reportPreviousTitle; } catch (_) {}
+        reportPrintDocument = null;
+        reportPreviousTitle = null;
+      }
       if (cleanupTimer !== null) {
         root.clearTimeout(cleanupTimer);
         cleanupTimer = null;
@@ -2936,13 +2943,21 @@
         }
         printStarted = true;
         var previousTitle = printDocument.title;
+        if (kind === 'hours') {
+          // The hours report alone uses its exact prescribed filename and restores
+          // the prior title from the afterprint cleanup, never from a fixed delay.
+          reportPrintDocument = printDocument;
+          reportPreviousTitle = previousTitle;
+        }
         printDocument.title = documentTitle;
         frame.contentWindow.addEventListener('afterprint',cleanup,{once:true});
         frame.contentWindow.focus();
         frame.contentWindow.print();
-        root.setTimeout(function () {
-          try { printDocument.title = previousTitle; } catch (_) {}
-        },500);
+        if (kind !== 'hours') {
+          root.setTimeout(function () {
+            try { printDocument.title = previousTitle; } catch (_) {}
+          },500);
+        }
       } catch (error) {
         cleanup();
         notify('تعذرت تهيئة الطباعة: '+val(error&&error.message),'error');
