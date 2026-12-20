@@ -2151,8 +2151,11 @@ const independentFloorSaveStart = distributionManager.indexOf('async function sa
 const independentFloorSaveEnd = distributionManager.indexOf('function typedFloorMonitorId(', independentFloorSaveStart);
 const independentFloorSaveSource = distributionManager.slice(independentFloorSaveStart, independentFloorSaveEnd);
 const independentFloorCandidatesStart = distributionManager.indexOf('function getIndependentFloorMonitorCandidates(');
-const independentFloorCandidatesEnd = distributionManager.indexOf('window.ExamFloorMonitorManagerAPI', independentFloorCandidatesStart);
+const independentFloorCandidatesEnd = distributionManager.indexOf('async function moveCorrectionReleaseDate(', independentFloorCandidatesStart);
 const independentFloorCandidatesSource = distributionManager.slice(independentFloorCandidatesStart, independentFloorCandidatesEnd);
+const correctionMoveStart = distributionManager.indexOf('async function moveCorrectionReleaseDate(');
+const correctionMoveEnd = distributionManager.indexOf('window.ExamDistributionManagerAPI', correctionMoveStart);
+const correctionMoveSource = distributionManager.slice(correctionMoveStart, correctionMoveEnd);
 const finalFloorApprovalStart = html.indexOf('function getFloorMonitorApprovalViolations(');
 const finalFloorApprovalEnd = html.indexOf('function getInteractiveAssignmentApprovalViolations(', finalFloorApprovalStart);
 const finalFloorApprovalSource = html.slice(finalFloorApprovalStart, finalFloorApprovalEnd);
@@ -2178,6 +2181,10 @@ assert.ok(floorConflictStart >= 0 && floorConflictEnd > floorConflictStart &&
   !independentFloorCandidatesSource.includes('ConstraintValidator.isExcused') && !independentFloorCandidatesSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   independentFloorCandidatesSource.includes('currentGroupIds.has(teacher.id)'),
   'Manual floor-monitor candidate, save and conflict paths must allow correction-release teachers while still rejecting other same-day conflicts');
+assert.ok(correctionMoveStart >= 0 && correctionMoveEnd > correctionMoveStart &&
+  correctionMoveSource.includes('ConstraintValidator.isGradingReleaseDay(teacher,date,releasePlan.releaseMap)') &&
+  correctionMoveSource.includes('floorChecker(teacher,{date})'),
+  'Moving a correction-release date must still revalidate the full teacher cohort against committee and floor-monitor conflicts.');
 assert.ok(floorApprovalStart >= 0 && floorApprovalEnd > floorApprovalStart &&
   !manualFloorApprovalSource.includes('ConstraintValidator.isExcused') && !manualFloorApprovalSource.includes('ConstraintValidator.isGradingReleaseDay') &&
   finalFloorApprovalStart >= 0 && finalFloorApprovalEnd > finalFloorApprovalStart &&
