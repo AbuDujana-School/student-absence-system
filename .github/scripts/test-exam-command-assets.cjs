@@ -1510,7 +1510,9 @@ assert.ok(officialPrintCenter.includes('function signatureGradeHtml(') &&
   officialPrintCenter.includes("esc(match[1])") && officialPrintCenter.includes("esc(match[2])") &&
   officialPrintCenter.includes('<bdi class="sig-school-range" dir="ltr" lang="en" style="direction:ltr;unicode-bidi:bidi-override">(9-12)</bdi>') &&
   officialPrintCenter.includes('.sig-school-range{display:inline-block;direction:ltr!important;unicode-bidi:bidi-override!important;') &&
-  officialPrintCenter.includes('var rowsPerPage = 11;') &&
+  officialPrintCenter.includes('var maxRowsPerPage = 11;') &&
+  officialPrintCenter.includes('var baseRowsPerPage = pageCount ? Math.floor(model.rows.length / pageCount) : 0;') &&
+  officialPrintCenter.includes('signatureRowHeightMm') &&
   officialPrintCenter.includes('.os-page .header-right{width:38%;flex:0 0 38%;display:flex!important;flex-direction:column!important;') &&
   officialPrintCenter.includes('.os-page .header-right>.sig-header-line{display:block!important;width:100%;') &&
   officialPrintCenter.includes('.os-page .header-right>.sig-school-name{display:block!important;width:100%;') &&
@@ -1529,6 +1531,7 @@ assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map'
   !officialPrintCenter.slice(officialPrintCenter.indexOf('function signaturePages('),officialPrintCenter.indexOf('function approvalHtml(')).includes('class="floor-period"') &&
   officialPrintCenter.includes("(lastPage ? dutyList + approvalHtml() : '')") &&
   officialPrintCenter.includes(".floor-duty-title{display:block!important") &&
+  officialPrintCenter.includes(".floor-duty-title{text-align:center!important;}") &&
   officialPrintCenter.includes(".floor-duty-table{display:table!important"),
   'The daily signature sheet must print floor-monitor names and signatures without period or subject columns');
 
