@@ -81,6 +81,8 @@ assert.match(officialPrintCenter, /class="oh-kpis"[\s\S]*?actualExamDayCount[\s\
   'All four workload KPIs must be calculated from the current report model.');
 assert.match(interactiveEditor, /const values=\[[\s\S]*?مكلفون بالثاني عشر[\s\S]*?\];/,
   'The interactive hours report must expose exactly four KPI cards.');
+assert.match(interactiveEditor, /function committeeHours\(record\)[\s\S]*?defaultCommitteeHours/,
+  'Interactive matrix and workload totals must use the shared committee-hour fallback.');
 assert.match(interactiveEditor, /monitoringQuotaHours\(\)[\s\S]*?defaultQuotaHours/,
   'Interactive hours progress must use the common configured monitoring quota.');
 assert.match(interactiveEditor, /getExamSchoolDisplayContext\?\.\(\)/,

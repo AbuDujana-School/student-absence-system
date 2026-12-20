@@ -81,6 +81,12 @@
   const teacherName = teacher => String(teacher?.name||teacher?.id||'معلم غير معروف');
   const teacherNat = teacher => String(teacher?.nat||teacher?.nationality||'').trim();
   const fmtHours = value => {const n=Number(value)||0;return Number.isInteger(n)?String(n):n.toFixed(1);};
+  function committeeHours(record) {
+    const actual=Number(record?.hours);
+    if(Number.isFinite(actual)&&actual>0)return actual;
+    const configured=Number(ExamConfig?.HOURS_REPORT_SETTINGS?.defaultCommitteeHours);
+    return Number.isFinite(configured)&&configured>0?configured:0;
+  }
   const dayNumbers = values => [...new Set((values||[]).map(dayNo).filter(Boolean))].sort((a,b)=>Number(a)-Number(b));
   const getReleaseMap = () => state?.pendingDistributionProposal?.releaseMap || state?.coreReleaseMap || state?.releaseMap || {};
 
@@ -130,7 +136,7 @@
     rows.forEach(row=>['inv1','inv2'].forEach(slot=>{
       const teacher=row[slot];if(!teacher?.id)return;
       const stat=map.get(String(teacher.id));if(!stat)return;
-      const hours=Number(row.hours)||0;
+      const hours=committeeHours(row);
       if(paid(row)){stat.paidHours+=hours;stat.paidCount++;stat.paidDays.add(dateKey(row.date));}
       else{stat.coreHours+=hours;stat.coreDays.add(dateKey(row.date));if(Number(row.startMin)>=600)stat.afternoonCount++;}
       stat.slots.push(row);
@@ -144,7 +150,7 @@
       ['inv1','inv2'].forEach(slot=>{
         const teacher=row[slot];if(!teacher?.id)return;
         const stat=map.get(String(teacher.id));if(!stat)return;
-        const hours=Number(row.hours)||0;
+        const hours=committeeHours(row);
         if(isPaidOnly){stat.paidHours+=hours;stat.paidDays.add(dateKey(row.date));}
         else{stat.coreHours+=hours;stat.coreDays.add(dateKey(row.date));if(Number(row.startMin)>=600)stat.afternoonCount++;}
         stat.slots.push({...row,specialCommittee:true});
@@ -538,7 +544,7 @@
   function committeeMarkup(row,stats,which,rows) {
     const key=stageKey(row);
     return '<article class="edm-ie-committee stage-'+key+'"><header><strong>لجنة '+esc(row.committeeNum??row.committeeLabel??row.uid)+
-      '</strong><span>'+esc(row.start||'')+' – '+esc(row.end||'')+' · '+fmtHours(row.hours)+' س</span></header>'+
+      '</strong><span>'+esc(row.start||'')+' – '+esc(row.end||'')+' · '+fmtHours(committeeHours(row))+' س</span></header>'+
       '<div class="edm-ie-subject">'+esc(row.subject||'المادة غير محددة')+(paid(row)?' <b>مدفوع (م)</b>':'')+
       (row.dashboardManualOverride?.nationalityOverride?' <b class="override">استثناء جنسية</b>':'')+
       '</div><div class="edm-ie-seats">'+seatMarkup(row,'inv1',stats,which,rows)+seatMarkup(row,'inv2',stats,which,rows)+'</div></article>';
@@ -843,7 +849,7 @@
         (editable?' draggable="true" tabindex="0" aria-pressed="'+(isSelected?'true':'false')+
           '" data-editor-matrix-select="true" data-editor-drag="seat" data-editor-drop="true" data-editor-uid="'+esc(row.uid)+'" data-editor-slot="'+slot+'"':'')+'>'+
         '<b>'+esc(label)+'</b><span>'+esc(stageName(stageKey(row)))+' · '+esc(row.subject||'المادة غير محددة')+'</span>'+
-        '<small>'+esc(row.start||'')+' – '+esc(row.end||'')+' · '+fmtHours(Number(row.hours)||0)+' س</small></'+cardTag+'>';
+        '<small>'+esc(row.start||'')+' – '+esc(row.end||'')+' · '+fmtHours(committeeHours(row))+' س</small></'+cardTag+'>';
     };
     const header='<thead><tr><th class="matrix-index-head">م</th><th class="matrix-teacher-head">اسم المعلم / التخصص</th>'+
       dates.map(date=>{
