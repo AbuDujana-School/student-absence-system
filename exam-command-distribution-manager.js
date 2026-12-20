@@ -1947,8 +1947,12 @@
   }
 
   async function openSettingsFromLanding() {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
+    if (!requireExamManagePermission() || examCloudAccess?.isGeneralAdmin !== true) {
       showToast('إعدادات التوزيع متاحة لمدير النظام العام فقط.', 'warning');
+      return false;
+    }
+    if (examCloudConflict) {
+      showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل فتح إعدادات التوزيع.', 'warning');
       return false;
     }
     const workspace = window.ExamDistributionWorkspace;
