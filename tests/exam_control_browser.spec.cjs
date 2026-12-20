@@ -9652,6 +9652,42 @@ test("Grade 11 grouped subjects keep actual release triggers separate from linke
   expect(combinedScience.found).toBe(true);
   expect(combinedScience.teacherCount).toBe(4);
   expect(combinedScience.allReleased).toBe(true);
+
+  const whatsappSpecialty = await page.evaluate(() => {
+    const previous = state.gradingReleaseSchedule;
+    try {
+      state.gradingReleaseSchedule = [{
+        key:"g11-physics-whatsapp-scope",
+        status:"released",
+        releaseDate:"2032/05/12",
+        groupId:"science",
+        groupLabel:"معلمو العلوم",
+        stageId:"grade11",
+        stageIds:["grade11"],
+        stageLabel:"حادي عشر",
+        subjectLabel:"الفيزياء",
+        subjectMatchKeys:["الفيزياء"],
+        releaseScope:"grade11-specialty"
+      }];
+      const daily = window.ExamOfficialPrintCenter.whatsappDailyModel()
+        .find(item => item.date === "2032/05/12");
+      return {
+        names:daily?.correctionEntries.map(item => item.name) || [],
+        message:window.ExamOfficialPrintCenter.whatsappDailyMessage("2032/05/12")
+      };
+    } finally {
+      state.gradingReleaseSchedule = previous;
+    }
+  });
+  expect(whatsappSpecialty.names).toContain("معلم الفيزياء");
+  expect(whatsappSpecialty.names).toContain("معلم الأحياء");
+  expect(whatsappSpecialty.names).not.toContain("معلم الكيمياء");
+  expect(whatsappSpecialty.names).not.toContain("معلم العلوم البيئية");
+  expect(whatsappSpecialty.message).toContain("*تكليفات التصحيح (ت):*");
+  expect(whatsappSpecialty.message).toContain("معلم الفيزياء");
+  expect(whatsappSpecialty.message).toContain("معلم الأحياء");
+  expect(whatsappSpecialty.message).not.toContain("معلم الكيمياء");
+  expect(whatsappSpecialty.message).not.toContain("معلم العلوم البيئية");
 });
 
 test("Grade 12 varied mode stores individual subjects, durations, periods and no-exam sections", async ({ page }) => {
