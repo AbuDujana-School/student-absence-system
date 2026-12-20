@@ -624,6 +624,12 @@ assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأسا�
 
 assert.match(html, /StandbyAllocator: Object\.freeze/);
 assert.match(html, /standbyPlanner\.plan|StandbyAllocator/);
+assert.match(interactiveEditor, /edm-ie-storage\{position:static;top:auto;align-self:start;display:flex;flex-direction:column;width:100%;max-width:245px;height:auto;max-height:none;overflow:visible/,
+  'The storage side panel must scroll with normal page flow rather than remain sticky or fixed.');
+assert.match(interactiveEditor, /edm-ie-pools\{max-height:58vh;min-height:120px;overflow-y:auto/,
+  'The teacher pools must keep their own bounded vertical scroll area.');
+assert.match(browserTests, /storageLayout\.position\)\.not\.toBe\('sticky'\)[\s\S]*storageLayout\.poolsOverflowY\)\.toBe\('auto'\)/,
+  'The browser suite must verify normal-flow storage placement and internal pool scrolling.');
 const dragOverSource = interactiveEditor.slice(
   interactiveEditor.indexOf('function dragOver(event) {'),
   interactiveEditor.indexOf('function dragLeave(event) {')
