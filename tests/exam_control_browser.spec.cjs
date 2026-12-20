@@ -2569,7 +2569,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       hoursCorrectionTeacherDaysUnaffected:
         hoursCombined.roster.find(teacher => teacher.id === "official-print-1")?.actualDutyCount === 1 &&
         hoursCombined.roster.find(teacher => teacher.id === "official-print-1")?.actualMinutes === 90 &&
-        (hoursCombined.duties.get("id:official-print-1|2026/12/23")?.correctionEntries.length || 0) === 1,
+        (hoursCombined.duties.get("id:official-print-1|2026/12/24")?.correctionEntries.length || 0) === 1,
       hoursFloorDutyVisibleWithoutCommitteeLoad:
         hoursCombined.duties.get("id:official-print-6|2026/12/20")?.floorMonitor === true &&
         hoursCombined.roster.find(teacher => teacher.id === "official-print-6")?.actualDutyCount === 0 &&
@@ -2593,9 +2593,9 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       summaryHasSecondPeriod: summary.includes("الفترة الثانية"),
       summaryGrade12Dates: [...new Set(summaryModel.filter(row => row.stageId === "grade12").map(row => row.date))].sort(),
       summaryOmitsGrade12OnOtherDates: !summaryModel.some(row => row.stageId === "grade12" && row.date === "2026/12/20"),
-      releaseRowsAreIndependent: releaseRows.some(row => row.stageId === "grade9" && row.subject === "اللغة العربية" && row.status === "release" && row.releaseDate === "2026/12/23") &&
+      releaseRowsAreIndependent: releaseRows.some(row => row.stageId === "grade9" && row.subject === "اللغة العربية" && row.status === "release" && row.releaseDate === "2026/12/24") &&
         releaseRows.some(row => row.stageId === "grade11" && /الرياضيات/.test(row.subject) && row.status === "none"),
-      releaseHtmlShowsChosenDate: releaseHtml.includes("23/12/2026") && releaseHtml.includes("كشف تفريغ المواد للتصحيح"),
+      releaseHtmlShowsChosenDate: releaseHtml.includes("24/12/2026") && releaseHtml.includes("كشف تفريغ المواد للتصحيح"),
       releaseHtmlHidesNoReleaseAndInvalidRows: !releaseHtml.includes("<td>" + releaseMath.subject + "</td>") &&
         !releaseHtml.includes("<td>" + releaseInvalid.subject + "</td>") &&
         !releaseHtml.includes("تاريخ التفريغ المحدد غير صالح") &&
@@ -17790,15 +17790,20 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
       return dashboardRender?.(...args);
     };
     const measureHeldDrop = event => {
-      const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
+      const fallback = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
+      const target = event.type === "pointerup"
+        ? (document.elementFromPoint(event.clientX, event.clientY) || fallback)
+        : fallback;
       if (!target?.closest('[data-editor-pool="held"]')) return;
       const startedAt = performance.now();
       setTimeout(() => {
         window.__schoolSizeDropHandlerMs = performance.now() - startedAt;
       }, 0);
     };
+    // Window capture starts timing before the editor's document-level pointerup
+    // handler executes the fallback assignment. Native drops remain supported.
+    window.addEventListener("pointerup", measureHeldDrop, true);
     document.addEventListener("drop", measureHeldDrop, true);
-    document.addEventListener("pointerup", measureHeldDrop, true);
   });
 
   const source = editor.locator('[data-editor-drag="seat"][data-editor-uid="g9_1_c1"][data-editor-slot="inv1"]');
@@ -19513,6 +19518,9 @@ test("mobile standby excludes a teacher with an actual Grade 12 duty and priorit
     window.getFloorMonitorConflictChecker();
     window.__standbyPlanGetterCalls = 0;
   });
+  const storageDay = page.locator('#edm-interactive-editor [data-editor-day]');
+  await expect(storageDay.locator('option[value="2026/12/24"]')).toHaveCount(1);
+  await storageDay.selectOption(date);
   const heavyReserve = page.locator(
     '#edm-interactive-editor [data-editor-teacher="reserve-heavy"] .edm-ie-reserve-tag.basic'
   );
