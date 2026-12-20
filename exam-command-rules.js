@@ -1626,103 +1626,18 @@ const ConstraintValidator = {
               ? (plannedByKey.get(String(committee.uid))||committee)
               : committee
           );
-          const scenarioStatsById=new Map();
-          const ensureScenarioStats=id=>{
-            const key=String(id||'');
-            if(!key)return null;
-            if(!scenarioStatsById.has(key)){
-              scenarioStatsById.set(key,{
-                id:key,hours:0,daysSet:new Set(),afternoonCount:0,slots:[],seenDutyKeys:new Set()
-              });
-            }
-            return scenarioStatsById.get(key);
-          };
-          const recordHours=record=>{
-            const explicit=Number(record?.hours);
-            if(Number.isFinite(explicit)&&explicit>0)return explicit;
-            const start=Number(record?.startMin),end=Number(record?.endMin);
-            return Number.isFinite(start)&&Number.isFinite(end)&&end>start?(end-start)/60:0;
-          };
-          const addScenarioDuty=(rawId,record)=>{
-            const stat=ensureScenarioStats(rawId);
-            if(!stat||!record)return;
-            const id=String(rawId||'');
-            const identity=String(record.uid||[
-              id,normalizeDate(record.date),String(record.stageId||record.grade||''),
-              String(record.examId||''),String(record.committeeNum||''),
-              String(record.periodId||record.periodNumber||record.period||''),
-              String(record.startMin??''),String(record.endMin??''),String(record.subject||'')
-            ].join('|'));
-            if(stat.seenDutyKeys.has(identity))return;
-            stat.seenDutyKeys.add(identity);
-            stat.slots.push(record);
-            const date=normalizeDate(record.date);
-            const hours=recordHours(record);
-            stat.hours+=hours;
-            if(date)stat.daysSet.add(date);
-            if(Number(record.startMin)>=600)stat.afternoonCount++;
-          };
-          // Recalculate workload from the proposed core assignments plus the
-          // live paid Grade 12 and special-duty ledgers. This prevents a reserve
-          // recommendation from using stale hours after a critical-day move.
-          plannedAll.forEach(committee=>{
-            [committee?.inv1?.id||committee?.inv1Id,committee?.inv2?.id||committee?.inv2Id]
-              .filter(Boolean).forEach(id=>addScenarioDuty(id,committee));
-          });
-          const paidScenarioByUid=new Map();
-          const addPaidScenarioRecords=records=>(Array.isArray(records)?records:[])
-            .filter(isPaidCommittee).forEach(item=>{
-              const key=String(item?.uid||[
-                normalizeDate(item?.date),
-                String(item?.periodId||item?.periodNumber||item?.period||''),
-                String(item?.inv1?.id||item?.inv1Id||''),
-                String(item?.inv2?.id||item?.inv2Id||'')
-              ].join('|'));
-              paidScenarioByUid.set(key,item);
-            });
-          addPaidScenarioRecords(state.assignments);
-          // Proposed Grade 12 assignments replace their official same-UID
-          // counterparts for scenario scoring; they are not written to state.
-          addPaidScenarioRecords(proposedGrade12);
-          const paidScenarioRows=[...paidScenarioByUid.values()];
-          paidScenarioRows.forEach(committee=>{
-            [committee?.inv1?.id||committee?.inv1Id,committee?.inv2?.id||committee?.inv2Id]
-              .filter(Boolean).forEach(id=>addScenarioDuty(id,committee));
-          });
-          (window.ExamSpecialCommittee?.getPrintRecords?.()||[]).forEach(record=>{
-            [record?.inv1?.id||record?.inv1Id,record?.inv2?.id||record?.inv2Id]
-              .filter(Boolean).forEach(id=>addScenarioDuty(id,record));
-          });
-          // Floor monitoring is a real school supervision duty too. It blocks
-          // same-day eligibility above; its duration and date also belong in
-          // the cross-day reserve workload ranking where schedule data exists.
-          (Array.isArray(state.floorMonitorAssignments)?state.floorMonitorAssignments:[])
-            .forEach(record=>{
-              const date=normalizeDate(record?.date);
-              const periodId=String(record?.periodId||record?.periodNumber||record?.period||'').trim();
-              const scheduled=(Array.isArray(state.examSchedule)?state.examSchedule:[])
-                .find(item=>normalizeDate(item?.date)===date&&
-                  (!periodId||String(getExamPeriodId(item))===periodId));
-              const duty={
-                ...record,
-                date,
-                hours:recordHours(record)>0?recordHours(record):recordHours(scheduled),
-                startMin:Number.isFinite(Number(record?.startMin))
-                  ?Number(record.startMin):Number(scheduled?.startMin),
-                endMin:Number.isFinite(Number(record?.endMin))
-                  ?Number(record.endMin):Number(scheduled?.endMin),
-                periodId:periodId || String(getExamPeriodId(scheduled))
-              };
-              addScenarioDuty(record?.teacherId,duty);
-            });
-          const scenarioTeacherStats=[...scenarioStatsById.values()];
+          // StandbyAllocator builds a deduplicated ledger directly from the
+          // candidate 9–11 committees, actual Grade 12 assignments, special
+          // sessions and floor duties. Supplying a second synthesized workload
+          // snapshot here would count those same duties twice and distort the
+          // reserve ranking. An empty optional stats list deliberately lets the
+          // planner derive the full scenario from its authoritative ledgers.
           const reservePlan=standbyPlanner.plan(
             plannedAll,
             roster,
             map,
-            scenarioTeacherStats,
-            state.standbyRequiredPerPeriod ?? 1,
-            proposedGrade12
+            [],
+            state.standbyRequiredPerPeriod ?? 1
           );
           const dayPeriods=(reservePlan?.periods||[]).filter(period=>normalizeDate(period.date)===date);
           reserveRequired=dayPeriods.reduce((sum,period)=>sum+Number(period.required||0),0);
