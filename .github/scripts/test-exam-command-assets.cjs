@@ -1288,10 +1288,15 @@ assert.ok(officialPrintCenter.includes('الصف الثاني عشر (مستقل
   'Grade 12 must be presented as a separate print section');
 assert.ok(officialPrintCenter.includes('المراقب الأول:') && officialPrintCenter.includes('المراقب الثاني:'),
   'Each signature row must pair two monitor names with two signing lines');
-assert.ok(!signatureFloorPageSource.includes('مسؤول الكنترول') &&
-  !signatureFloorPageSource.includes('رئيس لجنة الكنترول') &&
-  !signatureFloorPageSource.includes('مدير المدرسة') &&
-  !signatureFloorPageSource.includes('class="os-approvals"'),
+const dailySignaturePageSource = officialPrintCenter.slice(
+  officialPrintCenter.indexOf('function signaturePages('),
+  officialPrintCenter.indexOf('  // Kept as a no-op compatibility hook;')
+);
+assert.ok(dailySignaturePageSource.length > 0 &&
+  !dailySignaturePageSource.includes('مسؤول الكنترول') &&
+  !dailySignaturePageSource.includes('رئيس لجنة الكنترول') &&
+  !dailySignaturePageSource.includes('مدير المدرسة') &&
+  !dailySignaturePageSource.includes('class="os-approvals"'),
   'Daily signature sheet must not append approval boxes or unrelated signatories');
 assert.ok(officialPrintCenter.includes('مراقبو الدور</div>') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
