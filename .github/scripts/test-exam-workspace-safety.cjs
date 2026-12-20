@@ -228,6 +228,8 @@ assert.ok(editor.includes("event.key==='Escape'") &&
   editor.includes("event.target.matches?.('[data-editor-matrix-drop=\"true\"]')") &&
   editor.includes('tabindex="0" aria-label="خلية نقل إلى'),
   'Matrix card moves must also support keyboard selection, Escape cancellation and focused same-day destination cells.');
+assert.ok(editor.includes("activationKey&&matrixCard") && editor.includes("matrixCard.click()"),
+  'Focusable committee cards must activate selection with Enter or Space.');
 assert.ok(editor.includes("aria-pressed=\"'+(isSelected?'true':'false')+'\"") &&
   editor.includes(".matrix-task.committee.selected{"),
   'A selected touch-move card must expose its selection state visually and accessibly.');
