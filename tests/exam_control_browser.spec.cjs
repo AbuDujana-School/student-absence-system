@@ -1893,7 +1893,53 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       })(),
       specialCommitteeMergedColumns: specialSignatureHtml.includes('<td class="sig-special-label" colspan="3">اللجنة الخاصة</td>') &&
         specialSignatureHtml.includes("مراقب اللجنة الخاصة الأول") && specialSignatureHtml.includes("مراقب اللجنة الخاصة الثاني"),
-      signatureHasGrade12Separate: grade12SignatureHtml.includes("لجنة رقم 31") && grade12SignatureHtml.includes("معلم ثاني عشر حصري") && !grade12SignatureHtml.includes("معلم اختبار أول"),
+      signatureGrade12Audit: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = grade12SignatureHtml;
+        const rows = [...doc.querySelectorAll(".sig-committee-row")];
+        const row = rows.find(item => item.querySelector(".sig-grade-pair")?.textContent.trim() === "12/1");
+        const names = row
+          ? [...row.querySelectorAll(".sig-invigilators .split-row,.sig-invigilators .sig-single-row")]
+              .map(item => item.textContent.trim())
+          : [];
+        const normalize = value => String(value || "").normalize("NFKC")
+          .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+          .replace(/[\s\u200E\u200F\u061C]/g, "");
+        const allText = normalize(doc.textContent);
+        return {
+          pageCount:doc.querySelectorAll(".os-page").length,
+          committeeCodes:[...doc.querySelectorAll(".sig-grade-pair")].map(item => item.textContent.trim()),
+          committeeLabels:rows.map(item => item.querySelector(".sig-committee")?.textContent.trim() || ""),
+          names:names,
+          containsExclusive:names.some(name => normalize(name).includes(normalize("معلم ثاني عشر حصري"))),
+          containsCoreMonitor:allText.includes(normalize("معلم اختبار أول"))
+        };
+      })(),
+      signatureHasGrade12Separate: (() => {
+        const audit = (() => {
+          const doc = document.createElement("div");
+          doc.innerHTML = grade12SignatureHtml;
+          const row = [...doc.querySelectorAll(".sig-committee-row")]
+            .find(item => item.querySelector(".sig-grade-pair")?.textContent.trim() === "12/1");
+          const names = row
+            ? [...row.querySelectorAll(".sig-invigilators .split-row,.sig-invigilators .sig-single-row")]
+                .map(item => item.textContent.trim())
+            : [];
+          const normalize = value => String(value || "").normalize("NFKC")
+            .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+            .replace(/[\s\u200E\u200F\u061C]/g, "");
+          return {
+            pageCount:doc.querySelectorAll(".os-page").length,
+            committeeCodes:[...doc.querySelectorAll(".sig-grade-pair")].map(item => item.textContent.trim()),
+            names:names.map(normalize),
+            containsExclusive:names.some(name => normalize(name).includes(normalize("معلم ثاني عشر حصري"))),
+            containsCoreMonitor:normalize(doc.textContent).includes(normalize("معلم اختبار أول"))
+          };
+        })();
+        return audit.pageCount === 1 &&
+          audit.committeeCodes.includes("12/1") &&
+          audit.containsExclusive && !audit.containsCoreMonitor;
+      })(),
       grade12HasNoSheetWithoutExam: grade12NoExamSignatureHtml === "",
       signatureHasSchool: (() => {
         const doc = document.createElement("div");
@@ -2294,7 +2340,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signaturePaginationAudit.floorMonitorOnFinalPage).toBe(true);
   expect(result.signaturePaginationAudit.floorMonitorPeriodOmitted).toBe(true);
   expect(result.signaturePaginationAudit.noReserveOnFinalPage).toBe(true);
-  // Print the synthetic 15-committee day through Chromium's A4 pipeline.
+  // Print the synthetic 25-committee day through Chromium's A4 pipeline.
   const paginationPage = await page.context().newPage();
   await paginationPage.setContent(result.signaturePaginationDocument, { waitUntil: "load" });
   await paginationPage.locator("#official-exam-print-root .os-page").first().waitFor();
@@ -2347,7 +2393,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signatureColumnsOrdered).toBe(true);
   expect(result.signatureGradeVisualOrder).toBe(true);
   expect(result.specialCommitteeMergedColumns).toBe(true);
-  expect(result.signatureHasGrade12Separate).toBe(true);
+  expect(result.signatureHasGrade12Separate, JSON.stringify(result.signatureGrade12Audit)).toBe(true);
   expect(result.grade12HasNoSheetWithoutExam).toBe(true);
   expect(result.signatureHasSchool).toBe(true);
   expect(result.signatureIsSingleDailySheet).toBe(true);
