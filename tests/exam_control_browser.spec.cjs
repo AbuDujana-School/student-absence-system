@@ -3573,7 +3573,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   const cloudEnvelope = calls.filter(call => call.action === "save_state")
     .at(-1)?.payload;
   const cloudCorePayload = Number(cloudEnvelope?.schemaVersion) === 8
-    ? (cloudEnvelope.workspace?.payload || cloudEnvelope.officialEditWorkspace?.payload || cloudEnvelope.officialSnapshot || {})
+    ? (cloudEnvelope.officialEditWorkspace?.payload || cloudEnvelope.workspace?.payload || cloudEnvelope.officialSnapshot || {})
     : cloudEnvelope;
   const cloudPrintOnlyRecord = cloudCorePayload?.floorMonitorAssignments?.find(item =>
     item.displayName === "مراقب خارجي للطباعة فقط" && item.manualOnly === true
@@ -3592,7 +3592,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   const finalCloudEnvelope = calls.filter(call => call.action === "save_state")
     .at(-1)?.payload;
   const finalCloudCorePayload = Number(finalCloudEnvelope?.schemaVersion) === 8
-    ? (finalCloudEnvelope.workspace?.payload || finalCloudEnvelope.officialEditWorkspace?.payload || finalCloudEnvelope.officialSnapshot || {})
+    ? (finalCloudEnvelope.officialEditWorkspace?.payload || finalCloudEnvelope.workspace?.payload || finalCloudEnvelope.officialSnapshot || {})
     : finalCloudEnvelope;
   expect(finalCloudCorePayload?.floorMonitorAssignments).toContainEqual({
     date: "2026/12/20",
