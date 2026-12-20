@@ -1610,7 +1610,17 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     if(which!=='edit')return false;
     state.assignments=cloneRows(rows);
-    if(details&&typeof logAudit==='function')logAudit('تعديل تفاعلي للتوزيع',String(details).slice(0,240));
+    if(details&&typeof logAudit==='function'){
+      const auditText=String(details);
+      const exceptionAt=auditText.indexOf('استثناء مدير النظام:');
+      // Keep the actual administrator exception, teacher and date at the front
+      // of the bounded audit field. The verbose movement description must not
+      // truncate the safety-critical override record.
+      const auditDetails=(exceptionAt>=0
+        ? auditText.slice(exceptionAt)+' '+auditText.slice(0,exceptionAt)
+        : auditText).slice(0,240);
+      logAudit('تعديل تفاعلي للتوزيع',auditDetails);
+    }
     // Assignments are a local working draft. Do not rebuild release plans,
     // dashboard reports and manager tables after every drag/drop operation.
     // Their derived projections are refreshed once when the administrator saves.
