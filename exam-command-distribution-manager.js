@@ -1960,10 +1960,13 @@
       showToast('مساحة التوزيع غير متاحة في هذه النسخة.', 'error');
       return false;
     }
-    // Existing settings controls are intentionally workspace-gated. Open a
-    // separate new-workspace draft if needed so settings edits use the same
-    // persistence path and never overwrite official committee assignments.
-    if (!workspace.activeMode) {
+    // A saved edit/proposal draft must remain explicitly resumable. Opening
+    // settings alone is a read-only step; the independent floor-monitor modal
+    // shows the official roster and offers a separate Resume Draft action.
+    // Only create a new settings workspace when no active or saved workspace exists.
+    const hasSavedWorkspace = workspace.hasDraft === true ||
+      workspace.hasOfficialEditDraft === true;
+    if (!workspace.activeMode && !hasSavedWorkspace) {
       const hasOfficialAssignment = Array.isArray(state.assignments) &&
         state.assignments.some(item => item?.inv1?.id || item?.inv2?.id || item?.inv1Id || item?.inv2Id);
       const initialMode = hasOfficialAssignment ? 'edit' : 'new';
