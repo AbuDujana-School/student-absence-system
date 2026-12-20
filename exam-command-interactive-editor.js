@@ -1005,7 +1005,7 @@
           ?'<button type="button" class="btn" data-editor-save-draft'+(!hasUnsavedChanges?' disabled':'')+'>حفظ المسودة فقط</button>'+
            '<button type="button" class="btn primary" data-editor-save-approve data-editor-approve'+
              (approvalBlockedByStorage||editOfficialDisabled||saveAndApproveBusy||
-             !approvalButton||approvalButton.disabled||approvalButton.classList.contains('hidden')?' disabled':'')+
+             !approvalButton||approvalButton.disabled?' disabled':'')+
              ' title="يحفظ المسودة أولاً، ثم يعتمد التوزيع رسمياً بعد فحص جميع اللجان والقيود">حفظ واعتماد التوزيع بالكامل</button>'
           :'<button type="button" class="btn primary" data-editor-approve'+(approvalDisabled?' disabled':'')+'>اعتماد المقترح وحفظه</button>') :
           '<button type="button" class="btn primary" data-editor-start-edit'+(editOfficialDisabled?' disabled':'')+'>تعديل التوزيع المعتمد</button>')+
@@ -1364,7 +1364,9 @@
     const teacher=rosterTeacher(targetTeacherId);
     const items=choices.map(choice=>{
       const row=choice.row,occupant=choice.displaced;
-      const committee=String(row.committeeLabel||('لجنة رقم '+(row.committeeNum??'')));
+      const committeeNumber=String(row.committeeNum??'').trim();
+      const committee=committeeNumber?'لجنة رقم '+committeeNumber:
+        String(row.committeeLabel||('لجنة '+row.uid));
       const stage=stageName(stageKey(row));
       const status=occupant
         ? '<small style="display:block;color:#9a3412;margin-top:3px">سيُنقل المراقب الحالي إلى الحفظ المؤقت: '+esc(teacherName(occupant))+'</small>'
@@ -1640,7 +1642,7 @@
       return false;
     }
     const officialApproveButton=byId('exam-workspace-approve-edit');
-    if(!officialApproveButton||officialApproveButton.disabled||officialApproveButton.classList.contains('hidden')){
+    if(!officialApproveButton||officialApproveButton.disabled){
       notify('الاعتماد الرسمي متوقف حالياً بسبب تعارض المزامنة أو حالة الكنترول. عالج الحالة أولاً.','warning');
       return false;
     }
