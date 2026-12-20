@@ -119,6 +119,12 @@ assert.match(editor, /renderFloorDutyChecker=getFloorDutyChecker\(\)/,
   'Editor redraws must reuse the reference-keyed floor-duty checker instead of rebuilding it.');
 assert.doesNotMatch(editor, /renderFloorDutyChecker=ConstraintValidator\.createFloorMonitorConflictChecker/,
   'A routine editor redraw must not force a fresh floor-duty checker build.');
+assert.match(editor, /function getFloorDutyChecker\(\)[\s\S]*?assignments:state\?\.assignments/,
+  'The cached floor-duty checker must invalidate when fallback assignment rows change.');
+assert.match(editor, /renderFloorDutyChecker=getFloorDutyChecker\(\)/,
+  'Editor redraws must reuse the reference-keyed floor-duty checker instead of rebuilding it.');
+assert.doesNotMatch(editor, /renderFloorDutyChecker=ConstraintValidator\.createFloorMonitorConflictChecker/,
+  'A routine editor redraw must not force a fresh floor-duty checker build.');
 assert.match(moveSource, /candidateIssue\(person,target,rows,ignored,targetSlot\)/,
   'A floor-monitor duty must be validated as a same-day conflict before committee assignment.');
 assert.doesNotMatch(
