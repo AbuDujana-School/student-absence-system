@@ -18402,7 +18402,7 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   const sourceRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-1"]');
   const targetRow = matrix.locator('tbody tr[data-editor-matrix-teacher="duty-swap-teacher-5"]');
   const sourceCard = sourceRow.locator('.matrix-task.committee').first();
-  const targetCell = targetRow.locator('[data-editor-matrix-drop="true"][data-editor-target-date="2026/12/20"]');
+  const targetCell = targetRow.locator('td[data-editor-matrix-drop="true"][data-editor-target-date="2026/12/20"] .matrix-keyboard-target');
 
   await sourceCard.click();
   await expect(sourceCard).toHaveClass(/selected/);
@@ -18462,8 +18462,8 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
       inertAncestor: !!cell.closest("[inert]"),
       ariaHiddenAncestor: cell.closest('[aria-hidden="true"]')?.outerHTML.slice(0,180) || "",
       outerHTML: cell.outerHTML.slice(0,450),
-      targetTeacher: cell.dataset.editorTargetTeacher || "",
-      targetDate: cell.dataset.editorTargetDate || "",
+      targetTeacher: (cell.closest('[data-editor-matrix-drop="true"]') || cell).dataset.editorTargetTeacher || "",
+      targetDate: (cell.closest('[data-editor-matrix-drop="true"]') || cell).dataset.editorTargetDate || "",
       ancestors
     };
   });
