@@ -77,11 +77,11 @@ assert.match(officialPrintCenter, /hours: 'كشف رصد ساعات المراق
   'The hours report must use the exact PDF document title.');
 assert.match(officialPrintCenter, /أيام المراقبة<\/th>/,
   'The hours report must not add unique-date wording to the day heading.');
-assert.match(officialPrintCenter, /class=\"oh-kpis\"[\\s\\S]*?actualExamDayCount[\\s\\S]*?grade12TeacherCount/,
+assert.match(officialPrintCenter, /class="oh-kpis"[\s\S]*?actualExamDayCount[\s\S]*?grade12TeacherCount/,
   'All four workload KPIs must be calculated from the current report model.');
 assert.match(officialPrintCenter, /oh-total-progress/,
   'The hours report must include a relative total-hours progress bar.');
-assert.match(officialPrintCenter, /afterprint[\\s\\S]*?restoreFrameTitle/,
+assert.match(officialPrintCenter, /afterprint[\s\S]*?restoreFrameTitle/,
   'Print preview titles must be restored through afterprint.');
 assert.doesNotMatch(officialPrintCenter, /setTimeout\(function \(\) \{\s*try \{ previewDocument\.title = previousTitle/,
   'Print preview title restoration must not rely on a timeout.');
