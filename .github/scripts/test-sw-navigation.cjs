@@ -112,7 +112,7 @@ async function navigate(path) {
   const cssUrl = scope + 'exam-command.css?v=20261219-three-card-settings-1';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + './exam-command-rules.js?v=20261220-teacher-directory-pure-helpers-13';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261220-g11-release-subject-groups-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261218-grade12-paid-print-1';
   const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261220-hours-report-title-5';
