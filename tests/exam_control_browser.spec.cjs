@@ -686,12 +686,14 @@ test("new distribution starts without prior core committee pins while retaining 
   expect(draft.specialCommitteeBlocksOverlappingTeacher).toBe(true);
   expect(draft.specialCommitteeAllowsManualNonOverlappingSession).toBe(true);
   expect(draft.specialCommitteeFreshSnapshotBlocksInPlaceChange).toBe(true);
-  expect(draft.allocation.ok).toBe(false);
-  expect(draft.allocation.assignedTeacherId).toBe("");
-  expect(draft.allocation.error).toContain("تعذر توفير مراقب أول");
+  // This candidate is in a later verified time slot than the special
+  // committee. The allocator must allow it while still adding special hours
+  // to the teacher's actual workload ledger.
+  expect(draft.allocation.ok).toBe(true);
+  expect(draft.allocation.assignedTeacherId).toBe("duty-swap-teacher-7");
+  expect(draft.allocation.error).toBe("");
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-2");
   expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-3");
-  expect(draft.allocation.assignedTeacherId).not.toBe("duty-swap-teacher-7");
   // The configured Grade 9 exam session in this fixture is 08:00–10:00 (2 hours).
   expect(draft.specialCommitteeHours).toBe(2);
   expect(draft.releaseDecision).toBe("none");
