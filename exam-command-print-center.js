@@ -1415,12 +1415,20 @@
   // Kept as a no-op compatibility hook; the daily sheet no longer prints approval blocks.
   function approvalHtml() { return ''; }
   function signatureHtml(dateFilter) {
+    var hasExplicitDateFilter = Array.isArray(dateFilter) ? dateFilter.length > 0 : !!dateFilter;
     var dates = Array.isArray(dateFilter) ? dateFilter.slice() :
       (dateFilter ? [dateKey(dateFilter)] : []);
     if (!dates.length) dates = uniqueDates(activeRecords());
-    dates = Array.from(new Set(dates.concat(specialCommitteeRecords().map(function(record) {
-      return dateKey(record.date);
-    })))).sort();
+    // A selected date/range is authoritative for every sheet, including special
+    // appointments. Only the unfiltered all-days report discovers extra dates
+    // from saved special-committee assignments.
+    if (!hasExplicitDateFilter) {
+      dates = Array.from(new Set(dates.concat(specialCommitteeRecords().map(function(record) {
+        return dateKey(record.date);
+      })))).sort();
+    } else {
+      dates = Array.from(new Set(dates)).sort();
+    }
     var output = [];
     dates.forEach(function(date) {
       if (!dateParts(date)) return;
