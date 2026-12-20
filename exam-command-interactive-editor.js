@@ -1776,10 +1776,13 @@
     root.addEventListener('keydown',event=>{
       const activationKey=event.key==='Enter'||event.key===' ';
       const matrixCard=event.target.closest?.('[data-editor-matrix-select="true"]');
-      // Editable committee cards are native buttons. Let the browser dispatch
-      // their single activation click for Enter/Space; the delegated click handler
-      // then applies the same selection path used by touch and mouse.
-      if(activationKey&&matrixCard)return;
+      // Use one delegated keyboard activation path for Enter and Space.
+      // Prevent the native button click from toggling the selected card a second time.
+      if(activationKey&&matrixCard){
+        event.preventDefault();
+        activateMatrixCard(matrixCard);
+        return;
+      }
       if(event.key==='Escape'&&selected&&editorView==='matrix'){
         event.preventDefault();selected=null;
         root.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
