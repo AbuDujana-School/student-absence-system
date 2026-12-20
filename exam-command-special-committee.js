@@ -174,7 +174,7 @@
       // Legacy one-session-per-day UIDs encode the selected stage group
       // after the date. Recover only recognized stage tokens when older
       // records do not carry an explicit stageIds array.
-      const legacyUid = /^special_\\d{8}_((?:grade9|grade10|grade11|grade12)(?:-(?:grade9|grade10|grade11|grade12))*)(?:_|$)/
+      const legacyUid = /^special_\d{8}_((?:grade9|grade10|grade11|grade12)(?:-(?:grade9|grade10|grade11|grade12))*)(?:_|$)/
         .exec(String(record?.uid || ''));
       return new Set(legacyUid ? legacyUid[1].split('-') : []);
     };
