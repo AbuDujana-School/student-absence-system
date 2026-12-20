@@ -3190,6 +3190,15 @@ async function approveInteractiveProposal(page) {
 
 async function runDistributionThroughManager(page) {
   await ensureDistributionManagerOpen(page);
+  const activeMode = await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null);
+  if (activeMode !== "new") {
+    const newDistribution = page.locator("#edm-home-new");
+    await expect(newDistribution).toBeVisible({ timeout: 15000 });
+    await newDistribution.click();
+  } else {
+    await page.evaluate(() => window.openExamDistributionManager("workspace"));
+  }
+  await expect(page.locator("#edm-workspace-view")).toBeVisible({ timeout: 15000 });
   await expect(page.locator("#edm-auto-run")).toBeVisible();
   await expect(page.locator("#edm-auto-run")).toBeEnabled();
   const proposalNotice = page.locator("#edm-proposal-notice");
