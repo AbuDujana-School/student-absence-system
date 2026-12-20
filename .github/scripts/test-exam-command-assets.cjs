@@ -1768,7 +1768,7 @@ const whatsappModelSource = officialPrintCenter.slice(
   officialPrintCenter.indexOf('function whatsappDailyModel('),
   officialPrintCenter.indexOf('function whatsappDailyMessage(')
 );
-assert.ok(whatsappModelSource.includes("var numberedCommitteePrefix=/^لجنة\\\\s*(?:رقم\\\\s*)?\\\\d+/;") &&
+assert.ok(whatsappModelSource.includes("var numberedCommitteePrefix=/^لجنة *(?:رقم *)?[0-9٠-٩۰-۹]+/;") &&
   whatsappModelSource.includes("committeeLabel.replace(numberedCommitteePrefix,'لجنة رقم '+committeeNumber)"),
   'WhatsApp committee labels must always show the committee number explicitly while preserving the class label.');
 
