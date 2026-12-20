@@ -167,7 +167,7 @@ assert.match(html, /standbyRequiredPerPeriod:\s*state\.standbyRequiredPerPeriod/
   'The configured primary-reserve count must persist in the core snapshot.');
 assert.match(html, /'standbyRequiredPerPeriod', 'grade12DedicatedTeacherIds'/,
   'The standby policy must be part of the official snapshot identity.');
-assert.match(manager, /function renderStandbyAssignments\([\s\S]*?احتياط أساسي[\s\S]*?احتياط إضافي/,
+assert.match(manager, /function renderStandbyAssignments\([\s\S]*?الاحتياط الأساسي[\s\S]*?الاحتياط الإضافي/,
   'Each exam date must display primary and additional standby by period.');
 assert.match(manager, /function saveStandbyRequiredPerPeriod\([\s\S]*?freshDistributionWorkspaceActive/,
   'Only the general administrator may change the reserve policy before calculating a new proposal.');
