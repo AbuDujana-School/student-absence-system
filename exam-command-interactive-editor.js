@@ -2161,62 +2161,78 @@ function renderKpis(rows,computed,validationDeferred=false) {
     return issue;
   }
   function dragOver(event) {
-    const staging=event.target.closest('[data-editor-staging-drop]');
-    const pool=event.target.closest('[data-editor-pool]');
-    const seat=event.target.closest('[data-editor-drop="true"]');
-    const matrixCell=event.target.closest('[data-editor-matrix-drop="true"]');
-    const correctionTarget=event.target.closest('[data-editor-correction-drop="true"]');
-    if(['proposal','edit'].includes(currentMode())&&pool?.dataset.editorPool==='unassigned'&&dragPayload?.kind==='storage'&&dragPayload.fromHeld){
-      event.preventDefault();pool.classList.add('drop-active');
-      if(event.dataTransfer)event.dataTransfer.dropEffect='move';
-      return;
+    // Resolve only the relevant target for this card type. dragover fires
+    // repeatedly while the pointer moves; walking five selector chains for
+    // every event made large teacher matrices feel heavy.
+    const mode=currentMode();
+    const editable=mode==='proposal'||mode==='edit';
+    const kind=dragPayload?.kind;
+    const target=event.target;
+
+    if(editable&&kind==='storage'&&dragPayload.fromHeld){
+      const pool=target.closest('[data-editor-pool]');
+      if(pool?.dataset.editorPool==='unassigned'){
+        event.preventDefault();pool.classList.add('drop-active');
+        if(event.dataTransfer)event.dataTransfer.dropEffect='move';
+        return;
+      }
     }
-    if(['proposal','edit'].includes(currentMode())&&pool?.dataset.editorPool==='held'&&dragPayload?.kind==='seat'){
-      event.preventDefault();pool.classList.add('drop-active');
-      if(event.dataTransfer)event.dataTransfer.dropEffect='move';
-      return;
+    if(editable&&kind==='seat'){
+      const pool=target.closest('[data-editor-pool]');
+      if(pool?.dataset.editorPool==='held'){
+        event.preventDefault();pool.classList.add('drop-active');
+        if(event.dataTransfer)event.dataTransfer.dropEffect='move';
+        return;
+      }
+      const staging=target.closest('[data-editor-staging-drop]');
+      if(staging){
+        event.preventDefault();staging.classList.add('drop-active');
+        if(event.dataTransfer)event.dataTransfer.dropEffect='move';
+        return;
+      }
     }
-    if(['proposal','edit'].includes(currentMode())&&dragPayload?.kind==='seat'&&staging){
-      event.preventDefault();staging.classList.add('drop-active');
-      if(event.dataTransfer)event.dataTransfer.dropEffect='move';
-      return;
+    if(editable&&(kind==='staged-seat'||(mode==='edit'&&kind==='seat'))){
+      const matrixCell=target.closest('[data-editor-matrix-drop="true"]');
+      if(matrixCell){
+        event.preventDefault();
+        if(kind==='staged-seat'){
+          const teacherId=String(matrixCell.dataset.editorTargetTeacher||'');
+          const targetDate=String(matrixCell.dataset.editorTargetDate||'');
+          const issue=stagedSeatDropIssue(dragPayload,teacherId,targetDate);
+          matrixCell.classList.toggle('matrix-drop-blocked',!!issue);
+          matrixCell.classList.toggle('matrix-drop-ready',!issue);
+          if(issue)matrixCell.setAttribute('title',issue);
+          else matrixCell.removeAttribute('title');
+          if(event.dataTransfer)event.dataTransfer.dropEffect=issue?'none':'move';
+        }else{
+          const issue=matrixCardDropIssue(dragPayload,
+            String(matrixCell.dataset.editorTargetTeacher||''),
+            String(matrixCell.dataset.editorTargetDate||''));
+          matrixCell.classList.toggle('matrix-drop-blocked',!!issue);
+          matrixCell.classList.toggle('matrix-drop-ready',!issue);
+          if(issue)matrixCell.setAttribute('title',issue);
+          else matrixCell.removeAttribute('title');
+          if(event.dataTransfer)event.dataTransfer.dropEffect=issue?'none':'move';
+        }
+        return;
+      }
     }
-    if(['edit','proposal'].includes(currentMode())&&dragPayload?.kind==='staged-seat'&&matrixCell){
-      event.preventDefault();
-      const teacherId=String(matrixCell.dataset.editorTargetTeacher||'');
-      const targetDate=String(matrixCell.dataset.editorTargetDate||'');
-      const issue=stagedSeatDropIssue(dragPayload,teacherId,targetDate);
-      matrixCell.classList.toggle('matrix-drop-blocked',!!issue);
-      matrixCell.classList.toggle('matrix-drop-ready',!issue);
-      if(issue)matrixCell.setAttribute('title',issue);
-      else matrixCell.removeAttribute('title');
-      if(event.dataTransfer)event.dataTransfer.dropEffect=issue?'none':'move';
-      return;
+    if(mode==='edit'&&kind==='correction'){
+      const correctionTarget=target.closest('[data-editor-correction-drop="true"]');
+      if(correctionTarget&&
+         String(correctionTarget.dataset.editorTargetTeacher||'')===String(dragPayload.teacherId||'')){
+        event.preventDefault();
+        const issue=correctionMoveIssue(dragPayload,String(correctionTarget.dataset.editorTargetDate||''));
+        correctionTarget.classList.toggle('correction-drop-active',!issue);
+        correctionTarget.classList.toggle('correction-drop-blocked',!!issue);
+        if(issue)correctionTarget.setAttribute('title',issue);
+        else correctionTarget.removeAttribute('title');
+        if(event.dataTransfer)event.dataTransfer.dropEffect=issue?'none':'move';
+        return;
+      }
     }
-    if(currentMode()==='edit'&&dragPayload?.kind==='seat'&&matrixCell){
-      event.preventDefault();
-      const issue=matrixCardDropIssue(dragPayload,
-        String(matrixCell.dataset.editorTargetTeacher||''),
-        String(matrixCell.dataset.editorTargetDate||''));
-      matrixCell.classList.toggle('matrix-drop-blocked',!!issue);
-      matrixCell.classList.toggle('matrix-drop-ready',!issue);
-      if(issue)matrixCell.setAttribute('title',issue);
-      else matrixCell.removeAttribute('title');
-      if(event.dataTransfer)event.dataTransfer.dropEffect=issue?'none':'move';
-      return;
-    }
-    if(currentMode()==='edit'&&dragPayload?.kind==='correction'&&correctionTarget&&
-       String(correctionTarget.dataset.editorTargetTeacher||'')===String(dragPayload.teacherId||'')){
-      event.preventDefault();
-      const issue=correctionMoveIssue(dragPayload,String(correctionTarget.dataset.editorTargetDate||''));
-      correctionTarget.classList.toggle('correction-drop-active',!issue);
-      correctionTarget.classList.toggle('correction-drop-blocked',!!issue);
-      if(issue)correctionTarget.setAttribute('title',issue);
-      else correctionTarget.removeAttribute('title');
-      if(event.dataTransfer)event.dataTransfer.dropEffect=issue?'none':'move';
-      return;
-    }
-    if(seat&&['proposal','edit'].includes(currentMode())){
+    const seat=target.closest('[data-editor-drop="true"]');
+    if(seat&&editable){
       event.preventDefault();seat.classList.add('drop-active');
       if(event.dataTransfer)event.dataTransfer.dropEffect='move';
     }
