@@ -2269,8 +2269,15 @@
       : 'اختر تاريخاً صحيحاً أو نطاقاً يحتوي أيام اختبارات مسجلة.';
   }
   function whatsappDailyDates() {
-    // Show the complete official exam span, including days without saved committees.
-    return calendarDateSpan(['2026/12/20','2026/12/30']);
+    // Derive the daily-message window from the active official schedule. Keep
+    // every school workday between the first and last exam, including dates
+    // without a persisted committee assignment. Older data without a schedule
+    // falls back to the available official roster records.
+    var scheduledDates = uniqueDates(Array.isArray(state.examSchedule) ? state.examSchedule : []);
+    if (!scheduledDates.length) {
+      scheduledDates = uniqueDates(activeRecords().concat(specialCommitteeRecords()));
+    }
+    return calendarDateSpan(scheduledDates);
   }
 
   function whatsappClockMinutes(record) {
@@ -2294,17 +2301,16 @@
   }
 
   function whatsappDailyModelFromSnapshot() {
+    var reportDates = whatsappDailyDates();
+    var officialDateSet = new Set(reportDates);
     var records = activeRecords().filter(function (record) {
-      return record.date >= '2026/12/20' && record.date <= '2026/12/30';
+      return officialDateSet.has(dateKey(record.date));
     });
     var specialSource = specialCommitteeRecords().filter(function (record) {
-      return record.date >= '2026/12/20' && record.date <= '2026/12/30';
+      return officialDateSet.has(dateKey(record.date));
     });
     var assignments = assignmentMap(), maps = mapsForRoster(false);
     var floorSource = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
-    var reportDates = Array.from(new Set(uniqueDates(records).concat(
-      specialSource.map(function (record) { return dateKey(record.date); })
-    ))).sort();
     return reportDates.map(function (date) {
       var dayRecords = records.filter(function (record) { return record.date === date; });
       var specialDayRows = specialSource.filter(function (record) { return dateKey(record.date) === date; });
@@ -3474,7 +3480,7 @@
   }
   root.ExamOfficialPrintCenter = {
     timetableModel:timetableModel, timetableHtml:timetableHtml, releaseModel:releaseModel, releaseHtml:releaseHtml,
-    whatsappDailyModel:whatsappDailyModel, whatsappDailyMessage:whatsappDailyMessage,
+    whatsappDailyDates:whatsappDailyDates, whatsappDailyModel:whatsappDailyModel, whatsappDailyMessage:whatsappDailyMessage,
     whatsappPeriodNumber:whatsappPeriodNumber, matrixModel:matrixModel,
     matrixHtml:matrixHtml, signatureModel:signatureModel, signatureHtml:signatureHtml, comprehensiveReportHtml:comprehensiveReportHtml,
     hoursModel:hoursModel, hoursHtml:hoursHtml, summaryModel:summaryModel, summaryHtml:summaryHtml,
