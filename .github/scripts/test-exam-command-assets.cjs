@@ -1919,8 +1919,10 @@ assert.ok(rankedHoursHtml.includes('اللغة العربية') && rankedHoursHt
   rankedHoursHtml.includes('oh-specialty'),
   'The hours report must show each teacher specialty from the live teacher directory');
 const singleSeatSignatureHtml = printApi.signatureHtml([printDate2]);
-assert.ok(singleSeatSignatureHtml.includes('aria-label="المراقب الثاني: —">—</div>'),
-  'A single-monitor committee must print a dash instead of implying that a second monitor is missing');
+assert.ok(singleSeatSignatureHtml.includes('class="sig-single-row"') &&
+  singleSeatSignatureHtml.includes('class="sig-single-row sig-single-signature"') &&
+  !singleSeatSignatureHtml.includes('aria-label="المراقب الثاني: —">—</div>'),
+  'A single-monitor committee must use one merged name/signature cell without an unused second-monitor dash');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
 assert.ok(daySignatureHtml.includes('هشام البدوي') &&
   daySignatureHtml.includes('اسم خارجي رقم 1') &&
