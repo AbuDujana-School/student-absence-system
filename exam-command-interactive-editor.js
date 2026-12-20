@@ -1595,6 +1595,9 @@
         event.dataTransfer?.getData('text/plain')||'';
       if(serialized)data=JSON.parse(serialized)||data;
     }catch(_){}
+    // Hover checks are cached for smooth pointer movement, but the final drop
+    // always revalidates against the latest rows and policy state.
+    dragValidationCache.clear();
     const correctionTarget=event.target.closest('[data-editor-correction-drop="true"]');
     if(data?.kind==='correction'&&correctionTarget&&currentMode()==='edit'&&
        String(correctionTarget.dataset.editorTargetTeacher||'')===String(data.teacherId||'')){
