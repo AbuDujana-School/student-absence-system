@@ -483,6 +483,10 @@ function getFloorMonitorConflictChecker(scheduleRecords = null) {
   // must not rebuild this full-day conflict index during a one-seat drag.
   const refs = {
     schedule,
+    // If no standalone exam schedule exists, committee assignment rows are the
+    // only source of active dates/periods and must invalidate this fallback cache.
+    scheduleFallback: !Array.isArray(scheduleRecords) && !Array.isArray(state.examSchedule)
+      ? state.assignments : null,
     floors: state.floorMonitorAssignments,
     omani: teacherState.omani,
     expat: teacherState.expat
