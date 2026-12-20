@@ -667,8 +667,8 @@
           ?' data-editor-correction-drop="true" data-editor-target-date="'+esc(date)+
             '" data-editor-target-teacher="'+esc(teacherId)+'"':'';
         const matrixDrop=['edit','proposal'].includes(which)
-          ?' data-editor-matrix-drop="true" data-editor-target-date="'+esc(date)+
-            '" data-editor-target-teacher="'+esc(teacherId)+'"':'';
+          ?' data-editor-matrix-drop="true" tabindex="0" aria-label="خلية نقل إلى '+esc(teacherName(teacher))+' بتاريخ '+esc(date)+
+            '" data-editor-target-date="'+esc(date)+'" data-editor-target-teacher="'+esc(teacherId)+'"':'';
         return '<td class="matrix-cell" data-editor-matrix-date="'+esc(date)+'"'+matrixDrop+correctionDrop+'>'+
           (tasks.length?tasks.join(''):'<div class="matrix-empty" aria-label="لا يوجد تكليف"> </div>')+'</td>';
       }).join('');
@@ -861,7 +861,8 @@
       id+' .edm-ie-matrix .matrix-teacher b{display:block;color:#0b192c;font-size:10.5px}',
       id+' .edm-ie-matrix .matrix-teacher small{display:block;color:#64748b;font-size:9px}',
       id+' .edm-ie-matrix .matrix-cell{background:#fff;min-height:60px}',
-      id+' .edm-ie-matrix .matrix-cell[data-editor-matrix-drop]{cursor:copy}',
+      id+' .edm-ie-matrix .matrix-cell[data-editor-matrix-drop]{cursor:copy;touch-action:manipulation}',
+      id+' .edm-ie-matrix .matrix-cell[data-editor-matrix-drop]:focus-visible{outline:3px solid #0d9488;outline-offset:-3px;box-shadow:inset 0 0 0 2px rgba(13,148,136,.14)}',
       id+' .edm-ie-matrix .matrix-cell.matrix-drop-ready{background:#ecfdf5!important;outline:2px dashed #059669;outline-offset:-4px;box-shadow:inset 0 0 0 3px rgba(5,150,105,.08)}',
       id+' .edm-ie-matrix .matrix-cell.matrix-drop-blocked{background:#fef2f2!important;outline:2px dashed #dc2626;outline-offset:-4px;box-shadow:inset 0 0 0 3px rgba(220,38,38,.11);color:#991b1b}',
       id+' .edm-ie-matrix .matrix-cell.matrix-drop-blocked:after{content:"غير متاح لهذا المعلم في هذا اليوم";display:block;padding:3px 5px;margin-top:3px;border-radius:4px;background:#fee2e2;color:#991b1b;font-size:9px;font-weight:900;text-align:center}',
@@ -1739,6 +1740,19 @@
   function attach() {
     if(root)return;ensureStyles();ensureRoot();if(!root)return;
     root.addEventListener('click',clickHandler);root.addEventListener('change',changeHandler);
+    root.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&selected&&editorView==='matrix'){
+        event.preventDefault();selected=null;
+        root.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
+          item.classList.remove('selected');item.setAttribute('aria-pressed','false');
+        });
+        notify('أُلغي تحديد بطاقة اللجنة.','info');
+        return;
+      }
+      if((event.key==='Enter'||event.key===' ')&&event.target.matches?.('[data-editor-matrix-drop="true"]')){
+        event.preventDefault();event.target.click();
+      }
+    });
     root.addEventListener('dragstart',dragStart);root.addEventListener('dragover',dragOver);
     root.addEventListener('dragleave',dragLeave);root.addEventListener('drop',drop);
     root.addEventListener('dragend',()=>{
