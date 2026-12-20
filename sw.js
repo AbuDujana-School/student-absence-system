@@ -1,6 +1,6 @@
 // 2026-12-20: merge latest main safeguards with full-cohort correction, matrix and draft-safe editor.
 // 2026-12-15: remove the two legacy general reports; retain the five independent official print outputs.
-const CACHE_NAME = 'abudujana-app-v338';
+const CACHE_NAME = 'abudujana-app-v339';
 const APP_SHELL = [
   './',
   './index.html',
@@ -29,7 +29,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-rules.js?v=20261220-g11-release-subject-groups-1',
   './exam-command-viewer.js?v=20261216-committee-overrides-1',
   './exam-command-reports.js?v=20261218-grade12-paid-print-1',
-  './exam-command-print-center.js?v=20261220-whatsapp-dynamic-span-2',
+  './exam-command-print-center.js?v=20261220-whatsapp-dynamic-span-3',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-500-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-600-normal.woff2?v=20261218-noto-local-1',
   './assets/fonts/noto-sans-arabic/noto-sans-arabic-arabic-700-normal.woff2?v=20261218-noto-local-1',
@@ -48,7 +48,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-cloud.js?v=20261218-permission-workspace-5',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261220-correction-draft-save-4',
-  './exam-command-interactive-editor.js?v=20261220-touch-matrix-select-5',
+  './exam-command-interactive-editor.js?v=20261220-touch-matrix-select-6',
   './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
