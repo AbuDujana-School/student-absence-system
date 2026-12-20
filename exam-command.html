@@ -2929,7 +2929,7 @@
           return false;
         }
         if (mode === 'edit' &&
-            window.ExamInteractiveAssignmentEditor?.prepareForSave?.() === false) return false;
+            window.ExamInteractiveAssignmentEditor?.prepareDraftSave?.() === false) return false;
         activeWorkspace.editorState =
           window.ExamInteractiveAssignmentEditor?.getPersistentState?.() || { temporaryHoldIds: [] };
         examInteractiveDraftSaveAuthorized = true;
