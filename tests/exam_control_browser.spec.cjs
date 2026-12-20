@@ -19216,7 +19216,7 @@ test("teacher-day matrix moves a committee duty across dates and stages through 
   await sourceCard.dragTo(targetCell);
   const picker = page.locator("#edm-ie-cross-day-picker");
   await expect(picker).toBeVisible();
-  await expect(picker).toContainText("الخميس".slice(0, 0) + "2026/12/24");
+  await expect(picker).toContainText("2026/12/24");
   await expect(picker).toContainText("لجنة رقم 2");
   await expect(picker).toContainText("المراقب المزاح");
   await picker.locator(
