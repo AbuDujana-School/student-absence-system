@@ -119,12 +119,7 @@ assert.match(editor, /renderFloorDutyChecker=getFloorDutyChecker\(\)/,
   'Editor redraws must reuse the reference-keyed floor-duty checker instead of rebuilding it.');
 assert.doesNotMatch(editor, /renderFloorDutyChecker=ConstraintValidator\.createFloorMonitorConflictChecker/,
   'A routine editor redraw must not force a fresh floor-duty checker build.');
-assert.match(editor, /function getFloorDutyChecker\(\)[\s\S]*?assignments:state\?\.assignments/,
-  'The cached floor-duty checker must invalidate when fallback assignment rows change.');
-assert.match(editor, /renderFloorDutyChecker=getFloorDutyChecker\(\)/,
-  'Editor redraws must reuse the reference-keyed floor-duty checker instead of rebuilding it.');
-assert.doesNotMatch(editor, /renderFloorDutyChecker=ConstraintValidator\.createFloorMonitorConflictChecker/,
-  'A routine editor redraw must not force a fresh floor-duty checker build.');
+
 assert.match(moveSource, /candidateIssue\(person,target,rows,ignored,targetSlot\)/,
   'A floor-monitor duty must be validated as a same-day conflict before committee assignment.');
 assert.doesNotMatch(
@@ -171,10 +166,12 @@ assert.match(manager, /function renderStandbyAssignments\([\s\S]*?الاحتيا
   'Each exam date must display primary and additional standby by period.');
 assert.match(manager, /function saveStandbyRequiredPerPeriod\([\s\S]*?freshDistributionWorkspaceActive/,
   'Only the general administrator may change the reserve policy before calculating a new proposal.');
-assert.match(editor, /edm-ie-reserve-tag basic/,
-  'The unassigned teacher pool must label primary standby teachers.');
-assert.match(editor, /edm-ie-reserve-tag additional/,
-  'The unassigned teacher pool must label additional standby teachers.');
+assert.match(editor, /edm-ie-reserve-tag '\+\(reserveMeta\.type==='basic'\?'basic':'additional'\)/,
+  'The unassigned teacher pool must apply the primary or additional standby class dynamically.');
+assert.match(editor, /reserveMeta\.type==='basic'\?'احتياط أساسي':'احتياط إضافي'/,
+  'The unassigned teacher pool must show the matching Arabic primary/additional standby label.');
+assert.match(editor, /\.edm-ie-reserve-tag\.basic\{[\s\S]*?\.edm-ie-reserve-tag\.additional\{/,
+  'Primary and additional standby badges must keep separate visual styles.');
 assert.match(editor, /standbyBasicByTeacherDateCache\.get\(String\(teacher\.id\)\+'\|'\+dateKey\(target\.date\)\)/,
   'A primary standby teacher must remain tied to their selected period even after the temporary render context is cleared.');
 assert.match(html, /additionalByDate\.get\(date\)[\s\S]*?additionalReserved\.has\(item\.id\)/,
