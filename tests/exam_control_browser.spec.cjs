@@ -17396,10 +17396,14 @@ test("teacher-day matrix colors saved correction release green and actual floor-
     )).backgroundColor,
     floor: getComputedStyle(document.querySelector(
       '#edm-interactive-editor .matrix-task.floor'
+    )).backgroundColor,
+    empty: getComputedStyle(document.querySelector(
+      '#edm-interactive-editor .matrix-cell[data-editor-matrix-date="2026/12/20"] .matrix-empty'
     )).backgroundColor
   }));
   expect(colors.correction).toBe("rgb(220, 252, 231)");
   expect(colors.floor).toBe("rgb(252, 231, 243)");
+  expect(colors.empty).toBe("rgb(255, 255, 255)");
 });
 
 
