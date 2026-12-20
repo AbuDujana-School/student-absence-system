@@ -215,19 +215,13 @@
     }
     return rows.some(row=>dateKey(row.date)===day&&specialDuty(teacher,row));
   }
-  function getFloorDutyChecker() {
+  function getFloorDutyChecker(scheduleRecords = null) {
     if(renderFloorDutyChecker)return renderFloorDutyChecker;
-    const teachers=state?.teachers||{};
-    const refs={floor:state?.floorMonitorAssignments,omani:teachers.omani,expat:teachers.expat,
-      schedule:state?.examSchedule,assignments:state?.assignments,stages:state?.examStages,seatPolicy:state?.monitorCountByStageDate,
-      nationalityPolicy:state?.monitorNationalityByStageDate,g11Selection:state?.g11Selection,
-      g11Subjects:state?.g11CommitteeSubjects,g11Settings:state?.g11ClassSettings};
-    if(floorDutyCheckerCache&&Object.keys(refs).every(key=>floorDutyCheckerCache.refs[key]===refs[key]))
-      return floorDutyCheckerCache.checker;
-    const floorSchedule=Array.isArray(state?.examSchedule)?state.examSchedule:getActiveCommittees();
-    const checker=ConstraintValidator.createFloorMonitorConflictChecker(floorSchedule);
-    floorDutyCheckerCache={refs,checker};
-    return checker;
+    if(typeof getFloorMonitorConflictChecker==='function')
+      return getFloorMonitorConflictChecker(scheduleRecords);
+    const schedule=Array.isArray(scheduleRecords)?scheduleRecords:
+      (Array.isArray(state?.examSchedule)?state.examSchedule:getActiveCommittees());
+    return ConstraintValidator.createFloorMonitorConflictChecker(schedule);
   }
   function floorDuty(teacher,committee) {
     return !!getFloorDutyChecker()?.(teacher,committee);
@@ -454,7 +448,8 @@
       ? state.pendingDistributionProposal.standbyPlan
       : (window.ExamDistributionEngine?.StandbyAllocator?.plan?.(
           rows,coreRoster,getReleaseMap(),[...stats.values()],state.standbyRequiredPerPeriod??1,
-          which==='proposal'?(state.pendingDistributionProposal?.grade12Committees||[]):[]
+          which==='proposal'?(state.pendingDistributionProposal?.grade12Committees||[]):[],
+          getFloorDutyChecker(rows)
         ) || {periods:[]});
     const standbyBasicByTeacherDate=new Map(),standbyMetaByTeacherDate=new Map();
     (standbyPlan.periods||[]).forEach(period=>{
@@ -930,8 +925,8 @@
     const previousFloorDutyChecker=renderFloorDutyChecker;
     try{
       const activeCommittees=getActiveCommittees();
-      renderFloorDutyChecker=getFloorDutyChecker();
       rowsCache=getRows(mode,activeCommittees);
+      renderFloorDutyChecker=getFloorDutyChecker(rowsCache);
       activeRenderContext=buildRenderContext(rowsCache);
       const stats=statsFor(rowsCache);
       // Every move is gated by targeted eligibility checks. Reuse the last full
