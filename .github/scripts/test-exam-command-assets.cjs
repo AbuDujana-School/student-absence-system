@@ -650,9 +650,9 @@ assert.match(dragOverSource, /const mode=currentMode\(\);[\s\S]*const kind=dragP
   'Drag-over handling must cache the current mode and drag kind once per event.');
 assert.doesNotMatch(dragOverSource, /const staging=event\.target\.closest[\s\S]*const pool=event\.target\.closest[\s\S]*const seat=event\.target\.closest[\s\S]*const matrixCell=event\.target\.closest/,
   'Drag-over handling must not resolve all possible targets eagerly.');
-assert.match(browserTests, /__dragOverPools[\\s\\S]*?toContain\\("held"\\)[\\s\\S]*?__dragOverForbiddenTargets[\\s\\S]*?toEqual\\(\\[\\]\\)/,
+assert.match(browserTests, /__dragOverPools[\s\S]*?toContain\("held"\)[\s\S]*?__dragOverForbiddenTargets[\s\S]*?toEqual\(\[\]\)/,
   'The browser suite must prove a seat-to-hold drag reaches the held pool without crossing another editor drop target.');
-assert.match(browserTests, /"\\[data-editor-staging-drop\\]"[\\s\\S]*?'\\[data-editor-matrix-drop="true"\\]'[\\s\\S]*?'\\[data-editor-correction-drop="true"\\]'[\\s\\S]*?'\\[data-editor-drop="true"\\]'/,
+assert.match(browserTests, /"\[data-editor-staging-drop\]"[\s\S]*?'\[data-editor-matrix-drop="true"\]'[\s\S]*?'\[data-editor-correction-drop="true"\]'[\s\S]*?'\[data-editor-drop="true"\]'/,
   'The seat-to-hold drag regression must explicitly monitor staging, matrix, correction and committee-seat targets.');
 assert.match(browserTests, /__standbyPlanGetterCalls[\s\S]*?callsAfterDisplayRedraw\)\.toBe\(callsBeforeFilter\)[\s\S]*?callsAfterFloorChange\)\.toBeGreaterThan\(callsAfterDisplayRedraw\)/,
   'The reserve-plan test must prove cache reuse on redraw and a planner pass after floor-duty changes.');
