@@ -3589,9 +3589,12 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     "تم حفظ اسم مراقب الدور للطباعة في النسخة السحابية", { timeout: 15000 }
   );
 
-  const cloudPayload = calls.filter(call => call.action === "save_state")
-    .at(-1)?.payload?.workspace?.payload;
-  expect(cloudPayload?.floorMonitorAssignments).toContainEqual({
+  const finalCloudEnvelope = calls.filter(call => call.action === "save_state")
+    .at(-1)?.payload;
+  const finalCloudCorePayload = Number(finalCloudEnvelope?.schemaVersion) === 8
+    ? (finalCloudEnvelope.workspace?.payload || finalCloudEnvelope.officialEditWorkspace?.payload || finalCloudEnvelope.officialSnapshot || {})
+    : finalCloudEnvelope;
+  expect(finalCloudCorePayload?.floorMonitorAssignments).toContainEqual({
     date: "2026/12/20",
     periodId: "1",
     teacherId: seeded.spare.id
@@ -18416,8 +18419,20 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   await expect(sourceCard).toHaveClass(/selected/);
   // Complete one move entirely with the keyboard: Enter on the focused source
   // card, then Enter on the focused destination cell.
-  await targetCell.focus();
-  await targetCell.press("Enter");
+  const targetFocus = await targetCell.evaluate(cell => {
+    cell.focus({ preventScroll: true });
+    return {
+      focused: document.activeElement === cell,
+      tag: document.activeElement?.tagName || "",
+      tabIndex: cell.tabIndex,
+      targetTeacher: cell.dataset.editorTargetTeacher || "",
+      targetDate: cell.dataset.editorTargetDate || ""
+    };
+  });
+  expect(targetFocus.focused,
+    "Matrix destination cell could not receive keyboard focus: " + JSON.stringify(targetFocus)
+  ).toBe(true);
+  await page.keyboard.press("Enter");
   const keyboardMoveDiagnostic = await page.evaluate(() => {
     const row = state.assignments.find(item => item.uid === "duty-day-one_c1");
     const target = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
