@@ -634,7 +634,7 @@ assert.doesNotMatch(dragOverSource, /const staging=event\.target\.closest[\s\S]*
   'Drag-over handling must not resolve all possible targets eagerly.');
 assert.match(browserTests, /__dragOverSelectors[\s\S]*not\.toContain\('\[data-editor-matrix-drop=/,
   'The browser suite must prove a seat-to-hold drag skips unrelated matrix target lookups.');
-assert.match(browserTests, /__standbyPlanGetterCalls[\s\S]*?callsAfterDisplayRedraw\)\)\.toBe\(callsBeforeFilter\)[\s\S]*?callsAfterFloorChange\)\)\.toBeGreaterThan\(callsAfterDisplayRedraw\)/,
+assert.match(browserTests, /__standbyPlanGetterCalls[\s\S]*?callsAfterDisplayRedraw\)\.toBe\(callsBeforeFilter\)[\s\S]*?callsAfterFloorChange\)\.toBeGreaterThan\(callsAfterDisplayRedraw\)/,
   'The reserve-plan test must prove cache reuse on redraw and a planner pass after floor-duty changes.');
 assert.match(interactiveEditor, /function standbyCacheSnapshot\([\s\S]*?function getCachedStandbyPlan\([\s\S]*?cacheKey===standbyPlanCacheKey[\s\S]*?standbyPlanCacheValue/,
   'Interactive redraws must reuse a content-keyed reserve plan and invalidate it when plan inputs change.');
