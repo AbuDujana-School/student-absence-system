@@ -1857,7 +1857,8 @@
       var tokens = new Set();
       stages.forEach(function (stageId) {
         keys.forEach(function (subjectKey) {
-          if (val(subjectKey)) tokens.add('__release__:' + groupId + '|' + stageId + '|' + val(subjectKey));
+          if (val(subjectKey)) tokens.add('__release__:' + groupId + '|' + stageId + '|' + val(subjectKey) +
+                (row.releaseScope ? '|' + val(row.releaseScope) : ''));
         });
       });
       if (!tokens.size) return;
