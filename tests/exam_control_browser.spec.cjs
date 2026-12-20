@@ -18377,7 +18377,8 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
   await expect(pool.locator('[data-editor-teacher="pool-available"]')).toBeVisible();
   const ownSubject = pool.locator('[data-editor-teacher="pool-own-subject"]');
   await expect(ownSubject).toBeVisible();
-  await expect(ownSubject.locator('[data-editor-pick-storage]')).toBeEnabled();
+  await expect(ownSubject).toContainText("اختبار مادته اليوم");
+  await expect(ownSubject.locator('[data-editor-pick-storage]')).toBeDisabled();
   const correction = pool.locator('[data-editor-teacher="pool-correction"]');
   await expect(correction).toBeVisible();
   await expect(correction).toContainText("تصحيح (ت) — استثناء مدير النظام");
