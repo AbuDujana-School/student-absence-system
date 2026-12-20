@@ -1270,9 +1270,10 @@ assert.ok(officialPrintCenter.includes('function matrixModel(') &&
   'Monitor matrix must use saved assignments for all grades and independent persisted floor-monitor records, never reserve pools');
 assert.ok(officialPrintCenter.includes('function signatureModel(') &&
   officialPrintCenter.includes('getRequiredMonitorCount(x)') &&
-  officialPrintCenter.includes('class="sig-single-row"') &&
-  officialPrintCenter.includes('class="sig-single-row sig-single-signature"'),
-  'Daily signature report must merge the name/signature cells for one-monitor committees');
+  officialPrintCenter.includes("var rowClass = hasSecondMonitor ? 'split-row' : 'sig-single-row';") &&
+  officialPrintCenter.includes("var rowClass = hasSecondMonitor ? 'split-row' : 'sig-single-row sig-single-signature';") &&
+  officialPrintCenter.includes('min-height:var(--sig-row-height,14.3mm)!important;'),
+  'Daily signature report must give one-monitor committees a full-height name and matching signature cell while keeping two-monitor rows paired');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   officialPrintCenter.includes('Array.isArray(dates) && dates.length > 0') &&
   officialPrintCenter.includes('dateParts(date)') &&
@@ -1287,9 +1288,11 @@ assert.ok(officialPrintCenter.includes('الصف الثاني عشر (مستقل
   'Grade 12 must be presented as a separate print section');
 assert.ok(officialPrintCenter.includes('المراقب الأول:') && officialPrintCenter.includes('المراقب الثاني:'),
   'Each signature row must pair two monitor names with two signing lines');
-assert.ok(officialPrintCenter.includes('مسؤول الكنترول') && officialPrintCenter.includes('رئيس لجنة الكنترول') &&
-  officialPrintCenter.includes('مدير المدرسة'),
-  'Daily signature sheet must include all three approval signatories');
+assert.ok(!signatureFloorPageSource.includes('مسؤول الكنترول') &&
+  !signatureFloorPageSource.includes('رئيس لجنة الكنترول') &&
+  !signatureFloorPageSource.includes('مدير المدرسة') &&
+  !signatureFloorPageSource.includes('class="os-approvals"'),
+  'Daily signature sheet must not append approval boxes or unrelated signatories');
 assert.ok(officialPrintCenter.includes('مراقبو الدور</div>') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
   officialPrintCenter.includes('i+=12'),
