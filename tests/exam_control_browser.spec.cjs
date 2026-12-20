@@ -13109,7 +13109,7 @@ test.skip("additional standby suggestions never reuse people selected for anothe
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
-test("legacy inclusive release dates are shown as manual corrections without auto-approval", async ({ page }) => {
+test("legacy inclusive release dates stay visible and require explicit correction under the full-three-workday rule", async ({ page }) => {
   const key = JSON.stringify(["grade9", "legacy-social-exam", "الدراسات الاجتماعية", "social"]);
   const payload = {
     ...structuredClone(EMPTY_EXAM_PAYLOAD),
@@ -13138,18 +13138,42 @@ test("legacy inclusive release dates are shown as manual corrections without aut
   await page.locator("#nav-exam-grading-release").click();
   const row = page.locator("#grading-release-control-rows tr[data-edm-release-row]").first();
   const dateInput = row.locator("[data-edm-release-date]");
-  // The manager's previously saved calendar date remains valid even when
-  // it is earlier than the old three-workday threshold.
+
+  // Never replace a legacy saved value silently. Show it for review, but do not
+  // treat it as an approved release when it fails the current three-full-day rule.
   await expect(dateInput).toHaveValue("2026-12-24");
-  await expect(row).toContainText("تفريغ معتمد في التاريخ الذي حدده المدير");
+  await expect(row).toContainText("التاريخ المحفوظ (2026-12-24) غير صالح");
+  await expect(row).toContainText("2026-12-27");
+  const initialState = await page.evaluate(() => ({
+    decision: state.gradingReleaseDecisions?.['["grade9","legacy-social-exam","الدراسات الاجتماعية","social"]'],
+    releaseDay: ConstraintValidator.isGradingReleaseDay(
+      state.teachers.omani[0], "2026/12/24", state.releaseMap
+    )
+  }));
+  expect(initialState.decision).toEqual({ status: "release", date: "2026/12/24" });
+  expect(initialState.releaseDay).toBe(false);
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 
+  // Saving the old value is rejected. A manager must deliberately choose the
+  // earliest valid working date and save that explicit correction.
+  await row.locator("[data-edm-release-save]").click();
+  await expect(page.locator("#toast-container")).toContainText("يجب مرور ثلاثة أيام عمل كاملة");
+  expect(calls.some(call => call.action === "save_state")).toBe(false);
+
+  await dateInput.fill("2026-12-27");
   await row.locator("[data-edm-release-save]").click();
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" &&
     call.payload?.gradingReleaseDecisions?.[key]?.status === "release" &&
-    call.payload?.gradingReleaseDecisions?.[key]?.date === "2026/12/24"
-  ), { timeout: 10000 }).toBe(true);
+    call.payload?.gradingReleaseDecisions?.[key]?.date === "2026/12/27"
+  ), { timeout: 15000 }).toBe(true);
+  const correctedState = await page.evaluate(() => ({
+    date: state.gradingReleaseDecisions?.['["grade9","legacy-social-exam","الدراسات الاجتماعية","social"]']?.date,
+    releaseDay: ConstraintValidator.isGradingReleaseDay(
+      state.teachers.omani[0], "2026/12/27", state.releaseMap
+    )
+  }));
+  expect(correctedState).toEqual({ date: "2026/12/27", releaseDay: true });
 });
 
 test("manual correction release dates and no-release decisions are acknowledged by cloud persistence", async ({ page }) => {
