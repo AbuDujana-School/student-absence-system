@@ -1657,8 +1657,17 @@
     // Index the expanded schedule once so each saved floor-monitor assignment
     // resolves its date/period in constant time instead of rescanning all rows.
     var recordsByDatePeriod = new Map();
-    allRecords.forEach(function (record) {
-      var key = record.date + '|' + getExamPeriodId(record);
+    // Committee assignments may be empty on an official exam day while a
+    // floor-monitor duty still exists. Resolve its grade from the official
+    // schedule as well as from active committee records, without creating
+    // synthetic committees or feeding floor duties into monitoring hours.
+    var periodSources = allRecords.concat(
+      Array.isArray(state.examSchedule) ? state.examSchedule : []
+    );
+    periodSources.forEach(function (record) {
+      var date = dateKey(record && record.date);
+      if (!date) return;
+      var key = date + '|' + getExamPeriodId(record);
       if (!recordsByDatePeriod.has(key)) recordsByDatePeriod.set(key, []);
       recordsByDatePeriod.get(key).push(record);
     });
