@@ -621,8 +621,10 @@ test("new distribution starts without prior core committee pins while retaining 
         const committee = {
           ...sourceCommittee,
           uid: "duty-special-fresh-snapshot",
-          start: "10:30", end: "12:00", startMin: 630, endMin: 720,
-          hours: 1.5, periodId: "2"
+          // Exercise a real overlap with the special committee. A different
+          // period later in the day is covered by the separate non-overlap case below.
+          start: "08:30", end: "09:30", startMin: 510, endMin: 570,
+          hours: 1, periodId: "2"
         };
         const teacher = [...state.teachers.omani, ...state.teachers.expat]
           .find(item => item.id === "duty-swap-teacher-9");
@@ -17874,6 +17876,13 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   }));
   expect(restoredAfterUnhold.seat).toBe("interactive-paid-teacher-3");
   expect(restoredAfterUnhold.held).toContain("interactive-paid-teacher-4");
+  // Approval must never proceed while a displaced teacher remains in the
+  // temporary hold pool. Return this teacher to the unassigned roster first.
+  await expect(resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-4"]')).toBeVisible();
+  await resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-4"]').click();
+  expect(await page.evaluate(() =>
+    window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
+  )).not.toContain("interactive-paid-teacher-4");
   await resumedEditor.locator("[data-editor-save-draft]").click();
   await expect.poll(() => page.evaluate(() =>
     window.ExamInteractiveAssignmentEditor.hasUnsavedChanges
