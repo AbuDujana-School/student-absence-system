@@ -1143,10 +1143,15 @@
       if(kpis)kpis.outerHTML=renderKpis(rows,summary(rows,stats,lastValidatedResult),true);
       const storage=panel.querySelector('.edm-ie-storage');
       if(storage){
+        const storageScrollTop=storage.scrollTop,storageScrollLeft=storage.scrollLeft;
         const storageHost=document.createElement('div');
         storageHost.innerHTML=renderStorage(rows,stats,'edit');
         const nextStorage=storageHost.querySelector('.edm-ie-storage');
-        if(nextStorage)storage.replaceWith(nextStorage);
+        if(nextStorage){
+          storage.replaceWith(nextStorage);
+          nextStorage.scrollTop=storageScrollTop;
+          nextStorage.scrollLeft=storageScrollLeft;
+        }
       }
       const saveButton=panel.querySelector('[data-editor-save-draft]');
       if(saveButton)saveButton.disabled=false;
