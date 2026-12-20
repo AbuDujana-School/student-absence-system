@@ -4,7 +4,7 @@ const CACHE_NAME = 'abudujana-app-v342';
 const APP_SHELL = [
   './',
   './index.html',
-  './pearl-emerald-royale.css?v=20261220-dashboard-palette-1',
+
   './manifest.webmanifest',
   './logo.png',
   './sw.js',
@@ -19,6 +19,7 @@ const APP_SHELL = [
   './icons/icon-512-maskable.png'
 ];
 const STARTUP_ASSETS = [
+  './pearl-emerald-royale.css?v=20261220-dashboard-palette-1',
   './assets/1796025364571.jpeg',
   './logo.png'
 ];
@@ -53,7 +54,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
-const RUNTIME_CACHE = 'abudujana-static-v210';
+const RUNTIME_CACHE = 'abudujana-static-v211';
 function fetchWithTimeout(request, timeoutMs = 7000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
