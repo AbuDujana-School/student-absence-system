@@ -1305,7 +1305,7 @@
         '<div class="header-right" dir="rtl"><span class="sig-header-line">سلطنة عُمان</span>' +
         '<span class="sig-header-line">وزارة التعليم</span>' +
         '<span class="sig-school-name">مدرسة أبو دجانة الأنصاري للبنين ' +
-        '<bdi class="sig-school-range" dir="ltr" lang="en">(9-12)</bdi></span></div>' +
+        '<bdi class="sig-school-range" dir="ltr" lang="en" style="direction:ltr;unicode-bidi:bidi-override">(9-12)</bdi></span></div>' +
         '<div class="header-center"><h1>' + esc(title || 'كشف التوقيع على المراقبة') + '</h1>' +
         (periodHeading ? '<div class="sig-period-heading">' + esc(periodHeading) + '</div>' : '') +
         '</div><div class="header-left" dir="rtl"><div class="sig-term-line">' + esc(termLabel()) + '</div>' +
