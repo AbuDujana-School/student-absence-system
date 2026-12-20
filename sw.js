@@ -48,7 +48,7 @@ const EXAM_CONTROL_ASSETS = [
   './exam-command-cloud.js?v=20261218-permission-workspace-5',
   './exam-command-print-gates.js?v=20261214-unconditional-print-2',
   './exam-command-distribution-manager.js?v=20261220-correction-draft-save-4',
-  './exam-command-interactive-editor.js?v=20261220-touch-matrix-select-7',
+  './exam-command-interactive-editor.js?v=20261220-navy-gold-storage-8',
   './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5',
   './exam-command-special-committee.js?v=20261218-special-session-overlap-3'
 ];
