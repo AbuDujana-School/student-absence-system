@@ -19295,12 +19295,14 @@ test("mobile standby excludes a teacher with an actual Grade 12 duty and priorit
   expect(callsAfterDisplayRedraw).toBe(callsBeforeFilter);
 
   await page.evaluate(() => {
-    state.floorMonitorAssignments = [{
+    const currentFloorDuties = Array.isArray(state.floorMonitorAssignments)
+      ? state.floorMonitorAssignments : (state.floorMonitorAssignments = []);
+    currentFloorDuties.push({
       date: "2026/12/24",
       periodId: "1",
       subjectKey: "reserve-floor-duty",
       teacherId: "reserve-heavy"
-    }];
+    });
     window.ExamInteractiveAssignmentEditor.render();
   });
   await expect(heavyReserve).toHaveCount(0);
@@ -20603,6 +20605,17 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
   await expect(matrix).toBeVisible();
   await expect(sourceCard).toBeVisible();
   await expect(heldPool).toBeVisible();
+  const storageLayout = await page.locator('#edm-interactive-editor .edm-ie-storage').evaluate(element => ({
+    position: getComputedStyle(element).position,
+    height: getComputedStyle(element).height,
+    overflowY: getComputedStyle(element).overflowY,
+    poolsOverflowY: getComputedStyle(element.querySelector('.edm-ie-pools')).overflowY,
+    poolsMaxHeight: getComputedStyle(element.querySelector('.edm-ie-pools')).maxHeight
+  }));
+  expect(storageLayout.position).not.toBe('sticky');
+  expect(storageLayout.position).not.toBe('fixed');
+  expect(storageLayout.poolsOverflowY).toBe('auto');
+  expect(storageLayout.poolsMaxHeight).not.toBe('none');
 
   const officialBefore = await page.evaluate(() =>
     StorageManager.serialize().officialSnapshot.assignments
