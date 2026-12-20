@@ -256,6 +256,15 @@
       const stageIds = stages.size
         ? [...stages].filter(stage => current.stageIds.includes(stage))
         : current.stageIds.slice();
+      const stageLabels = stageIds.map(stageId => {
+        const stage = (state.examStages || []).find(item => String(item.id) === String(stageId));
+        return String(stage?.label || ({
+          grade9: 'الصف التاسع',
+          grade10: 'الصف العاشر',
+          grade11: 'الصف الحادي عشر',
+          grade12: 'الصف الثاني عشر'
+        })[stageId] || stageId);
+      });
       const validSegments = (Array.isArray(item.segments) ? item.segments : []).map(segment => ({
         ...segment,
         startMin: Number(segment?.startMin), endMin: Number(segment?.endMin)
@@ -295,6 +304,7 @@
           startMin, endMin, start: minuteClock(startMin), end: minuteClock(endMin)
         }],
         stageIds,
+        stageLabels,
         periodId: String(item.periodId || 'orphaned-special-session'),
         inv1Id, inv2Id, inv1, inv2,
         inv1ExternalName, inv2ExternalName,
