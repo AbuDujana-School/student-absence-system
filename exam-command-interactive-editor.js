@@ -1482,6 +1482,49 @@
     }
     return true;
   }
+  function activateMatrixCard(matrixCard) {
+    if(!matrixCard||editorView!=='matrix'||currentMode()!=='edit')return false;
+    const uid=String(matrixCard.dataset.editorUid||'');
+    const slot=String(matrixCard.dataset.editorSlot||'');
+    const row=rowsCache.find(item=>String(item.uid)===uid);
+    const teacher=row?.[slot];
+    if(!teacher?.id)return false;
+    if(selected){
+      if(String(selected.fromUid)===uid&&String(selected.fromSlot)===slot){
+        selected=null;
+        matrixCard.classList.remove('selected');
+        matrixCard.setAttribute('aria-pressed','false');
+        notify('أُلغي تحديد بطاقة اللجنة.','info');
+        return true;
+      }
+      if(String(teacher.id)===String(selected.teacherId)){
+        selected={teacherId:String(teacher.id),fromUid:uid,fromSlot:slot};
+        root?.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
+          item.classList.remove('selected');item.setAttribute('aria-pressed','false');
+        });
+        matrixCard.classList.add('selected');
+        matrixCard.setAttribute('aria-pressed','true');
+        notify('تم تحديد بطاقة '+(row.committeeLabel||('لجنة '+(row.committeeNum||'')))+
+          ' بدلاً من البطاقة السابقة.','info');
+        return true;
+      }
+      if(!selected.fromUid){
+        move({...selected},uid,slot);
+        return true;
+      }
+      const cell=matrixCard.closest('[data-editor-matrix-drop="true"]');
+      if(cell){activateMatrixTargetCell(cell);return true;}
+    }
+    selected={teacherId:String(teacher.id),fromUid:uid,fromSlot:slot};
+    root?.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
+      item.classList.remove('selected');item.setAttribute('aria-pressed','false');
+    });
+    matrixCard.classList.add('selected');
+    matrixCard.setAttribute('aria-pressed','true');
+    notify('تم تحديد '+teacherName(teacher)+' من '+(row.committeeLabel||('لجنة '+(row.committeeNum||'')))+
+      '. المس خلية المعلم الهدف في اليوم نفسه لإتمام النقل.','info');
+    return true;
+  }
   function clickHandler(event) {
     const button=event.target.closest('button');
     if(button){
@@ -1499,60 +1542,10 @@
       if(button.matches('[data-editor-filter]')){storageFilter=button.dataset.editorFilter;render();return;}
     }
     if(editorView==='matrix'&&currentMode()==='edit'){
-      const matrixCell=event.target.closest('[data-editor-matrix-drop="true"]');
       const matrixCard=event.target.closest('[data-editor-matrix-select="true"]');
-      if(matrixCard&&selected){
-        const nextUid=String(matrixCard.dataset.editorUid||''),nextSlot=String(matrixCard.dataset.editorSlot||'');
-        if(String(selected.fromUid)===nextUid&&String(selected.fromSlot)===nextSlot){
-          selected=null;
-          matrixCard.classList.remove('selected');
-          matrixCard.setAttribute('aria-pressed','false');
-          notify('أُلغي تحديد بطاقة اللجنة.','info');
-          return;
-        }
-        const nextRow=rowsCache.find(item=>String(item.uid)===nextUid);
-        const nextTeacher=nextRow?.[nextSlot];
-        if(nextTeacher?.id&&String(nextTeacher.id)===String(selected.teacherId)){
-          selected={teacherId:String(nextTeacher.id),fromUid:nextUid,fromSlot:nextSlot};
-          root?.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
-            item.classList.remove('selected');item.setAttribute('aria-pressed','false');
-          });
-          matrixCard.classList.add('selected');
-          matrixCard.setAttribute('aria-pressed','true');
-          notify('تم تحديد بطاقة '+(nextRow.committeeLabel||('لجنة '+(nextRow.committeeNum||'')))+
-            ' بدلاً من البطاقة السابقة.','info');
-          return;
-        }
-        // A teacher picked from temporary storage is not a source committee.
-        // Dropping that selection on an occupied matrix seat must use the seat
-        // replacement path so the displaced teacher goes to the held pool.
-        if(!selected.fromUid){
-          move({...selected},nextUid,nextSlot);
-          return;
-        }
-      }
+      const matrixCell=event.target.closest('[data-editor-matrix-drop="true"]');
+      if(matrixCard){activateMatrixCard(matrixCard);return;}
       if(matrixCell&&selected){activateMatrixTargetCell(matrixCell);return;}
-      if(matrixCard){
-        const uid=String(matrixCard.dataset.editorUid||''),slot=String(matrixCard.dataset.editorSlot||'');
-        const row=rowsCache.find(item=>String(item.uid)===uid),teacher=row?.[slot];
-        if(!teacher?.id)return;
-        if(selected&&String(selected.fromUid)===uid&&String(selected.fromSlot)===slot){
-          selected=null;
-          matrixCard.classList.remove('selected');
-          matrixCard.setAttribute('aria-pressed','false');
-          notify('أُلغي تحديد بطاقة اللجنة.','info');
-          return;
-        }
-        selected={teacherId:String(teacher.id),fromUid:uid,fromSlot:slot};
-        root?.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
-          item.classList.remove('selected');item.setAttribute('aria-pressed','false');
-        });
-        matrixCard.classList.add('selected');
-        matrixCard.setAttribute('aria-pressed','true');
-        notify('تم تحديد '+teacherName(teacher)+' من '+(row.committeeLabel||('لجنة '+(row.committeeNum||'')))+
-          '. المس خلية المعلم الهدف في اليوم نفسه لإتمام النقل.','info');
-        return;
-      }
     }
     const seat=event.target.closest('[data-editor-drop="true"]');
     if(seat&&selected&&['proposal','edit'].includes(currentMode()))move(selected,seat.dataset.editorUid,seat.dataset.editorSlot);
@@ -1782,7 +1775,8 @@
       const activationKey=event.key==='Enter'||event.key===' ';
       const matrixCard=event.target.closest?.('[data-editor-matrix-select="true"]');
       if(activationKey&&matrixCard){
-        event.preventDefault();matrixCard.click();
+        event.preventDefault();
+        activateMatrixCard(matrixCard);
         return;
       }
       if(event.key==='Escape'&&selected&&editorView==='matrix'){
