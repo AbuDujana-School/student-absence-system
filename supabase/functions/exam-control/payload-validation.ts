@@ -285,9 +285,16 @@ function validManualSameDayCommitteeAssignments(
       typeof item.end === "number" && Number.isSafeInteger(item.end) &&
       item.start >= 0 && item.end <= 1440 && item.end > item.start
     )) return false;
-    if (intervals.some((item, index) =>
-      index > 0 && (item.start as number) < (intervals[index - 1].end as number)
-    )) return false;
+    // Compare each start against the furthest end seen so far. Checking only
+    // the immediately preceding interval misses nested overlaps such as
+    // [08:00–12:00], [09:00–10:00], [11:00–13:00].
+    let furthestEnd = -1;
+    for (const item of intervals) {
+      const start = item.start as number;
+      const end = item.end as number;
+      if (start < furthestEnd) return false;
+      furthestEnd = Math.max(furthestEnd, end);
+    }
   }
   for (const row of rows) {
     const marker = row.manualSameDayAssignmentOverrideTeacherIds;
