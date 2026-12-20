@@ -1053,6 +1053,12 @@ test("Pearl & Emerald Royale — attendance, behavior and eight-period chooser",
     , undefined, { timeout: 30000 });
 
     await page.evaluate(() => {
+      // Fix only the clock used for period-status rendering. CI may run after
+      // 22:00 in Muscat; deriving periods from that wall clock can wrap periods
+      // 7–8 past midnight and turn future lessons into false missed lessons.
+      // Keep the real Oman date and weekday, but use a stable 10:00 school time.
+      const actualNowParts = omanNowParts();
+      window.omanNowParts = () => ({ ...actualNowParts, minutes: 10 * 60 });
       const today = getOmanLocalDate();
       const now = omanNowParts().minutes;
       const time = value => {
