@@ -295,8 +295,12 @@ assert.match(editor, /correction-drop-blocked/,
   'Unavailable correction destinations must be highlighted red.');
 assert.match(editor, /dragValidationCache/,
   'Drag eligibility must be cached during pointer movement to avoid repeated full checks.');
-assert.match(manager, /preserveEditWorkspace[\s\S]*?StorageManager\.save\(\)/,
-  'A correction move in edit mode must persist inside the edit workspace without invalidating the allocation.');
+assert.match(manager, /function saveCorrectionReleaseDraft\(reason\)[\s\S]*?hasEditableExamWorkspace\(\)[\s\S]*?StorageManager\.save\(\) === true/,
+  'Correction-release decisions must persist only through the active isolated edit/new workspace.');
+assert.match(manager, /const saved=await saveGradingReleaseDecision\(row\.key,'release',date,\{preserveEditWorkspace:true\}\)[\s\S]*?persistedEnvelope\?\.officialEditWorkspace/,
+  'Moving a correction date must confirm that the saved decision remains inside the isolated edit workspace.');
+assert.match(manager, /const saved=await saveGradingReleaseDecision\(row\.key,'release',date,\{preserveEditWorkspace:true\}\)[\s\S]*?officialSnapshotUnchanged/,
+  'A correction-date move must verify that the official snapshot remains unchanged.');
 assert.match(manager, /const affected=roster\.filter\([\s\S]*?isGradingReleaseDay[\s\S]*?floorChecker\(teacher,\{date\}\)/,
   'A moved correction day must validate every linked teacher against committees, special duties and active floor-monitor duties.');
 assert.match(manager, /saveGradingReleaseDecision\(row\.key,'release',date,\{preserveEditWorkspace:true\}\)/,
