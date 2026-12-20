@@ -357,7 +357,15 @@
       exceptions.push('إعداد هذه اللجنة يتطلب مراقباً من فئة '+required);
     if(ninthException)exceptions.push('إسناد معلم وافد إلى لجنة الصف التاسع');
     if(exceptions.length){
-      if(adminOverride)return 'استثناء إداري: '+[...new Set(exceptions)].join('؛ ')+'.';
+      // In a new proposal, allow only the General Admin's explicit Grade 9
+      // single-seat expatriate exception. Do not extend proposal mode to
+      // correction days, floor duties, paid conflicts or any other constraint.
+      const proposalGrade9NationalityOverride = currentMode()==='proposal' &&
+        examCloudAccess?.canManage===true && examCloudAccess?.isGeneralAdmin===true &&
+        ninthException && exceptions.length===1 &&
+        exceptions[0]==='إسناد معلم وافد إلى لجنة الصف التاسع';
+      if(adminOverride||proposalGrade9NationalityOverride)
+        return 'استثناء إداري: '+[...new Set(exceptions)].join('؛ ')+'.';
       return exceptions[0]+'.';
     }
     return '';
