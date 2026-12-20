@@ -638,7 +638,23 @@
     return nextPlan;
   }
   function renderStorage(rows,stats,which) {
-    const dates=[...new Set(rows.map(row=>dateKey(row.date)).filter(Boolean))].sort();
+    const dateSet=new Set((rows||[]).map(row=>dateKey(row.date)).filter(Boolean));
+    // Include the full official calendar so empty committee days, Grade 12,
+    // floor/special duties and approved correction days remain reachable.
+    (Array.isArray(state?.examSchedule)?state.examSchedule:[]).forEach(exam=>{
+      const date=dateKey(exam?.date);
+      if(date&&['grade9','grade10','grade11','grade12'].includes(String(exam?.stageId||'')))dateSet.add(date);
+    });
+    (Array.isArray(state?.floorMonitorAssignments)?state.floorMonitorAssignments:[]).forEach(item=>{
+      const date=dateKey(item?.date);if(date)dateSet.add(date);
+    });
+    (window.ExamSpecialCommittee?.getPrintRecords?.()||[]).forEach(item=>{
+      const date=dateKey(item?.date);if(date)dateSet.add(date);
+    });
+    Object.keys(getReleaseMap()||{}).forEach(value=>{
+      const date=dateKey(value);if(date)dateSet.add(date);
+    });
+    const dates=[...dateSet].sort();
     if(!dates.length)return '<aside class="edm-ie-storage"><strong>المعلمون بلا تكليف والحفظ المؤقت</strong><p>لا توجد أيام اختبار.</p></aside>';
     if(!storageDay||!dates.includes(storageDay))storageDay=dates[0];
     const query=searchQuery.trim().toLocaleLowerCase('ar');
