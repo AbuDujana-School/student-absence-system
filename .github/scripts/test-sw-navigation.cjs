@@ -110,7 +110,7 @@ async function navigate(path) {
   await installPromise;
 
   const cssUrl = scope + 'exam-command.css?v=20261220-exam-command-palette-final-2';
-  const dashboardCssUrl = scope + 'pearl-emerald-royale.css?v=20261220-dashboard-palette-1';
+  const dashboardCssUrl = scope + 'pearl-emerald-royale.css?v=20261220-dashboard-palette-2';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
   const rulesUrl = scope + './exam-command-rules.js?v=20261220-g11-release-subject-groups-1';
