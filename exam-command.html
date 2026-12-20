@@ -4146,6 +4146,9 @@
       const violations = [];
       const resolvedReleaseMap = releaseMap || {};
       const byTeacherDate = new Map();
+      const hasAdminDutyOverride = (row, teacherId) =>
+        Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
+        row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId || ''));
       (Array.isArray(committees) ? committees : []).forEach(committee => {
         [committee?.inv1, committee?.inv2].filter(person =>
           person?.id && person.externalManual !== true
@@ -4156,20 +4159,25 @@
             return;
           }
           const teacherName = teacher.name || teacher.id;
-          if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
-            violations.push('المعلم ' + teacherName +
-              ' غير مؤهل للمرحلة ' + (committee.grade || committee.stageId || '') + '.');
+          const overridden = hasAdminDutyOverride(committee,teacher.id);
+          if (!overridden) {
+            if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
+              violations.push('المعلم ' + teacherName +
+                ' غير مؤهل للمرحلة ' + (committee.grade || committee.stageId || '') + '.');
+            }
+            if (ConstraintValidator.isSubjectConflict(teacher, committee)) {
+              violations.push('تعارض تخصص (' + teacherName + ') في ' +
+                (committee.committeeLabel || committee.uid || 'اللجنة') + '.');
+            }
+            if (ConstraintValidator.isExcused(teacher, committee.date)) {
+              violations.push('المعلم ' + teacherName + ' لديه استثناء مراقبة بتاريخ ' + committee.date + '.');
+            }
+            if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, resolvedReleaseMap)) {
+              violations.push('ممنوع تكليف ' + teacherName + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date + '.');
+            }
           }
-          if (ConstraintValidator.isSubjectConflict(teacher, committee)) {
-            violations.push('تعارض تخصص (' + teacherName + ') في ' +
-              (committee.committeeLabel || committee.uid || 'اللجنة') + '.');
-          }
-          if (ConstraintValidator.isExcused(teacher, committee.date)) {
-            violations.push('المعلم ' + teacherName + ' لديه استثناء مراقبة بتاريخ ' + committee.date + '.');
-          }
-          if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, resolvedReleaseMap)) {
-            violations.push('ممنوع تكليف ' + teacherName + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date + '.');
-          }
+          // Actual special-committee interval conflicts remain a hard stop, even
+          // for a General Admin override: no teacher can be in two places at once.
           if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(
             String(teacher.id), committee.date, committee
           )) {
@@ -4177,14 +4185,33 @@
               ' لديه تكليف في اللجنة الخاصة بتاريخ ' + committee.date + '.');
           }
           const key = String(teacher.id) + '|' + String(committee.date || '');
-          if (!byTeacherDate.has(key)) byTeacherDate.set(key, new Set());
-          const uids = byTeacherDate.get(key);
-          const uid = String(committee.uid || '');
-          if ([...uids].some(existing => existing !== uid)) {
-            violations.push('ممنوع تكليف المعلم ' + teacherName + ' بأكثر من لجنة في اليوم نفسه: ' + committee.date + '.');
-          }
-          uids.add(uid);
+          if (!byTeacherDate.has(key)) byTeacherDate.set(key, []);
+          byTeacherDate.get(key).push(committee);
         });
+      });
+      byTeacherDate.forEach((rows,key) => {
+        if (rows.length <= 1) return;
+        const teacherId = key.slice(0,key.lastIndexOf('|'));
+        const teacher = byId.get(teacherId);
+        const explicit = rows.every(row =>
+          Array.isArray(row.manualSameDayAssignmentOverrideTeacherIds) &&
+          row.manualSameDayAssignmentOverrideTeacherIds.map(String).includes(teacherId)
+        );
+        const intervals = rows.map(row => ({
+          start:Number(row.startMin),end:Number(row.endMin),uid:String(row.uid || '')
+        })).sort((a,b)=>a.start-b.start||a.end-b.end);
+        const reliable = intervals.every(item =>
+          Number.isFinite(item.start)&&Number.isFinite(item.end)&&item.end>item.start
+        );
+        const overlaps = !reliable || intervals.some((item,index)=>
+          index>0&&item.start<intervals[index-1].end
+        );
+        const distinct = new Set(intervals.map(item=>item.uid)).size===rows.length&&
+          intervals.every(item=>item.uid);
+        if(!explicit||overlaps||!distinct){
+          violations.push('ممنوع تكليف المعلم '+(teacher?.name||teacherId)+
+            ' بأكثر من لجنة في اليوم نفسه أو في فترتين متداخلتين: '+rows[0].date+'.');
+        }
       });
       return [...new Set(violations)];
     }
