@@ -2036,15 +2036,20 @@ function renderKpis(rows,computed,validationDeferred=false) {
   let saveAndApproveBusy=false;
   async function saveDraft() {
     if(currentMode()!=='edit'||!hasUnsavedChanges)return false;
-    const draftValidation=prepareDraftSave();
-    if(draftValidation===false)return false;
     const api=window.ExamDistributionWorkspace;
     if(typeof api?.saveDraft!=='function'){notify('ميزة حفظ المسودة غير متاحة في هذه النسخة.','error');return false;}
+    // The workspace persistence API performs the one authoritative draft
+    // validation before writing local or cloud state. Avoid validating the
+    // same 72-teacher matrix twice on every explicit save.
     const ok=await api.saveDraft();
     if(ok){
       hasUnsavedChanges=false;history=[];render();
       notify('حُفظت المسودة. لم يتغير التوزيع الرسمي؛ الاعتماد منفصل.','success');
-    } else notify('تعذر حفظ المسودة؛ بقيت التغييرات ظاهرة في المحرر ولم يتغير التوزيع الرسمي.','error');
+    } else {
+      const prior=String(byId('toast-container')?.textContent||'');
+      if(!prior.includes('لم تُحفظ المسودة؛ كشف الفحص الشامل تعارضاً:'))
+        notify('تعذر حفظ المسودة؛ بقيت التغييرات ظاهرة في المحرر ولم يتغير التوزيع الرسمي.','error');
+    }
     return ok;
   }
   async function saveAndApprove() {
