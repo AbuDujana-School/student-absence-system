@@ -9,6 +9,7 @@ const html = fs.readFileSync('exam-command.html', 'utf8');
 const editor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
 const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
 const manager = fs.readFileSync('exam-command-distribution-manager.js', 'utf8');
+const allocation = fs.readFileSync('exam-command-allocation.js', 'utf8');
 const printCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
 const settingsStart = manager.indexOf('async function openSettingsFromLanding()');
 const settingsEnd = manager.indexOf('\n  function renderManager()', settingsStart);
@@ -35,6 +36,8 @@ assert.ok(manager.includes("const name = String(rawName || '').trim().replace(/\
   'Manual floor-monitor names must collapse repeated spaces, tabs and newlines before saving.');
 assert.ok(manager.includes("teacherId:'manual-floor:' + normalizeArabicExamToken(name).replace(/\\s+/g, '-'),"),
   'Manual floor-monitor IDs must use the normalized name whitespace when creating stable IDs.');
+assert.ok(allocation.includes("const match = /^([01]\\d|2[0-3]):([0-5]\\d)$/"),
+  'Special committee interval fallback must parse normal HH:MM clock values when numeric minutes are absent.');
 assert.doesNotMatch(manager, /replace\(\/\\\\s\+\/g/,
   'Manual floor-monitor normalization must not use a regex that matches literal backslashes instead of whitespace.');
 
