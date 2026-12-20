@@ -1474,12 +1474,12 @@
       const uid=seat.dataset.editorUid,slot=seat.dataset.editorSlot,row=rowsCache.find(item=>String(item.uid)===String(uid));
       dragPayload={kind:'seat',teacherId:String(row?.[slot]?.id||''),fromUid:uid,fromSlot:slot};
     } else dragPayload={kind:'storage',teacherId:String(storage.dataset.editorTeacher||''),fromHeld:storage.dataset.editorHeld==='true'};
-    try{
-      const serialized=JSON.stringify(dragPayload);
-      event.dataTransfer.setData('application/json',serialized);
-      event.dataTransfer.setData('text/plain',serialized);
-      event.dataTransfer.effectAllowed='move';
-    }catch(_){}
+    const serialized=JSON.stringify(dragPayload);
+    // Isolate MIME writes: one unsupported custom type must not prevent the
+    // standard text payload from being available to the drop handler.
+    try{event.dataTransfer.setData('application/json',serialized);}catch(_){}
+    try{event.dataTransfer.setData('text/plain',serialized);}catch(_){}
+    try{event.dataTransfer.effectAllowed='move';}catch(_){}
   }
   function correctionMoveIssue(data,targetDate) {
     const date=dateKey(targetDate);
