@@ -1144,16 +1144,24 @@
       var visibleFloorCount = lastPage ? model.floorMonitors.filter(function(item) {
         return val(item.name) && val(item.name) !== '—';
       }).length : 0;
-      // A4 portrait printable height with the current approved margins:
-      // 297mm - 7.5mm top - 8mm bottom = 281.5mm.
-      // Reserve room for the header/table headings and the final floor-monitor block,
-      // then distribute the remaining height evenly among all committee rows.
-      var pageFixedReserveMm = 30 + (periodHeading ? 6 : 0);
-      var floorReserveMm = visibleFloorCount ? 19 + visibleFloorCount * 12 : 0;
+      // Reserve the full physical height of the school header, period heading,
+      // and two-line table header. The earlier estimate was too small and let
+      // a tall two-monitor row spill its second half onto another PDF page.
+      var pageFixedReserveMm = 52 + (periodHeading ? 8 : 0);
+      var floorHeaderReserveMm = visibleFloorCount ? 18 : 0;
+      var floorDefaultRowHeightMm = 12;
       var renderedRowCount = pageRows.length + (lastPage ? model.specialRows.length : 0);
+      var floorRowHeightMm = floorDefaultRowHeightMm;
+      var floorReserveMm = visibleFloorCount
+        ? floorHeaderReserveMm + visibleFloorCount * floorDefaultRowHeightMm : 0;
       var signatureRowHeightMm = renderedRowCount
         ? (281.5 - pageFixedReserveMm - floorReserveMm) / renderedRowCount : 20;
+      if (!renderedRowCount && visibleFloorCount) {
+        // A period containing only floor monitors still occupies a complete sheet.
+        floorRowHeightMm = (281.5 - pageFixedReserveMm - floorHeaderReserveMm) / visibleFloorCount;
+      }
       signatureRowHeightMm = Math.max(14, signatureRowHeightMm);
+      floorRowHeightMm = Math.max(12, floorRowHeightMm);
       var body = pageRows.map(function(x,index) {
         var firstName = val(x.inv1Name) || '—';
         // Single-seat committees use one full-height name/signature cell. Two-seat
@@ -1196,7 +1204,9 @@
           '<thead><tr><th>م</th><th>اسم مراقب الدور</th><th>التوقيع</th></tr></thead><tbody>' + floorRows + '</tbody></table></section>'
         : '';
       return '<section class="os-page" data-signature-row-height-mm="' + signatureRowHeightMm.toFixed(2) +
-        '" style="--sig-row-height:' + signatureRowHeightMm.toFixed(2) + 'mm;height:281.5mm;min-height:281.5mm">' +
+        '" data-floor-row-height-mm="' + floorRowHeightMm.toFixed(2) +
+        '" style="--sig-row-height:' + signatureRowHeightMm.toFixed(2) + 'mm;--sig-floor-row-height:' +
+        floorRowHeightMm.toFixed(2) + 'mm;height:281.5mm;min-height:281.5mm">' +
         '<header class="official-header">' +
         '<div class="header-right" dir="rtl"><span class="sig-header-line">سلطنة عُمان</span>' +
         '<span class="sig-header-line">وزارة التعليم</span>' +
@@ -2120,13 +2130,14 @@
       '#'+ROOT_ID+' .os-page .sig-signatures .sig-single-signature{height:var(--sig-row-height)!important;min-height:var(--sig-row-height)!important;max-height:var(--sig-row-height)!important;}',
       '#'+ROOT_ID+' .os-page .sig-signature-table .sig-committee{font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;}',
       '#'+ROOT_ID+' .os-page .sig-invigilators .split-row,#'+ROOT_ID+' .os-page .sig-invigilators .sig-single-row{font-size:14pt!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-section{width:100%!important;margin-top:2mm!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-section{width:100%!important;margin-top:2mm!important;display:flex!important;flex:1 1 auto!important;flex-direction:column!important;min-height:0!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-title{text-align:center!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table{width:100%!important;table-layout:fixed!important;margin-top:1mm!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table{width:100%!important;table-layout:fixed!important;margin-top:1mm!important;flex:1 1 auto!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-index{width:7%!important;padding-left:.4mm!important;padding-right:.4mm!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-name{width:68%!important;text-align:right!important;font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;line-height:1.08!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;padding:1mm 2mm!important;}',
       '#'+ROOT_ID+' .os-page .floor-duty-table .floor-signature{width:25%!important;}',
-      '#'+ROOT_ID+' .os-page .floor-duty-table tr{height:12mm!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table tr{height:var(--sig-floor-row-height)!important;min-height:var(--sig-floor-row-height)!important;break-inside:avoid!important;page-break-inside:avoid!important;}',
+      '#'+ROOT_ID+' .os-page .floor-duty-table td{height:var(--sig-floor-row-height)!important;}',
     ].join('');
   }
   function renderRoot(html,kind) {
