@@ -884,12 +884,16 @@ Deno.test("delegated managers can edit seats but cannot change administrator-onl
       "A delegated manager cannot modify general-admin-only field: " + key);
   }
 
+  const delegatedEditBaseline = structuredClone(savedWorkspace);
+  delegatedEditBaseline.mode = "edit";
   const forgedAdminOverride = structuredClone(secondSave);
+  forgedAdminOverride.workspace!.mode = "edit";
   forgedAdminOverride.workspace!.payload.assignments![0].adminManualDutyOverrideTeacherIds = ["teacher-2"];
-  assert(!isDelegatedExamWorkspaceSaveAllowed(current, savedWorkspace, forgedAdminOverride, 13, 13),
+  assert(!isDelegatedExamWorkspaceSaveAllowed(current, delegatedEditBaseline, forgedAdminOverride, 13, 13),
     "A delegated manager cannot inject a General Admin duty-override marker into an editable draft.");
 
   const adminOverrideBaseline = structuredClone(savedWorkspace);
+  adminOverrideBaseline.mode = "edit";
   adminOverrideBaseline.payload.assignments![0].adminManualDutyOverrideTeacherIds = ["teacher-1"];
   const preservedAdminOverride = structuredClone(adminOverrideBaseline);
   preservedAdminOverride.updatedAt = "2026-12-18T04:02:30.000Z";
