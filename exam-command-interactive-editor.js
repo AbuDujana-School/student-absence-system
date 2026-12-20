@@ -219,7 +219,7 @@
     if(renderFloorDutyChecker)return renderFloorDutyChecker;
     const teachers=state?.teachers||{};
     const refs={floor:state?.floorMonitorAssignments,omani:teachers.omani,expat:teachers.expat,
-      schedule:state?.examSchedule,stages:state?.examStages,seatPolicy:state?.monitorCountByStageDate,
+      schedule:state?.examSchedule,assignments:state?.assignments,stages:state?.examStages,seatPolicy:state?.monitorCountByStageDate,
       nationalityPolicy:state?.monitorNationalityByStageDate,g11Selection:state?.g11Selection,
       g11Subjects:state?.g11CommitteeSubjects,g11Settings:state?.g11ClassSettings};
     if(floorDutyCheckerCache&&Object.keys(refs).every(key=>floorDutyCheckerCache.refs[key]===refs[key]))
@@ -930,8 +930,7 @@
     const previousFloorDutyChecker=renderFloorDutyChecker;
     try{
       const activeCommittees=getActiveCommittees();
-      const floorSchedule=Array.isArray(state?.examSchedule)?state.examSchedule:activeCommittees;
-      renderFloorDutyChecker=ConstraintValidator.createFloorMonitorConflictChecker(floorSchedule);
+      renderFloorDutyChecker=getFloorDutyChecker();
       rowsCache=getRows(mode,activeCommittees);
       activeRenderContext=buildRenderContext(rowsCache);
       const stats=statsFor(rowsCache);
