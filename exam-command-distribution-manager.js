@@ -2267,6 +2267,13 @@
       showToast(reason, 'error');
       return;
     }
+    if (window.ExamInteractiveAssignmentEditor?.hasTemporaryHeldTeachers?.() === true) {
+      const count = window.ExamInteractiveAssignmentEditor?.getTemporaryHeldTeacherCount?.() || 0;
+      const reason = 'لا يمكن اعتماد المقترح وفي صندوق الحفظ المؤقت '+count+' معلماً لم يُعد إسنادهم. أعد إسنادهم أو أعدهم إلى قائمة بلا تكليف قبل الاعتماد.';
+      setStatus(reason, 'bad');
+      showToast(reason, 'error');
+      return;
+    }
     openConfirmModal(
       'اعتماد توزيع الاختبارات وحفظه',
       'سيتم حفظ ' + proposal.committees.length +
