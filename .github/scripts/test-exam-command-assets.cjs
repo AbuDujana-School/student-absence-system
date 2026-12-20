@@ -63,8 +63,8 @@ const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditi
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-floor-exception-group-1';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261219-floor-monitor-dot-wa-1';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261219-floor-monitor-dot-wa-1') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-signature-readable-mainline-1';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261220-signature-readable-mainline-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -949,9 +949,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v321['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v322['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v185['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v186['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1270,9 +1270,9 @@ assert.ok(officialPrintCenter.includes('function matrixModel(') &&
   'Monitor matrix must use saved assignments for all grades and independent persisted floor-monitor records, never reserve pools');
 assert.ok(officialPrintCenter.includes('function signatureModel(') &&
   officialPrintCenter.includes('getRequiredMonitorCount(x)') &&
-  officialPrintCenter.includes("x.requiredMonitorCount === 1 || !val(x.inv2Name)") &&
-  officialPrintCenter.includes("val(x.inv2Name) === 'غير مطلوب'"),
-  'Daily signature report must show a dash in the unused second monitor slot for one-monitor committees');
+  officialPrintCenter.includes('class="sig-single-row"') &&
+  officialPrintCenter.includes('class="sig-single-row sig-single-signature"'),
+  'Daily signature report must merge the name/signature cells for one-monitor committees');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   officialPrintCenter.includes('Array.isArray(dates) && dates.length > 0') &&
   officialPrintCenter.includes('dateParts(date)') &&
@@ -1336,7 +1336,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v321['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v322['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1510,12 +1510,14 @@ assert.ok(officialPrintCenter.includes('function signatureGradeHtml(') &&
   officialPrintCenter.includes("esc(match[1])") && officialPrintCenter.includes("esc(match[2])") &&
   officialPrintCenter.includes('<bdi class="sig-school-range" dir="ltr" lang="en" style="direction:ltr;unicode-bidi:bidi-override">(9-12)</bdi>') &&
   officialPrintCenter.includes('.sig-school-range{display:inline-block;direction:ltr!important;unicode-bidi:bidi-override!important;') &&
-  officialPrintCenter.includes('var rowsPerPage = 14;') &&
+  officialPrintCenter.includes('var rowsPerPage = 11;') &&
   officialPrintCenter.includes('.os-page .header-right{width:38%;flex:0 0 38%;display:flex!important;flex-direction:column!important;') &&
   officialPrintCenter.includes('.os-page .header-right>.sig-header-line{display:block!important;width:100%;') &&
   officialPrintCenter.includes('.os-page .header-right>.sig-school-name{display:block!important;width:100%;') &&
-  officialPrintCenter.includes('sig-signatures{width:32%!important;}'),
-  'Signature class labels must force LTR display order and fit fourteen committees on each page');
+  officialPrintCenter.includes('sig-invigilators{width:36%!important;}') &&
+  officialPrintCenter.includes('sig-signatures{width:22%!important;}') &&
+  officialPrintCenter.includes('font-size:14pt!important;'),
+  'Signature sheet must retain its header, use 14pt names, and fit eleven committees per page');
 assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMonitors.length || model.specialRows.length)) pages.push([]);') &&
   signatureHtmlSource.includes("if (!periods.length && entry.scope !== 'grade12')") &&
   signatureHtmlSource.includes("model.floorMonitors.some(function(item){return val(item.name) && val(item.name)!=='—';})"),
@@ -1523,12 +1525,12 @@ assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMo
 assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
   officialPrintCenter.includes('class="floor-duty-title"') &&
   officialPrintCenter.includes('class="os-table floor-duty-table"') &&
-  officialPrintCenter.includes('<th>الفترة</th>') &&
-  officialPrintCenter.includes('class="floor-period"') &&
+  !officialPrintCenter.slice(officialPrintCenter.indexOf('function signaturePages('),officialPrintCenter.indexOf('function approvalHtml(')).includes('<th>الفترة</th>') &&
+  !officialPrintCenter.slice(officialPrintCenter.indexOf('function signaturePages('),officialPrintCenter.indexOf('function approvalHtml(')).includes('class="floor-period"') &&
   officialPrintCenter.includes("(lastPage ? dutyList + approvalHtml() : '')") &&
   officialPrintCenter.includes(".floor-duty-title{display:block!important") &&
   officialPrintCenter.includes(".floor-duty-table{display:table!important"),
-  'The daily signature sheet must print the saved floor-monitor names and periods visibly, only once on the final page');
+  'The daily signature sheet must print floor-monitor names and signatures without period or subject columns');
 
 
 const matrixModelSource = officialPrintCenter.slice(
@@ -1914,8 +1916,10 @@ assert.ok(rankedHoursHtml.includes('اللغة العربية') && rankedHoursHt
   rankedHoursHtml.includes('oh-specialty'),
   'The hours report must show each teacher specialty from the live teacher directory');
 const singleSeatSignatureHtml = printApi.signatureHtml([printDate2]);
-assert.ok(singleSeatSignatureHtml.includes('aria-label="المراقب الثاني: —">—</div>'),
-  'A single-monitor committee must print a dash instead of implying that a second monitor is missing');
+assert.ok(singleSeatSignatureHtml.includes('class="sig-single-row"') &&
+  singleSeatSignatureHtml.includes('class="sig-single-row sig-single-signature"') &&
+  !singleSeatSignatureHtml.includes('aria-label="المراقب الثاني: —">—</div>'),
+  'A single-monitor committee must use one merged name/signature cell without an unused second-monitor dash');
 const daySignatureHtml = printApi.signatureHtml([printDate1]);
 assert.ok(daySignatureHtml.includes('هشام البدوي') &&
   daySignatureHtml.includes('اسم خارجي رقم 1') &&
