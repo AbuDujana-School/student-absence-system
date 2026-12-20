@@ -465,8 +465,8 @@ assert.ok(heldPoolPolicy.includes('matches(item,false)') &&
   'Temporary-held teachers must stay visible and recoverable even when another same-day duty makes them busy.');
 const specialApprovalGuard = html.split('function getInteractiveAssignmentApprovalViolations')[1]
   ?.split('async function approveExamDistributionProposal')[0] || '';
-assert.ok(interactiveEditor.includes("if(specialDuty(teacher,target))\\n      return 'يتعارض توقيت اللجنة مع جلسة اللجنة الخاصة؛ اختر جلسة غير متداخلة.';") &&
-  specialApprovalGuard.includes('if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
+assert.match(interactiveEditor, /if\\(specialDuty\\(teacher,target\\)\\)\\s*return 'يتعارض توقيت اللجنة مع جلسة اللجنة الخاصة؛ اختر جلسة غير متداخلة\\.'/);
+assert.ok(specialApprovalGuard.includes('if (window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
   !specialApprovalGuard.includes('if (!overridden && window.ExamSpecialCommittee?.hasTeacherDutyOnDate?.(') &&
   browserTests.includes('General Admin duty override never bypasses a real special-committee time overlap'),
   'General Admin policy exceptions must never waive a real overlapping special-session interval, and a browser regression must prove it.');
