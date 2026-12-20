@@ -2374,7 +2374,7 @@
           // Put the committee number in an explicit, consistent form for the
           // teacher-facing WhatsApp message while preserving its class/section label.
           if (committeeNumber) {
-            var numberedCommitteePrefix=/^لجنة\\s*(?:رقم\\s*)?\\d+/;
+            var numberedCommitteePrefix=/^لجنة *(?:رقم *)?[0-9٠-٩۰-۹]+/;
             if (numberedCommitteePrefix.test(committeeLabel)) {
               committeeLabel=committeeLabel.replace(numberedCommitteePrefix,'لجنة رقم '+committeeNumber);
             } else {
