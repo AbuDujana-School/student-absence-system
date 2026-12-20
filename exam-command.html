@@ -4294,9 +4294,11 @@
         const reliable = intervals.every(item =>
           Number.isFinite(item.start)&&Number.isFinite(item.end)&&item.end>item.start
         );
-        const overlaps = !reliable || intervals.some((item,index)=>
-          index>0&&item.start<intervals[index-1].end
-        );
+        let furthestEnd=-Infinity,overlaps=!reliable;
+        intervals.forEach(item=>{
+          if(item.start<furthestEnd)overlaps=true;
+          furthestEnd=Math.max(furthestEnd,item.end);
+        });
         const distinct = new Set(intervals.map(item=>item.uid)).size===rows.length&&
           intervals.every(item=>item.uid);
         if(!explicit||overlaps||!distinct){
