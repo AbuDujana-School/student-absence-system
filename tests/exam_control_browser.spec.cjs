@@ -17506,24 +17506,26 @@ test("interactive editor unassigned pool only lists teachers eligible on the sel
   await expect(editor).toBeVisible();
   const pool = editor.locator('[data-editor-pool="unassigned"]');
 
-  // The default pool is the actionable list: no own-subject exam and no correction release.
+  // A general System Admin may manually assign a correction-day teacher only in
+  // the approved-distribution editor. The exception is visible in the actionable pool.
   await expect(pool.locator('[data-editor-teacher="pool-available"]')).toBeVisible();
   await expect(pool.locator('[data-editor-teacher="pool-own-subject"]')).toHaveCount(0);
-  await expect(pool.locator('[data-editor-teacher="pool-correction"]')).toHaveCount(0);
+  const correction = pool.locator('[data-editor-teacher="pool-correction"]');
+  await expect(correction).toBeVisible();
+  await expect(correction).toContainText("تصحيح (ت) — استثناء مدير النظام");
+  await expect(correction.locator('[data-editor-pick-storage]')).toBeEnabled();
 
-  // Busy teachers remain inspectable, but the editor explains why they cannot be moved.
+  // Other date conflicts remain blocked and inspectable in the busy filter.
   await editor.locator('[data-editor-filter="busy"]').click();
   const ownSubject = pool.locator('[data-editor-teacher="pool-own-subject"]');
-  const correction = pool.locator('[data-editor-teacher="pool-correction"]');
   await expect(ownSubject).toContainText("اختبار مادته اليوم");
-  await expect(correction).toContainText("ت — تصحيح");
   await expect(ownSubject.locator('[data-editor-pick-storage]')).toBeDisabled();
-  await expect(correction.locator('[data-editor-pick-storage]')).toBeDisabled();
+  await expect(pool.locator('[data-editor-teacher="pool-correction"]')).toHaveCount(0);
 
   await editor.locator('[data-editor-filter="available"]').click();
   await expect(pool.locator('[data-editor-teacher="pool-available"]')).toBeVisible();
   await expect(pool.locator('[data-editor-teacher="pool-own-subject"]')).toHaveCount(0);
-  await expect(pool.locator('[data-editor-teacher="pool-correction"]')).toHaveCount(0);
+  await expect(pool.locator('[data-editor-teacher="pool-correction"]')).toBeVisible();
 });
 
 test("interactive editor includes Grade 12 paid-only teachers on free 9-11 dates", async ({ page }) => {
