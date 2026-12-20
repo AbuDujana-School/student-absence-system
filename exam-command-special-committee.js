@@ -167,10 +167,17 @@
     const eventsByDate = new Map();
     events.forEach(event => eventsByDate.set(event.date, (eventsByDate.get(event.date) || 0) + 1));
     const claimed = new Set();
-    const stageSet = record => new Set(
-      Array.isArray(record?.stageIds) ? record.stageIds.map(String) :
-        (record?.stageId ? [String(record.stageId)] : [])
-    );
+    const stageSet = record => {
+      const explicit = Array.isArray(record?.stageIds) ? record.stageIds.map(String) :
+        (record?.stageId ? [String(record.stageId)] : []);
+      if (explicit.length) return new Set(explicit);
+      // Legacy one-session-per-day UIDs encode the selected stage group
+      // after the date. Recover only recognized stage tokens when older
+      // records do not carry an explicit stageIds array.
+      const legacyUid = /^special_\\d{8}_((?:grade9|grade10|grade11|grade12)(?:-(?:grade9|grade10|grade11|grade12))*)(?:_|$)/
+        .exec(String(record?.uid || ''));
+      return new Set(legacyUid ? legacyUid[1].split('-') : []);
+    };
     const overlapsEvent = (record, event) => {
       const stages = stageSet(record);
       if (!stages.size && current.stageIds.length > 1) return false;
