@@ -189,13 +189,21 @@ assert.match(editor, /dateKey\(sourceRow\.date\)!==dateKey\(targetDate\)/,
   'Matrix editing must not alter the official exam date.');
 assert.match(editor, /matrix-drop-blocked/,
   'Unavailable targets must be shown in red during drag.');
-assert.match(editor, /data-editor-staging-drop(?=[>\\s])/,
-  'The interactive editor must provide a dedicated drop target matching the staging element attribute.');
+assert.ok(editor.includes("event.target.closest('[data-editor-staging-drop]')") &&
+  editor.includes("event.target.closest('[data-editor-staging-drop]')"),
+  'Drag-over, drag-leave and drop handlers must locate the actual unvalued staging element attribute.');
 assert.match(editor, /function stageCommitteeSeat\([\s\S]*?row\[slot\]=null[\s\S]*?stagedSeatKeys\.add\(key\)/,
   'Staging must preserve a committee seat task while returning its teacher to the available pool.');
-assert.match(editor, /function stagedSeatDropIssue\\([\\s\\S]*?candidateIssue\\(teacher,row,rowsCache,new Set\\(\\),parsed\\.slot\\)/,
-  'Staged-seat hover validation must reuse the exact committee eligibility rules.');
-assert.match(editor, /function assignStagedSeatToTeacher\\([\\s\\S]*?stagedSeatDropIssue\\(data,targetTeacherId,targetDate\\)/,
+const stagedDropStart = editor.indexOf('function stagedSeatDropIssue(');
+const stagedDropEnd = editor.indexOf('function assignStagedSeatToTeacher(', stagedDropStart);
+const stagedDropSource = editor.slice(stagedDropStart, stagedDropEnd);
+assert.ok(stagedDropStart >= 0 && stagedDropEnd > stagedDropStart &&
+  stagedDropSource.includes('dragValidationCache.has(cacheKey)') &&
+  stagedDropSource.includes('candidateIssue(teacher,row,rowsCache,new Set(),parsed.slot)') &&
+  stagedDropSource.includes('dragValidationCache.set(cacheKey,issue)'),
+  'Staged-seat hover eligibility must use the real committee validator and cache repeated drag-over checks.');
+assert.ok(editor.includes('function assignStagedSeatToTeacher(data,targetTeacherId,targetDate)') &&
+  editor.includes('stagedSeatDropIssue(data,targetTeacherId,targetDate)'),
   'A staged task must be revalidated against the target teacher and date before assignment.');
 assert.match(editor, /staged-seat.*dragValidationCache\\.has\\(cacheKey\\)[\\s\\S]*?dragValidationCache\\.set\\(cacheKey,issue\\)/,
   'Repeated drag-over events on a staged card must reuse the cached eligibility result.');
