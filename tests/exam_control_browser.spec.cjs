@@ -1073,6 +1073,150 @@ function buildCorrectionReleaseFixture(includeFloorConflict = false) {
   };
 }
 
+test("General Admin correction-day committee exception appears in WhatsApp only after official approval", async ({ page }) => {
+  const payload = buildCorrectionReleaseFixture(false);
+  const releaseDate = "2026/12/24";
+  const mathKey = JSON.stringify([
+    "grade9", "correction-release-math-exam", "الرياضيات", "math"
+  ]);
+  const oldMonitorId = "correction-release-monitor-2";
+  const mathTeacherId = "correction-release-math-teacher";
+  payload.examSchedule.push({
+    id: "correction-release-science-exam",
+    stageId: "grade9",
+    grade: "تاسع",
+    day: "الخميس",
+    date: releaseDate,
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "العلوم",
+    subjKeys: ["العلوم"]
+  });
+  payload.assignments.push({
+    uid: "correction-release-science-exam_c1",
+    inv1Id: oldMonitorId,
+    inv2Id: null
+  });
+  payload.monitorCountByStageDate["grade9|" + releaseDate] = 1;
+  payload.gradingReleaseDecisions = {
+    [mathKey]: { status: "release", date: releaseDate }
+  };
+
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    workspaceMode: false,
+    url: APP_URL + "?mode=admin"
+  });
+  await expectExamBootComplete(page);
+
+  const releaseCheck = await page.evaluate(({ mathKey, releaseDate, mathTeacherId }) => {
+    const teacher = [...state.teachers.omani, ...state.teachers.expat]
+      .find(item => String(item.id) === mathTeacherId);
+    const plan = ConstraintValidator.buildReleaseMap(
+      state.examSchedule, [...state.teachers.omani, ...state.teachers.expat],
+      { skipRecommendationOptimization: true }
+    );
+    return {
+      decision: state.gradingReleaseDecisions?.[mathKey] || null,
+      isReleaseDay: !!teacher && ConstraintValidator.isGradingReleaseDay(teacher, releaseDate, plan.releaseMap),
+      releaseMapKeys: Object.keys(plan.releaseMap || {})
+    };
+  }, { mathKey, releaseDate, mathTeacherId });
+  expect(releaseCheck.decision).toEqual({ status: "release", date: releaseDate });
+  expect(releaseCheck.isReleaseDay).toBe(true);
+
+  await ensureDistributionManagerOpen(page);
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout: 15000 }).toBe("edit");
+  await page.evaluate(() => window.ExamInteractiveAssignmentEditor.setView("matrix"));
+
+  const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
+  await expect(matrix).toBeVisible();
+  const sourceCard = matrix.locator(
+    'tr[data-editor-matrix-teacher="' + oldMonitorId + '"] .matrix-task.committee'
+  ).first();
+  const targetCell = matrix.locator(
+    'td[data-editor-matrix-drop="true"][data-editor-target-teacher="' + mathTeacherId +
+    '"][data-editor-target-date="' + releaseDate + '"]'
+  );
+  await expect(sourceCard).toBeVisible();
+  await expect(targetCell).toBeVisible();
+  await sourceCard.click();
+  await targetCell.click();
+
+  const heldUnassignButton = page.locator(
+    '#edm-interactive-editor [data-editor-pool="held"] ' +
+    '[data-editor-teacher="' + oldMonitorId + '"] [data-editor-unhold]'
+  );
+  await expect(heldUnassignButton).toBeVisible();
+  await heldUnassignButton.click();
+  await expect(page.locator(
+    '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="' + oldMonitorId + '"]'
+  )).toHaveCount(0);
+
+  const draftBeforeApproval = await page.evaluate(({ releaseDate, mathTeacherId, oldMonitorId }) => {
+    const uid = "correction-release-science-exam_c1";
+    const draft = state.assignments.find(item => item.uid === uid);
+    const official = StorageManager.serialize().officialSnapshot.assignments
+      .find(item => item.uid === uid);
+    const audit = (state.auditLog || []).some(item =>
+      String(item.details || "").includes("استثناء مدير النظام") &&
+      String(item.details || "").includes(mathTeacherId) &&
+      String(item.details || "").includes(releaseDate)
+    );
+    return {
+      draftMonitor: draft?.inv1?.id || draft?.inv1Id || "",
+      officialMonitor: official?.inv1Id || "",
+      overrideTeacherIds: draft?.adminManualDutyOverrideTeacherIds || [],
+      audit,
+      hasUnsaved: window.ExamInteractiveAssignmentEditor.hasUnsavedChanges,
+      heldCount: window.ExamInteractiveAssignmentEditor.getTemporaryHeldTeacherCount()
+    };
+  }, { releaseDate, mathTeacherId, oldMonitorId });
+  expect(draftBeforeApproval.draftMonitor).toBe(mathTeacherId);
+  expect(draftBeforeApproval.officialMonitor).toBe(oldMonitorId);
+  expect(draftBeforeApproval.overrideTeacherIds).toContain(mathTeacherId);
+  expect(draftBeforeApproval.audit).toBe(true);
+  expect(draftBeforeApproval.hasUnsaved).toBe(true);
+  expect(draftBeforeApproval.heldCount).toBe(0);
+
+  const WhatsAppBeforeApproval = await page.evaluate(releaseDate =>
+    ExamOfficialPrintCenter.whatsappDailyMessage(releaseDate), releaseDate);
+  expect(WhatsAppBeforeApproval).toContain("مراقب اللجنة الثاني");
+  expect(WhatsAppBeforeApproval).not.toContain("معلم الرياضيات");
+
+  await expect(page.locator("[data-editor-save-approve]")).toBeEnabled();
+  await page.locator("[data-editor-save-approve]").click();
+  await expect(page.locator("#exam-workspace-status"))
+    .toContainText("التشكيلة الرسمية معروضة", { timeout: 20000 });
+
+  const persisted = calls.latestCloudPayload();
+  const officialAssignment = persisted.officialSnapshot.assignments
+    .find(item => item.uid === "correction-release-science-exam_c1");
+  expect(officialAssignment.inv1Id).toBe(mathTeacherId);
+  expect(persisted.officialSnapshot.gradingReleaseDecisions[mathKey])
+    .toEqual({ status: "release", date: releaseDate });
+  expect(persisted.officialSnapshot.auditLog.some(item =>
+    String(item.details || "").includes("استثناء مدير النظام") &&
+    String(item.details || "").includes(releaseDate)
+  )).toBe(true);
+  expect(persisted.officialEditWorkspace).toBeNull();
+
+  const officialWhatsApp = await page.evaluate(releaseDate =>
+    ExamOfficialPrintCenter.whatsappDailyMessage(releaseDate), releaseDate);
+  expect(officialWhatsApp).toContain("معلم الرياضيات");
+  expect(officialWhatsApp).toContain("لجنة رقم 1");
+  expect(officialWhatsApp).toContain("المراقب الأول");
+  expect(officialWhatsApp).not.toContain("مراقب اللجنة الثاني");
+});
+
 test("same-subject teacher is allowed to remain a floor monitor through official edit approval", async ({ page }) => {
   const payload = buildCorrectionReleaseFixture(false);
   // A teacher given a personal exception on this date remains eligible for
