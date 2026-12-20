@@ -2,7 +2,7 @@
 body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Arabic', Tahoma, Arial, sans-serif !important;
       background: radial-gradient(circle at 10% 15%, rgba(20, 184, 166, 0.22), transparent 36%),
-                  radial-gradient(circle at 90% 12%, rgba(99, 102, 241, 0.22), transparent 38%),
+                  radial-gradient(circle at 90% 12%, rgba(37, 99, 235, 0.18), transparent 38%),
                   radial-gradient(circle at 50% 88%, rgba(245, 158, 11, 0.14), transparent 40%),
                   linear-gradient(135deg, #090f1e 0%, #0f172a 48%, #0a2229 100%);
       background-attachment: fixed;
@@ -83,7 +83,7 @@ body {
     /* Light Mode Theme */
     body.theme-light {
       background: radial-gradient(circle at 10% 15%, rgba(20, 184, 166, 0.14), transparent 38%),
-                  radial-gradient(circle at 90% 12%, rgba(99, 102, 241, 0.12), transparent 38%),
+                  radial-gradient(circle at 90% 12%, rgba(37, 99, 235, 0.10), transparent 38%),
                   linear-gradient(135deg, #f0f9ff 0%, #f8fafc 52%, #ecfdf5 100%);
       color: #0f172a;
     }
@@ -344,7 +344,7 @@ body {
     body.theme-light #exam-viewer-root .exam-viewer-filter:hover{background:#e2e8f0!important}
     body.theme-light #exam-viewer-root .exam-viewer-filter.is-active{background:linear-gradient(135deg,#0f766e,#0d9488)!important;color:#fff!important;border-color:#0f766e!important}
     body.theme-light #exam-viewer-empty{background:#fff!important;color:#334155!important;border-color:#cbd5e1!important}
-    body.theme-light #exam-viewer-root .exam-viewer-day-group{background:linear-gradient(145deg,#f8fafc,#eef2ff)!important;border-color:#94a3b8!important}
+    body.theme-light #exam-viewer-root .exam-viewer-day-group{background:linear-gradient(145deg,#f8fafc,#eff6ff)!important;border-color:#94a3b8!important}
     body.theme-light #exam-viewer-root .exam-viewer-day-heading{border-bottom-color:#cbd5e1!important;background:linear-gradient(110deg,#d1fae5,#dbeafe,#fef3c7)!important}
     body.theme-light #exam-viewer-root .exam-viewer-day-title{color:#172033!important}
     body.theme-light #exam-viewer-root .exam-viewer-day-date{color:#334155!important}
@@ -3582,7 +3582,7 @@ body.theme-light #exam-viewer-root .exam-viewer-header button.exam-viewer-theme-
 body.edm-manager-open { overflow:hidden!important; }
 #exam-distribution-manager{
   position:fixed;inset:0;z-index:1200;overflow-y:auto;overscroll-behavior:contain;
-  background:linear-gradient(135deg,#edf4fb 0%,#eef2ff 50%,#e8f7f2 100%);
+  background:linear-gradient(135deg,#edf4fb 0%,#eff6ff 50%,#e8f7f2 100%);
   color:#10243b;padding:clamp(10px,2vw,28px);
 }
 #exam-distribution-manager.hidden{display:none!important}
