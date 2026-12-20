@@ -12,8 +12,6 @@ const css = fs.readFileSync('exam-command.css', 'utf8');
 
 const dashboardCss = fs.readFileSync('pearl-emerald-royale.css', 'utf8');
 const dashboardPaletteUrl = './pearl-emerald-royale.css?v=20261220-dashboard-palette-1';
-assert.ok(html.includes(dashboardPaletteUrl) && sw.includes(dashboardPaletteUrl),
-  'The dashboard palette asset URL must match between HTML and the Service Worker.');
 assert.ok(dashboardCss.includes('linear-gradient(135deg, #087C5D 0%, #086B53 54%, #064B3E 100%)') &&
   !dashboardCss.includes('linear-gradient(135deg, #51427F'),
   'Student Affairs dashboard card must use the emerald palette rather than legacy purple.');
@@ -49,6 +47,8 @@ const browserTests = fs.readFileSync('tests/exam_control_browser.spec.cjs', 'utf
 const examControlIntegration = fs.readFileSync('exam-control-integration.js', 'utf8');
 const homeHtml = fs.readFileSync('index.html', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
+assert.ok(html.includes(dashboardPaletteUrl) && sw.includes(dashboardPaletteUrl),
+  'The dashboard palette asset URL must match between HTML and the Service Worker.');
 
 // Parse every executable inline script in the exam page. This catches syntax
 // errors that otherwise prevent the entire Exam Control boot sequence.
