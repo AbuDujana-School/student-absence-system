@@ -2210,12 +2210,13 @@ function renderKpis(rows,computed,validationDeferred=false) {
     if(!current||current.pointerId!==event.pointerId||current.nativeStarted)return;
     const dx=(Number(event.clientX)||0)-current.startX;
     const dy=(Number(event.clientY)||0)-current.startY;
-    if(!current.moved&&Math.hypot(dx,dy)<6)return;
+    const target=document.elementFromPoint(Number(event.clientX)||0,Number(event.clientY)||0)||
+      (event.target?.nodeType===1?event.target:event.target?.parentElement);
+    const leftSource=!!target&&!current.source.contains(target);
+    if(!current.moved&&Math.hypot(dx,dy)<6&&!leftSource)return;
     current.moved=true;
     event.preventDefault?.();
     current.source.classList.add('pointer-dragging');
-    const target=document.elementFromPoint(Number(event.clientX)||0,Number(event.clientY)||0)||
-      (event.target?.nodeType===1?event.target:event.target?.parentElement);
     if(!target)return;
     if(current.lastTarget&&current.lastTarget!==target){
       try{dragLeave({target:current.lastTarget,relatedTarget:target});}catch(_){}
@@ -2232,9 +2233,9 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const current=pointerDragState;
     if(!current||current.pointerId!==event.pointerId)return;
     const nativeStarted=current.nativeStarted;
-    const moved=current.moved;
     const target=document.elementFromPoint(Number(event.clientX)||0,Number(event.clientY)||0)||
       (event.target?.nodeType===1?event.target:event.target?.parentElement);
+    const moved=current.moved||!!(target&&!current.source.contains(target));
     if(!nativeStarted&&moved&&!cancelled&&dragPayload&&target){
       // Reuse the same policy checks, state mutation, rollback and row patching
       // as native drag/drop. Only the event transport differs.
