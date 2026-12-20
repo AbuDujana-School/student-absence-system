@@ -205,6 +205,8 @@ assert.ok(stagedDropStart >= 0 && stagedDropEnd > stagedDropStart &&
 assert.ok(editor.includes('function assignStagedSeatToTeacher(data,targetTeacherId,targetDate)') &&
   editor.includes('stagedSeatDropIssue(data,targetTeacherId,targetDate)'),
   'A staged task must be revalidated against the target teacher and date before assignment.');
+assert.match(editor, /async function drop\(event\)[\s\S]*?dragValidationCache\.clear\(\);[\s\S]*?const correctionTarget/,
+  'The final drop must clear hover-only cached eligibility and revalidate against current policy/data.');
   'Repeated drag-over events on a staged card must reuse the cached eligibility result.');
 assert.match(editor, /data-editor-unstage/,
   'A staged committee-seat card must be returnable to its original vacant seat.');
