@@ -242,9 +242,12 @@ assert.match(editor, /const storageScrollTop=storage\.scrollTop,storageScrollLef
   'Incremental matrix updates must preserve the storage panel scroll position while refreshing its contents.');
 assert.match(editor, /const affectedIds=changedMatrixTeacherIds\(oldSnapshot\.rows,rows\);[\s\S]*?const stats=statsFor\(rows\);/,
   'Storage-only moves must still use the incremental patch path when no teacher row changed.');
-assert.match(editor, /document\\.addEventListener\\('dragover',event=>[\\s\\S]*?dragOver\\(event\\)/,
+assert.match(editor, /document\.addEventListener\('dragover',event=>[\s\S]*?dragOver\(event\)/,
   'The document-level delegated drag-over handler must route nested matrix and storage targets.');
-assert.match(editor, /document\\.addEventListener\\('dragleave',event=>[\\s\\S]*?dragLeave\\(event\\)/,
+assert.match(editor, /document\.addEventListener\('dragleave',event=>[\s\S]*?dragLeave\(event\)/,
+  'The document-level delegated drag-leave handler must clear target feedback.');
+assert.match(editor, /document\.addEventListener\('drop',event=>[\s\S]*?const staging=target\.closest\('\[data-editor-staging-drop\]'\)[\s\S]*?drop\(event\)/,
+  'The document-level delegated drop handler must route matrix-to-staging moves through the shared validator.');
   'The document-level delegated drag-leave handler must clear target feedback.');
 assert.match(editor, /document\\.addEventListener\\('drop',event=>[\\s\\S]*?const staging=target\\.closest\\('\\[data-editor-staging-drop\\]'\\)[\\s\\S]*?drop\\(event\\)/,
   'The document-level delegated drop handler must route matrix-to-staging moves through the shared validator.');
