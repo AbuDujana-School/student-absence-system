@@ -154,7 +154,7 @@ assert.match(rules, /minimumReleaseDate,\s*releaseDate: status === 'released'/,
   'Every release row, including a pending one, must expose its earliest eligible date.');
 assert.match(manager, /const minimumReleaseDate = !policyLocked && row\.minimumReleaseDate/,
   'The correction date picker must enforce the earliest eligible date before any save attempt.');
-assert.match(manager, /أقرب تاريخ مسموح: '\+ minimumReleaseDate/,
+assert.match(manager, /أقرب تاريخ مسموح: '\s*\+\s*minimumReleaseDate/,
   'The pending release row must tell the administrator the earliest eligible date without saving it.');
 assert.match(manager, /releaseOffset === null \|\| releaseOffset < 3/,
   'Individual correction decisions must reject dates before three complete working days.');
