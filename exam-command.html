@@ -4248,21 +4248,24 @@
           }
           const teacherName = teacher.name || teacher.id;
           const overridden = hasAdminDutyOverride(committee,teacher.id);
-          if (!overridden) {
-            if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
-              violations.push('المعلم ' + teacherName +
-                ' غير مؤهل للمرحلة ' + (committee.grade || committee.stageId || '') + '.');
-            }
-            if (ConstraintValidator.isSubjectConflict(teacher, committee)) {
-              violations.push('تعارض تخصص (' + teacherName + ') في ' +
-                (committee.committeeLabel || committee.uid || 'اللجنة') + '.');
-            }
-            if (ConstraintValidator.isExcused(teacher, committee.date)) {
-              violations.push('المعلم ' + teacherName + ' لديه استثناء مراقبة بتاريخ ' + committee.date + '.');
-            }
-            if (ConstraintValidator.isGradingReleaseDay(teacher, committee.date, resolvedReleaseMap)) {
-              violations.push('ممنوع تكليف ' + teacherName + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date + '.');
-            }
+          // A General Admin exception is narrowly scoped to explicit operational
+          // conflicts (for example a correction-release day or floor-monitor
+          // assignment). It can never turn an unqualified stage, subject clash,
+          // or recorded absence/excuse into an eligible committee assignment.
+          if (!teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade)) {
+            violations.push('المعلم ' + teacherName +
+              ' غير مؤهل للمرحلة ' + (committee.grade || committee.stageId || '') + '.');
+          }
+          if (ConstraintValidator.isSubjectConflict(teacher, committee)) {
+            violations.push('تعارض تخصص (' + teacherName + ') في ' +
+              (committee.committeeLabel || committee.uid || 'اللجنة') + '.');
+          }
+          if (ConstraintValidator.isExcused(teacher, committee.date)) {
+            violations.push('المعلم ' + teacherName + ' لديه استثناء مراقبة بتاريخ ' + committee.date + '.');
+          }
+          if (!overridden &&
+              ConstraintValidator.isGradingReleaseDay(teacher, committee.date, resolvedReleaseMap)) {
+            violations.push('ممنوع تكليف ' + teacherName + ' بالمراقبة في يوم تصحيح مادته: ' + committee.date + '.');
           }
           // A real overlapping special-session interval is a hard stop for
           // every role. Non-overlapping sessions on the same date remain valid.
