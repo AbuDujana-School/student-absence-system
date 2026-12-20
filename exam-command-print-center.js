@@ -2370,9 +2370,20 @@
         }).filter(Boolean);
         if (committeeMonitors.length) {
           var committeeNumber=val(record.committeeNum);
+          var committeeLabel=val(record.committeeLabel);
+          // Put the committee number in an explicit, consistent form for the
+          // teacher-facing WhatsApp message while preserving its class/section label.
+          if (committeeNumber) {
+            var numberedCommitteePrefix=/^لجنة\\s*(?:رقم\\s*)?\\d+/;
+            if (numberedCommitteePrefix.test(committeeLabel)) {
+              committeeLabel=committeeLabel.replace(numberedCommitteePrefix,'لجنة رقم '+committeeNumber);
+            } else {
+              committeeLabel='لجنة رقم '+committeeNumber+(committeeLabel?' — '+committeeLabel:'');
+            }
+          }
           period.committeeDetails.push({
             uid:String(record.uid||''),
-            label:val(record.committeeLabel)||(committeeNumber?'لجنة رقم '+committeeNumber:'لجنة'),
+            label:committeeLabel||'لجنة',
             stage:gradeName(record.stageId,record),
             subject:val(record.subject),
             monitors:committeeMonitors
