@@ -1317,7 +1317,7 @@ test("teacher department cards show bulk correction-release dates and hide indiv
     const plan = ConstraintValidator.buildReleaseMap(state.examSchedule, roster, { skipRecommendationOptimization: true });
     const row = plan.scheduleRows.find(item => item.groupId === "math" && item.stageId === "grade9");
     if (!row) throw new Error("Math bulk correction-release row was not built.");
-    state.gradingReleaseDecisions[row.key] = { status: "release", date: "2026/12/21" };
+    state.gradingReleaseDecisions[row.key] = { status: "release", date: "2026/12/24" };
     renderTeachers();
     return { key: row.key, individualDate: "2026/12/28" };
   });
@@ -1325,11 +1325,11 @@ test("teacher department cards show bulk correction-release dates and hide indiv
   const card = page.locator("#teacher-group-overview > section:not(#teacher-monitoring-assignment-overview)")
     .filter({ hasText: "معلمو الرياضيات" });
   await expect(card).toContainText("أيام التفريغ للتصحيح");
-  await expect(card).toContainText("2026/12/21");
+  await expect(card).toContainText("2026/12/24");
   await expect(card).not.toContainText(prepared.individualDate);
   const tableHeading = page.locator("#tbody-manage-teachers tr.teacher-directory-group-heading")
     .filter({ hasText: "معلمو الرياضيات" });
-  await expect(tableHeading).toContainText("2026/12/21");
+  await expect(tableHeading).toContainText("2026/12/24");
   await expect(tableHeading).not.toContainText(prepared.individualDate);
   await expect(page.locator('#tbody-manage-teachers [data-open-excuse="correction-release-math-teacher"]')).toContainText("استثناء فردي (1)");
 });
@@ -18879,7 +18879,8 @@ test("mobile standby excludes a teacher with an actual Grade 12 duty and priorit
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   const date = "2026/12/24";
   payload.examStages = [
-    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+    { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [21], sortOrder: 12, tone: "grade12" }
   ];
   payload.examSchedule = [{
     id: "reserve-exam",
@@ -18895,6 +18896,20 @@ test("mobile standby excludes a teacher with an actual Grade 12 duty and priorit
     hours: 2,
     subject: "اللغة العربية",
     subjKeys: ["اللغة العربية"]
+  }, {
+    id: "reserve-paid-grade12-exam",
+    stageId: "grade12",
+    grade: "ثاني عشر",
+    day: "الخميس",
+    date,
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    subject: "اللغة الإنجليزية",
+    subjKeys: ["اللغة الإنجليزية"]
   }];
   const teachers = [
     { id: "reserve-paid-duty", name: "مكلف بالثاني عشر", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
@@ -18903,10 +18918,17 @@ test("mobile standby excludes a teacher with an actual Grade 12 duty and priorit
     { id: "reserve-light", name: "نصاب أقل", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
   ];
   payload.teachers = { omani: teachers, expat: [] };
+  payload.monitorCountByStageDate = {
+    "grade9|" + date: 2,
+    "grade12|" + date: 1
+  };
   payload.assignments = [{
-    uid: "reserve-paid-grade12",
+    uid: "reserve-paid-grade12-exam_c21",
+    examId: "reserve-paid-grade12-exam",
     stageId: "grade12",
     grade: "ثاني عشر",
+    committeeNum: 21,
+    committeeLabel: "لجنة رقم 21",
     date,
     periodId: "1",
     start: "08:00",
