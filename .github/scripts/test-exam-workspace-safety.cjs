@@ -274,7 +274,7 @@ assert.ok(editor.includes("function activateMatrixCard(matrixCard)") &&
   editor.includes("function activateMatrixTargetCell(matrixCell)"),
   'A manager must be able to switch the selected source to another committee card assigned to the same teacher.');
 assert.ok(editor.includes("event.key==='Escape'") &&
-  editor.includes("if(activationKey&&matrixCell)") &&
+  editor.includes("if(activationKey&&matrixCell&&!matrixCard)") &&
   editor.includes('tabindex="0" aria-label="خلية نقل إلى'),
   'Matrix card moves must also support keyboard selection, Escape cancellation and focused same-day destination cells.');
 assert.ok(editor.includes("const cardTag=editable?'button':'div'") &&
