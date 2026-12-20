@@ -524,12 +524,14 @@ async function readEditorDragTrace(page) {
 
 async function ensureDistributionManagerOpen(page, options = {}) {
   const preserveView = options.preserveView === true;
+  const requestedView = options.view || (preserveView ? "current" : "home");
   const manager = page.locator("#exam-distribution-manager");
   const home = page.locator("#edm-home-view");
+  const workspaceView = page.locator("#edm-workspace-view");
   if (!(await manager.isVisible())) {
     const activeMode = await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null);
     if (activeMode) {
-      await page.evaluate(() => window.openExamDistributionManager());
+      await page.evaluate(view => window.openExamDistributionManager(view === "current" ? undefined : view), requestedView);
     } else {
       const trigger = page.locator("#btn-run-algo");
       await expect(trigger).toBeVisible({ timeout: 15000 });
@@ -538,19 +540,23 @@ async function ensureDistributionManagerOpen(page, options = {}) {
     }
     await expect(manager).toBeVisible({ timeout: 15000 });
   }
-  // Opening the manager must not change its current subview. Tests that need
-  // the landing cards can use the default; workspace flows opt into preservation.
-  if (!preserveView && !(await home.isVisible())) {
+  if (requestedView === "workspace" && !(await workspaceView.isVisible())) {
+    const activeMode = await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null);
+    if (!activeMode) {
+      throw new Error("Cannot open the distribution workspace before new/edit mode is active.");
+    }
+    await page.evaluate(() => window.openExamDistributionManager("workspace"));
+    await expect(workspaceView).toBeVisible({ timeout: 10000 });
+  } else if (requestedView === "home" && !(await home.isVisible())) {
     const back = page.locator("#edm-home-back");
     if (await back.isVisible()) {
       await back.click();
     } else {
-      await page.evaluate(() => window.openExamDistributionManager());
+      await page.evaluate(() => window.openExamDistributionManager("home"));
     }
     await expect(home).toBeVisible({ timeout: 10000 });
   }
 }
-
 async function openDistributionSettings(page) {
   await ensureDistributionManagerOpen(page);
   const settings = page.locator("#edm-settings-view");
