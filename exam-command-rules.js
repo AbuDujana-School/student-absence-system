@@ -738,14 +738,16 @@ function getTeacherGradingReleaseSubjectKeys(teacherObj, options = {}) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   if (groupId === 'science') {
-    // A subject-specific Science paper releases only its own specialist plus
-    // the shared Biology beneficiary team. A unified Science paper releases
-    // the whole cohort. Grade 11's explicitly grouped classes use the same
-    // specialty rule while retaining their distinct audit scope.
+    // A subject-specific Science paper releases its own specialist plus the
+    // shared Biology beneficiary team. Biology never creates or benefits from
+    // an independent Biology-only trigger. A unified Science paper releases
+    // the full cohort through the shared "العلوم" key.
     if (options.scienceSpecialty === true || options.grade11Grouped === true) {
       if (subject === 'الأحياء') return ['الفيزياء','الكيمياء','العلوم البيئية'];
       return ['الفيزياء','الكيمياء','العلوم البيئية'].includes(subject) ? [subject] : [];
     }
+    if (subject === 'الأحياء') return ['الفيزياء','الكيمياء','العلوم البيئية','العلوم'];
+    if (['الفيزياء','الكيمياء','العلوم البيئية'].includes(subject)) return [subject,'العلوم'];
     return EXAM_GRADING_RELEASE_GROUP_META.science.matchSubjects;
   }
 
@@ -1292,8 +1294,11 @@ const ConstraintValidator = {
           const grade11GroupedScience = group.groupId === 'science' &&
             event.stageId === 'grade11' && hasExplicitReleaseSubjectGroups &&
             !isCombinedScienceEvent;
+          // Specialty-scoped science release applies to Grades 9–11. A
+          // Physics paper releases Physics teachers and Biology beneficiaries,
+          // not Chemistry or Environmental Science teachers (and vice versa).
+          // Grade 11 grouped classes retain their explicit per-class scope.
           const specialtyScopedScience = group.groupId === 'science' &&
-            event.stageId === 'grade11' &&
             ['الفيزياء','الكيمياء','العلوم البيئية'].includes(subjectKey) &&
             !isCombinedScienceEvent;
           const key = JSON.stringify([event.stageId, event.examId, subjectKey, group.groupId]);
