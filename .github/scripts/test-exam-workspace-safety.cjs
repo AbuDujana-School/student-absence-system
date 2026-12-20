@@ -313,8 +313,8 @@ for (const [start,end] of rollbackSections) {
   assert.ok(source.includes('restoreMutationState('),
     'Manual edit operation must restore locks and temporary state on rejection/failure: '+start);
 }
-assert.match(editor, /function sendToStorage\([\s\S]*?refreshManualSameDayOverrides\(rows\)[\s\S]*?restoreMutationState\(before\)/,
-  'Sending one seat to storage must recalculate same-day manual-exception markers and roll them back atomically if validation fails.');
+assert.match(editor, /function sendToStorage\([\s\S]*?refreshManualSameDayOverrides\(rows,\[removed\.id\]\)[\s\S]*?restoreMutationState\(before\)/,
+  'Sending one seat to storage must recalculate only the removed teacher\'s same-day manual-exception markers and roll them back atomically if validation fails.');
 
 assert.match(editor, /stagedSeatKeys:\[\.\.\.stagedSeatKeys\]/,
   'The workspace editor state must persist staged seat IDs independently from the teacher hold pool.');
