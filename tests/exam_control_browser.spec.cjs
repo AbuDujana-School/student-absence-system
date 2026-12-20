@@ -17720,14 +17720,18 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   const secondReplacementButton = resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-4"]');
   await secondReplacementButton.click();
   await expect(secondReplacementButton).toHaveAttribute("aria-pressed", "true");
-  await resumedEditor.locator('[data-editor-pick-seat="interactive-paid-exam_c22|inv1"]').click();
+  await resumedEditor.locator(
+    '.edm-ie-matrix tbody tr[data-editor-matrix-teacher="interactive-paid-teacher-3"] .matrix-task.committee'
+  ).click();
   await expect(resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-3"]')).toBeVisible();
   await resumedEditor.locator('[data-editor-unhold="interactive-paid-teacher-3"]').click();
   expect(await page.evaluate(() =>
     window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds
   )).not.toContain("interactive-paid-teacher-3");
   await resumedEditor.locator('[data-editor-pick-storage="interactive-paid-teacher-3"]').click();
-  await resumedEditor.locator('[data-editor-pick-seat="interactive-paid-exam_c22|inv1"]').click();
+  await resumedEditor.locator(
+    '.edm-ie-matrix tbody tr[data-editor-matrix-teacher="interactive-paid-teacher-4"] .matrix-task.committee'
+  ).click();
   const restoredAfterUnhold = await page.evaluate(() => ({
     seat: window.ExamInteractiveAssignmentEditor.getRows()
       .find(item => item.uid === "interactive-paid-exam_c22")?.inv1?.id || "",
@@ -17755,7 +17759,9 @@ test("interactive editor can replace a paid Grade 12 monitor and persist the new
   // starting point for the next edit session, without running distribution again.
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.evaluate(() => window.openExamDistributionManager());
+  // After approval, the home landing is the default. Open the read-only
+  // workspace view explicitly before checking the official editor projection.
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
   const restoredEditor = page.locator("#edm-interactive-editor");
   await expect(restoredEditor).toBeVisible();
   const restoredOfficial = await page.evaluate(() => {
