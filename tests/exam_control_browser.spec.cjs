@@ -18425,13 +18425,46 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   // Complete one move entirely with the keyboard: Enter on the focused source
   // card, then Enter on the focused destination cell.
   const targetFocus = await targetCell.evaluate(cell => {
-    cell.focus({ preventScroll: true });
+    cell.focus();
+    const style = getComputedStyle(cell);
+    const ancestors = [];
+    let parent = cell.parentElement;
+    while (parent && ancestors.length < 8) {
+      const parentStyle = getComputedStyle(parent);
+      ancestors.push({
+        tag: parent.tagName,
+        id: parent.id || "",
+        className: typeof parent.className === "string" ? parent.className : "",
+        inert: parent.inert === true,
+        ariaHidden: parent.getAttribute("aria-hidden") || "",
+        display: parentStyle.display,
+        visibility: parentStyle.visibility,
+        contentVisibility: parentStyle.contentVisibility,
+        tabIndex: parent.tabIndex
+      });
+      parent = parent.parentElement;
+    }
     return {
       focused: document.activeElement === cell,
-      tag: document.activeElement?.tagName || "",
+      activeTag: document.activeElement?.tagName || "",
+      activeId: document.activeElement?.id || "",
       tabIndex: cell.tabIndex,
+      attribute: cell.getAttribute("tabindex"),
+      connected: cell.isConnected,
+      rects: cell.getClientRects().length,
+      rect: (() => {
+        const rect = cell.getBoundingClientRect();
+        return { x:rect.x, y:rect.y, width:rect.width, height:rect.height };
+      })(),
+      display: style.display,
+      visibility: style.visibility,
+      disabled: cell.matches(":disabled"),
+      inertAncestor: !!cell.closest("[inert]"),
+      ariaHiddenAncestor: cell.closest('[aria-hidden="true"]')?.outerHTML.slice(0,180) || "",
+      outerHTML: cell.outerHTML.slice(0,450),
       targetTeacher: cell.dataset.editorTargetTeacher || "",
-      targetDate: cell.dataset.editorTargetDate || ""
+      targetDate: cell.dataset.editorTargetDate || "",
+      ancestors
     };
   });
   expect(targetFocus.focused,
