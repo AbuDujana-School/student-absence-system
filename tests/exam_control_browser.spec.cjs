@@ -14065,6 +14065,7 @@ test("floor-monitor day save removes existing names even when their eligibility 
     state.releaseMap = {};
   });
 
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]');
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(2);
@@ -14111,6 +14112,7 @@ test("floor-monitor day save removes existing names even when their eligibility 
   expect(resumedDraft).toBe(true);
   await page.waitForFunction(() =>
     window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout:15000 });
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
   const persistedAfterReload = corePayload(calls.latestCloudPayload())?.floorMonitorAssignments || [];
@@ -14160,6 +14162,7 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
   await expect(page.locator("#exam-distribution-manager")).toBeHidden();
 
   mark("opening manager before deletion");
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click(quick);
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible(quick);
   const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"]');
@@ -14185,6 +14188,7 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
   }))).toEqual({ activeMode:null, hasDraft:true });
 
   mark("opening manager after reload");
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
   await expect(page.locator("#btn-floor-monitor-manager")).toBeVisible(quick);
   await page.locator("#btn-floor-monitor-manager").click(quick);
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible(quick);
@@ -14206,6 +14210,7 @@ test("saved official-edit floor-monitor draft is clearly distinguished from the 
   const managerModal = page.locator("#modal-floor-monitor-manager");
   if (!(await managerModal.isVisible())) {
     mark("manager modal closed during resume; reopening");
+    await page.evaluate(() => window.openExamDistributionManager("settings"));
     await page.locator("#btn-floor-monitor-manager").click(quick);
     await expect(managerModal).toBeVisible(quick);
   }
