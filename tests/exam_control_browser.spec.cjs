@@ -3328,7 +3328,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
       },
       {
         // The entire date is absent from the active schedule; this record must
-        // still be reachable from the manager-wide review panel.
+        // still be reachable from the manager-wide settings review panel.
         date: "2026/12/25",
         periodId: "7",
         teacherId: String(teacherId)
@@ -3337,17 +3337,20 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     state.distributionDirty = true;
     refreshExamDistributionManager();
   }, seeded.spare.id);
+
+  // Global orphan review belongs to Distribution Settings, not the selected
+  // day workspace. Switch through the real landing cards rather than querying
+  // a panel that is intentionally not rendered in the workspace view.
+  await page.locator("#edm-home-back").click();
+  await page.locator('[data-edm-home-action="settings"]').click();
+  await expect(page.locator("#edm-settings-view")).toBeVisible();
   await expect(page.locator("#edm-floor-monitor-orphans-global"))
     .toContainText("مراجعة سجلات مراقب الدور التي تحتاج إجراءً");
   await expect(page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan").first())
     .toContainText("التاريخ: 20/12");
   await expect(page.locator("#edm-floor-monitor-orphans-global"))
     .toContainText("التاريخ: 25/12");
-  await expect(page.locator('#edm-date-list [data-edm-date="2026/12/25"]')).toHaveCount(0);
-  const floorOptions = await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
-    .locator('option:not([value=""])').evaluateAll(options => options.map(option => option.value));
   const coreAssignedIds = seeded.assignmentSignature.flatMap(item => item.slice(1).filter(Boolean));
-  expect(floorOptions).toContain(String(seeded.spare.id));
   await expect(page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan").first())
     .toContainText("الفترة: 99");
   const obsoleteRemoveButton = page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan button").first();
@@ -3362,6 +3365,17 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     date: item.date, periodId: item.periodId
   })));
   expect(orphanAfterRemoval).toEqual([{ date: "2026/12/25", periodId: "7" }]);
+
+  await page.locator("#edm-home-back").click();
+  await page.locator('[data-edm-home-action="edit"]').click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout: 15000 }).toBe("edit");
+  await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
+  await expect(page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")).toBeVisible();
+  const floorOptions = await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
+    .locator('option:not([value=""])').evaluateAll(options => options.map(option => option.value));
+  expect(floorOptions).toContain(String(seeded.spare.id));
   // Deliberately give an otherwise eligible teacher the exact subject of the
   // exam: subject compatibility is irrelevant to corridor/floor monitoring.
   await page.evaluate(teacherId => {
