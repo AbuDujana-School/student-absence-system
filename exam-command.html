@@ -1425,15 +1425,15 @@
       const localContext = readObject(window.AbuDujanaSchoolContext);
       const stateContext = readObject(state.schoolMetadata || state.schoolContext || state.school);
       const subtitle = String(document.getElementById('exam-command-subtitle')?.textContent || '');
-      const schoolFromSubtitle = (subtitle.match(/(مدرسة\\s+[^•|]+)/) || [])[1] || '';
+      const schoolFromSubtitle = (subtitle.match(/(مدرسة\s+[^•|]+)/) || [])[1] || '';
       const choose = (...values) => values.map(value => String(value || '').trim()).find(Boolean) || '';
       const context = {
         countryName: choose(stateContext.countryName, localContext.countryName, openerContext.countryName, stored.countryName),
         ministryName: choose(stateContext.ministryName, localContext.ministryName, openerContext.ministryName, stored.ministryName),
         schoolName: choose(stateContext.schoolName, stateContext.name, localContext.schoolName, openerContext.schoolName, stored.schoolName, schoolFromSubtitle)
       };
-      const semester = subtitle.match(/الفصل الدراسي\\s*(الأول|الثاني)/);
-      const round = subtitle.match(/الدور\\s*(الأول|الثاني)/);
+      const semester = subtitle.match(/الفصل الدراسي\s*(الأول|الثاني)/);
+      const round = subtitle.match(/الدور\s*(الأول|الثاني)/);
       context.termLabel = [
         semester ? 'الفصل الدراسي ' + semester[1] : '',
         round ? 'الدور ' + round[1] : ''
