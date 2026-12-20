@@ -479,7 +479,21 @@ function getFloorMonitorConflictChecker(scheduleRecords = null) {
       (Array.isArray(state.assignments) ? state.assignments :
         (typeof getActiveCommittees === 'function' ? getActiveCommittees() : [])));
   const teacherState = state.teachers || {};
-  // The checker depends on the actual schedule, floor assignments and roster.
+  const normalizeDate = value => String(value || '').slice(0, 10).replace(/-/g, '/');
+  // Array identity alone is not enough: managers, test fixtures and recovery
+  // paths may update a saved duty in place. Fingerprint only the fields this
+  // checker consumes so same-reference edits cannot keep a stale conflict map.
+  const scheduleSignature = JSON.stringify(schedule.map(record => [
+    normalizeDate(record?.date), getExamPeriodId(record)
+  ]));
+  const floorSignature = JSON.stringify((Array.isArray(state.floorMonitorAssignments)
+    ? state.floorMonitorAssignments : []).map(item => [
+      String(item?.teacherId || ''), normalizeDate(item?.date),
+      String(item?.periodId || item?.periodNumber || item?.period || '').trim()
+    ]));
+  const rosterSignature = JSON.stringify([...new Set([
+    ...(teacherState.omani || []), ...(teacherState.expat || [])
+  ].map(teacher => String(teacher?.id || '')).filter(Boolean))].sort());
   // Committee seat edits do not affect these rules, so changing state.assignments
   // must not rebuild this full-day conflict index during a one-seat drag.
   const refs = {
@@ -490,7 +504,10 @@ function getFloorMonitorConflictChecker(scheduleRecords = null) {
       ? state.assignments : null,
     floors: state.floorMonitorAssignments,
     omani: teacherState.omani,
-    expat: teacherState.expat
+    expat: teacherState.expat,
+    scheduleSignature,
+    floorSignature,
+    rosterSignature
   };
   let cache = getFloorMonitorConflictChecker._cache;
   if (!cache || Object.keys(refs).some(key => cache.refs[key] !== refs[key])) {
