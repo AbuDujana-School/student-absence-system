@@ -1965,6 +1965,12 @@ assert.ok(officialPrintCenter.includes("if (kind === 'matrix') return '4.5mm';")
   officialPrintCenter.includes('background:#FFF1F2!important') &&
   officialPrintCenter.includes('unicode-bidi:isolate!important'),
   'The matrix PDF keeps the complete date span within landscape A4 width with exact Arabic font, RTL layout and isolated Latin codes');
+assert.match(officialPrintCenter, /if \(kind === 'hours' && reportPrintDocument && reportPreviousTitle !== null\)[\s\S]*?reportPrintDocument\.title = reportPreviousTitle/,
+  'The hours report must restore its previous document title through the afterprint cleanup.'); 
+assert.match(officialPrintCenter, /if \(kind === 'hours'\)[\s\S]*?reportPrintDocument = printDocument;[\s\S]*?reportPreviousTitle = previousTitle;[\s\S]*?addEventListener\('afterprint',cleanup/ ,
+  'The hours report must save and restore its exact filename in the afterprint path.'); 
+assert.match(officialPrintCenter, /if \(kind !== 'hours'\)[\s\S]*?root\.setTimeout\(function \(\) \{[\s\S]*?printDocument\.title = previousTitle/,
+  'Other print-center documents must retain their existing title handling unchanged.');
 assert.ok(dayMatrixHtml.includes('<th class="om-index-head" rowspan="2">#</th>') &&
   dayMatrixHtml.includes('<th class="om-teacher-head" rowspan="2">اسم المعلم</th>') &&
   !dayMatrixHtml.includes('صفحة __PAGE__') &&
