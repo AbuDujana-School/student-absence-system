@@ -405,8 +405,8 @@ assert.match(sw, /const CACHE_NAME = 'abudujana-app-v341';/,
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
   'The settings copy must explain that multiple same-day committees are a non-overlapping edit-only exception.');
-assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.length[\s\S]*?intervals\.some\(\(item,index\)=>index>0&&item\.start<intervals\[index-1\]\.end\)/,
-  'Manual edit may retain multiple same-day committees only when every reliable interval is non-overlapping.');
+assert.match(interactiveEditor, /function candidateIssue\([\s\S]*?sameDayRows\.length[\s\S]*?let furthestEnd=-Infinity,hasOverlap=false;[\s\S]*?if\(item\.start<furthestEnd\)hasOverlap=true;[\s\S]*?furthestEnd=Math\.max\(furthestEnd,item\.end\)/,
+  'Manual edit must reject overlapping same-day committee intervals, including nested intervals that do not overlap the immediately preceding interval.');
 assert.match(interactiveEditor, /function refreshManualSameDayOverrides\(rows,\s*teacherIds(?:,[^)]*)?\)[\s\S]*?affectedIds\.has\(id\)[\s\S]*?group\.rows\.length<2[\s\S]*?intervals\.forEach\(item=>item\.row\.manualSameDayAssignmentOverrideTeacherIds\.push\(group\.id\)\)/,
   'Same-day override refresh must preserve markers globally and support scoped validation of only the teachers affected by a move.');
 assert.match(interactiveEditor, /function crossDayEligibleSeats\([\s\S]*?function showCrossDayTargetPicker\([\s\S]*?function moveMatrixCardAcrossDays\(/,
