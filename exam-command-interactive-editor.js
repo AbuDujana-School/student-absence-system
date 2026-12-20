@@ -1004,7 +1004,8 @@
         (editable?(mode==='edit'
           ?'<button type="button" class="btn" data-editor-save-draft'+(!hasUnsavedChanges?' disabled':'')+'>حفظ المسودة فقط</button>'+
            '<button type="button" class="btn primary" data-editor-save-approve data-editor-approve'+
-             (approvalBlockedByStorage||editOfficialDisabled||saveAndApproveBusy?' disabled':'')+
+             (approvalBlockedByStorage||editOfficialDisabled||saveAndApproveBusy||
+             !approvalButton||approvalButton.disabled||approvalButton.classList.contains('hidden')?' disabled':'')+
              ' title="يحفظ المسودة أولاً، ثم يعتمد التوزيع رسمياً بعد فحص جميع اللجان والقيود">حفظ واعتماد التوزيع بالكامل</button>'
           :'<button type="button" class="btn primary" data-editor-approve'+(approvalDisabled?' disabled':'')+'>اعتماد المقترح وحفظه</button>') :
           '<button type="button" class="btn primary" data-editor-start-edit'+(editOfficialDisabled?' disabled':'')+'>تعديل التوزيع المعتمد</button>')+
@@ -1636,6 +1637,11 @@
     if(examCloudAccess?.canManage!==true||examCloudAccess?.isGeneralAdmin!==true||
        EXAM_COMMITTEES_VIEWER_MODE===true){
       notify('اعتماد التوزيع بالكامل متاح لمدير النظام العام فقط.','warning');
+      return false;
+    }
+    const officialApproveButton=byId('exam-workspace-approve-edit');
+    if(!officialApproveButton||officialApproveButton.disabled||officialApproveButton.classList.contains('hidden')){
+      notify('الاعتماد الرسمي متوقف حالياً بسبب تعارض المزامنة أو حالة الكنترول. عالج الحالة أولاً.','warning');
       return false;
     }
     if(temporaryHoldIds.size||stagedSeatKeys.size){
