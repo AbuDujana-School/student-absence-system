@@ -1768,6 +1768,10 @@ const whatsappModelSource = officialPrintCenter.slice(
   officialPrintCenter.indexOf('function whatsappDailyModel('),
   officialPrintCenter.indexOf('function whatsappDailyMessage(')
 );
+assert.ok(whatsappModelSource.includes("var numberedCommitteePrefix=/^لجنة\\\\s*(?:رقم\\\\s*)?\\\\d+/;") &&
+  whatsappModelSource.includes("committeeLabel.replace(numberedCommitteePrefix,'لجنة رقم '+committeeNumber)"),
+  'WhatsApp committee labels must always show the committee number explicitly while preserving the class label.');
+
 assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = new Map()') &&
   matrixModelSource.includes('state.floorMonitorAssignments') &&
   matrixModelSource.includes('duty.floorMonitor = true') &&
