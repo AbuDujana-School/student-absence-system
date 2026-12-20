@@ -1933,7 +1933,10 @@ const ConstraintValidator = {
         violations.push(`نقص المراقب الأول في ${c.committeeLabel} (${c.subject})`);
         return;
       }
-      if (requiredNationality &&
+      const hasAdminDutyOverride = (row, teacherId) =>
+        Array.isArray(row?.adminManualDutyOverrideTeacherIds) &&
+        row.adminManualDutyOverrideTeacherIds.map(String).includes(String(teacherId || ''));
+      if (requiredNationality && !hasAdminDutyOverride(c,c.inv1.id) &&
           (c.inv1.externalManual === true || c.inv1.nat !== requiredNationality || c.inv1.nationalityNeedsReview === true)) {
         violations.push('يجب أن يكون المراقب الوحيد ' + requiredNationality + ' وفق إعداد المرحلة والتاريخ: ' + c.committeeLabel + ' يوم ' + c.date);
       }
@@ -2008,9 +2011,11 @@ const ConstraintValidator = {
             String(inv.subject).includes('يلزم تحديد التخصص')) {
           requiresReview.push(`تأكيد تخصص ${inv.name} في ${c.committeeLabel}`);
         }
-        if (this.isSubjectConflict(inv, c)) violations.push(`تعارض تخصص (${inv.name}) في ${c.committeeLabel}`);
-        if (this.isExcused(inv, c.date)) violations.push(`تعارض استثناء (${inv.name}) يوم ${c.date}`);
-        if (this.isGradingReleaseDay(inv, c.date, releaseMap)) violations.push(`ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته: ${c.date}`);
+        if (!hasAdminDutyOverride(c,inv.id)) {
+          if (this.isSubjectConflict(inv, c)) violations.push(`تعارض تخصص (${inv.name}) في ${c.committeeLabel}`);
+          if (this.isExcused(inv, c.date)) violations.push(`تعارض استثناء (${inv.name}) يوم ${c.date}`);
+          if (this.isGradingReleaseDay(inv, c.date, releaseMap)) violations.push(`ممنوع تكليف ${inv.name} بالمراقبة في يوم تصحيح مادته: ${c.date}`);
+        }
         const key = `${inv.id}|${c.date}`;
         if (!byTeacherDate[key]) byTeacherDate[key] = [];
         byTeacherDate[key].push(c);
