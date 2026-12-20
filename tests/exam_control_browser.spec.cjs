@@ -17957,3 +17957,100 @@ test("critical-day committee coverage cannot double-book a teacher from the prop
   expect(result.unchanged).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
+
+
+test("moving a correction release checks every linked cohort teacher before saving", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
+  ];
+  payload.examSchedule = [
+    {
+      id: "cohort-physics-trigger",
+      stageId: "grade9",
+      grade: "تاسع",
+      day: "الأحد",
+      date: "2026/12/20",
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "الفيزياء",
+      subjKeys: ["الفيزياء"]
+    },
+    {
+      id: "cohort-target-math",
+      stageId: "grade9",
+      grade: "تاسع",
+      day: "الأحد",
+      date: "2026/12/27",
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"]
+    }
+  ];
+  const physicsKey = JSON.stringify(["grade9", "cohort-physics-trigger", "الفيزياء", "science"]);
+  const teachers = [
+    { id: "cohort-physics-teacher", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
+    { id: "cohort-chemistry-teacher", name: "معلم الكيمياء", nat: "وافد", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
+    { id: "cohort-biology-teacher", name: "معلم الأحياء", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"], excludedDates: [] },
+    { id: "cohort-environment-teacher", name: "معلم العلوم البيئية", nat: "وافد", subject: "العلوم البيئية", directoryGroup: "science-environmental", stageIds: ["grade9"], excludedDates: [] },
+    { id: "cohort-math-partner", name: "مراقب الرياضيات", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
+  ];
+  payload.teachers = {
+    omani: teachers.filter(teacher => teacher.nat === "عماني"),
+    expat: teachers.filter(teacher => teacher.nat === "وافد")
+  };
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/27": 1
+  };
+  payload.gradingReleaseDecisions = {
+    [physicsKey]: { status: "release", date: "2026/12/24" }
+  };
+  payload.assignments = [{
+    uid: "cohort-target-math_c1",
+    examId: "cohort-target-math",
+    stageId: "grade9",
+    grade: "تاسع",
+    committeeNum: 1,
+    committeeLabel: "لجنة 1",
+    date: "2026/12/27",
+    day: "الأحد",
+    subject: "الرياضيات",
+    subjKeys: ["الرياضيات"],
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    inv1: { id: "cohort-chemistry-teacher", name: "معلم الكيمياء", nat: "وافد", subject: "الكيمياء", directoryGroup: "science-chemistry" },
+    inv2: null
+  }];
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  const result = await page.evaluate(async physicsKey => {
+    const before = JSON.stringify(state.gradingReleaseDecisions || {});
+    const moved = await window.ExamDistributionManagerAPI.moveCorrectionReleaseDate(
+      physicsKey,
+      "2026/12/27"
+    );
+    return {
+      moved,
+      unchanged: before === JSON.stringify(state.gradingReleaseDecisions || {}),
+      workspaceMode: window.ExamDistributionWorkspace?.activeMode || null
+    };
+  }, physicsKey);
+  expect(result.moved).toBe(false);
+  expect(result.unchanged).toBe(true);
+  expect(result.workspaceMode).toBe("edit");
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
