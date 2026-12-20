@@ -3456,7 +3456,10 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     const signature = ExamOfficialPrintCenter.signatureModel("2026/12/20", "core");
     const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
       .find(item => String(item.id) === String(assignment?.teacherId));
-    const payload = StorageManager.serialize();
+    const envelope = StorageManager.serialize();
+    const payload = Number(envelope?.schemaVersion) === 8
+      ? (envelope.officialEditWorkspace?.payload || envelope.workspace?.payload || envelope.officialSnapshot || {})
+      : envelope;
     return {
       assignment: assignment || null,
       requiredSeats: state.assignments.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0),
