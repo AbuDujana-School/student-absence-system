@@ -282,6 +282,14 @@ test("Pearl & Emerald Royale — isolated GitHub visual preview", async ({ brows
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.evaluate(() => document.documentElement.classList.add("dark"));
+  const studentAffairsDarkContrast = await page.evaluate(() => ({
+    description: getComputedStyle(document.querySelector("#studentAffairsDashboardCard p")).color,
+    icon: getComputedStyle(document.querySelector("#studentAffairsDashboardCard .fa-user-graduate")).color,
+    action: getComputedStyle(document.querySelector("#studentAffairsDashboardCard .fa-arrow-left")).color
+  }));
+  expect(studentAffairsDarkContrast.description).toBe("rgb(232, 255, 244)");
+  expect(studentAffairsDarkContrast.icon).toBe("rgb(232, 255, 244)");
+  expect(studentAffairsDarkContrast.action).toBe("rgb(232, 255, 244)");
   await page.screenshot({ path: save("03-dashboard-desktop-dark.png"), fullPage: true, animations: "disabled" });
   await expectResponsiveNoOverflow(page, "dashboard dark");
   await page.evaluate(() => document.documentElement.classList.remove("dark"));
