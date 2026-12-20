@@ -1532,8 +1532,8 @@ assert.ok(officialPrintCenter.includes('function signatureGradeHtml(') &&
   officialPrintCenter.includes('background:#1B365D!important;') &&
   officialPrintCenter.includes('background:#F6F1E6!important;') &&
   officialPrintCenter.includes('background:#F4F6FA!important;') &&
-  officialPrintCenter.includes('sig-invigilators{width:34%!important;}') &&
-  officialPrintCenter.includes('sig-signatures{width:26%!important;}') &&
+  officialPrintCenter.includes('sig-invigilators{width:34%!important;padding:0!important;text-align:right!important;}') &&
+  officialPrintCenter.includes('sig-signatures{width:26%!important;padding:0!important;background-clip:padding-box!important;}') &&
   officialPrintCenter.includes("if (kind === 'signature') return '9mm 10mm';"),
   'Signature sheet must use the Noto navy/gold design and paginate by content, capacity and committee count');
 assert.ok(signatureFloorPageSource.includes('if (!rowItems.length && !floorItems.length) return') &&
