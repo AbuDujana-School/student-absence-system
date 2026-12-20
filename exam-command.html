@@ -1466,6 +1466,11 @@
                 ? [...new Set(c.manualSameDayAssignmentOverrideTeacherIds
                     .filter(id => typeof id === 'string' && id.trim()).map(String))]
                 : [],
+            adminManualDutyOverrideTeacherIds:
+              Array.isArray(c.adminManualDutyOverrideTeacherIds)
+                ? [...new Set(c.adminManualDutyOverrideTeacherIds
+                    .filter(id => typeof id === 'string' && id.trim()).map(String))]
+                : [],
             dashboardManualOverride: c.dashboardManualOverride
               ? { requiredMonitorCount: c.dashboardManualOverride.requiredMonitorCount,
                   nationalityOverride: c.dashboardManualOverride.nationalityOverride === true }
@@ -1611,6 +1616,14 @@
                   typeof id === 'string' && id.trim().length > 0 && id.length <= 256) &&
                 new Set(item.manualSameDayAssignmentOverrideTeacherIds).size ===
                   item.manualSameDayAssignmentOverrideTeacherIds.length)) &&
+            (item.adminManualDutyOverrideTeacherIds == null ||
+              (Array.isArray(item.adminManualDutyOverrideTeacherIds) &&
+                item.adminManualDutyOverrideTeacherIds.length <= 2 &&
+                item.adminManualDutyOverrideTeacherIds.every(id =>
+                  typeof id === 'string' && id.trim().length > 0 && id.length <= 256 &&
+                    [String(item.inv1Id || ''), String(item.inv2Id || '')].includes(id)) &&
+                new Set(item.adminManualDutyOverrideTeacherIds).size ===
+                  item.adminManualDutyOverrideTeacherIds.length)) &&
             (!String(item.inv1Id || '').startsWith('external:') || !!item.inv1Manual) &&
             (!String(item.inv2Id || '').startsWith('external:') || !!item.inv2Manual) &&
             validManualMonitor(item.inv1Manual, item.inv1Id) &&
@@ -2031,6 +2044,12 @@
                 Array.isArray(s?.manualSameDayAssignmentOverrideTeacherIds)
                   ? [...new Set(s.manualSameDayAssignmentOverrideTeacherIds
                       .filter(id => typeof id === 'string' && id.trim() && id.length <= 256).map(String))]
+                  : [],
+              adminManualDutyOverrideTeacherIds:
+                Array.isArray(s?.adminManualDutyOverrideTeacherIds)
+                  ? [...new Set(s.adminManualDutyOverrideTeacherIds
+                      .filter(id => typeof id === 'string' && id.trim() && id.length <= 256 &&
+                        [s.inv1Id,s.inv2Id].map(String).includes(id)).map(String))]
                   : [],
               dashboardManualOverride: s?.dashboardManualOverride
                 ? { requiredMonitorCount: s.dashboardManualOverride.requiredMonitorCount,
