@@ -448,12 +448,12 @@ assert.deepEqual(interactiveFontSizes, [],
 assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr)"),
   'Each committee must stack its two monitor seats vertically so names and teacher workload details remain readable');
 assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr) clamp(224px,17vw,240px)") &&
-  interactiveEditor.includes("position:sticky;top:12px;align-self:start") &&
-  interactiveEditor.includes("height:calc(100vh - 24px);max-height:calc(100vh - 24px);overflow:hidden") &&
-  interactiveEditor.includes("overflow-y:auto;overflow-x:hidden") &&
+  interactiveEditor.includes("position:static;top:auto;align-self:start;display:flex;flex-direction:column;width:100%;max-width:245px;height:auto;max-height:none;overflow:visible") &&
+  !interactiveEditor.includes("position:sticky;top:12px;align-self:start") &&
+  interactiveEditor.includes("max-height:58vh;min-height:120px;overflow-y:auto;overflow-x:hidden") &&
   interactiveEditor.includes("@media(max-width:1024px)") &&
   interactiveEditor.includes("position:static;order:2;top:auto;width:100%;max-width:none;height:auto;max-height:none;overflow:visible"),
-  'The storage panel must follow page scroll in the side column, scroll long pools internally, and move below the board on narrow screens.');
+  'The storage panel must follow page scroll in normal flow, keep long pools internally scrollable, and move below the board on narrow screens.');
 assert.ok(
   interactiveEditor.includes("#0F2A44") &&
   interactiveEditor.includes("#C59B27") &&
