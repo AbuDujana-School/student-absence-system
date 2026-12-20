@@ -629,8 +629,8 @@ assert.match(browserTests, /moving a correction date remains a successful edit-d
 
 assert.match(rules, /if\(required<2&&lock\.inv2Id\)invalidFixed\+\+/,
   'A fixed second-seat pin must invalidate a one-seat committee in critical-day coverage analysis.');
-assert.match(rules, /const shortage=invalidFixed\+Math\.max\(0,required-matched\)/,
-  'Critical-day coverage must include invalid extra manual seat locks in its shortage score.');
+assert.match(rules, /const shortage=Math\.max\(invalidFixed,Math\.max\(0,required-matched\)\)/,
+  'Critical-day coverage must count an invalid extra locked seat once, without double-counting the same unfilled committee seat.');
 assert.match(rules, /reserveShortage=dayPeriods\.reduce/);
 assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأساسي ناقص/);
 
