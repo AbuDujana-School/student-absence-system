@@ -674,11 +674,20 @@
         const correctionDrop=canMoveCorrection
           ?' data-editor-correction-drop="true" data-editor-target-date="'+esc(date)+
             '" data-editor-target-teacher="'+esc(teacherId)+'"':'';
-        const matrixDrop=['edit','proposal'].includes(which)
-          ?' data-editor-matrix-drop="true" tabindex="0" aria-label="خلية نقل إلى '+esc(teacherName(teacher))+' بتاريخ '+esc(date)+
+        const editableMatrix=['edit','proposal'].includes(which);
+        const matrixDrop=editableMatrix
+          ?' data-editor-matrix-drop="true" aria-label="خلية نقل إلى '+esc(teacherName(teacher))+' بتاريخ '+esc(date)+
             '" data-editor-target-date="'+esc(date)+'" data-editor-target-teacher="'+esc(teacherId)+'"':'';
+        // A native button inside each cell is the keyboard destination. Chromium
+        // does not reliably focus table cells even when they carry tabindex=0;
+        // keep the cell itself as the pointer/drop target and expose this small
+        // control only when it receives keyboard focus.
+        const matrixKeyboardTarget=editableMatrix
+          ?'<button type="button" class="matrix-keyboard-target" aria-label="نقل بطاقة اللجنة إلى '+esc(teacherName(teacher))+
+            ' بتاريخ '+esc(date)+'" title="نقل إلى هذه الخلية"><span aria-hidden="true">↵</span></button>':'';
         return '<td class="matrix-cell" data-editor-matrix-date="'+esc(date)+'"'+matrixDrop+correctionDrop+'>'+
-          (tasks.length?tasks.join(''):'<div class="matrix-empty" aria-label="لا يوجد تكليف"> </div>')+'</td>';
+          (tasks.length?tasks.join(''):'<div class="matrix-empty" aria-label="لا يوجد تكليف"> </div>')+
+          matrixKeyboardTarget+'</td>';
       }).join('');
       const stat=stats?.get(teacherId);
       return '<tr data-editor-matrix-teacher="'+esc(teacherId)+'" data-editor-matrix-order="'+String(sortedTeacherOrder.get(teacherId)??Number.MAX_SAFE_INTEGER)+'"><th class="matrix-teacher"><b>'+esc(teacherName(teacher))+'</b><small>'+esc(teacher.subject||'التخصص غير محدد')+'</small>'+
@@ -868,7 +877,9 @@
       id+' .edm-ie-matrix .matrix-teacher-head{z-index:7;background:#d9eee3}',
       id+' .edm-ie-matrix .matrix-teacher b{display:block;color:#0b192c;font-size:10.5px}',
       id+' .edm-ie-matrix .matrix-teacher small{display:block;color:#64748b;font-size:9px}',
-      id+' .edm-ie-matrix .matrix-cell{background:#fff;min-height:60px}',
+      id+' .edm-ie-matrix .matrix-cell{background:#fff;min-height:60px;position:relative}',
+      id+' .edm-ie-matrix .matrix-keyboard-target{position:absolute;inset-inline-start:6px;bottom:6px;z-index:3;display:inline-flex;align-items:center;justify-content:center;width:28px;height:26px;padding:0;border:1px solid #0d9488;border-radius:7px;background:#ecfdf5;color:#065f46;font:900 13px/1 inherit;opacity:0;pointer-events:none;transform:translateY(2px);transition:opacity .12s ease,transform .12s ease}',
+      id+' .edm-ie-matrix .matrix-keyboard-target:focus-visible{opacity:1;pointer-events:auto;transform:none;outline:3px solid #0d9488;outline-offset:2px;box-shadow:0 0 0 4px rgba(13,148,136,.14)}',
       id+' .edm-ie-matrix .matrix-cell[data-editor-matrix-drop]{cursor:copy;touch-action:manipulation}',
       id+' .edm-ie-matrix .matrix-cell[data-editor-matrix-drop]:focus-visible{outline:3px solid #0d9488;outline-offset:-3px;box-shadow:inset 0 0 0 2px rgba(13,148,136,.14)}',
       id+' .edm-ie-matrix .matrix-cell.matrix-drop-ready{background:#ecfdf5!important;outline:2px dashed #059669;outline-offset:-4px;box-shadow:inset 0 0 0 3px rgba(5,150,105,.08)}',
