@@ -104,28 +104,19 @@ const AllocationEngine = {
     }));
     const strictSharedGroupTeacherIds = new Set(activeSharedGroups
       .filter(group => group.strict).flatMap(group => group.coreIds));
-    const activeDates = [...new Set(baseCommittees.map(c => c.date))].sort();
-    // A correction-release day counts as attendance but creates no monitoring
-    // seat. Periods are compared only on dates without a core-member release.
-    const releaseAttendanceDatesByTeacher = new Map();
-    allTeachers.forEach(teacher => {
-      const dates = new Set(activeDates.filter(date =>
-        ConstraintValidator.isGradingReleaseDay(teacher, date, releaseMap)
-      ));
-      releaseAttendanceDatesByTeacher.set(String(teacher.id), dates);
-    });
+    const activeDates = [...new Set(baseCommittees.map(c => String(c.date || '')).filter(Boolean))].sort();
+    // Shared-group fairness counts actual monitoring/special duties only.
+    // Correction release remains a hard seat exclusion; it is not attendance.
     const sharedAttendanceDayKeys = (teacherId, slots) => {
       const id = String(teacherId);
       const days = new Set((slots || []).map(slot => String(slot.date || '')).filter(Boolean));
       (teacherMap[id]?.specialSlots || []).forEach(slot => days.add(String(slot.date || '')));
-      (releaseAttendanceDatesByTeacher.get(id) || new Set()).forEach(date => days.add(date));
       return days;
     };
-    const sharedMonitoringPeriodKeys = (teacherId, slots, ignoredDates = new Set()) => {
+    const sharedMonitoringPeriodKeys = (teacherId, slots) => {
       const id = String(teacherId);
       const combined = [...(slots || []), ...(teacherMap[id]?.specialSlots || [])];
-      return new Set(combined.filter(slot => !ignoredDates.has(String(slot.date || '')))
-        .map(committeeDayPeriodKey));
+      return new Set(combined.map(committeeDayPeriodKey));
     };
     const setAlignmentCost = (left, right, weight) => {
       let cost = 0;
@@ -140,18 +131,18 @@ const AllocationEngine = {
         const leftId = ids[i], leftSlots = slotsFor(leftId);
         for (let j = i + 1; j < ids.length; j++) {
           const rightId = ids[j], rightSlots = slotsFor(rightId);
-          cost += setAlignmentCost(
-            sharedAttendanceDayKeys(leftId, leftSlots),
-            sharedAttendanceDayKeys(rightId, rightSlots), 100
-          );
-          const ignoredReleaseDates = new Set([
-            ...(releaseAttendanceDatesByTeacher.get(leftId) || []),
-            ...(releaseAttendanceDatesByTeacher.get(rightId) || [])
-          ]);
-          cost += setAlignmentCost(
-            sharedMonitoringPeriodKeys(leftId, leftSlots, ignoredReleaseDates),
-            sharedMonitoringPeriodKeys(rightId, rightSlots, ignoredReleaseDates), 10
-          );
+          const comparableDates = sharedComparableDateKeys([leftId, rightId]);
+          const leftDays = new Set([...sharedAttendanceDayKeys(leftId, leftSlots)]
+            .filter(date => comparableDates.has(date)));
+          const rightDays = new Set([...sharedAttendanceDayKeys(rightId, rightSlots)]
+            .filter(date => comparableDates.has(date)));
+          cost += setAlignmentCost(leftDays, rightDays, 100);
+          const comparablePeriods = sharedComparablePeriodKeys([leftId, rightId]);
+          const leftPeriods = new Set([...sharedMonitoringPeriodKeys(leftId, leftSlots)]
+            .filter(key => comparablePeriods.has(key)));
+          const rightPeriods = new Set([...sharedMonitoringPeriodKeys(rightId, rightSlots)]
+            .filter(key => comparablePeriods.has(key)));
+          cost += setAlignmentCost(leftPeriods, rightPeriods, 10);
         }
       }
       return cost;
@@ -200,8 +191,37 @@ const AllocationEngine = {
     };
 
     const coreStageIds = new Set(['grade9', 'grade10', 'grade11']);
-    const specialCoreRecords = (typeof window !== 'undefined'
-      ? (window.ExamSpecialCommittee?.getPrintRecords?.() || []) : [])
+    const specialCommitteeManager = typeof window !== 'undefined'
+      ? window.ExamSpecialCommittee : null;
+    // Read through the explicit current assignment array on every allocation.
+    // getPrintRecords()/hasTeacherDutyOnDate() may reuse a reference-keyed UI
+    // cache; nested assignment edits can change without replacing that array.
+    // Passing the current array to getActiveRecords() deliberately rebuilds the
+    // projected records so a fresh distribution cannot miss a newly assigned
+    // special-committee teacher.
+    const currentSpecialAssignments = Array.isArray(state.specialCommittee?.assignments)
+      ? state.specialCommittee.assignments : undefined;
+    const activeSpecialRecords = typeof specialCommitteeManager?.getActiveRecords === 'function'
+      ? specialCommitteeManager.getActiveRecords(currentSpecialAssignments)
+      : (specialCommitteeManager?.getPrintRecords?.() || []);
+    // Every active special duty reserves its teacher for the whole date in the
+    // automatic allocator, including a Grade 12 special session. Grade 12
+    // workload remains separate from the 9–11 fairness ledger below.
+    const specialDutyDateKeys = new Set();
+    activeSpecialRecords.forEach(record => {
+      const date = String(record?.date || '').slice(0, 10).replace(/-/g, '/');
+      if (!date) return;
+      [record?.inv1Id, record?.inv2Id, record?.inv1?.id, record?.inv2?.id]
+        .map(value => String(value || '').trim())
+        .filter(Boolean)
+        .forEach(id => specialDutyDateKeys.add(id + '|' + date));
+    });
+    const hasSpecialDutyOnDate = (teacherId, date) => {
+      const id = String(teacherId || '').trim();
+      const day = String(date || '').slice(0, 10).replace(/-/g, '/');
+      return !!id && !!day && specialDutyDateKeys.has(id + '|' + day);
+    };
+    const specialCoreRecords = activeSpecialRecords
       .filter(record => Array.isArray(record.stageIds) &&
         record.stageIds.some(stageId => coreStageIds.has(String(stageId))))
       .map(record => {
@@ -245,9 +265,9 @@ const AllocationEngine = {
     const totalWorkHours = baseCommittees.reduce((sum, c) =>
       sum + (Number(c.hours) || 0) * getRequiredMonitorCount(c), 0) + specialMonitorHours;
     const averageWorkHours = allTeachers.length ? totalWorkHours / allTeachers.length : 0;
-    // A special-committee duty may share a calendar day with an ordinary
-    // committee when the sessions do not overlap. The ordinary one-duty-per-day
-    // rule still applies to the ordinary allocation slots themselves.
+    // Ordinary auto-allocation slots are one duty per day. Any active
+    // special-committee duty also reserves the teacher for that whole date;
+    // non-overlapping same-day exceptions belong only to explicit editor moves.
     const hasSameDay = (tm, c) =>
       (tm?.slots || []).some(slot => String(slot.date || '') === String(c.date || ''));
     const hasOverlap = (tm, c) =>
@@ -292,6 +312,9 @@ const AllocationEngine = {
     const hasKnownNationality = teacher => ['عماني', 'وافد'].includes(teacher?.nat) && teacher.nationalityNeedsReview !== true;
     // Eligibility rules do not change during one strategy run. Cache only the
     // static constraints; same-day occupancy remains dynamic as assignments are made.
+    // Auto-generated core allocation reserves the teacher for the entire date
+    // whenever the teacher has a special-committee duty. The interval-aware
+    // exception belongs only to the interactive editor's explicit manual moves.
     const baseEligibilityByTeacher = new Map();
     for (const teacher of allTeachers) {
       const byCommittee = new Map();
@@ -304,7 +327,7 @@ const AllocationEngine = {
           (!requiredNationality || (teacher.nat === requiredNationality && teacher.nationalityNeedsReview !== true)) &&
           teacherCanMonitorExamStage(teacher, committee.stageId || committee.grade) &&
           !isCoreTeacherUnavailableOnDate(teacher, committee.date, committee) &&
-          !isTeacherAssignedToSpecialCommitteeOnDate(teacher.id, committee.date, committee) &&
+          !hasSpecialDutyOnDate(teacher.id, committee.date) &&
           !ConstraintValidator.isExcused(teacher, committee.date) &&
           !ConstraintValidator.isSubjectConflict(teacher, committee) &&
           !ConstraintValidator.isGradingReleaseDay(teacher, committee.date, releaseMap));
@@ -316,6 +339,31 @@ const AllocationEngine = {
     // during an allocation run; only same-day occupancy changes.
     const isBaseEligibleForCommittee = (teacher, c) =>
       baseEligibilityByTeacher.get(teacher.id)?.get(c.uid) === true;
+
+    // Compare shared-team patterns only where all members have a real eligible
+    // monitoring opportunity. Correction days are excluded by base eligibility,
+    // but never add a synthetic attendance day to the fairness calculation.
+    const sharedComparableDateKeys = teacherIds => new Set(activeDates.filter(date =>
+      teacherIds.every(id => {
+        const teacher = teacherMap[String(id)];
+        if (!teacher) return false;
+        if ((teacher.specialSlots || []).some(slot => String(slot.date || '') === date)) return true;
+        return baseCommittees.some(committee =>
+          String(committee.date || '') === date && isBaseEligibleForCommittee(teacher, committee)
+        );
+      })
+    ));
+    const sharedComparablePeriodKeys = teacherIds => {
+      const keys = [...new Set(baseCommittees.map(committeeDayPeriodKey))];
+      return new Set(keys.filter(key => teacherIds.every(id => {
+        const teacher = teacherMap[String(id)];
+        if (!teacher) return false;
+        if ((teacher.specialSlots || []).some(slot => committeeDayPeriodKey(slot) === key)) return true;
+        return baseCommittees.some(committee =>
+          committeeDayPeriodKey(committee) === key && isBaseEligibleForCommittee(teacher, committee)
+        );
+      })));
+    };
 
     // Keep a manual pin only if it still satisfies every current eligibility
     // rule. Removed teachers, changed nationality/subject eligibility, excuses,
@@ -420,7 +468,20 @@ const AllocationEngine = {
       // existing day/period; they must not start an unrelated day just because
       // there is only one non-empty pattern so far. When an aligned cohort
       // opens a new day, the next members may complete that in-progress day.
-      const assignedDaySets = groupIds.map(id =>
+      const targetPeriodCommittees = committees.filter(committee =>
+        committeeDayPeriodKey(committee) === targetKey
+      );
+      // Members with no possible seat in this period do not skew the cohort
+      // pattern. Existing same-day duties stay in the comparison.
+      const participatingGroupIds = groupIds.filter(id => {
+        const teacher = teacherMap[id];
+        if (!teacher) return false;
+        if ((teacher.slots || []).some(slot => String(slot.date || '') === targetDate)) return true;
+        if ((teacher.specialSlots || []).some(slot => String(slot.date || '') === targetDate)) return true;
+        return targetPeriodCommittees.some(committee => isBaseEligibleForCommittee(teacher, committee));
+      });
+      if (!participatingGroupIds.length) return false;
+      const assignedDaySets = participatingGroupIds.map(id =>
         sharedAttendanceDayKeys(id, teacherMap[id]?.slots || [])
       );
       const existingDays = new Set(assignedDaySets.flatMap(set => [...set]));
@@ -430,11 +491,9 @@ const AllocationEngine = {
       );
       if (existingDays.size && !dayPatternsAligned && !existingDays.has(targetDate)) return false;
 
-      const releaseDates = new Set(groupIds.flatMap(id =>
-        [...(releaseAttendanceDatesByTeacher.get(id) || [])]));
-      const assignedPeriodSets = groupIds.map(id => sharedMonitoringPeriodKeys(
-        id, teacherMap[id]?.slots || [], releaseDates
-      ));
+      const assignedPeriodSets = participatingGroupIds.map(id =>
+        sharedMonitoringPeriodKeys(id, teacherMap[id]?.slots || [])
+      );
       const existingPeriods = new Set(assignedPeriodSets.flatMap(set => [...set]));
       const periodPatternsAligned = assignedPeriodSets.every(set =>
         set.size === assignedPeriodSets[0].size &&
@@ -443,8 +502,7 @@ const AllocationEngine = {
       if (existingPeriods.size && !periodPatternsAligned && !existingPeriods.has(targetKey)) return false;
 
       const missingIds = [];
-      for (const id of groupIds) {
-        if (releaseAttendanceDatesByTeacher.get(id)?.has(targetDate)) continue;
+      for (const id of participatingGroupIds) {
         const sameDateSlots = (teacherMap[id]?.slots || []).filter(slot =>
           String(slot.date || '') === targetDate);
         if (sameDateSlots.length) {
@@ -456,8 +514,7 @@ const AllocationEngine = {
       if (!missingIds.length) return true;
 
       const availableSeats = [];
-      committees.filter(committee => committeeDayPeriodKey(committee) === targetKey)
-        .forEach(committee => {
+      targetPeriodCommittees.forEach(committee => {
           if (!committee.inv1) availableSeats.push({ committee, role: 'inv1' });
           if (getRequiredMonitorCount(committee) === 2 && !committee.inv2) {
             availableSeats.push({ committee, role: 'inv2' });
@@ -707,7 +764,7 @@ const AllocationEngine = {
         const isInv1Max = cMax.inv1.id === maxT.id;
         const maxRole = isInv1Max ? 'inv1' : 'inv2';
         if (isMonitorSeatPinned(cMax, maxRole)) continue;
-        if (!teacherCanMonitorExamStage(minT, cMax.stageId || cMax.grade) || isCoreTeacherUnavailableOnDate(minT, cMax.date, cMax) || isTeacherAssignedToSpecialCommitteeOnDate(minT.id, cMax.date, cMax) || ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap)) continue;
+        if (!teacherCanMonitorExamStage(minT, cMax.stageId || cMax.grade) || isCoreTeacherUnavailableOnDate(minT, cMax.date, cMax) || hasSpecialDutyOnDate(minT.id, cMax.date) || ConstraintValidator.isExcused(minT, cMax.date) || ConstraintValidator.isSubjectConflict(minT, cMax) || ConstraintValidator.isGradingReleaseDay(minT, cMax.date, releaseMap)) continue;
         if (cMax.inv1.id === minT.id || cMax.inv2?.id === minT.id) continue;
         const otherPartner = isInv1Max ? cMax.inv2 : cMax.inv1;
 
@@ -736,7 +793,7 @@ const AllocationEngine = {
           const minRole = isInv1Min ? 'inv1' : 'inv2';
           if (isMonitorSeatPinned(cMin, minRole)) continue;
           if (cMax.hours <= cMin.hours) continue;
-          if (!teacherCanMonitorExamStage(maxT, cMin.stageId || cMin.grade) || isCoreTeacherUnavailableOnDate(maxT, cMin.date, cMin) || isTeacherAssignedToSpecialCommitteeOnDate(maxT.id, cMin.date, cMin) || ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap)) continue;
+          if (!teacherCanMonitorExamStage(maxT, cMin.stageId || cMin.grade) || isCoreTeacherUnavailableOnDate(maxT, cMin.date, cMin) || hasSpecialDutyOnDate(maxT.id, cMin.date) || ConstraintValidator.isExcused(maxT, cMin.date) || ConstraintValidator.isSubjectConflict(maxT, cMin) || ConstraintValidator.isGradingReleaseDay(maxT, cMin.date, releaseMap)) continue;
           if (cMin.inv1.id === maxT.id || cMin.inv2?.id === maxT.id) continue;
           const otherForMax = isInv1Max ? cMax.inv2 : cMax.inv1;
           const otherForMin = isInv1Min ? cMin.inv2 : cMin.inv1;
@@ -1132,15 +1189,19 @@ const AllocationEngine = {
 
     const sharedGroupAlignmentViolations = activeSharedGroups.filter(group => group.strict).flatMap(group => {
       const ids = group.coreIds;
-      const releasedDates = new Set(ids.flatMap(id =>
-        [...(releaseAttendanceDatesByTeacher.get(id) || [])]));
+      const comparableDates = sharedComparableDateKeys(ids);
+      const comparablePeriods = sharedComparablePeriodKeys(ids);
       const slotsFor = id => teacherMap[id]?.slots || [];
-      const daySets = ids.map(id => sharedAttendanceDayKeys(id, slotsFor(id)));
+      const daySets = ids.map(id => new Set(
+        [...sharedAttendanceDayKeys(id, slotsFor(id))].filter(date => comparableDates.has(date))
+      ));
       const firstDays = daySets[0] || new Set();
       const dayMismatch = daySets.some(set =>
         set.size !== firstDays.size || [...firstDays].some(key => !set.has(key))
       );
-      const periodSets = ids.map(id => sharedMonitoringPeriodKeys(id, slotsFor(id), releasedDates));
+      const periodSets = ids.map(id => new Set(
+        [...sharedMonitoringPeriodKeys(id, slotsFor(id))].filter(key => comparablePeriods.has(key))
+      ));
       const firstPeriods = periodSets[0] || new Set();
       const periodMismatch = periodSets.some(set =>
         set.size !== firstPeriods.size || [...firstPeriods].some(key => !set.has(key))
@@ -1170,8 +1231,7 @@ const AllocationEngine = {
           teacherName: String(teacher?.name || id),
           attendanceDays: [...sharedAttendanceDayKeys(id, slotsFor(id))].sort(),
           monitoringDays: [...new Set(slotsFor(id).map(slot => String(slot.date || '')).filter(Boolean))].sort(),
-          monitoringPeriods: [...sharedMonitoringPeriodKeys(id, slotsFor(id), releasedDates)].sort(),
-          releaseAttendanceDays: [...(releaseAttendanceDatesByTeacher.get(id) || [])].sort(),
+          monitoringPeriods: [...sharedMonitoringPeriodKeys(id, slotsFor(id))].sort(),
           pinnedAssignments: assignments.filter(item => item.pinned),
           assignments
         };
@@ -1181,7 +1241,7 @@ const AllocationEngine = {
       // Otherwise diagnostics can hide a viable empty period and falsely suggest
       // that the current pattern is the only available capacity.
       const relevantDates = new Set(teacherPatterns.flatMap(item => [
-        ...item.attendanceDays, ...item.monitoringDays, ...item.releaseAttendanceDays
+        ...item.attendanceDays, ...item.monitoringDays
       ]));
       const relevantPeriodKeys = new Set(committees
         .filter(committee => relevantDates.has(String(committee.date || '')))
