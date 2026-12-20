@@ -10,6 +10,11 @@ const API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/exam-cont
 const STUDENT_AFFAIRS_API_URL = "https://ylsocrvwqibptuwfzbke.supabase.co/functions/v1/student-affairs";
 const REPO_ROOT = path.join(__dirname, "..");
 
+// Exam Control's API and assets are mocked from this exact checkout. An installed
+// service worker can bypass page.route() with cached production responses, so
+// keep these browser tests isolated; SW lifecycle/cache behavior has dedicated tests.
+test.use({ serviceWorkers: "block" });
+
 async function servePrintAssetsFromCheckout(targetPage) {
   // Isolated print pages use the production origin so the print CSS builds
   // the same absolute local-font URLs as the school app. Serve those requests
@@ -534,6 +539,19 @@ async function ensureDistributionManagerOpen(page) {
   if (activeMode) await page.evaluate(() => window.openExamDistributionManager());
 }
 
+async function openDistributionSettings(page) {
+  await ensureDistributionManagerOpen(page);
+  const settings = page.locator("#edm-settings-view");
+  if (await settings.isVisible()) return;
+  const home = page.locator("#edm-home-view");
+  if (!(await home.isVisible())) {
+    await page.locator("#edm-home-back").click();
+    await expect(home).toBeVisible({ timeout: 10000 });
+  }
+  await page.locator("#edm-home-settings").click();
+  await expect(settings).toBeVisible({ timeout: 10000 });
+}
+
 function buildWorkspaceApprovalFixture() {
   const payload = buildDutySwapFixture();
   payload.distributionDirty = false;
@@ -924,7 +942,7 @@ test("WhatsApp daily roster keeps approved floor monitors while an edit draft re
   await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
+  await page.locator("#edm-home-edit").click();
   await page.evaluate(() => {
     state.floorMonitorAssignments = [];
     if (!StorageManager.save()) throw new Error("Draft floor-monitor removal did not save locally.");
@@ -12095,7 +12113,7 @@ test("schema v7 backup preserves orphaned floor-monitor records beside one activ
     { date: backup.date, periodId: backup.periodId, teacherId: "deleted-directory-teacher" }
   ]));
 
-  await page.evaluate(() => window.openExamDistributionManager());
+  await openDistributionSettings(page);
   await expect(page.locator("#edm-floor-monitor-orphans-global"))
     .toContainText("معلم سجل مراقب دور قديم");
   await expect(page.locator("#edm-floor-monitor-orphans-global"))
@@ -12664,6 +12682,7 @@ test("distribution action opens date summaries and does not allocate or write st
   const savesBefore = calls.filter(call => call.action === "save_state").length;
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await page.locator("#edm-home-new").click();
   await expect(page.locator("#edm-period-summary")).toBeVisible();
   await expect(page.locator("#edm-date-list [data-edm-date]").first()).toBeVisible();
 
@@ -14378,6 +14397,7 @@ test("pre-distribution controls apply one-monitor nationality only to selected r
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await openDistributionSettings(page);
 
   const card = page.locator('#edm-pre-distribution-settings [data-pre-stage="grade9"]');
   await expect(card).toBeVisible();
@@ -15344,7 +15364,8 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   await ensureDistributionManagerOpen(page);
-  await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe("edit");
+  await openDistributionSettings(page);
   await expect(page.locator("#edm-shared-groups")).toBeVisible();
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
@@ -15400,7 +15421,8 @@ test("general administrator creates, edits, saves, reloads and removes shared mo
   await page.locator("#edm-home-edit").click();
   await page.waitForFunction(() => window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
   await ensureDistributionManagerOpen(page);
-  await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe("edit");
+  await openDistributionSettings(page);
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await expect(page.locator("#edm-shared-group-add")).toBeEnabled();
   const reloadedCard = page.locator('#edm-shared-monitor-groups [data-shared-group-card="' + groupId + '"]');
@@ -15432,9 +15454,7 @@ test("delegated exam managers can view shared monitoring groups but cannot chang
     url: APP_URL + "?mode=admin"
   });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.evaluate(() => window.openExamDistributionManager());
-  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
-  await page.locator("#edm-home-settings").click();
+  await openDistributionSettings(page);
   await expect(page.locator("#edm-settings-view")).toBeVisible();
   await expect(page.locator("#edm-shared-group-add")).toBeDisabled();
   await expect(page.locator("#edm-shared-monitor-groups .edm-shared-group-card")).toHaveCount(1);
@@ -15892,7 +15912,7 @@ test("newly added teacher appears immediately in the special committee saved ass
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
-  await page.locator("#edm-home-settings").click();
+  await openDistributionSettings(page);
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
   await panel.locator('[data-special-stage][value="grade9"]').check();
@@ -15958,7 +15978,7 @@ test("special committee permits multiple non-overlapping sessions and reports ac
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
-  await page.locator("#edm-home-settings").click();
+  await openDistributionSettings(page);
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
   await expect(panel.locator("[data-special-count]")).toHaveValue("1");
@@ -16140,7 +16160,7 @@ test("preserves and labels a saved special session after its exam date leaves th
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
-  await page.locator("#edm-home-settings").click();
+  await openDistributionSettings(page);
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
 
@@ -16349,8 +16369,7 @@ test("special committee controls allow only the general administrator to edit it
     url: APP_URL + "?mode=admin"
   });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.evaluate(() => window.openExamDistributionManager());
-  await page.locator("#edm-home-settings").click();
+  await openDistributionSettings(page);
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
   await expect(panel.locator("[data-special-count]")).toBeDisabled();
