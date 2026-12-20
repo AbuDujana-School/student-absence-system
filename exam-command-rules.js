@@ -737,7 +737,14 @@ function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
   const subject = normalizeTeacherExamSubject(teacherObj?.subject);
   if (groupId === 'science') {
-    return EXAM_GRADING_RELEASE_GROUP_META.science.matchSubjects;
+    // Science trigger decisions are independent by specialty. Physics staff
+    // benefit only from Physics releases, Chemistry staff only from Chemistry,
+    // and Environmental Science staff only from Environmental Science.
+    // Biology is beneficiary-only: its teachers share all three trigger dates
+    // but Biology exams never create an independent release decision.
+    if (subject === 'الأحياء') return ['الفيزياء','الكيمياء','العلوم البيئية'];
+    if (['الفيزياء','الكيمياء','العلوم البيئية'].includes(subject)) return [subject];
+    return [];
   }
 
   // Social Studies staff share release dates across History, Economic Geography,
