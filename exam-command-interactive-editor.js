@@ -26,6 +26,7 @@
   const dragValidationCache = new Map();
   const handledDragStartEvents = new WeakSet();
   const boundDragDropRoots = new WeakSet();
+  let pointerDragState = null;
   // Primary standby reservations must remain available to drag checks after
   // render() clears its temporary context, and across every exam date.
   let standbyBasicByTeacherDateCache = new Map();
@@ -1223,7 +1224,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
       id+' .matrix-task{display:grid;gap:2px;margin:2px 0;padding:4px 5px;border:1px solid #cbd5e1;border-radius:6px;line-height:1.35;text-align:right;white-space:normal;overflow-wrap:anywhere}',
       id+' .matrix-task b{display:block;font-size:9px;font-weight:950}',
       id+' .matrix-task span,'+id+' .matrix-task small{display:block;font-size:9px;line-height:1.35;color:inherit}',
-      id+' .matrix-task.committee{width:100%;font:inherit;text-align:right;cursor:grab;user-select:none;-webkit-user-drag:element;touch-action:manipulation}',
+      id+' .matrix-task.committee{width:100%;font:inherit;text-align:right;cursor:grab;user-select:none;-webkit-user-drag:element;touch-action:none}',
+      id+' .edm-ie-person[draggable=true]{touch-action:none}',
       id+' .matrix-task.committee:active{cursor:grabbing}',
       id+' .matrix-task.card-p1{background:#F4F7FA;border-color:#CBD5E1;border-right:3px solid #1E4976;color:#0F2A44}',
       id+' .matrix-task.card-p2{background:#EBF7F9;border-color:#BAE6FD;border-right:3px solid #0E7490;color:#0F2A44}',
@@ -2141,6 +2143,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
   function dragStart(event) {
     if(handledDragStartEvents.has(event))return;
     handledDragStartEvents.add(event);
+    if(event.type==='dragstart'&&pointerDragState)pointerDragState.nativeStarted=true;
     dragValidationCache.clear();
     const correction=event.target.closest('[data-editor-drag="correction"]');
     const staged=event.target.closest('[data-editor-drag="staged-seat"]');
@@ -2163,6 +2166,89 @@ function renderKpis(rows,computed,validationDeferred=false) {
     try{event.dataTransfer.setData('application/json',serialized);}catch(_){}
     try{event.dataTransfer.setData('text/plain',serialized);}catch(_){}
     try{event.dataTransfer.effectAllowed='move';}catch(_){}
+  }
+  function clearPointerDragState() {
+    if(pointerDragState?.source)pointerDragState.source.classList.remove('pointer-dragging');
+    if(pointerDragState?.lastTarget){
+      try{dragLeave({target:pointerDragState.lastTarget,relatedTarget:null});}catch(_){}
+    }
+    pointerDragState=null;
+    dragValidationCache.clear();
+  }
+  function pointerDragStart(event) {
+    if(pointerDragState||event.isPrimary===false||
+       (event.pointerType==='mouse'&&event.button!==0))return;
+    const panel=refreshLiveEditorRoot();
+    const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
+    const source=target?.closest?.('[data-editor-drag]');
+    if(!panel||!source||!panel.contains(source))return;
+    const synthetic={
+      type:'pointerdragstart',
+      target:source,
+      dataTransfer:{
+        setData(){},
+        effectAllowed:'move'
+      }
+    };
+    dragStart(synthetic);
+    if(!dragPayload)return;
+    pointerDragState={
+      pointerId:event.pointerId,
+      source,
+      startX:Number(event.clientX)||0,
+      startY:Number(event.clientY)||0,
+      moved:false,
+      nativeStarted:false,
+      lastTarget:null
+    };
+  }
+  function pointerDragMove(event) {
+    const current=pointerDragState;
+    if(!current||current.pointerId!==event.pointerId||current.nativeStarted)return;
+    const dx=(Number(event.clientX)||0)-current.startX;
+    const dy=(Number(event.clientY)||0)-current.startY;
+    if(!current.moved&&Math.hypot(dx,dy)<6)return;
+    current.moved=true;
+    event.preventDefault?.();
+    current.source.classList.add('pointer-dragging');
+    const target=document.elementFromPoint(Number(event.clientX)||0,Number(event.clientY)||0)||
+      (event.target?.nodeType===1?event.target:event.target?.parentElement);
+    if(!target)return;
+    if(current.lastTarget&&current.lastTarget!==target){
+      try{dragLeave({target:current.lastTarget,relatedTarget:target});}catch(_){}
+    }
+    current.lastTarget=target;
+    dragOver({
+      target,
+      dataTransfer:{dropEffect:'move'},
+      preventDefault(){},
+      relatedTarget:null
+    });
+  }
+  function pointerDragEnd(event,cancelled=false) {
+    const current=pointerDragState;
+    if(!current||current.pointerId!==event.pointerId)return;
+    const nativeStarted=current.nativeStarted;
+    const moved=current.moved;
+    const target=document.elementFromPoint(Number(event.clientX)||0,Number(event.clientY)||0)||
+      (event.target?.nodeType===1?event.target:event.target?.parentElement);
+    if(!nativeStarted&&moved&&!cancelled&&dragPayload&&target){
+      // Reuse the same policy checks, state mutation, rollback and row patching
+      // as native drag/drop. Only the event transport differs.
+      const syntheticDrop={
+        type:'drop',
+        target,
+        dataTransfer:null,
+        preventDefault(){},
+        stopPropagation(){},
+        stopImmediatePropagation(){}
+      };
+      clearPointerDragState();
+      void drop(syntheticDrop);
+      return;
+    }
+    if(!nativeStarted)dragPayload=null;
+    clearPointerDragState();
   }
   function correctionMoveIssue(data,targetDate) {
     const date=dateKey(targetDate);
@@ -2376,6 +2462,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     panel.addEventListener('drop',drop,true);
     panel.addEventListener('dragend',()=>{
       dragPayload=null;
+      clearPointerDragState();
       dragValidationCache.clear();
       panel.querySelectorAll('.drop-active,.matrix-drop-ready,.matrix-drop-blocked,.correction-drop-active,.correction-drop-blocked')
         .forEach(item=>item.classList.remove('drop-active','matrix-drop-ready','matrix-drop-blocked','correction-drop-active','correction-drop-blocked'));
@@ -2440,6 +2527,18 @@ function renderKpis(rows,computed,validationDeferred=false) {
       event.stopImmediatePropagation();
       drop(event);
     },true);
+    document.addEventListener('pointerdown',event=>{
+      const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
+      const panel=refreshLiveEditorRoot();
+      if(!target||!panel?.contains(target))return;
+      pointerDragStart(event);
+    },true);
+    document.addEventListener('pointermove',event=>{
+      if(!pointerDragState||pointerDragState.pointerId!==event.pointerId)return;
+      pointerDragMove(event);
+    },{capture:true,passive:false});
+    document.addEventListener('pointerup',event=>pointerDragEnd(event,false),true);
+    document.addEventListener('pointercancel',event=>pointerDragEnd(event,true),true);
     root.addEventListener('click',clickHandler);root.addEventListener('change',changeHandler);
     root.addEventListener('keydown',event=>{
       const activationKey=event.key==='Enter'||event.key===' ';

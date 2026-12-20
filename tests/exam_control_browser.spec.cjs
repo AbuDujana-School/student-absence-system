@@ -503,11 +503,12 @@ async function installEditorDragTrace(page) {
         matrixTarget:matrix?.getAttribute("data-editor-target-teacher") || "",
         staging:!!staging,
         pool:pool?.getAttribute("data-editor-pool") || "",
+        pointerType:event.pointerType || "",
         dataTypes:Array.from(event.dataTransfer?.types || []),
         payload:event.type === "drop" ? (event.dataTransfer?.getData("text/plain") || "") : ""
       });
     };
-    ["dragstart","dragenter","dragover","drop","dragend"].forEach(type =>
+    ["pointerdown","pointermove","pointerup","pointercancel","dragstart","dragenter","dragover","drop","dragend"].forEach(type =>
       window.addEventListener(type,record,true)
     );
   });
@@ -18808,7 +18809,10 @@ test("matrix committee drag patches only the source and target teacher rows", as
   const targetCell = targetRow.locator('.matrix-cell').first();
   await installEditorDragTrace(page);
   await sourceCard.dragTo(targetCell);
-  console.log("[matrix native drag trace]", JSON.stringify(await readEditorDragTrace(page)));
+  const matrixTrace = await readEditorDragTrace(page);
+  console.log("[matrix native drag trace]", JSON.stringify(matrixTrace));
+  expect(matrixTrace.some(item => item.type === "pointerdown")).toBe(true);
+  expect(matrixTrace.some(item => item.type === "pointerup")).toBe(true);
 
   await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار أول");
   await expect(sourceRow.locator('.matrix-empty').first()).toBeVisible();
@@ -18857,7 +18861,10 @@ test("staged committee cards persist after saving the official-edit draft and re
   const staging = editor.locator("[data-editor-staging-drop]");
   await installEditorDragTrace(page);
   await sourceRow.locator(".matrix-task.committee").first().dragTo(staging);
-  console.log("[matrix staging drag trace]", JSON.stringify(await readEditorDragTrace(page)));
+  const stagingTrace = await readEditorDragTrace(page);
+  console.log("[matrix staging drag trace]", JSON.stringify(stagingTrace));
+  expect(stagingTrace.some(item => item.type === "pointerdown")).toBe(true);
+  expect(stagingTrace.some(item => item.type === "pointerup")).toBe(true);
   await expect(staging.locator('.edm-ie-staged-card[data-editor-drag="staged-seat"]')).toHaveCount(1);
   const beforeReload = await page.evaluate(() => {
     const envelope = StorageManager.serialize();
