@@ -189,6 +189,8 @@ assert.match(editor, /dateKey\(sourceRow\.date\)!==dateKey\(targetDate\)/,
   'Matrix editing must not alter the official exam date.');
 assert.match(editor, /matrix-drop-blocked/,
   'Unavailable targets must be shown in red during drag.');
+assert.match(editor, /const storageScrollTop=storage\.scrollTop,storageScrollLeft=storage\.scrollLeft[\s\S]*?nextStorage\.scrollTop=storageScrollTop[\s\S]*?nextStorage\.scrollLeft=storageScrollLeft/,
+  'Incremental matrix updates must preserve the storage panel scroll position while refreshing its contents.');
 const stagingLookupCount = (editor.match(/event\.target\.closest\('\[data-editor-staging-drop\]'\)/g) || []).length;
 assert.equal(stagingLookupCount, 3,
   'Drag-over, drag-leave and drop handlers must all locate the actual unvalued staging element attribute.');
