@@ -1729,7 +1729,7 @@ assert.ok(officialPrintCenter.includes('var floorMonitors = [], floorGroups = ne
 
 assert.ok(officialPrintCenter.includes('function whatsappDailyDates()') &&
   officialPrintCenter.includes('uniqueDates(Array.isArray(state.examSchedule) ? state.examSchedule : [])') &&
-  officialPrintCenter.includes('var reportDates = whatsappDailyDates()') &&
+  officialPrintCenter.includes('var reportDates = whatsappDailyDatesFromSnapshot()') &&
   !officialPrintCenter.includes('2026/12/20') &&
   !officialPrintCenter.includes('2026/12/30') &&
   officialPrintCenter.includes("'*📋 كشف مراقبي الاختبارات ليوم غد*'") &&
