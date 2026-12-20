@@ -10511,7 +10511,11 @@ test("correction release is chosen independently for each subject and stage", as
     const compatibility = {
       biologyIsBeneficiaryOnly: ConstraintValidator.getGradingGroupsForExam({ subject: "الأحياء", subjKeys: ["الأحياء"] }).length === 0 &&
         getTeacherGradingReleaseGroupId(science9a) === "science" &&
-        getTeacherGradingReleaseSubjectKeys(science9a).includes("الأحياء"),
+        ["الفيزياء","الكيمياء","العلوم البيئية"].every(key =>
+          getTeacherGradingReleaseSubjectKeys(science9a).includes(key)) &&
+        !getTeacherGradingReleaseSubjectKeys(science9a).includes("الأحياء") &&
+        getTeacherGradingReleaseSubjectKeys(physicsTeacher).join("|") === "الفيزياء" &&
+        getTeacherGradingReleaseSubjectKeys(chemistryTeacher).join("|") === "الكيمياء",
       historyDoesNotTriggerSocialRelease: !history &&
         ConstraintValidator.getGradingGroupsForExam({
           subject: "التاريخ", subjKeys: ["التاريخ", "الدراسات الاجتماعية"]
