@@ -6613,9 +6613,9 @@ test("science invigilation permits cross-specialty support but blocks own subjec
   expect(result.physicsKeyword).toBe("الفيزياء");
   expect(result.chemistryKeyword).toBe("الكيمياء");
   expect(result.biologyKeyword).toBe("الأحياء");
-  expect(result.physicsGroup).toBe("science-physics");
-  expect(result.chemistryGroup).toBe("science-chemistry");
-  expect(result.biologyGroup).toBe("science-biology");
+  expect(result.physicsGroup).toBe("science");
+  expect(result.chemistryGroup).toBe("science");
+  expect(result.biologyGroup).toBe("science");
   expect(result.environmentalTeacherReleaseGroup).toBe("science");
   expect(result.environmentalDirectoryGroup).toBe("science-environmental");
   expect(result.environmentalGroups).toEqual(["science-environmental"]);
@@ -6996,7 +6996,7 @@ test("science release triggers are independently configurable while Biology rema
     // Biology belongs to the same beneficiary cohort but does not create a row.
     state.gradingReleaseDecisions = {
       [physics.key]: { status: "release", date: "2033/06/07" },
-      [chemistry.key]: { status: "release", date: "2033/06/08" },
+      [chemistry.key]: { status: "release", date: "2033/06/09" },
       [environmental.key]: { status: "none" }
     };
     const selectedPlan = ConstraintValidator.buildReleaseMap(records, teachers);
@@ -7010,14 +7010,14 @@ test("science release triggers are independently configurable while Biology rema
       biologyHasNoIndependentTriggerRow: biologyRows.length === 0,
       physicsDecisionIsIndependent: selectedPhysics?.status === "released" && selectedPhysics.releaseDate === "2033/06/07" &&
         ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/07", selected) &&
-        !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/08", selected),
-      chemistryDecisionIsIndependent: selectedChemistry?.status === "released" && selectedChemistry.releaseDate === "2033/06/08" &&
-        ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/08", selected) &&
+        !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/09", selected),
+      chemistryDecisionIsIndependent: selectedChemistry?.status === "released" && selectedChemistry.releaseDate === "2033/06/09" &&
+        ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/09", selected) &&
         !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/07", selected),
       environmentalCanBeSetToNoRelease: selectedEnvironmental?.policyLocked === false && selectedEnvironmental.status === "none" &&
         !ConstraintValidator.isGradingReleaseDay(teachers[3], "2033/06/04", selected),
       biologyBenefitsFromTriggerRelease: ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/07", selected) &&
-        ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/08", selected),
+        ConstraintValidator.isGradingReleaseDay(teachers[2], "2033/06/09", selected),
       otherDepartmentsUnaffected: !ConstraintValidator.isGradingReleaseDay(teachers[0], "2033/06/02", selected) &&
         !ConstraintValidator.isGradingReleaseDay(teachers[1], "2033/06/02", selected)
     };
@@ -8684,10 +8684,10 @@ test.skip("grade eleven selected-track teachers remain barred from their own com
 
 function buildEverySubjectKeyEligibilityPayload() {
   const cases = [
-    { key: "الفيزياء", group: "science-physics", family: "science", name: "معلم الفيزياء" },
-    { key: "الكيمياء", group: "science-chemistry", family: "science", name: "معلم الكيمياء" },
-    { key: "الأحياء", group: "science-biology", family: "science", name: "معلم الأحياء" },
-    { key: "العلوم البيئية", group: "science-biology", family: "science", name: "معلم العلوم البيئية" },
+    { key: "الفيزياء", group: "science", family: "science", name: "معلم الفيزياء" },
+    { key: "الكيمياء", group: "science", family: "science", name: "معلم الكيمياء" },
+    { key: "الأحياء", group: "science", family: "science", name: "معلم الأحياء" },
+    { key: "العلوم البيئية", group: "science", family: "science", name: "معلم العلوم البيئية" },
     { key: "التاريخ", group: "social", family: "social", name: "معلم التاريخ" },
     { key: "الجغرافيا الاقتصادية", group: "social", family: "social", name: "معلم الجغرافيا" },
     { key: "هذا وطني", group: "social", family: "social", name: "معلم هذا وطني" },
@@ -19218,7 +19218,8 @@ test("grading release cohorts include linked science and social subjects without
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
   ];
-  const teachers = [
+
+  payload.examSchedule = [];  const teachers = [
     { id: "release-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
     { id: "release-chemistry", name: "معلم الكيمياء", nat: "وافد", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
     { id: "release-biology", name: "معلم الأحياء", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"], excludedDates: [] },
@@ -19301,7 +19302,8 @@ test("critical-day release analysis suggests a valid covered date without persis
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
   ];
-  const teachers = [
+
+  payload.examSchedule = [];  const teachers = [
     { id: "critical-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
     { id: "critical-chemistry", name: "معلم الكيمياء", nat: "وافد", subject: "الكيمياء", directoryGroup: "science-chemistry", stageIds: ["grade9"], excludedDates: [] },
     { id: "critical-biology", name: "معلم الأحياء", nat: "عماني", subject: "الأحياء", directoryGroup: "science-biology", stageIds: ["grade9"], excludedDates: [] },
@@ -19566,7 +19568,8 @@ test("critical-day release analysis respects the Grade 9 Omani one-seat policy",
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
   ];
-  payload.teachers = {
+
+  payload.examSchedule = [];  payload.teachers = {
     omani: [],
     expat: [
       { id: "critical-only-expat", name: "مراقب وافد فقط", nat: "وافد", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
@@ -19646,7 +19649,8 @@ test("critical-day analysis reports a reserve shortage even when every committee
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
   ];
-  payload.teachers = {
+
+  payload.examSchedule = [];  payload.teachers = {
     omani: [
       { id: "shortage-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [releaseDate] },
       { id: "shortage-specialist-1", name: "أخصائي أول", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
@@ -19727,7 +19731,8 @@ test("manual edit permits three or more non-overlapping same-day committees and 
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 3, committeeNumbers: [1,2,3], sortOrder: 9, tone: "grade9" }
   ];
-  payload.teachers = {
+
+  payload.examSchedule = [];  payload.teachers = {
     omani: [
       { id: "multi-committee-teacher", name: "معلم اللجان المتعددة", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
     ],
@@ -20044,7 +20049,7 @@ test("teacher-day matrix colors saved correction release green and actual floor-
     }
   ];
   payload.floorMonitorAssignments = [
-    { teacherId: "matrix-floor-teacher", date: "2026/12/24", periodNumber: "1", subjectLabel: "الرياضيات" }
+    { teacherId: "matrix-floor-teacher", date: "2026/12/24", periodId: "1", subjectKey: "الرياضيات" }
   ];
   await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -20215,7 +20220,8 @@ test("core reserve excludes a proposed Grade 12 monitor before the proposal is a
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
   ];
-  const teachers = [
+
+  payload.examSchedule = [];  const teachers = [
     { id: "proposed-paid-teacher", name: "مرشح الثاني عشر", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
     { id: "proposed-core-teacher", name: "مرشح أساسي", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] },
     { id: "proposed-extra-teacher", name: "مرشح إضافي", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
@@ -20266,7 +20272,8 @@ test("unresolved duplicate teacher specialization is excluded from committee and
   payload.examStages = [
     { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [1], sortOrder: 10, tone: "grade10" }
   ];
-  payload.teachers = {
+
+  payload.examSchedule = [];  payload.teachers = {
     omani: [
       { id: "classification-valid", name: "أخصائي مؤهل", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade10"], excludedDates: [] },
       { id: "classification-ambiguous", name: "معلم تصنيفه متعارض أ", nat: "عماني", subject: "اللغة العربية", directoryGroup: "arabic", stageIds: ["grade10"], excludedDates: [] }
@@ -20453,7 +20460,8 @@ test("critical-day analysis never marks a day complete when reserve projection f
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
   ];
-  payload.teachers = {
+
+  payload.examSchedule = [];  payload.teachers = {
     omani: [
       { id: "reserve-projection-physics", name: "معلم الفيزياء", nat: "عماني", subject: "الفيزياء", directoryGroup: "science-physics", stageIds: ["grade9"], excludedDates: [] },
       { id: "reserve-projection-specialist", name: "أخصائي", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
@@ -20536,7 +20544,8 @@ test("critical-day committee coverage cannot double-book a teacher from the prop
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" }
   ];
-  payload.teachers = {
+
+  payload.examSchedule = [];  payload.teachers = {
     omani: [
       { id: "critical-paid-candidate", name: "معلم مدفوع مقترح", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9"], excludedDates: [] }
     ],
