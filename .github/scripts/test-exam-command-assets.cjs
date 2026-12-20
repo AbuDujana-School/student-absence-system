@@ -9,6 +9,9 @@ const vm = require('node:vm');
 
 const html = fs.readFileSync('exam-command.html', 'utf8');
 const css = fs.readFileSync('exam-command.css', 'utf8');
+assert.doesNotMatch(css, /#(?:6366f1|eef2ff)|rgba?\\(\\s*99,\\s*102,\\s*241/i,
+  'Exam Control must not retain legacy indigo/purple background accents.');
+
 const core = fs.readFileSync('exam-command-core.js', 'utf8');
 const dateUtils = fs.readFileSync('exam-command-date-utils.js', 'utf8');
 const rules = fs.readFileSync('exam-command-rules.js', 'utf8');
@@ -46,7 +49,7 @@ inlineExamScripts.forEach((match, index) => {
 assert.equal((html.match(/function executePrint\(/g) || []).length, 1,
   'Exam Control must define the Grade 12 print route only once');
 
-const stylesheetHref = './exam-command.css?v=20261220-exam-command-palette-final-1';
+const stylesheetHref = './exam-command.css?v=20261220-exam-command-palette-final-2';
 const coreScriptHref = './exam-command-core.js?v=20261214-science-directory-1';
 const dateUtilsScriptHref = './exam-command-date-utils.js?v=20261212-date-utils-2';
 const rulesScriptHref = './exam-command-rules.js?v=20261220-g11-release-subject-groups-1';
