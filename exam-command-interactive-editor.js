@@ -261,7 +261,11 @@
     if(!teacher?.id)return 'المعلم غير موجود في دليل المدرسة.';
     if(!teacherCanMonitorExamStage(teacher,target.stageId||target.grade))return 'المعلم غير مؤهل لهذه المرحلة وفق دليل المعلمين.';
     if(ConstraintValidator.isExcused(teacher,dateKey(target.date)))return 'لدى المعلم استثناء أو إعفاء في هذا التاريخ.';
-    if(ConstraintValidator.isGradingReleaseDay(teacher,dateKey(target.date),getReleaseMap()))return 'هذا تاريخ تصحيح للمعلم (ت)، ولا يمكن تكليفه بالمراقبة.';
+    const correctionDay=ConstraintValidator.isGradingReleaseDay(teacher,dateKey(target.date),getReleaseMap());
+    const correctionOverrideAllowed=currentMode()==='edit'&&examCloudAccess?.canManage===true&&
+      examCloudAccess?.isGeneralAdmin===true&&EXAM_COMMITTEES_VIEWER_MODE!==true;
+    if(correctionDay&&!correctionOverrideAllowed)
+      return 'هذا تاريخ تصحيح للمعلم (ت)، ولا يسمح بالتكليف اليدوي إلا لمدير النظام في تعديل التوزيع المعتمد.';
     if(floorDuty(teacher,target))return 'لدى المعلم تكليف مراقب دور في هذا التاريخ.';
     if(specialDuty(teacher,target))return 'لدى المعلم تكليف في اللجنة الخاصة يتعارض مع هذا التاريخ.';
     const basicReservePeriod=standbyBasicByTeacherDateCache.get(String(teacher.id)+'|'+dateKey(target.date)) || null;
@@ -1416,12 +1420,17 @@
     let result;
     if(assignmentsOnDate(rows,id,day,new Set()).length)result={type:'busy',label:'مكلف بلجنة'};
     else if(dayRows.some(committee=>ConstraintValidator.isSubjectConflict(teacher,committee)))result={type:'busy',label:'اختبار مادته اليوم'};
-    else if(ConstraintValidator.isGradingReleaseDay(teacher,day,context?.rows===rows?context.releaseMap:getReleaseMap()))result={type:'busy',label:'ت — تصحيح'};
     else {
+      const correctionDay=ConstraintValidator.isGradingReleaseDay(teacher,day,
+        context?.rows===rows?context.releaseMap:getReleaseMap());
+      const correctionOverrideAllowed=currentMode()==='edit'&&examCloudAccess?.canManage===true&&
+        examCloudAccess?.isGeneralAdmin===true&&EXAM_COMMITTEES_VIEWER_MODE!==true;
       const sample=context?.rows===rows?context.rowsByDate.get(day)?.[0]:rows.find(row=>dateKey(row.date)===day);
-      if(sample&&floorDuty(teacher,sample))result={type:'busy',label:'مراقب دور'};
+      if(correctionDay&&!correctionOverrideAllowed)result={type:'busy',label:'ت — تصحيح'};
+      else if(sample&&floorDuty(teacher,sample))result={type:'busy',label:'مراقب دور'};
       else if(ConstraintValidator.isExcused(teacher,day))result={type:'busy',label:'استثناء/إعفاء'};
       else if(hasSpecialDutyOverlapOnDate(teacher,day,rows))result={type:'available-special',label:'لجنة خاصة — راعِ الفترة'};
+      else if(correctionDay)result={type:'available-correction',label:'تصحيح (ت) — استثناء مدير النظام'};
       else if(paidElsewhere(rows,id,new Set()))result={type:'available-paid',label:'متاح 9–11 · لديه م مدفوع'};
       else result={type:'available',label:'متاح'};
     }
