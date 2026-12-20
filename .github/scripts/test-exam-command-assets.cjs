@@ -1270,9 +1270,9 @@ assert.ok(officialPrintCenter.includes('function matrixModel(') &&
   'Monitor matrix must use saved assignments for all grades and independent persisted floor-monitor records, never reserve pools');
 assert.ok(officialPrintCenter.includes('function signatureModel(') &&
   officialPrintCenter.includes('getRequiredMonitorCount(x)') &&
-  officialPrintCenter.includes("x.requiredMonitorCount === 1 || !val(x.inv2Name)") &&
-  officialPrintCenter.includes("val(x.inv2Name) === 'غير مطلوب'"),
-  'Daily signature report must show a dash in the unused second monitor slot for one-monitor committees');
+  officialPrintCenter.includes('class="sig-single-row"') &&
+  officialPrintCenter.includes('class="sig-single-row sig-single-signature"'),
+  'Daily signature report must merge the name/signature cells for one-monitor committees');
 assert.ok(officialPrintCenter.includes('function canPrintSignatureDates(dates)') &&
   officialPrintCenter.includes('Array.isArray(dates) && dates.length > 0') &&
   officialPrintCenter.includes('dateParts(date)') &&
