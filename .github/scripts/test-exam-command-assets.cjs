@@ -1531,7 +1531,7 @@ assert.ok(signatureFloorPageSource.includes('class="floor-duty-title"') &&
   signatureFloorPageSource.includes('class="os-table floor-duty-table"') &&
   !signatureFloorPageSource.includes('<th>الفترة</th>') &&
   !signatureFloorPageSource.includes('class="floor-period"') &&
-  signatureFloorPageSource.includes('floorSectionHtml(pageFloors, floorHeights)') &&
+  signatureFloorPageSource.includes('floorSectionHtml(pageFloors, pageFloorHeights)') &&
   officialPrintCenter.includes(".floor-duty-title{display:block!important") &&
   officialPrintCenter.includes(".floor-duty-table{display:table!important"),
   'The daily signature sheet must print floor-monitor names and signatures without period or subject columns');
