@@ -729,9 +729,10 @@ function getTeacherGradingReleaseGroupId(teacherObj) {
 }
 
 // Correction-release matching has its own cohort keys and must not inherit
-// invigilation eligibility rules. A qualifying science release benefits the
-// entire science department, including Biology and Environmental Science;
-// a qualifying Social Studies release benefits every linked social subject.
+// invigilation eligibility rules. Specialized Physics, Chemistry and Environmental
+// Science exams release only their specialty plus Biology beneficiaries; a unified
+// «العلوم» exam releases the whole Science cohort. Biology never creates an
+// independent release row. Social Studies releases benefit all linked social subjects.
 // This grouping does not alter which teachers may invigilate a subject.
 function getTeacherGradingReleaseSubjectKeys(teacherObj) {
   const groupId = getTeacherGradingReleaseGroupId(teacherObj);
@@ -742,8 +743,8 @@ function getTeacherGradingReleaseSubjectKeys(teacherObj) {
     // and Environmental Science staff only from Environmental Science.
     // Biology is beneficiary-only: its teachers share all three trigger dates
     // but Biology exams never create an independent release decision.
-    if (subject === 'الأحياء') return ['الفيزياء','الكيمياء','العلوم البيئية'];
-    if (['الفيزياء','الكيمياء','العلوم البيئية'].includes(subject)) return [subject];
+    if (subject === 'الأحياء') return ['الفيزياء','الكيمياء','العلوم البيئية','العلوم'];
+    if (['الفيزياء','الكيمياء','العلوم البيئية'].includes(subject)) return [subject,'العلوم'];
     return [];
   }
 
