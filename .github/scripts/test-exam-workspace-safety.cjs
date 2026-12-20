@@ -126,8 +126,8 @@ assert.match(editor, /currentMode\(\)!=='edit'\)return 'التوزيع الجد�
   'Only manual editing of the approved distribution may allow a second same-day committee.');
 assert.match(editor, /manualSameDayAssignmentOverrideTeacherIds/,
   'Manual same-day assignments must be explicitly marked on every involved committee record.');
-assert.match(editor, /item.start<intervals\[index-1\].end/,
-  'Manual same-day committee assignments must reject overlapping time intervals.');
+assert.match(editor, /let furthestEnd=-Infinity,hasOverlap=false;[\s\S]*?if\(item\.start<furthestEnd\)hasOverlap=true;[\s\S]*?furthestEnd=Math\.max\(furthestEnd,item\.end\)/,
+  'Manual same-day committee assignments must reject all overlapping time intervals, including nested intervals.');
 assert.match(editor, /editorView==='matrix'\?renderTeacherDayMatrix/,
   'The editor must expose the teacher-by-day matrix view.');
 assert.match(editor, /class="matrix-task '\+\(invalid\?'release-warning':'correction card-correction'\)/,
