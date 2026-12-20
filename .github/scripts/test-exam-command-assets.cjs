@@ -63,8 +63,8 @@ const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditi
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261219-floor-exception-group-1';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-signature-layout-balanced-typography-2';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261220-signature-layout-balanced-typography-2') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-signature-noto-dynamic-pagination-1';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261220-signature-noto-dynamic-pagination-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -949,9 +949,9 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v323['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v324['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
-assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v187['\"]/,
+assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v188['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
 const assetsMatch = sw.match(/const EXAM_CONTROL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(assetsMatch, 'Service Worker must declare dedicated Exam Control precache assets');
@@ -1336,7 +1336,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v323['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v324['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1505,33 +1505,34 @@ const signatureHtmlStart = officialPrintCenter.indexOf('function signatureHtml('
 const signatureHtmlEnd = officialPrintCenter.indexOf('function comprehensiveReportHtml(', signatureHtmlStart);
 const signatureHtmlSource = officialPrintCenter.slice(signatureHtmlStart, signatureHtmlEnd);
 assert.ok(officialPrintCenter.includes('function signatureGradeHtml(') &&
-  officialPrintCenter.includes('.sig-grade-pair{display:inline-block;direction:ltr!important;unicode-bidi:bidi-override!important;') &&
-  officialPrintCenter.includes('<bdi class="sig-grade-pair" dir="ltr" lang="en" style="direction:ltr;unicode-bidi:bidi-override">') &&
-  officialPrintCenter.includes("esc(match[1])") && officialPrintCenter.includes("esc(match[2])") &&
-  officialPrintCenter.includes('<bdi class="sig-school-range" dir="ltr" lang="en" style="direction:ltr;unicode-bidi:bidi-override">(9-12)</bdi>') &&
-  officialPrintCenter.includes('.sig-school-range{display:inline-block;direction:ltr!important;unicode-bidi:bidi-override!important;') &&
+  officialPrintCenter.includes('function signatureTextLineCount(') &&
+  officialPrintCenter.includes('function signatureRowMetrics(') &&
+  officialPrintCenter.includes('function signaturePartitionRows(') &&
   officialPrintCenter.includes('var maxRowsPerPage = 11;') &&
-  officialPrintCenter.includes('var baseRowsPerPage = pageCount ? Math.floor(model.rows.length / pageCount) : 0;') &&
-  officialPrintCenter.includes('signatureRowHeightMm') &&
-  officialPrintCenter.includes('.os-page .header-right{width:38%;flex:0 0 38%;display:flex!important;flex-direction:column!important;') &&
-  officialPrintCenter.includes('.os-page .header-right>.sig-header-line{display:block!important;width:100%;') &&
-  officialPrintCenter.includes('.os-page .header-right>.sig-school-name{display:block!important;width:100%;') &&
-  officialPrintCenter.includes('sig-invigilators{width:36%!important;}') &&
-  officialPrintCenter.includes('sig-signatures{width:22%!important;}') &&
-  officialPrintCenter.includes('font-size:14pt!important;'),
-  'Signature sheet must retain its header, use 14pt names, and fit eleven committees per page');
-assert.ok(signatureFloorPageSource.includes('if (!pages.length && (model.floorMonitors.length || model.specialRows.length)) pages.push([]);') &&
+  officialPrintCenter.includes('var pageBodyCapacityMm = 238;') &&
+  officialPrintCenter.includes('data-signature-row-height-mm=') &&
+  officialPrintCenter.includes('data-signature-page-count=') &&
+  officialPrintCenter.includes('font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;') &&
+  officialPrintCenter.includes('font-size:12.2pt!important;') &&
+  officialPrintCenter.includes('background:#1B365D!important;') &&
+  officialPrintCenter.includes('background:#F6F1E6!important;') &&
+  officialPrintCenter.includes('background:#F4F6FA!important;') &&
+  officialPrintCenter.includes('sig-invigilators{width:34%!important;}') &&
+  officialPrintCenter.includes('sig-signatures{width:26%!important;}') &&
+  officialPrintCenter.includes("if (kind === 'signature') return '9mm 10mm';"),
+  'Signature sheet must use the Noto navy/gold design and paginate by content, capacity and committee count');
+assert.ok(signatureFloorPageSource.includes('if (!rowItems.length && !floorItems.length) return') &&
+  signatureFloorPageSource.includes('var floorOnlyPages = [];') &&
+  signatureFloorPageSource.includes('function floorSectionHtml(items, heights)') &&
   signatureHtmlSource.includes("if (!periods.length && entry.scope !== 'grade12')") &&
   signatureHtmlSource.includes("model.floorMonitors.some(function(item){return val(item.name) && val(item.name)!=='—';})"),
-  'A saved floor monitor must produce an official signature page even when no committee rows exist in that scope');
-assert.ok(officialPrintCenter.includes('var floorRows = model.floorMonitors.map') &&
-  officialPrintCenter.includes('class="floor-duty-title"') &&
-  officialPrintCenter.includes('class="os-table floor-duty-table"') &&
-  !officialPrintCenter.slice(officialPrintCenter.indexOf('function signaturePages('),officialPrintCenter.indexOf('function approvalHtml(')).includes('<th>الفترة</th>') &&
-  !officialPrintCenter.slice(officialPrintCenter.indexOf('function signaturePages('),officialPrintCenter.indexOf('function approvalHtml(')).includes('class="floor-period"') &&
-  officialPrintCenter.includes("(lastPage ? dutyList + approvalHtml() : '')") &&
+  'Floor monitors must remain printable with no committees and overflow onto additional complete pages when needed');
+assert.ok(signatureFloorPageSource.includes('class="floor-duty-title"') &&
+  signatureFloorPageSource.includes('class="os-table floor-duty-table"') &&
+  !signatureFloorPageSource.includes('<th>الفترة</th>') &&
+  !signatureFloorPageSource.includes('class="floor-period"') &&
+  signatureFloorPageSource.includes('floorSectionHtml(pageFloors, floorHeights)') &&
   officialPrintCenter.includes(".floor-duty-title{display:block!important") &&
-  officialPrintCenter.includes(".floor-duty-title{text-align:center!important;}") &&
   officialPrintCenter.includes(".floor-duty-table{display:table!important"),
   'The daily signature sheet must print floor-monitor names and signatures without period or subject columns');
 
