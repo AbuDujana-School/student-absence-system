@@ -19262,6 +19262,35 @@ test("mobile standby excludes a teacher with an actual Grade 12 duty and priorit
   expect(result.shortage).toBe(0);
   expect(result.assignmentsUnchanged).toBe(true);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+
+  // Display-only redraws should reuse the reserve result, while a real
+  // floor-duty change must invalidate it and remove the newly unavailable
+  // teacher from the reserve candidates.
+  await page.evaluate(() => {
+    window.openExamDistributionManager();
+    window.ExamInteractiveAssignmentEditor.setView("matrix");
+  });
+  const heavyReserve = page.locator(
+    '#edm-interactive-editor [data-editor-teacher="reserve-heavy"] .edm-ie-reserve-tag.basic'
+  );
+  const middleReserve = page.locator(
+    '#edm-interactive-editor [data-editor-teacher="reserve-middle"] .edm-ie-reserve-tag.basic'
+  );
+  await expect(heavyReserve).toBeVisible();
+  await page.locator('#edm-interactive-editor [data-editor-filter="all"]').click();
+  await expect(heavyReserve).toBeVisible();
+
+  await page.evaluate(() => {
+    state.floorMonitorAssignments = [{
+      date: "2026/12/24",
+      periodId: "1",
+      subjectKey: "reserve-floor-duty",
+      teacherId: "reserve-heavy"
+    }];
+    window.ExamInteractiveAssignmentEditor.render();
+  });
+  await expect(heavyReserve).toHaveCount(0);
+  await expect(middleReserve).toBeVisible();
 });
 
 test("critical-day release analysis respects the Grade 9 Omani one-seat policy", async ({ page }) => {
