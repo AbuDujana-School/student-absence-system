@@ -1760,7 +1760,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       const finalPageText = paginationPages.at(-1)?.textContent || "";
       const sourceDoc = new DOMParser().parseFromString(printDocuments.signature, "text/html");
       const printRoot = sourceDoc.getElementById("official-exam-print-root");
-      if (!printRoot) throw new Error("The signature print stylesheet root was not found for the 14-row pagination test");
+      if (!printRoot) throw new Error("The signature print stylesheet root was not found for the balanced A4 pagination test");
       printRoot.innerHTML = paginationHtml;
       signaturePaginationDocument = "<!doctype html>" + sourceDoc.documentElement.outerHTML;
       const paginationRowHeightsMm = paginationPages.map(page =>
@@ -2254,25 +2254,18 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.signaturePaginationAudit.pageCounts).toEqual([8, 7]);
   expect(result.signaturePaginationAudit.rowHeightsMm).toHaveLength(2);
   expect(result.signaturePaginationAudit.rowHeightsMm.every(height => height >= 20)).toBe(true);
-  expect({
-
-    committeeCodes: Array.from({ length: 15 }, (_, index) => "9/" + (index + 1)),
-    allCommitteesExactlyOnce: true,
-    floorMonitorOnFinalPage: true,
-    floorMonitorPeriodOmitted: true,
-    noReserveOnFinalPage: true
-  }).toEqual({
-    allCommitteesExactlyOnce: true,
-    floorMonitorOnFinalPage: true,
-    floorMonitorPeriodOmitted: true,
-    noReserveOnFinalPage: true
-  });
+  expect(result.signaturePaginationAudit.committeeCodes)
+    .toEqual(Array.from({ length: 15 }, (_, index) => "9/" + (index + 1)));
+  expect(result.signaturePaginationAudit.allCommitteesExactlyOnce).toBe(true);
+  expect(result.signaturePaginationAudit.floorMonitorOnFinalPage).toBe(true);
+  expect(result.signaturePaginationAudit.floorMonitorPeriodOmitted).toBe(true);
+  expect(result.signaturePaginationAudit.noReserveOnFinalPage).toBe(true);
   // Print the synthetic 15-committee day through Chromium's A4 pipeline.
   const paginationPage = await page.context().newPage();
   await paginationPage.setContent(result.signaturePaginationDocument, { waitUntil: "load" });
   await paginationPage.locator("#official-exam-print-root .os-page").first().waitFor();
   await paginationPage.emulateMedia({ media: "print" });
-  const paginationPdfPath = path.join(printOutput, "official-print-signature-11-pagination.pdf");
+  const paginationPdfPath = path.join(printOutput, "official-print-signature-balanced-pagination.pdf");
   await paginationPage.pdf({
     path: paginationPdfPath, format: "A4", landscape: false,
     printBackground: true, preferCSSPageSize: true
