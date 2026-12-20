@@ -204,9 +204,10 @@ const AllocationEngine = {
     const activeSpecialRecords = typeof specialCommitteeManager?.getActiveRecords === 'function'
       ? specialCommitteeManager.getActiveRecords(currentSpecialAssignments)
       : (specialCommitteeManager?.getPrintRecords?.() || []);
-    // Every active special duty reserves its teacher for the whole date in the
-    // automatic allocator, including a Grade 12 special session. Grade 12
-    // workload remains separate from the 9–11 fairness ledger below.
+    // Special duties are reconciled by their real time intervals: an actual
+    // overlap blocks a committee assignment, while a separate verified period
+    // remains eligible. Missing/invalid times are treated as a conflict.
+    // Grade 12 special workload remains separate from the 9–11 fairness ledger.
     const specialDutyRecordsByTeacher = new Map();
     activeSpecialRecords.forEach(record => {
       const date = String(record?.date || '').slice(0, 10).replace(/-/g, '/');
