@@ -1741,6 +1741,12 @@
     if(root)return;ensureStyles();ensureRoot();if(!root)return;
     root.addEventListener('click',clickHandler);root.addEventListener('change',changeHandler);
     root.addEventListener('keydown',event=>{
+      const activationKey=event.key==='Enter'||event.key===' ';
+      const matrixCard=event.target.closest?.('[data-editor-matrix-select="true"]');
+      if(activationKey&&matrixCard){
+        event.preventDefault();matrixCard.click();
+        return;
+      }
       if(event.key==='Escape'&&selected&&editorView==='matrix'){
         event.preventDefault();selected=null;
         root.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
