@@ -17108,7 +17108,7 @@ test("view-only teachers can see the approved board but cannot enter edit mode",
 
   const calls = await openExam(page, { role: "teacher", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.evaluate(() => window.openExamDistributionManager());
+  await page.evaluate(() => window.openExamDistributionManager("workspace"));
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible();
   await expect(editor).toContainText("التوزيع الرسمي المعتمد");
@@ -18867,14 +18867,20 @@ test("General Admin duty override never bypasses a real special-committee time o
     const originalTeacher = { ...teacher };
     teacher.subject = "اللغة العربية";
     teacher.directoryGroup = "arabic";
-    teacher.stageIds = ["grade10"];
     const ineligibleOverrideRow = makeCommittee("admin-override-ineligible",480,600);
     ineligibleOverrideRow.subject = "الرياضيات";
     ineligibleOverrideRow.subjKeys = ["الرياضيات"];
-    const eligibilityViolations = getInteractiveAssignmentApprovalViolations(
-      [ineligibleOverrideRow],
-      [],
-      {}
+
+    // Check stage eligibility and subject specialization independently. The
+    // approval validator intentionally reports the first blocking issue for
+    // a row, so one fixture must not expect both messages simultaneously.
+    teacher.stageIds = ["grade10"];
+    const stageEligibilityViolations = getInteractiveAssignmentApprovalViolations(
+      [ineligibleOverrideRow], [], {}
+    );
+    teacher.stageIds = ["grade9"];
+    const specialtyViolations = getInteractiveAssignmentApprovalViolations(
+      [ineligibleOverrideRow], [], {}
     );
     Object.assign(teacher, originalTeacher);
 
@@ -18900,7 +18906,8 @@ test("General Admin duty override never bypasses a real special-committee time o
         .some(record => record.date === "2026/12/20" && record.inv1?.id === teacherId),
       separate,
       overlapping,
-      eligibilityViolations,
+      stageEligibilityViolations,
+      specialtyViolations,
       nestedOverlapViolations
     };
   }, teacherId);
@@ -18908,8 +18915,8 @@ test("General Admin duty override never bypasses a real special-committee time o
   expect(result.specialRecordPresent).toBe(true);
   expect(result.separate).toEqual([]);
   expect(result.overlapping.join(" ")).toContain("لديه تكليف في اللجنة الخاصة");
-  expect(result.eligibilityViolations.join(" ")).toContain("غير مؤهل للمرحلة");
-  expect(result.eligibilityViolations.join(" ")).toContain("تعارض تخصص");
+  expect(result.stageEligibilityViolations.join(" ")).toContain("غير مؤهل للمرحلة");
+  expect(result.specialtyViolations.join(" ")).toContain("تعارض تخصص");
   expect(result.nestedOverlapViolations.join(" ")).toContain("أكثر من لجنة");
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
@@ -19903,7 +19910,7 @@ test("manual edit permits three or more non-overlapping same-day committees and 
     ],
     expat: []
   };
-  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   const result = await page.evaluate(() => {
     const date = "2026/12/20";
@@ -20216,7 +20223,7 @@ test("teacher-day matrix colors saved correction release green and actual floor-
   payload.floorMonitorAssignments = [
     { teacherId: "matrix-floor-teacher", date: "2026/12/24", periodId: "1", subjectKey: "الرياضيات" }
   ];
-  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await openExam(page, { role: "admin", payload, workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.evaluate(() => {
     recomputeDerivedState({ skipReleaseOptimization: true });
