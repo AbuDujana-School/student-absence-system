@@ -446,8 +446,8 @@ assert.match(interactiveEditor, /data-editor-matrix-order=/,
   'Teacher matrix rows must retain their original directory order across incremental updates.');
 assert.match(interactiveEditor, /partialRows\.forEach\(nextRow=>\{[\s\S]*?body\.insertBefore\(nextRow,before\|\|null\)/,
   'Incremental teacher row updates must reinsert only changed rows at their stable sort positions.');
-assert.match(interactiveEditor, /current\.replaceWith\(nextRow\)/,
-  'The matrix must preserve unaffected DOM rows instead of rebuilding the entire table.');
+assert.match(interactiveEditor, /affectedIds\.forEach\(id=>\{[\s\S]*?if\(current\)current\.remove\(\);[\s\S]*?partialRows\.forEach\(nextRow=>\{[\s\S]*?body\.insertBefore\(nextRow,before\|\|null\)/,
+  'The matrix must remove and reinsert only affected rows while preserving every unaffected DOM row.');
 assert.match(interactiveEditor, /affectedIds\.forEach\(id=>\{[\s\S]*?current\.remove\(\)/,
   'The matrix must remove stale affected rows when a drag changes a teacher search match.');
 assert.ok(html.includes('src="' + distributionManagerScriptHref + '"'),
