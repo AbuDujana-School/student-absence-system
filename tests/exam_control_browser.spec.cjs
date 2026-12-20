@@ -1498,7 +1498,7 @@ test("edit workspace approval persists explicitly marked non-overlapping same-da
     expect(row.manualSameDayAssignmentOverrideTeacherIds).toEqual(["duty-swap-teacher-1"]);
   }
   expect(officialRows.map(row => [row.startMin, row.endMin])).toEqual([[480, 600], [600, 720]]);
-  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(savesBeforeDraft);
 });
 
 test("official print center is available in the administrator control panel", async ({ page }) => {
@@ -17990,11 +17990,11 @@ test("staged committee cards persist after saving the official-edit draft and re
   await expect(staging.locator('.edm-ie-staged-card[data-editor-drag="staged-seat"]')).toHaveCount(1);
   const beforeReload = await page.evaluate(() => {
     const envelope = StorageManager.serialize();
-    const edit = envelope.officialEditWorkspace;
+    const liveRows = window.ExamInteractiveAssignmentEditor.getRows();
     return {
       activeMode: window.ExamDistributionWorkspace.activeMode,
-      stagedSeatKeys: edit?.editorState?.stagedSeatKeys || [],
-      draftSeat: edit?.payload?.assignments?.find(item => item.uid === "duty-day-one_c1")?.inv1Id || "",
+      stagedSeatKeys: window.ExamInteractiveAssignmentEditor.getPersistentState().stagedSeatKeys,
+      draftSeat: liveRows.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
       officialSeat: envelope.officialSnapshot?.assignments?.find(item => item.uid === "duty-day-one_c1")?.inv1Id || ""
     };
   });
@@ -18005,6 +18005,7 @@ test("staged committee cards persist after saving the official-edit draft and re
 
   const saveButton = editor.locator("[data-editor-save-draft]");
   await expect(saveButton).toBeEnabled();
+  const savesBeforeDraft = calls.filter(call => call.action === "save_state").length;
   await saveButton.click();
   await expect(page.locator("#toast-container")).toContainText("حُفظت المسودة.", { timeout: 20000 });
   await expect.poll(() => page.evaluate(() =>
