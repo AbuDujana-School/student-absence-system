@@ -429,10 +429,56 @@ function teacherCanMonitorExamStage(teacherObj, stageId) {
 }
 
 function getCoreDistributionTeacherRoster(teachers) {
-  // The school directory is the single source of monitoring candidates for 9–12.
-  // Per-teacher stage checkboxes are applied by teacherCanMonitorExamStage;
-  // legacy records without a saved scope default to all four stages.
-  return Array.isArray(teachers) ? teachers.slice() : [];
+  // A school-directory ID is one person, not one row. Normalize duplicate IDs
+  // once at the shared roster boundary so every consumer (allocator, reserve,
+  // reports and eligibility checks) sees the same conservative identity.
+  // Never let conflicting duplicate rows silently manufacture a valid subject
+  // or nationality by taking whichever row happened to be visited last.
+  if (!Array.isArray(teachers)) return [];
+  const byId = new Map();
+  teachers.forEach(raw => {
+    const id = String(raw?.id || '').trim();
+    if (!id) return;
+    const teacher = { ...raw, id };
+    const current = byId.get(id);
+    if (!current) {
+      byId.set(id, teacher);
+      return;
+    }
+    current.duplicateDirectoryId = true;
+    current.excludedDates = [...new Set([
+      ...(Array.isArray(current.excludedDates) ? current.excludedDates : []),
+      ...(Array.isArray(teacher.excludedDates) ? teacher.excludedDates : [])
+    ])];
+    if (current.nat && teacher.nat && current.nat !== teacher.nat) {
+      current.nat = 'غير محدد';
+      current.nationalityNeedsReview = true;
+    }
+    const currentSubject = normalizeTeacherExamSubject(current.subject);
+    const nextSubject = normalizeTeacherExamSubject(teacher.subject);
+    if (currentSubject !== nextSubject ||
+        String(current.directoryGroup || '') !== String(teacher.directoryGroup || '')) {
+      current.subject = 'غير محدد (يلزم تحديد التخصص)';
+      current.directoryGroup = 'unclassified';
+      current.classificationNeedsReview = true;
+    }
+    // A duplicate may narrow a teacher's documented stage scope but must
+    // never broaden it. Intersect explicit scopes and retain legacy all-stage
+    // behavior only when neither row carries a scope.
+    const scopeFields = ['stageIds','stages','teachingStages','allowedStages','gradeIds','grades'];
+    const currentScopeField = scopeFields.find(field => Object.prototype.hasOwnProperty.call(current, field));
+    const nextScopeField = scopeFields.find(field => Object.prototype.hasOwnProperty.call(teacher, field));
+    if (currentScopeField || nextScopeField) {
+      const asSet = value => new Set(Array.isArray(value) ? value.map(String) :
+        typeof value === 'string' ? value.split(/[،,|]/).map(item => item.trim()).filter(Boolean) : []);
+      const a = currentScopeField ? asSet(current[currentScopeField]) : null;
+      const b = nextScopeField ? asSet(teacher[nextScopeField]) : null;
+      const scope = !a ? [...b] : !b ? [...a] : [...a].filter(value => b.has(value));
+      current.stageIds = scope;
+      scopeFields.forEach(field => { if (field !== 'stageIds') delete current[field]; });
+    }
+  });
+  return [...byId.values()];
 }
 
 function normalizeExamDutyDate(value) {
@@ -1791,7 +1837,11 @@ const ConstraintValidator = {
         if(planned)planned[seat.slot]={...remainingTeachers[teacherIndex]};
       });
       const required=seats.length;
-      const shortage=invalidFixed+Math.max(0,required-matched);
+      // An invalid extra locked seat and a vacant required seat are two
+      // validation defects, but not two unfilled committee seats. Report the
+      // larger seat deficit once; final validation still rejects the invalid
+      // extra lock through its dedicated violation.
+      const shortage=Math.max(invalidFixed,Math.max(0,required-matched));
       const available=eligibleCounts.filter(count=>count>0).length;
       const releasedTeachers=roster.filter(teacher=>this.isGradingReleaseDay(teacher,date,map)).length;
 
