@@ -1972,7 +1972,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
       : rows.filter(row=>dateKey(row.date)===day);
     let result;
     if(assignmentsOnDate(rows,id,day,new Set()).length)result={type:'busy',label:'مكلف بلجنة'};
-    else if(!isGeneralAdminManualEdit()&&dayRows.some(committee=>ConstraintValidator.isSubjectConflict(teacher,committee)))result={type:'busy',label:'اختبار مادته اليوم'};
+    else if(dayRows.some(committee=>ConstraintValidator.isSubjectConflict(teacher,committee)))result={type:'busy',label:'اختبار مادته اليوم'};
     else if(ConstraintValidator.isExcused(teacher,day)){
       // Explicit date exceptions are hard restrictions for every role. They
       // precede the General Admin's narrow operational overrides and match
