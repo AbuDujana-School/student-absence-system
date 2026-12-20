@@ -1657,8 +1657,7 @@ const ConstraintValidator = {
             map,
             [],
             state.standbyRequiredPerPeriod ?? 1,
-            Array.isArray(state.pendingDistributionProposal?.grade12Committees)
-              ? state.pendingDistributionProposal.grade12Committees : []
+            proposedGrade12
           );
           const dayPeriods=(reservePlan?.periods||[]).filter(period=>normalizeDate(period.date)===date);
           reserveRequired=dayPeriods.reduce((sum,period)=>sum+Number(period.required||0),0);
