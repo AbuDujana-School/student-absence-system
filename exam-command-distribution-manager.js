@@ -1552,7 +1552,11 @@
     }
   }
   function updateReleasePolicy(patch, description) {
-    if (!requireExamManageAccess() || examCloudAccess?.isGeneralAdmin !== true) {
+    if (!requireExamManagePermission() || examCloudAccess?.isGeneralAdmin !== true) {
+      if (examCloudConflict) {
+        showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل فتح إعدادات التوزيع.', 'warning');
+        return false;
+      }
       showToast('تعديل سياسة موارد الصف الثاني عشر متاح لمدير النظام العام فقط.', 'warning');
       renderPolicySettings();
       return;
@@ -1906,7 +1910,11 @@
   }
 
   async function openWorkspaceFromLanding(mode) {
-    if (!['new','edit'].includes(mode) || !requireExamManageAccess()) return false;
+    if (!['new','edit'].includes(mode) || !requireExamManagePermission()) return false;
+    if (examCloudConflict) {
+      showToast('هناك تعارض في النسخة السحابية. نزّل النسخة المحلية وراجعها قبل بدء مساحة التعديل.', 'warning');
+      return false;
+    }
     if (mode === 'new' && examCloudAccess?.isGeneralAdmin !== true) {
       showToast('إنشاء توزيع جديد متاح لمدير النظام العام فقط.', 'warning');
       return false;
