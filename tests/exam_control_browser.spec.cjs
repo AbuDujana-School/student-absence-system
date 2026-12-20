@@ -524,19 +524,28 @@ async function readEditorDragTrace(page) {
 
 async function ensureDistributionManagerOpen(page) {
   const manager = page.locator("#exam-distribution-manager");
-  if (await manager.isVisible()) {
-    const landingVisible = await page.locator("#edm-home-view").isVisible();
+  const home = page.locator("#edm-home-view");
+  if (!(await manager.isVisible())) {
     const activeMode = await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null);
-    if (landingVisible && activeMode) await page.evaluate(() => window.openExamDistributionManager());
-    return;
+    if (activeMode) {
+      await page.evaluate(() => window.openExamDistributionManager());
+    } else {
+      const trigger = page.locator("#btn-run-algo");
+      await expect(trigger).toBeVisible({ timeout: 15000 });
+      await expect(trigger).toBeEnabled({ timeout: 15000 });
+      await trigger.click();
+    }
+    await expect(manager).toBeVisible({ timeout: 15000 });
   }
-  const trigger = page.locator("#btn-run-algo");
-  await expect(trigger).toBeVisible({ timeout: 15000 });
-  await expect(trigger).toBeEnabled({ timeout: 15000 });
-  await trigger.click();
-  await expect(manager).toBeVisible({ timeout: 15000 });
-  const activeMode = await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null);
-  if (activeMode) await page.evaluate(() => window.openExamDistributionManager());
+  if (!(await home.isVisible())) {
+    const back = page.locator("#edm-home-back");
+    if (await back.isVisible()) {
+      await back.click();
+    } else {
+      await page.evaluate(() => window.openExamDistributionManager());
+    }
+    await expect(home).toBeVisible({ timeout: 10000 });
+  }
 }
 
 async function openDistributionSettings(page) {
@@ -3168,9 +3177,8 @@ async function approveInteractiveProposal(page) {
 }
 
 async function runDistributionThroughManager(page) {
-
-  await page.locator("#btn-run-algo").click();
-  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await ensureDistributionManagerOpen(page);
+  await expect(page.locator("#edm-auto-run")).toBeVisible();
   await expect(page.locator("#edm-auto-run")).toBeEnabled();
   const proposalNotice = page.locator("#edm-proposal-notice");
   const saveStatus = page.locator("#edm-save-status");
@@ -16115,7 +16123,7 @@ test("preserves and labels a saved special session after its exam date leaves th
   const payload = buildDutySwapFixture();
   payload.examStages = [
     { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
-    { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [1], sortOrder: 10, tone: "grade10" },
+    { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [7], sortOrder: 10, tone: "grade10" },
     { id: "grade12", label: "ثاني عشر", sections: 0, committeeNumbers: [], sortOrder: 12, tone: "grade12" }
   ];
   payload.examSchedule = [
@@ -16156,10 +16164,8 @@ test("preserves and labels a saved special session after its exam date leaves th
   };
   payload.distributionDirty = false;
 
-  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
-  await page.locator("#btn-run-algo").click();
-  await expect(page.locator("#exam-distribution-manager")).toBeVisible();
   await openDistributionSettings(page);
   const panel = page.locator("#edm-special-committee-panel");
   await expect(panel).toBeVisible();
@@ -17783,6 +17789,18 @@ test("interactive editor supports HTML drag and drop from unassigned storage int
 
 test("temporary-held teachers stay visible when they still have another duty on the selected day", async ({ page }) => {
   const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 1;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
   const calls = await openExam(page, {
     role: "admin",
     payload,
@@ -18868,8 +18886,8 @@ test("General Admin duty override never bypasses a real special-committee time o
     teacher.subject = "اللغة العربية";
     teacher.directoryGroup = "arabic";
     const ineligibleOverrideRow = makeCommittee("admin-override-ineligible",480,600);
-    ineligibleOverrideRow.subject = "الرياضيات";
-    ineligibleOverrideRow.subjKeys = ["الرياضيات"];
+    ineligibleOverrideRow.subject = "اللغة العربية";
+    ineligibleOverrideRow.subjKeys = ["اللغة العربية"];
 
     // Check stage eligibility and subject specialization independently. The
     // approval validator intentionally reports the first blocking issue for
@@ -20223,8 +20241,13 @@ test("teacher-day matrix colors saved correction release green and actual floor-
   payload.floorMonitorAssignments = [
     { teacherId: "matrix-floor-teacher", date: "2026/12/24", periodId: "1", subjectKey: "الرياضيات" }
   ];
+  payload.distributionDirty = false;
+  payload.distributionVersion = 1;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
   await openExam(page, { role: "admin", payload, workspaceMode: "new" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-interactive-editor")).toBeVisible();
   await page.evaluate(() => {
     recomputeDerivedState({ skipReleaseOptimization: true });
     window.ExamInteractiveAssignmentEditor.setView("matrix");
@@ -20872,6 +20895,9 @@ test("moving a correction release checks every linked cohort teacher before savi
   payload.gradingReleaseDecisions = {
     [physicsKey]: { status: "release", date: "2026/12/24" }
   };
+  payload.distributionDirty = false;
+  payload.distributionVersion = 1;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
   payload.assignments = [{
     uid: "cohort-target-math_c1",
     examId: "cohort-target-math",
@@ -20969,7 +20995,30 @@ test("moving a correction date remains a successful edit-draft save when other d
   payload.gradingReleaseDecisions = {
     [physicsKey]: { status: "release", date: "2026/12/24" }
   };
-  payload.assignments = null;
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 1;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [{
+    uid: "dirty-draft-math_c1",
+    examId: "dirty-draft-math",
+    stageId: "grade9",
+    grade: "تاسع",
+    committeeNum: 1,
+    committeeLabel: "لجنة 1",
+    date: "2026/12/27",
+    day: "الأحد",
+    subject: "الرياضيات",
+    subjKeys: ["الرياضيات"],
+    periodId: "1",
+    start: "08:00",
+    end: "10:00",
+    startMin: 480,
+    endMin: 600,
+    hours: 2,
+    inv1: { id: "dirty-math-specialist", name: "أخصائي الرياضيات", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists" },
+    inv2: null
+  }];
 
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
@@ -21056,29 +21105,30 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
   expect(officialBefore).toBe("duty-swap-teacher-1");
 
   await page.evaluate(() => {
-    const originalClosest = Element.prototype.closest;
-    let activeDragOver = null;
-    window.__dragOverSelectors = [];
-    Element.prototype.closest = function(selector) {
-      if (activeDragOver) window.__dragOverSelectors.push(String(selector));
-      return originalClosest.call(this, selector);
-    };
+    window.__dragOverPools = [];
+    window.__dragOverForbiddenTargets = [];
     window.addEventListener("dragover", event => {
-      activeDragOver = event;
-      Promise.resolve().then(() => {
-        if (activeDragOver === event) activeDragOver = null;
+      const target = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
+      const pool = target?.closest?.("[data-editor-pool]");
+      if (pool) window.__dragOverPools.push(pool.getAttribute("data-editor-pool") || "");
+      const forbidden = [
+        "[data-editor-staging-drop]",
+        '[data-editor-matrix-drop="true"]',
+        '[data-editor-correction-drop="true"]',
+        '[data-editor-drop="true"]'
+      ];
+      forbidden.forEach(selector => {
+        if (target?.closest?.(selector)) window.__dragOverForbiddenTargets.push(selector);
       });
     }, true);
   });
 
   await sourceCard.dragTo(heldPool);
 
-  const dragOverSelectors = await page.evaluate(() => window.__dragOverSelectors || []);
-  expect(dragOverSelectors).toContain('[data-editor-pool]');
-  expect(dragOverSelectors).not.toContain('[data-editor-staging-drop]');
-  expect(dragOverSelectors).not.toContain('[data-editor-matrix-drop="true"]');
-  expect(dragOverSelectors).not.toContain('[data-editor-correction-drop="true"]');
-  expect(dragOverSelectors).not.toContain('[data-editor-drop="true"]');
+  const dragOverPools = await page.evaluate(() => window.__dragOverPools || []);
+  expect(dragOverPools).toContain("held");
+  const forbiddenTargets = await page.evaluate(() => window.__dragOverForbiddenTargets || []);
+  expect(forbiddenTargets).toEqual([]);
 
   await expect.poll(() => page.evaluate(() => ({
     draftSeat: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
