@@ -1097,7 +1097,9 @@
     const matrix=panel?.querySelector('.edm-ie-matrix');
     if(editorView!=='matrix'||!matrix||!oldSnapshot?.rows)return false;
     const affectedIds=changedMatrixTeacherIds(oldSnapshot.rows,rows);
-    if(!affectedIds.size)return false;
+    // A staging/unstaging action may only change the storage metadata while
+    // every teacher assignment remains identical. Keep the matrix DOM untouched
+    // and refresh its side panel instead of forcing a full editor render.
     const stats=statsFor(rows);
     const previousContext=activeRenderContext;
     try{
