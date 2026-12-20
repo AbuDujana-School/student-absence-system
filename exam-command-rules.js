@@ -1433,7 +1433,10 @@ const ConstraintValidator = {
       const date = String(row.releaseDate || row.savedReleaseDate || '').replace(/-/g, '/');
       if (!date) return;
       (row.subjectMatchKeys || []).forEach(subjectKey => {
-        addToken(date, row.groupId, row.stageId, normalizeKey(subjectKey));
+        addToken(
+          date, row.groupId, row.stageId, normalizeKey(subjectKey),
+          row.releaseScope || ''
+        );
       });
     });
 
