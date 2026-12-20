@@ -1909,13 +1909,21 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           !!school && !!range && range.tagName === "BDI" &&
           range.textContent.trim() === "(9-12)" && range.getAttribute("dir") === "ltr" &&
           /unicode-bidi:bidi-override/.test(range.getAttribute("style") || "") &&
-          printDocuments.signature.includes(".os-page .header-right{width:38%;flex:0 0 38%;display:flex!important;flex-direction:column!important;") &&
+          printDocuments.signature.includes(".os-page .header-right{width:34%!important;flex:0 0 34%!important;display:flex!important;flex-direction:column!important;") &&
+          printDocuments.signature.includes(".os-page .header-center{width:37%!important;flex:0 0 37%!important;") &&
+          printDocuments.signature.includes(".os-page .header-left{width:29%!important;flex:0 0 29%!important;") &&
           printDocuments.signature.includes(".os-page .header-right>.sig-header-line{display:block!important;width:100%;") &&
           printDocuments.signature.includes(".sig-school-name{display:block!important;width:100%;");
       })(),
-      signatureIsSingleDailySheet: (signature.match(/<section class="os-page">/g) || []).length >= 2 &&
-        signature.includes("الفترة الأولى") && signature.includes("الفترة الثانية") &&
-        signature.includes("لجنة رقم 1") && signature.includes("لجنة رقم 15"),
+      signatureIsSingleDailySheet: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        const pages = [...doc.querySelectorAll(".os-page")];
+        const allText = pages.map(page => page.textContent).join(" ");
+        return pages.length >= 2 &&
+          allText.includes("الفترة الأولى") && allText.includes("الفترة الثانية") &&
+          allText.includes("لجنة رقم 1") && allText.includes("لجنة رقم 15");
+      })(),
       signatureFloorDutySeparated: signature.includes("مراقبو الدور") &&
         signature.includes("معلم مراقب دور فعلي") && signature.includes("مجيد العقمي") &&
         !signature.includes("فترة التكليف"),
@@ -1927,7 +1935,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         const widths = [...(table?.querySelectorAll("colgroup col") || [])].map(col => col.style.width);
         const rows = [...(table?.querySelectorAll("tbody tr") || [])];
         return headers.join("|") === "م|اسم مراقب الدور|التوقيع" &&
-          widths.join("|") === "7%|68%|25%" &&
+          widths.join("|") === "8%|66%|26%" &&
           rows.length === 2 && rows[0].cells[0].textContent.trim() === "1" &&
           rows[1].cells[0].textContent.trim() === "2" &&
           rows.every(row => row.cells.length === 3 &&
@@ -1953,17 +1961,22 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           item.querySelectorAll(".sig-invigilators .split-row").length === 2);
         return !!row && row.querySelectorAll(".sig-signatures .split-row").length === 2;
       })(),
-      signatureMonitorFontAtLeast14pt: printDocuments.signature.includes('.sig-invigilators .split-row{font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;') &&
-        printDocuments.signature.includes('.sig-invigilators .sig-single-row{font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;'),
-      signatureCommitteeNumberUsesTimes14Regular: printDocuments.signature.includes('.sig-signature-table .sig-committee{font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;}'),
-      signatureFloorNamesUseTimes14Regular: printDocuments.signature.includes('.floor-duty-table .floor-name{width:68%!important;text-align:right!important;font-family:"Times New Roman",serif!important;font-size:14pt!important;font-weight:400!important;'),
-      signatureFloorTitleCenteredAndSerialNarrow: printDocuments.signature.includes('.floor-duty-title{text-align:center!important;') &&
-        printDocuments.signature.includes('.floor-duty-table .floor-index{width:7%!important;') &&
+      signatureMonitorFontNoto12: printDocuments.signature.includes('font-size:12.2pt!important;font-weight:600!important;') &&
+        printDocuments.signature.includes('font-family:"Noto Sans Arabic",sans-serif!important;'),
+      signatureCommitteeNumberNoto: printDocuments.signature.includes('.sig-signature-table .sig-committee{width:15%!important;font-family:"Noto Kufi Arabic","Cairo","Noto Sans Arabic",sans-serif!important;font-size:11.2pt!important;font-weight:700!important;'),
+      signatureFloorNamesNoto: printDocuments.signature.includes('.floor-duty-table .floor-name{width:66%!important;padding:1mm 3mm!important;text-align:right!important;font-family:"Noto Sans Arabic",sans-serif!important;font-size:11.5pt!important;font-weight:600!important;'),
+      signatureFloorTitleCenteredAndSerialNarrow: printDocuments.signature.includes('.floor-duty-title{height:7mm!important;min-height:7mm!important;max-height:7mm!important;display:flex!important;align-items:center!important;justify-content:center!important;') &&
+        printDocuments.signature.includes('.floor-duty-table .floor-index{width:8%!important;') &&
         !printDocuments.signature.includes('.os-page,.os-page *{font-family:"Times New Roman"'),
       signatureDocumentTitle: printDocuments.signature.includes("<title>كشف المراقبة اليومي</title>"),
-      signaturePageMargins: printDocuments.signature.includes("margin:7.5mm 10mm 8mm 10mm"),
-      singlePeriodOmitsPeriodHeading: (grade12SignatureHtml.match(/<section class="os-page">/g) || []).length === 1 &&
-        grade12SignatureHtml.includes("sig-period-heading") && grade12SignatureHtml.includes("الفترة الأولى"),
+      signaturePageMargins: printDocuments.signature.includes("margin:9mm 10mm"),
+      singlePeriodOmitsPeriodHeading: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = grade12SignatureHtml;
+        return doc.querySelectorAll(".os-page").length === 1 &&
+          !!doc.querySelector(".os-page .sig-period-heading") &&
+          doc.querySelector(".os-page").textContent.includes("الفترة الأولى");
+      })(),
       signatureHasApproval: (() => {
         const signatureDocument = document.createElement("div");
         signatureDocument.innerHTML = signature;
@@ -11732,7 +11745,7 @@ test("the exam command release invalidates the installed app shell cache", () =>
   expect(serviceWorker).toContain("'./exam-command.html'");
   const appShellCacheVersion = Number(serviceWorker.match(/const CACHE_NAME = 'abudujana-app-v(\d+)'/)?.[1] || 0);
   expect(appShellCacheVersion).toBeGreaterThan(287);
-  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v187'");
+  expect(serviceWorker).toContain("const RUNTIME_CACHE = 'abudujana-static-v188'");
 });
 
 test("teacher data edits before the first allocation mark the distribution dirty and persist", async ({ page }) => {
