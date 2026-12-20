@@ -18646,17 +18646,37 @@ test("General Admin duty override never bypasses a real special-committee time o
       getActiveCommittees(),
       {}
     );
+
+    // The operational override may bypass the correction-day prohibition,
+    // but it must never bypass the teacher's actual stage scope or specialty.
+    const originalTeacher = { ...teacher };
+    teacher.subject = "اللغة العربية";
+    teacher.directoryGroup = "arabic";
+    teacher.stageIds = ["grade10"];
+    const ineligibleOverrideRow = makeCommittee("admin-override-ineligible",480,600);
+    ineligibleOverrideRow.subject = "الرياضيات";
+    ineligibleOverrideRow.subjKeys = ["الرياضيات"];
+    const eligibilityViolations = getInteractiveAssignmentApprovalViolations(
+      [ineligibleOverrideRow],
+      [],
+      {}
+    );
+    Object.assign(teacher, originalTeacher);
+
     return {
       specialRecordPresent: window.ExamSpecialCommittee.getPrintRecords()
         .some(record => record.date === "2026/12/20" && record.inv1?.id === teacherId),
       separate,
-      overlapping
+      overlapping,
+      eligibilityViolations
     };
   }, teacherId);
 
   expect(result.specialRecordPresent).toBe(true);
   expect(result.separate).toEqual([]);
   expect(result.overlapping.join(" ")).toContain("لديه تكليف في اللجنة الخاصة");
+  expect(result.eligibilityViolations.join(" ")).toContain("غير مؤهل للمرحلة");
+  expect(result.eligibilityViolations.join(" ")).toContain("تعارض تخصص");
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
