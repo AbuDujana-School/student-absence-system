@@ -1639,7 +1639,7 @@ test("floor-monitor approval rejects an active special-committee conflict withou
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await ensureDistributionManagerOpen(page);
-  await page.locator("#exam-workspace-edit").click();
+  await page.locator("#edm-home-edit").click();
   await expect(page.locator("#exam-workspace-status")).toContainText("مسودة تعديل رسمية نشطة");
   await page.locator("#exam-workspace-approve-edit").click();
   await expect(page.locator("#toast-container")).toContainText("اللجنة الخاصة", { timeout: 15000 });
