@@ -20533,3 +20533,56 @@ test("moving a correction date remains a successful edit-draft save when other d
   expect(savedEnvelopes.at(-1).payload.officialEditWorkspace.payload.gradingReleaseDecisions[physicsKey].date)
     .toBe("2026/12/27");
 });
+
+
+test("teacher-day matrix drag and drop moves an occupied committee seat into temporary hold", async ({ page }) => {
+  const payload = buildWorkspaceApprovalFixture();
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    workspaceMode: "edit"
+  });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => {
+    window.openExamDistributionManager();
+    window.ExamInteractiveAssignmentEditor.setView("matrix");
+  });
+
+  const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
+  const sourceCard = matrix.locator(
+    '[data-editor-matrix-select="true"][data-editor-uid="duty-day-one_c1"][data-editor-slot="inv1"]'
+  );
+  const heldPool = page.locator(
+    '#edm-interactive-editor [data-editor-pool="held"]'
+  );
+  await expect(matrix).toBeVisible();
+  await expect(sourceCard).toBeVisible();
+  await expect(heldPool).toBeVisible();
+
+  const officialBefore = await page.evaluate(() =>
+    StorageManager.serialize().officialSnapshot.assignments
+      .find(item => item.uid === "duty-day-one_c1")?.inv1Id || ""
+  );
+  expect(officialBefore).toBe("duty-swap-teacher-1");
+
+  await sourceCard.dragTo(heldPool);
+
+  await expect.poll(() => page.evaluate(() => ({
+    draftSeat: state.assignments.find(item => item.uid === "duty-day-one_c1")?.inv1?.id || "",
+    held: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    officialSeat: StorageManager.serialize().officialSnapshot.assignments
+      .find(item => item.uid === "duty-day-one_c1")?.inv1Id || ""
+  })), { timeout: 10000 }).toEqual({
+    draftSeat: "",
+    held: expect.arrayContaining(["duty-swap-teacher-1"]),
+    officialSeat: "duty-swap-teacher-1"
+  });
+
+  await expect(page.locator(
+    '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="duty-swap-teacher-1"]'
+  )).toBeVisible();
+  await expect(page.locator("[data-editor-save-approve]")).toBeDisabled();
+
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.editorState?.temporaryHoldIds || [],
+    { timeout: 15000 }).toContain("duty-swap-teacher-1");
+});
