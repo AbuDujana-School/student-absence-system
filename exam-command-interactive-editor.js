@@ -215,13 +215,25 @@
     }
     return rows.some(row=>dateKey(row.date)===day&&specialDuty(teacher,row));
   }
-  function getFloorDutyChecker(scheduleRecords = null) {
+  function getFloorDutyChecker() {
     if(renderFloorDutyChecker)return renderFloorDutyChecker;
-    if(typeof getFloorMonitorConflictChecker==='function')
-      return getFloorMonitorConflictChecker(scheduleRecords);
-    const schedule=Array.isArray(scheduleRecords)?scheduleRecords:
-      (Array.isArray(state?.examSchedule)?state.examSchedule:getActiveCommittees());
-    return ConstraintValidator.createFloorMonitorConflictChecker(schedule);
+    const teachers=state?.teachers||{};
+    const refs={
+      floor:state?.floorMonitorAssignments,
+      omani:teachers.omani,
+      expat:teachers.expat,
+      schedule:state?.examSchedule,
+      assignments:Array.isArray(state?.examSchedule)?null:state?.assignments
+    };
+    if(floorDutyCheckerCache&&Object.keys(refs).every(key=>floorDutyCheckerCache.refs[key]===refs[key]))
+      return floorDutyCheckerCache.checker;
+    const checker=typeof getFloorMonitorConflictChecker==='function'
+      ?getFloorMonitorConflictChecker()
+      :ConstraintValidator.createFloorMonitorConflictChecker(
+        Array.isArray(state?.examSchedule)?state.examSchedule:getActiveCommittees()
+      );
+    floorDutyCheckerCache={refs,checker};
+    return checker;
   }
   function floorDuty(teacher,committee) {
     return !!getFloorDutyChecker()?.(teacher,committee);
@@ -925,7 +937,7 @@
     try{
       const activeCommittees=getActiveCommittees();
       rowsCache=getRows(mode,activeCommittees);
-      renderFloorDutyChecker=getFloorDutyChecker(rowsCache);
+      renderFloorDutyChecker=getFloorDutyChecker();
       activeRenderContext=buildRenderContext(rowsCache);
       const stats=statsFor(rowsCache);
       // Every move is gated by targeted eligibility checks. Reuse the last full
