@@ -64,7 +64,7 @@ const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261219-grade12-paid-pool-1';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261220-signature-layout-balanced-typography-2';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261220-signature-readable-mainline-1') &&
+assert.ok(officialPrintCenterScriptHref.endsWith('20261220-signature-layout-balanced-typography-2') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
