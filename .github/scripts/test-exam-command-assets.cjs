@@ -445,16 +445,19 @@ assert.deepEqual(interactiveFontSizes, [],
   'Interactive committee names, workload details, dates and controls must remain at least 9px for readability');
 assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr)"),
   'Each committee must stack its two monitor seats vertically so names and teacher workload details remain readable');
-assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr) 210px") &&
-  interactiveEditor.includes("position:sticky;top:12px;width:210px;max-width:210px") &&
-  interactiveEditor.includes("max-height:calc(100vh - 24px);overflow-y:auto") &&
-  interactiveEditor.includes("@media(max-width:1100px)") &&
-  interactiveEditor.includes("width:100%;max-width:none"),
-  'The staging box must be 210px wide, sticky 12px from the top with viewport-bounded internal scrolling, then move below the board on narrow screens.');
+assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr) clamp(210px,17vw,245px)") &&
+  interactiveEditor.includes("position:sticky;top:12px;align-self:start") &&
+  interactiveEditor.includes("height:calc(100vh - 24px);max-height:calc(100vh - 24px);overflow:hidden") &&
+  interactiveEditor.includes("overflow-y:auto;overflow-x:hidden") &&
+  interactiveEditor.includes("@media(max-width:1000px)") &&
+  interactiveEditor.includes("position:static;order:2;top:auto;width:100%;max-width:none;height:auto;max-height:none;overflow:visible"),
+  'The storage panel must follow page scroll in the side column, scroll long pools internally, and move below the board on narrow screens.');
 assert.ok(interactiveEditor.includes('previousStorageDay') && interactiveEditor.includes('storageDay=dateKey(row.date)'),
   'Moving a monitor to storage must focus the storage pool on the exact date that was released');
 assert.ok(interactiveEditor.includes("event.target.closest('[data-editor-storage-drop]')") &&
-  interactiveEditor.includes('sendToStorage(data.fromUid,data.fromSlot)'),
+  interactiveEditor.includes('sendToStorage(data.fromUid,data.fromSlot)') &&
+  interactiveEditor.includes("document.addEventListener('drop',event=>") &&
+  interactiveEditor.includes("event.stopImmediatePropagation()"),
   'Dragging a committee monitor into the storage pool must release that exact seat');
 const storageSelectionPolicy = interactiveEditor.split('function dayStatus')[1]?.split('function dropMove')[0] || '';
 assert.ok(storageSelectionPolicy.includes('available-special') &&
@@ -463,6 +466,17 @@ assert.ok(storageSelectionPolicy.includes('available-special') &&
   'A special-committee duty must remain selectable only for non-overlapping target periods');
 assert.match(interactiveEditor, /\.matrix-empty\{min-height:42px;background:#fff(?:;[^}]*)?\}/,
   'A teacher-day matrix cell with no correction, floor, special or committee task must remain entirely white.');
+assert.ok(interactiveEditor.includes('function renderHoursHeader(rows)') &&
+  interactiveEditor.includes('function renderHoursKpis(rows,stats)') &&
+  interactiveEditor.includes('function renderHoursFooter()') &&
+  interactiveEditor.includes('class="matrix-index-head"') &&
+  interactiveEditor.includes('class="matrix-teacher-head"') &&
+  interactiveEditor.includes('class="matrix-days-head"') &&
+  interactiveEditor.includes('class="matrix-core-head"') &&
+  interactiveEditor.includes('class="matrix-g12-head"') &&
+  interactiveEditor.includes('class="matrix-total-head"') &&
+  interactiveEditor.includes('class="hours-sheet-footer"'),
+  'Interactive hours report must preserve the user reference sheet columns, navy/gold header, KPI strip and footer signatures.');
 assert.ok(interactiveEditor.includes('data-editor-cancel-proposal') && interactiveEditor.includes("byId('edm-proposal-discard')"),
   'The interactive proposal editor must preserve the existing cancel-preview action');
 assert.ok(interactiveEditor.includes('approvalDisabled=!approvalButton||approvalButton.disabled||approvalButton.classList.contains(\'hidden\')') &&
