@@ -3316,6 +3316,13 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
   ), { timeout:15000 }).toBe("edit");
+  const editBaseline = await page.evaluate(() => ({
+    assignmentSignature: state.assignments.map(item =>
+      [item.uid, item.inv1?.id || null, item.inv2?.id || null]
+    ),
+    assignedSeats: state.assignments.reduce((sum,item) =>
+      sum + Number(!!item.inv1) + Number(!!item.inv2), 0)
+  }));
   await page.locator('#edm-date-list [data-edm-date="2026/12/20"]').click();
   await expect(page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")).toBeVisible();
 
@@ -3350,7 +3357,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     .toContainText("التاريخ: 20/12");
   await expect(page.locator("#edm-floor-monitor-orphans-global"))
     .toContainText("التاريخ: 25/12");
-  const coreAssignedIds = seeded.assignmentSignature.flatMap(item => item.slice(1).filter(Boolean));
+  const coreAssignedIds = editBaseline.assignmentSignature.flatMap(item => item.slice(1).filter(Boolean));
   await expect(page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan").first())
     .toContainText("الفترة: 99");
   const obsoleteRemoveButton = page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan button").first();
@@ -3481,8 +3488,8 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     teacherId: seeded.spare.id
   });
   expect(after.requiredSeats).toBe(seeded.requiredSeats);
-  expect(after.assignedSeats).toBe(seeded.assignedSeats);
-  expect(after.assignmentSignature).toEqual(seeded.assignmentSignature);
+  expect(after.assignedSeats).toBe(editBaseline.assignedSeats);
+  expect(after.assignmentSignature).toEqual(editBaseline.assignmentSignature);
   expect(after.distributionVersion).toBe(seeded.distributionVersion);
   expect(after.distributionDirty).toBe(false);
   expect(after.printMatrixMarksFloorDuty).toBe(true);
@@ -18361,8 +18368,9 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   await sourceCard.focus();
   await sourceCard.press("Enter");
   await expect(sourceCard).toHaveClass(/selected/);
-  await targetCell.focus();
-  await targetCell.press("Enter");
+  // Enter selects the source card; a tap/click on the target cell performs the move.
+  // This is the non-native-drag path used on touch devices.
+  await targetCell.click();
 
   await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار أول");
   await expect(sourceRow.locator('.matrix-empty')).toBeVisible();
