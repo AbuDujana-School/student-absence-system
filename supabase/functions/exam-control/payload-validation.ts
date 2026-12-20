@@ -596,7 +596,8 @@ function adminManualDutyOverrideSignature(value: unknown): string {
     teacherIds: Array.isArray(row.adminManualDutyOverrideTeacherIds)
       ? row.adminManualDutyOverrideTeacherIds.map(String).sort()
       : [],
-  })).sort((a, b) => a.uid.localeCompare(b.uid));
+  })).filter((row) => row.teacherIds.length > 0)
+    .sort((a, b) => a.uid.localeCompare(b.uid));
   return stableJson(signature);
 }
 
