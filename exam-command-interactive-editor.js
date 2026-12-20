@@ -573,14 +573,19 @@
     const availableForDay=people.filter(teacher=>
       !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length
     ).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
-    const matches=item=>{
-      if(storageFilter==='available'&&!['available','available-paid','available-special','available-correction','available-floor-override'].includes(item.status.type))return false;
-      if(storageFilter==='busy'&&item.status.type!=='busy')return false;
+    const matches=(item,applyAvailabilityFilter=true)=>{
+      if(applyAvailabilityFilter&&storageFilter==='available'&&
+         !['available','available-paid','available-special','available-correction','available-floor-override'].includes(item.status.type))return false;
+      if(applyAvailabilityFilter&&storageFilter==='busy'&&item.status.type!=='busy')return false;
       if(query&&!(''+teacherName(item.teacher)+' '+String(item.teacher.subject||'')).toLocaleLowerCase('ar').includes(query))return false;
       return true;
     };
+    // The hold pool is a recovery queue, not an availability view. A held
+    // teacher may still have another committee or a floor/special duty today;
+    // never hide that card behind the "available/busy" filter, or the pending
+    // approval blocker would become invisible and impossible to resolve.
     const held=people.filter(teacher=>temporaryHoldIds.has(String(teacher.id)))
-      .map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)})).filter(matches);
+      .map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)})).filter(item=>matches(item,false));
     const stagedEntries=[...stagedSeatKeys].map(key=>{
       const parsed=parseSeatKey(key);
       const row=parsed?rows.find(item=>String(item.uid)===parsed.uid):null;
