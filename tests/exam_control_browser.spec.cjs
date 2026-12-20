@@ -16017,6 +16017,82 @@ test("legacy local workspace recovery preserves the server recovery archive omit
   expect(calls.latestCloudPayload().officialEditWorkspace.baseDistributionVersion).toBe(27);
 });
 
+test("landing edit card opens an isolated official edit workspace without replacing the approved distribution", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 5;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+
+  await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-home-view")).toBeVisible();
+  await expect(page.locator("#edm-home-view .edm-home-card")).toHaveCount(3);
+
+  await page.locator("#edm-home-edit").click();
+  await page.waitForFunction(() =>
+    window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
+  await expect(page.locator("#edm-workspace-view")).toBeVisible();
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+  await expect(editor.locator(".edm-ie-matrix")).toBeVisible();
+
+  const official = await page.evaluate(() => {
+    const rows = StorageManager.serialize().officialSnapshot?.assignments || [];
+    return rows.filter(row => row.uid === "duty-day-one_c1" || row.uid === "duty-day-two_c1")
+      .map(row => [row.uid, row.inv1Id || "", row.inv2Id || ""]);
+  });
+  expect(official).toEqual([
+    ["duty-day-one_c1", "duty-swap-teacher-1", ""],
+    ["duty-day-two_c1", "duty-swap-teacher-3", ""]
+  ]);
+});
+
+test("settings card opens a protected draft workspace and exposes floor-monitor settings", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade9|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 5;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: null },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: null }
+  ];
+
+  await openExam(page, { role: "admin", payload, workspaceMode: false });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-home-view")).toBeVisible();
+  await page.locator("#edm-home-settings").click();
+  await page.waitForFunction(() =>
+    window.ExamDistributionWorkspace?.activeMode === "edit", null, { timeout: 15000 });
+
+  await expect(page.locator("#edm-home-view")).toBeHidden();
+  await expect(page.locator("#edm-main-title")).toHaveText("إعدادات التوزيع");
+  await expect(page.locator("#edm-settings-view")).toBeVisible();
+  await expect(page.locator("#edm-floor-monitor-settings")).toBeVisible();
+
+  const official = await page.evaluate(() => {
+    const row = StorageManager.serialize().officialSnapshot?.assignments
+      ?.find(item => item.uid === "duty-day-one_c1");
+    return row?.inv1Id || "";
+  });
+  expect(official).toBe("duty-swap-teacher-1");
+});
+
 test("primary distribution action opens the manager and only explicit allocation starts the proposal editor", async ({ page }) => {
   test.setTimeout(90000);
   const payload = buildDutySwapFixture();
@@ -17942,7 +18018,7 @@ test("matrix committee drag patches only the source and target teacher rows", as
   await sourceCard.dragTo(targetCell);
 
   await expect(targetRow.locator('.matrix-task.committee')).toContainText("اختبار أول");
-  await expect(sourceRow.locator('.matrix-empty')).toBeVisible();
+  await expect(sourceRow.locator('.matrix-empty').first()).toBeVisible();
   const preservedUnchangedRow = await page.evaluate(() =>
     window.__matrixUnaffectedRow === document.querySelector(
       '#edm-interactive-editor .edm-ie-matrix tr[data-editor-matrix-teacher="duty-swap-teacher-3"]'
