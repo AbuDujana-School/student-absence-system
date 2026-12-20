@@ -17333,6 +17333,48 @@ test("interactive editor supports HTML drag and drop from unassigned storage int
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("temporary-held teachers stay visible when they still have another duty on the selected day", async ({ page }) => {
+  const payload = buildDutySwapFixture();
+  const calls = await openExam(page, {
+    role: "admin",
+    payload,
+    workspaceMode: "edit"
+  });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await ensureDistributionManagerOpen(page);
+  const heldTeacherId = await page.evaluate(() => {
+    const rows = window.ExamInteractiveAssignmentEditor.getRows();
+    const dates = [...new Set(rows.map(row => String(row.date || "").replace(/-/g, "/")))].sort();
+    const firstDay = dates[0];
+    const assigned = rows.find(row =>
+      String(row.date || "").replace(/-/g, "/") === firstDay && row.inv1?.id
+    );
+    if (!assigned) throw new Error("No assigned teacher exists on the selected day.");
+    window.ExamInteractiveAssignmentEditor.restoreState({
+      temporaryHoldIds: [String(assigned.inv1.id)],
+      stagedSeatKeys: []
+    });
+    return String(assigned.inv1.id);
+  });
+  const heldCard = page.locator(
+    '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="' + heldTeacherId + '"]'
+  );
+  await expect(heldCard).toBeVisible();
+  await expect(heldCard).toHaveClass(/busy/);
+  await expect(heldCard.locator("[data-editor-unhold]")).toBeVisible();
+  await expect(page.locator('#edm-interactive-editor [data-editor-filter="available"]')).toHaveClass(/active/);
+  const stateAfterRender = await page.evaluate(() => ({
+    heldIds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    approvalBlocked: window.ExamInteractiveAssignmentEditor.hasTemporaryHeldTeachers(),
+    officialTeacher: StorageManager.serialize().officialSnapshot.assignments
+      .some(row => row.inv1Id || row.inv2Id)
+  }));
+  expect(stateAfterRender.heldIds).toContain(heldTeacherId);
+  expect(stateAfterRender.approvalBlocked).toBe(true);
+  expect(stateAfterRender.officialTeacher).toBe(true);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+});
+
 test("interactive editor keeps drag-to-storage responsive and defers full draft recomputation until save", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
