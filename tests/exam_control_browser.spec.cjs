@@ -19105,6 +19105,162 @@ test("manual edit permits three or more non-overlapping same-day committees and 
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+
+test("teacher-day matrix moves a committee duty across dates and stages through a selected target seat", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+    { id: "grade10", label: "عاشر", sections: 1, committeeNumbers: [2], sortOrder: 10, tone: "grade10" }
+  ];
+  payload.examSchedule = [
+    {
+      id: "cross-day-sunday-paper",
+      stageId: "grade9",
+      grade: "تاسع",
+      day: "الأحد",
+      date: "2026/12/20",
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"]
+    },
+    {
+      id: "cross-day-thursday-paper",
+      stageId: "grade10",
+      grade: "عاشر",
+      day: "الخميس",
+      date: "2026/12/24",
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"]
+    }
+  ];
+  const teachers = [
+    { id: "cross-day-source", name: "معلم يوم الأحد", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10"], excludedDates: [] },
+    { id: "cross-day-target", name: "معلم اليوم الهدف", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10"], excludedDates: [] },
+    { id: "cross-day-displaced", name: "المراقب المزاح", nat: "عماني", subject: "أخصائي", directoryGroup: "specialists", stageIds: ["grade9", "grade10"], excludedDates: [] }
+  ];
+  payload.teachers = { omani: teachers, expat: [] };
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade10|2026/12/24": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.assignments = [
+    {
+      uid: "cross-day-sunday-paper_c1",
+      examId: "cross-day-sunday-paper",
+      stageId: "grade9",
+      grade: "تاسع",
+      committeeNum: 1,
+      committeeLabel: "لجنة رقم 1",
+      date: "2026/12/20",
+      day: "الأحد",
+      subject: "اللغة العربية",
+      subjKeys: ["اللغة العربية"],
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      inv1Id: "cross-day-source",
+      inv2Id: null
+    },
+    {
+      uid: "cross-day-thursday-paper_c1",
+      examId: "cross-day-thursday-paper",
+      stageId: "grade10",
+      grade: "عاشر",
+      committeeNum: 2,
+      committeeLabel: "لجنة رقم 2",
+      date: "2026/12/24",
+      day: "الخميس",
+      subject: "الرياضيات",
+      subjKeys: ["الرياضيات"],
+      periodId: "1",
+      start: "08:00",
+      end: "10:00",
+      startMin: 480,
+      endMin: 600,
+      hours: 2,
+      inv1Id: "cross-day-displaced",
+      inv2Id: null
+    }
+  ];
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expectExamBootComplete(page, 15000);
+  await page.evaluate(() => {
+    recomputeDerivedState({ skipReleaseOptimization: true });
+    window.ExamInteractiveAssignmentEditor.setView("matrix");
+  });
+
+  const matrix = page.locator("#edm-interactive-editor .edm-ie-matrix");
+  const sourceCard = matrix.locator(
+    '[data-editor-drag="seat"][data-editor-uid="cross-day-sunday-paper_c1"][data-editor-slot="inv1"]'
+  );
+  const targetCell = matrix.locator(
+    'td[data-editor-matrix-drop="true"][data-editor-target-teacher="cross-day-target"][data-editor-target-date="2026/12/24"]'
+  );
+  await expect(sourceCard).toBeVisible();
+  await expect(targetCell).toBeVisible();
+  await sourceCard.dragTo(targetCell);
+  const picker = page.locator("#edm-ie-cross-day-picker");
+  await expect(picker).toBeVisible();
+  await expect(picker).toContainText("الخميس".slice(0, 0) + "2026/12/24");
+  await expect(picker).toContainText("لجنة رقم 2");
+  await expect(picker).toContainText("المراقب المزاح");
+  await picker.locator(
+    '[data-editor-crossday-seat][data-editor-crossday-uid="cross-day-thursday-paper_c1"][data-editor-crossday-slot="inv1"]'
+  ).click();
+
+  const afterMove = await page.evaluate(() => ({
+    sourceSeat: state.assignments.find(row => row.uid === "cross-day-sunday-paper_c1")?.inv1?.id || "",
+    targetSeat: state.assignments.find(row => row.uid === "cross-day-thursday-paper_c1")?.inv1?.id || "",
+    heldCount: window.ExamInteractiveAssignmentEditor.getTemporaryHeldTeacherCount(),
+    hasHeld: window.ExamInteractiveAssignmentEditor.hasTemporaryHeldTeachers(),
+    heldIds: window.ExamInteractiveAssignmentEditor.getPersistentState().temporaryHoldIds,
+    scheduleDates: state.examSchedule.map(row => row.date).sort(),
+    targetTeacherCell: document.querySelector(
+      '#edm-interactive-editor tr[data-editor-matrix-teacher="cross-day-target"] td[data-editor-matrix-date="2026/12/24"]'
+    )?.textContent || ""
+  }));
+  expect(afterMove.sourceSeat).toBe("");
+  expect(afterMove.targetSeat).toBe("cross-day-target");
+  expect(afterMove.heldCount).toBe(2);
+  expect(afterMove.hasHeld).toBe(true);
+  expect(afterMove.heldIds).toContain("cross-day-source");
+  expect(afterMove.heldIds).toContain("cross-day-displaced");
+  expect(afterMove.scheduleDates).toEqual(["2026/12/20", "2026/12/24"]);
+  expect(afterMove.targetTeacherCell).toContain("لجنة 2");
+
+  await expect(page.locator(
+    '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="cross-day-source"]'
+  )).toBeVisible();
+  await expect(page.locator(
+    '#edm-interactive-editor [data-editor-pool="held"] [data-editor-teacher="cross-day-displaced"]'
+  )).toBeVisible();
+
+  await page.locator('[data-editor-save-draft]').click();
+  await expect(page.locator("#edm-save-status")).toContainText("تم حفظ", { timeout: 15000 });
+  await expect(page.locator('[data-editor-approve]')).toBeDisabled();
+  const approvalGate = await page.evaluate(() => ({
+    hasHeld: window.ExamInteractiveAssignmentEditor.hasTemporaryHeldTeachers(),
+    heldCount: window.ExamInteractiveAssignmentEditor.getTemporaryHeldTeacherCount()
+  }));
+  expect(approvalGate).toEqual({ hasHeld: true, heldCount: 2 });
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
+});
+
 test("teacher-day matrix colors saved correction release green and actual floor-monitor duty rose red", async ({ page }) => {
   const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
   payload.examStages = [
