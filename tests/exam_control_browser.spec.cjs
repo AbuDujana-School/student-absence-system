@@ -3180,6 +3180,21 @@ test("automatic distribution does not require a floor monitor for every active p
 
 test("floor monitor assignments persist separately, preserve core seats, and appear in official print models", async ({ page }) => {
   const payload = buildDutySwapFixture();
+  // Give the fixture a real approved committee baseline before opening Exam Control.
+  // Edit mode is not allowed to bootstrap itself from assignments injected later
+  // into the mutable page state; it must begin from the official snapshot.
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 2,
+    "grade9|2026/12/21": 2
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.distributionDirty = false;
+  payload.distributionVersion = 12;
+  payload.lastDistributedAt = "2026-12-15 09:00";
+  payload.assignments = [
+    { uid: "duty-day-one_c1", inv1Id: "duty-swap-teacher-1", inv2Id: "duty-swap-teacher-2" },
+    { uid: "duty-day-two_c1", inv1Id: "duty-swap-teacher-3", inv2Id: "duty-swap-teacher-4" }
+  ];
   const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
