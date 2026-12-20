@@ -279,9 +279,9 @@ assert.ok(editor.includes("event.key==='Escape'") &&
   'Matrix card moves must also support keyboard selection, Escape cancellation and focused same-day destination cells.');
 assert.ok(editor.includes("const cardTag=editable?'button':'div'") &&
   editor.includes('type="button"') &&
-  editor.includes("if(activationKey&&matrixCard)") &&
-  editor.includes("activateMatrixCard(matrixCard)"),
-  'Editable committee buttons must activate selection through the single delegated Enter/Space handler.');
+  editor.includes('if(matrixCard){activateMatrixCard(matrixCard);return;}') &&
+  !editor.includes("if(activationKey&&matrixCard)"),
+  'Editable committee buttons must use native Enter/Space activation and a single delegated click selection path.');
 assert.ok(editor.includes("aria-pressed=\"'+(isSelected?'true':'false')+'\"") &&
   editor.includes(".matrix-task.committee.selected{"),
   'A selected touch-move card must expose its selection state visually and accessibly.');
