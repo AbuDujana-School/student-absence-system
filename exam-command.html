@@ -2787,6 +2787,14 @@
     }
 
     window.ExamDistributionWorkspace = {
+      get canApproveOfficialEdit() {
+        return examDistributionWorkspace.activeMode === 'edit' &&
+          examCloudAccess?.canManage === true &&
+          examCloudAccess?.isGeneralAdmin === true &&
+          EXAM_COMMITTEES_VIEWER_MODE !== true &&
+          examCloudConflict !== true &&
+          examDistributionWorkspace.approving !== true;
+      },
       get activeMode() { return examDistributionWorkspace.activeMode; },
       get hasDraft() { return !!examDistributionWorkspace.workspace; },
       get draftMode() { return examDistributionWorkspace.workspace?.mode || null; },
