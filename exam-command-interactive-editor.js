@@ -495,7 +495,7 @@
       !assignmentsOnDate(rows,teacher.id,storageDay,new Set()).length
     ).map(teacher=>({teacher,status:statusOnDay(teacher,storageDay,rows)}));
     const matches=item=>{
-      if(storageFilter==='available'&&!['available','available-paid','available-special'].includes(item.status.type))return false;
+      if(storageFilter==='available'&&!['available','available-paid','available-special','available-correction'].includes(item.status.type))return false;
       if(storageFilter==='busy'&&item.status.type!=='busy')return false;
       if(query&&!(''+teacherName(item.teacher)+' '+String(item.teacher.subject||'')).toLocaleLowerCase('ar').includes(query))return false;
       return true;
