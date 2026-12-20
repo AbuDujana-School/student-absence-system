@@ -1696,9 +1696,15 @@
     // while the main 9–11 sheet lists every teacher in the system, including zero-duty rows.
     var maps = mapsForRoster(false);
     var assignments = assignmentMap();
+    var floorAssignments = (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
+      .filter(function (assignment) {
+        var date = dateKey(assignment && assignment.date);
+        return date && (!selectedDates || selectedDates.has(date));
+      });
     var dates = Array.from(new Set(uniqueDates(records).concat(
       specialRows.map(function (record) { return dateKey(record.date); }),
-      correctionRows.map(function (row) { return dateKey(row.releaseDate || row.savedReleaseDate || row.date); })
+      correctionRows.map(function (row) { return dateKey(row.releaseDate || row.savedReleaseDate || row.date); }),
+      floorAssignments.map(function (assignment) { return dateKey(assignment && assignment.date); })
     ).filter(Boolean))).sort();
     var duties = new Map();
     var rosterByKey = new Map();
@@ -1796,7 +1802,7 @@
       });
     });
 
-    (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : []).forEach(function (assignment) {
+    floorAssignments.forEach(function (assignment) {
       var date = dateKey(assignment && assignment.date);
       if (!dates.includes(date)) return;
       var periodId = val(assignment.periodId);
@@ -1806,7 +1812,15 @@
         return ['grade9','grade10','grade11'].includes(record.stageId);
       });
       var hasGrade12 = periodRecords.some(function (record) { return record.stageId === 'grade12'; });
-      var inScope = combinedScope ? (hasCore || hasGrade12) : grade12Scope ? (hasGrade12 && !hasCore) : hasCore;
+      var assignedStages = Array.isArray(assignment.stageIds) ? assignment.stageIds :
+        (assignment.stageId ? [assignment.stageId] : []);
+      var assignedCore = assignedStages.some(function (stageId) {
+        return ['grade9','grade10','grade11'].includes(String(stageId));
+      });
+      var assignedGrade12 = assignedStages.includes('grade12');
+      var inScope = combinedScope ? true :
+        grade12Scope ? ((hasGrade12 || assignedGrade12) && !(hasCore || assignedCore)) :
+          ((hasCore || assignedCore) && !(hasGrade12 || assignedGrade12));
       if (!inScope) return;
       // External floor-monitor names are printed on the daily signature sheet
       // but are not teacher-directory records. Do not add them to workload,
