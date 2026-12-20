@@ -3170,7 +3170,7 @@ test("automatic distribution does not require a floor monitor for every active p
 
 test("floor monitor assignments persist separately, preserve core seats, and appear in official print models", async ({ page }) => {
   const payload = buildDutySwapFixture();
-  const calls = await openExam(page, { role: "admin", payload });
+  const calls = await openExam(page, { role: "admin", payload, workspaceMode: false });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
 
   const seeded = await page.evaluate(() => {
@@ -3282,8 +3282,11 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(seeded.grade12PeriodConflict).toBe(true);
   expect(seeded.differentPeriodConflict).toBe(true);
 
+  // The fixture begins without an active workspace. Open the real three-card
+  // landing only after seeding the official assignments, then enter edit mode.
   await page.locator("#btn-run-algo").click();
   await expect(page.locator("#exam-distribution-manager")).toBeVisible();
+  await expect(page.locator("#edm-home-view")).toBeVisible();
   await page.locator("#edm-home-edit").click();
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
@@ -18290,10 +18293,15 @@ test("matrix supports tap-to-select and tap-to-move when native drag is unavaila
   const calls = await openExam(page, {
     role: "admin",
     payload,
-    workspaceMode: "edit"
+    workspaceMode: false
   });
   await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
   await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-home-view")).toBeVisible();
+  await page.locator("#edm-home-edit").click();
+  await expect.poll(() => page.evaluate(() =>
+    window.ExamDistributionWorkspace?.activeMode || null
+  ), { timeout: 15000 }).toBe("edit");
   const editor = page.locator("#edm-interactive-editor");
   await expect(editor).toBeVisible({ timeout: 15000 });
   await editor.locator('[data-editor-view="matrix"]').click();
