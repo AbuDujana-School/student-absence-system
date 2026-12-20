@@ -647,11 +647,12 @@
             const label='لجنة '+String(row.committeeNum??row.committeeLabel??row.uid);
             const isSelected=String(selected?.fromUid||'')===String(row.uid)&&
               String(selected?.fromSlot||'')===slot&&String(selected?.teacherId||'')===teacherId;
-            tasks.push('<div class="matrix-task committee stage-'+stageKey(row)+(isSelected?' selected':'')+'"'+
-              (editable?' draggable="true" tabindex="0" role="button" aria-pressed="'+(isSelected?'true':'false')+
+            const cardTag=editable?'button':'div';
+            tasks.push('<'+cardTag+(editable?' type="button"':'')+' class="matrix-task committee stage-'+stageKey(row)+(isSelected?' selected':'')+'"'+
+              (editable?' draggable="true" tabindex="0" aria-pressed="'+(isSelected?'true':'false')+
                 '" data-editor-matrix-select="true" data-editor-drag="seat" data-editor-drop="true" data-editor-uid="'+esc(row.uid)+'" data-editor-slot="'+slot+'"':'')+'>'+
               '<b>'+esc(label)+'</b><span>'+esc(stageName(stageKey(row)))+' · '+esc(row.subject||'المادة غير محددة')+'</span>'+
-              '<small>'+esc(row.start||'')+' – '+esc(row.end||'')+'</small></div>');
+              '<small>'+esc(row.start||'')+' – '+esc(row.end||'')+'</small></'+cardTag+'>');
           });
         });
         (specialByTeacherDate.get(key)||[]).forEach(item=>tasks.push('<div class="matrix-task special"><b>اللجنة الخاصة / اللقاء</b><span>'+
@@ -878,7 +879,8 @@
       id+' .matrix-task b{font-size:9.5px}',
       id+' .matrix-task span,'+id+' .matrix-task small{font-size:9px;color:inherit}',
       id+' .matrix-task[draggable=true]{cursor:grab;user-select:none;-webkit-user-drag:element}'+id+' .matrix-task[draggable=true]:active{cursor:grabbing}',
-      id+' .matrix-task.committee[data-editor-matrix-select]{cursor:pointer;touch-action:manipulation}',
+      id+' .matrix-task.committee[data-editor-matrix-select]{cursor:pointer;touch-action:manipulation}'+
+      id+' .edm-ie-matrix button.matrix-task{appearance:none;-webkit-appearance:none;width:100%;font:inherit;text-align:right;}',
       id+' .matrix-task.committee.selected{outline:2px solid #0d9488;outline-offset:1px;box-shadow:0 0 0 3px rgba(13,148,136,.13);background:#ccfbf1;color:#134e4a}',
       id+' .matrix-task.committee[data-editor-matrix-select]:focus-visible{outline:3px solid #0d9488;outline-offset:2px}',
       id+' .matrix-task.stage-grade10{background:#ecfdf5;border-color:#a7e7d2;color:#065f46}',
@@ -1774,11 +1776,10 @@
     root.addEventListener('keydown',event=>{
       const activationKey=event.key==='Enter'||event.key===' ';
       const matrixCard=event.target.closest?.('[data-editor-matrix-select="true"]');
-      if(activationKey&&matrixCard){
-        event.preventDefault();
-        activateMatrixCard(matrixCard);
-        return;
-      }
+      // Editable committee cards are native buttons. Let the browser dispatch
+      // their single activation click for Enter/Space; the delegated click handler
+      // then applies the same selection path used by touch and mouse.
+      if(activationKey&&matrixCard)return;
       if(event.key==='Escape'&&selected&&editorView==='matrix'){
         event.preventDefault();selected=null;
         root.querySelectorAll('.matrix-task.committee.selected').forEach(item=>{
