@@ -3096,21 +3096,36 @@
     // who matches the row's stage and subject scope must be checked even when a
     // legacy/in-memory map omits a linked beneficiary token.
     const releaseScope=String(proposedRow.releaseScope||row.releaseScope||'');
-    const rowSubjectKeys=[...new Set((proposedRow.subjectMatchKeys||proposedRow.matchSubjects||row.subjectMatchKeys||[])
-      .map(value=>normalizeTeacherExamSubject(value)).filter(Boolean))];
+    const rowSubjectKeys=[...new Set([
+      ...(Array.isArray(proposedRow.subjectMatchKeys)?proposedRow.subjectMatchKeys:[]),
+      ...(Array.isArray(proposedRow.matchSubjects)?proposedRow.matchSubjects:[]),
+      ...(Array.isArray(row.subjectMatchKeys)?row.subjectMatchKeys:[]),
+      proposedRow.subjectKey,
+      row.subjectKey
+    ].map(value=>normalizeTeacherExamSubject(value)).filter(Boolean))];
+    const isSpecialtyScienceRelease=['science-specialty','grade11-specialty'].includes(releaseScope);
+    const linkedScienceSubjects=new Set(['الفيزياء','الكيمياء','العلوم البيئية']);
+    const isBiologyBeneficiary=teacher=>
+      isSpecialtyScienceRelease&&
+      normalizeTeacherExamSubject(teacher?.subject)==='الأحياء'&&
+      rowSubjectKeys.some(subjectKey=>linkedScienceSubjects.has(subjectKey));
     const affected=roster.filter(teacher=>{
       const groupMatches=getTeacherGradingReleaseGroupId(teacher)===String(proposedRow.groupId||row.groupId||'');
       const stageMatches=teacherServesReleaseStage(teacher,proposedRow.stageId||row.stageId);
       const teacherSubjectKeys=getTeacherGradingReleaseSubjectKeys(teacher,{
-        scienceSpecialty:releaseScope==='science-specialty'||releaseScope==='grade11-specialty',
+        scienceSpecialty:isSpecialtyScienceRelease,
         grade11Grouped:releaseScope==='grade11-specialty'
       }).map(value=>normalizeTeacherExamSubject(value));
-      const rowCohortMatch=groupMatches&&stageMatches&&
-        rowSubjectKeys.some(subjectKey=>teacherSubjectKeys.includes(subjectKey));
+      const rowCohortMatch=stageMatches&&(
+        (groupMatches&&rowSubjectKeys.some(subjectKey=>teacherSubjectKeys.includes(subjectKey)))||
+        isBiologyBeneficiary(teacher)
+      );
       return rowCohortMatch||
         ConstraintValidator.isGradingReleaseDay(teacher,date,releasePlan.releaseMap);
     });
-    const assignments=Array.isArray(state.assignments)?state.assignments:[];
+    const activeAssignments=typeof getActiveCommittees==='function'?getActiveCommittees():[];
+    const assignments=[...(Array.isArray(activeAssignments)?activeAssignments:[]),
+      ...(Array.isArray(state.assignments)?state.assignments:[])];
     const specialRecords=window.ExamSpecialCommittee?.getPrintRecords?.()||
       (Array.isArray(state.specialCommittee?.assignments)?state.specialCommittee.assignments:[]);
     const floorChecker=ConstraintValidator.createFloorMonitorConflictChecker(getActiveCommittees());
