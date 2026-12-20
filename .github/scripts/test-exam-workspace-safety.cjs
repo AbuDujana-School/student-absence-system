@@ -191,6 +191,8 @@ assert.match(editor, /matrix-drop-blocked/,
   'Unavailable targets must be shown in red during drag.');
 assert.match(editor, /const storageScrollTop=storage\.scrollTop,storageScrollLeft=storage\.scrollLeft[\s\S]*?nextStorage\.scrollTop=storageScrollTop[\s\S]*?nextStorage\.scrollLeft=storageScrollLeft/,
   'Incremental matrix updates must preserve the storage panel scroll position while refreshing its contents.');
+assert.match(editor, /const affectedIds=changedMatrixTeacherIds\(oldSnapshot\.rows,rows\);[\s\S]*?const stats=statsFor\(rows\);/,
+  'Storage-only moves must still use the incremental patch path when no teacher row changed.');
 const stagingLookupCount = (editor.match(/event\.target\.closest\('\[data-editor-staging-drop\]'\)/g) || []).length;
 assert.equal(stagingLookupCount, 3,
   'Drag-over, drag-leave and drop handlers must all locate the actual unvalued staging element attribute.');
