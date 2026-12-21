@@ -1281,7 +1281,7 @@
     return [];
   }
 
-  function signaturePages(date,scope,title,periodId,periodHeading) {
+  function signaturePages(date,scope,title,periodId,periodHeading,reserveGroupsOverride) {
     var model = signatureModel(date,scope,periodId);
     var rowItems = model.rows.map(function(record) {
       return { kind:'committee', record:record, height:signatureRowMetrics(record, false) };
@@ -1289,10 +1289,24 @@
     model.specialRows.forEach(function(record) {
       rowItems.push({ kind:'special', record:record, height:signatureRowMetrics(record, true) });
     });
-    var reserveItems = (model.reserveTeachers || []).filter(function(item) {
+    var reserveSource = Array.isArray(reserveGroupsOverride)
+      ? reserveGroupsOverride.reduce(function(all,group) {
+          return all.concat((group.items || []).map(function(item,index) {
+            return Object.assign({},item,{
+              periodId:group.id,periodLabel:group.label,serial:index + 1
+            });
+          }));
+        },[])
+      : (model.reserveTeachers || []);
+    var reserveItems = reserveSource.filter(function(item) {
       return val(item.name) && val(item.name) !== '—';
     }).map(function(item,index) {
-      return { name:val(item.name), serial:index + 1, minHeight:signatureFloorRowMetrics(item) };
+      return {
+        name:val(item.name),serial:item.serial || index + 1,
+        periodId:val(item.periodId || periodId),
+        periodLabel:val(item.periodLabel || periodHeading),
+        minHeight:signatureFloorRowMetrics(item)
+      };
     });
     var floorItems = model.floorMonitors.filter(function(item) {
       return val(item.name) && val(item.name) !== '—';
@@ -1381,19 +1395,33 @@
 
     function reserveSectionHtml(items,heights) {
       if (!items.length) return '';
-      var rows = items.map(function(item,index) {
-        var rowHeight = heights[index] || item.minHeight;
-        return '<tr class="floor-duty-row reserve-duty-row" style="height:' + rowHeight.toFixed(1) +
-          'mm;min-height:' + rowHeight.toFixed(1) + 'mm" data-reserve-row-height-mm="' +
-          rowHeight.toFixed(1) + '"><td class="floor-index"><bdi dir="ltr">' + item.serial +
-          '</bdi></td><td class="floor-name">' + esc(item.name) +
-          '</td><td class="floor-signature"></td></tr>';
+      var groups = new Map();
+      items.forEach(function(item,index) {
+        var key = String(item.periodId || 'default');
+        if (!groups.has(key)) groups.set(key,{label:val(item.periodLabel),items:[]});
+        groups.get(key).items.push({item:item,height:heights[index] || item.minHeight});
+      });
+      var multiplePeriods = groups.size > 1;
+      var sections = Array.from(groups.values()).map(function(group) {
+        var rows = group.items.map(function(entry,index) {
+          var item = entry.item, rowHeight = entry.height;
+          return '<tr class="floor-duty-row reserve-duty-row" style="height:' + rowHeight.toFixed(1) +
+            'mm;min-height:' + rowHeight.toFixed(1) + 'mm" data-reserve-row-height-mm="' +
+            rowHeight.toFixed(1) + '"><td class="floor-index"><bdi dir="ltr">' + (index + 1) +
+            '</bdi></td><td class="floor-name">' + esc(item.name) +
+            '</td><td class="floor-signature"></td></tr>';
+        }).join('');
+        var title = multiplePeriods && group.label
+          ? 'الاحتياط — ' + group.label : 'الاحتياط';
+        return '<section class="floor-duty-section reserve-duty-section"><div class="floor-duty-title">' + esc(title) + '</div>' +
+          '<table class="os-table floor-duty-table reserve-duty-table" dir="rtl"><colgroup>' +
+          '<col style="width:8%"><col style="width:66%"><col style="width:26%"></colgroup>' +
+          '<thead><tr><th>م</th><th>اسم الموظف</th><th>التوقيع</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody></table></section>';
       }).join('');
-      return '<section class="floor-duty-section reserve-duty-section"><div class="floor-duty-title">الاحتياط</div>' +
-        '<table class="os-table floor-duty-table reserve-duty-table" dir="rtl"><colgroup>' +
-        '<col style="width:8%"><col style="width:66%"><col style="width:26%"></colgroup>' +
-        '<thead><tr><th>م</th><th>اسم الموظف</th><th>التوقيع</th></tr></thead>' +
-        '<tbody>' + rows + '</tbody></table></section>';
+      return multiplePeriods
+        ? '<div class="reserve-duty-columns" dir="rtl" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2mm;direction:rtl;align-items:start">' + sections + '</div>'
+        : sections;
     }
 
     function floorSectionHtml(items, heights) {
@@ -1545,10 +1573,24 @@
         {scope:'grade12',title:'كشف التوقيع على المراقبة — الصف الثاني عشر'}
       ].forEach(function(entry) {
         var periods = signaturePeriods(date,entry.scope);
-        periods.forEach(function(period) {
-          var model = signatureModel(date,entry.scope,period.id);
-          if (!model.rows.length && !model.specialRows.length && !model.reserveTeachers.length && !model.floorMonitors.length) return;
-          output.push(signaturePages(date,entry.scope,entry.title,period.id,period.label));
+        var periodModels = periods.map(function(period) {
+          return {period:period,model:signatureModel(date,entry.scope,period.id)};
+        });
+        var dailyReserveGroups = periodModels.map(function(entryModel) {
+          return {
+            id:entryModel.period.id,label:entryModel.period.label,
+            items:(entryModel.model.reserveTeachers || []).filter(function(item) {
+              return val(item.name) && val(item.name) !== '—';
+            })
+          };
+        }).filter(function(group) { return group.items.length > 0; });
+        periodModels.forEach(function(entryModel,index) {
+          var period = entryModel.period, model = entryModel.model;
+          var includeDailyReserves = index === 0 ? dailyReserveGroups : null;
+          var hasDailyReserves = index === 0 && dailyReserveGroups.length > 0;
+          if (!model.rows.length && !model.specialRows.length && !model.reserveTeachers.length &&
+              !model.floorMonitors.length && !hasDailyReserves) return;
+          output.push(signaturePages(date,entry.scope,entry.title,period.id,period.label,includeDailyReserves));
         });
         // Preserve a genuine special-duty sheet if a saved special appointment
         // exists without an ordinary exam period for the selected scope.
