@@ -3246,16 +3246,16 @@
       dayKey(item.date) === keyDate && String(item.periodId || '') !== keyPeriod && item.manualOnly !== true
     ).map(item => String(item.teacherId || '')).filter(Boolean));
     const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
-    return context.teachers.filter(person => {
+    return context.teachers.map(person => {
       const id = String(person.id);
-      if (currentIds.has(id)) return true;
       const source = roster.find(item => String(item?.id || '') === id);
-      if (!source) return false;
-      if (committeeIds.has(id) || floorIds.has(id) || specialIds.has(id) || otherPeriodReserveIds.has(id)) return false;
-      if (typeof isCoreTeacherUnavailableOnDate === 'function' &&
-          isCoreTeacherUnavailableOnDate(source, keyDate)) return false;
-      return true;
-    }).sort((a,b) => a.name.localeCompare(b.name,'ar'));
+      const isEligible = !!source && !committeeIds.has(id) && !floorIds.has(id) &&
+        !specialIds.has(id) && !otherPeriodReserveIds.has(id) &&
+        !(typeof isCoreTeacherUnavailableOnDate === 'function' &&
+          isCoreTeacherUnavailableOnDate(source, keyDate));
+      return { ...person, isEligible, isSelected:currentIds.has(id) };
+    }).filter(person => person.isEligible || person.isSelected)
+      .sort((a,b) => a.name.localeCompare(b.name,'ar'));
   }
 
   function reserveManualId(date, periodId, name) {
@@ -3284,8 +3284,8 @@
     const available = new Map(getAvailableReserveTeachers(keyDate,keyPeriod).map(person => [person.id,person]));
     for (const id of ids) {
       const person = available.get(id);
-      if (!person) {
-        showToast('أحد المعلمين المختارين لم يعد متاحاً في اليوم والفترة المحددين؛ حدّث القائمة.', 'warning');
+      if (!person || person.isEligible !== true) {
+        showToast('أحد المعلمين المختارين لم يعد متاحاً في اليوم والفترة المحددين؛ أزل اختياره أو حدّث القائمة.', 'warning');
         return false;
       }
       selectedNames.push({date:keyDate,periodId:keyPeriod,teacherId:id,displayName:person.name,manualOnly:false});
