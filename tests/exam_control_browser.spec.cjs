@@ -4346,9 +4346,9 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     .toContainText("الفترة: 99");
   const obsoleteRemoveButton = page.locator("#edm-floor-monitor-orphans-global .edm-floor-monitor-orphan button").first();
   await expect(obsoleteRemoveButton).toBeEnabled();
-  const orphanSaveCount = calls.filter(call => call.action === "save_state").length;
+  const orphanSaveCount = calls.filter(call => call.action === "save_floor_monitor_assignments").length;
   await obsoleteRemoveButton.click();
-  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+  await expect.poll(() => calls.filter(call => call.action === "save_floor_monitor_assignments").length, { timeout: 15000 })
     .toBe(orphanSaveCount + 1);
   await expect(page.locator("#edm-floor-monitor-orphans-global")).not.toContainText("التاريخ: 20/12");
   await expect(page.locator("#edm-floor-monitor-orphans-global")).toContainText("التاريخ: 25/12");
@@ -4415,14 +4415,14 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     refreshExamDistributionManager();
   });
 
-  const savesBefore = calls.filter(call => call.action === "save_state").length;
+  const savesBefore = calls.filter(call => call.action === "save_floor_monitor_assignments").length;
   await page.locator("#edm-floor-monitor-list select[data-edm-floor-monitor-add]")
     .selectOption(String(seeded.spare.id));
 
-  await expect.poll(() => calls.filter(call => call.action === "save_state").length, { timeout: 15000 })
+  await expect.poll(() => calls.filter(call => call.action === "save_floor_monitor_assignments").length, { timeout: 15000 })
     .toBe(savesBefore + 1);
   await expect(page.locator("#edm-save-status")).toContainText(
-    "تم حفظ تكليف مراقب الدور في النسخة السحابية", { timeout: 15000 }
+    "تم حفظ تكليف مراقب الدور مستقلاً في النسخة السحابية", { timeout: 15000 }
   );
 
   const after = await page.evaluate(() => {
@@ -4441,9 +4441,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
     const teacher = (state.teachers?.omani || []).concat(state.teachers?.expat || [])
       .find(item => String(item.id) === String(assignment?.teacherId));
     const envelope = StorageManager.serialize();
-    const payload = Number(envelope?.schemaVersion) === 8
-      ? (envelope.officialEditWorkspace?.payload || envelope.workspace?.payload || envelope.officialSnapshot || {})
-      : envelope;
+    const payload = envelope;
     return {
       assignment: assignment || null,
       requiredSeats: state.assignments.reduce((sum, committee) => sum + getRequiredMonitorCount(committee), 0),
@@ -4462,7 +4460,9 @@ test("floor monitor assignments persist separately, preserve core seats, and app
         ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]).includes(String(teacher.name)),
       signatureHtmlContainsVisibleFloorDutyTable:
         ExamOfficialPrintCenter.signatureHtml(["2026/12/20"]).includes("floor-duty-table"),
-      schemaVersion: payload.schemaVersion,
+      schemaVersion: envelope.schemaVersion,
+      officialFloorField:Object.prototype.hasOwnProperty.call(envelope.officialSnapshot || {}, "floorMonitorAssignments"),
+      draftFloorField:Object.prototype.hasOwnProperty.call(envelope.officialEditWorkspace?.payload || {}, "floorMonitorAssignments"),
       serializedFloorAssignment: payload.floorMonitorAssignments?.find(item =>
         item.date === "2026/12/20" && String(item.teacherId) === String(assignment?.teacherId)
       ) || null
@@ -4483,7 +4483,9 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(after.printSignatureContainsFloorTeacher).toBe(true);
   expect(after.signatureHtmlContainsFloorTeacher).toBe(true);
   expect(after.signatureHtmlContainsVisibleFloorDutyTable).toBe(true);
-  expect(after.schemaVersion).toBe(7);
+  expect(after.schemaVersion).toBe(8);
+  expect(after.officialFloorField).toBe(false);
+  expect(after.draftFloorField).toBe(false);
   expect(after.serializedFloorAssignment).toMatchObject({
     date: "2026/12/20",
     periodId: "1",
@@ -4496,7 +4498,7 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-name]').fill("مراقب خارجي للطباعة فقط");
   await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-add-name]').click();
   await expect(page.locator("#edm-save-status")).toContainText(
-    "تم حفظ اسم مراقب الدور للطباعة في النسخة السحابية", { timeout: 15000 }
+    "تم حفظ اسم مراقب الدور للطباعة مستقلاً في النسخة السحابية", { timeout: 15000 }
   );
   const printOnlyName = await page.evaluate(() => {
     const item = (state.floorMonitorAssignments || []).find(entry =>
@@ -4520,12 +4522,8 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   expect(printOnlyName.matrix).not.toContain('<td class="om-teacher">مراقب خارجي للطباعة فقط</td>');
   // A directory teacher already assigned as a floor monitor must keep the dot.
   // The manual-only name is excluded above by its absence from the teacher rows.
-  const cloudEnvelope = calls.filter(call => call.action === "save_state")
-    .at(-1)?.payload;
-  const cloudCorePayload = Number(cloudEnvelope?.schemaVersion) === 8
-    ? (cloudEnvelope.officialEditWorkspace?.payload || cloudEnvelope.workspace?.payload || cloudEnvelope.officialSnapshot || {})
-    : cloudEnvelope;
-  const cloudPrintOnlyRecord = cloudCorePayload?.floorMonitorAssignments?.find(item =>
+  const cloudEnvelope = calls.latestCloudPayload();
+  const cloudPrintOnlyRecord = cloudEnvelope?.floorMonitorAssignments?.find(item =>
     item.displayName === "مراقب خارجي للطباعة فقط" && item.manualOnly === true
   );
   expect(cloudPrintOnlyRecord).toMatchObject({
@@ -4536,15 +4534,11 @@ test("floor monitor assignments persist separately, preserve core seats, and app
   });
   await page.locator('#edm-floor-monitor-list [data-edm-floor-monitor-remove-name]').click();
   await expect(page.locator("#edm-save-status")).toContainText(
-    "تم حفظ اسم مراقب الدور للطباعة في النسخة السحابية", { timeout: 15000 }
+    "تم حفظ اسم مراقب الدور للطباعة مستقلاً في النسخة السحابية", { timeout: 15000 }
   );
 
-  const finalCloudEnvelope = calls.filter(call => call.action === "save_state")
-    .at(-1)?.payload;
-  const finalCloudCorePayload = Number(finalCloudEnvelope?.schemaVersion) === 8
-    ? (finalCloudEnvelope.officialEditWorkspace?.payload || finalCloudEnvelope.workspace?.payload || finalCloudEnvelope.officialSnapshot || {})
-    : finalCloudEnvelope;
-  expect(finalCloudCorePayload?.floorMonitorAssignments).toContainEqual({
+  const finalCloudEnvelope = calls.latestCloudPayload();
+  expect(finalCloudEnvelope?.floorMonitorAssignments).toContainEqual({
     date: "2026/12/20",
     periodId: "1",
     teacherId: seeded.spare.id
