@@ -45,6 +45,50 @@ Deno.test("accepts schema v8 envelopes with an official snapshot and no draft", 
   assert(validExamPayload(envelope), "A v8 envelope must accept a validated v7 official snapshot.");
 });
 
+Deno.test("validates the independent reserve roster at the schema-v8 envelope boundary", () => {
+  const reserveTeacherAssignments = [
+    {
+      date: "2026/12/22",
+      periodId: "1",
+      teacherId: "teacher-1",
+      displayName: "معلم احتياط 1",
+      manualOnly: false,
+    },
+    {
+      date: "2026/12/22",
+      periodId: "2",
+      teacherId: "manual-reserve:abc123",
+      displayName: "اسم يدوي",
+      manualOnly: true,
+    },
+  ];
+  const envelope = {
+    schemaVersion: 8,
+    officialSnapshot: basePayload(),
+    workspace: null,
+    officialEditWorkspace: null,
+    recoveryWorkspaces: [],
+    reserveTeacherAssignments,
+  };
+  assert(validExamPayload(envelope),
+    "Independent period-specific reserve records must be accepted without entering the official snapshot.");
+
+  const duplicate = structuredClone(envelope);
+  duplicate.reserveTeacherAssignments.push({ ...duplicate.reserveTeacherAssignments[0] });
+  assert(!validExamPayload(duplicate),
+    "Duplicate independent reserve records must be rejected.");
+
+  const invalidDate = structuredClone(envelope);
+  invalidDate.reserveTeacherAssignments[0].date = "2026/02/31";
+  assert(!validExamPayload(invalidDate),
+    "Independent reserve records must use real calendar dates.");
+
+  const invalidManualId = structuredClone(envelope);
+  invalidManualId.reserveTeacherAssignments[1].teacherId = "manual-reserve:";
+  assert(!validExamPayload(invalidManualId),
+    "Manual reserve records must retain a non-empty stable manual ID.");
+});
+
 Deno.test("stores stale workspaces in a bounded, validated cloud recovery archive", () => {
   const recoveryRecord = {
     archivedAt: "2026-12-19T10:30:00.000Z",
