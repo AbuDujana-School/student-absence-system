@@ -29,7 +29,7 @@ test('service worker updates rotate both application caches', () => {
   assert.ok(sw.includes("new Request(new URL(path, self.registration.scope), { cache: 'reload' })"));
   assert.doesNotMatch(sw, /const CACHE_NAME = 'abudujana-app-v107';/, 'A new release must not reuse the retired app-shell cache');
   assert.doesNotMatch(sw, /const RUNTIME_CACHE = 'abudujana-static-v100';/, 'A new release must not reuse the retired runtime cache');
-  assert.equal(appBuildVersion, '2026-12-17-shared-monitor-days-2');
+  assert.equal(appBuildVersion, '2026-12-21-exam-free-day-auto-cover-1');
   assert.ok(html.includes('<link rel="preload" as="image" href="./assets/1796025364571.jpeg" fetchpriority="high">'));
   assert.ok(html.includes('<link rel="preload" as="image" href="./logo.png" fetchpriority="high">'));
   assert.ok(sw.includes('./teacher-attendance-compliance-data.js?v=20261129-server-attendance-1'));
