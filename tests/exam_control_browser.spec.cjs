@@ -15518,7 +15518,8 @@ test("independent floor-monitor ledger saves immediately alongside a preserved e
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"] [data-fm-person-row]'))
     .toHaveCount(0);
-  await expect(page.locator("#floor-monitor-manager-content .fm-draft-status")).toHaveCount(0);
+  await expect(page.locator("#floor-monitor-manager-content .fm-draft-status"))
+    .toContainText("سجل مراقبي الدور مستقل عن مسودة التشكيلة واعتمادها");
   await expect(page.locator("#floor-monitor-manager-content [data-fm-resume-draft]")).toHaveCount(0);
 
   const persisted = calls.latestCloudPayload();
