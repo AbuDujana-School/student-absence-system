@@ -43,6 +43,7 @@ const distributionManager = fs.readFileSync('exam-command-distribution-manager.j
 const interactiveEditor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
 const specialCommittee = fs.readFileSync('exam-command-special-committee.js', 'utf8');
 const floorMonitorManager = fs.readFileSync('exam-command-floor-monitor-manager.js', 'utf8');
+const reserveManager = fs.readFileSync('exam-command-reserve-manager.js', 'utf8');
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
 const printGates = fs.readFileSync('exam-command-print-gates.js', 'utf8');
 const officialPrintCenter = fs.readFileSync('exam-command-print-center.js', 'utf8');
@@ -81,11 +82,12 @@ const managementViewScriptHref = './exam-command-management-view.js?v=20261219-t
 const dialogViewsScriptHref = './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
 const cloudScriptHref = './exam-command-cloud.js?v=20261218-permission-workspace-5';
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261220-biology-legacy-cohort-guard-7';
+const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-reserve-teachers-1';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-whatsapp-order-release-days-1';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261221-whatsapp-order-release-days-1') &&
+const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-compact-1';
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-reserve-signature-above-floor-1';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261221-reserve-signature-above-floor-1') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -420,7 +422,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v347';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v348';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -554,6 +556,41 @@ assert.match(interactiveEditor, /affectedIds\.forEach\(id=>\{[\s\S]*?current\.re
   'The matrix must remove stale affected rows when a drag changes a teacher search match.');
 assert.ok(html.includes('src="' + distributionManagerScriptHref + '"'),
   'Exam Control must load the versioned distribution manager');
+assert.equal(html.split(reserveManagerScriptHref).length - 1, 1,
+  'Exam Control must load exactly one reserve teacher manager');
+assert.ok(html.includes('src="' + reserveManagerScriptHref + '"') &&
+  html.indexOf(distributionManagerScriptHref) < html.indexOf(reserveManagerScriptHref) &&
+  html.indexOf(reserveManagerScriptHref) < html.indexOf(officialPrintCenterScriptHref),
+  'Reserve manager must load after its distribution API and before the print center');
+assert.ok(sw.includes("'" + reserveManagerScriptHref + "'") &&
+  sw.includes("'" + officialPrintCenterScriptHref + "'"),
+  'The Service Worker must precache the reserve manager and the updated daily signature renderer');
+assert.ok(html.includes('id="edm-reserve-settings"') &&
+  html.indexOf('id="edm-reserve-settings"') < html.indexOf('id="edm-floor-monitor-settings"') &&
+  html.includes('id="modal-exam-reserve-manager"'),
+  'The reserve entry and modal must sit above the unchanged floor-monitor settings entry');
+assert.ok(reserveManager.includes('index += 3') &&
+  reserveManager.includes('erm-check-column') &&
+  reserveManager.includes('textarea id="erm-manual-names"') &&
+  reserveManager.includes('حفظ الاحتياط'),
+  'Reserve selector must show three names per compact column, accept pasted names and save them together');
+assert.ok(distributionManager.includes('window.ExamReserveManagerAPI') &&
+  distributionManager.includes('isCoreTeacherUnavailableOnDate') &&
+  distributionManager.includes('floorMonitorAssignments') &&
+  distributionManager.includes('reserveTeacherAssignments'),
+  'Reserve candidates must use same-day duty and correction availability checks and persist independently');
+assert.ok(officialPrintCenter.includes('reserveSectionHtml(pageReserves,pageReserveHeights)') &&
+  officialPrintCenter.includes('floorSectionHtml(pageFloors,pageFloorHeights)') &&
+  officialPrintCenter.includes('reserveTeachers:reserveTeachers') &&
+  officialPrintCenter.includes('data-reserve-count='),
+  'Daily signature PDF must add an independently counted reserve table before the floor-monitor table');
+assert.ok(html.includes('reserveTeacherAssignments: state.reserveTeacherAssignments') &&
+  html.includes('state.reserveTeacherAssignments = Array.isArray(parsed.reserveTeacherAssignments)') &&
+  html.includes('state.reserveTeacherAssignments = snapshot.reserveTeacherAssignments'),
+  'Reserve assignments must survive serialization, hydration and atomic rollback');
+assert.ok(payloadValidation.includes('validReserveTeacherAssignments') &&
+  payloadValidation.includes('"reserveTeacherAssignments"'),
+  'Cloud payload validation and delegated-edit protection must include reserve assignments');
 assert.ok(html.includes('id="exam-distribution-manager"') &&
   html.includes('id="edm-date-list"') && html.includes('id="edm-committee-body"') &&
   html.includes('id="edm-auto-run"'),
