@@ -991,6 +991,11 @@ test("WhatsApp daily message contains only the selected day period rosters", asy
   expect(message).not.toContain("المراقب الأول");
   expect(message).not.toContain("اللغة العربية");
   expect(message).not.toContain("التربية الإسلامية");
+  expect(message).not.toContain("&#");
+  expect(message).not.toContain("\\*");
+  expect(message).not.toContain("\\_");
+  expect(message).not.toContain("\\`");
+  expect(message).not.toContain("&#128203;");
   expect(message).toContain("المراقب الثاني");
 });
 
