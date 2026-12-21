@@ -22807,6 +22807,9 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
 test("daily signature Word export downloads an editable DOCX using the selected official date", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.distributionDirty = false;
+  payload.reserveTeacherAssignments = [{ date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-4" }];
+  payload.floorMonitorAssignments = [{ date:"2026/12/20", periodId:"1", subjectKey:"اختبار أول", teacherId:"duty-swap-teacher-2" }];
+  payload.floorMonitorSubjectLabels = {};
   await openExam(page, { role:"admin", payload, workspaceMode:false });
   await expectExamBootComplete(page);
   await page.locator("#btn-print-menu").click();
@@ -22816,8 +22819,8 @@ test("daily signature Word export downloads an editable DOCX using the selected 
   const availableDates = await page.locator("#official-print-date-single option").evaluateAll(options =>
     options.map(option => option.value).filter(Boolean)
   );
-  expect(availableDates.length).toBeGreaterThan(0);
-  const selectedDate = availableDates[0];
+  expect(availableDates).toContain("2026/12/20");
+  const selectedDate = "2026/12/20";
   await page.locator("#official-print-date-single").selectOption(selectedDate);
   const downloadPromise = page.waitForEvent("download");
   await page.locator('[data-official-word-kind="signature"]').click();
@@ -22833,6 +22836,10 @@ test("daily signature Word export downloads an editable DOCX using the selected 
   expect(packageText).toContain("aFChunk");
   expect(packageText).toContain("كشف التوقيع على المراقبة");
   expect(packageText).toContain("رقم اللجنة");
+  expect(packageText).toContain("الاحتياط");
+  expect(packageText).toContain("مراقب الدور");
+  expect(packageText).toContain("معلم تبديل 4");
+  expect(packageText).toContain("معلم تبديل 2");
   const [year,month,day] = selectedDate.split(/[/-]/);
   expect(packageText).toContain(`${day}/${month}/${year}`);
   expect(packageText).toContain("signature-duty-grid");
