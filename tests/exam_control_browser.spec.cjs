@@ -21931,9 +21931,45 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
   const floorPeriodTwo = page.locator('.fm-period-card[data-fm-period="2"]');
+  await page.evaluate(key => { window.__floorMonitorGrade11SubjectKey = key; }, projection.floorPeriods.find(item =>
+    item.subject === "الجغرافيا الاقتصادية" && item.periodId === "2"
+  ) ? (await page.evaluate(() => window.ExamFloorMonitorManagerAPI.getContext().exams.find(item =>
+    item.date === "2026/12/22" && item.periodId === "2" && item.subject === "الجغرافيا الاقتصادية"
+  )?.subjectKey || "")) : "");
   await expect(floorPeriodTwo).toContainText("الفترة الثانية");
   await expect(floorPeriodTwo).toContainText("11:00–13:00");
   await expect(floorPeriodTwo).toContainText("الجغرافيا الاقتصادية");
+
+  // Exercise the actual manager workflow: add a floor monitor to the
+  // Economic Geography period-2 card and save the day from the modal.
+  const floorCandidate = await page.evaluate(() => {
+    const exam = window.ExamFloorMonitorManagerAPI.getContext().exams.find(item =>
+      item.date === "2026/12/22" && item.periodId === "2" &&
+      item.subject === "الجغرافيا الاقتصادية"
+    );
+    if (!exam) return null;
+    const result = window.ExamFloorMonitorManagerAPI.getCandidates(
+      exam.date, exam.periodId, exam.subjectKey
+    );
+    const all = [...(result.exception || []), ...(result.subject || []), ...(result.other || [])];
+    const selected = all.find(item => item.id === "duty-swap-teacher-4");
+    return selected ? { subjectKey:exam.subjectKey, teacherId:selected.id, name:selected.name } : null;
+  });
+  expect(floorCandidate).toBeTruthy();
+  const geographyCard = floorPeriodTwo.locator(
+    '.fm-subject-card[data-subject-key="' + floorCandidate.subjectKey + '"]'
+  );
+  await geographyCard.locator("[data-fm-person-choice]").selectOption(floorCandidate.teacherId);
+  await geographyCard.locator("[data-fm-add-person]").click();
+  await expect(geographyCard.locator("[data-fm-person-row]")).toContainText(floorCandidate.name);
+  await page.locator('.fm-day-card[data-fm-day-card="2026/12/22"] [data-fm-save-day]').click();
+  await expect.poll(() => page.evaluate(() => state.floorMonitorAssignments.some(item =>
+    item.date === "2026/12/22" && item.periodId === "2" &&
+    item.subjectKey === window.__floorMonitorGrade11SubjectKey &&
+    item.teacherId === "duty-swap-teacher-4"
+  )), { timeout:15000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null))
+    .toBe("edit");
   await page.locator("#btn-floor-monitor-close").click();
   await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
   await page.locator("#btn-exam-reserve-manager").click();
@@ -21980,7 +22016,9 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
       distributionVersion: state.distributionVersion,
       distributionDirty: state.distributionDirty,
       examSchedule: state.examSchedule,
-      g11ClassSettings: state.g11ClassSettings
+      g11ClassSettings: state.g11ClassSettings,
+      draftFloor: JSON.stringify(StorageManager.serialize().officialEditWorkspace?.payload?.floorMonitorAssignments || []),
+      officialFloor: JSON.stringify(StorageManager.serialize().officialSnapshot?.floorMonitorAssignments || [])
     };
   });
   expect(rendered.reserveRows).toEqual([
@@ -22017,8 +22055,17 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     g11ClassSettings: rendered.g11ClassSettings
   });
   expect(protectedAfter).toBe(protectedBefore);
-  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe("edit");
   const savedEnvelope = await page.evaluate(() => StorageManager.serialize());
+  const savedDraftFloor = JSON.parse(rendered.draftFloor);
+  const officialFloor = JSON.parse(rendered.officialFloor);
+  expect(savedDraftFloor).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      date:"2026/12/22", periodId:"2",
+      subjectKey:floorCandidate.subjectKey, teacherId:"duty-swap-teacher-4"
+    })
+  ]));
+  expect(officialFloor.some(item => item.teacherId === "duty-swap-teacher-4")).toBe(false);
   expect(savedEnvelope.reserveTeacherAssignments).toHaveLength(2);
   expect(savedEnvelope.officialSnapshot.reserveTeacherAssignments).toBeUndefined();
   expect(rendered.distributionVersion).toBe(39);
@@ -22026,5 +22073,5 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
   expect(rendered.distributionDirty).toBe(false);
   expect(rendered.officialDistributionDirty).toBe(false);
   expect(calls.filter(call => call.action === "save_reserve_assignments")).toHaveLength(2);
-  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(1);
 });
