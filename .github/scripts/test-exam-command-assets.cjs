@@ -106,8 +106,12 @@ assert.ok(officialPrintCenter.includes('function signatureWordHtml(') &&
   officialPrintCenter.includes('function createSignatureDocx(') &&
   officialPrintCenter.includes('function zipWordParts(') &&
   officialPrintCenter.includes('data-official-word-kind="signature"') &&
-  officialPrintCenter.includes('aFChunk'),
-  'The daily signature report must offer an editable DOCX export from the same official report model.');
+  officialPrintCenter.includes('aFChunk') &&
+  officialPrintCenter.includes("makeCell(right,'34%'") &&
+  officialPrintCenter.includes("makeCell(center,'37%'") &&
+  officialPrintCenter.includes("makeCell(left,'29%'") &&
+  officialPrintCenter.includes('Noto Kufi Arabic'),
+  'The daily signature DOCX must use the final PDF header proportions and Arabic font families.');
 assert.match(officialPrintCenter, /hours: 'كشف رصد ساعات المراقبة الفعلية'/,
   'The hours report must use the exact PDF document title.');
 assert.match(officialPrintCenter, /أيام المراقبة<\/th>/,
