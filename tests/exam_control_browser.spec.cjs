@@ -13438,7 +13438,7 @@ test.skip("additional standby suggestions never reuse people selected for anothe
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
-test("legacy inclusive release dates stay visible and require explicit correction under the full-three-workday rule", async ({ page }) => {
+test("manager-selected correction dates are valid from the first working day after the exam", async ({ page }) => {
   const key = JSON.stringify(["grade9", "legacy-social-exam", "الدراسات الاجتماعية", "social"]);
   const payload = {
     ...structuredClone(EMPTY_EXAM_PAYLOAD),
@@ -13451,8 +13451,9 @@ test("legacy inclusive release dates stay visible and require explicit correctio
         start: "08:00", end: "10:00", startMin: 480, endMin: 600, hours: 2, periodId: "1",
         subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }
     ],
+    enableGradingRelease: true,
     gradingReleaseDecisions: {
-      [key]: { status: "release", date: "2026/12/24" }
+      [key]: { status: "release", date: "2026/12/22" }
     },
     teachers: {
       omani: [{ id: "legacy-social-teacher", name: "معلم الدراسات الاجتماعية", nat: "عماني",
@@ -13468,33 +13469,42 @@ test("legacy inclusive release dates stay visible and require explicit correctio
   const row = page.locator("#grading-release-control-rows tr[data-edm-release-row]").first();
   const dateInput = row.locator("[data-edm-release-date]");
 
-  // Never replace a legacy saved value silently. Show it for review, but do not
-  // treat it as an approved release when it fails the current three-full-day rule.
-  await expect(dateInput).toHaveValue("2026-12-24");
-  await expect(row).toContainText("التاريخ المحفوظ (2026-12-24) لا يحقق شرط ثلاثة أيام عمل كاملة");
-  await expect(row).not.toContainText("2026-12-27");
+  // The General Admin's first-working-day choice is valid and is preserved.
+  await expect(dateInput).toHaveValue("2026-12-22");
+  await expect(dateInput).toHaveAttribute("min", "2026-12-22");
+  await expect(row).toContainText("تفريغ معتمد في التاريخ الذي حدده المدير");
+  await expect(row).not.toContainText("غير صالح");
   const initialState = await page.evaluate(() => ({
     decision: state.gradingReleaseDecisions?.['["grade9","legacy-social-exam","الدراسات الاجتماعية","social"]'],
     releaseDay: ConstraintValidator.isGradingReleaseDay(
-      state.teachers.omani[0], "2026/12/24", state.releaseMap
+      state.teachers.omani[0], "2026/12/22", state.releaseMap
     )
   }));
-  expect(initialState.decision).toEqual({ status: "release", date: "2026/12/24" });
-  expect(initialState.releaseDay).toBe(false);
+  expect(initialState.decision).toEqual({ status: "release", date: "2026/12/22" });
+  expect(initialState.releaseDay).toBe(true);
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 
-  // Saving the old value is rejected. A manager must deliberately choose the
-  // earliest valid working date and save that explicit correction.
-  await row.locator("[data-edm-release-save]").click();
-  await expect(page.locator("#toast-container")).toContainText("يجب مرور ثلاثة أيام عمل كاملة");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
-
-  await dateInput.fill("2026-12-27");
+  // Saving the date selected by the administrator is accepted immediately.
   await row.locator("[data-edm-release-save]").click();
   await expect.poll(() => calls.some(call =>
     call.action === "save_state" &&
     call.payload?.gradingReleaseDecisions?.[key]?.status === "release" &&
-    call.payload?.gradingReleaseDecisions?.[key]?.date === "2026/12/27"
+    call.payload?.gradingReleaseDecisions?.[key]?.date === "2026/12/22"
+  ), { timeout: 15000 }).toBe(true);
+  await expect.poll(() => page.locator("#exam-cloud-status").textContent().then(value =>
+    /تم الحفظ السحابي/.test(value || "")
+  ), { timeout: 15000 }).toBe(true);
+
+  await dateInput.fill("2026-12-27");
+  await row.locator("[data-edm-release-save]").click();
+  await expect.poll(() => calls.some(call => {
+    if (call.action !== "save_state") return false;
+    const decisions = call.payload?.gradingReleaseDecisions ||
+      call.payload?.officialEditWorkspace?.payload?.gradingReleaseDecisions || {};
+    return decisions[key]?.status === "release" && decisions[key]?.date === "2026/12/27";
+  }), { timeout: 15000 }).toBe(true);
+  await expect.poll(() => page.locator("#exam-cloud-status").textContent().then(value =>
+    /تم الحفظ السحابي/.test(value || "")
   ), { timeout: 15000 }).toBe(true);
   const correctedState = await page.evaluate(() => ({
     date: state.gradingReleaseDecisions?.['["grade9","legacy-social-exam","الدراسات الاجتماعية","social"]']?.date,
@@ -18229,33 +18239,10 @@ test("interactive editor handles school-size drag-to-storage without rebuilding 
   expect(before.sourceAssigned).toBe("print-teacher-1");
 
   const savesBefore = calls.filter(call => call.action === "save_state").length;
-  // The editor has two independent scroll regions (the long committee board
-  // and the sticky storage pools). Scroll the target into its own pane first,
-  // then bring the source into view and read both current boxes after scrolling.
-  // This avoids dragging from a stale source coordinate after the browser scrolls
-  // the long page to reveal the sticky sidebar.
-  await heldPool.scrollIntoViewIfNeeded();
-  await source.scrollIntoViewIfNeeded();
-  const [sourceBox, heldBox] = await Promise.all([
-    source.boundingBox(),
-    heldPool.boundingBox()
-  ]);
-  expect(sourceBox).not.toBeNull();
-  expect(heldBox).not.toBeNull();
-  const sourceHit = await page.evaluate(({ x, y }) => {
-    const element = document.elementFromPoint(x, y);
-    const card = element?.closest?.('[data-editor-drag="seat"]');
-    return {
-      uid: card?.getAttribute("data-editor-uid") || "",
-      slot: card?.getAttribute("data-editor-slot") || ""
-    };
-  }, { x: sourceBox.x + sourceBox.width / 2, y: sourceBox.y + sourceBox.height / 2 });
-  expect(sourceHit).toEqual({ uid: "g9_1_c1", slot: "inv1" });
-  await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 12, sourceBox.y + sourceBox.height / 2 + 8, { steps: 2 });
-  await page.mouse.move(heldBox.x + heldBox.width / 2, heldBox.y + heldBox.height / 2, { steps: 12 });
-  await page.mouse.up();
+  // The storage tray follows normal document flow; Playwright scrolls the
+  // long committee board to the source and auto-scrolls to the tray target.
+  // Keep a trace so a failure identifies the exact seat and drop destination.
+  await source.dragTo(heldPool, { timeout: 15000 });
 
   const after = await page.evaluate(() => ({
     assigned: window.ExamInteractiveAssignmentEditor.getRows()
@@ -19440,7 +19427,7 @@ test("teacher-by-day matrix shows committee duties and leaves no-duty cells whit
     .evaluateAll(rows => rows.map(row => row.getAttribute("data-editor-matrix-teacher")));
   expect(sortedTeacherIds.indexOf("duty-swap-teacher-1")).toBeLessThan(sortedTeacherIds.indexOf("duty-swap-teacher-3"));
   const storagePosition = await editor.locator(".edm-ie-storage").evaluate(element => getComputedStyle(element).position);
-  expect(storagePosition).toBe("sticky");
+  expect(storagePosition).not.toBe("sticky");
   await expect(matrix.locator("thead th")).toHaveCount(8);
   const firstTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 1" });
   const thirdTeacher = matrix.locator("tbody tr").filter({ hasText: "معلم تبديل 3" });
@@ -21649,7 +21636,7 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
     poolsOverflowY: getComputedStyle(element.querySelector('.edm-ie-pools')).overflowY,
     poolsMaxHeight: getComputedStyle(element.querySelector('.edm-ie-pools')).maxHeight
   }));
-  expect(storageLayout.position).toBe('sticky');
+  expect(storageLayout.position).not.toBe('sticky');
   expect(storageLayout.position).not.toBe('fixed');
   expect(storageLayout.poolsOverflowY).toBe('auto');
   expect(storageLayout.poolsMaxHeight).not.toBe('none');
