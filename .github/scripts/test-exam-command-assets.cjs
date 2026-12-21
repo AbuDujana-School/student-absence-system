@@ -482,12 +482,12 @@ assert.deepEqual(interactiveFontSizes, [],
 assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr)"),
   'Each committee must stack its two monitor seats vertically so names and teacher workload details remain readable');
 assert.ok(interactiveEditor.includes("grid-template-columns:minmax(0,1fr) clamp(224px,17vw,240px)") &&
-  interactiveEditor.includes("position:static;top:auto;align-self:start;display:flex;flex-direction:column;width:100%;max-width:245px;height:auto;max-height:none;overflow:visible") &&
-  !interactiveEditor.includes("position:sticky;top:12px;align-self:start") &&
-  interactiveEditor.includes("max-height:58vh;min-height:120px;overflow-y:auto;overflow-x:hidden") &&
+  interactiveEditor.includes("edm-ie-storage{position:sticky;top:10px;align-self:start;z-index:8;max-height:calc(100vh - 20px);overflow:visible") &&
+  interactiveEditor.includes("edm-ie-pools{max-height:calc(100vh - 310px);min-height:120px;overflow-y:auto;overflow-x:hidden") &&
   interactiveEditor.includes("@media(max-width:1024px)") &&
-  interactiveEditor.includes("position:static;order:2;top:auto;width:100%;max-width:none;height:auto;max-height:none;overflow:visible"),
-  'The storage panel must follow page scroll in normal flow, keep long pools internally scrollable, and move below the board on narrow screens.');
+  interactiveEditor.includes("edm-ie-storage{position:sticky;top:8px;z-index:8;max-height:calc(100vh - 16px);overflow:visible") &&
+  interactiveEditor.includes("@media(max-width:560px)"),
+  'The storage tray must remain sticky beside the matrix while long teacher pools scroll independently at desktop, tablet and phone widths.');
 assert.ok(
   interactiveEditor.includes("#0F2A44") &&
   interactiveEditor.includes("#C59B27") &&
@@ -711,12 +711,12 @@ assert.match(rules, /best\.reserveShortage>0[\s\S]*?الاحتياط الأسا�
 
 assert.match(html, /StandbyAllocator: Object\.freeze/);
 assert.match(html, /standbyPlanner\.plan|StandbyAllocator/);
-assert.match(interactiveEditor, /edm-ie-storage\{position:static;top:auto;align-self:start;display:flex;flex-direction:column;width:100%;max-width:245px;height:auto;max-height:none;overflow:visible/,
-  'The storage side panel must scroll with normal page flow rather than remain sticky or fixed.');
-assert.match(interactiveEditor, /edm-ie-pools\{max-height:58vh;min-height:120px;overflow-y:auto/,
-  'The teacher pools must keep their own bounded vertical scroll area.');
-assert.match(browserTests, /storageLayout\.position\)\.not\.toBe\('sticky'\)[\s\S]*storageLayout\.poolsOverflowY\)\.toBe\('auto'\)/,
-  'The browser suite must verify normal-flow storage placement and internal pool scrolling.');
+assert.match(interactiveEditor, /edm-ie-storage\{position:sticky;top:10px;align-self:start;z-index:8;max-height:calc\(100vh - 20px\);overflow:visible/,
+  'The storage side panel must remain sticky beside the matrix while the page scrolls.');
+assert.match(interactiveEditor, /edm-ie-pools\{max-height:calc\(100vh - 310px\);min-height:120px;overflow-y:auto/,
+  'The teacher pools must keep their own viewport-bounded vertical scroll area.');
+assert.match(browserTests, /storageLayout\.position\)\.toBe\('sticky'\)[\s\S]*storageLayout\.poolsOverflowY\)\.toBe\('auto'\)/,
+  'The browser suite must verify sticky storage placement and internal pool scrolling.');
 const dragOverSource = interactiveEditor.slice(
   interactiveEditor.indexOf('function dragOver(event) {'),
   interactiveEditor.indexOf('function dragLeave(event) {')
