@@ -21637,6 +21637,8 @@ test("reserve teacher manager saves compact period-specific lists and prints the
     "مراقبو الدور"
   ]);
   expect(result.pages[0]).toContain('class="reserve-duty-columns" dir="rtl"');
+  expect(result.pages[0]).toContain('class="floor-duty-section reserve-duty-section" style="grid-column:1"');
+  expect(result.pages[0]).toContain('class="floor-duty-section reserve-duty-section" style="grid-column:2"');
   expect(result.pages[0].indexOf("الاحتياط — الفترة الأولى"))
     .toBeLessThan(result.pages[0].indexOf("الاحتياط — الفترة الثانية"));
   expect(result.pages[0].indexOf("الاحتياط — الفترة الثانية"))
