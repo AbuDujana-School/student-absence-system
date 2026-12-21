@@ -1345,9 +1345,8 @@
       const maximumReleaseDate = '';
       const releaseKey = String(row.key);
       const hasPendingDate = !policyLocked && pendingReleaseDateEdits.has(releaseKey);
-      // Preserve the exact legacy value for review. The minimum date is
-      // displayed separately and enforced by the save handler; never replace a
-      // previously saved decision in the input without an explicit manager edit.
+      // Preserve the exact saved value for review. The first working day after
+      // the exam is the input minimum; no additional three-day delay applies.
       const releaseDateInput = hasPendingDate
         ? String(pendingReleaseDateEdits.get(String(row.key)) || '')
         : (storedDate || expectedReleaseDate);
@@ -1359,8 +1358,8 @@
         : (hasPendingDate
           ? 'موعد معدل غير معتمد — راجع التاريخ ثم اعتمد هذا الصف'
           : (row.status === 'invalid'
-            ? 'التاريخ المحفوظ (' + (storedDate || '—') + ') غير صالح؛ أقرب تاريخ مسموح هو ' +
-              (minimumReleaseDate || 'غير محدد') + '.'
+            ? (row.statusLabel || 'تاريخ التفريغ غير صالح') +
+              (minimumReleaseDate ? ' — أول يوم عمل بعد الاختبار: ' + minimumReleaseDate : '')
             : (row.status === 'pending' && minimumReleaseDate
               ? (row.statusLabel || 'لم يحدد المدير قرار التفريغ') +
                 ' — أقرب تاريخ مسموح: ' + minimumReleaseDate
@@ -1459,12 +1458,12 @@
       const releaseOffset = row && typeof getSchoolWorkingDayOffset === 'function'
         ? getSchoolWorkingDayOffset(String(row.examDate || ''), date) : null;
       if (!row || row.policyLocked === true || !validDate ||
-          releaseOffset === null || releaseOffset < 3) {
+          releaseOffset === null || releaseOffset < 1) {
         const minimum = row && typeof getSchoolWorkingDayDate === 'function'
-          ? getSchoolWorkingDayDate(String(row.examDate || ''), 3).replace(/-/g, '/') : '';
+          ? getSchoolWorkingDayDate(String(row.examDate || ''), 1).replace(/-/g, '/') : '';
         const message = !validDate
           ? 'أدخل تاريخاً تقويمياً صحيحاً يحدده مدير النظام.'
-          : 'يجب مرور ثلاثة أيام عمل كاملة بعد الاختبار المؤهل؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.';
+          : 'اختر يوم عمل بعد الاختبار؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.';
         setStatus(message, 'bad');
         showToast('تعذر الاعتماد: ' + message, 'warning');
         return;
@@ -1611,10 +1610,10 @@
       }
       const releaseOffset = typeof getSchoolWorkingDayOffset === 'function'
         ? getSchoolWorkingDayOffset(String(row.examDate || ''), date) : null;
-      if (releaseOffset === null || releaseOffset < 3) {
+      if (releaseOffset === null || releaseOffset < 1) {
         const minimum = typeof getSchoolWorkingDayDate === 'function'
-          ? getSchoolWorkingDayDate(String(row.examDate || ''), 3).replace(/-/g, '/') : '';
-        showToast('يجب مرور ثلاثة أيام عمل كاملة بعد الاختبار المؤهل؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.', 'warning');
+          ? getSchoolWorkingDayDate(String(row.examDate || ''), 1).replace(/-/g, '/') : '';
+        showToast('اختر يوم عمل بعد الاختبار؛ أقرب تاريخ مسموح هو '+(minimum||'غير محدد')+'.', 'warning');
         return false;
       }
       decision = { status: 'release', date };
@@ -3268,6 +3267,10 @@
     return context.teachers.map(person => {
       const id = String(person.id);
       const source = roster.find(item => String(item?.id || '') === id);
+      // A manager may appoint a teacher as reserve on a free/rest day.
+      // Do not apply the committee absence/excuse filter to this separate role.
+      // Real same-day committee, floor, special, correction and Grade 12 duties
+      // remain excluded.
       const isEligible = !!source && !committeeIds.has(id) && !floorIds.has(id) &&
         !specialIds.has(id) && !hasCorrectionDuty(source) &&
         !(typeof isCoreTeacherUnavailableOnDate === 'function' &&
