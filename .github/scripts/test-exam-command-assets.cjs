@@ -1737,7 +1737,7 @@ assert.ok(dailySignaturePageSource.length > 0 &&
   !dailySignaturePageSource.includes('مدير المدرسة') &&
   !dailySignaturePageSource.includes('class="os-approvals"'),
   'Daily signature sheet must not append approval boxes or unrelated signatories');
-assert.ok(officialPrintCenter.includes('مراقبو الدور</div>') &&
+assert.ok(officialPrintCenter.includes('مراقب الدور</div>') &&
   officialPrintCenter.includes('state.floorMonitorAssignments') &&
   officialPrintCenter.includes('i+=12'),
   'Daily signature sheet must include only the saved independent floor-monitor assignments, not the legacy reserve pool');
