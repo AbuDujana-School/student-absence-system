@@ -2,6 +2,7 @@ import {
   isDelegatedExamWorkspaceSaveAllowed,
   preserveExamRecoveryArchiveWhenOmitted,
   validExamPayload,
+  validIndependentFloorMonitorLedger,
 } from "./payload-validation.ts";
 
 function assert(condition: boolean, message: string): void {
@@ -87,6 +88,74 @@ Deno.test("validates the independent reserve roster at the schema-v8 envelope bo
   invalidManualId.reserveTeacherAssignments[1].teacherId = "manual-reserve:";
   assert(!validExamPayload(invalidManualId),
     "Manual reserve records must retain a non-empty stable manual ID.");
+});
+
+Deno.test("validates independent floor-monitor assignments and subject labels at the schema-v8 envelope boundary", () => {
+  const officialSnapshot = basePayload() as ExamPayloadFixture & Record<string, unknown>;
+  officialSnapshot.teachers.omani = [
+    { id: "floor-ledger-teacher", name: "مراقب الدور" },
+  ];
+  officialSnapshot.examSchedule = [
+    {
+      id: "floor-ledger-first", stageId: "grade11", grade: "حادي عشر",
+      subject: "الكيمياء", date: "2026/12/22", periodId: "1",
+      start: "08:00", end: "10:30", startMin: 480, endMin: 630,
+    },
+    {
+      id: "floor-ledger-second", stageId: "grade11", grade: "حادي عشر",
+      subject: "الجغرافيا الاقتصادية", date: "2026/12/22", periodId: "2",
+      start: "11:00", end: "13:00", startMin: 660, endMin: 780,
+    },
+  ];
+  const floorMonitorAssignments = [
+    {
+      date: "2026/12/22", periodId: "2", subjectKey: "الجغرافيا الاقتصاديه",
+      teacherId: "floor-ledger-teacher",
+    },
+    {
+      date: "2026/12/22", periodId: "2", subjectKey: "الجغرافيا الاقتصاديه",
+      teacherId: "manual-floor:typed-abc123", displayName: "مراقب خارجي", manualOnly: true,
+    },
+  ];
+  const floorMonitorSubjectLabels = {
+    "2026/12/22|2|الجغرافيا الاقتصاديه": "الجغرافيا الاقتصادية",
+  };
+  const envelope = {
+    schemaVersion: 8,
+    officialSnapshot,
+    workspace: null,
+    officialEditWorkspace: null,
+    recoveryWorkspaces: [],
+    reserveTeacherAssignments: [],
+    floorMonitorAssignments,
+    floorMonitorSubjectLabels,
+  };
+  assert(validIndependentFloorMonitorLedger(
+    floorMonitorAssignments, floorMonitorSubjectLabels, officialSnapshot
+  ), "The independent floor ledger must accept the Grade 11 second-period subject and a print-only name.");
+  assert(validExamPayload(envelope),
+    "Schema-v8 must accept floor-monitor records outside the official distribution snapshot.");
+  assert(!Object.prototype.hasOwnProperty.call(officialSnapshot, "floorMonitorAssignments"),
+    "The independent ledger must not be nested inside the approved distribution.");
+
+  const duplicateTeacher = structuredClone(envelope);
+  duplicateTeacher.floorMonitorAssignments.push({
+    date: "2026/12/22", periodId: "1", teacherId: "floor-ledger-teacher",
+  });
+  assert(!validExamPayload(duplicateTeacher),
+    "A directory teacher must not receive two active floor-monitor periods on one day.");
+
+  const badManualName = structuredClone(envelope);
+  badManualName.floorMonitorAssignments[1].displayName = "   ";
+  assert(!validExamPayload(badManualName),
+    "A print-only floor monitor must retain a non-empty display name.");
+
+  const badLabelDate = structuredClone(envelope);
+  badLabelDate.floorMonitorSubjectLabels = {
+    "2026/02/31|2|الجغرافيا الاقتصاديه": "الجغرافيا الاقتصادية",
+  };
+  assert(!validExamPayload(badLabelDate),
+    "Independent floor-monitor subject labels must use real dates and period-scoped keys.");
 });
 
 Deno.test("stores stale workspaces in a bounded, validated cloud recovery archive", () => {
