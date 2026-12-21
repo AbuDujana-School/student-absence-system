@@ -3169,9 +3169,9 @@
 
   function reserveNameKey(value) {
     return String(value || '').normalize('NFKC')
-      .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
       .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
-      .replace(/\\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 160);
+      .replace(/\s+/g, ' ').trim().toLocaleLowerCase('ar').slice(0, 160);
   }
 
   function getReserveTeacherContext() {
@@ -3273,7 +3273,7 @@
     const keyDate = dayKey(date), keyPeriod = String(periodId || '').trim();
     const context = getReserveTeacherContext();
     const activeDay = context.dates.find(day => day.date === keyDate);
-    if (!/^\\d{4}\\/\\d{2}\\/\\d{2}$/.test(keyDate) ||
+    if (!/^\d{4}\/\d{2}\/\d{2}$/.test(keyDate) ||
         !activeDay || !activeDay.periods.some(period => period.id === keyPeriod)) {
       showToast('اختر يوماً وفترة موجودين في جدول الاختبارات.', 'error');
       return false;
@@ -3290,11 +3290,11 @@
       }
       selectedNames.push({date:keyDate,periodId:keyPeriod,teacherId:id,displayName:person.name,manualOnly:false});
     }
-    const rawManual = Array.isArray(manualNames) ? manualNames : String(manualNames || '').split(/[\\r\\n,،;؛]+/);
+    const rawManual = Array.isArray(manualNames) ? manualNames : String(manualNames || '').split(/[\r\n,،;؛]+/);
     const normalizedManual = [];
     const seenNames = new Set(selectedNames.map(item => reserveNameKey(item.displayName)));
     for (const raw of rawManual) {
-      const name = String(raw || '').replace(/\\s+/g,' ').trim().slice(0,160);
+      const name = String(raw || '').replace(/\s+/g,' ').trim().slice(0,160);
       const normalized = reserveNameKey(name);
       if (!normalized || seenNames.has(normalized)) continue;
       if (name.length < 2) {
