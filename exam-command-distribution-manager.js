@@ -386,8 +386,14 @@
     if (isCoreTeacherUnavailableOnDate(teacher, dateValue)) {
       return 'المعلم مكلف فعلياً بمراقبة الصف الثاني عشر في اليوم نفسه.';
     }
+    const releaseMap = activeProposal()?.releaseMap || state.coreReleaseMap || state.releaseMap || {};
+    if (typeof ConstraintValidator !== 'undefined' &&
+        typeof ConstraintValidator.isGradingReleaseDay === 'function' &&
+        ConstraintValidator.isGradingReleaseDay(teacher, dateValue, releaseMap)) {
+      return 'المعلم لديه تفريغ للتصحيح في هذا اليوم (' + dateValue + ') ولا يجوز تكليفه بمراقبة الدور.';
+    }
     // Floor monitoring is an administrator-selected support duty, not a committee assignment.
-    // Teachers released for correction may still be selected for this duty manually.
+    // Released teachers cannot receive any supervision duty on their correction day.
     // Floor monitors supervise corridors and common areas, not exam rooms.
     // Their teaching subject must not block a floor-monitor duty.
     // A dirty distribution is still the currently saved duty roster until a new
@@ -2951,6 +2957,11 @@
       floorSubjectKey(item.subjectKey || '') === keySubject
     ).map(item => String(item.teacherId || '')).filter(Boolean));
     const activeFloorPeriodKeys = new Set(context.exams.map(exam => exam.date + '|' + exam.periodId));
+    const releaseMap = activeProposal()?.releaseMap || state.coreReleaseMap || state.releaseMap || {};
+    const hasCorrectionRelease = teacher =>
+      typeof ConstraintValidator !== 'undefined' &&
+      typeof ConstraintValidator.isGradingReleaseDay === 'function' &&
+      ConstraintValidator.isGradingReleaseDay(teacher, keyDate, releaseMap);
     const coreIds = new Set((state.assignments || []).filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id]).filter(Boolean).map(String));
     // Only active special-committee duties block a floor-monitor candidate.
@@ -2986,6 +2997,7 @@
       if (currentGroupIds.has(teacher.id)) return !!source;
       return source && repeatAllowed && !coreIds.has(teacher.id) &&
         !specialDutyIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
+        !hasCorrectionRelease(source) &&
         // Floor monitors do not enter exam rooms. Subject compatibility is a
         // committee-invigilation rule, not a floor-monitor eligibility rule.
         !isCoreTeacherUnavailableOnDate(source, keyDate);
