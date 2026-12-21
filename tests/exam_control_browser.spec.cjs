@@ -2780,6 +2780,12 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     ExamOfficialPrintCenter.refreshDateOptions();
     const dateMode = document.getElementById("official-print-date-mode");
     const singleDate = document.getElementById("official-print-date-single");
+    const originalDateControls = {
+      mode:dateMode?.value || "all",
+      single:singleDate?.value || "",
+      from:document.getElementById("official-print-date-from")?.value || "",
+      to:document.getElementById("official-print-date-to")?.value || ""
+    };
     if (!singleDate || ![...singleDate.options].some(option => option.value === "2026/12/20")) {
       throw new Error("The Word regression date 2026/12/20 is not available in the official print controls");
     }
@@ -2798,6 +2804,20 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
     await signatureWordBlobRead;
     URL.createObjectURL = originalCreateObjectURL;
     HTMLAnchorElement.prototype.click = originalAnchorClick;
+    // Restore the exact print filter to keep the rest of this broad regression
+    // independent of the one-day DOCX capture above.
+    dateMode.value = originalDateControls.mode;
+    dateMode.dispatchEvent(new Event("change", { bubbles:true }));
+    const restoreSelect = (id,value) => {
+      const select = document.getElementById(id);
+      if (select && [...select.options].some(option => option.value === value)) select.value = value;
+    };
+    restoreSelect("official-print-date-single",originalDateControls.single);
+    restoreSelect("official-print-date-from",originalDateControls.from);
+    restoreSelect("official-print-date-to",originalDateControls.to);
+    dateMode.dispatchEvent(new Event("change", { bubbles:true }));
+    document.getElementById("official-print-date-from")?.dispatchEvent(new Event("change", { bubbles:true }));
+    document.getElementById("official-print-date-to")?.dispatchEvent(new Event("change", { bubbles:true }));
     const signatureWordContainsReserve = signatureWordXml.includes("معلم احتياط فعلي");
     const signatureWordContainsFloor = signatureWordXml.includes("معلم مراقب دور فعلي") ||
       signatureWordXml.includes("مجيد العقمي");
