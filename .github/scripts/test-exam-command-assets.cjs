@@ -1873,7 +1873,7 @@ assert.ok(officialPrintCenter.includes('function signatureGradeHtml(') &&
   officialPrintCenter.includes('sig-signatures{width:26%!important;padding:0!important;background-clip:padding-box!important;}') &&
   officialPrintCenter.includes("if (kind === 'signature') return '9mm 10mm';"),
   'Signature sheet must use the Noto navy/gold design and paginate by content, capacity and committee count');
-assert.ok(signatureFloorPageSource.includes('if (!rowItems.length && !floorItems.length) return') &&
+assert.ok(signatureFloorPageSource.includes("if (!rowItems.length && !reserveItems.length && !floorItems.length) return ''") &&
   signatureFloorPageSource.includes('var floorOnlyPages = [];') &&
   signatureFloorPageSource.includes('function floorSectionHtml(items, heights)') &&
   signatureHtmlSource.includes("if (!periods.length && entry.scope !== 'grade12')") &&
