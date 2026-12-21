@@ -13449,7 +13449,7 @@ test("legacy inclusive release dates stay visible and require explicit correctio
   // treat it as an approved release when it fails the current three-full-day rule.
   await expect(dateInput).toHaveValue("2026-12-24");
   await expect(row).toContainText("التاريخ المحفوظ (2026-12-24) غير صالح");
-  await expect(row).toContainText("2026-12-27");
+  await expect(row).not.toContainText("2026-12-27");
   const initialState = await page.evaluate(() => ({
     decision: state.gradingReleaseDecisions?.['["grade9","legacy-social-exam","الدراسات الاجتماعية","social"]'],
     releaseDay: ConstraintValidator.isGradingReleaseDay(
