@@ -997,6 +997,22 @@ test("WhatsApp daily message contains only the selected day period rosters", asy
   expect(message).not.toContain("\\`");
   expect(message).not.toContain("&#128203;");
   expect(message).not.toContain("المراقب الثاني");
+
+  const nextDayMessage = await page.evaluate(() => {
+    state.examSchedule = [{
+      id:"wa-wednesday", stageId:"grade9", grade:"تاسع", day:"الأربعاء",
+      date:"2026/12/23", periodId:"1", start:"08:00", end:"10:00",
+      startMin:480, endMin:600, hours:2, subject:"العلوم", subjKeys:["العلوم"]
+    }];
+    state.assignments = [{
+      uid:"wa-wednesday_c1", inv1Id:"duty-swap-teacher-4", inv2Id:null
+    }];
+    return window.ExamOfficialPrintCenter.whatsappDailyMessage("2026/12/23");
+  });
+  expect(nextDayMessage).toContain("*📋 كشف مراقبي الاختبارات ليوم الأربعاء*");
+  expect(nextDayMessage).toContain("1. معلم تبديل 4");
+  expect(nextDayMessage).not.toContain("معلم تبديل 1");
+  expect(nextDayMessage).not.toContain("2026 / 12 / 20");
 });
 
 test("WhatsApp daily roster keeps approved floor monitors while an edit draft removes them", async ({ page }) => {
@@ -1943,7 +1959,7 @@ test("official print center is available in the administrator control panel", as
   await expect(page.locator('[data-official-print-kind="signature"]')).toHaveText("طباعة");
   await expect(page.locator('[data-official-print-kind="signature"]').locator("xpath=../..")).toContainText("كشف المراقبة اليومي");
   await expect(page.locator("#official-print-center-controls")).toContainText("كشف المراقبة اليومي");
-  await expect(page.locator("#official-whatsapp-title")).toHaveText("واتساب المراقبين غدًا");
+  await expect(page.locator("#official-whatsapp-title")).toHaveText("رسائل واتساب اليومية");
   await expect(page.locator("#official-whatsapp-days [data-wa-date]")).toHaveCount(9);
   await expect(page.locator("#official-whatsapp-days")).toContainText("الاثنين — 21/12/2026");
   await expect(page.locator("#official-whatsapp-days")).toContainText("الأربعاء — 30/12/2026");
