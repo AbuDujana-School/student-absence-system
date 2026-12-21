@@ -19360,6 +19360,59 @@ test("teacher-by-day matrix shows committee duties and leaves no-duty cells whit
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 });
 
+test("interactive actual-hours matrix includes paid Grade 12 duties and adds them to each teacher's total", async ({ page }) => {
+  const payload = structuredClone(EMPTY_EXAM_PAYLOAD);
+  payload.examStages = [
+    { id: "grade9", label: "تاسع", sections: 1, committeeNumbers: [1], sortOrder: 9, tone: "grade9" },
+    { id: "grade12", label: "ثاني عشر", sections: 1, committeeNumbers: [1], sortOrder: 12, tone: "grade12" }
+  ];
+  payload.examSchedule = [
+    { id: "hours-matrix-core", stageId: "grade9", grade: "تاسع", day: "الأحد", date: "2026/12/20",
+      periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      hours: 2, subject: "اللغة العربية", subjKeys: ["اللغة العربية"] },
+    { id: "hours-matrix-paid", stageId: "grade12", grade: "ثاني عشر", day: "الاثنين", date: "2026/12/21",
+      periodId: "1", start: "08:00", end: "10:00", startMin: 480, endMin: 600,
+      hours: 2, subject: "الرياضيات", subjKeys: ["الرياضيات"] }
+  ];
+  payload.teachers = {
+    omani: [
+      { id: "hours-matrix-core-teacher", name: "مراقب التاسع", nat: "عماني", subject: "أخصائي",
+        directoryGroup: "specialists", stageIds: ["grade9", "grade12"], excludedDates: [] },
+      { id: "hours-matrix-paid-teacher", name: "مراقب الثاني عشر", nat: "عماني", subject: "أخصائي",
+        directoryGroup: "specialists", stageIds: ["grade12"], excludedDates: [] }
+    ],
+    expat: []
+  };
+  payload.monitorCountByStageDate = {
+    "grade9|2026/12/20": 1,
+    "grade12|2026/12/21": 1
+  };
+  payload.monitorNationalityByStageDate = {};
+  payload.assignments = [
+    { uid: "hours-matrix-core_c1", inv1Id: "hours-matrix-core-teacher", inv2Id: null },
+    { uid: "hours-matrix-paid_c1", inv1Id: "hours-matrix-paid-teacher", inv2Id: null }
+  ];
+  payload.distributionDirty = false;
+  payload.distributionVersion = 4;
+  payload.lastDistributedAt = "2026-12-10T06:00:00.000Z";
+  await openExam(page, { role: "admin", payload, workspaceMode: "edit" });
+  await expect(page.locator("body")).not.toHaveClass(/exam-booting/, { timeout: 15000 });
+  await page.evaluate(() => window.openExamDistributionManager());
+  const editor = page.locator("#edm-interactive-editor");
+  await expect(editor).toBeVisible();
+  await editor.locator('[data-editor-view="matrix"]').click();
+  const matrix = editor.locator(".edm-ie-matrix");
+  const paidRow = matrix.locator('tr[data-editor-matrix-teacher="hours-matrix-paid-teacher"]');
+  await expect(paidRow).toBeVisible();
+  await expect(paidRow.locator(".matrix-grade12-mark.is-yes")).toContainText("✓");
+  await expect(paidRow.locator(".matrix-core-total")).toContainText("0");
+  await expect(paidRow.locator(".matrix-total")).toContainText("2");
+  const coreRow = matrix.locator('tr[data-editor-matrix-teacher="hours-matrix-core-teacher"]');
+  await expect(coreRow.locator(".matrix-grade12-mark.is-no")).toBeVisible();
+  await expect(coreRow.locator(".matrix-core-total")).toContainText("2");
+  await expect(coreRow.locator(".matrix-total")).toContainText("2");
+});
+
 test("matrix committee drag patches only the source and target teacher rows", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.monitorCountByStageDate = {
