@@ -10903,13 +10903,11 @@ test("correction release is chosen independently for each subject and stage", as
         return selectedPlan.scheduleRows.find(row => row.key === mathBasic.key)?.status === "invalid" &&
           !ConstraintValidator.isGradingReleaseDay(math11, date, selectedPlan.releaseMap);
       };
-      // The current school rule requires three complete working days after the exam.
-      // 11 May is the earliest valid date after the 5 May exam; weekends and
-      // malformed calendar dates must never create a release entitlement.
-      return isReleased("2032/05/11") &&
-        isReleased("2032/05/12") &&
-        isRejected("2032/05/10") &&
-        isRejected("2032/05/14") &&
+      // The General Admin chooses the cohort correction date. The first
+      // working day after the exam is valid; weekend and malformed dates remain invalid.
+      return isReleased("2032/05/09") &&
+        isReleased("2032/05/10") &&
+        isRejected("2032/05/06") &&
         isRejected("2032/02/30");
     })();
 
@@ -13436,7 +13434,7 @@ test.skip("additional standby suggestions never reuse people selected for anothe
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 });
 
-test("legacy inclusive release dates stay visible and require explicit correction under the full-three-workday rule", async ({ page }) => {
+test("manager-selected correction dates are valid from the first working day after the exam", async ({ page }) => {
   const key = JSON.stringify(["grade9", "legacy-social-exam", "الدراسات الاجتماعية", "social"]);
   const payload = {
     ...structuredClone(EMPTY_EXAM_PAYLOAD),
@@ -13450,7 +13448,7 @@ test("legacy inclusive release dates stay visible and require explicit correctio
         subject: "الدراسات الاجتماعية", subjKeys: ["الدراسات الاجتماعية"] }
     ],
     gradingReleaseDecisions: {
-      [key]: { status: "release", date: "2026/12/24" }
+      [key]: { status: "release", date: "2026/12/22" }
     },
     teachers: {
       omani: [{ id: "legacy-social-teacher", name: "معلم الدراسات الاجتماعية", nat: "عماني",
@@ -13466,26 +13464,29 @@ test("legacy inclusive release dates stay visible and require explicit correctio
   const row = page.locator("#grading-release-control-rows tr[data-edm-release-row]").first();
   const dateInput = row.locator("[data-edm-release-date]");
 
-  // Never replace a legacy saved value silently. Show it for review, but do not
-  // treat it as an approved release when it fails the current three-full-day rule.
-  await expect(dateInput).toHaveValue("2026-12-24");
-  await expect(row).toContainText("التاريخ المحفوظ (2026-12-24) غير صالح");
-  await expect(row).toContainText("2026-12-27");
+  // Keep the administrator's selected date unchanged. The first working day
+  // after the exam is valid and must not be pushed to a three-day minimum.
+  await expect(dateInput).toHaveValue("2026-12-22");
+  await expect(dateInput).toHaveAttribute("min", "2026-12-22");
+  await expect(row).toContainText("تفريغ معتمد في التاريخ الذي حدده المدير");
+  await expect(row).not.toContainText("غير صالح");
   const initialState = await page.evaluate(() => ({
     decision: state.gradingReleaseDecisions?.['["grade9","legacy-social-exam","الدراسات الاجتماعية","social"]'],
     releaseDay: ConstraintValidator.isGradingReleaseDay(
-      state.teachers.omani[0], "2026/12/24", state.releaseMap
+      state.teachers.omani[0], "2026/12/22", state.releaseMap
     )
   }));
-  expect(initialState.decision).toEqual({ status: "release", date: "2026/12/24" });
+  expect(initialState.decision).toEqual({ status: "release", date: "2026/12/22" });
   expect(initialState.releaseDay).toBe(false);
   expect(calls.some(call => call.action === "save_state")).toBe(false);
 
-  // Saving the old value is rejected. A manager must deliberately choose the
-  // earliest valid working date and save that explicit correction.
+  // Saving the administrator's selected first-working-day date is accepted.
   await row.locator("[data-edm-release-save]").click();
-  await expect(page.locator("#toast-container")).toContainText("يجب مرور ثلاثة أيام عمل كاملة");
-  expect(calls.some(call => call.action === "save_state")).toBe(false);
+  await expect.poll(() => calls.some(call =>
+    call.action === "save_state" &&
+    call.payload?.gradingReleaseDecisions?.[key]?.status === "release" &&
+    call.payload?.gradingReleaseDecisions?.[key]?.date === "2026/12/22"
+  ), { timeout: 15000 }).toBe(true);
 
   await dateInput.fill("2026-12-27");
   await row.locator("[data-edm-release-save]").click();
@@ -21559,6 +21560,9 @@ test("teacher-day matrix drag and drop moves an occupied committee seat into tem
 
 test("reserve teacher manager saves compact period-specific lists and prints them above floor monitors", async ({ page }) => {
   const payload = buildWorkspaceApprovalFixture();
+  const reserveOnRestDay = [...payload.teachers.omani, ...payload.teachers.expat]
+    .find(teacher => teacher.id === "duty-swap-teacher-4");
+  reserveOnRestDay.excludedDates = ["2026/12/20"];
   payload.floorMonitorAssignments = [{
     date:"2026/12/20", periodId:"1", teacherId:"duty-swap-teacher-2"
   }];
@@ -21615,7 +21619,7 @@ test("reserve teacher manager saves compact period-specific lists and prints the
 
   const availableIds = await page.locator("#exam-reserve-manager-content input[data-reserve-teacher-id]")
     .evaluateAll(inputs => inputs.map(input => input.getAttribute("data-reserve-teacher-id")));
-  expect(availableIds).toContain("duty-swap-teacher-4");
+  expect(availableIds).toContain("duty-swap-teacher-4"); // Manager-selected reserve on a free/rest day remains eligible.
   expect(availableIds).not.toContain("duty-swap-teacher-1");
   expect(availableIds).not.toContain("duty-swap-teacher-2");
   expect(availableIds).not.toContain("duty-swap-teacher-7");
