@@ -21662,7 +21662,11 @@ test("reserve teacher manager saves compact period-specific lists and prints the
     activeMode: window.ExamDistributionWorkspace?.activeMode || null,
     hasDraft: window.ExamDistributionWorkspace?.hasDraft || false
   }))).toEqual({ activeMode: null, hasDraft: false });
-  await page.evaluate(() => window.openExamDistributionManager("settings"));
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-home-view")).toBeVisible();
+  await page.locator("#edm-home-settings").click();
+  await expect(page.locator("#edm-settings-view")).toBeVisible();
+  expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
   await expect(page.locator("#btn-exam-reserve-manager")).toBeVisible();
   await page.evaluate(() => {
     const releaseTeacher = [...state.teachers.omani, ...state.teachers.expat]
@@ -21874,7 +21878,10 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
     subject: "الجغرافيا الاقتصادية", periodId: "2", startMin: 660, endMin: 780
   });
 
-  await page.evaluate(() => window.openExamDistributionManager("settings"));
+  await page.evaluate(() => window.openExamDistributionManager());
+  await expect(page.locator("#edm-home-view")).toBeVisible();
+  await page.locator("#edm-home-settings").click();
+  await expect(page.locator("#edm-settings-view")).toBeVisible();
   expect(await page.evaluate(() => window.ExamDistributionWorkspace?.activeMode || null)).toBe(null);
   await page.locator("#btn-floor-monitor-manager").click();
   await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible();
