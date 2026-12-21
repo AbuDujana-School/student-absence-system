@@ -113,7 +113,7 @@ async function navigate(path) {
   const dashboardCssUrl = scope + 'pearl-emerald-royale.css?v=20261220-dashboard-palette-2';
   const coreUrl = scope + './exam-command-core.js?v=20261214-science-directory-1';
   const dateUtilsUrl = scope + './exam-command-date-utils.js?v=20261212-date-utils-2';
-  const rulesUrl = scope + './exam-command-rules.js?v=20261220-g11-release-subject-groups-1';
+  const rulesUrl = scope + './exam-command-rules.js?v=20261221-manager-selected-release-dates-1';
   const viewerUrl = scope + './exam-command-viewer.js?v=20261216-committee-overrides-1';
   const reportsUrl = scope + './exam-command-reports.js?v=20261218-grade12-paid-print-1';
   const officialPrintCenterUrl = scope + './exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-6';
@@ -128,7 +128,7 @@ async function navigate(path) {
   const dialogViewsUrl = scope + './exam-command-dialog-views.js?v=20261217-cross-day-exchange-2';
   const cloudUrl = scope + './exam-command-cloud.js?v=20261218-permission-workspace-5';
   const printGatesUrl = scope + './exam-command-print-gates.js?v=20261214-unconditional-print-2';
-  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261221-reserve-period-context-1';
+  const distributionManagerUrl = scope + './exam-command-distribution-manager.js?v=20261221-first-workday-release-2';
   const interactiveEditorUrl = scope + './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10';
   const floorMonitorManagerUrl = scope + './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
   const reserveManagerUrl = scope + './exam-command-reserve-manager.js?v=20261221-reserve-compact-1';
