@@ -145,6 +145,42 @@ async function getAccess(principal: Principal) {
   };
 }
 
+function storedReserveAssignments(payload: unknown): unknown[] {
+  if (!isPlainObject(payload)) return [];
+  if (payload.schemaVersion === 8) {
+    if (Array.isArray(payload.reserveTeacherAssignments)) return payload.reserveTeacherAssignments;
+    const official = isPlainObject(payload.officialSnapshot) ? payload.officialSnapshot : {};
+    return Array.isArray(official.reserveTeacherAssignments) ? official.reserveTeacherAssignments : [];
+  }
+  return Array.isArray(payload.reserveTeacherAssignments) ? payload.reserveTeacherAssignments : [];
+}
+
+function stripReserveFromCore(payload: unknown): Record<string, unknown> {
+  const core = isPlainObject(payload) ? { ...payload } : {};
+  delete core.reserveTeacherAssignments;
+  return core;
+}
+
+function attachIndependentReserveAssignments(
+  envelope: Record<string, unknown>,
+  reserveAssignments: unknown[],
+): Record<string, unknown> {
+  const next: Record<string, unknown> = {
+    ...envelope,
+    reserveTeacherAssignments: reserveAssignments,
+  };
+  if (isPlainObject(envelope.officialSnapshot)) {
+    next.officialSnapshot = stripReserveFromCore(envelope.officialSnapshot);
+  }
+  for (const key of ["workspace", "officialEditWorkspace"] as const) {
+    const workspace = envelope[key];
+    if (isPlainObject(workspace) && isPlainObject(workspace.payload)) {
+      next[key] = { ...workspace, payload: stripReserveFromCore(workspace.payload) };
+    }
+  }
+  return next;
+}
+
 async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
   if (req.method !== "POST") return reply(405, { error: "Method not allowed" });
@@ -230,19 +266,109 @@ async function handle(req: Request): Promise<Response> {
       });
     }
 
+    if (body.action === "save_reserve_assignments") {
+      const access = await getAccess(principal);
+      if (!access.can_manage || !access.is_general_admin) {
+        return reply(403, { error: "إدارة سجل الاحتياط المستقل متاحة لمدير النظام العام فقط." });
+      }
+      const reserveAssignments = body.reserve_teacher_assignments;
+      if (!validReserveTeacherAssignments(reserveAssignments)) {
+        return reply(400, { error: "قائمة الاحتياط غير صالحة أو تحتوي على بيانات مكررة." });
+      }
+      const expectedRevision = body.expected_revision;
+      if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+        return reply(400, { error: "رقم إصدار بيانات الكنترول غير صالح." });
+      }
+      const { data: current, error: currentError } = await db.rpc("exam_control_fetch_state");
+      if (currentError) throw new Error("Unable to read Exam Control before saving its independent reserve roster");
+      const currentRevision = Number(current?.revision || 0);
+      if (currentRevision !== expectedRevision) {
+        return reply(409, {
+          error: "توجد نسخة أحدث من بيانات الكنترول على جهاز آخر. أعد تحميل الصفحة قبل حفظ الاحتياط.",
+          revision: currentRevision,
+        });
+      }
+      if (!isPlainObject(current?.payload)) {
+        return reply(409, {
+          error: "لا توجد نسخة كنترول رسمية يمكن ربط سجل الاحتياط بها. حدّث الصفحة ثم حاول مجدداً.",
+          revision: currentRevision,
+        });
+      }
+      const currentPayload = current.payload;
+      let nextEnvelope: Record<string, unknown>;
+      if (currentPayload.schemaVersion === 8) {
+        nextEnvelope = attachIndependentReserveAssignments(currentPayload, reserveAssignments);
+      } else if (currentPayload.schemaVersion === 7) {
+        nextEnvelope = {
+          schemaVersion: 8,
+          officialSnapshot: stripReserveFromCore(currentPayload),
+          workspace: null,
+          officialEditWorkspace: null,
+          recoveryWorkspaces: [],
+          reserveTeacherAssignments: reserveAssignments,
+        };
+      } else {
+        return reply(409, {
+          error: "بنية بيانات الكنترول الحالية غير متوافقة مع الحفظ المستقل للاحتياط. لم نغيّر أي بيانات.",
+          revision: currentRevision,
+        });
+      }
+      if (!validExamPayload(nextEnvelope)) {
+        return reply(400, { error: "تعذر التحقق من بيانات الكنترول مع سجل الاحتياط الجديد." });
+      }
+      const encoded = JSON.stringify(nextEnvelope);
+      if (encoded.length > 6_000_000) return reply(413, { error: "حجم بيانات الكنترول يتجاوز الحد المسموح." });
+      const { data: saved, error: saveError } = await db.rpc("exam_control_save_state", {
+        p_expected_revision: expectedRevision,
+        p_payload: nextEnvelope,
+        p_actor: principal.name,
+      });
+      if (saveError) throw new Error("Unable to save the independent Exam Control reserve roster");
+      if (saved?.frozen === true) {
+        return reply(423, { error: "قسم الاختبارات مجمّد. لم يتم حفظ الاحتياط.", is_frozen: true });
+      }
+      if (saved?.ok !== true) {
+        return reply(409, {
+          error: "تغيّرت نسخة الكنترول أثناء حفظ الاحتياط. أعد تحميل الصفحة قبل إعادة المحاولة.",
+          revision: Number(saved?.revision || 0),
+        });
+      }
+      return reply(200, {
+        ok: true,
+        revision: Number(saved.revision),
+        updated_at: saved.updated_at,
+        reserve_count: reserveAssignments.length,
+      });
+    }
+
     if (body.action === "save_state") {
       const access = await getAccess(principal);
       if (!access.can_manage) return reply(403, { error: "هذه العملية متاحة لمن يملك صلاحية إدارة كنترول الاختبارات فقط." });
       let savePayload: unknown = body.payload;
       let currentStateForSave: Record<string, unknown> | null = null;
-      if (isPlainObject(savePayload) && savePayload.schemaVersion === 8 &&
-          !Object.prototype.hasOwnProperty.call(savePayload, "recoveryWorkspaces")) {
+      if (isPlainObject(savePayload)) {
         const { data: current, error: currentError } = await db.rpc("exam_control_fetch_state");
-        if (currentError) throw new Error("Unable to preserve Exam Control recovery archive for an older client");
+        if (currentError) throw new Error("Unable to preserve independent reserve records and Exam Control recovery data");
         currentStateForSave = isPlainObject(current) ? current : null;
-        savePayload = preserveExamRecoveryArchiveWhenOmitted(
-          savePayload, currentStateForSave?.payload
-        );
+        const currentPayload = currentStateForSave?.payload;
+        if (currentPayload?.schemaVersion === 8 && savePayload.schemaVersion !== 8) {
+          return reply(409, {
+            error: "هذه الصفحة أقدم من بنية الكنترول الحالية. حدّث الصفحة قبل حفظ أي تعديل حتى لا تفقد سجل الاحتياط المستقل.",
+            revision: Number(currentStateForSave?.revision || 0),
+          });
+        }
+        if (savePayload.schemaVersion === 8) {
+          if (!Object.prototype.hasOwnProperty.call(savePayload, "recoveryWorkspaces")) {
+            savePayload = preserveExamRecoveryArchiveWhenOmitted(savePayload, currentPayload);
+          }
+          // Ordinary distribution saves never own the independent reserve list.
+          // Always retain the server's latest list and remove legacy copies from
+          // nested distribution snapshots/workspaces.
+          savePayload = attachIndependentReserveAssignments(
+            savePayload,
+            storedReserveAssignments(currentPayload),
+          );
+        }
       }
       if (!validExamPayload(savePayload)) return reply(400, { error: "بنية بيانات الكنترول غير صالحة." });
       const encoded = JSON.stringify(savePayload);
