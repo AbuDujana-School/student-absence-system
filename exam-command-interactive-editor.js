@@ -1954,6 +1954,14 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     const persisted=await saveDraft();
     if(!persisted){
+      if(examCloudConflict===true){
+        state.assignments=cloneRows(before.rows);
+        restoreMutationState(before);
+        hasUnsavedChanges=false;derivedStateDirty=false;
+        history.pop();render();
+        notify('رفض الخادم الحركة لأن إصدار المسودة أصبح قديماً؛ أُلغيت محلياً وسحابياً بالكامل. حدّث المعاينة قبل إعادة المحاولة.','warning');
+        return false;
+      }
       notify('نُفذت الحركة في مسودة المحرر، لكن تعذر تأكيد حفظها سحابياً. بقيت غير معتمدة؛ أعد حفظ المسودة قبل المتابعة.','error');
       return false;
     }
