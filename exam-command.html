@@ -2280,6 +2280,9 @@
     // Only the explicit editor save action may promote live in-memory edits
     // into the persisted workspace payload.
     let examInteractiveDraftSaveAuthorized = false;
+    // An explicit date-only schedule save is also allowed to refresh the active
+    // workspace snapshot. Keep it separate from interactive-editor save consent.
+    let examScheduleDraftSaveAuthorized = false;
     const cloneExamSnapshot = value => value == null ? value : JSON.parse(JSON.stringify(value));
     const examCoreWithoutReserve = value => {
       const core = cloneExamSnapshot(value);
@@ -2526,7 +2529,7 @@
       if (examDistributionWorkspace.activeMode && activeWorkspace &&
           examDistributionWorkspace.officialReadDepth === 0 &&
           (window.ExamInteractiveAssignmentEditor?.hasUnsavedChanges !== true ||
-            examInteractiveDraftSaveAuthorized)) {
+            examInteractiveDraftSaveAuthorized || examScheduleDraftSaveAuthorized)) {
         activeWorkspace.payload = cloneExamSnapshot(current);
         activeWorkspace.updatedAt = new Date().toISOString();
       }
@@ -5601,7 +5604,15 @@
       state.distributionDirty = previousDirty || movedAssignmentsNeedReview;
       state.lockedCommittees = previousLocks;
       logAudit('تغيير تاريخ اختبار', 'تم نقل موعد الاختبار مع إبقاء معرفات اللجان ومراقبيها وإعدادات الشعب دون إعادة توزيع آلي.');
-      if (!StorageManager.save()) return false;
+      // Saving the timetable is an explicit admin action. Allow this narrowly
+      // scoped save to refresh the current workspace even when the interactive
+      // editor has a pending UI snapshot; the committee seats themselves are
+      // rebound from the persisted rows above and are not reallocated here.
+      let scheduleSaved = false;
+      examScheduleDraftSaveAuthorized = true;
+      try { scheduleSaved = StorageManager.save() === true; }
+      finally { examScheduleDraftSaveAuthorized = false; }
+      if (!scheduleSaved) return false;
       scheduleEditorBaseline = JSON.stringify({
         examSchedule: state.examSchedule,
         examStages: state.examStages,
