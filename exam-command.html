@@ -1346,7 +1346,7 @@
 
   <script src="./exam-command-core.js?v=20261214-science-directory-1"></script>
 <script src="./exam-command-date-utils.js?v=20261212-date-utils-2"></script>
-<script src="./exam-command-rules.js?v=20261220-g11-release-subject-groups-1"></script>
+<script src="./exam-command-rules.js?v=20261221-manager-selected-release-dates-1"></script>
 <script src="./exam-command-viewer.js?v=20261216-committee-overrides-1"></script>
 <script src="./exam-command-reports.js?v=20261218-grade12-paid-print-1"></script>
 <script src="./exam-command-allocation.js?v=20261219-release-independent-fairness-1"></script>
@@ -2240,11 +2240,38 @@
       'specialCommittee', 'isDemoMode', 'distributionDirty', 'distributionVersion',
       'lastDistributedAt', 'lockedCommittees', 'auditLog', 'assignments'
     ];
+    const examReleaseValidationKeys = [
+      'examSchedule','examStages','teachers','teacherDirectorySubjectOverrides',
+      'enableGradingRelease','gradingReleasePolicy','gradingReleaseDecisions',
+      'g11Selection','g11CommitteeSubjects','g11ClassSettings','grade12DedicatedTeacherIds'
+    ];
+    const canonicalizeExamReleaseInput = value => {
+      if (Array.isArray(value)) return value.map(canonicalizeExamReleaseInput);
+      if (value && typeof value === 'object') {
+        return Object.keys(value).sort().reduce((result, key) => {
+          result[key] = canonicalizeExamReleaseInput(value[key]);
+          return result;
+        }, {});
+      }
+      return value;
+    };
+    const examReleaseInputSignature = snapshot => JSON.stringify(
+      canonicalizeExamReleaseInput(
+        Object.fromEntries(examReleaseValidationKeys.map(key => [key, snapshot?.[key] ?? null]))
+      )
+    );
     let examOfficialStateIdentity = null;
+    let examOfficialReleaseInputSignature = null;
     function captureExamOfficialStateIdentity() {
       const identity = {};
       examOfficialStateIdentityKeys.forEach(key => { identity[key] = state[key]; });
       examOfficialStateIdentity = identity;
+      // Record a normalized baseline after the official snapshot has hydrated.
+      // Comparing against the raw server object can falsely detect defaults or
+      // legacy schema normalization as user changes in the official edit workspace.
+      if (typeof StorageManager.serializeCore === 'function') {
+        examOfficialReleaseInputSignature = examReleaseInputSignature(StorageManager.serializeCore());
+      }
     }
     function isExamOfficialStateIdentityCurrent() {
       return !!examOfficialStateIdentity &&
@@ -4663,12 +4690,48 @@
         showToast(reason,'error');
         return {ok:false,reason};
       }
-      const release = ConstraintValidator.buildReleaseMap(active,
-        getCoreDistributionTeacherRoster(roster), {skipRecommendationOptimization:true});
-      if(!release.ok){
-        const reason='تعذر التحقق من قرارات التفريغ للتصحيح؛ لم يتم اعتماد التعديلات.';
+      // Committee-seat, reserve, and floor-monitor edits do not rewrite the
+      // correction schedule or the manager's release decisions. A change to
+      // an actual release input (schedule, stage/class subjects, teacher roster,
+      // or decision) still runs the full release validator before approval.
+      const currentCoreSnapshot = StorageManager.serializeCore();
+      const unchangedReleaseInputs = !!examOfficialReleaseInputSignature &&
+        examReleaseInputSignature(currentCoreSnapshot) === examOfficialReleaseInputSignature;
+      const release = unchangedReleaseInputs && state.releaseMap &&
+        typeof state.releaseMap === 'object'
+        ? {
+            ok:state.gradingReleasePlanOk === true,
+            releaseMap:state.releaseMap,
+            scheduleRows:Array.isArray(state.gradingReleaseSchedule)
+              ? state.gradingReleaseSchedule : [],
+            unresolved:Array.isArray(state.gradingReleaseUnresolved)
+              ? state.gradingReleaseUnresolved : [],
+            reusedUnchangedReleasePlan:true
+          }
+        : ConstraintValidator.buildReleaseMap(active,
+            getCoreDistributionTeacherRoster(roster), {skipRecommendationOptimization:true});
+      if(!release.ok && release.reusedUnchangedReleasePlan !== true){
+        const releaseDetails = (release.unresolved || []).slice(0,4).map(item => {
+          const stageLabel = item.stageLabel ||
+            (state.examStages || []).find(stage => String(stage.id) === String(item.stageId))?.label ||
+            item.stageId || 'مرحلة غير محددة';
+          const subjectLabel = item.subjectLabel || item.groupLabel || item.groupId || 'مجموعة تصحيح';
+          const dateText = item.selectedDate
+            ? 'تاريخ التفريغ ' + item.selectedDate
+            : 'تاريخ التفريغ غير محدد';
+          const adjacentText = item.conflictingReleaseDate
+            ? '، والتاريخ المتعارض ' + item.conflictingReleaseDate
+            : '';
+          return subjectLabel + ' — ' + stageLabel +
+            ' — الاختبار ' + (item.examDate || item.date || 'غير محدد') +
+            ' — ' + dateText + adjacentText +
+            ': ' + (item.reason || 'راجع قرار التفريغ');
+        });
+        const reason = releaseDetails.length
+          ? 'تعذر اعتماد التعديلات بسبب استحقاقات التفريغ التالية: ' + releaseDetails.join('؛ ')
+          : 'تعذر التحقق من قرارات التفريغ للتصحيح؛ راجع جدول التفريغ قبل الاعتماد.';
         showToast(reason,'error');
-        return {ok:false,reason};
+        return {ok:false,reason,releaseUnresolved:release.unresolved || []};
       }
       const validation=ConstraintValidator.validateSchedule(committees,release.releaseMap);
       if(!validation.ok){
@@ -4685,15 +4748,59 @@
         showToast(reason,'error');
         return {ok:false,reason};
       }
+      const officialAssignments = Array.isArray(examDistributionWorkspace.officialSnapshot?.assignments)
+        ? examDistributionWorkspace.officialSnapshot.assignments : [];
+      // Legacy official snapshots may store committee seats in a compact
+      // UID/teacher-ID shape, while the active projection is fully hydrated
+      // with date/time and default flags. Compare the actual seat identity and
+      // manual exceptions, not representation-only hydration fields.
+      const committeeAssignmentSignature = rows => canonicalExamJson(
+        (Array.isArray(rows) ? rows : []).map(item => ({
+          uid:String(item?.uid || ''),
+          inv1Id:String(item?.inv1?.id || item?.inv1Id || ''),
+          inv2Id:String(item?.inv2?.id || item?.inv2Id || ''),
+          inv1Manual:item?.inv1?.externalManual === true ? item.inv1 : (item?.inv1Manual || null),
+          inv2Manual:item?.inv2?.externalManual === true ? item.inv2 : (item?.inv2Manual || null),
+          manualSameDayAssignmentOverrideTeacherIds:Array.isArray(item?.manualSameDayAssignmentOverrideTeacherIds)
+            ? [...item.manualSameDayAssignmentOverrideTeacherIds].map(String).sort() : [],
+          adminManualDutyOverrideTeacherIds:Array.isArray(item?.adminManualDutyOverrideTeacherIds)
+            ? [...item.adminManualDutyOverrideTeacherIds].map(String).sort() : [],
+          dashboardManualOverride:item?.dashboardManualOverride || null
+        })).sort((a,b) => a.uid.localeCompare(b.uid))
+      );
+      const officialScheduleSignature = snapshot => canonicalExamJson(
+        (Array.isArray(snapshot?.examSchedule) ? snapshot.examSchedule : []).map(item => ({
+          id:String(item?.id || item?.uid || ''),
+          stageId:String(item?.stageId || item?.grade || ''),
+          date:String(item?.date || ''),
+          startMin:Number.isSafeInteger(item?.startMin) ? item.startMin : null,
+          endMin:Number.isSafeInteger(item?.endMin) ? item.endMin : null,
+          subject:String(item?.subject || ''),
+          periodId:String(item?.periodId || '')
+        })).sort((a,b) => a.id.localeCompare(b.id))
+      );
+      const committeeAssignmentsChanged =
+        committeeAssignmentSignature(committees) !==
+          committeeAssignmentSignature(officialAssignments) ||
+        officialScheduleSignature(currentCoreSnapshot) !==
+          officialScheduleSignature(examDistributionWorkspace.officialSnapshot);
       const previous={version:state.distributionVersion,at:state.lastDistributedAt,
         dirty:state.distributionDirty,audit:Array.isArray(state.auditLog)?state.auditLog.slice():[]};
       state.assignments=committees;
       state.distributionDirty=false;
+      // Advance the snapshot revision to invalidate parallel stale drafts, but
+      // do not rewrite the last-distribution timestamp when every committee seat
+      // remains exactly as it was and only supporting duties were changed.
       state.distributionVersion=Number(state.distributionVersion || 0)+1;
-      state.lastDistributedAt=SecurityUtils.nowStamp();
-      logAudit('اعتماد تعديلات التوزيع الحالي',
-        'اعتمد مدير النظام العام تعديلات موضعية على '+committees.length+
-        ' لجنة دون إعادة تشغيل خوارزمية التوزيع.');
+      state.lastDistributedAt=committeeAssignmentsChanged
+        ? SecurityUtils.nowStamp() : previous.at;
+      logAudit(
+        committeeAssignmentsChanged ? 'اعتماد تعديلات توزيع المراقبة' : 'اعتماد تحديث المهام المساندة للمراقبة',
+        committeeAssignmentsChanged
+          ? 'اعتمد مدير النظام العام تعديلات موضعية على '+committees.length+
+            ' لجنة دون إعادة تشغيل خوارزمية التوزيع.'
+          : 'اعتمد مدير النظام العام تحديث المهام المساندة دون تغيير أي اسم أو مقعد في لجان المراقبة.'
+      );
       recomputeDerivedState({skipReleaseOptimization:true});
       if(!StorageManager.save()){
         state.distributionVersion=previous.version;
@@ -4708,6 +4815,8 @@
         showToast(committed.error || 'تعذر تأكيد الاعتماد؛ بقيت النسخة الرسمية دون تغيير.','error');
         return {ok:false,reason:committed.error};
       }
+      examOfficialReleaseInputSignature = examReleaseInputSignature(StorageManager.serializeCore());
+      captureExamOfficialStateIdentity();
       showToast('تم اعتماد التعديلات الموضعية بعد فحص اللجان والتعارضات دون تشغيل خوارزمية التوزيع.','success');
       return {ok:true,revision:committed.revision};
     }
