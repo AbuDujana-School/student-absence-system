@@ -2302,13 +2302,9 @@
       if (!value || typeof value !== 'object') return value;
       return { ...value, payload: examCoreWithoutReserve(value.payload) };
     };
-    function validIndependentReserveAssignments(value, teacherPayload = state.teachers) {
+    function validIndependentReserveAssignments(value) {
       if (value === undefined || value === null) return true;
       if (!Array.isArray(value) || value.length > 2000) return false;
-      const rosterIds = new Set([
-        ...(Array.isArray(teacherPayload?.omani) ? teacherPayload.omani : []),
-        ...(Array.isArray(teacherPayload?.expat) ? teacherPayload.expat : [])
-      ].map(teacher => String(teacher?.id || '')).filter(Boolean));
       const seenIds = new Set(), seenNames = new Set();
       return value.every(item => {
         if (!item || typeof item !== 'object' || Array.isArray(item) ||
@@ -2317,9 +2313,7 @@
             typeof item.teacherId !== 'string' || !item.teacherId.trim() || item.teacherId.length > 256 ||
             typeof item.displayName !== 'string' || !item.displayName.trim() || item.displayName.trim().length > 160 ||
             (item.manualOnly !== undefined && typeof item.manualOnly !== 'boolean') ||
-            (item.manualOnly === true &&
-              !/^manual-reserve:[A-Za-z0-9_-]{1,80}$/.test(item.teacherId) &&
-              !rosterIds.has(item.teacherId)) ||
+            (item.manualOnly === true && !/^manual-reserve:[A-Za-z0-9_-]{1,80}$/.test(item.teacherId)) ||
             (item.manualOnly !== true && item.teacherId.startsWith('manual-reserve:'))) return false;
         const [year, month, day] = item.date.split('/').map(Number);
         const parsed = new Date(Date.UTC(year, month - 1, day));
@@ -2337,6 +2331,7 @@
         return true;
       });
     }
+
     function legacyReserveAssignmentsFromEnvelope(payload) {
       const candidates = [];
       const add = (workspace, priority) => {
@@ -2638,7 +2633,7 @@
         const independentFloorLabels = payload.floorMonitorSubjectLabels &&
           typeof payload.floorMonitorSubjectLabels === 'object' && !Array.isArray(payload.floorMonitorSubjectLabels)
           ? payload.floorMonitorSubjectLabels : legacyFloorLedger.subjectLabels;
-        if (!validIndependentReserveAssignments(independentReserve, payload.officialSnapshot?.teachers) ||
+        if (!validIndependentReserveAssignments(independentReserve) ||
             !validIndependentFloorMonitorAssignments(independentFloorAssignments,
               payload.officialSnapshot.examSchedule, payload.officialSnapshot.teachers) ||
             !validIndependentFloorMonitorSubjectLabels(independentFloorLabels)) return false;
@@ -2662,7 +2657,7 @@
         examDistributionWorkspace.activeMode = null;
       } else {
         if (!payload || ![5, 6, 7].includes(Number(payload.schemaVersion)) ||
-            !validIndependentReserveAssignments(payload.reserveTeacherAssignments, payload.teachers) ||
+            !validIndependentReserveAssignments(payload.reserveTeacherAssignments) ||
             !validIndependentFloorMonitorAssignments(payload.floorMonitorAssignments || [], payload.examSchedule, payload.teachers) ||
             !validIndependentFloorMonitorSubjectLabels(payload.floorMonitorSubjectLabels || {}) ||
             !StorageManager.hydrateCore(payload, { ...options, preserveIndependentLedgers: false })) return false;
