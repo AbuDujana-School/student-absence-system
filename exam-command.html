@@ -4674,8 +4674,20 @@
         'gradingReleasePolicy','gradingReleaseDecisions','g11Selection',
         'g11CommitteeSubjects','g11ClassSettings','grade12DedicatedTeacherIds'
       ];
-      const releaseValidationSignature = snapshot => canonicalExamJson(
-        Object.fromEntries(releaseValidationKeys.map(key => [key, snapshot?.[key] ?? null]))
+      const canonicalizeReleaseValidationValue = value => {
+        if (Array.isArray(value)) return value.map(canonicalizeReleaseValidationValue);
+        if (value && typeof value === 'object') {
+          return Object.keys(value).sort().reduce((result, key) => {
+            result[key] = canonicalizeReleaseValidationValue(value[key]);
+            return result;
+          }, {});
+        }
+        return value;
+      };
+      const releaseValidationSignature = snapshot => JSON.stringify(
+        canonicalizeReleaseValidationValue(
+          Object.fromEntries(releaseValidationKeys.map(key => [key, snapshot?.[key] ?? null]))
+        )
       );
       const currentCoreSnapshot = StorageManager.serializeCore();
       const unchangedReleaseInputs = !!examDistributionWorkspace.officialSnapshot &&
