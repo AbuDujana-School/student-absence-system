@@ -1902,29 +1902,35 @@ function renderKpis(rows,computed,validationDeferred=false) {
       render();return false;
     }
     const authorized=new Set(command.authorizedSeatIds);
-    const ignoredUids=new Set();
     const seatById=new Map();
     rowsCache.forEach(row=>['inv1','inv2'].forEach(slot=>{
-      const id=movementSeatId(row.uid,slot);
-      seatById.set(id,{row,slot});
-      if(authorized.has(id))ignoredUids.add(String(row.uid));
+      seatById.set(movementSeatId(row.uid,slot),{row,slot});
     }));
     for(const change of command.assignments){
       const seat=seatById.get(change.seatId);
       if(!seat){closeMovementDialog();notify('اختفى مقعد من نطاق الحركة. حدّث المعاينة.','warning');return false;}
-      if(!change.assignedTeacherId)continue;
-      if(seat.slot==='inv2'&&requiredSeats(seat.row)!==2){
+      if(change.assignedTeacherId&&seat.slot==='inv2'&&requiredSeats(seat.row)!==2){
         closeMovementDialog();notify('المقعد الثاني لم يعد مطلوباً؛ أُلغيت الحركة دون تغيير.','error');return false;
-      }
-      const teacher=rosterTeacher(change.assignedTeacherId);
-      const issue=strictMovementEligibility(teacher,seat.row,rowsCache,ignoredUids,seat.slot,authorized);
-      if(issue){
-        closeMovementDialog();notify('رُفضت الحركة: '+issue+' لم يتغير أي مقعد.','error');return false;
       }
     }
     const applied=engine.applyCommand(rowsCache,command,roster());
     if(!applied?.ok){
       closeMovementDialog();notify(applied?.reason||'فشل فحص نطاق المقاعد؛ لم تُحفظ الحركة.','error');return false;
+    }
+    // Validate every assigned teacher against the complete post-operation
+    // matrix, not against the pre-move rows with all selected committees ignored.
+    // This catches duplicate or overlapping duties among ROTATE/SWAP participants.
+    for(const change of command.assignments){
+      if(!change.assignedTeacherId)continue;
+      const seat=seatById.get(change.seatId);
+      const finalRow=applied.rows.find(item=>String(item.uid)===String(seat.row.uid));
+      const teacher=rosterTeacher(change.assignedTeacherId);
+      const issue=strictMovementEligibility(
+        teacher,finalRow,applied.rows,new Set([String(finalRow?.uid||'')]),seat.slot,new Set()
+      );
+      if(issue){
+        closeMovementDialog();notify('رُفضت الحركة بعد فحص التشكيلة الناتجة: '+issue+' لم يتغير أي مقعد.','error');return false;
+      }
     }
     for(const row of applied.rows){
       if(row.inv1?.id&&row.inv2?.id&&String(row.inv1.id)===String(row.inv2.id)){
