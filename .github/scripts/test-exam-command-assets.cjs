@@ -574,6 +574,11 @@ assert.ok(reserveManager.includes('index += 3') &&
   reserveManager.includes('textarea id="erm-manual-names"') &&
   reserveManager.includes('حفظ الاحتياط'),
   'Reserve selector must show three names per compact column, accept pasted names and save them together');
+assert.ok(floorMonitorManager.includes('function clockLabel(minutes)') &&
+  floorMonitorManager.includes('clockLabel(period.startMin)') &&
+  floorMonitorManager.includes('clockLabel(period.endMin)') &&
+  floorMonitorManager.includes('data-fm-period='),
+  'Floor-monitor period cards must display the actual start and end times for each effective schedule period.');
 assert.ok(distributionManager.includes('window.ExamReserveManagerAPI') &&
   distributionManager.includes('isCoreTeacherUnavailableOnDate') &&
   distributionManager.includes('ConstraintValidator.isGradingReleaseDay') &&
