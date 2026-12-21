@@ -84,7 +84,7 @@ const cloudScriptHref = './exam-command-cloud.js?v=20261221-independent-reserve-
 const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditional-print-2';
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261221-independent-reserve-floor-periods-1';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10';
-const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261221-floor-period-times-1';
+const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261221-floor-period-times-2';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
 const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-6';
 assert.ok(officialPrintCenterScriptHref.endsWith('20261221-reserve-periods-whatsapp-roster-6') &&
