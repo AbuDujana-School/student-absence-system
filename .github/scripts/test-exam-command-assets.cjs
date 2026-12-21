@@ -87,8 +87,8 @@ const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261221-hours-order-release-scope-2';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261221-floor-monitor-independent-ledger-1';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-independent-save-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-preview-readiness-poll-mainline-1';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261221-preview-readiness-poll-mainline-1') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-daily-duty-side-by-side-2';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261221-daily-duty-side-by-side-2') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -433,7 +433,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v366';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v367';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -624,18 +624,19 @@ assert.doesNotMatch(reserveContextSource, /state\.examSchedule/,
 assert.ok(browserTests.includes('reserve teacher manager derives Grade 11 periods from per-class official settings'),
   'A browser regression must reproduce the saved Grade 11 mixed-period schedule in reserve management');
 assert.ok(officialPrintCenter.includes('reserveSectionHtml(pageReserves,pageReserveHeights)') &&
-  officialPrintCenter.includes('floorSectionHtml(pageFloors, pageFloorHeights)') &&
+  officialPrintCenter.includes('floorSectionHtml(pageFloors,pageFloorHeights)') &&
   officialPrintCenter.includes('reserveTeachers:reserveTeachers') &&
   officialPrintCenter.includes('data-reserve-count='),
   'Daily signature PDF must add an independently counted reserve table before the floor-monitor table');
-assert.ok(officialPrintCenter.includes('reserve-duty-columns') &&
+assert.ok(officialPrintCenter.includes('signature-duty-grid') &&
   officialPrintCenter.includes('grid-template-columns:repeat(2,minmax(0,1fr))') &&
-  officialPrintCenter.includes('showPeriodLabel') &&
-  officialPrintCenter.includes('var dailyReserveGroups = periodModels.map'),
-  'Daily signature PDF must place first-period reserve on the right and second-period reserve on the left');
-assert.ok(officialPrintCenter.includes('signatureFloorRowMetrics(item,Array.isArray(reserveGroupsOverride) && reserveGroupsOverride.length > 1)') &&
-  officialPrintCenter.includes('.reserve-duty-table .floor-name{font-size:10pt!important'),
-  'Two-column reserve names must use compact measured row heights to prevent print clipping');
+  officialPrintCenter.includes('floor-duty-title">مراقب الدور') &&
+  !officialPrintCenter.includes('var dailyReserveGroups = periodModels.map') &&
+  officialPrintCenter.includes('var periodModels = periods.map'),
+  'Daily signature PDF must put the exact reserve and floor-monitor headings side by side while keeping each period separate');
+assert.ok(officialPrintCenter.includes('signatureFloorRowMetrics(item,true)') &&
+  officialPrintCenter.includes('.signature-duty-grid .floor-duty-table .floor-name{width:66%!important;padding:.55mm 1mm!important;font-size:10pt!important;'),
+  'Reserve and floor-monitor rows must share the compact measured typography and size');
 assert.ok(html.includes('reserveTeacherAssignments: cloneExamSnapshot(state.reserveTeacherAssignments || [])') &&
   html.includes('delete core.reserveTeacherAssignments') &&
   html.includes('state.reserveTeacherAssignments = cloneExamSnapshot(independentReserve)'),
@@ -1352,7 +1353,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v366['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v367['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v231['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1765,7 +1766,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v366['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v367['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1869,7 +1870,7 @@ const dailySignatureModelSource = officialPrintCenter.slice(
   officialPrintCenter.indexOf('function signatureGradeHtml(')
 );
 assert.ok(dailySignaturePageSource.includes('function floorSectionHtml(items, heights)') &&
-  dailySignaturePageSource.includes('floorSectionHtml(pageFloors, pageFloorHeights)') &&
+  dailySignaturePageSource.includes('floorSectionHtml(pageFloors,pageFloorHeights)') &&
   dailySignatureModelSource.includes('state.floorMonitorAssignments') &&
   dailySignatureModelSource.includes('floorMonitors.push({ name:person.name') &&
   dailySignaturePageSource.includes('var floorOnlyPages = [];'),
@@ -1965,10 +1966,10 @@ assert.ok(signatureFloorPageSource.includes("if (!rowItems.length && !reserveIte
   signatureHtmlSource.includes("model.floorMonitors.some(function(item){return val(item.name) && val(item.name)!=='—';})"),
   'Floor monitors must remain printable with no committees and overflow onto additional complete pages when needed');
 assert.ok(signatureFloorPageSource.includes('class="floor-duty-title"') &&
-  signatureFloorPageSource.includes('class="os-table floor-duty-table"') &&
+  signatureFloorPageSource.includes('class="os-table floor-duty-table reserve-duty-table"') &&
   !signatureFloorPageSource.includes('<th>الفترة</th>') &&
   !signatureFloorPageSource.includes('class="floor-period"') &&
-  signatureFloorPageSource.includes('floorSectionHtml(pageFloors, pageFloorHeights)') &&
+  signatureFloorPageSource.includes('floorSectionHtml(pageFloors,pageFloorHeights)') &&
   officialPrintCenter.includes(".floor-duty-title{display:block!important") &&
   officialPrintCenter.includes(".floor-duty-table{display:table!important"),
   'The daily signature sheet must print floor-monitor names and signatures without period or subject columns');
@@ -2398,7 +2399,8 @@ assert.ok(daySignatureHtml.includes('هشام البدوي') &&
   daySignatureHtml.includes('مراقب خارجي مجهول'),
   'Manually typed external floor-monitor names belong on the daily signature sheet only');
 const dailySignatureChecks = {
-  floorTitle: daySignatureHtml.includes('مراقبو الدور'),
+  floorTitle: daySignatureHtml.includes('مراقب الدور'),
+  noPluralFloorTitle: !daySignatureHtml.includes('مراقبو الدور'),
   floorTeacher: daySignatureHtml.includes('معلم مراقب دور فعلي'),
   specialMonitor: daySignatureHtml.includes('معلم احتياط قديم'),
   specialTitle: daySignatureHtml.includes('اللجنة الخاصة'),
