@@ -15464,104 +15464,66 @@ test("floor-monitor day save removes names independently, preserves eligibility-
   expect(result.activeMode).toBeNull();
 });
 
-test("saved official-edit floor-monitor draft is clearly distinguished from the official roster after reload", async ({ page }) => {
-  const mark = message => console.log("[floor-monitor-reload] " + message);
-  const quick = { timeout: 5000 };
-  // This scenario includes a full reload and a second workspace hydration.
-  // Keep its timeout separate from the shorter, single-view browser cases.
-  test.setTimeout(120000);
+test("independent floor-monitor ledger saves immediately alongside a preserved edit draft and reloads without approval", async ({ page }) => {
   const payload = buildDutySwapFixture();
   payload.distributionDirty = false;
   payload.assignments = [
-    { uid:"duty-day-one_c1", inv1Id:"duty-swap-teacher-1", inv2Id:null },
-    { uid:"duty-day-two_c1", inv1Id:"duty-swap-teacher-3", inv2Id:null }
+    {uid:"duty-day-one_c1",inv1Id:"duty-swap-teacher-1",inv2Id:null},
+    {uid:"duty-day-two_c1",inv1Id:"duty-swap-teacher-3",inv2Id:null}
   ];
   payload.floorMonitorAssignments = [{
-    date:"2026/12/20",
-    periodId:"1",
-    subjectKey:"اختبار اول",
+    date:"2026/12/20", periodId:"1", subjectKey:"اختبار اول",
     teacherId:"duty-swap-teacher-2"
   }];
-  await openExam(page, { role:"admin", payload, workspaceMode:false });
-  await expectExamBootComplete(page, 15000);
-  // Enter the official-edit workspace through the current three-card landing.
+  const calls = await openExam(page,{role:"admin",payload,workspaceMode:false});
+  await expectExamBootComplete(page,15000);
+
   await ensureDistributionManagerOpen(page);
   await page.locator("#edm-home-edit").click();
-  mark("waiting for workspace edit mode");
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
-  ), { timeout:10000 }).toBe("edit");
-  mark("workspace edit mode active");
-  // The official-edit entry button is inside the distribution dialog.
-  // Close that dialog before opening the independent floor-monitor manager.
-  await page.locator("#edm-close").click();
-  await expect(page.locator("#exam-distribution-manager")).toBeHidden();
+  ),{timeout:15000}).toBe("edit");
+  await expect.poll(() => calls.latestCloudPayload()?.officialEditWorkspace?.mode || null,
+    {timeout:15000}).toBe("edit");
 
-  mark("opening manager before deletion");
+  const before = JSON.parse(JSON.stringify(calls.latestCloudPayload()));
+  const assignmentBaseline = before.officialSnapshot.assignments;
+  const draftBaseline = before.officialEditWorkspace.payload;
+  await page.locator("#edm-close").click();
   await page.evaluate(() => window.openExamDistributionManager("settings"));
-  await page.locator("#btn-floor-monitor-manager").click(quick);
-  await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible(quick);
+  await page.locator("#btn-floor-monitor-manager").click();
   const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"]');
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
   await card.locator("[data-fm-remove-person]").click();
-  const dayOneCard = page.locator('#floor-monitor-manager-content .fm-day-card[data-fm-day-card="2026/12/20"]');
-  await dayOneCard.locator("[data-fm-save-day]").click();
+  await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
+
   await expect(page.locator("#toast-container"))
-    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:15000 });
+    .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.",{timeout:15000});
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [],
+    {timeout:15000}).toEqual([]);
+  const after = calls.latestCloudPayload();
+  expect(after.officialSnapshot.assignments).toEqual(assignmentBaseline);
+  expect(after.officialEditWorkspace).toEqual(before.officialEditWorkspace);
+  expect(after.officialSnapshot).not.toHaveProperty("floorMonitorAssignments");
+  expect(after.officialEditWorkspace.payload).not.toHaveProperty("floorMonitorAssignments");
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
 
-  const beforeReload = await page.evaluate(() => ({
-    activeMode:window.ExamDistributionWorkspace.activeMode,
-    officialCount:StorageManager.serialize().officialSnapshot.floorMonitorAssignments.length,
-    draftCount:StorageManager.serialize().officialEditWorkspace.payload.floorMonitorAssignments.length
-  }));
-  expect(beforeReload).toEqual({ activeMode:"edit", officialCount:1, draftCount:0 });
-
-  await page.reload({ waitUntil:"domcontentloaded", timeout:20000 });
-  await expectExamBootComplete(page, 20000);
-  expect(await page.evaluate(() => ({
-    activeMode:window.ExamDistributionWorkspace.activeMode,
-    hasDraft:window.ExamDistributionWorkspace.hasOfficialEditDraft
-  }))).toEqual({ activeMode:null, hasDraft:true });
-
-  mark("opening manager after reload");
-  await page.evaluate(() => window.openExamDistributionManager());
-  await expect(page.locator("#edm-home-view")).toBeVisible(quick);
-  await page.locator("#edm-home-settings").click(quick);
-  await expect(page.locator("#edm-settings-view")).toBeVisible(quick);
-  await expect(page.locator("#btn-floor-monitor-manager")).toBeVisible(quick);
-  await page.locator("#btn-floor-monitor-manager").click(quick);
-  await expect(page.locator("#modal-floor-monitor-manager")).toBeVisible(quick);
-  await expect(page.locator("#floor-monitor-manager-content .fm-draft-status"))
-    .toContainText("لديك مسودة تعديل محفوظة ولم تعتمد بعد.");
-  await expect(page.locator("#floor-monitor-manager-content .fm-draft-status"))
-    .toContainText("الأسماء الظاهرة أدناه هي من النسخة الرسمية");
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1, quick);
-  mark("official roster row confirmed; requesting resume");
-  await expect(page.locator("[data-fm-resume-draft]")).toBeVisible(quick);
-  await page.locator("[data-fm-resume-draft]").click(quick);
-  mark("resume button click returned");
+  await page.reload({waitUntil:"domcontentloaded"});
+  await expectExamBootComplete(page,20000);
   await expect.poll(() => page.evaluate(() =>
     window.ExamDistributionWorkspace?.activeMode || null
-  ), { timeout:10000 }).toBe("edit");
-  mark("workspace edit mode restored");
-  // Resuming the workspace may rebuild the main view and close the manager modal.
-  // Reopen it before asserting the draft-backed rows rendered by the manager.
-  const managerModal = page.locator("#modal-floor-monitor-manager");
-  if (!(await managerModal.isVisible())) {
-    mark("manager modal closed during resume; reopening");
-    await page.evaluate(() => window.openExamDistributionManager("settings"));
-    await page.locator("#btn-floor-monitor-manager").click(quick);
-    await expect(managerModal).toBeVisible(quick);
-  }
-  mark("checking that the removed floor monitor stays removed in the resumed draft");
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0, quick);
+  )).toBeNull();
+  await page.evaluate(() => window.openExamDistributionManager("settings"));
+  await page.locator("#btn-floor-monitor-manager").click();
+  await expect(page.locator("#floor-monitor-manager-content .fm-subject-card[data-subject-key="اختبار اول"] [data-fm-person-row]"))
+    .toHaveCount(0);
+  await expect(page.locator("#floor-monitor-manager-content .fm-draft-status")).toHaveCount(0);
+  await expect(page.locator("#floor-monitor-manager-content [data-fm-resume-draft]")).toHaveCount(0);
 
-  const afterResume = await page.evaluate(() => ({
-    officialCount:StorageManager.serialize().officialSnapshot.floorMonitorAssignments.length,
-    draftCount:StorageManager.serialize().officialEditWorkspace.payload.floorMonitorAssignments.length,
-    liveCount:state.floorMonitorAssignments.length
-  }));
-  expect(afterResume).toEqual({ officialCount:1, draftCount:0, liveCount:0 });
+  const persisted = calls.latestCloudPayload();
+  expect(persisted.floorMonitorAssignments).toEqual([]);
+  expect(persisted.officialEditWorkspace).toEqual(before.officialEditWorkspace);
+  expect(calls.filter(call => call.action === "save_state").length).toBeGreaterThan(0);
 });
 
 test("manual floor-monitor edit remains downloadable when the cloud rejects its stale revision", async ({ page }) => {
