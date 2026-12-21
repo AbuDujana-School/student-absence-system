@@ -433,6 +433,10 @@ assert.match(interactiveEditor, /function sortTeachersByActualHours[\\s\\S]*?act
   'The interactive teacher matrix must use the same descending actual-hours ordering as the official combined hours PDF.');
 assert.match(interactiveEditor, /edm-ie-storage\\{position:sticky;top:10px[\\s\\S]*?edm-ie-pools\\{max-height:calc\\(100vh - 310px\\)/,
   'The storage and temporary-hold panel must remain visible while scrolling and keep its teacher pools independently scrollable.');
+assert.match(distributionManager, /const releaseDateInput = hasPendingDate[\\s\\S]*?: storedDate;/,
+  'The correction date input must keep only the manager-selected date and must not auto-fill the minimum legal date.');
+assert.match(interactiveEditor, /row\\?\\.releaseScope\\?'\\|'\\+String\\(row\\.releaseScope\\):''/,
+  'Teacher-by-day correction cards must retain release-scope tokens so every saved subject release date is shown.');
 assert.match(interactiveEditor, /function crossDayEligibleSeats\([\s\S]*?function showCrossDayTargetPicker\([\s\S]*?function moveMatrixCardAcrossDays\(/,
   'The teacher-day matrix must support cross-date moves by selecting an eligible committee seat on the destination day.');
 assert.match(interactiveEditor, /hasTemporaryHeldTeachers:\(\)=>temporaryHoldIds\.size>0[\s\S]*?getTemporaryHeldTeacherCount:\(\)=>temporaryHoldIds\.size/,
