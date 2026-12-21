@@ -2503,7 +2503,8 @@ assert.ok(floorConflictStart >= 0 && floorConflictEnd > floorConflictStart &&
   independentFloorSaveSource.includes('currentGroupIds.has(id)') &&
   independentFloorCandidatesStart >= 0 && independentFloorCandidatesEnd > independentFloorCandidatesStart &&
   independentFloorCandidatesSource.includes('hasTeacherDayException(source, keyDate)') &&
-  independentFloorCandidatesSource.includes('hasTeacherCorrectionRelease(source, keyDate, releaseMap)') &&
+  independentFloorCandidatesSource.includes('const hasCorrectionRelease = teacher => hasTeacherCorrectionRelease(teacher, keyDate, releaseMap)') &&
+  independentFloorCandidatesSource.includes('!hasCorrectionRelease(source)') &&
   independentFloorCandidatesSource.includes('currentGroupIds.has(teacher.id)') &&
   teacherDayAvailabilityStart >= 0 && teacherDayAvailabilityEnd > teacherDayAvailabilityStart &&
   teacherDayAvailabilitySource.includes('ConstraintValidator.isExcused') &&
