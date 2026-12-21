@@ -15401,6 +15401,11 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
     }));
   expect(calls.filter(call => call.action === "save_floor_monitor_assignments").length).toBe(1);
   expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
+  await expect.poll(() => page.evaluate(() =>
+    state.floorMonitorAssignments.some(item => item.teacherId === "fm-eng-high" &&
+      item.subjectKey === "اللغه الانجليزيه") &&
+    state.floorMonitorAssignments.some(item => item.displayName === "مراقب دور خارجي من خارج الدليل")
+  ), {timeout:15000}).toBe(true);
 
   const result = await page.evaluate(() => ({
     floor: state.floorMonitorAssignments,
