@@ -1856,6 +1856,16 @@ test("reserve-only approval keeps the official committee roster unchanged when l
     expect.objectContaining({ manualOnly:true, displayName:"سالم احتياط", date:"2026/12/20", periodId:"1" })
   );
   expect(calls.latestCloudPayload().officialEditWorkspace).toBeNull();
+  const releaseWarningAfter = await page.evaluate(key => ({
+    ok:state.gradingReleasePlanOk,
+    unresolved:(state.gradingReleaseUnresolved || []).length,
+    rowStatus:(state.gradingReleaseSchedule || []).find(item => item.key === key)?.status
+  }), releaseKey);
+  // The unrelated reserve save must not erase or relabel the pre-existing
+  // invalid correction decision; it remains visible for a separate fix.
+  expect(releaseWarningAfter.ok).toBe(false);
+  expect(releaseWarningAfter.unresolved).toBeGreaterThan(0);
+  expect(releaseWarningAfter.rowStatus).toBe("invalid");
 });
 
 test("edit workspace approval persists three explicitly marked non-overlapping same-day committee assignments", async ({ page }) => {
