@@ -2884,6 +2884,7 @@
     });
     var assignments = assignmentMap(), maps = mapsForRoster(false);
     var floorSource = Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [];
+    var reserveSource = Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [];
     return reportDates.map(function (date) {
       var dayRecords = records.filter(function (record) { return record.date === date; });
       var specialDayRows = specialSource.filter(function (record) { return dateKey(record.date) === date; });
@@ -3070,6 +3071,32 @@
         }
         targetPeriod.floorNames.push(val(person.name));
       });
+      // Reserve teachers are part of the same period roster in WhatsApp.
+      // They are deliberately appended as ordinary names with no reserve label.
+      reserveSource.filter(function (item) {
+        return item && dateKey(item.date) === date;
+      }).forEach(function (item) {
+        var periodId = val(item.periodId);
+        var targetPeriod = periods.find(function (period) {
+          return period.records.some(function (record) {
+            var recordPeriodId = getExamPeriodId(record);
+            return recordPeriodId === periodId || whatsappPeriodNumber(record) === Number(periodId);
+          });
+        });
+        if (!targetPeriod) return;
+        var teacherId = val(item.teacherId);
+        var person = teacherId ? maps.byId.get(teacherId) : null;
+        if (!person && val(item.displayName)) {
+          person = {id:teacherId || ('reserve-name:' + val(item.displayName).toLocaleLowerCase('ar')),
+            name:val(item.displayName)};
+        }
+        var name = val(person && person.name || item.displayName);
+        var key = person ? personKey(person) : '';
+        if (!key && name) key = 'reserve-name:' + name.normalize('NFKC').replace(/\\s+/g,' ').trim().toLocaleLowerCase('ar');
+        if (!name || !key || targetPeriod.seenNames.has(key)) return;
+        targetPeriod.seenNames.add(key);
+        targetPeriod.names.push(name);
+      });
       // Correction release is a real teacher assignment for WhatsApp visibility,
       // but it is not an invigilation hour or a committee-monitoring day.
       var correctionEntries = [], correctionSeen = new Set();
@@ -3127,86 +3154,45 @@
   function whatsappDailyMessage(date) {
     var model = whatsappDailyModel().find(function (item) { return item.date === dateKey(date); });
     if (!model) return '';
+    // The message is a daily list of approved period rosters only. Committee
+    // details, correction notes and reserve labels are intentionally omitted.
     var visiblePeriods = model.periods.filter(function (period) {
       return period.number === 1 || period.number === 2;
     });
-    var correctionEntries = Array.isArray(model.correctionEntries) ? model.correctionEntries : [];
-    var visibleFloorNames = new Set();
-    visiblePeriods.forEach(function (period) {
-      (period.floorNames || []).forEach(function (name) { visibleFloorNames.add(name); });
-    });
-    var unmatchedFloorNames = (model.floorNames || []).filter(function (name) {
-      return !visibleFloorNames.has(name);
-    });
-    if (!visiblePeriods.length && !correctionEntries.length && !unmatchedFloorNames.length) return '';
+    if (!visiblePeriods.length) return '';
     var dateParts = model.date.split('/');
     var formattedDate = dateParts.length === 3
       ? dateParts[2] + ' / ' + dateParts[1] + ' / ' + dateParts[0]
       : displayDate(model.date);
+    var tomorrow = new Date();
+    tomorrow.setHours(0,0,0,0);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    var titleDay = dateKey(tomorrow) === model.date ? 'غد' : model.day;
     var lines = [
-      '*📋 كشف مراقبي الاختبارات ليوم غد*',
+      '*📋 كشف مراقبي الاختبارات ليوم ' + titleDay + '*',
       '━━━━━━━━━━━━━━',
       '> 📅 *اليوم:* `' + model.day + '`',
       '',
       '> 🗓 *التاريخ:* `' + formattedDate + '`',
       '━━━━━━━━━━━━━━'
     ];
-
-    // First reproduce the requested teacher-facing roster: all period name
-    // lists come before any committee-level detail.
+    var periodDigits = {1:'1️⃣',2:'2️⃣'};
     visiblePeriods.forEach(function (period, index) {
       if (index) lines.push('──────────────');
       lines.push('');
-      lines.push('*' + (index + 1) + '️⃣ مراقبو ' + period.label + '*');
+      lines.push('*' + periodDigits[period.number] + ' مراقبو ' + period.label + '*');
       lines.push('> _⏰ يبدأ الاختبار الساعة:_ *' + period.startLabel + '*');
       lines.push('');
       lines.push(period.names.length
         ? period.names.map(function (name, nameIndex) {
             return (nameIndex + 1) + '. ' + name;
-          }).join('\n')
+          }).join('\\n')
         : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
     });
-
-    var periodsWithDetails = visiblePeriods.filter(function (period) {
-      return (period.committeeDetails && period.committeeDetails.length) ||
-        (period.floorNames && period.floorNames.length);
-    });
-    if (periodsWithDetails.length) {
-      lines.push('');
-      lines.push('*تفاصيل اللجان وتكليفات المراقبين:*');
-      periodsWithDetails.forEach(function (period) {
-        lines.push('');
-        lines.push('*' + period.label + '*');
-        (period.committeeDetails || []).forEach(function (item) {
-          var monitorText = item.monitors.map(function (monitor) {
-            return monitor.name + ' (' + monitor.role + ')';
-          }).join('، ');
-          lines.push('• ' + item.label + ' — ' + item.stage +
-            (item.subject ? ' · ' + item.subject : '') + ': ' + monitorText);
-        });
-        if (period.floorNames && period.floorNames.length) {
-          lines.push('مراقبو الدور: ' + period.floorNames.join('، '));
-        }
-      });
-    }
-
-    if (correctionEntries.length) {
-      lines.push('');
-      lines.push('*تكليفات التصحيح (ت):*');
-      correctionEntries.forEach(function (item, index) {
-        lines.push((index + 1) + '. ' + item.name +
-          (item.stage ? ' — ' + item.stage : '') +
-          (item.subject ? ' · ' + item.subject : ''));
-      });
-    }
-    if (unmatchedFloorNames.length) {
-      lines.push('');
-      lines.push('*مراقبو الدور:* ' + unmatchedFloorNames.join('، '));
-    }
     lines.push('');
     lines.push('*والله ولي التوفيق*');
     lines.push('━━━━━━━━━━━━━');
-    return lines.join('\n');
+    return lines.join('\\n');
   }
   function renderWhatsAppDailyControls(preferredDate) {
     var section = document.getElementById('official-print-center-controls');
