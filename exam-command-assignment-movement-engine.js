@@ -29,7 +29,6 @@
     (Array.isArray(rows) ? rows : []).forEach(row => {
       if (!row?.uid) return;
       ['inv1', 'inv2'].forEach(slot => {
-        if (slot === 'inv2' && Number(row.requiredMonitorCount) === 1) return;
         const id = seatId(row.uid, slot);
         if (id) result.set(id, { id, uid: String(row.uid), slot, row });
       });
@@ -165,6 +164,56 @@
         return { ok: false, reason: 'تغير شاغل أحد المقاعد بعد المعاينة؛ حدّث المعاينة.' };
       if (!CORE_STAGES.has(stageOf(current.row)))
         return { ok: false, reason: 'رُفضت الحركة لأن أحد المقاعد خارج نطاق 9–11.' };
+    }
+
+    const beforeMap = new Map((command.before || []).map(item =>
+      [String(item.seatId), item.assignedTeacherId == null ? null : String(item.assignedTeacherId)]));
+    const changeMap = new Map(command.assignments.map(item =>
+      [String(item.seatId), item.assignedTeacherId == null ? null : String(item.assignedTeacherId)]));
+    if (beforeMap.size !== authorized.size || changeMap.size !== authorized.size ||
+        [...authorized].some(id => !beforeMap.has(id) || !changeMap.has(id)))
+      return { ok: false, reason: 'قائمة المقاعد وقيم ما قبل الحركة لا تطابق النطاق المصرح.' };
+
+    if (command.operationType === 'SWAP') {
+      const [a, b] = command.authorizedSeatIds;
+      if (authorized.size !== 2 || !beforeMap.get(a) || !beforeMap.get(b) ||
+          changeMap.get(a) !== beforeMap.get(b) || changeMap.get(b) !== beforeMap.get(a))
+        return { ok: false, reason: 'تركيبة أمر SWAP غير صحيحة.' };
+    } else if (command.operationType === 'MOVE') {
+      const source = String(command.sourceSeatId || ''), target = String(command.targetSeatId || '');
+      const from = beforeMap.get(source), to = beforeMap.get(target);
+      if (authorized.size !== 2 || !authorized.has(source) || !authorized.has(target) || !from)
+        return { ok: false, reason: 'تركيبة أمر MOVE غير صحيحة.' };
+      if (to && command.displacedDestination === 'source-seat') {
+        if (changeMap.get(source) !== to || changeMap.get(target) !== from ||
+            (command.heldTeacherIds || []).length)
+          return { ok: false, reason: 'وجهة المعلم المزاح لا تطابق أمر MOVE.' };
+      } else if (to && command.displacedDestination === 'temporary-hold') {
+        if (changeMap.get(source) !== null || changeMap.get(target) !== from ||
+            String(command.displacedTeacherId || '') !== to ||
+            JSON.stringify(command.heldTeacherIds || []) !== JSON.stringify([to]))
+          return { ok: false, reason: 'اختيار الحفظ المؤقت لا يطابق أمر MOVE.' };
+      } else if (!to) {
+        if (command.displacedDestination || command.displacedTeacherId ||
+            (command.heldTeacherIds || []).length ||
+            changeMap.get(source) !== null || changeMap.get(target) !== from)
+          return { ok: false, reason: 'وجهة النقل إلى المقعد الشاغر غير صحيحة.' };
+      } else {
+        return { ok: false, reason: 'يجب تحديد وجهة المعلم الموجود في المقعد الهدف.' };
+      }
+    } else if (command.operationType === 'ROTATE') {
+      const ids = Array.isArray(command.rotateSeatIds) ? command.rotateSeatIds.map(String) : [];
+      if (ids.length < 3 || ids.length !== authorized.size ||
+          ids.some(id => !authorized.has(id)) || new Set(ids).size !== ids.length ||
+          ids.some(id => !beforeMap.get(id)))
+        return { ok: false, reason: 'تركيبة أمر ROTATE غير صحيحة.' };
+      ids.forEach((id, i) => {
+        const expectedIndex = (i + (command.direction === 'reverse' ? 1 : ids.length - 1)) % ids.length;
+        if (changeMap.get(id) !== beforeMap.get(ids[expectedIndex]))
+          return { ok: false, reason: 'ترتيب ROTATE لا يطابق القيم المحددة قبل الحركة.' };
+      });
+    } else {
+      return { ok: false, reason: 'نوع حركة غير مدعوم.' };
     }
 
     for (const change of command.assignments) {
