@@ -20,6 +20,7 @@ on:
       - "exam-command-reports.js"
       - "exam-command-allocation.js"
       - "exam-command-distribution-manager.js"
+      - "exam-command-reserve-manager.js"
       - "exam-command-interactive-editor.js"
       - "exam-command-floor-monitor-manager.js"
       - "exam-command-reserve-manager.js"
@@ -46,6 +47,7 @@ on:
       - "feat/exam-shared-monitor-days-20261217"
       - "feat/exam-special-committee-20261217"
       - "feat/exam-interactive-assignment-editor-20261218"
+      - "feat/exam-daily-reserve-teachers-20261221"
     paths:
       - "exam-command.html"
       - "exam-command.css"
