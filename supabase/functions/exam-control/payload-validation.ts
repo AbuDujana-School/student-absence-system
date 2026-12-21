@@ -231,7 +231,7 @@ export function validReserveTeacherAssignments(value: unknown): boolean {
         typeof item.teacherId !== "string" || !item.teacherId.trim() || item.teacherId.length > 256 ||
         typeof item.displayName !== "string" || !item.displayName.trim() || item.displayName.trim().length > 160 ||
         (item.manualOnly !== undefined && typeof item.manualOnly !== "boolean") ||
-        (item.manualOnly === true && !item.teacherId.startsWith("manual-reserve:")) ||
+        (item.manualOnly === true && !/^manual-reserve:[A-Za-z0-9_-]{1,80}$/.test(item.teacherId)) ||
         (item.manualOnly !== true && item.teacherId.startsWith("manual-reserve:"))) return false;
     const identity = item.date + "|" + item.periodId + "|" + item.teacherId;
     const normalizedName = item.displayName.normalize("NFKC")
