@@ -526,14 +526,23 @@ async function saveExamReserveAssignments(assignments) {
     // Update only the independent reserve property in the local recovery envelope.
     // Do not serialize or rewrite an open distribution workspace as part of this save.
     const cached = readExamLocalCache();
-    let envelope = cached?.payload?.schemaVersion === 8
+    const durableBase = cached?.payload?.schemaVersion === 8
       ? cached.payload
       : StorageManager.serialize();
-    envelope = { ...envelope, schemaVersion: 8, reserveTeacherAssignments: normalized };
-    const localSaved = writeExamLocalCache(envelope, examCloudRevision);
-    // The server has acknowledged this reserve ledger, so the in-memory rollback
-    // anchor must advance even if this device cannot write its optional cache.
-    lastDurableExamSnapshot = JSON.parse(JSON.stringify(envelope));
+    const durableEnvelope = {
+      ...durableBase, schemaVersion: 8, reserveTeacherAssignments: normalized
+    };
+    // Preserve a concurrently queued edit as local recovery, but do not mistake
+    // that pending edit for the acknowledged rollback anchor.
+    const recoveryBase = examCloudPendingPayload?.schemaVersion === 8
+      ? examCloudPendingPayload : durableBase;
+    const recoveryEnvelope = {
+      ...recoveryBase, schemaVersion: 8, reserveTeacherAssignments: normalized
+    };
+    const localSaved = writeExamLocalCache(recoveryEnvelope, examCloudRevision);
+    // The server has acknowledged this reserve ledger, so advance the durable
+    // anchor using only the last acknowledged distribution workspace.
+    lastDurableExamSnapshot = JSON.parse(JSON.stringify(durableEnvelope));
     setExamCloudStatus('تم حفظ الاحتياط مستقلاً • إصدار ' + examCloudRevision, 'good');
     if (!localSaved) {
       showToast('حُفظ الاحتياط سحابياً، لكن تعذر تحديث نسخة الاسترداد المحلية على هذا الجهاز.', 'warning');
