@@ -225,6 +225,11 @@ assert.match(manager, /أقرب تاريخ مسموح: '\s*\+\s*minimumReleaseDa
   'The pending release row must tell the administrator the earliest eligible date without saving it.');
 assert.equal((manager.match(/releaseOffset === null \|\| releaseOffset < 0/g) || []).length, 2,
   'Both individual and bulk correction saves must allow the first working day after the exam.');
+const releaseValidationKeyBlock = (html.match(/const releaseValidationKeys = \[([\s\S]*?)\];/) || [])[1] || '';
+assert.match(releaseValidationKeyBlock, /'examSchedule'[\s\S]*?'gradingReleaseDecisions'/,
+  'Release validation must depend on the official schedule and manager decisions.');
+assert.doesNotMatch(releaseValidationKeyBlock, /'assignments'|'monitorCountByStageDate'/,
+  'Committee seat changes and monitor-count edits must not be blocked by an unchanged correction warning.');
 // Standby planning is independent from committee allocation and is shown in both the proposal and unassigned pool.
 assert.match(html, /StandbyAllocator:\s*Object\.freeze\(/,
   'The engine must expose the independent standby planner.');
