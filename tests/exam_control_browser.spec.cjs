@@ -3076,6 +3076,19 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
       // The latest mainline print layout labels this section in the singular;
       // accept the previous plural heading as well while requiring its own
       // table and rows to remain separate from committee-period assignments.
+      signatureFloorDutyDebug: (() => {
+        const doc = document.createElement("div");
+        doc.innerHTML = signature;
+        const sections = [...doc.querySelectorAll(".floor-monitor-duty-section")];
+        return {
+          titles:sections.map(section => section.querySelector(".floor-duty-title")?.textContent.trim() || ""),
+          names:sections.flatMap(section => [...section.querySelectorAll("tbody .floor-name")].map(cell => cell.textContent.trim())),
+          rowCounts:sections.map(section => section.querySelectorAll("tbody tr").length),
+          containsActualTeacher:signature.includes("معلم مراقب دور فعلي"),
+          containsLegacyExternal:signature.includes("مجيد العقمي"),
+          containsNewExternal:signature.includes("مراقب خارجي للاختبار")
+        };
+      })(),
       signatureFloorDutySeparated: (signature.includes("مراقب الدور") || signature.includes("مراقبو الدور")) &&
         signature.includes("معلم مراقب دور فعلي") && signature.includes("مجيد العقمي") &&
         !signature.includes("فترة التكليف"),
@@ -3535,7 +3548,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
   expect(result.grade12HasNoSheetWithoutExam).toBe(true);
   expect(result.signatureHasSchool).toBe(true);
   expect(result.signatureIsSingleDailySheet).toBe(true);
-  expect(result.signatureFloorDutySeparated).toBe(true);
+  expect(result.signatureFloorDutySeparated, JSON.stringify(result.signatureFloorDutyDebug)).toBe(true);
   expect(result.signatureFloorTableHasThreeColumnsAndSequence).toBe(true);
   expect(result.signatureSingleMonitorUsesMergedCells).toBe(true);
   expect(result.signatureTwoMonitorSlotsRemainSeparate).toBe(true);
