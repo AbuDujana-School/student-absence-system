@@ -21818,8 +21818,8 @@ test("reserve teacher manager derives Grade 11 periods from per-class official s
       lockedCommittees: JSON.stringify(state.lockedCommittees),
       distributionVersion: state.distributionVersion,
       distributionDirty: state.distributionDirty,
-      examSchedule: JSON.stringify(state.examSchedule),
-      g11ClassSettings: JSON.stringify(state.g11ClassSettings)
+      examSchedule: state.examSchedule,
+      g11ClassSettings: state.g11ClassSettings
     };
   });
   expect(rendered.reserveRows).toEqual([
