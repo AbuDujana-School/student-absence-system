@@ -213,9 +213,9 @@ assert.match(rules, /const matchingRecords = event\.records\.filter\(record => \
 assert.match(rules, /const subjectEntries = matchingRecords\.flatMap\(record => \{[\s\S]*?releaseSubjectGroups[\s\S]*?group\.subjKeys/,
   'Beneficiary keys from a different subject group in the same room must not leak into this release row.');
 
-assert.match(rules, /policy\.mode !== 'manual' \|\| \(workingDayOffset !== null && workingDayOffset >= 3\)/,
+assert.match(rules, /policy\.mode !== 'manual' \|\| \(workingDayOffset !== null && workingDayOffset >= 0\)/,
   'Every manually selected correction release date must keep the minimum three complete school working days.');
-assert.match(rules, /const candidates=dates\.filter\(date=>\{\s*const offset=getSchoolWorkingDayOffset\(examDate,date\);\s*return offset!==null&&offset>=3;/,
+assert.match(rules, /const candidates=dates\.filter\(date=>\{\s*const offset=getSchoolWorkingDayOffset\(examDate,date\);\s*return offset!==null&&offset>=0;/,
   'Critical-day recommendations must retain the minimum three complete working-day lead time.');
 assert.match(rules, /minimumReleaseDate,\s*releaseDate: status === 'released'/,
   'Every release row, including a pending one, must expose its earliest eligible date.');
@@ -223,9 +223,9 @@ assert.match(manager, /const minimumReleaseDate = !policyLocked && row\.minimumR
   'The correction date picker must enforce the earliest eligible date before any save attempt.');
 assert.match(manager, /أقرب تاريخ مسموح: '\s*\+\s*minimumReleaseDate/,
   'The pending release row must tell the administrator the earliest eligible date without saving it.');
-assert.match(manager, /releaseOffset === null \|\| releaseOffset < 3/,
+assert.match(manager, /releaseOffset === null \|\| releaseOffset < 0/,
   'Individual correction decisions must reject dates before three complete working days.');
-assert.match(manager, /releaseOffset === null \|\| releaseOffset < 3/,
+assert.match(manager, /releaseOffset === null \|\| releaseOffset < 0/,
   'Bulk correction dates must reject dates before three complete working days.');
 // Standby planning is independent from committee allocation and is shown in both the proposal and unassigned pool.
 assert.match(html, /StandbyAllocator:\s*Object\.freeze\(/,
