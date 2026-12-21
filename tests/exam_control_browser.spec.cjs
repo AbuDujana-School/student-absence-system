@@ -15301,7 +15301,6 @@ test("full distribution previews and approves paid Grade 12 after the 9-11 core 
 test("independent floor-monitor manager groups shared subjects and Grade 11 class subjects without touching committee assignments", async ({ page }) => {
   const payload = buildDutySwapFixture();
   const base = payload.examSchedule[0] || {};
-    const base = state.examSchedule[0] || {};
     payload.examStages = [
       { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 },
       { id:"grade10", label:"عاشر", sections:1, committeeNumbers:[7], sortOrder:10 },
@@ -15346,7 +15345,7 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
       { id:"fm-eng-low", hours:6 }, { id:"fm-eng-high", hours:8 },
       { id:"fm-math-basic", hours:4 }, { id:"fm-math-advanced", hours:5 }
     ];
-    payload.teacherStats = state.coreTeacherStats;
+    payload.teacherStats = payload.coreTeacherStats;
   payload.coreReleaseMap = {};
   payload.releaseMap = {};
   const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
