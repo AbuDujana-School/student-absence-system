@@ -369,11 +369,17 @@ function queueExamCloudSave(snapshot) {
   examCloudPendingPayload = snapshot;
   examCloudLastError = null;
   setExamCloudStatus('جارٍ حفظ التغييرات...', 'busy');
+  if (examReserveSaveInFlight) return;
   if (examCloudSaveTimer) clearTimeout(examCloudSaveTimer);
   examCloudSaveTimer = setTimeout(() => { flushExamCloudSave(); }, 650);
 }
 
 function flushExamCloudSave() {
+  if (examReserveSaveInFlight) {
+    return Promise.resolve({
+      ok: false, busy: true, conflict: examCloudConflict, revision: examCloudRevision
+    });
+  }
   if (examCloudSaving) {
     return examCloudFlushPromise || Promise.resolve({
       ok: false, busy: true, conflict: examCloudConflict, revision: examCloudRevision
