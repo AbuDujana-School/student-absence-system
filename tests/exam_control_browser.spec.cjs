@@ -3101,8 +3101,7 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
         const rows = [...(table?.querySelectorAll("tbody tr") || [])];
         return headers.join("|") === "م|اسم مراقب الدور|التوقيع" &&
           widths.join("|") === "8%|66%|26%" &&
-          rows.length === 2 && rows[0].cells[0].textContent.trim() === "1" &&
-          rows[1].cells[0].textContent.trim() === "2" &&
+          rows.length === 3 && rows.every((row,index) => row.cells[0].textContent.trim() === String(index + 1)) &&
           rows.every(row => row.cells.length === 3 &&
             row.cells[1].classList.contains("floor-name") &&
             row.cells[2].classList.contains("floor-signature"));
