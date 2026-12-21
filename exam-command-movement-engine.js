@@ -129,6 +129,7 @@
     const originalById=new Map(seats.map(seat=>[seat.seatId,seat]));
     const nextById=new Map(seats.map(seat=>[seat.seatId,Object.assign({},seat)]));
     const plannedIds=[];
+    let holdDelta=null;
     const assign=(seatId,teacherId)=>{
       const seat=nextById.get(seatId);
       if(!seat)return failure("seat-not-found","المقعد غير موجود: "+seatId);
@@ -187,7 +188,7 @@
         }else{
           const holdId=text(destination.holdId);
           if(!holdId)return failure("hold-id-required","الحفظ المؤقت يتطلب معرّف وجهة صريحاً.");
-          command.__holdDelta={holdId,teacherId:displaced,fromSeatId:toId,operationId};
+          holdDelta={holdId,teacherId:displaced,fromSeatId:toId,operationId};
         }
       }
     }else if(type==="ROTATE"){
@@ -239,8 +240,6 @@
       if(postChecks.has(uniqueKey))return failure("duplicate-seat-assignment","تكرر المعلم نفسه في المقعد ذاته.");
       postChecks.add(uniqueKey);
     }
-    const holdDelta=command.__holdDelta||null;
-    delete command.__holdDelta;
     const audit={
       operationId,
       type,
