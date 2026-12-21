@@ -597,7 +597,7 @@ assert.doesNotMatch(reserveContextSource, /state\.examSchedule/,
 assert.ok(browserTests.includes('reserve teacher manager derives Grade 11 periods from per-class official settings'),
   'A browser regression must reproduce the saved Grade 11 mixed-period schedule in reserve management');
 assert.ok(officialPrintCenter.includes('reserveSectionHtml(pageReserves,pageReserveHeights)') &&
-  officialPrintCenter.includes('floorSectionHtml(pageFloors, pageFloorHeights)') &&
+  officialPrintCenter.includes('floorSectionHtml(pageFloors,pageFloorHeights)') &&
   officialPrintCenter.includes('reserveTeachers:reserveTeachers') &&
   officialPrintCenter.includes('data-reserve-count='),
   'Daily signature PDF must add an independently counted reserve table before the floor-monitor table');
