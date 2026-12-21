@@ -2525,16 +2525,18 @@
           return true;
         });
         const hold = item.holdDelta;
-        const validHold = hold === undefined || hold === null ||
-          (!!hold && typeof hold === 'object' && !Array.isArray(hold) &&
-           typeof hold.teacherId === 'string' && hold.teacherId.length > 0 && hold.teacherId.length <= 256 &&
-           typeof hold.holdId === 'string' && hold.holdId.length > 0 && hold.holdId.length <= 256 &&
-           typeof hold.fromSeatId === 'string' && hold.fromSeatId.length > 0 && hold.fromSeatId.length <= 320 &&
-           hold.operationId === item.operationId);
+        const validOneHold = hold => !!hold && typeof hold === 'object' && !Array.isArray(hold) &&
+          typeof hold.teacherId === 'string' && hold.teacherId.length > 0 && hold.teacherId.length <= 256 &&
+          typeof hold.holdId === 'string' && hold.holdId.length > 0 && hold.holdId.length <= 256 &&
+          typeof hold.fromSeatId === 'string' && hold.fromSeatId.length > 0 && hold.fromSeatId.length <= 320 &&
+          hold.operationId === item.operationId;
+        const validHold = hold === undefined || hold === null || validOneHold(hold);
+        const validHolds = item.holdDeltas === undefined ||
+          (Array.isArray(item.holdDeltas) && item.holdDeltas.length <= 120 && item.holdDeltas.every(validOneHold));
         const validDate = item.createdAt === undefined ||
           (typeof item.createdAt === 'string' && item.createdAt.length <= 40 &&
            Number.isFinite(Date.parse(item.createdAt)));
-        return validDeltas && validHold && validDate;
+        return validDeltas && validHold && validHolds && validDate;
       });
     }
     function validExamWorkspaceRecord(workspace, expectedMode) {
