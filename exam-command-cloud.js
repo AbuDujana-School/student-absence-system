@@ -531,9 +531,6 @@ async function saveExamReserveAssignments(assignments) {
       : StorageManager.serialize();
     envelope = { ...envelope, schemaVersion: 8, reserveTeacherAssignments: normalized };
     const localSaved = writeExamLocalCache(envelope, examCloudRevision);
-    // The server has acknowledged this reserve ledger, so the in-memory rollback
-    // anchor must advance even if this device cannot write its optional cache.
-    lastDurableExamSnapshot = JSON.parse(JSON.stringify(envelope));
     setExamCloudStatus('تم حفظ الاحتياط مستقلاً • إصدار ' + examCloudRevision, 'good');
     if (!localSaved) {
       showToast('حُفظ الاحتياط سحابياً، لكن تعذر تحديث نسخة الاسترداد المحلية على هذا الجهاز.', 'warning');
