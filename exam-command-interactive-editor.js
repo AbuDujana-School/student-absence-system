@@ -1532,7 +1532,7 @@ function renderKpis(rows,computed,validationDeferred=false) {
     const which=currentMode(),parsed=parseSeatKey(seatKey(data?.fromUid,data?.fromSlot));
     if(!['edit','proposal'].includes(which)||!parsed||!stagedSeatKeys.has(seatKey(parsed.uid,parsed.slot)))return false;
     const issue=stagedSeatDropIssue(data,targetTeacherId,targetDate);
-    if(issue&&!issue.startsWith('استثناء إداري:')){
+    if(issue&&(which==='edit'||!issue.startsWith('استثناء إداري:'))){
       notify(issue,'error');return false;
     }
     const rows=cloneRows(rowsCache),row=rows.find(item=>String(item.uid)===parsed.uid);
@@ -1999,6 +1999,8 @@ function renderKpis(rows,computed,validationDeferred=false) {
 
   function move(source,targetUid,targetSlot) {
     const which=currentMode();if(!['proposal','edit'].includes(which)||!source?.teacherId)return false;
+    if(which==='edit'&&source?.fromUid)
+      return previewCommitteeMovement(source,targetUid,targetSlot);
     const rows=cloneRows(rowsCache),target=rows.find(row=>String(row.uid)===String(targetUid));
     if(!target||!['inv1','inv2'].includes(targetSlot))return false;
     if(targetSlot==='inv2'&&requiredSeats(target)!==2){notify('هذه اللجنة لا تتطلب مراقباً ثانياً وفق الإعداد الحالي.','warning');return false;}
@@ -2008,6 +2010,10 @@ function renderKpis(rows,computed,validationDeferred=false) {
     }
     if(source.fromUid===String(targetUid)&&sourceSlot===targetSlot){selected=null;render();return false;}
     const targetPerson=clonePerson(target[targetSlot]);
+    if(which==='edit'&&!sourceRow&&targetPerson?.id){
+      notify('المقعد الهدف مشغول. انقل شاغله إلى وجهة محددة صراحةً أولاً، ثم أعد الإسناد؛ لم يُنقل إلى الحفظ المؤقت تلقائياً.','warning');
+      return false;
+    }
     const ignored=new Set([String(targetUid)]);if(source.fromUid)ignored.add(String(source.fromUid));
     const person=rosterTeacher(source.teacherId);if(!person){notify('لم نعثر على المعلم في دليل المدرسة.','error');return false;}
     const before=makeSnapshot(rowsCache);
