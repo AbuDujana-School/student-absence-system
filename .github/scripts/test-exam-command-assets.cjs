@@ -43,6 +43,10 @@ const distributionManager = fs.readFileSync('exam-command-distribution-manager.j
 const interactiveEditor = fs.readFileSync('exam-command-interactive-editor.js', 'utf8');
 const specialCommittee = fs.readFileSync('exam-command-special-committee.js', 'utf8');
 const floorMonitorManager = fs.readFileSync('exam-command-floor-monitor-manager.js', 'utf8');
+assert.ok(floorMonitorManager.includes('normalizeSubjectKey(item.subjectKey || \'\') === subject.subjectKey') &&
+  floorMonitorManager.includes('human-readable legacy spelling') &&
+  floorMonitorManager.includes('data-fm-save-day'),
+  'The floor-monitor manager must normalize saved legacy subject keys before rebuilding a day, preserving older names when the day is saved');
 const reserveManager = fs.readFileSync('exam-command-reserve-manager.js', 'utf8');
 const payloadValidation = fs.readFileSync('supabase/functions/exam-control/payload-validation.ts', 'utf8');
 const edge = fs.readFileSync('supabase/functions/exam-control/index.ts', 'utf8');
