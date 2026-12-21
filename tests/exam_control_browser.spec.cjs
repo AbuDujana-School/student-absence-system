@@ -15384,26 +15384,22 @@ test("independent floor-monitor manager groups shared subjects and Grade 11 clas
   // floor-duty signature list marks external names without inserting rows.
 });
 
-test("floor-monitor day save removes existing names even when their eligibility changed and allows a day with no floor monitors", async ({ page }) => {
-  const mark = message => console.log("[floor-monitor-day-save] " + message);
-  const quick = { timeout: 5000 };
-  const calls = await openExam(page, {
-    role:"admin",
-    payload:buildDutySwapFixture(),
-    workspaceMode:"new"
-  });
-  await expectExamBootComplete(page, 15000);
-  await page.evaluate(() => {
-    const base = state.examSchedule[0] || {};
-    state.examStages = [
-      { id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9 }
-    ];
-    state.examSchedule = [
-      { ...base, id:"fm-remove-existing-exam", stageId:"grade9", grade:"تاسع",
-        date:"2026/12/20", day:"الأحد", subject:"اللغة الإنجليزية", periodId:"1",
-        start:"08:00", end:"10:00", startMin:480, endMin:600, hours:2 }
-    ];
-    state.teachers = {
+test("floor-monitor day save removes names independently, preserves eligibility-changed rows for removal, and reloads", async ({ page }) => {
+  const payload = {
+    ...EMPTY_EXAM_PAYLOAD,
+    schemaVersion:7,
+    examStages:[{
+      id:"grade9", label:"تاسع", sections:1, committeeNumbers:[1], sortOrder:9
+    }],
+    examSchedule:[{
+      id:"fm-remove-existing-exam", stageId:"grade9", grade:"تاسع",
+      date:"2026/12/20", day:"الأحد", subject:"اللغة الإنجليزية",
+      periodId:"1", start:"08:00", end:"10:00", startMin:480, endMin:600,
+      hours:2, subjKeys:["اللغة الإنجليزية"]
+    }],
+    monitorCountByStageDate:{"grade9|2026/12/20":1},
+    monitorNationalityByStageDate:{},
+    teachers:{
       omani:[{
         id:"fm-remove-existing-teacher",
         name:"معلم مراقب الدور الحالي",
@@ -15412,82 +15408,61 @@ test("floor-monitor day save removes existing names even when their eligibility 
         excludedDates:["2026/12/20"]
       }],
       expat:[]
-    };
-    state.assignments = [];
-    state.floorMonitorAssignments = [
+    },
+    assignments:[],
+    floorMonitorAssignments:[
       { date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه",
         teacherId:"fm-remove-existing-teacher" },
       { date:"2026/12/20", periodId:"1", subjectKey:"اللغه الانجليزيه",
         teacherId:"manual-floor:typed-remove-this", displayName:"اسم خارجي للحذف", manualOnly:true }
-    ];
-    state.floorMonitorSubjectLabels = {};
-    state.coreTeacherStats = [{ id:"fm-remove-existing-teacher", hours:4 }];
-    state.teacherStats = state.coreTeacherStats;
-    state.coreReleaseMap = {};
-    state.releaseMap = {};
-  });
+    ],
+    floorMonitorSubjectLabels:{
+      "2026/12/20|1|اللغه الانجليزيه":"اللغة الإنجليزية"
+    }
+  };
+  const calls = await openExam(page, { role:"admin", payload, workspaceMode:false });
+  await expectExamBootComplete(page,15000);
 
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
   const card = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]');
   await expect(card.locator("[data-fm-person-row]")).toHaveCount(2);
-  await card.locator("[data-fm-person-row]").filter({ hasText:"اسم خارجي للحذف" })
+  await card.locator("[data-fm-person-row]").filter({hasText:"اسم خارجي للحذف"})
     .locator("[data-fm-remove-person]").click();
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
   await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
-
-  mark("waiting for cloud draft save");
   await expect(page.locator("#toast-container"))
-    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:10000 });
-  await expect.poll(() => calls.some(call => {
-    if (call.action !== "save_state" || !call.payload) return false;
-    const saved = corePayload(call.payload)?.floorMonitorAssignments || [];
-    return saved.some(item => item.teacherId === "fm-remove-existing-teacher") &&
-      !saved.some(item => item.displayName === "اسم خارجي للحذف");
-  }), { timeout:15000 }).toBe(true);
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(1);
+    .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.",{timeout:15000});
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [])
+    .toEqual([expect.objectContaining({teacherId:"fm-remove-existing-teacher"})]);
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
-  // Removing the last remaining person is a valid saved state for this exam day.
+  // Existing saved rows remain removable even if the teacher later becomes ineligible.
   await card.locator("[data-fm-person-row] [data-fm-remove-person]").click();
-  mark("checking resumed draft roster");
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0, quick);
+  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
   await page.locator('#floor-monitor-manager-content .fm-day-card [data-fm-save-day]').click();
   await expect(page.locator("#toast-container"))
-    .toContainText("حُفظ مراقبو الدور في المسودة فقط.", { timeout:15000 });
-  await expect.poll(() => calls.some(call => {
-    if (call.action !== "save_state" || !call.payload) return false;
-    const saved = corePayload(call.payload)?.floorMonitorAssignments || [];
-    return !saved.some(item => item.date === "2026/12/20");
-  }), { timeout:15000 }).toBe(true);
+    .toContainText("تم حفظ مراقبي الدور لهذا اليوم مستقلاً.",{timeout:15000});
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || []).toEqual([]);
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(2);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
 
-  // Verify the saved empty day survives a fresh boot and a cloud re-read.
-  mark("reloading after persisted deletion");
-  await page.reload({ waitUntil:"domcontentloaded" });
-  await expectExamBootComplete(page, 15000);
-  mark("boot completed after reload");
-  const resumedDraft = await page.evaluate(async () => {
-    const workspace = window.ExamDistributionWorkspace;
-    if (!workspace) return false;
-    if (workspace.activeMode === "new") return true;
-    return await workspace.resume("new") === true;
-  });
-  expect(resumedDraft).toBe(true);
-  await page.waitForFunction(() =>
-    window.ExamDistributionWorkspace?.activeMode === "new", null, { timeout:15000 });
+  await page.reload({waitUntil:"domcontentloaded"});
+  await expectExamBootComplete(page,15000);
   await page.evaluate(() => window.openExamDistributionManager("settings"));
   await page.locator("#btn-floor-monitor-manager").click();
-  await expect(card.locator("[data-fm-person-row]")).toHaveCount(0);
-  const persistedAfterReload = corePayload(calls.latestCloudPayload())?.floorMonitorAssignments || [];
-  expect(persistedAfterReload.some(item => item.date === "2026/12/20")).toBe(false);
-
+  const reloadedCard = page.locator('#floor-monitor-manager-content .fm-subject-card[data-subject-key="اللغه الانجليزيه"]');
+  await expect(reloadedCard.locator("[data-fm-person-row]")).toHaveCount(0);
+  expect(calls.latestCloudPayload()?.floorMonitorAssignments).toEqual([]);
   const result = await page.evaluate(() => ({
     floor:state.floorMonitorAssignments,
-    committeeAssignments:state.assignments
+    assignments:state.assignments || [],
+    activeMode:window.ExamDistributionWorkspace?.activeMode || null
   }));
   expect(result.floor).toEqual([]);
-  expect(result.committeeAssignments.every(item => !item.inv1?.id && !item.inv2?.id)).toBe(true);
+  expect(result.assignments).toEqual([]);
+  expect(result.activeMode).toBeNull();
 });
-
 
 test("saved official-edit floor-monitor draft is clearly distinguished from the official roster after reload", async ({ page }) => {
   const mark = message => console.log("[floor-monitor-reload] " + message);
