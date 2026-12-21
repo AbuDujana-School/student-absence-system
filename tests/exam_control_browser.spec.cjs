@@ -3005,7 +3005,10 @@ test("official print models use exact Grade 11 class subjects, saved monitors an
           allText.includes("الفترة الأولى") && allText.includes("الفترة الثانية") &&
           allText.includes("لجنة رقم 1") && allText.includes("لجنة رقم 15");
       })(),
-      signatureFloorDutySeparated: signature.includes("مراقبو الدور") &&
+      // The latest mainline print layout labels this section in the singular;
+      // accept the previous plural heading as well while requiring its own
+      // table and rows to remain separate from committee-period assignments.
+      signatureFloorDutySeparated: (signature.includes("مراقب الدور") || signature.includes("مراقبو الدور")) &&
         signature.includes("معلم مراقب دور فعلي") && signature.includes("مجيد العقمي") &&
         !signature.includes("فترة التكليف"),
       signatureFloorTableHasThreeColumnsAndSequence: (() => {
