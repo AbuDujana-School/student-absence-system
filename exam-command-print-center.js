@@ -2699,12 +2699,7 @@
     if (!scheduledDates.length) {
       scheduledDates = uniqueDates(activeRecords().concat(specialCommitteeRecords()));
     }
-    var correctionDates = (Array.isArray(state.gradingReleaseSchedule) ? state.gradingReleaseSchedule : [])
-      .filter(function (row) { return row && row.status === 'released'; })
-      .map(function (row) { return dateKey(row.releaseDate || row.savedReleaseDate || row.date); });
-    var floorDates = (Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
-      .map(function (row) { return dateKey(row && row.date); });
-    scheduledDates = Array.from(new Set(scheduledDates.concat(correctionDates,floorDates).filter(Boolean))).sort();
+    scheduledDates = Array.from(new Set(scheduledDates.filter(Boolean))).sort();
     return calendarDateSpan(scheduledDates);
   }
   function whatsappDailyDates() {
@@ -2985,37 +2980,30 @@
   function whatsappDailyMessage(date) {
     var model = whatsappDailyModel().find(function (item) { return item.date === dateKey(date); });
     if (!model) return '';
+    // The WhatsApp text is a compact view of the approved daily roster only.
+    // Committee labels/subjects/roles and correction-release details belong to
+    // their dedicated reports, not to this teacher-facing message.
     var visiblePeriods = model.periods.filter(function (period) {
       return period.number === 1 || period.number === 2;
     });
-    var correctionEntries = Array.isArray(model.correctionEntries) ? model.correctionEntries : [];
-    var visibleFloorNames = new Set();
-    visiblePeriods.forEach(function (period) {
-      (period.floorNames || []).forEach(function (name) { visibleFloorNames.add(name); });
-    });
-    var unmatchedFloorNames = (model.floorNames || []).filter(function (name) {
-      return !visibleFloorNames.has(name);
-    });
-    if (!visiblePeriods.length && !correctionEntries.length && !unmatchedFloorNames.length) return '';
+    if (!visiblePeriods.length) return '';
     var dateParts = model.date.split('/');
     var formattedDate = dateParts.length === 3
       ? dateParts[2] + ' / ' + dateParts[1] + ' / ' + dateParts[0]
       : displayDate(model.date);
     var lines = [
-      '*📋 كشف مراقبي الاختبارات ليوم غد*',
+      '*📋 كشف مراقبي الاختبارات ليوم ' + model.day + '*',
       '━━━━━━━━━━━━━━',
       '> 📅 *اليوم:* `' + model.day + '`',
       '',
       '> 🗓 *التاريخ:* `' + formattedDate + '`',
       '━━━━━━━━━━━━━━'
     ];
-
-    // First reproduce the requested teacher-facing roster: all period name
-    // lists come before any committee-level detail.
+    var periodDigits = {1:'1️⃣',2:'2️⃣'};
     visiblePeriods.forEach(function (period, index) {
       if (index) lines.push('──────────────');
       lines.push('');
-      lines.push('*' + (index + 1) + '️⃣ مراقبو ' + period.label + '*');
+      lines.push('*' + periodDigits[period.number] + ' مراقبو ' + period.label + '*');
       lines.push('> _⏰ يبدأ الاختبار الساعة:_ *' + period.startLabel + '*');
       lines.push('');
       lines.push(period.names.length
@@ -3024,43 +3012,6 @@
           }).join('\n')
         : 'لا توجد أسماء مراقبين مسندة في التكليفات المحفوظة.');
     });
-
-    var periodsWithDetails = visiblePeriods.filter(function (period) {
-      return (period.committeeDetails && period.committeeDetails.length) ||
-        (period.floorNames && period.floorNames.length);
-    });
-    if (periodsWithDetails.length) {
-      lines.push('');
-      lines.push('*تفاصيل اللجان وتكليفات المراقبين:*');
-      periodsWithDetails.forEach(function (period) {
-        lines.push('');
-        lines.push('*' + period.label + '*');
-        (period.committeeDetails || []).forEach(function (item) {
-          var monitorText = item.monitors.map(function (monitor) {
-            return monitor.name + ' (' + monitor.role + ')';
-          }).join('، ');
-          lines.push('• ' + item.label + ' — ' + item.stage +
-            (item.subject ? ' · ' + item.subject : '') + ': ' + monitorText);
-        });
-        if (period.floorNames && period.floorNames.length) {
-          lines.push('مراقبو الدور: ' + period.floorNames.join('، '));
-        }
-      });
-    }
-
-    if (correctionEntries.length) {
-      lines.push('');
-      lines.push('*تكليفات التصحيح (ت):*');
-      correctionEntries.forEach(function (item, index) {
-        lines.push((index + 1) + '. ' + item.name +
-          (item.stage ? ' — ' + item.stage : '') +
-          (item.subject ? ' · ' + item.subject : ''));
-      });
-    }
-    if (unmatchedFloorNames.length) {
-      lines.push('');
-      lines.push('*مراقبو الدور:* ' + unmatchedFloorNames.join('، '));
-    }
     lines.push('');
     lines.push('*والله ولي التوفيق*');
     lines.push('━━━━━━━━━━━━━');
@@ -3705,7 +3656,7 @@
           '</div><p id="official-print-date-status" class="text-xs font-bold text-slate-700" aria-live="polite"></p>' +
         '</div>' +
         '<section class="rounded-xl border border-emerald-300 bg-emerald-50 p-3 space-y-3" aria-labelledby="official-whatsapp-title">' +
-          '<div><h3 id="official-whatsapp-title" class="text-sm font-black text-emerald-950">واتساب المراقبين غدًا</h3></div>' +
+          '<div><h3 id="official-whatsapp-title" class="text-sm font-black text-emerald-950">رسائل واتساب اليومية</h3></div>' +
           '<div id="official-whatsapp-days" class="flex flex-wrap gap-2" aria-label="أيام رسائل المراقبين"></div>' +
           '<p id="official-whatsapp-status" class="text-xs font-bold text-amber-800" aria-live="polite"></p>' +
 '<div class="flex flex-wrap gap-2"><button type="button" data-wa-copy class="rounded-lg border border-emerald-700 bg-white px-4 py-2 text-xs font-extrabold text-emerald-900 disabled:opacity-40" disabled>نسخ الرسالة</button><button type="button" data-wa-open class="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40" disabled>فتح واتساب</button></div>' +

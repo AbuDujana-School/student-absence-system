@@ -84,8 +84,8 @@ const printGatesScriptHref = './exam-command-print-gates.js?v=20261214-unconditi
 const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=20261220-biology-legacy-cohort-guard-7';
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-whatsapp-order-release-days-1';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261221-whatsapp-order-release-days-1') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-whatsapp-roster-only-2';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261221-whatsapp-roster-only-2') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
@@ -420,7 +420,7 @@ assert.ok(html.includes('src="' + interactiveEditorScriptHref + '"'),
 assert.ok(sw.includes("'" + interactiveEditorScriptHref + "'") &&
   sw.includes("'" + officialPrintCenterScriptHref + "'"),
   'The Service Worker must precache the exact versioned editor and print assets loaded by Exam Control');
-assert.match(sw, /const CACHE_NAME = 'abudujana-app-v347';/,
+assert.match(sw, /const CACHE_NAME = 'abudujana-app-v348';/,
   'The app-shell cache must advance when versioned Exam Control assets change');
 assert.ok(html.includes('لجنتين أو أكثر في اليوم نفسه') &&
   html.includes('التوزيع الجديد لا يسمح بهذا الاستثناء'),
@@ -1239,7 +1239,7 @@ assert.match(css, /#exam-distribution-manager[\s\S]*?\.edm-date-grid[\s\S]*?\.ed
   'The distribution manager must have responsive date-card and committee-table styling');
 assert.doesNotMatch(css, /<\/style/i, 'Extracted CSS must not contain an HTML closing style tag');
 
-assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v347['\"]/,
+assert.match(sw, /const CACHE_NAME = ['\"]abudujana-app-v348['\"]/,
   'Service Worker shell cache must advance when versioned app assets change');
 assert.match(sw, /const RUNTIME_CACHE = ['\"]abudujana-static-v216['\"]/,
   'Exam Control runtime precache must advance when its versioned assets change');
@@ -1643,7 +1643,7 @@ assert.ok(sw.includes("'./exam-control-integration.js?v=20261215-home-exam-card-
   'The Service Worker app shell must precache the updated home integration');
 assert.doesNotMatch(html + sw, /exam-command-general-reports|ExamGeneralReports/,
   'Retired general reports must not be loaded by Exam Control or precached offline');
-assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v347['"]/,
+assert.match(sw, /const CACHE_NAME = ['"]abudujana-app-v348['"]/,
   'The Service Worker shell cache must match the current versioned asset release');
 
 
@@ -1885,7 +1885,7 @@ assert.ok(officialPrintCenter.includes('function whatsappDailyDates()') &&
   officialPrintCenter.includes('var reportDates = whatsappDailyDatesFromSnapshot()') &&
   !officialPrintCenter.includes('2026/12/20') &&
   !officialPrintCenter.includes('2026/12/30') &&
-  officialPrintCenter.includes("'*📋 كشف مراقبي الاختبارات ليوم غد*'") &&
+  officialPrintCenter.includes("'*📋 كشف مراقبي الاختبارات ليوم ' + model.day + '*'") &&
   officialPrintCenter.includes("'> 📅 *اليوم:* `' + model.day + '`'") &&
   officialPrintCenter.includes("'> 🗓 *التاريخ:* `' + formattedDate + '`'") &&
   officialPrintCenter.includes("nameIndex + 1) + '. ' + name") &&
@@ -1899,6 +1899,19 @@ assert.ok(officialPrintCenter.includes('function whatsappDailyDates()') &&
   officialPrintCenter.includes('نسخ الرسالة') &&
   officialPrintCenter.includes('فتح واتساب'),
   'Daily WhatsApp must use the approved numbered format, include floor monitors by period, and retain copy/share actions without an embedded message textarea');
+
+const whatsappMessageSource = officialPrintCenter.slice(
+  officialPrintCenter.indexOf('function whatsappDailyMessage('),
+  officialPrintCenter.indexOf('function renderWhatsAppDailyControls(')
+);
+assert.ok(whatsappMessageSource.includes("var periodDigits = {1:'1️⃣',2:'2️⃣'}") &&
+  whatsappMessageSource.includes('period.names.map') &&
+  !whatsappMessageSource.includes('تفاصيل اللجان') &&
+  !whatsappMessageSource.includes('تكليفات التصحيح') &&
+  !whatsappMessageSource.includes('committeeDetails') &&
+  !whatsappMessageSource.includes('correctionEntries') &&
+  !whatsappMessageSource.includes('مراقبو الدور'),
+  'WhatsApp message must contain only period-based names, times, date and closing text');
 
 
 const printDate1 = '2026/12/20';
