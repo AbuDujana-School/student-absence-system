@@ -213,10 +213,10 @@ assert.match(rules, /const matchingRecords = event\.records\.filter\(record => \
 assert.match(rules, /const subjectEntries = matchingRecords\.flatMap\(record => \{[\s\S]*?releaseSubjectGroups[\s\S]*?group\.subjKeys/,
   'Beneficiary keys from a different subject group in the same room must not leak into this release row.');
 
-assert.match(rules, /policy\.mode !== 'manual' \|\| \(workingDayOffset !== null && workingDayOffset >= 3\)/,
-  'Every manually selected correction release date must keep the minimum three complete school working days.');
-assert.match(rules, /const candidates=dates\.filter\(date=>\{\s*const offset=getSchoolWorkingDayOffset\(examDate,date\);\s*return offset!==null&&offset>=3;/,
-  'Critical-day recommendations must retain the minimum three complete working-day lead time.');
+assert.match(rules, /policy\.mode !== 'manual' \|\| \(workingDayOffset !== null && workingDayOffset >= 1\)/,
+  'A manager-selected correction release date must be on the first or a later working day after the exam; no three-day waiting period applies.');
+assert.match(rules, /const candidates=dates\.filter\(date=>\{\s*const offset=getSchoolWorkingDayOffset\(examDate,date\);\s*return offset!==null&&offset>=1;/,
+  'Correction-release analysis must consider the first working day after the exam because the administrator selects the cohort date.');
 assert.match(rules, /minimumReleaseDate,\s*releaseDate: status === 'released'/,
   'Every release row, including a pending one, must expose its earliest eligible date.');
 assert.match(manager, /const minimumReleaseDate = !policyLocked && row\.minimumReleaseDate/,
