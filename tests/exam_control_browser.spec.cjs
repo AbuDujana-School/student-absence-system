@@ -15633,9 +15633,12 @@ test("ambiguous legacy floor-monitor records remain saved until an administrator
 
   await legacy.locator("[data-fm-legacy-subject]").selectOption("الرياضيات");
   await legacy.locator("[data-fm-legacy-resolve]").click();
-  await expect.poll(() => calls.some(call => call.action === "save_state" &&
-    call.payload?.floorMonitorAssignments?.some(item => item.teacherId === "legacy-floor-teacher" &&
-      item.subjectKey === "الرياضيات")), { timeout:15000 }).toBe(true);
+  await expect.poll(() => calls.latestCloudPayload()?.floorMonitorAssignments || [],
+    {timeout:15000}).toContainEqual(expect.objectContaining({
+      teacherId:"legacy-floor-teacher", subjectKey:"الرياضيات"
+    }));
+  expect(calls.filter(call => call.action === "save_floor_monitor_assignments")).toHaveLength(1);
+  expect(calls.filter(call => call.action === "save_state")).toHaveLength(0);
   const resolved = await page.evaluate(() => state.floorMonitorAssignments);
   expect(resolved).toHaveLength(1);
   expect(resolved[0]).toMatchObject({
