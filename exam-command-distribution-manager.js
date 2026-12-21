@@ -61,6 +61,23 @@
   const roster = () => getCoreDistributionTeacherRoster([...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]);
 
   const activeProposal = () => state.pendingDistributionProposal || null;
+  function hasTeacherDayException(teacher, date) {
+    const keyDate = dayKey(date);
+    if (!teacher || !keyDate) return false;
+    const excluded = Array.isArray(teacher.excludedDates) &&
+      teacher.excludedDates.some(value => dayKey(value) === keyDate);
+    const validated = typeof ConstraintValidator !== 'undefined' &&
+      typeof ConstraintValidator.isExcused === 'function' &&
+      ConstraintValidator.isExcused(teacher, keyDate);
+    return !!(excluded || validated);
+  }
+  function hasTeacherCorrectionRelease(teacher, date, preferredMap) {
+    if (typeof ConstraintValidator === 'undefined' ||
+        typeof ConstraintValidator.isGradingReleaseDay !== 'function') return false;
+    const maps = [preferredMap, activeProposal()?.releaseMap, state.coreReleaseMap, state.releaseMap]
+      .filter(map => map && typeof map === 'object');
+    return maps.some(map => ConstraintValidator.isGradingReleaseDay(teacher, dayKey(date), map));
+  }
   const canEditGradingRelease = () =>
     examCloudAccess?.canManage === true &&
     examCloudAccess?.isGeneralAdmin === true &&
@@ -2682,6 +2699,13 @@
       floorSubjectKey(item.subjectKey || '') === keySubject
     );
     const currentGroupIds = new Set(currentGroupRecords.map(item => String(item.teacherId || '')));
+    const reserveDutyIds = new Set((Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
+      .filter(item => dayKey(item.date) === keyDate && item.manualOnly !== true)
+      .map(item => String(item.teacherId || '')).filter(Boolean));
+    const specialDutyIds = new Set((window.ExamSpecialCommittee?.getActiveRecords?.() || [])
+      .filter(item => dayKey(item.date) === keyDate)
+      .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id])
+      .filter(Boolean).map(String));
     const selected = ids.map(id => roster.find(teacher => String(teacher?.id) === id));
     if (selected.some((item,index) => !item && !currentGroupIds.has(ids[index]))) {
       showToast('أحد المعلمين المختارين لم يعد موجوداً في دليل المعلمين.', 'error');
@@ -2707,23 +2731,27 @@
         String(item.teacherId || '') === id &&
         activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
       ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
-      const hasExplicitDayException = Array.isArray(teacher.excludedDates) &&
-        teacher.excludedDates.some(value => dayKey(value) === keyDate);
-      if (previousFloorDays.size && !hasExplicitDayException && teacherHours > highestHours - 5) {
+      if (hasTeacherDayException(teacher, keyDate)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه استثناء أو إعفاء في هذا اليوم.', 'warning'); return false;
+      }
+      if (reserveDutyIds.has(id)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ هو محفوظ بالفعل ضمن الاحتياط في فترة أخرى من اليوم نفسه.', 'warning'); return false;
+      }
+      if (specialDutyIds.has(id)) {
+        showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تكليف لجنة خاصة في هذا اليوم.', 'warning'); return false;
+      }
+      if (previousFloorDays.size && teacherHours > highestHours - 5) {
         showToast('لا يمكن تكرار اختيار ' + teacher.name + ' في يوم آخر؛ نصابه لم يعد منخفضاً بما يكفي مقارنة بأعلى نصاب.', 'warning'); return false;
       }
-      if (typeof ConstraintValidator !== 'undefined' &&
-          typeof ConstraintValidator.isGradingReleaseDay === 'function' &&
-          ConstraintValidator.isGradingReleaseDay(teacher, keyDate, releaseMap)) {
+      if (hasTeacherCorrectionRelease(teacher, keyDate, releaseMap)) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تفريغ للتصحيح بتاريخ ' +
           keyDate + ' ولا يجوز تكليفه بمراقبة الدور في يوم تفريغه.', 'warning'); return false;
       }
-      // Individual committee exceptions do not block a separately selected floor duty.
       if (withReserveOfficialRead(() => isCoreTeacherUnavailableOnDate(teacher, keyDate))) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه تكليف للصف الثاني عشر في هذا اليوم.', 'warning'); return false;
       }
       if (withReserveOfficialRead(() => (state.assignments || []).some(item => dayKey(item.date) === keyDate &&
-        [item.inv1?.id, item.inv2?.id].some(value => String(value || '') === id)))) {
+        [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id].some(value => String(value || '') === id)))) {
         showToast('لا يمكن اختيار ' + teacher.name + '؛ لديه مراقبة لجنة في اليوم نفسه.', 'warning'); return false;
       }
       if (otherAssignments.some(item => dayKey(item.date) === keyDate && String(item.teacherId || '') === id)) {
@@ -2958,10 +2986,7 @@
     ).map(item => String(item.teacherId || '')).filter(Boolean));
     const activeFloorPeriodKeys = new Set(context.exams.map(exam => exam.date + '|' + exam.periodId));
     const releaseMap = activeProposal()?.releaseMap || state.coreReleaseMap || state.releaseMap || {};
-    const hasCorrectionRelease = teacher =>
-      typeof ConstraintValidator !== 'undefined' &&
-      typeof ConstraintValidator.isGradingReleaseDay === 'function' &&
-      ConstraintValidator.isGradingReleaseDay(teacher, keyDate, releaseMap);
+    const hasCorrectionRelease = teacher => hasTeacherCorrectionRelease(teacher, keyDate, releaseMap);
     const coreIds = new Set((state.assignments || []).filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id]).filter(Boolean).map(String));
     // Only active special-committee duties block a floor-monitor candidate.
@@ -2971,6 +2996,9 @@
       .filter(item => dayKey(item.date) === keyDate)
       .flatMap(item => [item.inv1?.id, item.inv2?.id, item.inv1Id, item.inv2Id])
       .filter(Boolean).map(String));
+    const reserveDutyIds = new Set((Array.isArray(state.reserveTeacherAssignments) ? state.reserveTeacherAssignments : [])
+      .filter(item => dayKey(item.date) === keyDate && item.manualOnly !== true)
+      .map(item => String(item.teacherId || '')).filter(Boolean));
     const assignedElsewhere = new Set(existing.filter(item => dayKey(item.date) === keyDate &&
       activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || '')) &&
       !(String(item.periodId || '') === keyPeriod && floorSubjectKey(item.subjectKey || '') === keySubject))
@@ -2984,19 +3012,15 @@
         String(item.teacherId || '') === teacher.id &&
         activeFloorPeriodKeys.has(dayKey(item.date) + '|' + String(item.periodId || ''))
       ).map(item => dayKey(item.date)).filter(value => value && value !== keyDate));
-      const hasExplicitDayException = !!source && Array.isArray(source.excludedDates) &&
-        source.excludedDates.some(value => dayKey(value) === keyDate);
-      // A date-specific exception reserves the teacher for school duty on this date.
-      // Do not hide that teacher behind cross-day floor-duty fairness; true same-day
-      // committee, Grade 12, special-committee and duplicate-duty conflicts still block below.
-      const repeatAllowed = hasExplicitDayException || !previousFloorDays.size ||
+      const repeatAllowed = !previousFloorDays.size ||
         (hasKnownHours(teacher.hours) && Number(teacher.hours) <= highestHours - 5);
       // Keep teachers already selected for this exact group visible so the
       // administrator can remove them even when a later duty made them ineligible.
       // Newly added candidates still pass every current day/subject constraint.
       if (currentGroupIds.has(teacher.id)) return !!source;
       return source && repeatAllowed && !coreIds.has(teacher.id) &&
-        !specialDutyIds.has(teacher.id) && !assignedElsewhere.has(teacher.id) &&
+        !specialDutyIds.has(teacher.id) && !reserveDutyIds.has(teacher.id) &&
+        !assignedElsewhere.has(teacher.id) && !hasTeacherDayException(source, keyDate) &&
         !hasCorrectionRelease(source) &&
         // Floor monitors do not enter exam rooms. Subject compatibility is a
         // committee-invigilation rule, not a floor-monitor eligibility rule.
@@ -3004,18 +3028,12 @@
     }).sort((a,b) => (hasKnownHours(a.hours) ? Number(a.hours) : Infinity) -
       (hasKnownHours(b.hours) ? Number(b.hours) : Infinity) || a.name.localeCompare(b.name, 'ar'));
     const isSameSubject = item => item.subjectKey === keySubject;
-    const isDayException = teacher => {
-      const source = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])]
-        .find(item => String(item.id) === String(teacher.id));
-      return !!source && Array.isArray(source.excludedDates) &&
-        source.excludedDates.some(value => dayKey(value) === keyDate);
-    };
-    const exception = available.filter(isDayException);
-    const regular = available.filter(item => !isDayException(item));
+    // Retain the legacy key for the manager view, but no date-exempt teacher is
+    // suggested as available for a new floor-monitor assignment.
     return {
-      exception,
-      subject:regular.filter(isSameSubject),
-      other:regular.filter(item => !isSameSubject(item))
+      exception:[],
+      subject:available.filter(isSameSubject),
+      other:available.filter(item => !isSameSubject(item))
     };
     });
   }
@@ -3251,22 +3269,20 @@
     const floorIds = new Set((Array.isArray(state.floorMonitorAssignments) ? state.floorMonitorAssignments : [])
       .filter(item => dayKey(item?.date) === keyDate)
       .map(item => String(item?.teacherId || '')).filter(Boolean));
+    const reserveIdsOtherPeriods = new Set(existing.filter(item =>
+      dayKey(item?.date) === keyDate && String(item?.periodId || '') !== keyPeriod && item.manualOnly !== true
+    ).map(item => String(item.teacherId || '')).filter(Boolean));
     const specialIds = new Set((window.ExamSpecialCommittee?.getActiveRecords?.() || [])
       .filter(item => dayKey(item?.date) === keyDate)
       .flatMap(item => [item?.inv1?.id,item?.inv2?.id,item?.inv1Id,item?.inv2Id])
       .filter(Boolean).map(String));
     const roster = [...(state.teachers?.omani || []), ...(state.teachers?.expat || [])];
-    const releaseMaps = [state.releaseMap, state.coreReleaseMap].filter(map =>
-      map && typeof map === 'object'
-    );
-    const hasCorrectionDuty = teacher =>
-      typeof ConstraintValidator !== 'undefined' &&
-      typeof ConstraintValidator.isGradingReleaseDay === 'function' &&
-      releaseMaps.some(map => ConstraintValidator.isGradingReleaseDay(teacher, keyDate, map));
+    const hasCorrectionDuty = teacher => hasTeacherCorrectionRelease(teacher, keyDate);
     return context.teachers.map(person => {
       const id = String(person.id);
       const source = roster.find(item => String(item?.id || '') === id);
-      const isEligible = !!source && !committeeIds.has(id) && !floorIds.has(id) &&
+      const isEligible = !!source && !hasTeacherDayException(source, keyDate) &&
+        !reserveIdsOtherPeriods.has(id) && !committeeIds.has(id) && !floorIds.has(id) &&
         !specialIds.has(id) && !hasCorrectionDuty(source) &&
         !(typeof isCoreTeacherUnavailableOnDate === 'function' &&
           isCoreTeacherUnavailableOnDate(source, keyDate));
