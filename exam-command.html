@@ -3398,7 +3398,13 @@
       const activeSource = committees.length ? committees : getActiveCommittees();
       const coreCommittees = getCoreDistributionCommittees(activeSource);
       const coreRoster = getCoreDistributionTeacherRoster(allTeachers);
-      const coreReleasePlan = ConstraintValidator.buildReleaseMap(coreCommittees, coreRoster, {
+      // Keep every official Grade 9–11 exam in the correction-release projection,
+      // including exams whose committee seats have not been created yet. Passing
+      // the scoped roster keeps Grade 12 strictly outside this map.
+      const coreExamSchedule = (Array.isArray(state.examSchedule) ? state.examSchedule : [])
+        .filter(exam => ['grade9','grade10','grade11'].includes(String(exam?.stageId || '')));
+      const coreReleaseSource = [...coreExamSchedule, ...coreCommittees];
+      const coreReleasePlan = ConstraintValidator.buildReleaseMap(coreReleaseSource, coreRoster, {
         skipRecommendationOptimization: options.skipReleaseOptimization === true
       });
       state.coreReleaseMap = coreReleasePlan.releaseMap;
