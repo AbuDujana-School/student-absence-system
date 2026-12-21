@@ -86,8 +86,8 @@ const distributionManagerScriptHref = './exam-command-distribution-manager.js?v=
 const interactiveEditorScriptHref = './exam-command-interactive-editor.js?v=20261220-floor-rose-matrix-10';
 const floorMonitorManagerScriptHref = './exam-command-floor-monitor-manager.js?v=20261219-floor-exception-day-5';
 const reserveManagerScriptHref = './exam-command-reserve-manager.js?v=20261221-reserve-compact-1';
-const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-5';
-assert.ok(officialPrintCenterScriptHref.endsWith('20261221-reserve-periods-whatsapp-roster-5') &&
+const officialPrintCenterScriptHref = './exam-command-print-center.js?v=20261221-reserve-periods-whatsapp-roster-6';
+assert.ok(officialPrintCenterScriptHref.endsWith('20261221-reserve-periods-whatsapp-roster-6') &&
   officialPrintCenter.includes("root.addEventListener('touchend',dispatchPrintCenterTouch") &&
   officialPrintCenter.includes("root.addEventListener('pointerup'") &&
   officialPrintCenter.includes("if (officialAction) return;") &&
